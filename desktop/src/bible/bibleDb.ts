@@ -16,7 +16,13 @@ import { serializeBibleThemesForDock } from "../services/dockBibleThemeAssets";
 import { resolveOverlayAssetUrl, toStoredOverlayAssetUrl } from "../services/overlayUrl";
 import { deleteRecord, getAll, getByKey, getCurrentUserId, putRecord, STORES } from "../services/db";
 import { getDeviceId } from "../services/authService";
-import { assertCompleteBibleData, formatBibleDataStats, getBibleDataStats, isCompleteBibleData } from "./bibleValidation";
+import {
+  assertCompleteBibleData,
+  formatBibleDataStats,
+  getBibleDataStats,
+  isCompleteBibleData,
+  isSupersededInstalledBible,
+} from "./bibleValidation";
 
 const DB_NAME = "sunday-switcher-bible"; // legacy name — do not change (breaks existing user data)
 const DB_VERSION = 4;
@@ -177,7 +183,7 @@ function mergeInstalledBibles(...groups: InstalledBible[][]): InstalledBible[] {
   const merged = new Map<string, InstalledBible>();
   for (const group of groups) {
     for (const bible of group) {
-      if (!bible?.abbr) continue;
+      if (!bible?.abbr || isSupersededInstalledBible(bible)) continue;
       const key = getTranslationKey(bible.abbr);
       const current = merged.get(key);
       if (!current || installedBibleTime(bible) >= installedBibleTime(current)) {
@@ -192,7 +198,7 @@ function mergeInstalledBibleMetadata(...groups: InstalledBibleMetadata[][]): Ins
   const merged = new Map<string, InstalledBibleMetadata>();
   for (const group of groups) {
     for (const bible of group) {
-      if (!bible?.abbr) continue;
+      if (!bible?.abbr || isSupersededInstalledBible(bible)) continue;
       const normalized = { ...bible, abbr: getTranslationKey(bible.abbr) };
       const current = merged.get(normalized.abbr);
       if (!current || installedBibleTime(normalized) >= installedBibleTime(current)) {
@@ -296,7 +302,16 @@ async function readInstalledTranslationMetadataFromDockData(): Promise<Installed
     .filter((entry): entry is InstalledBibleMetadata =>
       Boolean(entry && typeof entry.abbr === "string" && entry.abbr.trim())
     )
+    .filter((entry) => !isSupersededInstalledBible(entry))
     .map((entry) => ({ ...entry, abbr: getTranslationKey(entry.abbr) }));
+}
+
+/** True when the shared manifest lists this abbreviation only as a replaced edition (e.g. the old TPT). */
+async function isDockTranslationSuperseded(key: string): Promise<boolean> {
+  const raw = await loadTranslationDockData<InstalledBibleMetadata[]>("dock-bible-translations");
+  if (!Array.isArray(raw)) return false;
+  const matches = raw.filter((item) => item && typeof item.abbr === "string" && getTranslationKey(item.abbr) === key);
+  return matches.length > 0 && matches.every((item) => isSupersededInstalledBible(item));
 }
 
 async function readInstalledTranslationFromDockData(
@@ -306,6 +321,8 @@ async function readInstalledTranslationFromDockData(
   const entries = metadata ?? await readInstalledTranslationMetadataFromDockData();
   const key = getTranslationKey(typeof abbrOrEntry === "string" ? abbrOrEntry : abbrOrEntry.abbr);
   const entry = entries.find((candidate) => getTranslationKey(candidate.abbr) === key);
+  if (typeof abbrOrEntry !== "string" && isSupersededInstalledBible(abbrOrEntry)) return undefined;
+  if (!entry && await isDockTranslationSuperseded(key)) return undefined;
 
   const data = await loadTranslationDockData<RawBibleData>(`dock-bible-translation-${key.toLowerCase()}`);
   if (!data || !isCompleteBibleData(data)) return undefined;
@@ -377,6 +394,28 @@ async function backfillCustomThemes(themes: BibleTheme[]): Promise<void> {
     writeCustomThemesToLocalStorage(themes);
   } catch (err) {
     console.warn("[bibleDb] Failed to backfill custom themes:", err);
+  }
+}
+
+/**
+ * Remove installed copies of a replaced edition (e.g. the old TPT) once no current copy
+ * exists under the same abbreviation, so the Dock offers the new download instead.
+ */
+async function purgeSupersededTranslations(
+  legacyTranslations: InstalledBible[],
+  centralTranslations: InstalledBible[],
+  current: InstalledBible[],
+): Promise<void> {
+  const currentKeys = new Set(current.map((bible) => getTranslationKey(bible.abbr)));
+  const staleKeys = new Set(
+    [...legacyTranslations, ...centralTranslations]
+      .filter((bible) => bible?.abbr && isSupersededInstalledBible(bible))
+      .map((bible) => getTranslationKey(bible.abbr))
+      .filter((key) => !currentKeys.has(key)),
+  );
+  for (const key of staleKeys) {
+    console.info(`[bibleDb] Removing replaced Bible edition ${key}; download it again for the current text.`);
+    await deleteInstalledTranslation(key);
   }
 }
 
@@ -1011,6 +1050,7 @@ async function getInstalledTranslationsWithData(): Promise<InstalledBible[]> {
       );
     }
     backfillInstalledTranslations(legacyTranslations, centralTranslations, valid).catch(() => { });
+    purgeSupersededTranslations(legacyTranslations, centralTranslations, valid).catch(() => { });
     return valid;
   })();
 
@@ -1104,7 +1144,7 @@ export async function getInstalledTranslation(
   try {
     db = await getDb();
     legacy = (await db.get("translations", key)) as InstalledBible | undefined;
-    if (legacy && isCompleteBibleData(legacy.data)) {
+    if (legacy && isCompleteBibleData(legacy.data) && !isSupersededInstalledBible(legacy)) {
       mirrorToCentralDbOnce(legacy);
       return { ...legacy, abbr: key };
     }
@@ -1113,7 +1153,7 @@ export async function getInstalledTranslation(
   }
 
   const central = await getByKey<InstalledBible>(STORES.BIBLE_TRANSLATIONS, key).catch(() => undefined);
-  if (central && isCompleteBibleData(central.data)) {
+  if (central && isCompleteBibleData(central.data) && !isSupersededInstalledBible(central)) {
     db?.put("translations", { ...central, abbr: key }).catch(() => { });
     return { ...central, abbr: key };
   }
@@ -1129,7 +1169,7 @@ export async function getInstalledTranslation(
   }
 
   const fallbackLegacy = key === abbr || !db ? undefined : (await db.get("translations", abbr)) as InstalledBible | undefined;
-  if (fallbackLegacy && isCompleteBibleData(fallbackLegacy.data)) {
+  if (fallbackLegacy && isCompleteBibleData(fallbackLegacy.data) && !isSupersededInstalledBible(fallbackLegacy)) {
     const normalized = { ...fallbackLegacy, abbr: key };
     db?.put("translations", normalized).catch(() => { });
     writeInstalledTranslationToCentralDb(normalized).catch(() => { });

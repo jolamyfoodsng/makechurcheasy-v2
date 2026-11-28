@@ -13,6 +13,7 @@ import Icon from "../DockIcon";
 import { getDockPlan, showUpgradeModal } from "../dockEntitlement";
 import { checkEntitlementSync } from "../../services/entitlementClient";
 import {
+  matchesTranslationSearch,
   searchDockBibleCatalog,
   downloadBibleInDock,
   type CatalogBibleItem,
@@ -200,9 +201,7 @@ export default function BibleVersionLibrary({
     if (query) {
       list = list.filter(
         (tr) =>
-          tr.value.toLowerCase().includes(query) ||
-          tr.label.toLowerCase().includes(query) ||
-          (tr.language ?? "").toLowerCase().includes(query) ||
+          matchesTranslationSearch({ abbr: tr.value, name: tr.label, language: tr.language }, query) ||
           getLanguageTag({ value: tr.value, label: tr.label, language: tr.language }).toLowerCase().includes(query)
       );
     }

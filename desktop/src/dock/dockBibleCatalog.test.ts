@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
   detectActiveTranslationPrompt,
   getTranslationDirectiveSuggestions,
+  matchesTranslationSearch,
+  POPULAR_CATALOG_BIBLES,
 } from "./dockBibleCatalog";
 
 describe("dockBibleCatalog — Active translation directive detection", () => {
@@ -139,5 +141,35 @@ describe("dockBibleCatalog — getTranslationDirectiveSuggestions", () => {
     const amp = suggestions.find((s) => s.abbr === "AMP");
     expect(amp).toBeDefined();
     expect(amp?.label).toBe("John 3:16 @amp");
+  });
+});
+
+describe("dockBibleCatalog — TPT (English Passion Bible) search", () => {
+  const tpt = { abbr: "TPT", name: "The Passion Translation", language: "English" };
+
+  it.each(["tpt", "TPT", "passion", "Passion", "the passion", "THE PASSION", "passion translation", "english passion bible", "English  Passion Bible", "passion bible"])(
+    "finds TPT for %s",
+    (query) => {
+      expect(matchesTranslationSearch(tpt, query)).toBe(true);
+    },
+  );
+
+  it("does not match unrelated searches", () => {
+    expect(matchesTranslationSearch(tpt, "message")).toBe(false);
+    expect(matchesTranslationSearch({ abbr: "KJV", name: "King James Version" }, "passion")).toBe(false);
+  });
+
+  it("offers the new TPT download in the curated list", () => {
+    const entry = POPULAR_CATALOG_BIBLES.find((bible) => bible.abbr === "TPT");
+    expect(entry?.id).toBe("ca3edf8a-07ad-99e0-0b07-e2eb9456ee9a");
+  });
+
+  it("suggests TPT for @passion and @tpt directives", () => {
+    for (const query of ["jn3:16 @passion", "jn3:16 @tpt"]) {
+      const prompt = detectActiveTranslationPrompt(query);
+      expect(prompt).not.toBeNull();
+      const suggestions = getTranslationDirectiveSuggestions(prompt!, []);
+      expect(suggestions.some((s) => s.abbr === "TPT" && s.isDownloadable)).toBe(true);
+    }
   });
 });

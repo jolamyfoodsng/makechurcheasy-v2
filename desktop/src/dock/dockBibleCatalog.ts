@@ -38,6 +38,8 @@ export const POPULAR_CATALOG_BIBLES: readonly CatalogBibleItem[] = [
   { id: "c5726424-1cad-61e7-30c6-6f5deff11790", abbr: "AMPC", name: "Amplified Bible, Classic Edition", language: "English" },
   { id: "0d8d948b-2570-3998-66ad-4cef885b9b3c", abbr: "ESV", name: "English Standard Version", language: "English" },
   { id: "c3883ca5-ce63-a6c2-185c-e9fddb6e6257", abbr: "MSG", name: "The Message", language: "English" },
+  // EnglishPassionTranslationBible.xml — the English Passion Bible, which is TPT.
+  { id: "ca3edf8a-07ad-99e0-0b07-e2eb9456ee9a", abbr: "TPT", name: "The Passion Translation", language: "English" },
   { id: "2824e81a-64f2-5cb7-d095-da69082bb75d", abbr: "ASV", name: "American Standard Version", language: "English" },
   { id: "db71260d-d438-0a7d-d546-f7b07d45a98e", abbr: "ERV", name: "English Revised Version", language: "English" },
   { id: "53a1fe73-671c-300e-362c-fa94d8bc0734", abbr: "CSB", name: "Christian Standard Bible", language: "English" },
@@ -50,6 +52,31 @@ export const POPULAR_CATALOG_BIBLES: readonly CatalogBibleItem[] = [
   { id: "9b36d0bc-5221-508b-aa58-54c34a2e5d7a", abbr: "IBO", name: "Baibul Nsọ (Igbo)", language: "Igbo" },
   { id: "211832bc-2234-582d-a2f0-f942ba6017b2", abbr: "TWI", name: "Twerɛ Kronkron (Twi)", language: "Twi" },
 ];
+
+/** Extra names people type for a translation, matched without caring about case. */
+export const TRANSLATION_SEARCH_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  TPT: ["Passion", "The Passion", "Passion Translation", "Passion Bible", "English Passion Bible", "English Passion Translation"],
+};
+
+function normalizeTranslationSearch(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/** True when the query matches the translation's abbreviation, name, language or an alias. */
+export function matchesTranslationSearch(
+  item: { abbr: string; name: string; language?: string | null },
+  query: string,
+): boolean {
+  const needle = normalizeTranslationSearch(query);
+  if (!needle) return true;
+  const fields = [item.abbr, item.name, item.language ?? ""].map(normalizeTranslationSearch);
+  if (fields.some((field) => field.includes(needle))) return true;
+  const aliases = TRANSLATION_SEARCH_ALIASES[item.abbr.trim().toUpperCase()] ?? [];
+  return aliases.some((alias) => {
+    const normalized = normalizeTranslationSearch(alias);
+    return normalized.includes(needle) || needle.includes(normalized);
+  });
+}
 
 export interface ActiveTranslationDirectivePrompt {
   trigger: "@" | "~" | "/" | "//" | "||";
@@ -145,7 +172,9 @@ export function getTranslationDirectiveSuggestions(
     if (abbr.startsWith(partial)) return true;
     if (partial.length >= 3 && name.toUpperCase().includes(partial)) return true;
     const words = name.toUpperCase().split(/[\s,.-]+/);
-    return words.some((w) => w.startsWith(partial));
+    if (words.some((w) => w.startsWith(partial))) return true;
+    const aliases = TRANSLATION_SEARCH_ALIASES[abbr] ?? [];
+    return aliases.some((alias) => alias.toUpperCase().split(/\s+/).some((w) => w.startsWith(partial)));
   };
 
   // 1. Installed translations matching partial
@@ -233,25 +262,13 @@ export async function searchDockBibleCatalog(
       isInstalled: true,
       isLocked: hasExceededLimit && !isUnlimited && index >= bibleVersionLimit,
     }))
-    .filter((item) => {
-      if (!needle) return true;
-      return (
-        item.abbr.toLowerCase().includes(needle) ||
-        item.name.toLowerCase().includes(needle) ||
-        item.language.toLowerCase().includes(needle)
-      );
-    });
+    .filter((item) => matchesTranslationSearch(item, needle));
 
   // 2. Downloadable items from POPULAR_CATALOG_BIBLES
   const downloadableMap = new Map<string, CatalogBibleItem>();
   for (const cat of POPULAR_CATALOG_BIBLES) {
     if (installedAbbrs.has(cat.abbr.toUpperCase())) continue;
-    if (
-      !needle ||
-      cat.abbr.toLowerCase().includes(needle) ||
-      cat.name.toLowerCase().includes(needle) ||
-      cat.language.toLowerCase().includes(needle)
-    ) {
+    if (matchesTranslationSearch(cat, needle)) {
       downloadableMap.set(cat.id, {
         ...cat,
         isInstalled: false,

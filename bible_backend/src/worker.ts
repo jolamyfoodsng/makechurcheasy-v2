@@ -4,7 +4,7 @@ import { z } from "zod";
 import { createHash } from "node:crypto";
 import { AwsClient } from "aws4fetch";
 import { isKnownIncompleteBibleFile } from "./utils/incomplete-bibles";
-import { getTranslationMetadata } from "./utils/translation-metadata";
+import { getTranslationMetadata, matchesTranslationAlias } from "./utils/translation-metadata";
 
 // ─── Types ──────────────────────────────────────────────────
 interface Env {
@@ -379,7 +379,11 @@ app.get("/api/bibles", async (c) => {
   const skip = (page - 1) * limit;
   const filtered = catalogCache.items.filter((row) => {
     if (isKnownIncompleteBibleFile(row.filename)) return false;
-    if (query && ![row.name, row.language, row.country, row.version].some((v) => containsInsensitive(v, query))) return false;
+    if (
+      query
+      && ![row.name, row.language, row.country, row.version].some((v) => containsInsensitive(v, query))
+      && !matchesTranslationAlias(row.version, query)
+    ) return false;
     if (language && !containsInsensitive(row.language, language)) return false;
     if (country && !containsInsensitive(row.country, country)) return false;
     if (version && !containsInsensitive(row.version, version)) return false;

@@ -7,7 +7,10 @@
  */
 export const KNOWN_INCOMPLETE_BIBLE_FILENAMES = [
   "Igbo1988Bible.xml",
+  // Raw source of the current TPT; the cleaned copy is EnglishPassionTranslationBible.xml.
   "EnglishPassionBible.xml",
+  // Retired TPT (31 books with footnote markers), replaced by EnglishPassionTranslationBible.xml.
+  "EnglishTPTBible.xml",
 ] as const;
 
 const knownIncompleteBibleFilenames = new Set(

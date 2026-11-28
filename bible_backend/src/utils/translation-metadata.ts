@@ -7,6 +7,8 @@ export interface TranslationMetadata {
   abbreviation: string;
   name: string;
   language: string;
+  /** Extra search terms people type for this translation (matched case-insensitively). */
+  aliases?: readonly string[];
 }
 
 const ENGLISH_TRANSLATIONS: Record<string, TranslationMetadata> = {
@@ -57,7 +59,12 @@ const ENGLISH_TRANSLATIONS: Record<string, TranslationMetadata> = {
   NRSV: { abbreviation: "NRSV", name: "New Revised Standard Version", language: "English" },
   NTE: { abbreviation: "NTE", name: "New Testament for Everyone", language: "English" },
   OJB: { abbreviation: "OJB", name: "Orthodox Jewish Bible", language: "English" },
-  TPT: { abbreviation: "TPT", name: "The Passion Translation", language: "English" },
+  TPT: {
+    abbreviation: "TPT",
+    name: "The Passion Translation",
+    language: "English",
+    aliases: ["Passion", "The Passion", "Passion Translation", "Passion Bible", "English Passion Bible", "English Passion Translation"],
+  },
   RGT: { abbreviation: "RGT", name: "Revised Geneva Translation", language: "English" },
   RSV: { abbreviation: "RSV", name: "Revised Standard Version", language: "English" },
   RSVCE: { abbreviation: "RSVCE", name: "Revised Standard Version Catholic Edition", language: "English" },
@@ -77,6 +84,8 @@ const FILENAME_ALIASES: Record<string, keyof typeof ENGLISH_TRANSLATIONS> = {
   "englishkjbible.xml": "KJV",
   "englishnkjbible.xml": "NKJV",
   "englishtlbible.xml": "TLB",
+  // The English Passion Bible is the current TPT text (EnglishTPTBible.xml is retired).
+  "englishpassiontranslationbible.xml": "TPT",
 };
 
 export function getTranslationMetadata(filename: string): TranslationMetadata | null {
@@ -95,6 +104,24 @@ export function getTranslationMetadata(filename: string): TranslationMetadata | 
 
 export function getEnglishTranslationMetadata(abbreviation: string): TranslationMetadata | null {
   return ENGLISH_TRANSLATIONS[abbreviation.trim().toUpperCase()] ?? null;
+}
+
+function normalizeSearchText(value: string): string {
+  return value.toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+}
+
+/**
+ * True when a catalog search matches one of the translation's aliases, ignoring case,
+ * punctuation and extra spaces ("passion", "The Passion", "english passion bible").
+ */
+export function matchesTranslationAlias(abbreviation: string | null | undefined, query: string): boolean {
+  const metadata = abbreviation ? getEnglishTranslationMetadata(abbreviation) : null;
+  const needle = normalizeSearchText(query);
+  if (!metadata?.aliases || !needle) return false;
+  return metadata.aliases.some((alias) => {
+    const normalized = normalizeSearchText(alias);
+    return normalized.includes(needle) || needle.includes(normalized);
+  });
 }
 
 export const ENGLISH_TRANSLATION_ABBREVIATIONS = Object.freeze(

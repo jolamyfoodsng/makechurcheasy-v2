@@ -18,6 +18,13 @@ type SceneItemState = {
   sceneItemId: number;
   sceneItemIndex: number;
   enabled: boolean;
+  sceneItemTransform?: Record<string, unknown>;
+};
+
+const MCE_CANVAS_FIT = {
+  positionX: 0, positionY: 0, rotation: 0,
+  boundsType: "OBS_BOUNDS_STRETCH", boundsWidth: 1920, boundsHeight: 1080,
+  cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0,
 };
 
 function makeBackgroundTheme(overrides: Partial<BackgroundTheme>): BackgroundTheme {
@@ -263,6 +270,7 @@ describe("dockObsClient background reflection stress", () => {
             sceneItemId: item.sceneItemId,
             sceneItemIndex: item.sceneItemIndex,
             sceneItemEnabled: item.enabled,
+            ...(item.sceneItemTransform ? { sceneItemTransform: item.sceneItemTransform } : {}),
           })),
         };
         }
@@ -621,6 +629,58 @@ describe("dockObsClient background reflection stress", () => {
       entry.payload.sceneName === "MCE Presentation" &&
       entry.payload.sceneItemId === 10
     ))).toBe(false);
+  });
+
+  it("removes an MCE-added Program scene it lost track of, so only one is ever nested", async () => {
+    sceneItems.set("MCE Presentation", new Map([
+      ["Scene", { sourceName: "Scene", sceneItemId: 10, sceneItemIndex: 0, enabled: true, sceneItemTransform: MCE_CANVAS_FIT }],
+      ["MCE Worship", { sourceName: "MCE Worship", sceneItemId: 11, sceneItemIndex: 1, enabled: true }],
+    ]));
+    sceneItems.set("Scene", new Map());
+    sceneItems.set("Scene 3", new Map());
+    client.readSceneMode = vi.fn(() => "auto-duplicate");
+    client.isStudioModeEnabled = vi.fn(async () => true);
+    client.ensurePresentationSceneReady = vi.fn(async () => {});
+    client.getCurrentProgramSceneName = vi.fn(async () => "Scene 3");
+
+    await client.ensureProgramSceneAsSourceInPresentation(true);
+
+    const presentationItems = sceneItems.get("MCE Presentation");
+    expect(presentationItems?.has("Scene")).toBe(false);
+    expect(presentationItems?.has("Scene 3")).toBe(true);
+    expect(presentationItems?.has("MCE Worship")).toBe(true);
+  });
+
+  it("keeps an untracked scene the church placed themselves (not full-canvas)", async () => {
+    sceneItems.set("MCE Presentation", new Map([
+      ["Logo Scene", {
+        sourceName: "Logo Scene", sceneItemId: 10, sceneItemIndex: 0, enabled: true,
+        sceneItemTransform: { ...MCE_CANVAS_FIT, boundsType: "OBS_BOUNDS_NONE", positionX: 1500, positionY: 40 },
+      }],
+    ]));
+    sceneItems.set("Logo Scene", new Map());
+    sceneItems.set("Camera 2", new Map());
+    client.readSceneMode = vi.fn(() => "auto-duplicate");
+    client.isStudioModeEnabled = vi.fn(async () => true);
+    client.ensurePresentationSceneReady = vi.fn(async () => {});
+    client.getCurrentProgramSceneName = vi.fn(async () => "Camera 2");
+
+    await client.ensureProgramSceneAsSourceInPresentation(true);
+
+    expect(sceneItems.get("MCE Presentation")?.has("Logo Scene")).toBe(true);
+    expect(sceneItems.get("MCE Presentation")?.has("Camera 2")).toBe(true);
+  });
+
+  it("does not wipe scenes another window recorded when it records a new one", () => {
+    writeNativeDockSetting("ocs-dock-program-background-scenes-v1", ["Scene"]);
+    try {
+      client._programBackgroundManagedScenes = new Set<string>();
+      client._programBackgroundManagedScenesHydrated = true;
+      client.rememberProgramBackgroundManagedScene("Scene 3");
+      expect([...client._programBackgroundManagedScenes].sort()).toEqual(["Scene", "Scene 3"]);
+    } finally {
+      removeNativeDockSetting("ocs-dock-program-background-scenes-v1");
+    }
   });
 
   it("reconciles a Program scene in non-Studio Mode when background routing is on", async () => {

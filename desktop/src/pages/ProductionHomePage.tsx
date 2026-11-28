@@ -33,8 +33,10 @@ import MovePluginInstallModal from "../components/MovePluginInstallModal";
 import {
   ensureMoveTransition,
   getObsMovePluginStatus,
+  installObsMovePlugin,
   isMceBridgeLoaded,
   isMovePluginLoaded,
+  shouldRefreshMceBridge,
 } from "../services/obsMovePlugin";
 import DashboardFeatureDeck from "../components/DashboardFeatureDeck";
 import BroadcastHowItWorksModal from "../components/BroadcastHowItWorksModal";
@@ -727,6 +729,15 @@ export default function ProductionHomePage() {
       .then(async (status) => {
         if (active && status.bundled && status.bridgeBundled && (!status.installed || !status.bridgeInstalled)) {
           setShowMovePluginPrompt(true);
+        }
+        // An older bridge is refreshed quietly so the built-in OBS dock arrives
+        // without another prompt; it loads the next time OBS starts.
+        if (active && shouldRefreshMceBridge(status)) {
+          try {
+            status = await installObsMovePlugin();
+          } catch (err) {
+            console.warn("[OBS] Could not refresh the MakeChurchEazy OBS bridge:", err);
+          }
         }
         if (active && status.installed && status.bridgeInstalled && obsService.isConnected) {
           const [moveLoaded, bridgeLoaded] = await Promise.all([

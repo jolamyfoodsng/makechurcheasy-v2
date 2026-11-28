@@ -29,6 +29,12 @@ import {
 } from "../components/icons/NativeIcons";
 import { obsService } from "../services/obsService";
 import { useDockBaseUrl } from "../services/overlayUrl";
+import {
+  getObsMovePluginStatus,
+  installObsMovePlugin,
+  isMceBridgeLoaded,
+  MCE_OBS_BRIDGE_VERSION,
+} from "../services/obsMovePlugin";
 import { getDeviceId } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
 import { track } from "../services/analytics";
@@ -85,13 +91,6 @@ const ONBOARDING_TUTORIALS: Record<number, OnboardingTutorial> = {
     videoId: "i-WnFFnuCMA",
     watchUrl: "https://youtu.be/i-WnFFnuCMA?si=bnyZ0huirCa_oIaZ&t=16",
     startAt: 16,
-  },
-  3: {
-    title: "Install MakeChurchEazy Dock",
-    description: "Learn how to add the MakeChurchEazy Dock to OBS.",
-    videoId: "i-WnFFnuCMA",
-    watchUrl: "https://youtu.be/i-WnFFnuCMA?si=LwLanAr5wZmXxVyR&t=83",
-    startAt: 83,
   },
 };
 
@@ -291,7 +290,7 @@ export default function OnboardingPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(() => getSavedStep());
   const [showSkipModal, setShowSkipModal] = useState(false);
-  const showTutorial = step === 2 || step === 3;
+  const showTutorial = step === 2;
 
   const goNext = useCallback(() => {
     if (step < TOTAL_STEPS) {
@@ -447,7 +446,7 @@ export default function OnboardingPage() {
 
       {/* Content */}
       <div className="ob-content">
-        <div className={`ob-layout${showTutorial ? " ob-layout--with-tutorial" : ""}${step === 3 ? " ob-layout--dock-step" : ""}`}>
+        <div className={`ob-layout${showTutorial ? " ob-layout--with-tutorial" : ""}`}>
           <main className="ob-step-stage">
             {step === 1 && <StepChooseWorkspace onChoose={chooseWorkspace} />}
             {step === 2 && (
@@ -683,9 +682,17 @@ function StepConnectOBS({
 }
 
 /* ══════════════════════════════════════════════════════════════
-   Step 3 — Install Dock
+   Step 3 — Add MakeChurchEazy to OBS (built-in dock)
    ══════════════════════════════════════════════════════════════ */
 
+type DockInstallState = "checking" | "not-installed" | "installing" | "restart" | "ready" | "unavailable";
+
+/**
+ * Installs the MakeChurchEazy OBS plugin, which adds "MakeChurchEazy" to OBS's
+ * Docks menu (Verse AI is inside it). OBS only loads plugins when it starts,
+ * so after installing, the user restarts OBS and ticks the dock. Pasting links into
+ * Custom Browser Docks stays available as a fallback.
+ */
 function StepInstallDock({
   onNext,
   onBack,
@@ -693,92 +700,218 @@ function StepInstallDock({
   onNext: () => void;
   onBack: () => void;
 }) {
-  const [copied, setCopied] = useState<"dock" | "ai" | null>(null);
+  const [state, setState] = useState<DockInstallState>("checking");
+  const [error, setError] = useState("");
+  const [showManual, setShowManual] = useState(false);
+  const [copied, setCopied] = useState<"dock" | null>(null);
+  // After installing while OBS is open, the running OBS still has the old plugin
+  // loaded, so "ready" waits until OBS has restarted (disconnected, then back).
+  const needsObsRestart = useRef(false);
   const base = useDockBaseUrl();
   const dockUrl = `${base}/dock`;
-  const aiUrl = `${base}/lm-dock`;
 
-  const copyUrl = async (url: string, which: "dock" | "ai") => {
+  const refresh = useCallback(async () => {
+    const status = await getObsMovePluginStatus();
+    if (!status.bundled || !status.bridgeBundled) {
+      setState("unavailable");
+      setShowManual(true);
+      return;
+    }
+    const current = status.installed && status.bridgeInstalled
+      && status.bridgeVersion === MCE_OBS_BRIDGE_VERSION;
+    if (!current) {
+      setState((prev) => (prev === "installing" ? prev : "not-installed"));
+      return;
+    }
+    if (!needsObsRestart.current && (await isMceBridgeLoaded())) {
+      setState("ready");
+      return;
+    }
+    setState("restart");
+  }, []);
+
+  useEffect(() => {
+    void refresh();
+  }, [refresh]);
+
+  // Watch OBS restart: a disconnect after installing means OBS was closed, and the
+  // next connection will have loaded the new plugin.
+  useEffect(() => {
+    return obsService.onStatusChange((next) => {
+      if (next === "disconnected" || next === "error") needsObsRestart.current = false;
+      if (next === "connected") void refresh();
+    });
+  }, [refresh]);
+
+  // While waiting for the restart, check again every few seconds.
+  useEffect(() => {
+    if (state !== "restart") return;
+    const timer = window.setInterval(() => void refresh(), 3000);
+    return () => window.clearInterval(timer);
+  }, [state, refresh]);
+
+  const install = async () => {
+    setError("");
+    setState("installing");
+    try {
+      needsObsRestart.current = obsService.isConnected;
+      await installObsMovePlugin();
+      track("onboarding_obs_plugin_installed", {});
+      setState("restart");
+      void refresh();
+    } catch (err) {
+      needsObsRestart.current = false;
+      setError(err instanceof Error ? err.message : String(err || "Could not install the OBS plugin."));
+      setState("not-installed");
+    }
+  };
+
+  const copyUrl = async (url: string, which: "dock") => {
     try {
       await navigator.clipboard.writeText(url);
       setCopied(which);
       setTimeout(() => setCopied(null), 2000);
     } catch {
-      // Fallback
+      // Clipboard not available; the link is still selectable in the box.
     }
   };
+
+  const installed = state === "restart" || state === "ready";
+  const pill =
+    state === "ready"
+      ? { tone: "connected", label: "Ready" }
+      : state === "restart"
+        ? { tone: "checking", label: "Restart OBS" }
+        : state === "installing" || state === "checking"
+          ? { tone: "checking", label: state === "installing" ? "Installing" : "Checking" }
+          : state === "unavailable"
+            ? { tone: "disconnected", label: "Add by hand" }
+            : { tone: "disconnected", label: "Not installed" };
 
   return (
     <div className="ob-card">
       <div className="ob-card-header">
         <div>
-          <h1 className="ob-card-title">Install OBS Docks</h1>
+          <h1 className="ob-card-title">Add MakeChurchEazy to OBS</h1>
           <p className="ob-card-subtitle">
-            Add these custom browser docks inside OBS to control presentations.
+            {state === "unavailable"
+              ? "Add the Dock to OBS's Docks menu."
+              : "Puts the Dock in OBS's Docks menu. Nothing to copy or paste."}
           </p>
+        </div>
+        <div className={`ob-status-pill ob-status-pill--${pill.tone}`}>
+          <span className="ob-status-dot" />
+          <span>{pill.label}</span>
         </div>
       </div>
 
-      <div className="ob-obs-tip">
-        <strong>In OBS Studio:</strong> Go to <strong>Docks → Custom Browser Docks</strong> and paste each URL.
-      </div>
-
-      <div className="ob-url-cards-row">
-        {/* Bible Overlay Dock */}
-        <div className="ob-url-card">
-          <div className="ob-url-card-header">
-            <span className="ob-url-card-title">Bible Control Dock</span>
-            {copied === "dock" && (
-              <span className="ob-copied-badge"><Check size={11} /> Copied</span>
+      {state !== "unavailable" && (
+        <ol className="ob-dock-steps">
+          <li className={`ob-dock-step${installed ? " ob-dock-step--done" : ""}`}>
+            <span className="ob-dock-step__num">{installed ? <Check size={13} /> : 1}</span>
+            <div className="ob-dock-step__body">
+              <p className="ob-dock-step__title">Install the MakeChurchEazy OBS plugin</p>
+              <p className="ob-dock-step__text">Adds our dock and smooth Move transitions to OBS for this computer.</p>
+            </div>
+            {!installed && (
+              <button
+                className="ob-btn ob-btn--primary"
+                onClick={() => void install()}
+                disabled={state === "installing" || state === "checking"}
+                title="Install the OBS plugin"
+              >
+                {state === "installing" ? <Loader2 size={14} className="ob-dock-spin" /> : null}
+                <span>{state === "installing" ? "Installing…" : "Install"}</span>
+              </button>
             )}
-          </div>
-          <div className="ob-url-input-row">
-            <input className="ob-url-input" readOnly value={dockUrl} />
-            <button
-              className="ob-btn ob-btn--primary ob-url-copy-btn"
-              onClick={() => copyUrl(dockUrl, "dock")}
-              title="Copy"
-            >
-              <Copy size={13} />
-              <span>{copied === "dock" ? "Copied" : "Copy"}</span>
-            </button>
-          </div>
-          <p className="ob-url-desc">
-            Search scriptures and control live lower thirds.
-          </p>
-        </div>
+          </li>
+          <li className={`ob-dock-step${state === "ready" ? " ob-dock-step--done" : ""}`}>
+            <span className="ob-dock-step__num">{state === "ready" ? <Check size={13} /> : 2}</span>
+            <div className="ob-dock-step__body">
+              <p className="ob-dock-step__title">Restart OBS</p>
+              <p className="ob-dock-step__text">
+                {state === "ready"
+                  ? "OBS has loaded the plugin."
+                  : state === "restart"
+                    ? "Close OBS and open it again. This page updates by itself when OBS is back."
+                    : "OBS loads new plugins when it starts. Stop any live stream first."}
+              </p>
+            </div>
+            {state === "restart" && <Loader2 size={16} className="ob-dock-spin ob-dock-step__wait" />}
+          </li>
+          <li className="ob-dock-step">
+            <span className="ob-dock-step__num">3</span>
+            <div className="ob-dock-step__body">
+              <p className="ob-dock-step__title">
+                In OBS, tick <strong>Docks → MakeChurchEazy</strong>
+              </p>
+              <p className="ob-dock-step__text">
+                Verse AI is at the top of its Bible tab.
+                Drag the dock where you want it; OBS remembers.
+              </p>
+            </div>
+          </li>
+        </ol>
+      )}
 
-        {/* Scripture Assistant */}
-        <div className="ob-url-card">
-          <div className="ob-url-card-header">
-            <span className="ob-url-card-title">Scripture Assistant</span>
-            {copied === "ai" && (
-              <span className="ob-copied-badge"><Check size={11} /> Copied</span>
-            )}
-          </div>
-          <div className="ob-url-input-row">
-            <input className="ob-url-input" readOnly value={aiUrl} />
-            <button
-              className="ob-btn ob-btn--primary ob-url-copy-btn"
-              onClick={() => copyUrl(aiUrl, "ai")}
-              title="Copy"
-            >
-              <Copy size={13} />
-              <span>{copied === "ai" ? "Copied" : "Copy"}</span>
-            </button>
-          </div>
-          <p className="ob-url-desc">
-            Detects spoken Bible verses live during preaching.
-          </p>
+      {error && (
+        <div className="ob-status-error-banner" role="alert">
+          <AlertTriangle size={14} />
+          <span>{error} You can add the dock by hand below.</span>
         </div>
-      </div>
+      )}
+
+      {state === "unavailable" ? (
+        <div className="ob-obs-tip">
+          <strong>In OBS Studio:</strong> Go to <strong>Docks → Custom Browser Docks</strong> and paste each link.
+        </div>
+      ) : (
+        <button
+          type="button"
+          className="ob-dock-manual-toggle"
+          onClick={() => setShowManual((open) => !open)}
+          aria-expanded={showManual}
+        >
+          <ChevronRight size={13} className={showManual ? "ob-dock-manual-toggle__icon--open" : undefined} />
+          Add the dock by hand instead
+        </button>
+      )}
+
+      {showManual && (
+        <div className="ob-url-cards-row">
+          {state !== "unavailable" && (
+            <p className="ob-dock-step__text">
+              In OBS: <strong>Docks → Custom Browser Docks</strong>, paste each link, click <strong>Apply</strong>.
+            </p>
+          )}
+          <div className="ob-url-card">
+            <div className="ob-url-card-header">
+              <span className="ob-url-card-title">MakeChurchEazy Dock</span>
+              {copied === "dock" && (
+                <span className="ob-copied-badge"><Check size={11} /> Copied</span>
+              )}
+            </div>
+            <div className="ob-url-input-row">
+              <input className="ob-url-input" readOnly value={dockUrl} />
+              <button
+                className="ob-btn ob-btn--primary ob-url-copy-btn"
+                onClick={() => copyUrl(dockUrl, "dock")}
+                title="Copy"
+              >
+                <Copy size={13} />
+                <span>{copied === "dock" ? "Copied" : "Copy"}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       <div className="ob-card-footer">
         <button className="ob-btn ob-btn--ghost" onClick={onBack} title="Go back">
           Back
         </button>
         <button className="ob-btn ob-btn--primary" onClick={onNext} title="Continue">
-          <span>Continue</span>
+          <span>{state === "ready" || state === "unavailable" ? "Continue" : "Continue anyway"}</span>
           <ArrowRight size={15} />
         </button>
       </div>

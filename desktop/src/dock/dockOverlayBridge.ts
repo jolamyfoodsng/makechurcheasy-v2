@@ -175,6 +175,11 @@ class DockOverlayBridge {
     return this.connected;
   }
 
+  /** True once any overlay page has reported a render here, proving acks reach this window. */
+  hasSeenRenderAck(): boolean {
+    return this.latestRenderAcks.size > 0;
+  }
+
   getLatestRenderAck(channel: string, targetSource: string): BridgePacket | null {
     return this.latestRenderAcks.get(`${channel}:${targetSource}`) ?? null;
   }

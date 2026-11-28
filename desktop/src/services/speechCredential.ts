@@ -19,6 +19,7 @@ const APP_VERSION: string =
   typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.0.0";
 
 export const SPEECH_TOKEN_PREFIX = "token:";
+const TOKEN_REQUEST_TIMEOUT_MS = 10_000;
 
 /** The server said this account may not use speech right now (limit, plan, credits…). */
 export class SpeechAccessDeniedError extends Error {
@@ -81,6 +82,10 @@ async function requestToken(): Promise<string> {
 
   let lastError: unknown = null;
   for (const apiBase of getDeviceApiBaseCandidates()) {
+    // A hung request must not freeze Verse AI between streams (the 15-minute
+    // refresh and reconnects ask for a new token too).
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), TOKEN_REQUEST_TIMEOUT_MS);
     try {
       const res = await fetch(
         `${apiBase.replace(/\/+$/, "")}/api/device/speech-to-scripture/check-access?deviceId=${encodeURIComponent(deviceId)}&issueToken=1`,
@@ -92,6 +97,7 @@ async function requestToken(): Promise<string> {
             "X-Device-Secret": getDeviceSecret() || "",
           },
           cache: "no-store",
+          signal: controller.signal,
         },
       );
       const data = (await res.json().catch(() => ({}))) as CheckAccessResponse;
@@ -107,6 +113,8 @@ async function requestToken(): Promise<string> {
     } catch (err) {
       if (err instanceof SpeechAccessDeniedError) throw err;
       lastError = err;
+    } finally {
+      clearTimeout(timer);
     }
   }
   throw lastError instanceof Error ? lastError : new Error("Could not reach the speech service.");

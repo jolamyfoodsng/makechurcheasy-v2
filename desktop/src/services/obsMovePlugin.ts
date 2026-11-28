@@ -2,7 +2,24 @@ import { invoke } from "@tauri-apps/api/core";
 import { obsService } from "./obsService";
 
 export const MOVE_PLUGIN_VERSION = "3.2.1";
-export const MCE_OBS_BRIDGE_VERSION = "1.0.0";
+/** 1.1.0 adds the built-in "MakeChurchEazy" entry to OBS's Docks menu. */
+export const MCE_OBS_BRIDGE_VERSION = "1.1.0";
+
+/**
+ * True when this user already installed the bridge but it's an older version than
+ * the one bundled with the app. The app then refreshes it in place (the user agreed
+ * to install it before, and it lives in their own OBS plugins folder); the new
+ * version loads the next time OBS starts.
+ */
+export function shouldRefreshMceBridge(status: ObsMovePluginStatus): boolean {
+  return Boolean(
+    status.bundled
+      && status.bridgeBundled
+      && status.installed
+      && status.bridgeInstalled
+      && status.bridgeVersion !== MCE_OBS_BRIDGE_VERSION,
+  );
+}
 export const MOVE_TRANSITION_RELEASE_URL = `https://github.com/exeldro/obs-move-transition/releases/tag/${MOVE_PLUGIN_VERSION}`;
 
 export interface ObsMovePluginStatus {

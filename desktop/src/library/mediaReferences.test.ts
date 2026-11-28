@@ -1,6 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { isReferenceUploadName } from "./libraryDb";
-import { isReferenceMediaItem, mediaKindForPath } from "./mediaReferences";
+import { dispatchNativeFileDropEvent, isReferenceMediaItem, mediaKindForPath, registerNativeFileDropHandlers } from "./mediaReferences";
 
 const REF_NAME = "ref_0123456789abcdef0123456789abcdef.mp4";
 
@@ -25,5 +25,46 @@ describe("referenced media", () => {
     expect(mediaKindForPath("D:\\Music\\hymn.flac")).toBe("audio");
     expect(mediaKindForPath("C:\\Docs\\sermon.pdf")).toBeNull();
     expect(mediaKindForPath("C:\\folder.v2\\noextension")).toBeNull();
+  });
+});
+
+describe("native file drops with more than one screen listening", () => {
+  it("gives a drop only to the screen on top", () => {
+    const page = { onHover: vi.fn(), onDrop: vi.fn() };
+    const editor = { onHover: vi.fn(), onDrop: vi.fn() };
+    const stopPage = registerNativeFileDropHandlers(page);
+    const stopEditor = registerNativeFileDropHandlers(editor);
+
+    dispatchNativeFileDropEvent({ type: "enter", paths: ["/a.png"] });
+    dispatchNativeFileDropEvent({ type: "drop", paths: ["/a.png"] });
+    expect(editor.onHover).toHaveBeenCalledWith(true);
+    expect(editor.onDrop).toHaveBeenCalledWith(["/a.png"]);
+    expect(page.onDrop).not.toHaveBeenCalled();
+    expect(page.onHover).not.toHaveBeenCalledWith(true);
+
+    // Closing the editor hands drops back to the page.
+    stopEditor();
+    dispatchNativeFileDropEvent({ type: "drop", paths: ["/b.png"] });
+    expect(page.onDrop).toHaveBeenCalledWith(["/b.png"]);
+    stopPage();
+  });
+
+  it("turns off the highlight underneath when a new screen starts listening", () => {
+    const page = { onHover: vi.fn(), onDrop: vi.fn() };
+    const stopPage = registerNativeFileDropHandlers(page);
+    dispatchNativeFileDropEvent({ type: "over" });
+    const stopEditor = registerNativeFileDropHandlers({ onDrop: vi.fn() });
+    expect(page.onHover).toHaveBeenLastCalledWith(false);
+    stopEditor();
+    stopPage();
+  });
+
+  it("turns the highlight off when the drag leaves", () => {
+    const editor = { onHover: vi.fn(), onDrop: vi.fn() };
+    const stop = registerNativeFileDropHandlers(editor);
+    dispatchNativeFileDropEvent({ type: "over" });
+    dispatchNativeFileDropEvent({ type: "leave" });
+    expect(editor.onHover).toHaveBeenLastCalledWith(false);
+    stop();
   });
 });

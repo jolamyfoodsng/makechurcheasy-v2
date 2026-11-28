@@ -5,7 +5,7 @@ use tauri::{AppHandle, Manager};
 
 const MOVE_PLUGIN_VERSION: &str = "3.2.1";
 const MOVE_PLUGIN_FOLDER: &str = "obs-move-transition";
-const BRIDGE_PLUGIN_VERSION: &str = "1.0.0";
+const BRIDGE_PLUGIN_VERSION: &str = "1.1.0";
 const BRIDGE_PLUGIN_FOLDER: &str = "obs-mce-bridge";
 const BRIDGE_PLUGIN_NAME: &str = "mce-obs-bridge";
 

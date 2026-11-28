@@ -7,6 +7,38 @@
   color: var(--tc-outline, #8b93a7);
 }
 .le-hint { margin: 0; font-size: 12px; line-height: 1.5; color: var(--tc-on-surface-dim, #9aa3b5); }
+.le-title-with-help { display: inline-flex; align-items: center; gap: 6px; }
+.le-help-btn {
+  flex: none; display: inline-flex; align-items: center; justify-content: center;
+  width: 18px; height: 18px; padding: 0; border-radius: 50%;
+  border: 1px solid var(--border); background: transparent;
+  color: var(--text-muted); font: inherit; font-size: 11px; font-weight: 700; line-height: 1; cursor: pointer;
+  transition: color var(--transition), border-color var(--transition), background var(--transition);
+}
+.le-help-btn:hover { color: var(--text-primary); border-color: var(--border-strong); }
+.le-help-btn--open { color: var(--accent-blue); border-color: var(--primary); background: var(--primary-soft); }
+.le-help-btn:focus-visible { outline: 2px solid var(--focus-ring, var(--primary)); outline-offset: 2px; }
+.le-subtitle.le-title-with-help { display: flex; }
+.le-title-with-help .le-help-btn { letter-spacing: 0; text-transform: none; }
+
+/* The help dialog opened by "?" */
+.le-help-dialog { display: flex; flex-direction: column; gap: 12px; text-align: left; }
+.le-help-dialog__intro { margin: 0; font-size: 14px; line-height: 1.5; color: var(--text-primary); }
+.le-help-dialog__points { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+.le-help-dialog__point {
+  display: grid; grid-template-columns: minmax(110px, 30%) 1fr; gap: 12px;
+  padding-top: 8px; border-top: 1px solid var(--border-subtle);
+}
+.le-help-dialog__point dt { font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.le-help-dialog__point dd { margin: 0; font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+.le-help-dialog__tip {
+  margin: 0; padding: 8px 12px; border-left: 3px solid var(--primary);
+  background: var(--primary-soft); border-radius: var(--radius);
+  font-size: 13px; line-height: 1.5; color: var(--text-primary);
+}
+@media (max-width: 480px) {
+  .le-help-dialog__point { grid-template-columns: 1fr; gap: 2px; }
+}
 .le-btn {
   padding: 5px 10px; border-radius: var(--radius, 4px); border: 1px solid var(--tc-outline-variant, #2a3242);
   background: transparent; color: var(--tc-on-surface, #e6e9f0); font-size: 11px; font-weight: 600; cursor: pointer;
@@ -207,3 +239,91 @@
 .le-ctx__hint { font: inherit; font-size: 11px; color: var(--text-muted); background: none; border: 0; padding: 0; }
 .le-ctx__sep { height: 1px; margin: 4px 0; background: var(--border-subtle); }
 .le-iconbtn--wide { width: auto; padding: 0 12px; }
+
+/* Full media list + upload, opened from the background panel (inside ModalDialog). */
+.le-media-browser { display: flex; flex-direction: column; gap: 12px; }
+.le-media-browser__tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--border); }
+.le-media-browser__tab {
+  position: relative; padding: 8px 12px; border: none; background: transparent; cursor: pointer;
+  font: inherit; font-size: 13px; font-weight: 600; color: var(--text-muted);
+  transition: color var(--transition);
+}
+.le-media-browser__tab:hover { color: var(--text-primary); }
+.le-media-browser__tab:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.le-media-browser__tab.is-active { color: var(--text-primary); }
+.le-media-browser__tab.is-active::after {
+  content: ""; position: absolute; left: 8px; right: 8px; bottom: -1px; height: 3px; background: var(--tab-indicator);
+}
+.le-media-grid--full { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: 360px; }
+.le-media-browser__upload { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.le-media-browser__upload .le-field { align-self: stretch; }
+.le-media-browser .le-media { color: var(--text-secondary); border-color: var(--border); }
+.le-media-browser .le-media--on { border-color: var(--primary); box-shadow: 0 0 0 1px var(--primary); }
+/* The dialog sits outside the editor, so use the app's own tokens there. */
+.le-media-browser .le-hint, .le-media-browser .le-field { color: var(--text-muted); }
+.le-media-browser .le-btn {
+  min-height: var(--control-height); padding: 0 12px; font-size: 13px;
+  color: var(--text-primary); background: var(--surface-raised); border-color: var(--border);
+  transition: border-color var(--transition), background var(--transition);
+}
+.le-media-browser .le-btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+.le-media-browser .le-btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+.le-media-browser .le-btn:disabled { color: var(--text-disabled); cursor: default; }
+
+/* Upload tab: one big card to drop files on or click to choose them; the files being added under it. */
+.le-media-browser__upload { align-items: stretch; }
+.le-upload { display: flex; flex-direction: column; gap: 16px; }
+.le-upload__drop {
+  box-sizing: border-box; width: 100%; min-height: min(380px, 55vh); padding: 32px 24px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; text-align: center;
+  border: 1px dashed var(--border-strong); border-radius: var(--radius); background: var(--surface-raised);
+  cursor: pointer; transition: border-color var(--transition), background var(--transition);
+}
+.le-upload__drop:hover { border-color: var(--primary); background: var(--surface-hover); }
+.le-upload__drop:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; border-color: var(--primary); }
+.le-upload__drop.is-dragging { border-color: var(--primary); background: var(--primary-soft); }
+.le-upload__drop.is-busy { opacity: 0.7; cursor: progress; }
+.le-upload__drop-icon {
+  display: inline-flex; align-items: center; justify-content: center; width: 48px; height: 48px;
+  border: 1px solid var(--primary-soft-border); border-radius: var(--radius); color: var(--accent-blue); background: var(--primary-soft);
+}
+.le-upload__drop-title { font-size: 14px; font-weight: 600; color: var(--text-primary); max-width: 320px; line-height: 1.4; }
+.le-upload__drop-sub { font-size: 12px; color: var(--text-muted); }
+.le-upload__list { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.le-upload__list-title { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+.le-upload__rows { list-style: none; margin: 0; padding: 0; max-height: 200px; overflow-y: auto; }
+.le-upload__row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--border-subtle); }
+.le-upload__row:first-child { padding-top: 4px; }
+.le-upload__row-icon { flex: none; color: var(--text-muted); padding-top: 1px; }
+.le-upload__row-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
+.le-upload__row-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; }
+.le-upload__row-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 600; color: var(--text-primary); }
+.le-upload__row-size { flex: none; font-size: 12px; color: var(--text-muted); }
+.le-upload__bar { position: relative; height: 4px; overflow: hidden; border-radius: var(--radius-sm); background: var(--border-subtle); }
+.le-upload__bar-fill {
+  position: absolute; top: 0; bottom: 0; left: 0; width: 40%; background: var(--primary);
+  animation: le-upload-indeterminate 1.2s ease-in-out infinite;
+}
+@keyframes le-upload-indeterminate { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@media (prefers-reduced-motion: reduce) {
+  .le-upload__bar-fill { animation: none; width: 100%; opacity: 0.5; }
+}
+.le-upload__row-status { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--text-muted); }
+.le-upload__ok, .le-upload__err { display: inline-flex; align-items: center; gap: 4px; }
+.le-upload__ok { color: var(--success); }
+.le-upload__err { color: var(--danger-text); }
+.le-upload__use, .le-upload__dismiss {
+  border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); color: var(--text-primary);
+  font: inherit; cursor: pointer; transition: background var(--transition), border-color var(--transition);
+}
+.le-upload__use { padding: 2px 10px; font-size: 12px; font-weight: 600; }
+.le-upload__dismiss { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; color: var(--text-muted); border-color: transparent; background: transparent; }
+.le-upload__use:hover, .le-upload__dismiss:hover { background: var(--surface-hover); border-color: var(--border-strong); color: var(--text-primary); }
+.le-upload__use:focus-visible, .le-upload__dismiss:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+/* Dialog tabs: centred and easy to see. */
+.le-media-browser__tabs { justify-content: center; gap: 8px; }
+.le-media-browser__tab { padding: 10px 16px; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.le-media-browser__tab:hover { color: var(--text-primary); background: var(--surface-hover); }
+.le-media-browser__tab.is-active { color: var(--text-primary); font-weight: 700; }
+.le-media-browser__tab.is-active::after { left: 12px; right: 12px; }

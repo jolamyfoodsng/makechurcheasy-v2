@@ -60,7 +60,7 @@ MODULE_EXPORT const char *obs_module_name(void)
 
 MODULE_EXPORT const char *obs_module_description(void)
 {
-	return "MakeChurchEasy bridge for automatic OBS Move Transition setup";
+	return "MakeChurchEasy bridge: automatic OBS Move Transition setup and the built-in MakeChurchEazy dock";
 }
 
 MODULE_EXPORT const char *obs_module_author(void)
@@ -98,7 +98,15 @@ struct mce_api {
 
 static struct mce_api mce;
 
-static void *mce_lookup_symbol(const char *name)
+/* mce-obs-dock.cpp hard-codes this event number; keep it in step with OBS. */
+_Static_assert(OBS_FRONTEND_EVENT_SCRIPTING_SHUTDOWN == 36,
+	       "Update MCE_FRONTEND_EVENT_SCRIPTING_SHUTDOWN in mce-obs-dock.cpp");
+
+/* Adds the built-in MakeChurchEazy dock (mce-obs-dock.cpp). */
+void mce_dock_register(void);
+
+/* Also used by mce-obs-dock.cpp. */
+void *mce_lookup_symbol(const char *name)
 {
 #if defined(_WIN32)
 	HMODULE modules[4] = {
@@ -290,4 +298,11 @@ bool obs_module_load(void)
 	}
 	mce.register_source(&mce_bridge_source, sizeof(mce_bridge_source));
 	return true;
+}
+
+/* Runs after every module (including obs-browser) has loaded and before OBS
+ * restores the saved dock layout. */
+MODULE_EXPORT void obs_module_post_load(void)
+{
+	mce_dock_register();
 }

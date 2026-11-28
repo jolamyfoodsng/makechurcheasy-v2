@@ -24,8 +24,86 @@ export interface CompareSlide {
 }
 
 /** Gap between the two columns, in the theme's 1920 x 1080 space. */
-const COLUMN_GAP = 56;
+const COLUMN_GAP = 96;
 const MIN_COLUMN = 240;
+/** Text size for each column: the area is widened first, so the words need to shrink less. */
+const SIDE_BY_SIDE_TEXT = 0.8;
+const LINE_BY_LINE_TEXT = 0.85;
+
+const DESIGN_W = 1920;
+const DESIGN_H = 1080;
+/** How close to the screen edge the compare text may come (keeps it inside TV / projector safe areas). */
+const SAFE_X = 120;
+const SAFE_Y = 72;
+const LAYER_GAP = 32;
+/** A box or picture this wide is a background or a band, not something the text must stay clear of. */
+const BACKGROUND_WIDTH = 1500;
+
+const SHIFT_X: Record<string, number> = {
+  "top-left": 0, "middle-left": 0, "bottom-left": 0,
+  "top-center": -0.5, center: -0.5, "bottom-center": -0.5,
+  "top-right": -1, "middle-right": -1, "bottom-right": -1,
+};
+const SHIFT_Y: Record<string, number> = {
+  "top-left": 0, "top-center": 0, "top-right": 0,
+  "middle-left": -0.5, center: -0.5, "middle-right": -0.5,
+  "bottom-left": -1, "bottom-center": -1, "bottom-right": -1,
+};
+
+interface Box { left: number; right: number; top: number; bottom: number }
+
+/** A top-level layer's box on the 1920 x 1080 canvas ("auto" heights estimated from the font). */
+function boxOf(layer: ThemeLayer): Box {
+  const s = layer.style || {};
+  const h = typeof layer.h === "number" ? layer.h : (s.fontSize || 40) * (s.lineHeight || 1.3) * (s.maxLines || 1);
+  const left = layer.x + (SHIFT_X[layer.anchor] ?? 0) * layer.w;
+  const top = layer.y + (SHIFT_Y[layer.anchor] ?? 0) * h;
+  return { left, right: left + layer.w, top, bottom: top + h };
+}
+
+/**
+ * Two versions need room, so on a full-screen theme the verse area grows out toward the screen's
+ * safe edges (and down, when nothing sits below it) instead of squeezing both into the theme's
+ * own verse box. It stops short of other words, logos and pictures. A verse inside a card is left
+ * as designed, because the card would cut off anything drawn outside it.
+ */
+function widenVerseForCompare(layout: ThemeLayout, verse: ThemeLayer): ThemeLayer {
+  if (layout.format !== "fullscreen" || verse.parentId || typeof verse.h !== "number") return verse;
+  const v = boxOf(verse);
+  let left = Math.min(v.left, SAFE_X);
+  let right = Math.max(v.right, DESIGN_W - SAFE_X);
+  let bottom = Math.max(v.bottom, DESIGN_H - SAFE_Y);
+  for (const layer of layout.layers) {
+    if (layer.id === verse.id || layer.hidden || layer.parentId) continue;
+    if ((layer.type === "box" || layer.type === "image") && layer.w >= BACKGROUND_WIDTH) continue;
+    if (layer.type === "box" && !layer.style?.fill && !layer.style?.src && !layer.style?.videoSrc && !layer.style?.gradient) continue;
+    const r = boxOf(layer);
+    const overlapsRows = r.bottom > v.top && r.top < bottom;
+    if (overlapsRows && r.right <= v.left) left = Math.max(left, r.right + LAYER_GAP);
+    else if (overlapsRows && r.left >= v.right) right = Math.min(right, r.left - LAYER_GAP);
+    const overlapsColumns = r.right > left && r.left < right;
+    if (overlapsColumns && r.top >= v.bottom) bottom = Math.min(bottom, r.top - LAYER_GAP);
+  }
+  // Keep a centred verse centred.
+  if ((SHIFT_X[verse.anchor] ?? 0) === -0.5) {
+    const half = Math.min((v.left + v.right) / 2 - left, right - (v.left + v.right) / 2);
+    left = (v.left + v.right) / 2 - half;
+    right = (v.left + v.right) / 2 + half;
+  }
+  const w = Math.round(right - left);
+  const h = Math.round(bottom - v.top);
+  if (w <= verse.w && h <= verse.h) return verse;
+  const nextW = Math.max(verse.w, w);
+  const nextH = Math.max(verse.h, h);
+  const nextLeft = nextW === verse.w ? v.left : left;
+  return {
+    ...verse,
+    x: Math.round(nextLeft - (SHIFT_X[verse.anchor] ?? 0) * nextW),
+    y: Math.round(v.top - (SHIFT_Y[verse.anchor] ?? 0) * nextH),
+    w: nextW,
+    h: nextH,
+  };
+}
 
 export function compareColumnsOf(slide: CompareSlide | null | undefined): [CompareColumn, CompareColumn] | null {
   if (!slide || slide.layout !== "compare") return null;
@@ -61,10 +139,10 @@ export function applyCompareToLayout(layout: ThemeLayout, mode: CompareLayoutMod
 function shrinkVerseLayer(layout: ThemeLayout): ThemeLayout {
   const index = layout.layers.findIndex((l) => l.type === "text" && !l.hidden && isVerseTextPattern(l.content) && (l.content || "").trim() === "{text}");
   if (index < 0) return layout;
-  const verse = layout.layers[index];
+  const verse = widenVerseForCompare(layout, layout.layers[index]);
   const size = verse.style.fontSize;
   if (typeof size !== "number") return layout;
-  const style = { ...verse.style, fontSize: Math.round(size * 0.8), minFontSize: Math.max(14, Math.round(size * 0.35)) };
+  const style = { ...verse.style, fontSize: Math.round(size * LINE_BY_LINE_TEXT), minFontSize: Math.max(14, Math.round(size * 0.35)) };
   const layers = layout.layers.slice();
   layers[index] = { ...verse, style };
   return { ...layout, layers };
@@ -73,7 +151,7 @@ function shrinkVerseLayer(layout: ThemeLayout): ThemeLayout {
 function splitVerseLayer(layout: ThemeLayout): ThemeLayout {
   const index = layout.layers.findIndex((l) => l.type === "text" && !l.hidden && isVerseTextPattern(l.content) && (l.content || "").trim() === "{text}");
   if (index < 0) return layout;
-  const verse = layout.layers[index];
+  const verse = widenVerseForCompare(layout, layout.layers[index]);
   const half = Math.max(MIN_COLUMN, Math.floor((verse.w - COLUMN_GAP) / 2));
   const shift = (half + COLUMN_GAP) / 2;
   const side = across(verse.anchor);
@@ -85,7 +163,7 @@ function splitVerseLayer(layout: ThemeLayout): ThemeLayout {
   const size = verse.style.fontSize;
   // Both columns start at the same line, so the two verses read across.
   const style = typeof size === "number"
-    ? { ...verse.style, fontSize: Math.round(size * 0.72), minFontSize: Math.max(14, Math.round(size * 0.35)), verticalAlign: "top" as const }
+    ? { ...verse.style, fontSize: Math.round(size * SIDE_BY_SIDE_TEXT), minFontSize: Math.max(14, Math.round(size * 0.35)), verticalAlign: "top" as const }
     : { ...verse.style, verticalAlign: "top" as const };
   const left: ThemeLayer = { ...verse, x: x1, w: half, style };
   const right: ThemeLayer = { ...verse, id: `${verse.id}-compare`, name: `${verse.name} (2nd translation)`, content: "{text2}", x: x2, w: half, style };

@@ -993,6 +993,10 @@ export class DockObsClient {
   private _programBackgroundPendingScene: string | null = null;
   private _programBackgroundPendingForce = false;
   /** Only these scene sources were created by MCE as Program underlays. */
+  private static readonly AUTO_RECOVER_ACK_WAIT_MS = 2500;
+  private static readonly AUTO_RECOVER_COOLDOWN_MS = 30_000;
+  private static readonly AUTO_RECOVER_MAX_ATTEMPTS = 2;
+  private _overlayAutoRecover = new Map<string, { lastAt: number; failures: number }>();
   private _programBackgroundManagedScenes: Set<string> | null = null;
   private _programBackgroundManagedScenesHydrated = false;
 
@@ -1074,6 +1078,7 @@ export class DockObsClient {
       const names = Array.isArray(stored)
         ? stored.filter((value): value is string => typeof value === "string")
         : [];
+      const storedCount = new Set(names.map((name) => name.trim())).size;
       for (const name of names) {
         const trimmed = name.trim();
         if (trimmed && trimmed !== DOCK_PRESENTATION_SCENE) {
@@ -1081,30 +1086,64 @@ export class DockObsClient {
         }
       }
       this._programBackgroundManagedScenesHydrated = true;
+      // Scenes recorded before hydration were kept only in memory (see
+      // persist below); save the combined list now.
+      if (this._programBackgroundManagedScenes.size > storedCount) {
+        this.persistProgramBackgroundManagedScenes();
+      }
     }
 
     return this._programBackgroundManagedScenes;
   }
 
   private persistProgramBackgroundManagedScenes(): void {
+    // Writing before the durable list has loaded would replace it with only
+    // what this window knows, orphaning scenes added earlier.
+    if (!isNativeDockSettingsHydrated()) return;
     const names = [...this.getProgramBackgroundManagedScenes()]
       .filter((name) => name && name !== DOCK_PRESENTATION_SCENE)
       .sort();
     writeNativeDockSetting(PROGRAM_BACKGROUND_MANAGED_SCENES_KEY, names);
   }
 
+  /**
+   * The app and the OBS dock each keep their own copy of this list, and both
+   * write the same durable setting. Re-read the durable value before every
+   * write so one copy never wipes a scene the other one added — a wiped name
+   * left that scene stuck inside MCE Presentation for good.
+   */
+  private mergeStoredProgramBackgroundManagedScenes(): Set<string> {
+    const scenes = this.getProgramBackgroundManagedScenes();
+    const stored = readNativeDockSetting<unknown>(PROGRAM_BACKGROUND_MANAGED_SCENES_KEY);
+    if (!Array.isArray(stored)) return scenes;
+    for (const value of stored) {
+      if (typeof value !== "string") continue;
+      const trimmed = value.trim();
+      if (trimmed && trimmed !== DOCK_PRESENTATION_SCENE) scenes.add(trimmed);
+    }
+    return scenes;
+  }
+
   private rememberProgramBackgroundManagedScene(sceneName: string): void {
     const trimmed = sceneName.trim();
     if (!trimmed || trimmed === DOCK_PRESENTATION_SCENE) return;
     const scenes = this.getProgramBackgroundManagedScenes();
-    if (scenes.has(trimmed)) return;
+    const stored = readNativeDockSetting<unknown>(PROGRAM_BACKGROUND_MANAGED_SCENES_KEY);
+    const alreadyStored = Array.isArray(stored) && stored.includes(trimmed);
+    if (scenes.has(trimmed) && alreadyStored) return;
+    this.mergeStoredProgramBackgroundManagedScenes();
     scenes.add(trimmed);
     this.persistProgramBackgroundManagedScenes();
   }
 
   private forgetProgramBackgroundManagedScene(sceneName: string): void {
+    const trimmed = sceneName.trim();
     const scenes = this.getProgramBackgroundManagedScenes();
-    if (!scenes.delete(sceneName.trim())) return;
+    const stored = readNativeDockSetting<unknown>(PROGRAM_BACKGROUND_MANAGED_SCENES_KEY);
+    const inStored = Array.isArray(stored) && stored.includes(trimmed);
+    if (!scenes.has(trimmed) && !inStored) return;
+    this.mergeStoredProgramBackgroundManagedScenes();
+    scenes.delete(trimmed);
     this.persistProgramBackgroundManagedScenes();
   }
 
@@ -3610,8 +3649,9 @@ export class DockObsClient {
   private async removeProgramSceneUnderlaysFromPresentation(keepSceneName?: string): Promise<void> {
     try {
       await this.ensurePresentationSceneReady();
-      const managedScenes = this.getProgramBackgroundManagedScenes();
-      if (managedScenes.size === 0) return;
+      const managedScenes = this.mergeStoredProgramBackgroundManagedScenes();
+      const leftovers = await this.findUntrackedProgramUnderlays(managedScenes);
+      if (managedScenes.size === 0 && leftovers.size === 0) return;
 
       this.invalidateSceneItemListCache(DOCK_PRESENTATION_SCENE);
       const items = await this.getSceneItemListCached(DOCK_PRESENTATION_SCENE);
@@ -3619,8 +3659,9 @@ export class DockObsClient {
       for (const item of items) {
         // Do not infer ownership from the fact that a source happens to be a
         // scene. User-created nested scenes are valid sources and must remain
-        // untouched. Ownership comes only from the native MCE tracking list.
-        if (!managedScenes.has(item.sourceName)) continue;
+        // untouched. Ownership comes from the native MCE tracking list, or
+        // from the exact full-canvas placement only MCE gives an underlay.
+        if (!managedScenes.has(item.sourceName) && !leftovers.has(item.sceneItemId)) continue;
         if (keepSceneName && item.sourceName === keepSceneName) continue;
         try {
           await this.call("RemoveSceneItem", {
@@ -3643,6 +3684,67 @@ export class DockObsClient {
     } catch (err) {
       console.warn("[DockOBS] Failed to remove Program scene underlay from MCE Presentation:", err);
     }
+  }
+
+  /**
+   * Scene sources inside MCE Presentation that MCE added but lost track of
+   * (an older build, or the app and the OBS dock overwriting each other's
+   * list). MCE places every Program underlay the same way: a scene source at
+   * (0,0), stretched to exactly the canvas, uncropped. A scene the church
+   * nested themselves almost never matches that, so those are left alone.
+   */
+  private async findUntrackedProgramUnderlays(managedScenes: Set<string>): Promise<Set<number>> {
+    const found = new Set<number>();
+    try {
+      const resp = await this.call("GetSceneItemList", { sceneName: DOCK_PRESENTATION_SCENE }) as {
+        sceneItems?: Array<{
+          sourceName: string;
+          sceneItemId: number;
+          sourceType?: string;
+          isGroup?: boolean | null;
+          sceneItemTransform?: Record<string, unknown>;
+        }>;
+      };
+      const candidates = (resp.sceneItems ?? []).filter((item) => (
+        !managedScenes.has(item.sourceName) &&
+        item.sourceName !== DOCK_PRESENTATION_SCENE &&
+        !isMcePresentationManagedSource(item.sourceName) &&
+        !DockObsClient.isManagedMultiviewSceneName(item.sourceName) &&
+        item.isGroup !== true &&
+        item.sceneItemTransform
+      ));
+      if (candidates.length === 0) return found;
+
+      const { width, height } = await this.getCanvasSize();
+      let sceneNames: Set<string> | null = null;
+      for (const item of candidates) {
+        const t = item.sceneItemTransform ?? {};
+        const num = (key: string) => Number(t[key] ?? 0);
+        const fitsCanvas =
+          t.boundsType === "OBS_BOUNDS_STRETCH" &&
+          Math.round(num("boundsWidth")) === width &&
+          Math.round(num("boundsHeight")) === height &&
+          Math.round(num("positionX")) === 0 &&
+          Math.round(num("positionY")) === 0 &&
+          num("rotation") === 0 &&
+          num("cropLeft") === 0 && num("cropTop") === 0 &&
+          num("cropRight") === 0 && num("cropBottom") === 0;
+        if (!fitsCanvas) continue;
+
+        let isScene = item.sourceType === "OBS_SOURCE_TYPE_SCENE";
+        if (!isScene && !item.sourceType) {
+          if (!sceneNames) {
+            const list = await this.call("GetSceneList", {}) as { scenes?: Array<{ sceneName: string }> };
+            sceneNames = new Set((list.scenes ?? []).map((scene) => scene.sceneName));
+          }
+          isScene = sceneNames.has(item.sourceName);
+        }
+        if (isScene) found.add(item.sceneItemId);
+      }
+    } catch {
+      // Best effort: without the item details only tracked scenes are cleaned.
+    }
+    return found;
   }
 
   private async ensureNoProgramSceneUnderlayInPresentation(force = false): Promise<void> {
@@ -5771,10 +5873,78 @@ export class DockObsClient {
       );
       // A blank is not new content and must not release a waiting reveal.
       if (targetSource && packet.blanked !== true) this.noteSourcePacketDelivered(targetSource);
+      if (targetSource) this.watchOverlayRenderAndRecover(tabType, packet, targetSource);
       return true;
     } catch {
       return false;
     }
+  }
+
+  /**
+   * Do what operators otherwise do by hand with OBS's "Refresh cache of
+   * current page" button. Every MCE overlay page reports back after it draws
+   * a packet. If OBS accepted the packet but the page never reports, that
+   * page is stuck (loaded before the overlay server was up, lost its
+   * connection, or still running an older overlay). Reload just that source
+   * with the current content baked into its CSS, so it comes back showing
+   * the right thing.
+   *
+   * Guard rails so a healthy page is never flashed for nothing:
+   *  - only when this window is receiving render reports at all;
+   *  - only if no newer packet was sent to the source meanwhile;
+   *  - at most once every 30 seconds per source;
+   *  - after two reloads that did not bring the page back, stop trying until
+   *    it reports again.
+   */
+  private watchOverlayRenderAndRecover(
+    tabType: CssOverlayPacketTab,
+    packet: Record<string, unknown>,
+    sourceName: string,
+  ): void {
+    const timestamp = Number(packet.timestamp);
+    const mode = packet.mode;
+    if (!Number.isFinite(timestamp) || timestamp <= 0) return;
+    if (mode !== "fullscreen" && mode !== "lower-third") return;
+    if (packet.action === "clear") return;
+
+    void (async () => {
+      if (!overlayBridge.isConnected() || !overlayBridge.hasSeenRenderAck()) return;
+      const rendered = await this.waitForOverlayRenderAck(
+        tabType,
+        timestamp,
+        mode,
+        DockObsClient.AUTO_RECOVER_ACK_WAIT_MS,
+        undefined,
+        sourceName,
+      ).catch(() => true);
+
+      const state = this._overlayAutoRecover.get(sourceName) ?? { lastAt: 0, failures: 0 };
+      if (rendered) {
+        if (state.failures > 0) this._overlayAutoRecover.set(sourceName, { ...state, failures: 0 });
+        return;
+      }
+
+      const latest = this._lastCssOverlayPacketBySource[sourceName];
+      if (latest && Number(latest.timestamp) > timestamp) return; // a newer packet is being checked
+      const now = Date.now();
+      if (now - state.lastAt < DockObsClient.AUTO_RECOVER_COOLDOWN_MS) return;
+      if (state.failures >= DockObsClient.AUTO_RECOVER_MAX_ATTEMPTS) return;
+      this._overlayAutoRecover.set(sourceName, { lastAt: now, failures: state.failures + 1 });
+
+      console.warn(`[DockOBS] "${sourceName}" did not draw the last packet; refreshing it.`);
+      try {
+        const source = latest ?? packet;
+        const themeCss = this._lastCssOverlayThemeCssBySource[sourceName] || "";
+        const css = this.buildCssOverlayDataCss({ ...source, timestamp: Date.now() }, themeCss);
+        await this.call("SetInputSettings", { inputName: sourceName, inputSettings: { css } });
+        await this.call("PressInputPropertiesButton", {
+          inputName: sourceName,
+          propertyName: "refreshnocache",
+        });
+      } catch (err) {
+        console.warn(`[DockOBS] Could not refresh "${sourceName}":`, err);
+      }
+    })();
   }
 
   private noteSourcePacketDelivered(source: string): void {

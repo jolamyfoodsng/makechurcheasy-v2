@@ -9,6 +9,13 @@ import { Suspense, useState, useEffect, useCallback, useMemo, useRef, type CSSPr
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
 import { dockClient, dockBridge, type DockStateMessage } from "../services/dockBridge";
+import {
+  readVerseAiOpen,
+  readVerseAiTabHidden,
+  writeVerseAiOpen,
+  writeVerseAiTabHidden,
+} from "./dockVerseAi";
+import type { VerseAiActivity, VerseAiControl, VerseAiHeardSummary } from "./tabs/DockLmTab";
 import { dockObsClient, type DockObsStatus } from "./dockObsClient";
 import {
   DOCK_TABS,
@@ -334,6 +341,8 @@ function DockPageContent({
   // Output software (OBS / vMix). A parent view that asks for a specific
   // target (e.g. the Studio) always wins over this Dock-level choice.
   const [outputSoftware, setOutputSoftware] = useState<DockOutputSoftware>(() => readDockOutputSoftware());
+  // Verse AI is a Dock tab; churches that don't use it can hide it from the menu.
+  const [verseAiTabHidden, setVerseAiTabHidden] = useState<boolean>(() => readVerseAiTabHidden());
   // Follow the OBS/vMix choice made elsewhere in the app (the setup page, the home page) while
   // the Dock stays open: the vMix Dock window is hidden, not closed, so it isn't reloaded.
   useEffect(() => {
@@ -431,6 +440,7 @@ function DockPageContent({
     if (isFreePlan) {
       for (const tab of FREE_PLAN_HIDDEN_DOCK_TABS) ids.add(tab);
     }
+    // The Presentation Studio shows Verse AI beside the Bible list instead of as a tab.
     return ids;
   }, [hiddenTabsKey, isFreePlan]);
   const visibleDockTabs = useMemo(() => DOCK_TABS.filter((tab) => !hiddenTabIds.has(tab.id)), [hiddenTabIds]);
@@ -780,6 +790,105 @@ function DockPageContent({
     }
     return mounted;
   }, [isFreePlan, renderedTab, visitedTabs]);
+
+  // Verse AI lives in the Bible tab: the "Verse AI" button at the right of the
+  // chapter bar opens it at the top of the tab, and it can be enlarged to fill
+  // the tab. It stays mounted while closed so heard verses and edits are kept.
+  const [verseAiExpanded, setVerseAiExpanded] = useState(false);
+  const [verseAiOpen, setVerseAiOpen] = useState<boolean>(() => readVerseAiOpen());
+  const [verseAiActivity, setVerseAiActivity] = useState<VerseAiActivity>({ status: "offline", heard: 0, latest: null });
+  const verseAiControlRef = useRef<VerseAiControl | null>(null);
+  // While Verse AI is closed, a newly heard verse shows as a small banner at the
+  // bottom of the Bible tab (it never covers the verses).
+  const [verseAiBanner, setVerseAiBanner] = useState<VerseAiHeardSummary | null>(null);
+  const verseAiBannerSeenRef = useRef<string>("");
+  const toggleVerseAiExpanded = useCallback(() => setVerseAiExpanded((prev) => !prev), []);
+  const toggleVerseAiOpen = useCallback(() => {
+    setVerseAiExpanded(false);
+    setVerseAiOpen((prev) => {
+      writeVerseAiOpen(!prev);
+      return !prev;
+    });
+  }, []);
+  const showVerseAiInBible = !verseAiTabHidden && !presentationBibleLmSplit;
+  const verseAiPanelVisible = verseAiOpen || verseAiExpanded;
+  const latestHeard = verseAiActivity.latest;
+  useEffect(() => {
+    const key = latestHeard?.key ?? "";
+    if (!key || key === verseAiBannerSeenRef.current) return;
+    verseAiBannerSeenRef.current = key;
+    if (!showVerseAiInBible || verseAiPanelVisible) return;
+    setVerseAiBanner(latestHeard);
+  }, [latestHeard, showVerseAiInBible, verseAiPanelVisible]);
+  useEffect(() => {
+    if (verseAiPanelVisible || !showVerseAiInBible || verseAiActivity.status === "offline") setVerseAiBanner(null);
+  }, [showVerseAiInBible, verseAiActivity.status, verseAiPanelVisible]);
+  useEffect(() => {
+    if (!verseAiBanner) return;
+    const timer = window.setTimeout(() => setVerseAiBanner(null), 20_000);
+    return () => window.clearTimeout(timer);
+  }, [verseAiBanner]);
+  const verseAiBannerEl = verseAiBanner && showVerseAiInBible && !verseAiPanelVisible ? (
+    <div className="dock-verse-ai-banner" role="status" aria-live="polite" data-testid="dock-verse-ai-banner">
+      <span className="dock-verse-ai-banner__dot" aria-hidden="true" />
+      <button
+        type="button"
+        className="dock-verse-ai-banner__body"
+        onClick={() => {
+          setVerseAiBanner(null);
+          setVerseAiOpen(true);
+          writeVerseAiOpen(true);
+        }}
+        title="Open Verse AI"
+      >
+        <span className="dock-verse-ai-banner__eyebrow">
+          {verseAiBanner.suggestion ? "Verse AI suggests" : "Verse AI heard"}
+        </span>
+        <span className="dock-verse-ai-banner__ref">{verseAiBanner.label}</span>
+        {verseAiBanner.snippet && <span className="dock-verse-ai-banner__text">{verseAiBanner.snippet}</span>}
+      </button>
+      <button
+        type="button"
+        className="dock-verse-ai-banner__show"
+        onClick={() => {
+          verseAiControlRef.current?.showHeardVerse(verseAiBanner.key);
+          setVerseAiBanner(null);
+        }}
+        data-testid="dock-verse-ai-banner-show"
+      >
+        Show
+      </button>
+      <button
+        type="button"
+        className="dock-verse-ai-banner__close"
+        onClick={() => setVerseAiBanner(null)}
+        aria-label="Dismiss"
+        title="Dismiss"
+      >
+        <Icon name="close" size={13} />
+      </button>
+    </div>
+  ) : null;
+  const verseAiLive = verseAiActivity.status === "listening" || verseAiActivity.status === "starting";
+  const verseAiButton = showVerseAiInBible ? (
+    <button
+      type="button"
+      className={`dock-verse-ai-toggle${verseAiOpen || verseAiExpanded ? " dock-verse-ai-toggle--open" : ""}${verseAiLive ? " dock-verse-ai-toggle--live" : ""}`}
+      onClick={toggleVerseAiOpen}
+      aria-pressed={verseAiOpen || verseAiExpanded}
+      title={verseAiOpen ? "Hide Verse AI" : verseAiLive ? "Verse AI is listening. Show it" : "Show Verse AI"}
+      aria-label={verseAiActivity.heard > 0
+        ? `Verse AI, ${verseAiActivity.heard} heard ${verseAiActivity.heard === 1 ? "verse" : "verses"}`
+        : "Verse AI"}
+      data-testid="dock-verse-ai-button"
+    >
+      <span className="dock-verse-ai-toggle__dot" aria-hidden="true" />
+      <span className="dock-verse-ai-toggle__label">Verse AI</span>
+      {verseAiActivity.heard > 0 && (
+        <span className="dock-verse-ai-toggle__count">{verseAiActivity.heard > 9 ? "9+" : verseAiActivity.heard}</span>
+      )}
+    </button>
+  ) : null;
 
   useEffect(() => {
     saveDockStagedItem(staged);
@@ -1531,6 +1640,37 @@ function DockPageContent({
                   </div>
                 )}
 
+                {/* Verse AI at the top of the Bible tab: show or hide. */}
+                {!presentationBibleLmSplit && (
+                  <div className="dock-sidebar__subpanel" data-testid="dock-verse-ai-visibility">
+                    <div className="dock-sidebar__section-label">{t('dock.verseAi.bibleSetting', 'Verse AI in the Bible tab')}</div>
+                    <div className="dock-appearance-mode" role="group" aria-label={t('dock.verseAi.bibleSetting', 'Verse AI in the Bible tab')}>
+                      {([
+                        [false, t('dock.verseAi.show', 'Show')],
+                        [true, t('dock.verseAi.hide', 'Hide')],
+                      ] as const).map(([hidden, label]) => (
+                        <button
+                          key={String(hidden)}
+                          type="button"
+                          className={`dock-appearance-mode__button${verseAiTabHidden === hidden ? " dock-appearance-mode__button--active" : ""}`}
+                          onClick={() => {
+                            writeVerseAiTabHidden(hidden);
+                            setVerseAiTabHidden(hidden);
+                            if (hidden) setVerseAiExpanded(false);
+                          }}
+                          aria-pressed={verseAiTabHidden === hidden}
+                          data-testid={`dock-verse-ai-${hidden ? "hide" : "show"}`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="dock-sidebar__hint">
+                      {t('dock.verseAi.bibleSettingHint', 'Verse AI is started and stopped in the MakeChurchEazy app. Hiding it here does not stop it.')}
+                    </div>
+                  </div>
+                )}
+
                 {/* Appearance */}
                 <button
                   type="button"
@@ -2146,19 +2286,43 @@ function DockPageContent({
                       </section>
                     </div>
                   ) : (
-                    <DockBibleTab
-                      staged={staged}
-                      onStage={handleStage}
-                      productionDefaults={productionSettings.bible}
-                      appConnected={appConnected}
-                      presentationOutputTarget={presentationOutputTarget}
-                      searchPlacement={searchPlacement}
-                      onSaveFeedback={showDockSaveFeedback}
-                      fullscreenOnly={hideLowerThirdControls}
-                      showHistory={showHistory}
-                      onHistoryClose={handleHistoryClose}
-                      onToggleMenu={() => setShowSettingsMenu((prev) => !prev)}
-                    />
+                    <div className="dock-bible-with-verse-ai">
+                      {showVerseAiInBible && (
+                        <div
+                          className={`dock-verse-ai-top${verseAiExpanded ? " dock-verse-ai-top--expanded" : ""}`}
+                          hidden={!verseAiOpen && !verseAiExpanded}
+                        >
+                          <DockLmTab
+                            presentationOutputTarget={presentationOutputTarget}
+                            enablePresentationMicControls={enablePresentationAssistantMicControls}
+                            variant="bible"
+                            expanded={verseAiExpanded}
+                            onToggleExpanded={toggleVerseAiExpanded}
+                            onToggleCollapsed={toggleVerseAiOpen}
+                            onActivity={setVerseAiActivity}
+                            controlRef={verseAiControlRef}
+                            onOpenInBible={() => setVerseAiExpanded(false)}
+                          />
+                        </div>
+                      )}
+                      <div className="dock-bible-with-verse-ai__bible" hidden={showVerseAiInBible && verseAiExpanded}>
+                        <DockBibleTab
+                          staged={staged}
+                          onStage={handleStage}
+                          productionDefaults={productionSettings.bible}
+                          appConnected={appConnected}
+                          presentationOutputTarget={presentationOutputTarget}
+                          searchPlacement={searchPlacement}
+                          onSaveFeedback={showDockSaveFeedback}
+                          fullscreenOnly={hideLowerThirdControls}
+                          chapterBarAccessory={verseAiButton}
+                          showHistory={showHistory}
+                          onHistoryClose={handleHistoryClose}
+                          onToggleMenu={() => setShowSettingsMenu((prev) => !prev)}
+                        />
+                      </div>
+                      {verseAiBannerEl}
+                    </div>
                   )}
                 </div>
               )}
@@ -2215,7 +2379,10 @@ function DockPageContent({
 
               {/* ═══ HORIZONTAL TAB NAVIGATION (bottom of main dock, hidden when vertical) ═══ */}
               {!verticalTabs && (
-                <nav className="dock-bottom-nav" aria-label={t('page.dockSections')}>
+                <nav
+                  className="dock-bottom-nav"
+                  aria-label={t('page.dockSections')}
+                >
                   {bottomDockTabs.map((tab) => (
                     <button
                       key={tab.id}

@@ -121,4 +121,113 @@ describe("LmDockService reconnection and connection watchdog", () => {
     await vi.advanceTimersByTimeAsync(25_000);
     expect(service.getSnapshot().status).toBe("idle");
   });
+
+  it("a reconnect keeps the listening clock but restarts the stream's age, so it does not recycle at every pause", async () => {
+    const startPromise = service.startListening();
+    await vi.advanceTimersByTimeAsync(100);
+    await startPromise;
+    const harness = service as unknown as {
+      sessionStartTime: number;
+      lastSessionRecycleAt: number;
+      lastSpeechReceivedAt: number;
+      snapshot: LmDockSnapshot;
+    };
+    const startedAt = service.getSnapshot().startedAt ?? 0;
+
+    // 16 minutes later, after speech one second ago, the stream is recycled.
+    vi.setSystemTime(Date.now() + 16 * 60_000);
+    const spokeAt = Date.now() - 1_000;
+    harness.lastSpeechReceivedAt = spokeAt;
+    harness.snapshot = { ...harness.snapshot, lastSpeechAt: spokeAt };
+    const recycle = service.startListening(undefined, { reconnect: true });
+    await vi.advanceTimersByTimeAsync(100);
+    await recycle;
+
+    const snap = service.getSnapshot();
+    expect(snap.startedAt).toBe(startedAt);
+    expect(snap.lastSpeechAt).toBe(spokeAt);
+    expect(Date.now() - harness.sessionStartTime).toBeLessThan(1_000);
+    expect(Date.now() - harness.lastSessionRecycleAt).toBeLessThan(1_000);
+    expect(snap.inactivityPrompt ?? null).toBeNull();
+  });
+
+  describe("catches a session that goes quiet while it says listening", () => {
+    type Cb<T> = (event: { payload: T }) => void;
+    let onLevel: Cb<{ level: number }>;
+    let onStatus: Cb<{ status: string }>;
+    let onTranscript: Cb<{ text: string; end_of_turn: boolean; audio_start: number; audio_end: number }>;
+
+    const startConnected = async () => {
+      listenMock.mockImplementation((event: string, cb: unknown) => {
+        if (event === "assemblyai-audio-level") onLevel = cb as typeof onLevel;
+        if (event === "assemblyai-status") onStatus = cb as typeof onStatus;
+        if (event === "assemblyai-transcript") onTranscript = cb as typeof onTranscript;
+        return Promise.resolve(() => {});
+      });
+      const startPromise = service.startListening();
+      await vi.advanceTimersByTimeAsync(100);
+      await startPromise;
+      onStatus({ payload: { status: "connected" } });
+      expect(service.getSnapshot().status).toBe("listening");
+      invokeMock.mockClear();
+    };
+    const restarted = () =>
+      invokeMock.mock.calls.some(([cmd]) => cmd === "stop_assemblyai_stream");
+
+    it("reconnects when the microphone audio stops arriving", async () => {
+      await startConnected();
+      onLevel({ payload: { level: 0.3 } });
+      await vi.advanceTimersByTimeAsync(5_000);
+      expect(restarted()).toBe(false);
+      await vi.advanceTimersByTimeAsync(10_000);
+      expect(restarted()).toBe(true);
+    });
+
+    it("reconnects when people speak but no words come back", async () => {
+      await startConnected();
+      for (let i = 0; i < 70; i += 1) {
+        onLevel({ payload: { level: 0.4 } });
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      expect(restarted()).toBe(true);
+    });
+
+    it("keeps the session when words keep coming back", async () => {
+      await startConnected();
+      for (let i = 0; i < 90; i += 1) {
+        onLevel({ payload: { level: 0.4 } });
+        if (i % 10 === 0) {
+          onTranscript({ payload: { text: "and Paul says", end_of_turn: false, audio_start: 0, audio_end: 0 } });
+        }
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      expect(restarted()).toBe(false);
+      expect(service.getSnapshot().status).toBe("listening");
+    });
+
+    it("does not reconnect during quiet moments", async () => {
+      await startConnected();
+      for (let i = 0; i < 90; i += 1) {
+        onLevel({ payload: { level: 0.02 } });
+        await vi.advanceTimersByTimeAsync(1_000);
+      }
+      expect(restarted()).toBe(false);
+    });
+  });
+
+  it("a restart goes ahead even if stopping the old stream never finishes", async () => {
+    const startPromise = service.startListening();
+    await vi.advanceTimersByTimeAsync(100);
+    await startPromise;
+    invokeMock.mockImplementation((cmd: string) =>
+      cmd === "stop_assemblyai_stream" ? new Promise(() => {}) : Promise.resolve(undefined),
+    );
+    invokeMock.mockClear();
+
+    const restart = service.startListening(undefined, { reconnect: true });
+    await vi.advanceTimersByTimeAsync(8_000);
+    await restart;
+
+    expect(invokeMock).toHaveBeenCalledWith("start_assemblyai_stream", expect.anything());
+  });
 });

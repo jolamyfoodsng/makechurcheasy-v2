@@ -5,7 +5,7 @@
  * Resolves straight into a fast chapter reader with stage / live actions per verse.
  */
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DOCK_THEMES_REFRESHED_EVENT,
   findRefreshedTheme,
@@ -249,6 +249,8 @@ interface Props {
   onHistoryClose?: () => void;
   onSaveFeedback?: (message: string) => void;
   onToggleMenu?: () => void;
+  /** Shown at the right of the chapter bar, before its menu (the Verse AI button). */
+  chapterBarAccessory?: ReactNode;
 }
 
 type OverlayMode = "fullscreen" | "lower-third";
@@ -1707,6 +1709,7 @@ function DockBibleTab({
   onHistoryClose,
   onSaveFeedback,
   onToggleMenu,
+  chapterBarAccessory,
 }: Props) {
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
@@ -8126,6 +8129,7 @@ function DockBibleTab({
       </div>
 
       <div className="dock-bible-chapter-bar__actions" ref={chapterBarActionsRef}>
+        {chapterBarAccessory}
         {isConstrained ? (
           <>
             <button

@@ -9,7 +9,7 @@ const { pipeline } = require("stream/promises");
 const projectRoot = path.resolve(__dirname, "..");
 const pluginSourceDir = path.join(projectRoot, "native", "obs-mce-bridge");
 const outputRoot = path.join(projectRoot, "src-tauri", "resources", "obs-mce-bridge");
-const bridgeVersion = process.env.MCE_OBS_BRIDGE_VERSION || "1.0.0";
+const bridgeVersion = process.env.MCE_OBS_BRIDGE_VERSION || "1.1.0";
 const obsSdkVersion = process.env.MCE_OBS_SDK_VERSION || "31.0.0";
 const simdeVersion = process.env.MCE_SIMDE_VERSION || "0.8.2";
 const downloadTimeoutMs = Number.parseInt(
@@ -40,7 +40,7 @@ function getBundlePlatform() {
 
 function sourceFingerprint() {
   const hash = crypto.createHash("sha256");
-  for (const file of ["CMakeLists.txt", "obsconfig.h.in", "mce-obs-bridge.c"]) {
+  for (const file of ["CMakeLists.txt", "obsconfig.h.in", "mce-obs-bridge.c", "mce-obs-dock.cpp"]) {
     hash.update(fs.readFileSync(path.join(pluginSourceDir, file)));
   }
   hash.update(fs.readFileSync(__filename));
@@ -266,7 +266,7 @@ async function main() {
     // provides the MSVC-compatible frontend and headers; GNU-style clang does
     // not, even though it may define _MSC_VER for the Windows target.
     const compilerArgs = platform === "win32" && hasCommand("clang-cl")
-      ? ["-DCMAKE_C_COMPILER=clang-cl"]
+      ? ["-DCMAKE_C_COMPILER=clang-cl", "-DCMAKE_CXX_COMPILER=clang-cl"]
       : [];
     // `npm run` prepends node_modules/.bin to PATH. On Windows that folder has an
     // `rc` shim (from the npm "rc" package) that shadows the real Windows

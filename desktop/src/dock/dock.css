@@ -13459,6 +13459,7 @@ body.dock-modal-open {
 
 .dock-bottom-nav {
   display: grid;
+  /* One column per visible tab, so the bar never wraps to a second row. */
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 0;
   width: 100%;
@@ -45617,4 +45618,933 @@ textarea.dock-lt-field-input {
   font-size: 9px;
   font-weight: 600;
   pointer-events: none;
+}
+
+/* ── Verse AI at the top of the Bible tab ── */
+.dock-bible-with-verse-ai {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dock-verse-ai-top {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  max-height: 46%;
+  border-bottom: 1px solid var(--dock-border);
+}
+
+/* Room for the whole edit form while a heard verse is being corrected. */
+.dock-verse-ai-top:has(.verse-ai-root--editing) {
+  max-height: 78%;
+}
+
+.dock-verse-ai-top[hidden] {
+  display: none;
+}
+
+/* "Verse AI" button at the right of the Bible chapter bar. */
+.dock-verse-ai-toggle {
+  flex-shrink: 0;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.dock-verse-ai-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.dock-verse-ai-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+}
+
+.dock-verse-ai-toggle--open {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text-primary);
+}
+
+.dock-verse-ai-toggle__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-disabled);
+  flex-shrink: 0;
+}
+
+.dock-verse-ai-toggle--live {
+  border-color: var(--success-border);
+}
+
+.dock-verse-ai-toggle--live .dock-verse-ai-toggle__dot {
+  background: var(--success);
+}
+
+.dock-verse-ai-toggle__count {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-sm);
+  background: var(--success);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.dock-verse-ai-top--expanded {
+  flex: 1 1 auto;
+  max-height: none;
+  border-bottom: 0;
+}
+
+.dock-bible-with-verse-ai__bible {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.dock-bible-with-verse-ai__bible[hidden] {
+  display: none;
+}
+
+.verse-ai-root--compact .verse-ai-header,
+.verse-ai-root--collapsed .verse-ai-header {
+  padding: 4px 8px;
+}
+
+.verse-ai-root--compact .verse-ai-header__icon,
+.verse-ai-root--collapsed .verse-ai-header__icon {
+  width: 26px;
+  height: 26px;
+}
+
+.verse-ai-root--collapsed .verse-ai-header {
+  border-bottom: 0;
+}
+
+.verse-ai-header__count {
+  flex-shrink: 0;
+  height: 18px;
+  padding: 0 6px;
+  display: inline-flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--success-bg);
+  color: var(--success);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.verse-ai-header__close {
+  flex-shrink: 0;
+  height: 30px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 12px;
+  border: 1px solid var(--text-primary);
+  border-radius: var(--radius);
+  background: var(--text-primary);
+  color: var(--bg);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: opacity var(--transition);
+}
+
+.verse-ai-header__close:hover {
+  opacity: 0.88;
+}
+
+.verse-ai-header__close:focus-visible,
+.verse-ai-header__icon:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+}
+
+.verse-ai-top__body {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.verse-ai-top__transcript {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 6px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+}
+
+.verse-ai-top__transcript svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.verse-ai-top__transcript p {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.verse-ai-top__list {
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 8px;
+}
+
+.verse-ai-top__list .verse-ai-card {
+  margin-bottom: 0;
+}
+
+.verse-ai-top__more {
+  align-self: flex-start;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.verse-ai-top__more:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.verse-ai-top__more:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+}
+
+/* Suggestion banner at the bottom of the Bible tab while Verse AI is closed. */
+.dock-verse-ai-banner {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 8px;
+  padding: 6px 6px 6px 10px;
+  border: 1px solid var(--primary-soft-border);
+  border-left: 3px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+.dock-verse-ai-banner__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--success);
+  flex-shrink: 0;
+}
+
+.dock-verse-ai-banner__body {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 6px;
+  align-items: baseline;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dock-verse-ai-banner__eyebrow {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.dock-verse-ai-banner__ref {
+  font-size: 13px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.dock-verse-ai-banner__text {
+  min-width: 0;
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-verse-ai-banner__show {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: #ffffff;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.dock-verse-ai-banner__show:hover {
+  background: var(--primary-hover);
+}
+
+.dock-verse-ai-banner__close {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.dock-verse-ai-banner__close:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.dock-verse-ai-banner__body:focus-visible,
+.dock-verse-ai-banner__show:focus-visible,
+.dock-verse-ai-banner__close:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+}
+
+.verse-ai-top__empty,
+.verse-ai-top__hint {
+  margin: 0;
+  padding: 8px;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--text-muted);
+}
+
+.verse-ai-top__empty strong {
+  color: var(--text-primary);
+}
+
+.verse-ai-top__hint {
+  flex-shrink: 0;
+  padding-top: 0;
+  font-size: 11px;
+}
+
+/* ══ Verse AI tab ══════════════════════════════════════════════════════ */
+.verse-ai-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px;
+  background: var(--dock-surface);
+  border-bottom: 1px solid var(--dock-border);
+  flex-shrink: 0;
+}
+
+.verse-ai-header__title {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.verse-ai-header__name {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dock-text);
+}
+
+.verse-ai-header__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 11px;
+  color: var(--dock-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.verse-ai-header__dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-disabled);
+  flex-shrink: 0;
+}
+
+.verse-ai-header__status--on { color: var(--success); }
+.verse-ai-header__status--on .verse-ai-header__dot { background: var(--success); }
+.verse-ai-header__status--starting { color: var(--warning); }
+.verse-ai-header__status--starting .verse-ai-header__dot { background: var(--warning); }
+
+.verse-ai-header__chip {
+  padding: 2px 6px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--dock-text-dim);
+  white-space: nowrap;
+}
+
+.verse-ai-header__icon {
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text-dim);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition), color var(--transition);
+}
+
+.verse-ai-header__icon:hover {
+  background: var(--surface-hover);
+  color: var(--dock-text);
+}
+
+.verse-ai-switch {
+  position: relative;
+  width: 40px;
+  height: 22px;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--border-strong);
+  border-radius: 11px;
+  background: var(--surface-raised);
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.verse-ai-switch__knob {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: left var(--transition), background var(--transition);
+}
+
+.verse-ai-switch--on {
+  background: var(--success);
+  border-color: var(--success);
+}
+
+.verse-ai-switch--on .verse-ai-switch__knob {
+  left: 20px;
+  background: #ffffff;
+}
+
+.verse-ai-header__icon:focus-visible,
+.verse-ai-switch:focus-visible,
+.verse-ai-btn:focus-visible,
+.verse-ai-card:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+}
+
+/* Off screen */
+.verse-ai-intro {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 24px 16px;
+  text-align: left;
+}
+
+.verse-ai-intro__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary-soft);
+  border: 1px solid var(--primary-soft-border);
+  color: var(--accent-blue);
+}
+
+.verse-ai-intro__title {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--dock-text);
+}
+
+.verse-ai-intro__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.verse-ai-intro__hint {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dock-text-dim);
+}
+
+.verse-ai-intro__start {
+  height: 36px;
+  padding: 0 16px;
+  font-size: 13px;
+}
+
+/* Buttons */
+.verse-ai-btn {
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.verse-ai-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.verse-ai-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.verse-ai-btn--primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.verse-ai-btn--primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+  border-color: var(--primary-hover);
+}
+
+.verse-ai-btn--icon {
+  width: 28px;
+  padding: 0;
+  color: var(--text-secondary);
+}
+
+.verse-ai-btn--on {
+  border-color: var(--primary-soft-border);
+  background: var(--primary-soft);
+  color: var(--accent-blue);
+}
+
+/* Heard verse card */
+.verse-ai-card {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 8px 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: var(--dock-surface);
+  cursor: pointer;
+  user-select: none;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.verse-ai-card:hover {
+  background: var(--surface-hover);
+}
+
+.verse-ai-card--pinned {
+  border-left: 3px solid var(--primary);
+  border-radius: 0 var(--radius) var(--radius) 0;
+}
+
+.verse-ai-card--selected,
+.verse-ai-card--selected:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  cursor: default;
+}
+
+/* The most recently heard verse stands out in the user's accent colour. */
+.verse-ai-card--newest:not(.verse-ai-card--selected) {
+  border-color: var(--primary-soft-border);
+  background: var(--primary-soft);
+  box-shadow: inset 3px 0 0 var(--primary);
+}
+
+.verse-ai-card--newest .verse-ai-card__time:not(.verse-ai-card__time--live) {
+  color: var(--accent-blue);
+}
+
+.verse-ai-card--live:not(.verse-ai-card--selected) {
+  border-color: var(--success-border);
+}
+
+.verse-ai-card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.verse-ai-card__ref {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dock-text);
+}
+
+.verse-ai-card__version {
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--dock-text-dim);
+}
+
+.verse-ai-card__tag {
+  padding: 0 5px;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: var(--radius-sm);
+  font-size: 10px;
+  font-weight: 600;
+  color: var(--accent-blue);
+}
+
+.verse-ai-card__time {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: var(--dock-text-dim);
+}
+
+.verse-ai-card__time--selected { color: var(--accent-blue); }
+.verse-ai-card__time--live { color: var(--success); font-weight: 600; }
+
+.verse-ai-card__text {
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--dock-text-dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.verse-ai-card__text--full {
+  white-space: normal;
+  color: var(--dock-text);
+  user-select: text;
+}
+
+.verse-ai-card__hint {
+  font-size: 11px;
+  color: var(--dock-text-dim);
+}
+
+.verse-ai-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.verse-ai-card__more {
+  margin-left: auto;
+}
+
+/* Right-click menu */
+.verse-ai-menu {
+  position: fixed;
+  z-index: 10003;
+  width: 228px;
+  box-sizing: border-box;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  box-shadow: var(--mce-modal-shadow, 0 12px 32px rgba(0, 0, 0, 0.35));
+}
+
+.verse-ai-menu__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+  padding-bottom: 6px;
+  margin-bottom: 2px;
+  border-bottom: 1px solid var(--border-subtle);
+}
+
+.verse-ai-menu__tile {
+  height: 52px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.verse-ai-menu__tile:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.verse-ai-menu__tile--primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.verse-ai-menu__tile--primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.verse-ai-menu__tile:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.verse-ai-menu__item {
+  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text);
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.verse-ai-menu__item span {
+  flex: 1;
+}
+
+.verse-ai-menu__item kbd {
+  font: inherit;
+  font-size: 11px;
+  color: var(--dock-text-dim);
+}
+
+.verse-ai-menu__item:hover,
+.verse-ai-menu__item:focus-visible,
+.verse-ai-menu__tile:focus-visible {
+  background: var(--surface-hover);
+  outline: none;
+}
+
+.verse-ai-menu__item--danger {
+  color: var(--danger-text, var(--error));
+}
+
+.verse-ai-menu__divider {
+  height: 1px;
+  margin: 4px 0;
+  background: var(--border-subtle);
+}
+
+/* Edit a misheard verse */
+.verse-ai-edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px;
+  margin-bottom: 6px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--dock-surface);
+}
+
+.verse-ai-edit__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.verse-ai-edit__title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-blue);
+}
+
+.verse-ai-edit__heard {
+  font-size: 11px;
+  color: var(--dock-text-dim);
+}
+
+.verse-ai-edit__row {
+  display: flex;
+  gap: 6px;
+}
+
+.verse-ai-edit__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 11px;
+  color: var(--dock-text-dim);
+}
+
+.verse-ai-edit__field--grow {
+  flex: 1;
+  min-width: 0;
+}
+
+.verse-ai-edit__field--version {
+  width: 76px;
+}
+
+.verse-ai-edit__field input,
+.verse-ai-edit__field select,
+.verse-ai-edit__field textarea {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 6px 8px;
+  border: 1px solid var(--input-border, var(--border));
+  border-radius: var(--radius);
+  background: var(--input-bg, var(--surface-raised));
+  color: var(--dock-text);
+  font: inherit;
+  font-size: 12px;
+}
+
+.verse-ai-edit__field input {
+  height: 32px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.verse-ai-edit__field select {
+  height: 32px;
+}
+
+.verse-ai-edit__field textarea {
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.verse-ai-edit__field input:focus,
+.verse-ai-edit__field select:focus,
+.verse-ai-edit__field textarea:focus {
+  outline: none;
+  border-color: var(--primary);
+  box-shadow: 0 0 0 1px var(--primary);
+}
+
+.verse-ai-edit__note,
+.verse-ai-edit__error {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--dock-text-dim);
+}
+
+.verse-ai-edit__error {
+  color: var(--danger-text, var(--error));
+}
+
+.verse-ai-edit__actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.verse-ai-edit__spacer {
+  flex: 1;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .verse-ai-switch__knob,
+  .verse-ai-card,
+  .verse-ai-btn {
+    transition: none;
+  }
 }

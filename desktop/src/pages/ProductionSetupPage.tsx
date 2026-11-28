@@ -224,7 +224,6 @@ function ObsSetup() {
   const [copied, copy] = useCopy();
   const base = useDockBaseUrl();
   const dockUrl = `${base}/dock`;
-  const assistantUrl = `${base}/lm-dock`;
 
   useEffect(() => obsService.onStatusChange((next) => setStatus(next)), []);
 
@@ -266,11 +265,10 @@ function ObsSetup() {
           >
             <p>In OBS: <strong>Tools → WebSocket Server Settings</strong>, tick <strong>Enable WebSocket server</strong>.</p>
           </Step>
-          <Step n={2} title="Add the Dock to OBS">
-            <p>In OBS: <strong>Docks → Custom Browser Docks</strong>. Name it MakeChurchEazy, paste this link, click <strong>Apply</strong>.</p>
+          <Step n={2} title="Open the Dock in OBS">
+            <p>The Dock is built into OBS once the MakeChurchEazy OBS plugin is installed. Restart OBS, then tick <strong>Docks → MakeChurchEazy</strong>. Verse AI is at the top of its Bible tab.</p>
+            <p className="setup-note">Don&apos;t see it? Add it by hand: <strong>Docks → Custom Browser Docks</strong>, paste the link, click <strong>Apply</strong>.</p>
             <CopyLink id="dock" label="Dock link" value={dockUrl} copied={copied} onCopy={copy} />
-            <p className="setup-note">Optional, same way: Scripture Assistant (finds verses as the preacher speaks).</p>
-            <CopyLink id="assistant" label="Scripture Assistant link" value={assistantUrl} copied={copied} onCopy={copy} />
           </Step>
           <Step n={3} title="Present">
             <p>Click a verse, song or note in the Dock. Scenes are made for you.</p>

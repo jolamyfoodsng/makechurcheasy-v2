@@ -102,6 +102,19 @@ export function layoutVerseStyle(layout: ThemeLayout | undefined | null): { bold
   };
 }
 
+/**
+ * The text sizes the theme was designed with (set in the app's theme editor), in px on the
+ * 1920×1080 canvas: the verse / lyric / note body, and the reference / heading. The Dock's
+ * Text size and Reference size are percents of these, so it can show the real size.
+ */
+export function layoutDesignFontSizes(layout: ThemeLayout | undefined | null): { text?: number; reference?: number } {
+  const tokenText = layout?.layers.filter((layer) => layer.type === "text" && hasTokens(layer.content)) ?? [];
+  const verse = tokenText.find((layer) => isVerseTextPattern(layer.content));
+  const reference = tokenText.find((layer) => !isVerseTextPattern(layer.content));
+  const size = (value: unknown) => (typeof value === "number" && Number.isFinite(value) && value > 0 ? value : undefined);
+  return { text: size(verse?.style.fontSize), reference: size(reference?.style.fontSize) };
+}
+
 /** Only the adjust fields that are set, for merging quick settings into a live theme. */
 export function pickLayoutAdjust(source: unknown): LayoutAdjustSettings {
   const s = (source && typeof source === "object" ? source : {}) as Record<string, unknown>;

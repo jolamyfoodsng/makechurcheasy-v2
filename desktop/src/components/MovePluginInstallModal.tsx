@@ -8,6 +8,7 @@ import {
   ensureMoveTransition,
   installObsMovePlugin,
   isMovePluginLoaded,
+  MCE_OBS_BRIDGE_VERSION,
   MOVE_TRANSITION_RELEASE_URL,
   type ObsMovePluginStatus,
 } from "../services/obsMovePlugin";
@@ -91,7 +92,7 @@ export default function MovePluginInstallModal({ onClose }: Props) {
             rows={[
               {
                 label: "OBS motion support",
-                value: `${plugin?.platform || "Desktop"} · Move ${plugin?.version || "3.2.1"} · Bridge ${plugin?.bridgeVersion || "1.0.0"}`,
+                value: `${plugin?.platform || "Desktop"} · Move ${plugin?.version || "3.2.1"} · Bridge ${plugin?.bridgeVersion || MCE_OBS_BRIDGE_VERSION}`,
               },
               { label: "Status", value: statusLabel },
             ]}

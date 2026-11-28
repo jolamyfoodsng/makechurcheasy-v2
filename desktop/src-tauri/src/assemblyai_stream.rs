@@ -70,6 +70,8 @@ const WS_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
 const WS_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
 const WS_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const WS_CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
+/// Longest the stop command waits for the speech task before ending it.
+const STOP_TASK_TIMEOUT: Duration = Duration::from_secs(5);
 const MAX_AUDIO_QUEUE_DROPS: u32 = 20;
 // Bible vocabulary boosts recognition without guessing a book in the parser.
 const REALTIME_KEYTERMS: &[&str] = &[
@@ -1062,8 +1064,18 @@ pub async fn stop_assemblyai_stream(state: State<'_, AssemblyAiStreamState>) -> 
         let mut h = state.task_handle.lock().map_err(|e| e.to_string())?;
         h.take()
     };
-    if let Some(handle) = handle {
-        let _ = handle.await;
+    if let Some(mut handle) = handle {
+        // Never wait forever: a speech task stuck on the network or the audio
+        // device would leave the app "listening" with nothing coming through,
+        // and block the next start (the 15-minute refresh or a reconnect).
+        if timeout(STOP_TASK_TIMEOUT, &mut handle).await.is_err() {
+            println!(
+                "[Voice Stream] {} speech task did not stop within {}s; ending it",
+                ts(),
+                STOP_TASK_TIMEOUT.as_secs()
+            );
+            handle.abort();
+        }
     }
 
     {

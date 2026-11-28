@@ -122,25 +122,77 @@ export async function pickMediaPaths(options: { multiple?: boolean; extensions?:
   return Array.isArray(selection) ? selection : [selection];
 }
 
+export interface NativeFileDropHandlers {
+  onHover?: (hovering: boolean) => void;
+  onDrop: (paths: string[]) => void;
+}
+
+export type NativeFileDropPayload =
+  | { type: "enter" | "over"; paths?: string[] }
+  | { type: "leave" }
+  | { type: "drop"; paths: string[] };
+
+/**
+ * Everyone listening for native drops, oldest first. Only the newest one (the screen on
+ * top, e.g. the theme editor over the Media view) gets each drop, so one drop is never
+ * imported twice and the page underneath doesn't light up.
+ */
+const nativeDropHandlers: NativeFileDropHandlers[] = [];
+let nativeDropSubscription: Promise<() => void> | null = null;
+
+/** Adds a listener on top. Returns a function that removes it. */
+export function registerNativeFileDropHandlers(handlers: NativeFileDropHandlers): () => void {
+  nativeDropHandlers[nativeDropHandlers.length - 1]?.onHover?.(false);
+  const entry: NativeFileDropHandlers = { ...handlers };
+  nativeDropHandlers.push(entry);
+  return () => {
+    const index = nativeDropHandlers.indexOf(entry);
+    if (index === -1) return;
+    const wasTop = index === nativeDropHandlers.length - 1;
+    nativeDropHandlers.splice(index, 1);
+    if (wasTop) entry.onHover?.(false);
+  };
+}
+
+/** Sends a native drag or drop event to the listener on top only. */
+export function dispatchNativeFileDropEvent(payload: NativeFileDropPayload): void {
+  const top = nativeDropHandlers[nativeDropHandlers.length - 1];
+  if (!top) return;
+  if (payload.type === "enter" || payload.type === "over") top.onHover?.(true);
+  else if (payload.type === "leave") top.onHover?.(false);
+  else if (payload.type === "drop") {
+    top.onHover?.(false);
+    if (payload.paths.length) top.onDrop(payload.paths);
+  }
+}
+
 /**
  * Subscribe to native file drops on the current window. Native drops carry
  * real paths, which lets the library reference files instead of copying.
+ * When several screens listen at once, only the newest one gets the drop.
  */
-export async function listenForNativeFileDrops(handlers: {
-  onHover?: (hovering: boolean) => void;
-  onDrop: (paths: string[]) => void;
-}): Promise<() => void> {
+export async function listenForNativeFileDrops(handlers: NativeFileDropHandlers): Promise<() => void> {
   if (!isTauriRuntime()) return () => { };
-  const { getCurrentWebview } = await import("@tauri-apps/api/webview");
-  return getCurrentWebview().onDragDropEvent((event) => {
-    const payload = event.payload;
-    if (payload.type === "enter" || payload.type === "over") handlers.onHover?.(true);
-    else if (payload.type === "leave") handlers.onHover?.(false);
-    else if (payload.type === "drop") {
-      handlers.onHover?.(false);
-      if (payload.paths.length) handlers.onDrop(payload.paths);
+  const unregister = registerNativeFileDropHandlers(handlers);
+  try {
+    if (!nativeDropSubscription) {
+      nativeDropSubscription = import("@tauri-apps/api/webview").then(({ getCurrentWebview }) =>
+        getCurrentWebview().onDragDropEvent((event) => dispatchNativeFileDropEvent(event.payload as NativeFileDropPayload)));
+      nativeDropSubscription.catch(() => { nativeDropSubscription = null; });
     }
-  });
+    await nativeDropSubscription;
+  } catch (error) {
+    unregister();
+    throw error;
+  }
+  return () => {
+    unregister();
+    if (nativeDropHandlers.length === 0 && nativeDropSubscription) {
+      const subscription = nativeDropSubscription;
+      nativeDropSubscription = null;
+      void subscription.then((stop) => stop()).catch(() => undefined);
+    }
+  };
 }
 
 function buildReferenceItem(reference: MediaReferenceInfo, kind: MediaItem["type"], overlayBaseUrl: string): MediaItem {

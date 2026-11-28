@@ -14,6 +14,7 @@ import ThemeLayoutPreview, { SAMPLE_THEME_CONTENT } from "../../themes/layout/Th
 import {
   applyLayoutAdjust,
   isLayoutAdjustDefault,
+  layoutDesignFontSizes,
   LAYOUT_HEADING_ALIGNS,
   layoutHeadingAlignOf,
   type LayoutHeadingAlign,
@@ -74,6 +75,7 @@ function AdjustSlider({
   max,
   step,
   format,
+  hint,
   onChange,
 }: {
   label: string;
@@ -82,6 +84,8 @@ function AdjustSlider({
   max: number;
   step: number;
   format: (value: number) => string;
+  /** Shown on hover over the value. */
+  hint?: string;
   onChange: (value: number) => void;
 }) {
   const clamp = (v: number) => Math.min(max, Math.max(min, v));
@@ -89,7 +93,7 @@ function AdjustSlider({
     <div className="dtb-slider-field dtb-layout-adjust__field">
       <div className="dtb-slider-field__head">
         <span>{label}</span>
-        <span className="dtb-slider-field__value">{format(value)}</span>
+        <span className="dtb-slider-field__value" title={hint}>{format(value)}</span>
       </div>
       <div className="dtb-layout-adjust__row">
         <button
@@ -153,6 +157,10 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
   const titleShown = titleOverride ?? isHeadingShown(layout);
   const headingAlign = headingAlignOverride ?? layoutHeadingAlignOf(layout);
   const isLowerThird = layout.format === "lower-third";
+  // The sizes set in the theme editor, so the sliders show the real size, not just a percent.
+  const designSizes = useMemo(() => layoutDesignFontSizes(layout), [layout]);
+  const formatSize = (design: number | undefined) => (v: number) =>
+    design ? `${v}% · ${Math.round((design * v) / 100)} px` : `${v}%`;
   const content = useMemo<ThemeContent>(() => {
     const base = PREVIEW_CONTENT[scope === "global" ? "bible" : scope];
     return canChooseTitleContent ? { ...base, reference: previewLabel(labelTab, titleContentMode) } : base;
@@ -200,7 +208,13 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
         min={LAYOUT_SCALE_MIN}
         max={LAYOUT_SCALE_MAX}
         step={5}
-        format={(v) => `${v}%`}
+        format={formatSize(designSizes.text)}
+        hint={designSizes.text
+          ? t("bgPicker.layoutTextSizeHint", {
+            size: designSizes.text,
+            defaultValue: "100% is the size set in the theme editor ({{size}} px). Long verses still shrink to fit.",
+          })
+          : undefined}
         onChange={(v) => set({ layoutTextScale: v })}
       />
 
@@ -271,7 +285,13 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
           min={LAYOUT_SCALE_MIN}
           max={LAYOUT_SCALE_MAX}
           step={5}
-          format={(v) => `${v}%`}
+          format={formatSize(designSizes.reference)}
+          hint={designSizes.reference
+            ? t("bgPicker.layoutRefSizeHint", {
+              size: designSizes.reference,
+              defaultValue: "100% is the size set in the theme editor ({{size}} px).",
+            })
+            : undefined}
           onChange={(v) => set({ layoutRefScale: v })}
         />
       )}

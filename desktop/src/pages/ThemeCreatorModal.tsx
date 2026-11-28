@@ -66,8 +66,12 @@ import {
   type TemplateVideoAsset,
 } from "../services/templateVideos";
 import { saveLibraryMediaFile, MEDIA_FILE_ACCEPT } from "../library/MediaTab";
-import { findMissingReferenceItems, getCopyImportedMediaPreference, importMediaPaths, isTauriRuntime, pickMediaPaths, relinkReferenceItem } from "../library/mediaReferences";
+import { findMissingReferenceItems, getCopyImportedMediaPreference, importMediaPaths, isTauriRuntime, mediaKindForPath, pickMediaPaths, relinkReferenceItem } from "../library/mediaReferences";
 import { COMMON_IMAGE_EXTENSIONS, COMMON_VIDEO_EXTENSIONS } from "../services/mediaValidation";
+import { useAuth } from "../contexts/AuthContext";
+import { getRemainingImageSlots, getRemainingVideoSlots, getUserPlanLimits } from "../services/licenseService";
+import { capToPlanRoom, planLimitReason } from "../themes/layout/editor/mediaUpload";
+import type { LayerMediaAddResult } from "../themes/layout/editor/LayerPanel";
 import { resolveOverlayAssetUrl } from "../services/overlayUrl";
 import { getBibleThemePreviewHtml } from "../bible/bibleThemes";
 import { LAYOUT_PRESET_THEMES } from "../themes/layout/presetThemes";
@@ -84,6 +88,7 @@ import {
 } from "../themes/layout/editor/layoutOps";
 import LayerContextMenu from "../themes/layout/editor/LayerContextMenu";
 import type { ThemeContent, ThemeLayer, ThemeLayout } from "../themes/layout/types";
+import { SectionHelp } from "../themes/layout/editor/editorHelp";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -577,6 +582,7 @@ interface Props {
 export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initialCategory }: Props) {
   const isEditing = !!editTheme;
   const themeGate = useThemeCreateGate();
+  const { user } = useAuth();
 
   // Hide the app sidebar while this modal is open
   useEffect(() => {
@@ -1301,35 +1307,107 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
   useEffect(() => () => window.clearTimeout(previewTimerRef.current), []);
 
   /** Desktop: pick by path and keep a reference to the original file (no copy, no memory load). Returns what was added. */
-  const importLinkedMedia = useCallback(async (kind: "image" | "video"): Promise<MediaItem[]> => {
+  /**
+   * Room left on the church's plan for pictures or videos. Adding is free, but the plan's limits
+   * still apply; if the library can't be counted, a limited plan adds nothing.
+   */
+  const remainingMediaRoom = useCallback(async (kind: "image" | "video"): Promise<number> => {
+    const limits = getUserPlanLimits(user ?? null);
+    const limit = kind === "video" ? limits.videos : limits.images;
     try {
-      const paths = await pickMediaPaths({
-        multiple: true,
-        extensions: [...(kind === "video" ? COMMON_VIDEO_EXTENSIONS : COMMON_IMAGE_EXTENSIONS)],
+      return await (kind === "video" ? getRemainingVideoSlots(user ?? null) : getRemainingImageSlots(user ?? null));
+    } catch {
+      return limit === -1 || limit === Infinity ? Infinity : 0;
+    }
+  }, [user]);
+
+  /**
+   * Desktop: adds files by path, keeping a reference to the original file (no copy, no
+   * memory load). Used by the system file picker and by files dropped on the Upload tab.
+   */
+  const importThemeMediaPaths = useCallback(async (kind: "image" | "video", rawPaths: string[]): Promise<LayerMediaAddResult> => {
+    const fileName = (path: string) => path.split(/[\\/]/).pop() || path;
+    try {
+      if (rawPaths.length === 0) return { added: [], notAdded: [] };
+      // A dropped video on the picture dialog (or the other way round) is not added.
+      const notAdded: LayerMediaAddResult["notAdded"] = [];
+      const paths = rawPaths.filter((path) => {
+        const pathKind = mediaKindForPath(path);
+        if (pathKind === kind) return true;
+        notAdded.push({ name: fileName(path), reason: `Not a ${kind === "video" ? "video" : "picture"} file` });
+        return false;
       });
-      if (paths.length === 0) return [];
+      if (paths.length === 0) return { added: [], notAdded };
       setBgImporting(true);
-      const result = await importMediaPaths(paths, {
+      const { allowed, overLimit } = capToPlanRoom(paths, await remainingMediaRoom(kind));
+      notAdded.push(...overLimit.map((path) => ({ name: fileName(path), reason: planLimitReason(kind) })));
+      if (allowed.length === 0) return { added: [], notAdded };
+      const result = await importMediaPaths(allowed, {
         copyIntoLibrary: getCopyImportedMediaPreference(),
         onItemUpdated: () => { void refreshBackgroundMediaLibrary(); },
       });
-      for (const failure of result.failed) console.warn("[ThemeCreator] Import failed:", failure);
+      for (const failure of result.failed) {
+        console.warn("[ThemeCreator] Import failed:", failure);
+        notAdded.push({
+          name: fileName(failure.path),
+          reason: failure.error === "unsupported" ? "This file type isn't supported" : "Couldn't add this file",
+        });
+      }
       await refreshBackgroundMediaLibrary();
-      return result.saved;
+      return { added: result.saved, notAdded };
     } catch (err) {
       console.error("[ThemeCreator] Import failed:", err);
-      return [];
+      throw err instanceof Error ? err : new Error("Couldn't add the chosen files");
     } finally {
       setBgImporting(false);
     }
-  }, [refreshBackgroundMediaLibrary]);
+  }, [refreshBackgroundMediaLibrary, remainingMediaRoom]);
+
+  const importLinkedMedia = useCallback(async (kind: "image" | "video"): Promise<LayerMediaAddResult> => {
+    const paths = await pickMediaPaths({
+      multiple: true,
+      extensions: [...(kind === "video" ? COMMON_VIDEO_EXTENSIONS : COMMON_IMAGE_EXTENSIONS)],
+    });
+    return importThemeMediaPaths(kind, paths);
+  }, [importThemeMediaPaths]);
+
+  /** Files dropped on the theme background Upload tab: copied into the Media Library, one at a time. */
+  const uploadThemeMediaFiles = useCallback(async (kind: "image" | "video", files: File[]): Promise<LayerMediaAddResult> => {
+    setBgImporting(true);
+    try {
+      const { allowed, overLimit } = capToPlanRoom(files, await remainingMediaRoom(kind));
+      const result: LayerMediaAddResult = {
+        added: [],
+        notAdded: overLimit.map((file) => ({ name: file.name, reason: planLimitReason(kind) })),
+      };
+      for (const file of allowed) {
+        const before = new Set((await getAllMedia()).map((item) => item.id));
+        try {
+          await saveLibraryMediaFile(file);
+          const made = (await getAllMedia()).filter((item) => !before.has(item.id) && item.type === kind);
+          const item = made[0];
+          if (item) result.added.push({ ...item, name: file.name });
+          else result.notAdded.push({ name: file.name, reason: "Couldn't add this file" });
+        } catch (err) {
+          console.error("[ThemeCreator] Import failed:", err);
+          result.notAdded.push({ name: file.name, reason: err instanceof Error && err.message ? err.message : "Couldn't add this file" });
+        }
+      }
+      await refreshBackgroundMediaLibrary();
+      return result;
+    } finally {
+      setBgImporting(false);
+    }
+  }, [refreshBackgroundMediaLibrary, remainingMediaRoom]);
 
   const handleBgImportClick = useCallback(async (kind: "image" | "video") => {
     if (!isTauriRuntime()) {
       bgImportInputRef.current?.click();
       return;
     }
-    await importLinkedMedia(kind);
+    try {
+      await importLinkedMedia(kind);
+    } catch { /* already logged */ }
   }, [importLinkedMedia]);
 
   const handleRelinkMedia = useCallback(async (id: string) => {
@@ -1599,7 +1677,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
         {/* Left Panel: Theme Library */}
         <aside className="tc-library">
           <div className="tc-library-header">
-            <span className="tc-library-title">THEME LIBRARY</span>
+            <span className="tc-library-title le-title-with-help">THEME LIBRARY <SectionHelp topic="themeLibrary" /></span>
             <span className="tc-library-variant-label">
               {activeVariant === "fullscreen" ? "Fullscreen" : "Lower Third"} Presets
             </span>
@@ -1922,7 +2000,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
         {/* Right Panel: Theme Settings */}
         <aside className="tc-inspector">
           <div className="tc-inspector-header">
-            <span className="tc-inspector-title">SETTINGS</span>
+            <span className="tc-inspector-title le-title-with-help">SETTINGS <SectionHelp topic="settings" /></span>
             <div className="tc-inspector-header-actions">
               <span className="tc-inspector-variant-badge">
                 {activeVariant === "fullscreen" ? "Fullscreen" : "Lower Third"}
@@ -1955,6 +2033,8 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                 mediaPreviewSrc={(item) => resolveMediaPreviewSrc(item as MediaItem)}
                 onAlign={handleAlignLayer}
                 onPickMedia={isTauriRuntime() ? importLinkedMedia : undefined}
+                onUploadFiles={uploadThemeMediaFiles}
+                onDropPaths={isTauriRuntime() ? importThemeMediaPaths : undefined}
                 missingMediaIds={missingMediaIds}
                 onRelinkMedia={handleRelinkMedia}
                 onImportMedia={async (file) => {
@@ -1980,7 +2060,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
           <div className="tc-inspector-content">
             {inspectorTab === "text" && (
               <div className="tc-inspector-panel">
-                <div className="tc-inspector-section-title">MAIN TEXT</div>
+                <div className="tc-inspector-section-title le-title-with-help">MAIN TEXT <SectionHelp topic="mainText" /></div>
                 <div className="typography-row">
                   <div className="select-box" style={{ position: "relative" }} onClick={() => setFontDropdownOpen((v) => !v)}>
                     <span>{FONT_FAMILY_LABELS[settings.fontFamily] ?? "Select"}</span>
@@ -2046,7 +2126,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                 </div>
 
                 <div className="tc-inspector-divider">
-                  <div className="tc-inspector-section-title">REFERENCE</div>
+                  <div className="tc-inspector-section-title le-title-with-help">REFERENCE <SectionHelp topic="reference" /></div>
                   <div className="case-group">
                     {([{ value: "top" as const, label: "Above" }, { value: "bottom" as const, label: "Below" }]).map((p) => (
                       <button key={p.value} className={`case-btn${settings.refPosition === p.value ? " active" : ""}`} onClick={() => patch({ refPosition: p.value })}>{p.label}</button>
@@ -2197,7 +2277,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
 
             {inspectorTab === "position" && (
               <div className="tc-inspector-panel">
-                <div className="tc-inspector-section-title">SCREEN SPACE</div>
+                <div className="tc-inspector-section-title le-title-with-help">SCREEN SPACE <SectionHelp topic="screenSpace" /></div>
                 <div className="slider-row">
                   <div className="slider-wrapper" style={{ flex: 1 }}>
                     <span>PADDING</span>
@@ -2215,7 +2295,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
 
                 {activeVariant === "lower-third" && (
                   <div className="tc-inspector-divider">
-                    <div className="tc-inspector-section-title">LOWER THIRD</div>
+                    <div className="tc-inspector-section-title le-title-with-help">LOWER THIRD <SectionHelp topic="lowerThird" /></div>
                     <div className="case-group">
                       {([{ value: "left" as const, label: "Left" }, { value: "center" as const, label: "Center" }, { value: "right" as const, label: "Right" }]).map((p) => (
                         <button key={p.value} className={`case-btn${settings.lowerThirdPosition === p.value ? " active" : ""}`} onClick={() => patch({ lowerThirdPosition: p.value })}>{p.label}</button>
@@ -2258,7 +2338,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
 
             {inspectorTab === "effects" && (
               <div className="tc-inspector-panel">
-                <div className="tc-inspector-section-title">ANIMATION</div>
+                <div className="tc-inspector-section-title le-title-with-help">ANIMATION <SectionHelp topic="classicAnimation" /></div>
                 <div className="btn-group" style={{ flexWrap: "wrap", gap: "4px" }}>
                   {([
                     { value: "none" as const, label: "None" },
@@ -2279,7 +2359,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                 </div>
 
                 <div className="tc-inspector-divider">
-                  <div className="tc-inspector-section-title">READABILITY</div>
+                  <div className="tc-inspector-section-title le-title-with-help">READABILITY <SectionHelp topic="readability" /></div>
                   <div className="slider-row">
                     <div className="slider-wrapper" style={{ flex: 1 }}>
                       <span>SHADOW</span>

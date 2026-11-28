@@ -6,8 +6,10 @@ import { useRef, useState, type ReactNode } from "react";
 import {
   AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignLeft, AlignRight,
   AlignStartHorizontal, AlignStartVertical, AlignVerticalJustifyCenter, AlignVerticalJustifyEnd, AlignVerticalJustifyStart,
-  Eye, EyeOff, Italic, Lock, Underline, Unlock,
+  Eye, EyeOff, Film, Images, Italic, Lock, Underline, Unlock,
 } from "../../../components/icons/NativeIcons";
+import ModalDialog from "../../../components/ModalDialog";
+import { SectionHelp } from "./editorHelp";
 import "./layerEditor.css";
 import type { AnimationPreset, LayerAnimation, LayerStyle, LayerType, SegmentStyle, ThemeLayer, ThemeLayout, WarnLevel } from "../types";
 import {
@@ -26,8 +28,16 @@ import {
 } from "./layoutOps";
 import { headingLayers, hasHeading, isHeadingShown } from "../heading";
 import { themeMediaUrl, type MediaRef } from "./mediaUrl";
+import MediaUploadPanel from "./MediaUploadPanel";
+import type { UploadKind, UploadRow } from "./mediaUpload";
 import { BACKGROUND_PATTERNS } from "../../../library/backgroundAssets";
 import { PATTERN_GLOW_LAYER_ID, PATTERN_LAYER_ID } from "../backgroundPatterns";
+
+/** What came of adding pictures or videos: the library items made, and what was left out and why. */
+export interface LayerMediaAddResult {
+  added: LayerMediaItem[];
+  notAdded: Array<{ name: string; reason: string }>;
+}
 
 /** A Media Library item, as much as the picker needs. */
 export interface LayerMediaItem extends MediaRef {
@@ -75,6 +85,7 @@ const ANIMATIONS: Array<{ id: AnimationPreset; label: string }> = [
 ];
 
 const TYPE_LABEL: Record<LayerType, string> = { text: "Text", box: "Box", image: "Image", divider: "Line" };
+const LAYER_HELP_TOPIC = { text: "layerText", box: "layerBox", image: "layerImage", divider: "layerDivider" } as const satisfies Record<LayerType, string>;
 
 interface Props {
   layout: ThemeLayout;
@@ -93,7 +104,14 @@ interface Props {
    * Desktop app: pick pictures or videos with the system file dialog and link them (no copy into
    * the app's folders, which would use the church's disk space). Returns the items added.
    */
-  onPickMedia?: (kind: "image" | "video") => Promise<LayerMediaItem[]>;
+  onPickMedia?: (kind: "image" | "video") => Promise<LayerMediaAddResult>;
+  /**
+   * Files dropped on the Upload tab (or chosen with the browser's file input): add them to the
+   * Media Library, within the plan's limits, and say what was added.
+   */
+  onUploadFiles?: (kind: "image" | "video", files: File[]) => Promise<LayerMediaAddResult>;
+  /** Desktop: files dropped on the Upload tab, by path (the app catches drops before the page sees them). */
+  onDropPaths?: (kind: "image" | "video", paths: string[]) => Promise<LayerMediaAddResult>;
   /** Library items whose original file can no longer be found. */
   missingMediaIds?: ReadonlySet<string>;
   /** Ask the person to locate a moved file again. */
@@ -107,8 +125,6 @@ interface Props {
   /** Right-click on a layer in the list (screen coordinates). */
   onLayerMenu?: (id: string, clientX: number, clientY: number) => void;
 }
-
-const isMacLike = typeof navigator !== "undefined" && /mac/i.test(navigator.platform || navigator.userAgent);
 
 type BgKind = "off" | "colour" | "image" | "video" | "pattern";
 
@@ -130,14 +146,39 @@ export function findThemeBackground(layout: ThemeLayout): ThemeLayer | null {
   )) ?? null;
 }
 
+type MediaBrowserTab = "library" | "upload";
+
+/**
+ * The theme editor is a full-window layer at z-index 99999 (`.tc-editor`), above
+ * ModalDialog's default, so the media dialog has to sit higher to be seen at all.
+ */
+export const MEDIA_BROWSER_Z_INDEX = 100010;
+
+/** How many pictures or videos the background panel shows before "See all". */
+export const MEDIA_PREVIEW_COUNT = 3;
+
+/**
+ * The first few media items for the panel. The one in use is always among them, so the
+ * operator can see what is picked without opening the full list.
+ */
+export function pickPreviewMedia<T extends MediaRef & { id: string }>(items: readonly T[], currentUrl: string | undefined, count: number): T[] {
+  const first = items.slice(0, count);
+  if (!currentUrl || first.some((item) => themeMediaUrl(item) === currentUrl)) return first;
+  const inUse = items.find((item) => themeMediaUrl(item) === currentUrl);
+  return inUse ? [inUse, ...items.slice(0, count - 1)] : first;
+}
+
 /** Colour / picture / video / pattern and darkness for a box — e.g. the theme background. */
-function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMedia, onPickMedia, missingMediaIds, onRelinkMedia }: {
+function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMedia, onPickMedia, onUploadFiles, onDropPaths, missingMediaIds, onRelinkMedia }: {
   layer: ThemeLayer;
   onStyle: (patch: Partial<ThemeLayer["style"]>) => void;
   mediaItems: LayerMediaItem[];
   mediaPreviewSrc: (item: LayerMediaItem) => string;
   onImportMedia?: (file: File) => Promise<void> | void;
-  onPickMedia?: (kind: "image" | "video") => Promise<LayerMediaItem[]>;
+  onPickMedia?: (kind: "image" | "video") => Promise<LayerMediaAddResult>;
+  onUploadFiles?: (kind: "image" | "video", files: File[]) => Promise<LayerMediaAddResult>;
+  /** Desktop: files dropped on the Upload tab, by path (the app catches drops before the page sees them). */
+  onDropPaths?: (kind: "image" | "video", paths: string[]) => Promise<LayerMediaAddResult>;
   missingMediaIds?: ReadonlySet<string>;
   onRelinkMedia?: (id: string) => Promise<void> | void;
 }) {
@@ -148,33 +189,147 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
   // The colour before "Off", so choosing Colour again brings it back.
   const lastFill = useRef<string | undefined>(isNoFill(s.fill) ? undefined : s.fill);
   const [importing, setImporting] = useState(false);
+  const [browserTab, setBrowserTab] = useState<MediaBrowserTab | null>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const shown: BgKind = picking ?? kind;
   const items = mediaItems.filter((m) => m.type === (shown === "video" ? "video" : "image"));
   const current = shown === "video" ? s.videoSrc : s.src;
+  const previewItems = pickPreviewMedia(items, current ?? undefined, MEDIA_PREVIEW_COUNT);
+  const mediaNoun = shown === "video" ? "videos" : "pictures";
+  const chooseMedia = (item: LayerMediaItem) => {
+    const url = themeMediaUrl(item);
+    setPicking(null);
+    setBrowserTab(null);
+    onStyle(shown === "video" ? { videoSrc: url, src: undefined, fit: s.fit ?? "cover" } : { src: url, videoSrc: undefined, fit: s.fit ?? "cover" });
+  };
+  const mediaTile = (item: LayerMediaItem) => {
+    const missing = missingMediaIds?.has(item.id);
+    return (
+      <button
+        key={item.id}
+        type="button"
+        className={`le-media${current === themeMediaUrl(item) ? " le-media--on" : ""}${missing ? " le-media--missing" : ""}`}
+        title={missing ? `${item.name} (file not found at its original location)` : item.name}
+        onClick={() => chooseMedia(item)}
+      >
+        {item.type === "video" && !item.thumbnailUrl ? (
+          <video src={mediaPreviewSrc(item)} muted preload="metadata" />
+        ) : (
+          <img src={item.thumbnailUrl || mediaPreviewSrc(item)} alt={item.name} />
+        )}
+        <span>{item.name}</span>
+      </button>
+    );
+  };
   const missingCurrent = current ? mediaItems.find((m) => missingMediaIds?.has(m.id) && themeMediaUrl(m) === current) : undefined;
-  /** Desktop: link the chosen files (no copy) and use the first one right away. */
+  const uploadKind: UploadKind = shown === "video" ? "video" : "image";
+  const [uploadRows, setUploadRows] = useState<UploadRow[]>([]);
+  const rowSeq = useRef(0);
+  const nextRowKey = () => { rowSeq.current += 1; return `upload-${rowSeq.current}`; };
+  const inUseMediaId = current ? mediaItems.find((m) => themeMediaUrl(m) === current)?.id : undefined;
+  const applyItem = (item: LayerMediaItem) => {
+    const url = themeMediaUrl(item);
+    setPicking(null);
+    onStyle(item.type === "video" ? { videoSrc: url, src: undefined, fit: s.fit ?? "cover" } : { src: url, videoSrc: undefined, fit: s.fit ?? "cover" });
+  };
+  /** Shows the result in the Uploads list and uses the first new item as the background. */
+  const showResult = (result: LayerMediaAddResult, pendingKeys: Map<string, string> = new Map()) => {
+    const finished: UploadRow[] = [];
+    const settled = new Set<string>();
+    for (const item of result.added) {
+      const key = pendingKeys.get(item.name);
+      if (key) settled.add(key);
+      finished.push({ key: key ?? nextRowKey(), name: item.name, status: "added", mediaId: item.id });
+    }
+    for (const miss of result.notAdded) {
+      const key = pendingKeys.get(miss.name);
+      if (key) settled.add(key);
+      finished.push({ key: key ?? nextRowKey(), name: miss.name, status: "failed", note: miss.reason });
+    }
+    setUploadRows((rows) => {
+      const byKey = new Map(finished.map((row) => [row.key, row]));
+      // Rows still "adding" that got no answer were not added.
+      const updated = rows.map((row) => byKey.get(row.key)
+        ? { ...row, ...byKey.get(row.key)! }
+        : row.status === "adding" && [...pendingKeys.values()].includes(row.key)
+          ? { ...row, status: "failed" as const, note: `Couldn't add this ${uploadKind === "video" ? "video" : "picture"}` }
+          : row);
+      const fresh = finished.filter((row) => !rows.some((r) => r.key === row.key));
+      return [...fresh, ...updated];
+    });
+    const first = result.added[0];
+    if (first) applyItem(first);
+  };
+  const failedResult = (names: string[], reason: string): LayerMediaAddResult => ({ added: [], notAdded: names.map((name) => ({ name, reason })) });
+  /** Choose File: desktop links the chosen files (no copy); the browser uses a file input. */
   const pickFiles = async () => {
     if (!onPickMedia) { fileRef.current?.click(); return; }
     setImporting(true);
     try {
-      const kindToPick = shown === "video" ? "video" : "image";
-      const added = await onPickMedia(kindToPick);
-      const first = added[0];
-      if (first) {
-        const url = themeMediaUrl(first);
-        setPicking(null);
-        onStyle(kindToPick === "video" ? { videoSrc: url, src: undefined, fit: s.fit ?? "cover" } : { src: url, videoSrc: undefined, fit: s.fit ?? "cover" });
-      }
+      showResult(await onPickMedia(uploadKind));
+    } catch (err) {
+      showResult(failedResult(["Chosen files"], err instanceof Error ? err.message : "Couldn't add the chosen files"));
     } finally {
       setImporting(false);
     }
   };
-  const importFile = async (file: File | undefined) => {
-    if (!file || !onImportMedia) return;
+  /** Dropped (or browser-chosen) files: a row each while they are added. */
+  const uploadFiles = async (accepted: File[], rejected: File[] = []) => {
+    const wrongKind = `Not a ${uploadKind === "video" ? "video" : "picture"} file`;
+    const rejectedRows: UploadRow[] = rejected.map((file) => ({ key: nextRowKey(), name: file.name, size: file.size, status: "failed", note: wrongKind }));
+    const pendingKeys = new Map<string, string>();
+    const pendingRows: UploadRow[] = accepted.map((file) => {
+      const key = nextRowKey();
+      pendingKeys.set(file.name, key);
+      return { key, name: file.name, size: file.size, status: "adding" };
+    });
+    setUploadRows((rows) => [...pendingRows, ...rejectedRows, ...rows]);
+    if (accepted.length === 0) return;
     setImporting(true);
-    try { await onImportMedia(file); } finally { setImporting(false); if (fileRef.current) fileRef.current.value = ""; }
+    try {
+      if (onUploadFiles) {
+        showResult(await onUploadFiles(uploadKind, accepted), pendingKeys);
+      } else if (onImportMedia) {
+        // Older hosts only save; they don't say which item each file became.
+        for (const file of accepted) {
+          try {
+            await onImportMedia(file);
+            const key = pendingKeys.get(file.name);
+            setUploadRows((rows) => rows.map((row) => (row.key === key ? { ...row, status: "added" } : row)));
+          } catch (err) {
+            const key = pendingKeys.get(file.name);
+            setUploadRows((rows) => rows.map((row) => (row.key === key ? { ...row, status: "failed", note: err instanceof Error ? err.message : undefined } : row)));
+          }
+        }
+      }
+    } catch (err) {
+      showResult(failedResult(accepted.map((f) => f.name), err instanceof Error ? err.message : "Couldn't add it"), pendingKeys);
+    } finally {
+      setImporting(false);
+      if (fileRef.current) fileRef.current.value = "";
+    }
   };
+  /** Desktop: files dropped on the Upload tab arrive as paths and are linked like chosen files. */
+  const uploadPaths = async (paths: string[]) => {
+    if (!onDropPaths || paths.length === 0) return;
+    const pendingKeys = new Map<string, string>();
+    const pendingRows: UploadRow[] = paths.map((path) => {
+      const key = nextRowKey();
+      const name = path.split(/[\\/]/).pop() || path;
+      pendingKeys.set(name, key);
+      return { key, name, status: "adding" };
+    });
+    setUploadRows((rows) => [...pendingRows, ...rows]);
+    setImporting(true);
+    try {
+      showResult(await onDropPaths(uploadKind, paths), pendingKeys);
+    } catch (err) {
+      showResult(failedResult([...pendingKeys.keys()], err instanceof Error ? err.message : "Couldn't add it"), pendingKeys);
+    } finally {
+      setImporting(false);
+    }
+  };
+  const canUpload = Boolean(onPickMedia || onUploadFiles || onImportMedia);
   return (
     <>
       <div className="le-chips">
@@ -203,7 +358,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
       </div>
       {shown === "off" ? (
         <p className="le-hint">No background. It is see-through, so in OBS or vMix whatever is behind it shows.</p>
-      ) : (
+      ) : shown === "image" || shown === "video" ? null : (
         <>
           <ColorField label={shown === "colour" ? "Colour" : "Colour under it"} value={s.gradient || isNoFill(s.fill) ? undefined : s.fill} allowNone onChange={(v) => { if (v && !isNoFill(v)) lastFill.current = v; onStyle({ fill: v, gradient: undefined }); }} />
           {s.gradient && <p className="le-hint">This layer uses a gradient. Picking a fill colour replaces it.</p>}
@@ -232,33 +387,9 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
         <>
           <div className="le-field"><span>From your Media Library</span></div>
           {items.length === 0 ? (
-            <p className="le-hint">No {shown === "video" ? "videos" : "pictures"} in your Media Library yet.{onImportMedia ? " Add one with the button below." : " Add some in Library → Media, then come back."}</p>
+            <p className="le-hint">No {mediaNoun} in your Media Library yet.</p>
           ) : (
-            <div className="le-media-grid">
-              {items.map((item) => {
-                const url = themeMediaUrl(item);
-                const on = current === url;
-                return (
-                  <button
-                    key={item.id}
-                    type="button"
-                    className={`le-media${on ? " le-media--on" : ""}${missingMediaIds?.has(item.id) ? " le-media--missing" : ""}`}
-                    title={missingMediaIds?.has(item.id) ? `${item.name} (file not found at its original location)` : item.name}
-                    onClick={() => {
-                      setPicking(null);
-                      onStyle(shown === "video" ? { videoSrc: url, src: undefined, fit: s.fit ?? "cover" } : { src: url, videoSrc: undefined, fit: s.fit ?? "cover" });
-                    }}
-                  >
-                    {item.type === "video" && !item.thumbnailUrl ? (
-                      <video src={mediaPreviewSrc(item)} muted preload="metadata" />
-                    ) : (
-                      <img src={item.thumbnailUrl || mediaPreviewSrc(item)} alt={item.name} />
-                    )}
-                    <span>{item.name}</span>
-                  </button>
-                );
-              })}
-            </div>
+            <div className="le-media-grid">{previewItems.map(mediaTile)}</div>
           )}
           {missingCurrent && (
             <div className="le-warning" role="alert">
@@ -269,20 +400,76 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
               {onRelinkMedia && <button type="button" className="le-btn" onClick={() => void onRelinkMedia(missingCurrent.id)}>Locate file…</button>}
             </div>
           )}
-          {(onImportMedia || onPickMedia) && (
-            <>
-              <button type="button" className="le-btn" disabled={importing} onClick={() => void pickFiles()}>
-                {importing ? "Adding…" : shown === "video" ? "Add a video from this computer" : "Add a picture from this computer"}
-              </button>
-              {onPickMedia && <p className="le-hint">Your file stays where it is. The theme links to it, so it uses no extra disk space.</p>}
-              <input ref={fileRef} type="file" accept={shown === "video" ? "video/*" : "image/*"} style={{ display: "none" }} onChange={(e) => void importFile(e.target.files?.[0])} />
-            </>
-          )}
-          {shown === "image" && (
-            <label className="le-field">
-              <span>Or a picture address</span>
-              <input className="tc-input" value={isPattern ? "" : s.src ?? ""} placeholder="https://…" onChange={(e) => { setPicking(null); onStyle({ src: e.target.value.trim() || undefined, videoSrc: undefined }); }} />
-            </label>
+          <button
+            type="button"
+            className="le-btn"
+            onClick={() => setBrowserTab(items.length > 0 ? "library" : "upload")}
+          >
+            {items.length > MEDIA_PREVIEW_COUNT ? `See all ${items.length} ${mediaNoun} or upload` : `More ${mediaNoun} or upload`}
+          </button>
+          {browserTab && (
+            <ModalDialog
+              tone="brand"
+              icon={shown === "video" ? <Film size={26} /> : <Images size={26} />}
+              title={shown === "video" ? "Choose a background video" : "Choose a background picture"}
+              width={720}
+              zIndex={MEDIA_BROWSER_Z_INDEX}
+              onClose={() => setBrowserTab(null)}
+              actions={[{ label: "Close", variant: "ghost", onClick: () => setBrowserTab(null) }]}
+              extra={(
+                <div className="le-media-browser">
+                  <div className="le-media-browser__tabs" role="tablist">
+                    {(["library", "upload"] as const).map((tab) => (
+                      <button
+                        key={tab}
+                        type="button"
+                        role="tab"
+                        aria-selected={browserTab === tab}
+                        className={`le-media-browser__tab${browserTab === tab ? " is-active" : ""}`}
+                        onClick={() => setBrowserTab(tab)}
+                      >
+                        {tab === "library" ? `Media Library (${items.length})` : "Upload"}
+                      </button>
+                    ))}
+                  </div>
+                  {browserTab === "library" ? (
+                    items.length === 0 ? (
+                      <p className="le-hint">No {mediaNoun} in your Media Library yet. Add one from the Upload tab.</p>
+                    ) : (
+                      <div className="le-media-grid le-media-grid--full">{items.map(mediaTile)}</div>
+                    )
+                  ) : (
+                    <div className="le-media-browser__upload">
+                      {canUpload ? (
+                        <>
+                          <MediaUploadPanel
+                            kind={uploadKind}
+                            rows={uploadRows}
+                            busy={importing}
+                            inUseMediaId={inUseMediaId}
+                            onChoose={() => void pickFiles()}
+                            onDropFiles={(accepted, rejected) => void uploadFiles(accepted, rejected)}
+                            onDropPaths={onDropPaths ? (paths) => void uploadPaths(paths) : undefined}
+                            onUse={(id) => { const item = mediaItems.find((m) => m.id === id); if (item) applyItem(item); }}
+                            onDismiss={(key) => setUploadRows((rows) => rows.filter((row) => row.key !== key))}
+                          />
+                          <input
+                            ref={fileRef}
+                            type="file"
+                            multiple
+                            accept={shown === "video" ? "video/*" : "image/*"}
+                            style={{ display: "none" }}
+                            onChange={(e) => void uploadFiles(Array.from(e.target.files ?? []))}
+                          />
+                        </>
+                      ) : (
+                        <p className="le-hint">Add {mediaNoun} in Library → Media, then come back.</p>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
+            />
           )}
         </>
       )}
@@ -427,7 +614,7 @@ function TimerTextControls({ s, onStyle }: { s: LayerStyle; onStyle: StylePatch 
   const setSeg = (patch: Partial<SegmentStyle>) => onStyle({ segment: { ...DEFAULT_SEGMENT, ...seg, ...patch } });
   return (
     <>
-      <div className="le-subtitle">Timer digits</div>
+      <div className="le-subtitle le-title-with-help">Timer digits <SectionHelp topic="timerDigits" /></div>
       <div className="le-chips">
         <button type="button" className={`le-chip${s.nowrap ? " le-chip--on" : ""}`} title="Keep on one line and shrink to fit the width" onClick={() => onStyle({ nowrap: !s.nowrap })}>One line</button>
         <button type="button" className={`le-chip${s.flip ? " le-chip--on" : ""}`} title="Flip animation each time the number changes" onClick={() => onStyle({ flip: !s.flip })}>Flip on change</button>
@@ -453,7 +640,7 @@ function TimerTextControls({ s, onStyle }: { s: LayerStyle; onStyle: StylePatch 
 function TimerBoxControls({ s, onStyle }: { s: LayerStyle; onStyle: StylePatch }) {
   return (
     <>
-      <div className="le-subtitle">Timer bar</div>
+      <div className="le-subtitle le-title-with-help">Timer bar <SectionHelp topic="timerBar" /></div>
       <label className="le-field">
         <span>Behaves as</span>
         <select className="tc-input tc-select" value={s.progress ?? ""} onChange={(e) => onStyle({ progress: (e.target.value || undefined) as LayerStyle["progress"] })}>
@@ -470,7 +657,7 @@ function TimerBoxControls({ s, onStyle }: { s: LayerStyle; onStyle: StylePatch }
   );
 }
 
-export default function LayerPanel({ layout, selectedId, onSelect, onChange, mediaItems = [], mediaPreviewSrc = (item) => item.url || "", onImportMedia, onAlign, onPickMedia, missingMediaIds, onRelinkMedia, selectedIds, onToggleSelect, onAutoCentre, onLayerMenu }: Props) {
+export default function LayerPanel({ layout, selectedId, onSelect, onChange, mediaItems = [], mediaPreviewSrc = (item) => item.url || "", onImportMedia, onAlign, onPickMedia, onUploadFiles, onDropPaths, missingMediaIds, onRelinkMedia, selectedIds, onToggleSelect, onAutoCentre, onLayerMenu }: Props) {
   const isCountdown = layout.kind === "countdown";
   const roles = isCountdown ? COUNTDOWN_TEXT_ROLES : TEXT_ROLES;
   const fonts = isCountdown ? COUNTDOWN_FONTS : FONTS;
@@ -501,7 +688,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
   // Quick "move it" buttons: snap the layer to a side or the middle of the screen (or of its box).
   const positionBar = layer && onAlign && !layer.locked && !isBackdropLayer(layer) ? (
     <>
-      <div className="le-subtitle">Position on screen</div>
+      <div className="le-subtitle le-title-with-help">Position on screen <SectionHelp topic="positionOnScreen" /></div>
       <div className="le-iconbar" role="toolbar" aria-label="Position on screen">
         <IconGroup label="Across">
           {([["left", "Move to the left", AlignStartHorizontal], ["center", "Move to the centre", AlignCenterHorizontal], ["right", "Move to the right", AlignEndHorizontal]] as const).map(([how, label, Icon]) => (
@@ -553,8 +740,10 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
     <div className="le-panel">
       {themeBg && (
         <div className="le-section le-themebg">
-          <span className="tc-inspector-section-title" style={{ margin: 0 }}>THEME BACKGROUND</span>
-          <p className="le-hint">What is behind the words: a colour, a picture, a video, a pattern, or Off for see-through.</p>
+          <span className="le-title-with-help">
+            <span className="tc-inspector-section-title" style={{ margin: 0 }}>THEME BACKGROUND</span>
+            <SectionHelp topic="themeBackground" />
+          </span>
           <BoxBackground
             key={themeBg.id}
             layer={themeBg}
@@ -563,6 +752,8 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
             mediaPreviewSrc={mediaPreviewSrc}
             onImportMedia={onImportMedia}
             onPickMedia={onPickMedia}
+            onUploadFiles={onUploadFiles}
+            onDropPaths={onDropPaths}
             missingMediaIds={missingMediaIds}
             onRelinkMedia={onRelinkMedia}
           />
@@ -570,7 +761,10 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
       )}
       <div className="le-section">
         <div className="le-section-head">
-          <span className="tc-inspector-section-title" style={{ margin: 0 }}>LAYERS</span>
+          <span className="le-title-with-help">
+            <span className="tc-inspector-section-title" style={{ margin: 0 }}>LAYERS</span>
+            <SectionHelp topic="layers" />
+          </span>
           <div className="le-add">
             <button type="button" className="le-btn" onClick={() => setAddOpen((v) => !v)}>+ Add</button>
             {addOpen && (
@@ -593,7 +787,6 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
             )}
           </div>
         </div>
-        <p className="le-hint">The parts this theme is made of: words, boxes, pictures and lines. Click one to change it; Shift, Ctrl or {isMacLike ? "⌘" : "Ctrl"}-click to pick several and move them together. Right-click for more (order, hide, lock, delete). The top of the list sits in front.</p>
         {hasHeading(layout) && !isHeadingShown(layout) && (
           // The heading can be hidden from the right-click menu; say so here so it is easy to bring back.
           <div className="le-heading-toggle">
@@ -664,7 +857,10 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
         <p className="le-hint">Click a part of the theme on the canvas, or a layer above, to change it. Drag to move; drag the corner to resize. Hold Shift to move straight, Alt to turn off snapping.</p>
       ) : (
         <div className="le-section">
-          <div className="tc-inspector-section-title">{TYPE_LABEL[layer.type].toUpperCase()} · {layer.name.toUpperCase()}</div>
+          <div className="tc-inspector-section-title le-title-with-help">
+            <span>{TYPE_LABEL[layer.type].toUpperCase()} · {layer.name.toUpperCase()}</span>
+            <SectionHelp topic={LAYER_HELP_TOPIC[layer.type]} />
+          </div>
           {(selectedIds?.length ?? 0) > 1 && (
             <p className="le-hint">{selectedIds!.length} layers selected. Drag any of them on the canvas to move them together. Auto centres them inside the biggest one. The settings below are for “{layer.name}”.</p>
           )}
@@ -776,11 +972,11 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
 
           {layer.type !== "image" && layer.type !== "text" && (
             <>
-              <div className="le-subtitle">{layer.type === "box" ? "Background" : "Fill"}</div>
+              <div className="le-subtitle le-title-with-help">{layer.type === "box" ? "Background" : "Fill"} <SectionHelp topic="fill" /></div>
               {layer.type === "box" && themeBg && layer.id === themeBg.id ? (
                 <p className="le-hint">This is the theme background. Change it in the Theme background box at the top.</p>
               ) : layer.type === "box" ? (
-                <BoxBackground layer={layer} onStyle={style} mediaItems={mediaItems} mediaPreviewSrc={mediaPreviewSrc} onImportMedia={onImportMedia} onPickMedia={onPickMedia} missingMediaIds={missingMediaIds} onRelinkMedia={onRelinkMedia} />
+                <BoxBackground layer={layer} onStyle={style} mediaItems={mediaItems} mediaPreviewSrc={mediaPreviewSrc} onImportMedia={onImportMedia} onPickMedia={onPickMedia} onUploadFiles={onUploadFiles} onDropPaths={onDropPaths} missingMediaIds={missingMediaIds} onRelinkMedia={onRelinkMedia} />
               ) : (
                 <>
                   <ColorField label="Fill" value={s.gradient ? undefined : s.fill} allowNone onChange={(v) => style({ fill: v, gradient: undefined })} />
@@ -793,7 +989,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
 
           {layer.type !== "text" && positionBar}
 
-          <div className="le-subtitle">Animation</div>
+          <div className="le-subtitle le-title-with-help">Animation <SectionHelp topic="layerAnimation" /></div>
           <AnimField label="Animate in" value={layer.in} onChange={(v) => set({ in: v })} />
           <AnimField label="Animate out" value={layer.out} onChange={(v) => set({ out: v })} />
 
@@ -835,7 +1031,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
                 <p className="le-hint">This is the theme background. It always fills the whole screen. Change it in Theme background above.</p>
               ) : (
                 <>
-                  <div className="le-subtitle">Exact position & size</div>
+                  <div className="le-subtitle le-title-with-help">Exact position & size <SectionHelp topic="exactPosition" /></div>
                   <p className="le-hint">In pixels on a 1920 × 1080 screen. You can also drag the layer on the canvas.</p>
                   <div className="le-grid-2">
                     <Num label="X" value={layer.x} onChange={(v) => set({ x: v })} />
@@ -853,7 +1049,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
 
               {layer.type === "text" && (
                 <>
-                  <div className="le-subtitle">Text fine-tuning</div>
+                  <div className="le-subtitle le-title-with-help">Text fine-tuning <SectionHelp topic="textFineTuning" /></div>
                   <div className="le-grid-2">
                     <Num label="Smallest size" value={s.minFontSize} min={8} onChange={(v) => style({ minFontSize: v })} />
                     <Num label="Max lines" value={s.maxLines} min={1} onChange={(v) => style({ maxLines: v })} />
@@ -893,7 +1089,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
 
               {layer.type !== "image" && (
                 <>
-                  <div className="le-subtitle">{layer.type === "text" ? "Bar shape" : "Shape"}</div>
+                  <div className="le-subtitle le-title-with-help">{layer.type === "text" ? "Bar shape" : "Shape"} <SectionHelp topic="shape" /></div>
                   <div className="le-grid-2">
                     <Num label="Corners" value={s.radius ?? 0} min={0} onChange={(v) => style({ radius: v })} />
                     <Num label="Border" value={s.borderWidth ?? 0} min={0} onChange={(v) => style({ borderWidth: v })} />

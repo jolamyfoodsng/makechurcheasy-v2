@@ -380,6 +380,18 @@ export class LmDockService {
   private lastAudioSignalAt = 0;
   private audioRecoveryAttempts = 0;
   private static readonly AUDIO_SIGNAL_GRACE_MS = 30_000;
+  /** Mic level events normally arrive many times a second; this long without one means capture stopped. */
+  private static readonly AUDIO_STALL_MS = 12_000;
+  /** A mic level at or above this is someone speaking (level = RMS × 5). */
+  private static readonly SPEECH_LEVEL = 0.15;
+  /** This much speech-level sound with no words back means the speech service went quiet. */
+  private static readonly WORDS_STALL_LOUD_MS = 40_000;
+  private static readonly WORDS_STALL_MIN_SILENT_MS = 60_000;
+  /** Longest a restart waits for the native stream to stop. */
+  private static readonly NATIVE_STOP_TIMEOUT_MS = 7_000;
+  private lastLoudAudioAt = 0;
+  private loudMsSinceWords = 0;
+  private lastTranscriptEventAt = 0;
   private static readonly MAX_AUDIO_RECOVERY_ATTEMPTS = 3;
 
   // ── Sentence detection state ──────────────────────────────────────────────
@@ -1269,11 +1281,16 @@ export class LmDockService {
   private startAudioSignalMonitor(): void {
     this.stopAudioSignalMonitor();
     this.audioConnectedAt = Date.now();
+    this.lastTranscriptEventAt = this.audioConnectedAt;
+    this.lastLoudAudioAt = 0;
+    this.loudMsSinceWords = 0;
     this.audioWatchdogTimer = setInterval(() => {
       if (
         !this.shouldKeepListening
         || (this.snapshot.status !== "connecting" && this.snapshot.status !== "listening")
       ) return;
+
+      if (this.checkListeningStalled(Date.now())) return;
 
       const connectedFor = Date.now() - this.audioConnectedAt;
       if (Date.now() - this.diagLastSummaryAt >= 30_000) {
@@ -1305,6 +1322,44 @@ export class LmDockService {
   }
 
   /**
+   * Catches a session that still says "listening" but has gone quiet: the
+   * microphone stopped sending audio, or people are speaking and the speech
+   * service has stopped sending words back. Either way it reconnects, like a
+   * dropped connection. Returns true when it started a reconnect.
+   */
+  private checkListeningStalled(now: number): boolean {
+    if (this.snapshot.status !== "listening") return false;
+
+    // 1. Mic level events stopped after they had been arriving.
+    if (
+      this.lastAudioSignalAt >= this.audioConnectedAt
+      && this.lastAudioSignalAt > 0
+      && now - this.lastAudioSignalAt > LmDockService.AUDIO_STALL_MS
+    ) {
+      vaiDiag("stall watchdog: microphone audio stopped arriving", this.diagState());
+      this.stopAudioSignalMonitor();
+      this.recoverFromUnexpectedStreamEnd("Microphone audio stopped arriving.");
+      return true;
+    }
+
+    // 2. Speech is coming in, but no words come back.
+    if (now - this.lastLoudAudioAt < 1_500) {
+      this.loudMsSinceWords += 1_000;
+    }
+    if (
+      this.loudMsSinceWords >= LmDockService.WORDS_STALL_LOUD_MS
+      && now - this.lastTranscriptEventAt >= LmDockService.WORDS_STALL_MIN_SILENT_MS
+    ) {
+      vaiDiag("stall watchdog: speech heard but no words returned", { loudMs: this.loudMsSinceWords, ...this.diagState() });
+      this.loudMsSinceWords = 0;
+      this.stopAudioSignalMonitor();
+      this.recoverFromUnexpectedStreamEnd("The speech service stopped returning words.");
+      return true;
+    }
+    return false;
+  }
+
+  /**
    * Process realtime transcript events from AssemblyAI.
    * Splits multi-sentence turns line-by-line upon punctuation (. ! ?),
    * instantly triggers verse search per completed line, bounds memory,
@@ -1318,6 +1373,12 @@ export class LmDockService {
   }): void {
     const { text, end_of_turn, audio_start, audio_end } = payload;
     const now = Date.now();
+    // Any reply with words, even one filtered out below, shows the speech
+    // service is still working.
+    if (String(text || "").trim()) {
+      this.lastTranscriptEventAt = now;
+      this.loudMsSinceWords = 0;
+    }
 
     // Filter hallucinated transcripts (non-Latin script garbage or repetitive loops).
     // These must not count as speech, or background noise keeps Voice AI alive forever.
@@ -1497,18 +1558,28 @@ export class LmDockService {
     };
     this.latencySum = 0;
 
+    // A reconnect (the 15-minute recycle or a dropped connection) keeps the
+    // listening clock the operator sees (startedAt), but the new stream's own
+    // age, the last recycle and the last speech must NOT go back to that
+    // original start: that made every pause after minute 15 recycle the stream
+    // again and showed the "still using?" prompt, which stopped Verse AI
+    // about 30 minutes in.
+    const startAt = Date.now();
     const sessionStartAt = options.reconnect
-      ? this.snapshot.startedAt ?? Date.now()
-      : Date.now();
+      ? this.snapshot.startedAt ?? startAt
+      : startAt;
+    const lastSpeechAt = options.reconnect
+      ? Math.max(this.snapshot.lastSpeechAt ?? 0, this.lastSpeechReceivedAt, sessionStartAt)
+      : startAt;
     if (!options.reconnect) {
       this.inactivityStep = 0;
       this.currentInactivityThresholdMs = LmDockService.INACTIVITY_STEPS_MIN[0] * 60 * 1000;
     }
     this.inactivityPromptActive = false;
     this.inactivityPromptExpiresAt = 0;
-    this.lastSpeechReceivedAt = sessionStartAt;
-    this.sessionStartTime = sessionStartAt;
-    this.lastSessionRecycleAt = sessionStartAt;
+    this.lastSpeechReceivedAt = lastSpeechAt;
+    this.sessionStartTime = startAt;
+    this.lastSessionRecycleAt = startAt;
     this.turnCommittedText = "";
     this.lastFinalizedLineText = "";
     this.lastFinalizedAt = 0;
@@ -1523,7 +1594,7 @@ export class LmDockService {
       matching: false,
       inputLevel: 0,
       startedAt: sessionStartAt,
-      lastSpeechAt: sessionStartAt,
+      lastSpeechAt,
       inactivityPrompt: null,
       inactivityNotice: null,
       entries: this.snapshot.entries,
@@ -1643,6 +1714,9 @@ export class LmDockService {
           if (level > this.diagMaxLevel) this.diagMaxLevel = level;
           if (level > 0.01) {
             this.audioRecoveryAttempts = 0;
+          }
+          if (level >= LmDockService.SPEECH_LEVEL) {
+            this.lastLoudAudioAt = now;
           }
           if (this.snapshot.status === "connecting") {
             this.stopConnectionWatchdog();
@@ -2055,10 +2129,17 @@ export class LmDockService {
     // Keep one shared promise so a reconnect never races a previous shutdown.
     if (!this.nativeStopPromise) {
       console.log("[LmDockService] 🛑 Invoking safeTauriInvoke('stop_assemblyai_stream'). Call stack:\n", new Error().stack);
-      this.nativeStopPromise = Promise.resolve(safeTauriInvoke("stop_assemblyai_stream"))
+      // Bounded: a stop that never finishes must not leave Verse AI stuck
+      // between streams (looking "listening" with nothing coming through).
+      this.nativeStopPromise = withTimeout(
+        Promise.resolve(safeTauriInvoke("stop_assemblyai_stream")),
+        LmDockService.NATIVE_STOP_TIMEOUT_MS,
+        "Stopping the speech stream took too long.",
+      )
         .then(() => undefined)
         .catch((err) => {
           console.warn("[LmDockService] Failed to stop voice stream:", err);
+          vaiDiag("native stop failed or timed out", { error: err instanceof Error ? err.message : String(err) });
         })
         .finally(() => {
           this.nativeStopPromise = null;

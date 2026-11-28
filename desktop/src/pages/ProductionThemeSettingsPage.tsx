@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { themeCardLooks } from "./themeCardLooks";
 import { useTranslation } from "react-i18next";
 import Icon from "../components/Icon";
 import LoadingScreen from "../components/LoadingScreen";
@@ -412,54 +413,78 @@ export default function ProductionThemeSettingsPage() {
   const [showAllBuiltin, setShowAllBuiltin] = useState(false);
   const [showAllCustom, setShowAllCustom] = useState(false);
 
+  /** One look of a theme (full screen or lower third), as the card shows it. */
+  const renderThemePreview = (theme: BibleTheme, look: ThemeLook) => {
+    const layout = themeLayoutFor(theme, look);
+    const variant = look === "fullscreen" ? theme.variants?.fullscreen : theme.variants?.lowerThird;
+    // Classic themes keep each look's colours and fonts in its variant.
+    const view: BibleTheme = variant?.settings ? { ...theme, settings: variant.settings } : theme;
+    return (
+      <ThemePreviewSurface
+        className="production-theme-card__preview"
+        videoSrc={view.settings.backgroundVideo}
+        posterSrc={view.settings.backgroundImage}
+        style={{
+          background: layout
+            ? "linear-gradient(135deg, #273246 0%, #10151f 100%)"
+            : themePreviewBackground(view),
+          color: view.settings.fontColor,
+          fontFamily: view.settings.fontFamily,
+        }}
+      >
+        {layout ? (
+          <ThemeLayoutPreview layout={layout} style={{ position: "absolute", inset: 0 }} />
+        ) : (
+          <>
+            <div className="production-theme-card__preview-overlay" />
+            <div className="production-theme-card__preview-copy">
+              <span
+                className="production-theme-card__preview-text"
+                style={{
+                  fontWeight: view.settings.fontWeight,
+                  textTransform: view.settings.textTransform,
+                  textShadow: view.settings.textShadow,
+                }}
+              >
+                {t("themes.sampleScripture", "For God so loved the world...")}
+              </span>
+              <span
+                className="production-theme-card__preview-ref"
+                style={{
+                  color: view.settings.refFontColor,
+                  fontWeight: view.settings.refFontWeight,
+                }}
+              >
+                {t("themes.sampleRef", "John 3:16")}
+              </span>
+            </div>
+          </>
+        )}
+      </ThemePreviewSurface>
+    );
+  };
+
   const renderThemeCard = (theme: BibleTheme, fromLibrary = false) => {
     const look: ThemeLook = themeHasLook(theme, previewLook) ? previewLook : themeFormat(theme);
-    const layout = themeLayoutFor(theme, look);
+    const looks = themeCardLooks(theme, look);
     const inUse = THEME_TARGETS.filter((target) => isThemeInUse(theme, target));
     const planLocked = lockedThemeIds.has(theme.id);
     return (
       <article key={theme.id} className={`production-theme-card${planLocked ? " production-theme-card--locked" : ""}`}>
-        <ThemePreviewSurface
-          className="production-theme-card__preview"
-          videoSrc={theme.settings.backgroundVideo}
-          posterSrc={theme.settings.backgroundImage}
-          style={{
-            background: layout
-              ? "linear-gradient(135deg, #273246 0%, #10151f 100%)"
-              : themePreviewBackground(theme),
-            color: theme.settings.fontColor,
-            fontFamily: theme.settings.fontFamily,
-          }}
-        >
-          {layout ? (
-            <ThemeLayoutPreview layout={layout} style={{ position: "absolute", inset: 0 }} />
-          ) : (
-            <>
-              <div className="production-theme-card__preview-overlay" />
-              <div className="production-theme-card__preview-copy">
-                <span
-                  className="production-theme-card__preview-text"
-                  style={{
-                    fontWeight: theme.settings.fontWeight,
-                    textTransform: theme.settings.textTransform,
-                    textShadow: theme.settings.textShadow,
-                  }}
-                >
-                  {t("themes.sampleScripture", "For God so loved the world...")}
-                </span>
-                <span
-                  className="production-theme-card__preview-ref"
-                  style={{
-                    color: theme.settings.refFontColor,
-                    fontWeight: theme.settings.refFontWeight,
-                  }}
-                >
-                  {t("themes.sampleRef", "John 3:16")}
+        {looks.length > 1 ? (
+          <div className="production-theme-card__previews">
+            {looks.map((each) => (
+              <div key={each} className="production-theme-card__preview-slot">
+                {renderThemePreview(theme, each)}
+                <span className="production-theme-card__preview-label">
+                  {each === "fullscreen" ? t("themes.fullscreen", "Full Screen") : t("themes.lowerThird", "Lower Third")}
                 </span>
               </div>
-            </>
-          )}
-        </ThemePreviewSurface>
+            ))}
+          </div>
+        ) : (
+          renderThemePreview(theme, looks[0] ?? look)
+        )}
 
         <div className="production-theme-card__body">
           <div className="production-theme-card__head">
@@ -597,18 +622,43 @@ export default function ProductionThemeSettingsPage() {
   return (
     <div className="app-page production-page">
       <div className="app-page__inner">
-        <header className="app-page__header">
+        <header className="app-page__header production-theme-header">
           <div className="app-page__header-copy">
             <h1 className="app-page__title">{t("themes.pageEyebrow", "Themes")}</h1>
             <p className="app-page__subtitle">
               {t(
                 "themes.pageDescription",
-                "Customize Bible verse and worship lyric themes for your livestream and church displays.",
+                "Design how Bible verses, worship lyrics and notes look on screen. Every theme here appears in the Dock.",
               )}
             </p>
           </div>
 
-          <div className="app-page__actions">
+          <div className="app-page__actions production-theme-actions">
+            <label className="production-theme-search">
+              <Icon name="search" size={16} />
+              <input
+                type="search"
+                className="production-input"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder={t("themes.searchPlaceholder", "Search themes…")}
+                aria-label={t("themes.searchPlaceholder", "Search themes…")}
+              />
+            </label>
+
+              <label className="production-theme-sort">
+              <span>{t("themes.sortLabel", "Sort")}</span>
+              <select
+                className="production-input"
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as ThemeSort)}
+              >
+                <option value="newest">{t("themes.sortNewest", "Just created")}</option>
+                <option value="oldest">{t("themes.sortOldest", "Oldest first")}</option>
+                <option value="name">{t("themes.sortName", "Name A–Z")}</option>
+                <option value="in-use">{t("themes.sortInUse", "In use first")}</option>
+              </select>
+            </label>
             <button
               className="production-btn production-btn--primary"
               onClick={() => {
@@ -640,32 +690,34 @@ export default function ProductionThemeSettingsPage() {
         {/* Ready-made themes — every built-in, so people can go live without   */}
         {/* designing anything, then My Themes (their own and customised ones). */}
         {/* ════════════════════════════════════════════════════════════════════ */}
-        <section className="production-panel production-theme-toolbar">
-          <label className="production-theme-search">
-            <Icon name="search" size={16} />
-            <input
-              type="search"
-              className="production-input"
-              value={searchQuery}
-              onChange={(event) => setSearchQuery(event.target.value)}
-              placeholder={t("themes.searchPlaceholder", "Search themes…")}
-              aria-label={t("themes.searchPlaceholder", "Search themes…")}
-            />
-          </label>
-
-          <label className="production-theme-sort">
-            <span>{t("themes.sortLabel", "Sort")}</span>
-            <select
-              className="production-input"
-              value={sortBy}
-              onChange={(event) => setSortBy(event.target.value as ThemeSort)}
-            >
-              <option value="newest">{t("themes.sortNewest", "Just created")}</option>
-              <option value="oldest">{t("themes.sortOldest", "Oldest first")}</option>
-              <option value="name">{t("themes.sortName", "Name A–Z")}</option>
-              <option value="in-use">{t("themes.sortInUse", "In use first")}</option>
-            </select>
-          </label>
+        {/* How a theme gets from this page to the Dock. */}
+        <section className="production-panel production-theme-howto" aria-labelledby="theme-howto-title">
+          <h2 id="theme-howto-title" className="production-theme-howto__title">
+            {t("themes.howToTitle", "How themes reach the Dock")}
+          </h2>
+          <ol className="production-theme-howto__steps">
+            <li className="production-theme-howto__step">
+              <span className="production-theme-howto__num" aria-hidden="true">1</span>
+              <span>
+                <strong>{t("themes.howToStep1Title", "Make or add a theme")}</strong>
+                {t("themes.howToStep1Text", "Create one, customise a ready-made theme, or add one to My Themes.")}
+              </span>
+            </li>
+            <li className="production-theme-howto__step">
+              <span className="production-theme-howto__num" aria-hidden="true">2</span>
+              <span>
+                <strong>{t("themes.howToStep2Title", "It shows up in the Dock")}</strong>
+                {t("themes.howToStep2Text", "Every theme here is in the theme menu of the Dock's Bible, Worship and Notes tabs. Use the eye button to hide one you don't need.")}
+              </span>
+            </li>
+            <li className="production-theme-howto__step">
+              <span className="production-theme-howto__num" aria-hidden="true">3</span>
+              <span>
+                <strong>{t("themes.howToStep3Title", "Pick it while you present")}</strong>
+                {t("themes.howToStep3Text", "Choose a theme in the Dock to use it on screen. A ✓ Bible, Worship or Notes tag on a theme here shows which tab is using it now.")}
+              </span>
+            </li>
+          </ol>
         </section>
 
         <section className="production-panel">
@@ -709,7 +761,7 @@ export default function ProductionThemeSettingsPage() {
             </div>
           ) : (
             <>
-            <div className="production-theme-card-grid">
+            <div className="production-theme-card-grid production-theme-card-grid--pairs">
               {(showAllCustom ? visibleCustomThemes : visibleCustomThemes.slice(0, GRID_PREVIEW_COUNT)).map((theme) => renderThemeCard(theme))}
             </div>
               {visibleCustomThemes.length > GRID_PREVIEW_COUNT && (
@@ -774,7 +826,7 @@ export default function ProductionThemeSettingsPage() {
             </div>
           ) : (
             <>
-            <div className="production-theme-card-grid">
+            <div className="production-theme-card-grid production-theme-card-grid--pairs">
               {(showAllBuiltin ? visibleBuiltinThemes : visibleBuiltinThemes.slice(0, GRID_PREVIEW_COUNT)).map((theme) => renderThemeCard(theme))}
             </div>
               {visibleBuiltinThemes.length > GRID_PREVIEW_COUNT && (
@@ -827,7 +879,7 @@ export default function ProductionThemeSettingsPage() {
                   </div>
                 </div>
               ) : (
-                <div className="production-theme-card-grid">
+                <div className="production-theme-card-grid production-theme-card-grid--pairs">
                   {libraryThemes.map((theme) => renderThemeCard(theme, true))}
                 </div>
               ))}

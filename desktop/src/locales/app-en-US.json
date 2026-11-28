@@ -4359,7 +4359,7 @@
   "dashboard.activity.songsInLibrary": "{{count}} song(s) in library",
   "dashboard.activity.mediaLoaded": "{{count}} media asset(s) loaded",
   "themes.pageEyebrow": "Production Themes",
-  "themes.pageDescription": "Set the defaults the MakeChurchEazy Dock should use for Bible and Worship.",
+  "themes.pageDescription": "Design how Bible verses, worship lyrics and notes look on screen. Every theme here appears in the Dock.",
   "themes.createTheme": "Create Theme",
   "themes.loading": "Loading production theme settings...",
   "themes.tabCustom": "Custom Themes",

@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.20)
 
-project(mce-obs-bridge LANGUAGES C)
+project(mce-obs-bridge LANGUAGES C CXX)
 
 set(OBS_SOURCE_DIR "" CACHE PATH "Path to an OBS Studio source checkout")
 set(MCE_SIMDE_INCLUDE_DIR "" CACHE PATH "Path containing simde/simde-common.h")
@@ -18,9 +18,9 @@ configure_file(
   @ONLY
 )
 
-add_library(mce-obs-bridge MODULE mce-obs-bridge.c)
+add_library(mce-obs-bridge MODULE mce-obs-bridge.c mce-obs-dock.cpp)
 
-target_compile_features(mce-obs-bridge PRIVATE c_std_11)
+target_compile_features(mce-obs-bridge PRIVATE c_std_11 cxx_std_17)
 target_include_directories(
   mce-obs-bridge
   PRIVATE

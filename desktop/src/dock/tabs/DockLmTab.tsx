@@ -1,7 +1,7 @@
 import { loadLmSettings as loadSettings, saveLmSettings as saveSettings, type LmDockSettings, type LmOverlayMode } from "../../services/lmSettings";
 export { normalizeLmOverlayMode } from "../../services/lmSettings";
 import { resolveScriptureProjection, isConfidentScriptureSuggestion } from "../../services/scriptureProjection";
-import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { useState, useEffect, useCallback, useRef, useMemo, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
 import { Copy, Edit2, MonitorUp, Check, StickyNote, MoreHorizontal, X, Mic, MicOff, StopCircle, HelpCircle } from "../../components/icons/NativeIcons";
 import ModalDialog, { ModalPanel } from "../../components/ModalDialog";
@@ -16,6 +16,7 @@ import {
 import type { DockPresentationOutputTarget } from "../dockPresentationTarget";
 import { isPresentationLinkTarget } from "../dockPresentationTarget";
 import type { VoiceBibleCandidate, TranscriptEntry } from "../../services/voiceBibleTypes";
+import { HeardVerseCard, HeardVerseEditForm, HeardVerseMenu, formatHeardVerseForCopy } from "./VerseAiHeardVerse";
 
 import { parseScriptureReference } from "../../services/scriptureParser";
 import { trackStsPushToLive, trackTranscriptCreated } from "../../services/tracking";
@@ -98,7 +99,56 @@ interface DockLmTabProps {
   presentationOutputTarget?: DockPresentationOutputTarget;
   enablePresentationMicControls?: boolean;
   onNavigateToBible?: () => void;
+  /**
+   * "bible": shown at the top of the Dock's Bible tab. It has a compact view
+   * (live transcript and heard verses) and an enlarged view that fills the
+   * Bible tab with every Verse AI tool.
+   */
+  variant?: "standalone" | "bible";
+  /** Jump to the verse in the Bible tab ("Open in Bible"). */
+  onOpenInBible?: () => void;
+  /** "bible" variant: true while Verse AI fills the Bible tab. */
+  expanded?: boolean;
+  /** "bible" variant: true when only the Verse AI header shows. */
+  collapsed?: boolean;
+  onToggleExpanded?: () => void;
+  onToggleCollapsed?: () => void;
+  /** "bible" variant: status, heard-verse count and newest verse for the Bible tab. */
+  onActivity?: (activity: VerseAiActivity) => void;
+  /** "bible" variant: lets the Bible tab's suggestion banner show a heard verse. */
+  controlRef?: MutableRefObject<VerseAiControl | null>;
 }
+
+export interface VerseAiHeardSummary {
+  key: string;
+  label: string;
+  snippet: string;
+  suggestion: boolean;
+}
+
+export interface VerseAiActivity {
+  status: "listening" | "starting" | "off" | "offline";
+  heard: number;
+  /** The most recently heard verse, newest first. */
+  latest: VerseAiHeardSummary | null;
+}
+
+export interface VerseAiControl {
+  /** Puts a heard verse on screen, exactly like its Show button. */
+  showHeardVerse: (key: string) => void;
+}
+
+/** In the small view at the top of the Bible tab, only the newest verses show. */
+export const VERSE_AI_COMPACT_LIMIT = 2;
+
+/**
+ * A heard verse the operator corrected in the Verse AI tab. The edited reference,
+ * version and text are what goes on screen; everything else is a normal candidate.
+ */
+export type VerseAiEditedCandidate = VoiceBibleCandidate & {
+  editedTranslation?: string;
+  editedText?: string;
+};
 
 interface FreshnessInfo {
   label: string;
@@ -315,10 +365,27 @@ function saveLiveVerse(candidate: VoiceBibleCandidate | null): void {
 }
 
 
+/** "4:05" or "1:02:07" for how long Verse AI has been listening. */
+export function formatVerseAiElapsed(ms: number): string {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = String(total % 60).padStart(2, "0");
+  return h > 0 ? `${h}:${String(m).padStart(2, "0")}:${sec}` : `${m}:${sec}`;
+}
+
 export default function DockLmTab({
   presentationOutputTarget = "obs",
   enablePresentationMicControls = false,
   onNavigateToBible,
+  variant = "standalone",
+  onOpenInBible,
+  expanded = false,
+  collapsed = false,
+  onToggleExpanded,
+  onToggleCollapsed,
+  onActivity,
+  controlRef,
 }: DockLmTabProps = {}) {
   const { t } = useTranslation();
   useAppTheme();
@@ -330,7 +397,6 @@ export default function DockLmTab({
     : allowLocalMicControls
       ? "Choose a microphone in settings, then start listening from this presentation page."
       : t("lm.openAppToStart");
-  const pushActionLabel = t("common.sendToObs", "Send to OBS");
   const pushActionTitle = t("common.sendToObs", "Send to OBS");
   const transcriptPushLabel = t("common.sendToObs", "Send to OBS");
   const transcriptPushShortLabel = t("common.sendToObs", "Send to OBS");
@@ -836,13 +902,18 @@ export default function DockLmTab({
     candidate: VoiceBibleCandidate,
     overlayMode: LmOverlayMode,
   ) => {
-    const cacheKey = getProjectionCacheKey(candidate, settings.translation);
+    // A verse corrected in the Verse AI tab carries its own version and text.
+    const edited = candidate as VerseAiEditedCandidate;
+    const translation = edited.editedTranslation || settings.translation;
+    const cacheKey = getProjectionCacheKey(candidate, translation);
     let resolvedCandidate = resolvedProjectionCacheRef.current.get(cacheKey);
     if (!resolvedCandidate) {
-      resolvedCandidate = await resolveScriptureProjection(candidate, settings.translation);
+      resolvedCandidate = await resolveScriptureProjection(candidate, translation);
       resolvedProjectionCacheRef.current.set(cacheKey, resolvedCandidate);
     }
-    candidate = resolvedCandidate;
+    candidate = edited.editedText?.trim()
+      ? { ...resolvedCandidate, snippet: edited.editedText.trim() }
+      : resolvedCandidate;
 
     // Use the Bible tab's current style: its newest theme snapshot, plus the
     // reference format and line count it is using for this mode.
@@ -855,7 +926,7 @@ export default function DockLmTab({
       candidate.book,
       candidate.chapter,
       verseRange,
-      settings.translation,
+      translation,
       resolveLmReferencePrefs(liveSnapshot, savedBiblePrefs),
     );
     trackStsPushToLive();
@@ -875,7 +946,7 @@ export default function DockLmTab({
           referenceLabel: referenceLabels.displayReferenceLabel,
           displayReferenceLabel: referenceLabels.displayReferenceLabel,
           referenceBaseLabel: referenceLabels.referenceBaseLabel,
-          translation: settings.translation,
+          translation,
           verseText: candidate.snippet,
           ...(lineCount ? { lineCount } : {}),
           overlayMode,
@@ -895,7 +966,7 @@ export default function DockLmTab({
       verse: candidate.verse,
       verseEnd: candidate.endVerse ?? candidate.verse,
       verseRange,
-      translation: settings.translation,
+      translation,
       rawReferenceLabel: referenceLabels.rawReferenceLabel,
       referenceLabel: referenceLabels.displayReferenceLabel,
       displayReferenceLabel: referenceLabels.displayReferenceLabel,
@@ -1145,6 +1216,25 @@ export default function DockLmTab({
     }
   }, [allowLocalMicControls, isListening, mics.length, refreshPresentationMics, selectedMic]);
 
+  // The Verse AI switch: start or stop listening. In OBS the app does the
+  // listening (with the microphone chosen in the app); in the presentation
+  // screen this computer's microphone is used.
+  const handleListeningSwitch = useCallback(() => {
+    if (isListening) {
+      setShowStopConfirm(true);
+      return;
+    }
+    if (allowLocalMicControls) {
+      void handlePresentationListeningToggle();
+      return;
+    }
+    if (!appConnected) {
+      showToast(openAppToStartText);
+      return;
+    }
+    sendLmCommand("lm:start");
+  }, [allowLocalMicControls, appConnected, handlePresentationListeningToggle, isListening, openAppToStartText, sendLmCommand, showToast]);
+
   const autoNavigatedReferenceRef = useRef<string | null>(null);
   useEffect(() => {
     if (!settings.autoNavigate || lmStatus !== "listening") {
@@ -1171,7 +1261,8 @@ export default function DockLmTab({
     });
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+    // The tab bar only exists in the enlarged view of the Bible-tab Verse AI.
+  }, [variant, expanded]);
 
   // The LM dock can be resized independently of the main Dock. Measure its
   // actual container so the short-height layout also works inside OBS and
@@ -1333,6 +1424,93 @@ export default function DockLmTab({
       return true;
     });
   }, [isListening, queuedVerseKeys, suggestionExpiryMs, suggestions, now]);
+
+  // ── Heard verses: select, show, edit, copy, pin, remove (Verse AI tab) ──
+  // Edits and removals are kept apart from the app's list, keyed by the verse
+  // the AI heard, because every new list from the app replaces the old one.
+  const [selectedVerseKey, setSelectedVerseKey] = useState<string | null>(null);
+  const [editingVerseKey, setEditingVerseKey] = useState<string | null>(null);
+  const [verseMenu, setVerseMenu] = useState<{ key: string; x: number; y: number } | null>(null);
+  const [heardVerseEdits, setHeardVerseEdits] = useState<Map<string, VerseAiEditedCandidate>>(() => new Map());
+  const [removedHeardVerses, setRemovedHeardVerses] = useState<Map<string, number>>(() => new Map());
+  const showVerseDisabled = pushing || (!presentationLinkMode && obsStatus !== "connected");
+
+  const isHeardVerseRemoved = useCallback((key: string) => {
+    const removedAt = removedHeardVerses.get(key);
+    if (removedAt === undefined) return false;
+    // A verse heard again after it was removed comes back.
+    return (detectedAtRef.current.get(key) ?? 0) <= removedAt;
+  }, [removedHeardVerses]);
+
+  const displayHeardVerse = useCallback(
+    (candidate: VoiceBibleCandidate): VoiceBibleCandidate => heardVerseEdits.get(getLmCandidateKey(candidate)) ?? candidate,
+    [heardVerseEdits],
+  );
+
+  const visibleQueueVerses = useMemo(
+    () => queueVerses.filter((c) => !isHeardVerseRemoved(getLmCandidateKey(c))),
+    [isHeardVerseRemoved, queueVerses],
+  );
+  const visibleSuggestions = useMemo(
+    () => filteredSuggestions.filter((c) => !isHeardVerseRemoved(getLmCandidateKey(c))),
+    [filteredSuggestions, isHeardVerseRemoved],
+  );
+
+  const findHeardVerse = useCallback((key: string): VoiceBibleCandidate | null => {
+    const match = [...queueVerses, ...filteredSuggestions].find((c) => getLmCandidateKey(c) === key);
+    return match ? displayHeardVerse(match) : null;
+  }, [displayHeardVerse, filteredSuggestions, queueVerses]);
+
+  const heardVerseTranslation = useCallback(
+    (candidate: VoiceBibleCandidate) => (candidate as VerseAiEditedCandidate).editedTranslation || settings.translation,
+    [settings.translation],
+  );
+
+  const handleShowHeardVerse = useCallback((key: string, candidate: VoiceBibleCandidate, source: "queue" | "suggestion") => {
+    setSelectedVerseKey(key);
+    void handlePushVerse(candidate, source);
+  }, [handlePushVerse]);
+
+  const handleOpenHeardVerseInBible = useCallback((candidate: VoiceBibleCandidate) => {
+    navigateBibleDock(candidate);
+    (onOpenInBible ?? onNavigateToBible)?.();
+  }, [navigateBibleDock, onNavigateToBible, onOpenInBible]);
+
+  const handleCopyHeardVerse = useCallback(async (candidate: VoiceBibleCandidate, referenceOnly = false) => {
+    const translation = heardVerseTranslation(candidate);
+    const text = referenceOnly ? `${candidate.label} (${translation})` : formatHeardVerseForCopy(candidate, translation);
+    try {
+      await navigator.clipboard.writeText(text);
+      showToast(referenceOnly ? "Reference copied" : "Verse copied");
+    } catch {
+      showToast("Couldn't copy. Select the text and copy it instead.");
+    }
+  }, [heardVerseTranslation, showToast]);
+
+  const handleTogglePinHeardVerse = useCallback((key: string, candidate: VoiceBibleCandidate) => {
+    if (pinnedVerseKeys.has(key)) handleUnpinVerse(key);
+    else handlePinVerse(candidate);
+  }, [handlePinVerse, handleUnpinVerse, pinnedVerseKeys]);
+
+  const handleRemoveHeardVerse = useCallback((key: string) => {
+    setRemovedHeardVerses((current) => new Map(current).set(key, Date.now()));
+    setHeardVerseEdits((current) => {
+      if (!current.has(key)) return current;
+      const next = new Map(current);
+      next.delete(key);
+      return next;
+    });
+    if (pinnedVerseKeys.has(key)) handleUnpinVerse(key);
+    setSelectedVerseKey((current) => (current === key ? null : current));
+    setEditingVerseKey((current) => (current === key ? null : current));
+  }, [handleUnpinVerse, pinnedVerseKeys]);
+
+  const handleSaveHeardVerseEdit = useCallback((key: string, edited: VerseAiEditedCandidate, show: boolean) => {
+    setHeardVerseEdits((current) => new Map(current).set(key, edited));
+    setEditingVerseKey(null);
+    setSelectedVerseKey(key);
+    if (show) void handlePushVerse(edited, "queue");
+  }, [handlePushVerse]);
 
   useEffect(() => {
     // Forget an auto-pushed detection only once it is far too old to be pushed
@@ -1680,8 +1858,118 @@ export default function DockLmTab({
     );
   }, [settings.followBibleStyle, settings.overlayMode, t, updateSetting]);
 
+  const isBibleVariant = variant === "bible";
+  const bibleCompact = isBibleVariant && !expanded;
+  const heardVerseCount = visibleQueueVerses.length + visibleSuggestions.length;
+  const latestTranscriptText = entries.slice(-2).map((entry) => entry.text).join(" ").trim();
+  const activityStatus: VerseAiActivity["status"] = lmStatus === "listening"
+    ? "listening"
+    : isListening
+      ? "starting"
+      : appConnected
+        ? "off"
+        : "offline";
+  const newestHeardRaw = visibleQueueVerses[0] ?? visibleSuggestions[0] ?? null;
+  const newestHeard = newestHeardRaw ? displayHeardVerse(newestHeardRaw) : null;
+  const newestHeardKey = newestHeardRaw ? getLmCandidateKey(newestHeardRaw) : "";
+  const newestHeardLabel = newestHeard?.label ?? "";
+  const newestHeardSnippet = newestHeard?.snippet ?? "";
+  const newestIsSuggestion = !visibleQueueVerses[0] && Boolean(visibleSuggestions[0]);
+  useEffect(() => {
+    onActivity?.({
+      status: activityStatus,
+      heard: heardVerseCount,
+      latest: newestHeardKey
+        ? { key: newestHeardKey, label: newestHeardLabel, snippet: newestHeardSnippet, suggestion: newestIsSuggestion }
+        : null,
+    });
+  }, [activityStatus, heardVerseCount, newestHeardKey, newestHeardLabel, newestHeardSnippet, newestIsSuggestion, onActivity]);
+
+  useEffect(() => {
+    if (!controlRef) return;
+    controlRef.current = {
+      showHeardVerse: (key: string) => {
+        const candidate = findHeardVerse(key);
+        if (!candidate) return;
+        const source = queueVerses.some((c) => getLmCandidateKey(c) === key) ? "queue" : "suggestion";
+        handleShowHeardVerse(key, candidate, source);
+      },
+    };
+    return () => {
+      controlRef.current = null;
+    };
+  }, [controlRef, findHeardVerse, handleShowHeardVerse, queueVerses]);
+
+  // Small view: the newest verses, plus the one being edited or selected.
+  const compactHeardVerses = (() => {
+    const all = [
+      ...visibleQueueVerses.map((c) => ({ c, source: "queue" as const })),
+      ...visibleSuggestions.map((c) => ({ c, source: "suggestion" as const })),
+    ];
+    const shown = all.slice(0, VERSE_AI_COMPACT_LIMIT);
+    const keep = all.find(({ c }) => {
+      const key = getLmCandidateKey(c);
+      return key === editingVerseKey || key === selectedVerseKey;
+    });
+    if (keep && !shown.includes(keep)) shown.push(keep);
+    return { shown, more: all.length - shown.length };
+  })();
+
+  const renderHeardVerse = (raw: VoiceBibleCandidate, source: "queue" | "suggestion", index: number) => {
+    const isNewest = getLmCandidateKey(raw) === newestHeardKey;
+    const key = getLmCandidateKey(raw);
+    const candidate = displayHeardVerse(raw);
+    const detectedAt = detectedAtRef.current.get(key) ?? Date.now();
+    const freshness = getFreshness(detectedAt, now);
+    const isLive = liveVerse ? getLmCandidateKey(liveVerse) === getLmCandidateKey(candidate) : false;
+    const isPinned = pinnedVerseKeys.has(key);
+    if (editingVerseKey === key) {
+      return (
+        <HeardVerseEditForm
+          key={`${source}-edit-${key}`}
+          candidate={candidate}
+          translation={settings.translation}
+          showDisabled={showVerseDisabled}
+          onCancel={() => setEditingVerseKey(null)}
+          onSave={(edited, show) => handleSaveHeardVerseEdit(key, edited, show)}
+        />
+      );
+    }
+    return (
+      <HeardVerseCard
+        key={`${source}-${key}-${index}`}
+        candidate={candidate}
+        freshnessLabel={freshness.label}
+        translation={heardVerseTranslation(candidate)}
+        selected={selectedVerseKey === key}
+        live={isLive}
+        pinned={isPinned}
+        suggestion={source === "suggestion"}
+        newest={isNewest}
+        showDisabled={showVerseDisabled}
+        showLabel={pushActionTitle}
+        onSelect={() => setSelectedVerseKey(key)}
+        onShow={() => handleShowHeardVerse(key, candidate, source)}
+        onEdit={() => {
+          setSelectedVerseKey(key);
+          setEditingVerseKey(key);
+        }}
+        onCopy={() => void handleCopyHeardVerse(candidate)}
+        onOpenInBible={() => handleOpenHeardVerseInBible(candidate)}
+        onTogglePin={() => handleTogglePinHeardVerse(key, candidate)}
+        onOpenMenu={(x, y) => setVerseMenu({ key, x, y })}
+      />
+    );
+  };
+
+  const menuVerse = verseMenu ? findHeardVerse(verseMenu.key) : null;
+
   return (
-    <div style={S.root} ref={rootRef}>
+    <div
+      style={bibleCompact ? { ...S.root, height: "auto", maxHeight: "100%" } : S.root}
+      ref={rootRef}
+      className={isBibleVariant ? `verse-ai-root verse-ai-root--${expanded ? "expanded" : collapsed ? "collapsed" : "compact"}${editingVerseKey ? " verse-ai-root--editing" : ""}` : undefined}
+    >
       <style>{`
         @keyframes lm-pulse{0%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.6)}100%{opacity:1;transform:scale(1)}}
         .lm-candidate-card {
@@ -1812,56 +2100,144 @@ export default function DockLmTab({
           <span>Testing environment only. Start Speech to Scripture from the test desktop app on this machine.</span>
         </div>
       )}
-      <div style={S.statusBar}>
-        <div style={S.statusBarLeft}>
-          <div
-            style={{
-              ...S.statusDot,
-              background: isListening ? "#4caf50" : appConnected ? "#ff9800" : "#666",
-              boxShadow: isListening ? "0 0 6px #4caf50" : "none",
-            }}
-          />
-          <span style={S.statusText}>
-            {isListening ? t("lm.listening") : appConnected ? t("lm.connected") : t("lm.offline")}
+      <div className="verse-ai-header">
+        <div className="verse-ai-header__title">
+          <span className="verse-ai-header__name">Verse AI</span>
+          <span className={`verse-ai-header__status verse-ai-header__status--${lmStatus === "listening" ? "on" : isListening ? "starting" : appConnected ? "off" : "offline"}`}>
+            <span className="verse-ai-header__dot" aria-hidden="true" />
+            {lmStatus === "listening"
+              ? `Listening${lmSessionStartedAt ? ` · ${formatVerseAiElapsed(now - lmSessionStartedAt)}` : ""}`
+              : isListening
+                ? "Starting…"
+                : appConnected
+                  ? "Off"
+                  : t("lm.offline")}
           </span>
         </div>
-        <div style={S.statusBarRight}>
-          <span style={S.statusChip}>
-            <Icon name="subtitles" size={10} />
-            {entries.length}
-          </span>
-          <span style={S.statusChip}>
-            <Icon name="menu_book" size={10} />
-            {processedQueue.length + filteredSuggestions.length}
-          </span>
-          {creditLabel && (
-            <span style={{ ...S.statusChip, color: proUnlocked ? "#4caf50" : undefined }}>
-              {creditLabel}
-            </span>
-          )}
+        {creditLabel && (
+          <span className="verse-ai-header__chip" style={proUnlocked ? { color: "var(--success)" } : undefined}>{creditLabel}</span>
+        )}
+        {!bibleCompact && (
+        <>
+        <button
+          type="button"
+          className="verse-ai-header__icon"
+          onClick={() => setShowHelp(true)}
+          title={t("lm.interactionHelp", "Interaction help")}
+          aria-label={t("lm.interactionHelp", "Interaction help")}
+          aria-expanded={showHelp}
+          data-testid="lm-interaction-help"
+        >
+          <Icon name="help_outline" size={14} />
+        </button>
+        <button
+          type="button"
+          className="verse-ai-header__icon"
+          onClick={() => setShowSettings(!showSettings)}
+          title={t("lm.settings")}
+          aria-label={t("lm.settings")}
+        >
+          <Icon name="settings" size={14} />
+        </button>
+        </>
+        )}
+        {/* Verse AI is started and stopped in the MakeChurchEazy app. Only the
+            presentation page, which listens with its own microphone, has a switch. */}
+        {allowLocalMicControls && (
+        <button
+          type="button"
+          role="switch"
+          aria-checked={isListening}
+          aria-label="Verse AI listening"
+          className={`verse-ai-switch${isListening ? " verse-ai-switch--on" : ""}`}
+          onClick={handleListeningSwitch}
+          title={isListening ? "Stop listening" : appConnected || allowLocalMicControls ? "Start listening" : openAppToStartText}
+          data-testid="verse-ai-switch"
+        >
+          <span className="verse-ai-switch__knob" />
+        </button>
+        )}
+        {isBibleVariant && !expanded && heardVerseCount > 0 && (
+          <span className="verse-ai-header__count" data-testid="verse-ai-heard-count">{heardVerseCount} heard</span>
+        )}
+        {isBibleVariant && !expanded && (
+          <>
+            <button
+              type="button"
+              className="verse-ai-header__icon"
+              onClick={onToggleExpanded}
+              title="Enlarge Verse AI"
+              aria-label="Enlarge Verse AI"
+              data-testid="verse-ai-enlarge"
+            >
+              <Icon name="open_in_full" size={13} />
+            </button>
+            <button
+              type="button"
+              className="verse-ai-header__icon"
+              onClick={onToggleCollapsed}
+              title={collapsed ? "Show Verse AI" : "Hide Verse AI (open it again with the Verse AI button)"}
+              aria-label={collapsed ? "Show Verse AI" : "Hide Verse AI"}
+              aria-expanded={!collapsed}
+              data-testid="verse-ai-collapse"
+            >
+              <Icon name={collapsed ? "expand_more" : "expand_less"} size={14} />
+            </button>
+          </>
+        )}
+        {isBibleVariant && expanded && (
           <button
             type="button"
-            style={S.helpBtn}
-            onClick={() => setShowHelp(true)}
-            title={t("lm.interactionHelp", "Interaction help")}
-            aria-label={t("lm.interactionHelp", "Interaction help")}
-            aria-expanded={showHelp}
-            data-testid="lm-interaction-help"
+            className="verse-ai-header__close"
+            onClick={onToggleExpanded}
+            title="Close Verse AI and go back to the Bible"
+            aria-label="Close Verse AI and go back to the Bible"
+            data-testid="verse-ai-close"
           >
-            <Icon name="help_outline" size={14} />
+            <Icon name="close" size={14} />
+            <span>Close</span>
           </button>
-          <button
-            type="button"
-            style={S.gearBtn}
-            onClick={() => setShowSettings(!showSettings)}
-            title={t("lm.settings")}
-          >
-            <Icon name="settings" size={14} />
-          </button>
-
-        </div>
+        )}
       </div>
 
+      {bibleCompact && !collapsed && (
+        <div className="verse-ai-top__body" data-testid="verse-ai-top">
+          {latestTranscriptText && (
+            <div className="verse-ai-top__transcript" title="What Verse AI is hearing">
+              <Icon name="subtitles" size={13} />
+              <p>{latestTranscriptText}</p>
+            </div>
+          )}
+          {heardVerseCount === 0 ? (
+            <p className="verse-ai-top__empty">
+              {isListening
+                ? t("lm.waitingForDetection")
+                : appConnected
+                  ? <>To find verses as the preacher speaks, start <strong>Verse AI</strong> in the MakeChurchEazy app. Heard verses and the live transcript will show here.</>
+                  : <>Open the MakeChurchEazy app, then start <strong>Verse AI</strong> there. Heard verses and the live transcript will show here.</>}
+            </p>
+          ) : (
+            <div className="verse-ai-top__list">
+              {compactHeardVerses.shown.map(({ c, source }, i) => renderHeardVerse(c, source, i))}
+              {compactHeardVerses.more > 0 && (
+                <button
+                  type="button"
+                  className="verse-ai-top__more"
+                  onClick={onToggleExpanded}
+                  data-testid="verse-ai-see-all"
+                >
+                  +{compactHeardVerses.more} more · See all
+                </button>
+              )}
+            </div>
+          )}
+          {heardVerseCount > 0 && (
+            <p className="verse-ai-top__hint">Start or stop Verse AI in the MakeChurchEazy app.</p>
+          )}
+        </div>
+      )}
+
+      {!bibleCompact && (
       <div style={isCompactHeight ? S.mainAreaCompact : S.mainArea} data-compact-height={isCompactHeight}>
       <div
         style={{ ...S.tabBar, ...(isCompactHeight ? S.tabBarCompact : undefined) }}
@@ -1906,8 +2282,8 @@ export default function DockLmTab({
           <div style={S.queueSectionFull}>
             <div style={S.sectionHeader}>
               <span style={S.sectionLabel}>{t("lm.queue")}</span>
-              {queueVerses.length > 0 && (
-                <span style={S.sectionCount}>{queueVerses.length}</span>
+              {visibleQueueVerses.length > 0 && (
+                <span style={S.sectionCount}>{visibleQueueVerses.length}</span>
               )}
             </div>
             {pinnedVerses.length > 0 && (
@@ -1935,88 +2311,37 @@ export default function DockLmTab({
               </div>
             )}
             <div style={S.queueScroll}>
-              {queueVerses.length === 0 && pinnedVerses.length === 0 && (
-                <div style={S.sectionEmpty}>
-                  <Icon name="mic" size={32} style={{ opacity: 0.15 }} />
-                  <span style={S.sectionEmptyText}>
-                    {appConnected ? t("lm.waitingForDetection") : openAppToStartText}
-                  </span>
-                </div>
-              )}
-              {queueVerses.map((c, i) => {
-                const key = getLmCandidateKey(c);
-                const detectedAt = detectedAtRef.current.get(key) ?? Date.now();
-                const freshness = getFreshness(detectedAt, now);
-                const isLive = liveVerse ? getLmCandidateKey(liveVerse) === key : false;
-                const isPinned = pinnedVerseKeys.has(key);
-
-                return (
-                  <div
-                    key={`queue-${key}-${i}`}
-                    className={`lm-candidate-card${isLive ? " lm-candidate-card--active" : ""}${isPinned ? " lm-candidate-card--pinned" : ""}`}
-                    style={S.queueCard}
-                    role="button"
-                    tabIndex={0}
-                    aria-pressed={isLive}
-                    aria-label={`${c.label}. ${pushActionLabel}`}
-                    title={pushActionTitle}
-                    onClick={() => void handlePushVerse(c, "queue")}
-                    onKeyDown={(event) => {
-                      if (event.target !== event.currentTarget) return;
-                      if (event.key === "Enter" || event.key === " ") {
-                        event.preventDefault();
-                        void handlePushVerse(c, "queue");
-                      }
-                    }}
-                  >
-                    <div style={S.queueCardHeader}>
-                      <span style={S.verseRefBadge}>
-                        <Icon name="book" size={13} style={{ marginRight: 6, flexShrink: 0, opacity: 0.95 }} />
-                        {c.label}
-                      </span>
-                      <span style={{ fontSize: 10, color: "var(--dock-text-dim, var(--text-muted))", fontWeight: 500 }}>{freshness.label}</span>
-                    </div>
-
-                    {c.snippet && (
-                      <div style={S.verseText}>{c.snippet}</div>
-                    )}
-
-                    <div style={S.queueCardBottom}>
-                      <div style={{ flex: 1 }} />
-                      <div style={{ display: "flex", gap: 5 }}>
-                        <button
-                          className={`lm-pin-button${isPinned ? " lm-pin-button--active" : ""}`}
-                          style={S.pinBtnSmall}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            handlePinVerse(c);
-                          }}
-                          aria-pressed={isPinned}
-                          title="Pin verse"
-                        >
-                          <Icon name="push_pin" size={12} />
-                        </button>
-                        <button
-                          style={S.pushBtn}
-                          onClick={(event) => {
-                            event.stopPropagation();
-                            void handlePushVerse(c, "queue");
-                          }}
-                          disabled={pushing || (!presentationLinkMode && obsStatus !== "connected")}
-                          title={pushActionTitle}
-                        >
-                          <Icon name="play" size={11} />
-                          {pushActionLabel}
-                        </button>
-                      </div>
-                    </div>
+              {visibleQueueVerses.length === 0 && pinnedVerses.length === 0 && (
+                isListening ? (
+                  <div style={S.sectionEmpty}>
+                    <Icon name="mic" size={32} style={{ opacity: 0.15 }} />
+                    <span style={S.sectionEmptyText}>{t("lm.waitingForDetection")}</span>
                   </div>
-                );
-              })}
+                ) : (
+                  <div className="verse-ai-intro">
+                    <span className="verse-ai-intro__icon" aria-hidden="true"><Icon name="mic" size={22} /></span>
+                    <h2 className="verse-ai-intro__title">Find verses as the preacher speaks</h2>
+                    <p className="verse-ai-intro__text">
+                      Verse AI listens to the sermon and lists each verse it hears. Show one with a click. The Bible tab keeps working as normal.
+                    </p>
+                    {allowLocalMicControls ? (
+                      <button type="button" className="verse-ai-btn verse-ai-btn--primary verse-ai-intro__start" onClick={handleListeningSwitch}>
+                        <Icon name="mic" size={15} />
+                        <span>Start listening</span>
+                      </button>
+                    ) : (
+                      <p className="verse-ai-intro__hint">
+                        {appConnected ? "Start or stop Verse AI in the MakeChurchEazy app." : openAppToStartText}
+                      </p>
+                    )}
+                  </div>
+                )
+              )}
+              {visibleQueueVerses.map((c, i) => renderHeardVerse(c, "queue", i))}
             </div>
           </div>
 
-          {filteredSuggestions.length > 0 && (
+          {visibleSuggestions.length > 0 && (
             <div style={{ ...S.suggestionsSection, height: `${suggestionsHeightPercent}%` }}>
               <div
                 className={`lm-suggestions-resizer${isResizingSuggestions ? " lm-suggestions-resizer--active" : ""}`}
@@ -2037,78 +2362,10 @@ export default function DockLmTab({
               </div>
               <div style={S.sectionHeader}>
                 <span style={S.sectionLabel}>{t("lm.suggestions", "Suggestions")}</span>
-                <span style={S.sectionCount}>{filteredSuggestions.length}</span>
+                <span style={S.sectionCount}>{visibleSuggestions.length}</span>
               </div>
               <div style={S.suggestionsScroll}>
-                {filteredSuggestions.map((c, i) => {
-                  const key = getLmCandidateKey(c);
-                  const detectedAt = detectedAtRef.current.get(key) ?? Date.now();
-                  const freshness = getFreshness(detectedAt, now);
-                  const isLive = liveVerse ? getLmCandidateKey(liveVerse) === key : false;
-                  const isPinned = pinnedVerseKeys.has(key);
-
-                  return (
-                    <div
-                      key={`suggestion-${key}-${i}`}
-                      className={`lm-candidate-card lm-candidate-card--suggestion${isLive ? " lm-candidate-card--active" : ""}${isPinned ? " lm-candidate-card--pinned" : ""}`}
-                      style={S.suggestionCard}
-                      role="button"
-                      tabIndex={0}
-                      aria-pressed={isLive}
-                      aria-label={`${c.label}. ${pushActionLabel}`}
-                      title={pushActionTitle}
-                      onClick={() => void handlePushVerse(c, "suggestion")}
-                      onKeyDown={(event) => {
-                        if (event.target !== event.currentTarget) return;
-                        if (event.key === "Enter" || event.key === " ") {
-                          event.preventDefault();
-                          void handlePushVerse(c, "suggestion");
-                        }
-                      }}
-                    >
-                    <div style={S.queueCardHeader}>
-                      <span style={S.verseRefBadge}>
-                        <Icon name="book" size={13} style={{ marginRight: 6, flexShrink: 0, opacity: 0.95 }} />
-                        {c.label}
-                      </span>
-                      <span style={{ fontSize: 10, color: "var(--dock-text-dim, var(--text-muted))", fontWeight: 500 }}>{freshness.label}</span>
-                    </div>
-
-                    {c.snippet && (
-                      <div style={S.verseText}>{c.snippet}</div>
-                    )}
-                      <div style={S.queueCardBottom}>
-                        <span style={S.suggestionHint}>{t("lm.manualSuggestion", "Suggested match")}</span>
-                        <div style={{ display: "flex", gap: 4 }}>
-                          <button
-                            className={`lm-pin-button${isPinned ? " lm-pin-button--active" : ""}`}
-                            style={S.pinBtnSmall}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              handlePinVerse(c);
-                            }}
-                            aria-pressed={isPinned}
-                            title="Pin verse"
-                          >
-                            <Icon name="push_pin" size={12} />
-                          </button>
-                          <button
-                            style={S.pushBtn}
-                            onClick={(event) => {
-                              event.stopPropagation();
-                              void handlePushVerse(c, "suggestion");
-                            }}
-                            disabled={pushing || (!presentationLinkMode && obsStatus !== "connected")}
-                            title={pushActionTitle}
-                          >
-                            <Icon name="play" size={11} />
-                            {pushActionLabel}
-                          </button>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                })}
+                {visibleSuggestions.map((c, i) => renderHeardVerse(c, "suggestion", i))}
               </div>
             </div>
           )}
@@ -2310,6 +2567,7 @@ export default function DockLmTab({
       )}
 
       </div>
+      )}
 
       {pushSuccess && (
         <div style={S.toast}>
@@ -2335,6 +2593,26 @@ export default function DockLmTab({
         <div style={S.matchingBar}>
           <span style={S.matchingText}>{t("lm.searchingScriptures")}</span>
         </div>
+      )}
+
+      {verseMenu && menuVerse && (
+        <HeardVerseMenu
+          x={verseMenu.x}
+          y={verseMenu.y}
+          pinned={pinnedVerseKeys.has(verseMenu.key)}
+          showDisabled={showVerseDisabled}
+          onClose={() => setVerseMenu(null)}
+          onShow={() => handleShowHeardVerse(verseMenu.key, menuVerse, queuedVerseKeys.has(verseMenu.key) ? "queue" : "suggestion")}
+          onOpenInBible={() => handleOpenHeardVerseInBible(menuVerse)}
+          onTogglePin={() => handleTogglePinHeardVerse(verseMenu.key, menuVerse)}
+          onEdit={() => {
+            setSelectedVerseKey(verseMenu.key);
+            setEditingVerseKey(verseMenu.key);
+          }}
+          onCopyVerse={() => void handleCopyHeardVerse(menuVerse)}
+          onCopyReference={() => void handleCopyHeardVerse(menuVerse, true)}
+          onRemove={() => handleRemoveHeardVerse(verseMenu.key)}
+        />
       )}
 
       {showStopConfirm && (

@@ -17,6 +17,7 @@ import {
 } from "./DockLmTab";
 import { retainSuggestionsUntilReplacement } from "../../services/lmDockService";
 import dockLmTabSource from "./DockLmTab.tsx?raw";
+import heardVerseSource from "./VerseAiHeardVerse.tsx?raw";
 import speechToScripturePageSource from "../../pages/SpeechToScripturePage.tsx?raw";
 import lmDockServiceSource from "../../services/lmDockService.ts?raw";
 import type { VoiceBibleCandidate } from "../../services/voiceBibleTypes";
@@ -201,11 +202,14 @@ describe("DockLmTab settings helpers", () => {
     expect(dockLmTabSource).toContain("verseText:");
   });
 
-  it("makes queue and suggestion cards send to OBS when clicked", () => {
-    expect(dockLmTabSource).toContain('onClick={() => void handlePushVerse(c, "queue")}');
-    expect(dockLmTabSource).toContain('onClick={() => void handlePushVerse(c, "suggestion")}');
-    expect(dockLmTabSource).toContain('aria-label={`${c.label}. ${pushActionLabel}`}');
-    expect(dockLmTabSource).toContain("event.stopPropagation();");
+  it("selects heard verses on click and shows them on double-click or Enter", () => {
+    expect(dockLmTabSource).toContain('renderHeardVerse(c, "queue", i)');
+    expect(dockLmTabSource).toContain('renderHeardVerse(c, "suggestion", i)');
+    expect(dockLmTabSource).toContain("onSelect={() => setSelectedVerseKey(key)}");
+    expect(dockLmTabSource).toContain("onShow={() => handleShowHeardVerse(key, candidate, source)}");
+    expect(heardVerseSource).toContain("onDoubleClick={onShow}");
+    expect(heardVerseSource).toContain('event.key === "Enter"');
+    expect(heardVerseSource).toContain("onContextMenu={handleContextMenu}");
   });
 
   it("renders a keyboard-accessible draggable queue and suggestions divider", () => {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLayoutAdjust, isLayoutAdjustDefault, layoutHeadingAlignOf, layoutVerseStyle, pickLayoutAdjust, readLayoutAdjust, readLayoutBackdrop, resolveBackdropMediaUrl } from "./adjust";
+import { applyLayoutAdjust, isLayoutAdjustDefault, layoutDesignFontSizes, layoutHeadingAlignOf, layoutVerseStyle, pickLayoutAdjust, readLayoutAdjust, readLayoutBackdrop, resolveBackdropMediaUrl } from "./adjust";
 import type { LayerAnimation, ThemeLayout } from "./types";
 
 // Every layer needs an "in" and an "out" animation; these tests don't care which.
@@ -31,6 +31,14 @@ describe("layout adjust", () => {
     expect(by("verse").style.minFontSize).toBe(36);
     expect(by("ref").style.fontSize).toBe(60);
     expect(by("fixed").style.fontSize).toBe(20);
+  });
+
+  it("reads the sizes set in the theme editor, so the Dock can show the real size", () => {
+    expect(layoutDesignFontSizes(LT)).toEqual({ text: 50, reference: 30 });
+    expect(layoutDesignFontSizes(null)).toEqual({ text: undefined, reference: undefined });
+    // The Dock's 95% of the editor's 50 px is the 48 px the overlay draws.
+    const out = applyLayoutAdjust(LT, { layoutTextScale: 95 });
+    expect(out.layers.find((l) => l.id === "verse")!.style.fontSize).toBe(Math.round(50 * 0.95));
   });
 
   it("moves only top-level layers of a lower third", () => {

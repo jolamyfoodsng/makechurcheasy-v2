@@ -65,7 +65,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     page("/tutorials", 0.7, "monthly"),
     page("/support", 0.6, "monthly"),
     page("/about", 0.6, "monthly"),
-    page("/teams", 0.6, "monthly"),
     page("/contact", 0.5, "monthly"),
   ];
 }

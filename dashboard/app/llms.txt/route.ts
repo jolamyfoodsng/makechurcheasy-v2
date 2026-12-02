@@ -42,7 +42,6 @@ ${docs.join("\n")}
 
 ## Other pages
 - [About the founder](${SITE}/about): ${FOUNDER.name}, ${FOUNDER.jobTitle} of ${FOUNDER.company}
-- [Team](${SITE}/teams): the people behind ${FOUNDER.company}
 - [Blog](${SITE}/blog): guides on church presentation, Bible slides and OBS workflows
 - [Tutorials](${SITE}/tutorials)
 - [Support](${SITE}/support)

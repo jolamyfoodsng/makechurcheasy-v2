@@ -78,10 +78,12 @@ export type DockFullscreenQuickThemeSettings = Pick<
     | "layoutLineHeight"
     | "layoutShowTitle"
     | "layoutHeadingAlign"
+    | "layoutTextAlign"
     | "layoutBold"
     | "layoutItalic"
     | "layoutOffsetY"
     | "layoutBackdropDarkness"
+    | "layoutBackdropFitText"
   >
 > & Partial<CompareThemeSettings> & {
   /** Dock-only: persisted background mode (off/theme/color/image/pattern/video) */

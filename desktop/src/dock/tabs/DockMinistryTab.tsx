@@ -51,9 +51,11 @@ import {
   cloneLtTab,
   closeLtTab,
   createFirstLtTab,
+  duplicateLtTab,
   FIRST_LT_TAB_ID,
   ltTabEditorId,
   LT_TAB_NAME_MAX,
+  ltTabCopyName,
   ltTabLimitForPlan,
   MINISTRY_LT_TABS_STORAGE_KEY,
   newLtTabId,
@@ -64,6 +66,11 @@ import {
   usableLtTabs,
   type MinistryLtTab,
 } from "../ministryLtTabs";
+
+/** Shown in the tab menu; the key itself works with Ctrl or Cmd on every platform. */
+const LT_DUPLICATE_SHORTCUT = typeof navigator !== "undefined" && /Mac|iPhone|iPad/i.test(navigator.platform || navigator.userAgent)
+  ? "⌘D"
+  : "Ctrl+D";
 import { getSettings } from "../../multiview/mvStore";
 import { normalizeBrandColor } from "../../lowerthirds/runtimeBranding";
 import { loadProjectionSettings, saveProjectionSettings } from "../dockProjectionSettings";
@@ -1020,8 +1027,29 @@ export default function DockMinistryTab({
     focusLtTab(id);
   }, [ltTabsState, commitLtTabs, focusLtTab]);
 
+  // Duplicate (tab menu or Ctrl/Cmd+D): copies any tab, its theme, size and every
+  // content slot, names it "<name> (copy)", puts it right after and opens it.
+  const handleDuplicateLtTab = useCallback((id: string, label: string) => {
+    if (!canAddLtTab(ltTabs.length, ltTabLimit)) return;
+    const source = ltTabsState.tabs.find((tab) => tab.id === id);
+    if (!source) return;
+    const isActive = id === activeLtTab.id;
+    if (isActive) ltEditorFlushRef.current?.();
+    const newId = newLtTabId(ltTabsState.tabs);
+    const selected = isActive ? ltFavorites[ltSelectedIdx] : undefined;
+    const themeKey = selected ? ltEntryKey(selected) : source.themeKey;
+    const entry = themeKey ? ltFavorites.find((e) => ltEntryKey(e) === themeKey) : undefined;
+    if (entry?.kind === "lt") {
+      copyEditorSlots(entry.theme.id, ltTabEditorId(source), ltTabEditorId({ id: newId }));
+    }
+    const base = isActive ? updateLtTab(ltTabsState.tabs, id, { themeKey, size: ltSize }) : ltTabsState.tabs;
+    const name = ltTabCopyName(label, t("ministry.ltTabCopySuffix", " (copy)"));
+    commitLtTabs({ tabs: duplicateLtTab(base, id, newId, name), activeId: newId });
+    focusLtTab(newId);
+  }, [ltTabs.length, ltTabLimit, ltTabsState.tabs, activeLtTab.id, ltFavorites, ltSelectedIdx, ltSize, commitLtTabs, focusLtTab, t]);
+
   const openLtTabMenu = useCallback((id: string, x: number, y: number) => {
-    setLtTabMenu({ id, x: Math.min(x, window.innerWidth - 180), y: Math.min(y, window.innerHeight - 130) });
+    setLtTabMenu({ id, x: Math.min(x, window.innerWidth - 180), y: Math.min(y, window.innerHeight - 165) });
   }, []);
 
   const closeLtTabMenu = useCallback((refocus: boolean) => {
@@ -2106,7 +2134,7 @@ export default function DockMinistryTab({
                       aria-haspopup="menu"
                       tabIndex={0}
                       className={`dock-lt-tabs__tab${active ? " dock-lt-tabs__tab--active" : ""}${tab.pinned ? " dock-lt-tabs__tab--pinned" : ""}`}
-                      title={`${entry ? `${label} · ${entry.label}` : label}\n${t("ministry.ltTabHint", "Double-click or F2 to rename. Right-click or Shift+F10 for more.")}`}
+                      title={`${entry ? `${label} · ${entry.label}` : label}\n${t("ministry.ltTabHint", "Double-click or F2 to rename. Ctrl/Cmd+D to duplicate. Right-click or Shift+F10 for more.")}`}
                       onClick={() => handleSwitchLtTab(tab.id)}
                       onDoubleClick={() => setLtTabRename({ id: tab.id, value: label })}
                       onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); openLtTabMenu(tab.id, e.clientX, e.clientY); }}
@@ -2114,6 +2142,11 @@ export default function DockMinistryTab({
                         if (e.target !== e.currentTarget) return;
                         if (e.key === "Enter" || e.key === " ") { e.preventDefault(); handleSwitchLtTab(tab.id); return; }
                         if (e.key === "F2") { e.preventDefault(); setLtTabRename({ id: tab.id, value: label }); return; }
+                        if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "d") {
+                          e.preventDefault();
+                          handleDuplicateLtTab(tab.id, label);
+                          return;
+                        }
                         if (e.key === "ContextMenu" || (e.key === "F10" && e.shiftKey)) {
                           e.preventDefault();
                           const rect = e.currentTarget.getBoundingClientRect();
@@ -2216,6 +2249,21 @@ export default function DockMinistryTab({
                     <Icon name="edit" size={14} />
                     <span>{t("ministry.ltTabRename", "Rename")}</span>
                     <kbd>F2</kbd>
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    className="dock-lt-tabs__menu-item"
+                    disabled={!canAddLtTab(ltTabs.length, ltTabLimit)}
+                    title={canAddLtTab(ltTabs.length, ltTabLimit)
+                      ? undefined
+                      : ltTabLimit === 1
+                        ? t("ministry.ltTabsUpgrade", "Upgrade to Basic to open more lower-third tabs")
+                        : t("ministry.ltTabsLimit", { n: ltTabLimit, defaultValue: "Your plan allows {{n}} tabs" })}
+                    onClick={() => { setLtTabMenu(null); handleDuplicateLtTab(menuTab.id, menuLabel); }}>
+                    <Icon name="content_copy" size={14} />
+                    <span>{t("ministry.ltTabDuplicate", "Duplicate")}</span>
+                    <kbd>{LT_DUPLICATE_SHORTCUT}</kbd>
                   </button>
                   <button
                     type="button"

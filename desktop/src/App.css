@@ -20902,6 +20902,42 @@ html.mv-theme-light .tc-editor .canvas-area {
   background-color: #ef4444;
 }
 
+.tc-theme-card-preview {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-top: 2px;
+  padding: 2px 8px;
+  font: inherit;
+  font-size: 11px;
+  color: var(--text-secondary);
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.tc-theme-card-preview:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.tc-theme-card-preview:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.tc-theme-preview-stage {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
 .tc-theme-card-info {
   flex: 1;
   min-width: 0;

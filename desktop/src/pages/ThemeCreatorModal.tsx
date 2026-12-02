@@ -78,6 +78,7 @@ import { LAYOUT_PRESET_THEMES } from "../themes/layout/presetThemes";
 import { BLANK_FULLSCREEN, BLANK_LOWER_THIRD } from "../themes/layout/blankTheme";
 import { fullscreenFromLowerThird, lowerThirdFromFullscreen } from "../themes/layout/companions";
 import ThemeLayoutPreview from "../themes/layout/ThemeLayoutPreview";
+import ModalDialog from "../components/ModalDialog";
 import LayerPanel from "../themes/layout/editor/LayerPanel";
 import LayerCanvasOverlay from "../themes/layout/editor/LayerCanvasOverlay";
 import { continuesLastEdit, historyShortcut, isTextEntryTarget, type LastEdit } from "../themes/layout/editor/editHistory";
@@ -767,6 +768,13 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
   useEffect(() => {
     loadThemeLibrary();
   }, [loadThemeLibrary]);
+
+  /** The layout a library card shows: its look for the format being edited, else its own. */
+  const cardLayout = useCallback((theme: BibleTheme) => {
+    const variant = activeVariant === "fullscreen" ? theme.variants?.fullscreen : theme.variants?.lowerThird;
+    return variant?.settings?.layout ?? theme.settings.layout;
+  }, [activeVariant]);
+  const [previewTheme, setPreviewTheme] = useState<BibleTheme | null>(null);
 
   const filteredThemes = useMemo(() => {
     // Layout themes are listed in both variants; picking one switches to its format.
@@ -1730,8 +1738,8 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                         : "#1a1a2e",
                   }}
                 >
-                  {theme.settings.layout ? (
-                    <ThemeLayoutPreview layout={theme.settings.layout} />
+                  {cardLayout(theme) ? (
+                    <ThemeLayoutPreview layout={cardLayout(theme)!} />
                   ) : theme.preview ? (
                     <img src={theme.preview} alt={theme.name} />
                   ) : (
@@ -1757,8 +1765,19 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                 <div className="tc-theme-card-info">
                   <div className="tc-theme-card-name">{theme.name}</div>
                   <div className="tc-theme-card-meta">
-                    <span className="tc-theme-card-category">{theme.templateType}</span>
+                    <span className="tc-theme-card-category">
+                      {theme.variants?.fullscreen && theme.variants?.lowerThird
+                        ? (activeVariant === "fullscreen" ? "Fullscreen" : "Lower third")
+                        : theme.templateType}
+                    </span>
                   </div>
+                  <button
+                    type="button"
+                    className="tc-theme-card-preview"
+                    onClick={(e) => { e.stopPropagation(); setPreviewTheme(theme); }}
+                  >
+                    <Eye size={12} /> Preview
+                  </button>
                 </div>
               </div>
             ))}
@@ -1779,6 +1798,29 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
             </button>
           </div>
         </aside>
+
+        {previewTheme && cardLayout(previewTheme) && (
+          <ModalDialog
+            tone="info"
+            icon={<Eye size={26} />}
+            title={previewTheme.name}
+            width={720}
+            zIndex={100010}
+            onClose={() => setPreviewTheme(null)}
+            extra={
+              <div className="tc-theme-preview-stage">
+                <ThemeLayoutPreview layout={cardLayout(previewTheme)!} animate />
+              </div>
+            }
+            hint={activeVariant === "fullscreen" ? "Fullscreen look. Switch to Lower Third above to preview that one." : "Lower third look. Switch to Fullscreen above to preview that one."}
+            actions={[
+              { label: "Close", variant: "ghost", onClick: () => setPreviewTheme(null) },
+              { label: "Use this theme", variant: "primary", onClick: () => { handlePickLibraryTheme(previewTheme); setPreviewTheme(null); } },
+            ]}
+          >
+            A live preview with sample text. Nothing changes in your theme until you use it.
+          </ModalDialog>
+        )}
 
         {/* Center Panel: Live Preview */}
         <main className="tc-preview-area">

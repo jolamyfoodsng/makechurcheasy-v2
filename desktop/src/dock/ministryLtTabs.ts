@@ -3,7 +3,7 @@
  *
  * Each tab remembers its own theme, size and content slots, so an operator can keep
  * several lower thirds ready and switch between them. The + button clones the current
- * tab. How many tabs a church gets depends on its plan. Tabs can be renamed, and pinned
+ * tab, and Duplicate in the tab menu copies any tab. How many tabs a church gets depends on its plan. Tabs can be renamed, and pinned
  * tabs sit at the start of the row and can't be closed.
  */
 
@@ -79,6 +79,28 @@ export function cloneLtTab(tabs: MinistryLtTab[], sourceId: string, newId: strin
   if (index < 0) return tabs;
   const { name: _name, pinned: _pinned, ...content } = tabs[index];
   const copy: MinistryLtTab = { ...content, id: newId };
+  return orderLtTabs([...tabs.slice(0, index + 1), copy, ...tabs.slice(index + 1)]);
+}
+
+/** "Tab 1" → "Tab 1 (copy)", shortening the name (not the suffix) to fit LT_TAB_NAME_MAX. */
+export function ltTabCopyName(label: string, suffix = " (copy)"): string {
+  const base = cleanLtTabName(label) ?? "";
+  const room = Math.max(1, LT_TAB_NAME_MAX - Array.from(suffix).length);
+  const short = Array.from(base).slice(0, room).join("").trim();
+  return cleanLtTabName(`${short}${suffix}`) ?? cleanLtTabName(suffix) ?? "Copy";
+}
+
+/**
+ * Duplicate (from the tab menu): a copy of `source` with all its content and the name
+ * "<name> (copy)", inserted right after it. The copy is never pinned, so a pinned
+ * source's copy lands at the start of the unpinned tabs.
+ */
+export function duplicateLtTab(tabs: MinistryLtTab[], sourceId: string, newId: string, name: string): MinistryLtTab[] {
+  const index = tabs.findIndex((t) => t.id === sourceId);
+  if (index < 0) return tabs;
+  const { pinned: _pinned, name: _name, ...content } = tabs[index];
+  const cleanName = cleanLtTabName(name);
+  const copy: MinistryLtTab = { ...content, id: newId, ...(cleanName ? { name: cleanName } : {}) };
   return orderLtTabs([...tabs.slice(0, index + 1), copy, ...tabs.slice(index + 1)]);
 }
 

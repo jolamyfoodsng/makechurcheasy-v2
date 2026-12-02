@@ -1,0 +1,31 @@
+.page { padding-bottom: 96px; }
+.intro { max-width: 808px; margin: 0 auto; padding: 88px 24px 0; text-align: center; }
+.eyebrow { color: var(--copper); font-size: 14px; font-weight: 600; margin-bottom: 16px; }
+.page h1 { font-size: clamp(40px, 5vw, 64px); line-height: 1.1; letter-spacing: -.03em; }
+.lead { margin-top: 24px; color: var(--secondary); font-size: 19px; line-height: 1.75; }
+.gridSection { max-width: 1120px; margin: 56px auto 0; padding: 0 24px; }
+.filters { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-bottom: 32px; }
+.filter { min-height: 44px; padding: 0 16px; border: 1px solid transparent; border-radius: 10px; background: transparent; color: var(--muted); font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; }
+.filter:hover { color: var(--ink); }
+.filter[aria-pressed="true"] { border-color: var(--line); background: var(--surface); color: var(--ink); }
+.grid { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 24px; justify-content: center; }
+.grid:has(> li:only-child) { grid-template-columns: minmax(240px, 340px); }
+.card { display: flex; flex-direction: column; gap: 16px; scroll-margin-top: 96px; }
+.photo { position: relative; aspect-ratio: 5 / 6; overflow: hidden; border: 1px solid var(--line); border-radius: 20px; background: var(--elevated); }
+.photo img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.initials { position: absolute; inset: 0 0 64px; display: grid; place-items: center; color: var(--copper); background: var(--copper-light); font-size: clamp(56px, 9vw, 88px); font-weight: 700; letter-spacing: -.04em; }
+.label { position: absolute; left: 10px; right: 10px; bottom: 10px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface); text-align: center; }
+.label h2 { margin: 0; font-size: 16px; line-height: 1.3; letter-spacing: -.01em; }
+.label p { margin: 2px 0 0; color: var(--muted); font-size: 13px; }
+.bio { margin: 0; color: var(--secondary); font-size: 15px; line-height: 1.7; }
+.links { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.links a { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--line); border-radius: 10px; color: var(--ink); font-size: 14px; font-weight: 600; text-decoration: none; text-transform: capitalize; }
+.links a:hover { border-color: var(--copper); }
+.closing { max-width: 808px; margin: 88px auto 0; padding: 0 24px; text-align: center; }
+.page .closing h2 { font-size: clamp(24px, 2.6vw, 32px); line-height: 1.25; letter-spacing: -.02em; margin-bottom: 12px; }
+.closing p { color: var(--secondary); font-size: 17px; line-height: 1.8; }
+.closing a:not(.textLink) { color: var(--copper); text-decoration: underline; text-underline-offset: 4px; }
+.actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 20px; margin-top: 28px; }
+.textLink { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; font-weight: 600; color: var(--copper); }
+.page :is(a, button):focus-visible { outline: 3px solid var(--copper); outline-offset: 4px; }
+@media (max-width: 600px) { .intro { padding-top: 56px; } }

@@ -444,8 +444,28 @@ export async function getChapter(
   chapter: number,
   translation: BibleTranslation = "KJV"
 ): Promise<BiblePassage> {
-  const verseCount = await getVerseCount(book, chapter, translation);
-  return getPassage(book, chapter, 1, verseCount, translation);
+  // Use the highest verse number, not the count: translations such as TPT merge
+  // verses (Genesis 1:7–8 is one verse), so counting keys would drop the last verse.
+  const data = await loadTranslation(translation);
+  const chapterData = data[book]?.[String(chapter)];
+  const lastVerse = chapterData
+    ? Object.keys(chapterData).reduce((max, key) => Math.max(max, Number.parseInt(key, 10) || 0), 0)
+    : 0;
+  return getPassage(book, chapter, 1, lastVerse, translation);
+}
+
+/**
+ * Books that have verse text in this translation, in Bible order. Partial
+ * translations such as TPT leave out books (no Exodus yet).
+ */
+export async function getAvailableBooks(
+  translation: BibleTranslation = "KJV"
+): Promise<string[]> {
+  const data = await loadTranslation(translation);
+  return BIBLE_BOOKS.filter((book) => {
+    const chapters = data[book];
+    return Boolean(chapters && Object.values(chapters).some((verses) => verses && Object.keys(verses).length > 0));
+  });
 }
 
 // ---------------------------------------------------------------------------

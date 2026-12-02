@@ -55,8 +55,8 @@ describe("quick position and background off", () => {
       ...BLANK_FULLSCREEN,
       layers: BLANK_FULLSCREEN.layers.map((l) => (l.id === "bg" ? { ...l, style: { ...l.style, fill: "transparent" } } : l)),
     };
-    expect(render(BLANK_FULLSCREEN, "verse")).toContain(">Off</button>");
-    expect(render(off, "verse")).toContain("No background. It is see-through");
+    expect(render(BLANK_FULLSCREEN, "bg")).toContain(">Off</button>");
+    expect(render(off, "bg")).toContain("No background. It is see-through");
   });
 });
 
@@ -72,9 +72,13 @@ describe("theme background picture and video picker", () => {
     layers: BLANK_FULLSCREEN.layers.map((l) => (l.id === "bg" ? { ...l, style: { ...l.style, src: themeMediaUrl(item), videoSrc: undefined } } : l)),
   });
   const renderBg = (layout: ThemeLayout) => renderToStaticMarkup(
-    <LayerPanel layout={layout} selectedId="verse" onSelect={() => undefined} onChange={() => undefined} mediaItems={pictures} onPickMedia={async () => ({ added: [], notAdded: [] })} />,
+    <LayerPanel layout={layout} selectedId="bg" onSelect={() => undefined} onChange={() => undefined} mediaItems={pictures} onPickMedia={async () => ({ added: [], notAdded: [] })} />,
   );
-  const themeBgHtml = (html: string) => html.slice(html.indexOf("THEME BACKGROUND"), html.indexOf("le-section-head"));
+  const themeBgHtml = (html: string) => {
+    const start = html.indexOf("THEME BACKGROUND");
+    const end = html.indexOf('class="le-section', start);
+    return html.slice(start, end === -1 ? undefined : end);
+  };
 
   it("shows only the first three pictures and a button for the full list and upload", () => {
     const html = themeBgHtml(renderBg(withPicture(pictures[0]!)));
@@ -88,10 +92,15 @@ describe("theme background picture and video picker", () => {
     expect(html).not.toContain("Or a picture address");
   });
 
+  it("hides the theme background box while another layer is selected", () => {
+    expect(render(BLANK_FULLSCREEN, "verse")).not.toContain("THEME BACKGROUND");
+    expect(render(BLANK_FULLSCREEN, "bg")).toContain("THEME BACKGROUND");
+  });
+
   it("has no colour field for a picture background", () => {
     const html = themeBgHtml(renderBg(withPicture(pictures[0]!)));
     expect(html).not.toContain("Colour under it");
-    expect(themeBgHtml(render(BLANK_FULLSCREEN, "verse"))).toContain("Colour");
+    expect(themeBgHtml(render(BLANK_FULLSCREEN, "bg"))).toContain("Colour");
   });
 });
 

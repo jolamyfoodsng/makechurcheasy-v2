@@ -114,6 +114,7 @@ const BASE_CSS = `
 .mtl-em{font-weight:700}
 .mtl-num{font-size:.55em;vertical-align:super;line-height:0;margin-right:.25em;font-weight:inherit;opacity:.85}
 .mtl-w{display:inline-block;white-space:pre}
+.mtl-lf{padding:.06em .55em;box-decoration-break:clone;-webkit-box-decoration-break:clone}
 .mtl-img{display:block;width:100%;height:100%}
 .mtl-media{position:absolute;left:0;top:0}
 video::-webkit-media-controls,video::-webkit-media-controls-enclosure,video::-webkit-media-controls-panel,video::-webkit-media-controls-overlay-play-button,video::-webkit-media-controls-start-playback-button,video::-webkit-media-controls-play-button{display:none!important;opacity:0!important;visibility:hidden!important;-webkit-appearance:none!important;pointer-events:none!important}
@@ -1033,6 +1034,20 @@ export class ThemeRenderer {
       } else {
         appendRich(inner, value);
       }
+    }
+
+    if (s.lineFill) {
+      // Colour that follows the words: wrap each line's words so the colour is only as wide and tall as they are.
+      const wrap = (parent: HTMLElement) => {
+        const fill = d.createElement("span");
+        fill.className = "mtl-lf";
+        fill.style.background = s.lineFill!;
+        while (parent.firstChild) fill.appendChild(parent.firstChild);
+        parent.appendChild(fill);
+      };
+      const lineEls = inner.querySelectorAll<HTMLElement>(":scope > .mtl-line");
+      if (lineEls.length) lineEls.forEach(wrap);
+      else wrap(inner);
     }
 
     n.text.replaceChildren(inner);

@@ -54,6 +54,7 @@
   "bgPicker.colorEnd": "End",
   "bgPicker.colorStart": "Start",
   "bgPicker.darkness": "Darkness",
+  "bgPicker.fitText": "Background follows the text",
   "bgPicker.dusk": "Dusk",
   "bgPicker.ember": "Ember",
   "bgPicker.enableReferenceBackground": "Enable reference background",

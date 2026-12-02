@@ -64,6 +64,10 @@ export async function POST(req: NextRequest) {
       category: theme.category || null,
       categories: theme.categories || [],
       settings: theme.settings || {},
+      // The Full screen / Lower third looks: without them a theme comes back as one look only.
+      variants: theme.variants || null,
+      enabledVariants: Array.isArray(theme.enabledVariants) ? theme.enabledVariants : null,
+      rawTemplate: theme.rawTemplate || null,
       preview: theme.preview || null,
       hidden: theme.hidden || false,
       updatedAt: now,

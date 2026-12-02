@@ -4,7 +4,9 @@ import { useTranslation } from "react-i18next";
 import Icon from "../components/Icon";
 import LoadingScreen from "../components/LoadingScreen";
 import type { BibleTheme } from "../bible/types";
-import { deleteCustomTheme } from "../bible/bibleDb";
+import { deleteCustomTheme, saveCustomTheme } from "../bible/bibleDb";
+import ModalDialog from "../components/ModalDialog";
+import { Copy } from "../components/icons/NativeIcons";
 import ThemeCreatorModal from "./ThemeCreatorModal";
 import ThemePreviewSurface from "../components/ThemePreviewSurface";
 import ThemeLayoutPreview from "../themes/layout/ThemeLayoutPreview";
@@ -161,6 +163,8 @@ export default function ProductionThemeSettingsPage() {
   const [editingTheme, setEditingTheme] = useState<BibleTheme | null>(null);
   const [showCreator, setShowCreator] = useState(false);
   const [pendingDeleteTheme, setPendingDeleteTheme] = useState<BibleTheme | null>(null);
+  const [pendingDuplicateTheme, setPendingDuplicateTheme] = useState<BibleTheme | null>(null);
+  const [duplicating, setDuplicating] = useState(false);
   const [status, setStatus] = useState<StatusMessage | null>(null);
 
   const refresh = useCallback(async () => {
@@ -393,6 +397,51 @@ export default function ProductionThemeSettingsPage() {
     }
   }, [pendingDeleteTheme, persistSettings, settings, themes, t]);
 
+  /** Ask first, but only if the plan still has room for one more custom theme. */
+  const handleDuplicateTheme = useCallback(
+    async (theme: BibleTheme) => {
+      if (!(await themeGate.guard())) return;
+      setPendingDuplicateTheme(theme);
+    },
+    [themeGate],
+  );
+
+  const confirmDuplicateTheme = useCallback(async () => {
+    const source = pendingDuplicateTheme;
+    if (!source || duplicating) return;
+    setDuplicating(true);
+    try {
+      // The plan may have filled up while the dialog was open.
+      if (!(await themeGate.guard())) return;
+      const now = new Date().toISOString();
+      const copy: BibleTheme = {
+        ...structuredClone(source),
+        id: `custom-copy-${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+        name: t("themes.copyName", { name: source.name, defaultValue: `${source.name} (copy)` }),
+        source: "custom",
+        createdAt: now,
+        updatedAt: now,
+      };
+      await saveCustomTheme(copy);
+      const nextThemes = sortThemesForDisplay([...themes, copy]);
+      setThemes(nextThemes);
+      await persistSettings(
+        alignSettingsToThemes(settings, nextThemes),
+        t("themes.themeDuplicated", { name: copy.name, defaultValue: `Created ${copy.name}` }),
+        nextThemes,
+      );
+    } catch (err) {
+      console.error("[ProductionThemeSettingsPage] Failed to duplicate theme:", err);
+      setStatus({
+        tone: "error",
+        text: err instanceof Error ? err.message : t("themes.duplicateFailed", "Failed to duplicate theme"),
+      });
+    } finally {
+      setDuplicating(false);
+      setPendingDuplicateTheme(null);
+    }
+  }, [duplicating, pendingDuplicateTheme, persistSettings, settings, themeGate, themes, t]);
+
   const startCustomising = async (theme: BibleTheme) => {
     if (lockedThemeIds.has(theme.id)) {
       themeGate.promptLocked(lockedThemeMessage(themeGate.themeLimit));
@@ -576,6 +625,14 @@ export default function ProductionThemeSettingsPage() {
                 >
                   <Icon name="edit" size={16} />
                   {t("themes.edit", "Edit")}
+                </button>
+                <button
+                  className="production-btn production-btn--ghost production-btn--icon"
+                  aria-label={t("themes.duplicate", "Duplicate")}
+                  onClick={() => void handleDuplicateTheme(theme)}
+                  title={t("themes.duplicateHint", "Make a copy of this theme")}
+                >
+                  <Copy size={16} />
                 </button>
                 <button
                   className="production-btn production-btn--danger production-btn--icon"
@@ -898,6 +955,37 @@ export default function ProductionThemeSettingsPage() {
             onSaved={(theme) => void handleThemeSaved(theme)}
           />
         )}
+
+        <ModalDialog
+          open={pendingDuplicateTheme !== null}
+          tone="brand"
+          icon={<Copy size={26} />}
+          title={t("themes.duplicateThemeTitle", "Duplicate theme?")}
+          onClose={() => {
+            if (!duplicating) setPendingDuplicateTheme(null);
+          }}
+          actions={[
+            {
+              label: t("themes.cancel", "Cancel"),
+              variant: "ghost",
+              disabled: duplicating,
+              onClick: () => setPendingDuplicateTheme(null),
+            },
+            {
+              label: t("themes.duplicate", "Duplicate"),
+              variant: "primary",
+              autoFocus: true,
+              disabled: duplicating,
+              onClick: () => void confirmDuplicateTheme(),
+            },
+          ]}
+          hint={t("themes.duplicateThemeHint", "The copy counts toward your plan's custom theme limit.")}
+        >
+          {t("themes.duplicateThemeConfirm", {
+            name: pendingDuplicateTheme?.name ?? "",
+            defaultValue: `Make a copy of ${pendingDuplicateTheme?.name ?? ""}? You can edit the copy without changing the original.`,
+          })}
+        </ModalDialog>
 
         {pendingDeleteTheme && (
           <div

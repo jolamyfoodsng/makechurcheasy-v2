@@ -153,6 +153,7 @@ import {
   splitTextByKeywordTerms,
 } from "../dockKeywordMatch";
 import { formatBibleOutputText } from "../bibleVerseText";
+import { filterBooksForTranslation, getAdjacentAvailableBook } from "../dockBibleBooks";
 import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
 import { getRecommendedPollingInterval } from "../../services/performanceManager";
 import {
@@ -1870,7 +1871,14 @@ function DockBibleTab({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [showChapterPicker]);
 
-  const allBibleBooks = useMemo(() => [...OT_BOOKS, ...NT_BOOKS], []);
+  // Books the active translation has (null while loading = show every book).
+  const [translationBooks, setTranslationBooks] = useState<ReadonlySet<string> | null>(null);
+  const allBibleBooks = useMemo(
+    () => filterBooksForTranslation([...OT_BOOKS, ...NT_BOOKS], translationBooks),
+    [translationBooks],
+  );
+  const pickerOtBooks = useMemo(() => filterBooksForTranslation(OT_BOOKS, translationBooks), [translationBooks]);
+  const pickerNtBooks = useMemo(() => filterBooksForTranslation(NT_BOOKS, translationBooks), [translationBooks]);
   const filteredPickerBooks = useMemo(() => {
     const q = chapterPickerSearch.trim().toLowerCase();
     if (!q) return allBibleBooks;
@@ -2344,6 +2352,22 @@ function DockBibleTab({
   const [showSearchBar, _setShowSearchBar] = useState(true);
   const activeColumnIndex = Math.min(Math.max(selectedColumn, 0), QUICK_SELECT_VERSION_COUNT - 1);
   const activeTranslation = columnTranslations[activeColumnIndex] ?? columnTranslations[0];
+
+  useEffect(() => {
+    if (!translationsLoaded || !activeTranslation) return;
+    let cancelled = false;
+    void import("../../bible/bibleData")
+      .then(({ getAvailableBooks }) => getAvailableBooks(activeTranslation.toUpperCase()))
+      .then((books) => {
+        if (!cancelled) setTranslationBooks(new Set(books));
+      })
+      .catch(() => {
+        if (!cancelled) setTranslationBooks(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeTranslation, translationsLoaded]);
   const activeBibleSearchTranslation = compareEnabled && compareMode === "passages"
     ? (comparePassageDrafts[activeComparePassageIndex]?.translation ?? activeTranslation)
     : activeTranslation;
@@ -7496,12 +7520,10 @@ function DockBibleTab({
 
   const handleBookJump = useCallback((delta: -1 | 1) => {
     if (!selectedBook) return;
-    const currentBookIndex = BIBLE_BOOK_ORDER.indexOf(selectedBook);
-    if (currentBookIndex < 0) return;
-    const nextBook = BIBLE_BOOK_ORDER[currentBookIndex + delta];
+    const nextBook = getAdjacentAvailableBook(BIBLE_BOOK_ORDER, selectedBook, delta, translationBooks);
     if (!nextBook) return;
     handleBookSelect(nextBook);
-  }, [handleBookSelect, selectedBook]);
+  }, [handleBookSelect, selectedBook, translationBooks]);
 
   const handleSelectFullscreenTheme = useCallback((theme: BibleTheme) => {
     manualThemeSettingsSelectionRef.current = true;
@@ -8037,9 +8059,9 @@ function DockBibleTab({
       <nav className="dock-bible-wide-nav" aria-label={t("bible.selectBookAndChapter", "Select book and chapter")}>
         <div className="dock-bible-wide-nav__books" ref={wideNavBooksRef}>
           <div className="dock-bible-wide-nav__heading">{t("bible.oldTestament", "Old Testament")}</div>
-          {OT_BOOKS.map(renderBook)}
+          {pickerOtBooks.map(renderBook)}
           <div className="dock-bible-wide-nav__heading">{t("bible.newTestament", "New Testament")}</div>
-          {NT_BOOKS.map(renderBook)}
+          {pickerNtBooks.map(renderBook)}
         </div>
         <div className="dock-bible-wide-nav__chapters">
           <div className="dock-bible-wide-nav__heading">{navBook}</div>

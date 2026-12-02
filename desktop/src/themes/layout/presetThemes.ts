@@ -6,7 +6,7 @@
  * (see companions.ts), so a theme always works full screen and as a lower third.
  */
 import { DEFAULT_THEME_SETTINGS, type BibleTheme } from "../../bible/types";
-import { ROYAL_BLUE_GLOW, THEME_PRESETS } from "./presets";
+import { ROYAL_BLUE_GLOW, SPLIT_CHAPTER_LOWER_THIRD, THEME_PRESETS } from "./presets";
 import { presetPair } from "./companions";
 import { withAnimatedBackground } from "./backgroundPatterns";
 import {
@@ -68,7 +68,14 @@ const SET3_THEMES: BibleTheme[] = SET3_PRESETS.map(({ id, name, layout, companio
   layoutTheme(id, name, "lower-third", companion, layout, SET3_DATE),
 );
 
+/** Presets with a hand-made lower third instead of the generated companion. */
+const HAND_MADE_LOWER_THIRDS: Record<string, ThemeLayout> = {
+  "preset-split-chapter": SPLIT_CHAPTER_LOWER_THIRD,
+};
+
 function presetTheme({ id, name, layout }: { id: string; name: string; layout: ThemeLayout }, date = PRESET_DATE): BibleTheme {
+  const lowerThird = HAND_MADE_LOWER_THIRDS[id];
+  if (lowerThird) return layoutTheme(id, name, "fullscreen", layout, lowerThird, date);
   const pair = presetPair(layout);
   return layoutTheme(id, name, layout.format, pair.fullscreen, pair.lowerThird, date);
 }

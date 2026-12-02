@@ -26,6 +26,8 @@ import {
   LAYOUT_SCALE_MIN,
   readLayoutAdjust,
   readLayoutHeadingAlign,
+  readLayoutTextAlign,
+  layoutTextAlignOf,
   readLayoutShowTitle,
 } from "../../themes/layout/adjust";
 import { hasHeading, isHeadingShown } from "../../themes/layout/heading";
@@ -151,11 +153,13 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
   // Bible always shows its reference, so the Show title switch does not apply there.
   const titleOverride = isBible ? undefined : readLayoutShowTitle(quickSettings);
   const headingAlignOverride = readLayoutHeadingAlign(quickSettings);
+  const textAlignOverride = readLayoutTextAlign(quickSettings);
   const hasThemeHeading = hasHeading(layout);
   const canToggleTitle = hasThemeHeading && !isBible;
   // What the output will do: the Dock's choice, else the theme's own Heading setting.
   const titleShown = titleOverride ?? isHeadingShown(layout);
   const headingAlign = headingAlignOverride ?? layoutHeadingAlignOf(layout);
+  const textAlign = textAlignOverride ?? layoutTextAlignOf(layout);
   const isLowerThird = layout.format === "lower-third";
   // The sizes set in the theme editor, so the sliders show the real size, not just a percent.
   const designSizes = useMemo(() => layoutDesignFontSizes(layout), [layout]);
@@ -166,9 +170,9 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
     return canChooseTitleContent ? { ...base, reference: previewLabel(labelTab, titleContentMode) } : base;
   }, [scope, canChooseTitleContent, labelTab, titleContentMode]);
   const previewLayout = useMemo(
-    () => applyLayoutAdjust(layout, { ...adjust, layoutShowTitle: titleOverride, layoutHeadingAlign: headingAlignOverride }),
+    () => applyLayoutAdjust(layout, { ...adjust, layoutShowTitle: titleOverride, layoutHeadingAlign: headingAlignOverride, layoutTextAlign: textAlignOverride }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [layout, adjust.layoutTextScale, adjust.layoutRefScale, adjust.layoutLineHeight, adjust.layoutOffsetY, titleOverride, headingAlignOverride],
+    [layout, adjust.layoutTextScale, adjust.layoutRefScale, adjust.layoutLineHeight, adjust.layoutOffsetY, titleOverride, headingAlignOverride, textAlignOverride],
   );
 
   const set = (patch: Partial<DockFullscreenQuickThemeSettings>) =>
@@ -184,6 +188,10 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
   const alignLabel = isBible
     ? t("bgPicker.layoutReferenceAlign", "Reference alignment")
     : t("bgPicker.layoutHeadingAlign", "Heading alignment");
+
+  const textAlignLabel = isBible
+    ? t("bgPicker.layoutVerseAlign", "Verse alignment")
+    : t("bgPicker.layoutTextAlign", "Text alignment");
 
   const alignOptions: Record<LayoutHeadingAlign, { label: string; icon: string }> = {
     left: { label: t("bgPicker.alignLeft", "Left"), icon: "format_align_left" },
@@ -227,6 +235,32 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
         format={(v) => `${v}%`}
         onChange={(v) => set({ layoutLineHeight: v })}
       />
+
+      <div className="dtb-icon-segmented dtb-layout-adjust__field dtb-layout-adjust__choice">
+        <div className="dtb-setting-info">
+          <span className="dtb-position-label">{textAlignLabel}</span>
+        </div>
+        <div
+          className="dtb-icon-segmented__options"
+          role="group"
+          aria-label={textAlignLabel}
+          style={{ "--dtb-icon-segment-count": LAYOUT_HEADING_ALIGNS.length } as CSSProperties}
+        >
+          {LAYOUT_HEADING_ALIGNS.map((value) => (
+            <button
+              key={value}
+              type="button"
+              className={`dtb-icon-segmented__button${textAlign === value ? " dtb-icon-segmented__button--active" : ""}`}
+              onClick={() => set({ layoutTextAlign: value })}
+              title={alignOptions[value].label}
+              aria-label={alignOptions[value].label}
+              aria-pressed={textAlign === value}
+            >
+              <Icon name={alignOptions[value].icon} size={15} />
+            </button>
+          ))}
+        </div>
+      </div>
 
       {canToggleTitle && (
         <div className="dtb-toggle-field dtb-toggle-field--inline dtb-layout-adjust__toggle">
@@ -339,8 +373,8 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
       <button
         type="button"
         className="dtb-layout-adjust__reset"
-        disabled={isLayoutAdjustDefault({ ...adjust, layoutShowTitle: titleOverride, layoutHeadingAlign: headingAlignOverride })}
-        onClick={() => set({ layoutTextScale: 100, layoutRefScale: 100, layoutLineHeight: 100, layoutOffsetY: 0, layoutShowTitle: undefined, layoutHeadingAlign: undefined })}
+        disabled={isLayoutAdjustDefault({ ...adjust, layoutShowTitle: titleOverride, layoutHeadingAlign: headingAlignOverride, layoutTextAlign: textAlignOverride })}
+        onClick={() => set({ layoutTextScale: 100, layoutRefScale: 100, layoutLineHeight: 100, layoutOffsetY: 0, layoutShowTitle: undefined, layoutHeadingAlign: undefined, layoutTextAlign: undefined })}
       >
         <Icon name="restart_alt" size={14} />
         <span>{t("bgPicker.layoutReset", "Back to the theme's sizes")}</span>

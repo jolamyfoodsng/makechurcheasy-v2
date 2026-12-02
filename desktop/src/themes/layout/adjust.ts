@@ -19,6 +19,8 @@ export interface LayoutAdjustSettings {
   layoutShowTitle?: boolean;
   /** Line the heading up with the left, centre or right of the text. Missing = where the theme puts it. */
   layoutHeadingAlign?: LayoutHeadingAlign;
+  /** Line up the verse / lyric / note text itself left, centre or right. Missing = as the theme is designed. */
+  layoutTextAlign?: LayoutHeadingAlign;
   /** Verse / lyric / note text: bold on or off. Missing = as the theme is designed. */
   layoutBold?: boolean;
   /** Verse / lyric / note text: italic on or off. Missing = as the theme is designed. */
@@ -27,6 +29,8 @@ export interface LayoutAdjustSettings {
   layoutOffsetY?: number;
   /** Full screen: darken the background, percent (0 = as designed). */
   layoutBackdropDarkness?: number;
+  /** Background: Colour. The colour hugs the words, line by line, instead of filling the card or screen. */
+  layoutBackdropFitText?: boolean;
 }
 
 export type LayoutHeadingAlign = "left" | "center" | "right";
@@ -51,7 +55,7 @@ function num(value: unknown): number | undefined {
 }
 
 /** Reads the adjust fields from theme settings / quick settings (missing = as designed). */
-export function readLayoutAdjust(source: unknown): Required<Omit<LayoutAdjustSettings, "layoutBackdropDarkness" | "layoutShowTitle" | "layoutHeadingAlign" | "layoutBold" | "layoutItalic">> {
+export function readLayoutAdjust(source: unknown): Required<Omit<LayoutAdjustSettings, "layoutBackdropDarkness" | "layoutBackdropFitText" | "layoutShowTitle" | "layoutHeadingAlign" | "layoutTextAlign" | "layoutBold" | "layoutItalic">> {
   const s = (source && typeof source === "object" ? source : {}) as Record<string, unknown>;
   return {
     layoutTextScale: clamp(num(s.layoutTextScale) ?? 100, LAYOUT_SCALE_MIN, LAYOUT_SCALE_MAX),
@@ -71,6 +75,19 @@ export function readLayoutShowTitle(source: unknown): boolean | undefined {
 export function readLayoutHeadingAlign(source: unknown): LayoutHeadingAlign | undefined {
   const s = (source && typeof source === "object" ? source : {}) as Record<string, unknown>;
   return LAYOUT_HEADING_ALIGNS.includes(s.layoutHeadingAlign as LayoutHeadingAlign) ? (s.layoutHeadingAlign as LayoutHeadingAlign) : undefined;
+}
+
+/** The Dock's text alignment for the verse / lyric / note body: undefined = as the theme is designed. */
+export function readLayoutTextAlign(source: unknown): LayoutHeadingAlign | undefined {
+  const s = (source && typeof source === "object" ? source : {}) as Record<string, unknown>;
+  return LAYOUT_HEADING_ALIGNS.includes(s.layoutTextAlign as LayoutHeadingAlign) ? (s.layoutTextAlign as LayoutHeadingAlign) : undefined;
+}
+
+/** How the theme itself aligns its verse / lyric / note text (what the buttons show before anything is chosen). */
+export function layoutTextAlignOf(layout: ThemeLayout | undefined | null): LayoutHeadingAlign {
+  const verse = layout?.layers.find((layer) => layer.type === "text" && hasTokens(layer.content) && isVerseTextPattern(layer.content));
+  const align = verse?.style.align;
+  return align === "center" || align === "right" ? align : "left";
 }
 
 /** Where the theme itself puts its heading (what the alignment buttons show before anything is chosen). */
@@ -125,10 +142,13 @@ export function pickLayoutAdjust(source: unknown): LayoutAdjustSettings {
   if (typeof s.layoutShowTitle === "boolean") out.layoutShowTitle = s.layoutShowTitle;
   const headingAlign = readLayoutHeadingAlign(s);
   if (headingAlign) out.layoutHeadingAlign = headingAlign;
+  const textAlign = readLayoutTextAlign(s);
+  if (textAlign) out.layoutTextAlign = textAlign;
   if (typeof s.layoutBold === "boolean") out.layoutBold = s.layoutBold;
   if (typeof s.layoutItalic === "boolean") out.layoutItalic = s.layoutItalic;
   if (num(s.layoutOffsetY) !== undefined) out.layoutOffsetY = num(s.layoutOffsetY);
   if (num(s.layoutBackdropDarkness) !== undefined) out.layoutBackdropDarkness = num(s.layoutBackdropDarkness);
+  if (typeof s.layoutBackdropFitText === "boolean") out.layoutBackdropFitText = s.layoutBackdropFitText;
   return out;
 }
 
@@ -140,6 +160,7 @@ export function isLayoutAdjustDefault(adjust: LayoutAdjustSettings): boolean {
     && a.layoutOffsetY === 0
     && readLayoutShowTitle(adjust) === undefined
     && readLayoutHeadingAlign(adjust) === undefined
+    && readLayoutTextAlign(adjust) === undefined
     && readLayoutTextStyle(adjust).bold === undefined
     && readLayoutTextStyle(adjust).italic === undefined;
 }
@@ -157,6 +178,8 @@ export interface LayoutBackdrop {
   video: string;
   /** 0–1 */
   darkness: number;
+  /** Colour only: the colour hugs each line of words instead of filling the card or screen. */
+  fitText: boolean;
 }
 
 const FADE: LayerAnimation = { preset: "fade", duration: 350, delay: 0, easing: "linear" };
@@ -207,6 +230,7 @@ export function readLayoutBackdrop(source: unknown): LayoutBackdrop {
     image,
     video,
     darkness: clamp(num(s.layoutBackdropDarkness) ?? 0, 0, 100) / 100,
+    fitText: kind === "color" && s.layoutBackdropFitText === true,
   };
 }
 
@@ -273,6 +297,87 @@ function applyBackdrop(layers: ThemeLayer[], b: LayoutBackdrop): ThemeLayer[] {
   return next;
 }
 
+/** Black or white words for a plain background colour (white when it is not a plain hex colour). */
+function readableOn(color: string): string {
+  const m = /^#([0-9a-f]{6}|[0-9a-f]{3})$/i.exec(color.trim());
+  if (!m) return "#ffffff";
+  const hex = m[1].length === 3 ? m[1].split("").map((c) => c + c).join("") : m[1];
+  const [r, g, bl] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  return (0.299 * r + 0.587 * g + 0.114 * bl) / 255 > 0.62 ? "#111111" : "#ffffff";
+}
+
+/**
+ * Background: Colour (full screen and lower thirds). A plain coloured background with the words
+ * centred on it. Every panel, frame, logo and line of the theme is dropped; for a lower third the
+ * theme's own card / bar stays as the coloured strip. The reference lines sit centred above the
+ * verse, the verse fills the rest.
+ */
+function plainColourLayers(layers: ThemeLayer[], format: ThemeLayout["format"], b: LayoutBackdrop): ThemeLayer[] {
+  const lower = format === "lower-third";
+  const parents = new Set(layers.map((l) => l.parentId).filter(Boolean) as string[]);
+  const byId = new Map(layers.map((l) => [l.id, l]));
+  const area = (l: ThemeLayer) => l.w * (typeof l.h === "number" ? l.h : 0);
+  const cards = layers.filter((l) => !l.hidden && !l.parentId && l.type === "box");
+  const holders = cards.filter((l) => parents.has(l.id));
+  const pool = holders.length ? holders : cards;
+  const card = lower && pool.length ? pool.reduce((a, c) => (area(c) > area(a) ? c : a)) : null;
+  const rect: Rect = card ? absoluteRect(card, byId) : { top: 0, left: 0, right: DESIGN_WIDTH, bottom: DESIGN_HEIGHT };
+  const pad = lower ? 16 : 120;
+  const width = Math.max(200, rect.right - rect.left - (lower ? 80 : 240));
+  const cx = Math.round((rect.left + rect.right) / 2);
+  const ink = readableOn(b.color);
+
+  const words = layers.filter((l) => !l.hidden && l.type === "text" && hasTokens(l.content));
+  const headings = words
+    .filter((l) => !isVerseTextPattern(l.content))
+    .sort((a, c) => absoluteRect(a, byId).top - absoluteRect(c, byId).top || absoluteRect(a, byId).left - absoluteRect(c, byId).left);
+  const headSize = lower ? 28 : 40;
+  const step = Math.round(headSize * 1.5);
+  const headIndex = new Map(headings.map((l, i) => [l.id, i]));
+  const bodyTop = rect.top + pad + headings.length * step;
+  const bodyBottom = rect.bottom - pad;
+
+  return layers.map((l) => {
+    if (l.hidden) return l;
+    if (l.type !== "text") {
+      if (card && l.id === card.id && !b.fitText) {
+        const style: ThemeLayer["style"] = { ...l.style, gradient: undefined, src: undefined, videoSrc: undefined, backdropBlur: undefined };
+        if (b.colorEnd) style.gradient = { type: "linear" as const, angle: b.angle, stops: [{ color: b.color, at: 0 }, { color: b.colorEnd, at: 100 }] };
+        else style.fill = b.color;
+        return { ...l, style };
+      }
+      return { ...l, hidden: true };
+    }
+    if (!hasTokens(l.content)) return { ...l, hidden: true }; // fixed text such as a logo name
+    const base: ThemeLayer["style"] = { ...l.style, align: "center", color: ink, verseNumberColor: ink };
+    // Follow the text: no strip or screen colour, each line carries its own colour capped to the words.
+    if (b.fitText) base.lineFill = b.color;
+    const idx = headIndex.get(l.id);
+    if (idx !== undefined) {
+      return {
+        ...l,
+        parentId: undefined,
+        anchor: "top-center",
+        x: cx,
+        y: rect.top + pad + idx * step,
+        w: width,
+        h: "auto",
+        style: { ...base, fontSize: Math.min(l.style.fontSize ?? headSize, headSize), minFontSize: Math.min(l.style.minFontSize ?? headSize, headSize), maxLines: 1, textTransform: l.style.textTransform },
+      };
+    }
+    return {
+      ...l,
+      parentId: undefined,
+      anchor: "center",
+      x: cx,
+      y: Math.round((bodyTop + bodyBottom) / 2),
+      w: width,
+      h: Math.max(60, bodyBottom - bodyTop),
+      style: { ...base, verticalAlign: "middle" },
+    };
+  });
+}
+
 /**
  * Lower thirds, a picked colour / picture / video: the theme's card or bar is the background, so the
  * pick fills that card (the top-level box that holds the words, else the biggest one). The words,
@@ -313,10 +418,21 @@ function applyLowerThirdBackdrop(layers: ThemeLayer[], b: LayoutBackdrop): Theme
  * border and shadow.
  */
 function stripLayoutBackground(layers: ThemeLayer[]): ThemeLayer[] {
-  const parents = new Set(layers.map((l) => l.parentId).filter(Boolean) as string[]);
+  const byId = new Map(layers.map((l) => [l.id, l]));
+  const keptWords = layers.filter((l) => !l.hidden && l.type === "text" && hasTokens(l.content));
+  // Boxes that hold words stay (see-through) so the words keep their place; everything else decorative goes.
+  const holders = new Set<string>();
+  for (const w of keptWords) {
+    let p = w.parentId ? byId.get(w.parentId) : undefined;
+    for (let i = 0; p && i < 8; i++) {
+      holders.add(p.id);
+      p = p.parentId ? byId.get(p.parentId) : undefined;
+    }
+  }
   return layers.map((l) => {
-    if (l.hidden || l.parentId || (l.type !== "box" && l.type !== "image")) return l;
-    if (!parents.has(l.id)) return { ...l, hidden: true };
+    if (l.hidden) return l;
+    if (l.type === "text") return hasTokens(l.content) ? l : { ...l, hidden: true }; // fixed text such as a logo name
+    if (!holders.has(l.id)) return { ...l, hidden: true }; // panels, bars, frames, logos, lines, pictures
     return {
       ...l,
       style: {
@@ -537,10 +653,12 @@ function alignHeading(layers: ThemeLayer[], layout: ThemeLayout, align: LayoutHe
 export function applyLayoutAdjust(layout: ThemeLayout, source: unknown): ThemeLayout {
   const a = readLayoutAdjust(source);
   const offset = layout.format === "lower-third" ? a.layoutOffsetY : 0;
+  // "Background follows the text" is a lower-third option; full screen always gets the plain colour.
   const picked = readLayoutBackdrop(source);
+  if (layout.format !== "lower-third") picked.fitText = false;
   // "Off" means no background at all, in both formats: only the words, on a transparent page.
   const bgOff = picked.kind === "off";
-  const backdrop = layout.format === "fullscreen" && !bgOff ? picked : null;
+  const backdrop = layout.format === "fullscreen" && !bgOff && !picked.fitText ? picked : null;
   const backdropChanged = backdrop !== null && !isLayoutBackdropDefault(backdrop);
   // Lower thirds: the card / bar is the background. A colour, picture or video fills it.
   const ltBackdrop = layout.format === "lower-third" ? picked : null;
@@ -552,7 +670,8 @@ export function applyLayoutAdjust(layout: ThemeLayout, source: unknown): ThemeLa
   const textStyle = readLayoutTextStyle(source);
   const styleChanged = textStyle.bold !== undefined || textStyle.italic !== undefined;
   const headingAlign = readLayoutHeadingAlign(source);
-  if (a.layoutTextScale === 100 && a.layoutRefScale === 100 && a.layoutLineHeight === 100 && offset === 0 && !backdropChanged && !bgOff && !ltFill && !titleChanged && !styleChanged && !headingAlign) return layout;
+  const textAlign = readLayoutTextAlign(source);
+  if (a.layoutTextScale === 100 && a.layoutRefScale === 100 && a.layoutLineHeight === 100 && offset === 0 && !backdropChanged && !bgOff && !ltFill && picked.kind !== "color" && !titleChanged && !styleChanged && !headingAlign && !textAlign) return layout;
   const textK = a.layoutTextScale / 100;
   const refK = a.layoutRefScale / 100;
   const lineK = a.layoutLineHeight / 100;
@@ -564,8 +683,10 @@ export function applyLayoutAdjust(layout: ThemeLayout, source: unknown): ThemeLa
       // Line spacing only matters for the verse / lyric / note body (the renderer's default is 1.3).
       const lk = isVerse ? lineK : 1;
       const styled = isVerse && styleChanged;
-      if (k !== 1 || lk !== 1 || styled) {
+      const aligned = isVerse && textAlign !== undefined && layer.style.align !== textAlign;
+      if (k !== 1 || lk !== 1 || styled || aligned) {
         const style = { ...layer.style };
+        if (aligned) style.align = textAlign;
         if (styled) {
           if (textStyle.bold !== undefined) style.fontWeight = textStyle.bold ? Math.max(LAYOUT_BOLD_WEIGHT, style.fontWeight ?? 0) : LAYOUT_REGULAR_WEIGHT;
           if (textStyle.italic !== undefined) style.italic = textStyle.italic;
@@ -585,10 +706,11 @@ export function applyLayoutAdjust(layout: ThemeLayout, source: unknown): ThemeLa
   });
   // Full screen, a picked colour: the colour is the whole background, so the theme's own
   // panels, cards and frames go too (only the words stay), just like Off.
-  const fsColour = layout.format === "fullscreen" && picked.kind === "color";
-  const stripped = bgOff || fsColour
+  const stripped = bgOff
     ? stripLayoutBackground(layers)
-    : ltFill && ltBackdrop ? applyLowerThirdBackdrop(layers, ltBackdrop) : layers;
+    : picked.kind === "color"
+      ? plainColourLayers(layers, layout.format, picked)
+      : ltFill && ltBackdrop ? applyLowerThirdBackdrop(layers, ltBackdrop) : layers;
   const grown = growVerseBoxes(stripped, textK * lineK, nextShowHeading !== false);
   const aligned = headingAlign ? alignHeading(grown, layout, headingAlign) : grown;
   const finalLayers = backdropChanged && backdrop ? applyBackdrop(aligned, backdrop) : aligned;

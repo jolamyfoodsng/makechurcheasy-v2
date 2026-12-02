@@ -30331,6 +30331,20 @@ body.dock-modal-open {
   gap: 0;
 }
 
+.dtb-colors__fit {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--dock-text);
+  cursor: pointer;
+  margin-bottom: 8px;
+}
+
+.dtb-colors__fit input {
+  accent-color: var(--dock-accent, var(--primary));
+}
+
 .dtb-colors__section {
   display: flex;
   flex-direction: column;

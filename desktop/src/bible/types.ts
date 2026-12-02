@@ -380,12 +380,16 @@ export interface BibleThemeSettings {
   layoutShowTitle?: boolean;
   /** Dock: line the heading up left / center / right of the text. Missing = where the theme puts it. */
   layoutHeadingAlign?: "left" | "center" | "right";
+  /** Dock: line up the verse / lyric / note text itself left / center / right. Missing = as the theme is designed. */
+  layoutTextAlign?: "left" | "center" | "right";
   /** Dock: bold / italic for the verse text of a layout theme (undefined = as the theme is designed). */
   layoutBold?: boolean;
   layoutItalic?: boolean;
   layoutOffsetY?: number;
   /** Dock: how much to darken the background of a full-screen layout theme, percent (0 = as designed). */
   layoutBackdropDarkness?: number;
+  /** Dock, Background: Colour. The colour only sits behind the words, line by line, instead of filling the strip or screen. */
+  layoutBackdropFitText?: boolean;
 }
 
 export const DEFAULT_THEME_SETTINGS: BibleThemeSettings = {

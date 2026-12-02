@@ -10,6 +10,7 @@ import { openDB, type IDBPDatabase } from "idb";
 import type { BiblePassage, BibleTheme, SlideConfig } from "./types";
 import type { InstalledBible, RawBibleData } from "./types";
 import { DEFAULT_SLIDE_CONFIG, DEFAULT_THEME_SETTINGS } from "./types";
+import { mergeCustomThemeLists } from "./customThemeMerge";
 import { notifyDockThemesChanged, syncFavoriteBibleThemesToDock } from "../services/favoriteThemes";
 import { trackThemeCreated } from "../services/tracking";
 import { serializeBibleThemesForDock } from "../services/dockBibleThemeAssets";
@@ -72,6 +73,10 @@ async function pushThemeToAPI(theme: BibleTheme): Promise<void> {
         category: theme.category,
         categories: theme.categories,
         settings: theme.settings,
+        // The Full screen / Lower third looks; without them the account copy is one look only.
+        variants: theme.variants,
+        enabledVariants: theme.enabledVariants,
+        rawTemplate: theme.rawTemplate,
         preview: theme.preview,
         hidden: theme.hidden,
         createdAt: theme.createdAt,
@@ -100,6 +105,11 @@ async function fetchThemesFromAPI(): Promise<BibleTheme[]> {
       category: doc.category,
       categories: doc.categories,
       settings: doc.settings,
+      // Left out when the account copy was saved before it kept the looks; the merge then
+      // takes them from this device's copy.
+      ...(doc.variants ? { variants: doc.variants } : {}),
+      ...(Array.isArray(doc.enabledVariants) ? { enabledVariants: doc.enabledVariants } : {}),
+      ...(doc.rawTemplate ? { rawTemplate: doc.rawTemplate } : {}),
       preview: doc.preview,
       hidden: doc.hidden,
       createdAt: doc.createdAt,
@@ -147,15 +157,12 @@ function sortCustomThemesNewestFirst(themes: BibleTheme[]): BibleTheme[] {
   });
 }
 
+/** The second list is the source that wins a tie; see customThemeMerge for the rules. */
 function mergeCustomThemes(apiThemes: BibleTheme[], localThemes: BibleTheme[]): BibleTheme[] {
-  const merged = new Map<string, BibleTheme>();
-  for (const theme of localThemes) {
-    merged.set(theme.id, normalizeTheme(theme));
-  }
-  for (const theme of apiThemes) {
-    merged.set(theme.id, normalizeTheme(theme));
-  }
-  return sortCustomThemesNewestFirst(Array.from(merged.values()));
+  return sortCustomThemesNewestFirst(mergeCustomThemeLists(
+    localThemes.map((theme) => normalizeTheme(theme)),
+    apiThemes.map((theme) => normalizeTheme(theme)),
+  ));
 }
 
 function getTranslationKey(abbr: string): string {

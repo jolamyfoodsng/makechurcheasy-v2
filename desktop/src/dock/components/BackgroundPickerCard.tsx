@@ -745,10 +745,11 @@ export default function BackgroundPickerCard({
         backgroundImageFilePath: "",
         backgroundVideo: "",
         backgroundVideoFilePath: "",
-        backgroundColor: prev.backgroundColor || "#0F172A",
+        // Plain black to start (not the theme's colours); keep a colour the user already chose here.
+        backgroundColor: prev.backgroundType === "color" && prev.backgroundColor ? prev.backgroundColor : "#000000",
         backgroundColorEnd: "",
         backgroundOpacity: prev.backgroundOpacity === 0 ? 1 : prev.backgroundOpacity,
-        fullscreenShadeOpacity: prev.fullscreenShadeOpacity === 0 ? 0.42 : prev.fullscreenShadeOpacity,
+        fullscreenShadeOpacity: 0,
       });
     } else {
       return;
@@ -1054,6 +1055,23 @@ export default function BackgroundPickerCard({
                       />
                     )}
                   </div>
+
+                  {simpleLayerMode && layerTheme?.layout.format === "lower-third" && bgType === "color" && (
+                    <div className="dtb-colors__section">
+                      <label className="dtb-colors__fit">
+                        <input
+                          type="checkbox"
+                          checked={quickSettings.layoutBackdropFitText === true}
+                          onChange={(e) => {
+                            const checked = e.target.checked;
+                            onQuickSettingsChange((prev) => ({ ...prev, layoutBackdropFitText: checked }));
+                            onBackgroundPresetChange?.("theme");
+                          }}
+                        />
+                        <span>{t("bgPicker.fitText", "Background follows the text")}</span>
+                      </label>
+                    </div>
+                  )}
 
                   {layerBackdropMode && bgType !== "off" && (
                     <LayerBackdropControls
@@ -2245,7 +2263,7 @@ function ColorSection({
   const { t } = useTranslation();
   const [presetsCollapsed, setPresetsCollapsed] = useState(false);
   const isGradient = !!(quickSettings.backgroundColor && quickSettings.backgroundColorEnd);
-  const colorStart = quickSettings.backgroundColor || "#0F172A";
+  const colorStart = quickSettings.backgroundColor || "#000000";
   const colorEnd = quickSettings.backgroundColorEnd || "#000000";
   const angle = quickSettings.bgGradientAngle ?? 135;
 
@@ -2278,7 +2296,7 @@ function ColorSection({
             onClick={() => {
               pushChange((prev) => ({
                 ...prev,
-                backgroundColor: prev.backgroundColor || "#0F172A",
+                backgroundColor: prev.backgroundColor || "#000000",
                 backgroundColorEnd: "",
                 bgGradientAngle: 135,
               }));

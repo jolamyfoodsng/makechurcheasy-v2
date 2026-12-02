@@ -90,6 +90,8 @@ export interface SegmentStyle {
 export interface LayerStyle {
   // ── Surface (box / divider / text background) ──
   fill?: string;
+  /** Text layers: every line of words gets this colour behind it, capped to the words (not the box). */
+  lineFill?: string;
   gradient?: LayerGradient;
   /** px backdrop blur ("glass"). Expensive in OBS — keep to one layer. */
   backdropBlur?: number;

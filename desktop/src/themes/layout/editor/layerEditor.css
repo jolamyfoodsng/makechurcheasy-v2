@@ -66,7 +66,8 @@
   border-color: var(--tc-primary, #6366f1);
   background: color-mix(in srgb, var(--tc-primary, #6366f1) 14%, transparent);
 }
-.le-layer--hidden .le-layer-name { opacity: 0.45; }
+.le-layer--hidden .le-layer-rename { flex: 1; min-width: 0; height: 24px; padding: 0 6px; font-size: 12px; }
+.le-layer-name { opacity: 0.45; }
 .le-layer-type {
   flex: none; width: 34px; font-size: 9px; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase;
   color: var(--tc-outline, #8b93a7);
@@ -147,7 +148,7 @@
 .le-media span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .le-media--on { border-color: var(--tc-primary, #6366f1); box-shadow: 0 0 0 1px var(--tc-primary, #6366f1); }
 
-/* Theme background card at the top of the layer panel */
+/* Theme background card, under the Layers list in the layer panel */
 .le-themebg { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; border-bottom: 1px solid var(--tc-outline-variant, #2a3242); }
 .le-themebg > .le-btn { align-self: flex-start; }
 

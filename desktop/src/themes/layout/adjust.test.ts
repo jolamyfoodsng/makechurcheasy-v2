@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { applyLayoutAdjust, isLayoutAdjustDefault, layoutDesignFontSizes, layoutHeadingAlignOf, layoutVerseStyle, pickLayoutAdjust, readLayoutAdjust, readLayoutBackdrop, resolveBackdropMediaUrl } from "./adjust";
+import { applyLayoutAdjust, isLayoutAdjustDefault, layoutDesignFontSizes, layoutHeadingAlignOf, layoutTextAlignOf, layoutVerseStyle, pickLayoutAdjust, readLayoutAdjust, readLayoutBackdrop, resolveBackdropMediaUrl } from "./adjust";
 import type { LayerAnimation, ThemeLayout } from "./types";
 
 // Every layer needs an "in" and an "out" animation; these tests don't care which.
@@ -146,9 +146,13 @@ describe("layout backdrop (Dock background for full-screen layer themes)", () =>
     const out = applyLayoutAdjust(CARD, { backgroundType: "color", backgroundColor: "#123456" });
     const by = (id: string) => out.layers.find((l) => l.id === id)!;
     expect(by("frame").hidden).toBe(true);
-    expect(by("card").style.fill).toBe("transparent");
-    expect(by("card").style.shadow).toBeUndefined();
+    expect(by("card").hidden).toBe(true);
+    // Plain: the words are centred, un-parented, in white on the dark colour.
     expect(by("verse").hidden).toBeUndefined();
+    expect(by("verse").parentId).toBeUndefined();
+    expect(by("verse").x).toBe(960);
+    expect(by("verse").style.align).toBe("center");
+    expect(by("verse").style.color).toBe("#ffffff");
     expect(out.layers[0].id).toBe("mce-backdrop");
     expect(out.layers[0].style.fill).toBe("#123456");
   });
@@ -273,8 +277,13 @@ describe("layout backdrop: lower-third card", () => {
     const out = applyLayoutAdjust(LT, { backgroundType: "color", backgroundColor: "#123456" });
     expect(card(out).style.fill).toBe("#123456");
     expect(card(out).hidden).toBeFalsy();
-    // The words are untouched.
-    expect(out.layers.find((l) => l.id === "verse")).toEqual(LT.layers.find((l) => l.id === "verse"));
+    // The words are centred in the strip, in a readable colour.
+    const verse = out.layers.find((l) => l.id === "verse")!;
+    expect(verse.style.align).toBe("center");
+    expect(verse.style.color).toBe("#ffffff");
+    expect(verse.parentId).toBeUndefined();
+    // Every other panel, line and logo of the theme is gone.
+    expect(out.layers.filter((l) => l.type !== "text" && !l.hidden).map((l) => l.id)).toEqual(["band"]);
   });
 
   it("a picked picture or video covers the card", () => {
@@ -423,5 +432,63 @@ describe("layout adjust: heading alignment", () => {
     expect(pickLayoutAdjust({ layoutHeadingAlign: "middle" })).toEqual({});
     expect(isLayoutAdjustDefault({ layoutHeadingAlign: "right" })).toBe(false);
     expect(applyLayoutAdjust(TAB, {})).toBe(TAB);
+  });
+
+  describe("text alignment", () => {
+    const verse = (layout: ThemeLayout) => layout.layers.find((l) => l.id === "verse")!;
+
+    it("reads how the theme aligns its words", () => {
+      expect(layoutTextAlignOf(TAB)).toBe(TAB.layers[0].style.align === "center" || TAB.layers[0].style.align === "right" ? TAB.layers[0].style.align : "left");
+      expect(layoutTextAlignOf(null)).toBe("left");
+    });
+
+    it("lines the lyrics up left, centre or right and leaves the heading alone", () => {
+      for (const align of ["left", "center", "right"] as const) {
+        const out = applyLayoutAdjust(TAB, { layoutTextAlign: align });
+        expect(verse(out).style.align).toBe(align);
+        expect(verse(out).x).toBe(verse(TAB).x);
+        expect(label(out)).toEqual(label(TAB));
+      }
+    });
+
+    it("works together with the heading alignment", () => {
+      const out = applyLayoutAdjust(TAB, { layoutTextAlign: "right", layoutHeadingAlign: "right" });
+      expect(verse(out).style.align).toBe("right");
+      expect(label(out).style.align).toBe("right");
+    });
+
+    it("is stored with the other quick settings and counts as a change", () => {
+      expect(pickLayoutAdjust({ layoutTextAlign: "center", other: 1 })).toEqual({ layoutTextAlign: "center" });
+      expect(pickLayoutAdjust({ layoutTextAlign: "justify" })).toEqual({});
+      expect(isLayoutAdjustDefault({ layoutTextAlign: "left" })).toBe(false);
+    });
+  });
+});
+
+describe("Colour, background follows the text", () => {
+  const FIT: ThemeLayout = {
+    version: 1,
+    format: "lower-third",
+    swap: "content",
+    layers: [
+      { id: "band", name: "Band", type: "box", anchor: "bottom-center", x: 960, y: 1000, w: 1700, h: 200, style: { fill: "#222" }, ...anim },
+      { id: "verse", name: "Verse", type: "text", parentId: "band", content: "{text}", anchor: "center", x: 850, y: 100, w: 1500, h: 140, style: { fontSize: 44 }, ...anim },
+    ],
+  };
+  it("lower third: no strip, each line carries the colour", () => {
+    const out = applyLayoutAdjust(FIT, { backgroundType: "color", backgroundColor: "#000000", layoutBackdropFitText: true });
+    expect(out.layers.find((l) => l.id === "band")!.hidden).toBe(true);
+    expect(out.layers.find((l) => l.id === "verse")!.style.lineFill).toBe("#000000");
+  });
+  it("without the option the strip is coloured and lines have no fill", () => {
+    const out = applyLayoutAdjust(FIT, { backgroundType: "color", backgroundColor: "#000000" });
+    expect(out.layers.find((l) => l.id === "band")!.style.fill).toBe("#000000");
+    expect(out.layers.find((l) => l.id === "verse")!.style.lineFill).toBeUndefined();
+  });
+  it("full screen ignores the option: the screen still gets the plain colour", () => {
+    const fs: ThemeLayout = { ...FIT, format: "fullscreen" };
+    const out = applyLayoutAdjust(fs, { backgroundType: "color", backgroundColor: "#000000", layoutBackdropFitText: true });
+    expect(out.layers.some((l) => l.id === "mce-backdrop")).toBe(true);
+    expect(out.layers.find((l) => l.id === "verse")!.style.lineFill).toBeUndefined();
   });
 });

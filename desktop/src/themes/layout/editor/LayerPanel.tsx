@@ -736,29 +736,16 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
     });
   };
 
+  const [renamingId, setRenamingId] = useState<string | null>(null);
+  const [renameDraft, setRenameDraft] = useState("");
+  const commitRename = (id: string, original: string) => {
+    const next = renameDraft.trim();
+    setRenamingId(null);
+    if (next && next !== original) onChange(updateLayer(layout, id, { name: next }));
+  };
+
   return (
     <div className="le-panel">
-      {themeBg && (
-        <div className="le-section le-themebg">
-          <span className="le-title-with-help">
-            <span className="tc-inspector-section-title" style={{ margin: 0 }}>THEME BACKGROUND</span>
-            <SectionHelp topic="themeBackground" />
-          </span>
-          <BoxBackground
-            key={themeBg.id}
-            layer={themeBg}
-            onStyle={(patch) => onChange(updateLayerStyle(layout, themeBg.id, patch))}
-            mediaItems={mediaItems}
-            mediaPreviewSrc={mediaPreviewSrc}
-            onImportMedia={onImportMedia}
-            onPickMedia={onPickMedia}
-            onUploadFiles={onUploadFiles}
-            onDropPaths={onDropPaths}
-            missingMediaIds={missingMediaIds}
-            onRelinkMedia={onRelinkMedia}
-          />
-        </div>
-      )}
       <div className="le-section">
         <div className="le-section-head">
           <span className="le-title-with-help">
@@ -804,7 +791,31 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
               onContextMenu={onLayerMenu ? (e) => { e.preventDefault(); onLayerMenu(l.id, e.clientX, e.clientY); } : undefined}
             >
               <span className="le-layer-type">{TYPE_LABEL[l.type]}</span>
-              <span className="le-layer-name">{l.name}{isHeadingLayer(l.id) && <span className="le-layer-tag" title="Part of the heading">H</span>}</span>
+              {renamingId === l.id ? (
+                <input
+                  className="tc-input le-layer-rename"
+                  autoFocus
+                  value={renameDraft}
+                  onFocus={(e) => e.currentTarget.select()}
+                  onClick={(e) => e.stopPropagation()}
+                  onDoubleClick={(e) => e.stopPropagation()}
+                  onChange={(e) => setRenameDraft(e.target.value)}
+                  onBlur={() => commitRename(l.id, l.name)}
+                  onKeyDown={(e) => {
+                    e.stopPropagation();
+                    if (e.key === "Enter") commitRename(l.id, l.name);
+                    else if (e.key === "Escape") setRenamingId(null);
+                  }}
+                />
+              ) : (
+                <span
+                  className="le-layer-name"
+                  title="Double-click to rename"
+                  onDoubleClick={(e) => { e.stopPropagation(); setRenameDraft(l.name); setRenamingId(l.id); }}
+                >
+                  {l.name}{isHeadingLayer(l.id) && <span className="le-layer-tag" title="Part of the heading">H</span>}
+                </span>
+              )}
               <button
                 type="button"
                 className="le-icon-btn"
@@ -852,6 +863,27 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
           </div>
         )}
       </div>
+      {themeBg && (!layer || layer.id === themeBg.id) && (
+        <div className="le-section le-themebg">
+          <span className="le-title-with-help">
+            <span className="tc-inspector-section-title" style={{ margin: 0 }}>THEME BACKGROUND</span>
+            <SectionHelp topic="themeBackground" />
+          </span>
+          <BoxBackground
+            key={themeBg.id}
+            layer={themeBg}
+            onStyle={(patch) => onChange(updateLayerStyle(layout, themeBg.id, patch))}
+            mediaItems={mediaItems}
+            mediaPreviewSrc={mediaPreviewSrc}
+            onImportMedia={onImportMedia}
+            onPickMedia={onPickMedia}
+            onUploadFiles={onUploadFiles}
+            onDropPaths={onDropPaths}
+            missingMediaIds={missingMediaIds}
+            onRelinkMedia={onRelinkMedia}
+          />
+        </div>
+      )}
 
       {!layer ? (
         <p className="le-hint">Click a part of the theme on the canvas, or a layer above, to change it. Drag to move; drag the corner to resize. Hold Shift to move straight, Alt to turn off snapping.</p>
@@ -974,7 +1006,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
             <>
               <div className="le-subtitle le-title-with-help">{layer.type === "box" ? "Background" : "Fill"} <SectionHelp topic="fill" /></div>
               {layer.type === "box" && themeBg && layer.id === themeBg.id ? (
-                <p className="le-hint">This is the theme background. Change it in the Theme background box at the top.</p>
+                <p className="le-hint">This is the theme background. Change it in the Theme background box above.</p>
               ) : layer.type === "box" ? (
                 <BoxBackground layer={layer} onStyle={style} mediaItems={mediaItems} mediaPreviewSrc={mediaPreviewSrc} onImportMedia={onImportMedia} onPickMedia={onPickMedia} onUploadFiles={onUploadFiles} onDropPaths={onDropPaths} missingMediaIds={missingMediaIds} onRelinkMedia={onRelinkMedia} />
               ) : (

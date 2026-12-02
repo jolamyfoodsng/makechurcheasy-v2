@@ -4,9 +4,11 @@ import {
   cleanLtTabName,
   cloneLtTab,
   closeLtTab,
+  duplicateLtTab,
   FIRST_LT_TAB_ID,
   ltTabEditorId,
   LT_TAB_NAME_MAX,
+  ltTabCopyName,
   ltTabLimitForPlan,
   orderLtTabs,
   parseLtTabs,
@@ -112,6 +114,37 @@ describe("ministry lower-third tabs", () => {
     const next = cloneLtTab(pinned, "b", "x");
     expect(next.map((t) => t.id)).toEqual(["b", "x", FIRST_LT_TAB_ID, "c"]);
     expect(next[1]).toEqual({ id: "x", themeKey: "lt:b" });
+  });
+
+  it("names a duplicate \"<name> (copy)\" and keeps it within the name limit", () => {
+    expect(ltTabCopyName("Tab 1")).toBe("Tab 1 (copy)");
+    const long = ltTabCopyName("Pastor's welcome message here");
+    expect(long.endsWith(" (copy)")).toBe(true);
+    expect(Array.from(long).length).toBeLessThanOrEqual(LT_TAB_NAME_MAX);
+    expect(ltTabCopyName("Tab 1", " (kopi)")).toBe("Tab 1 (kopi)");
+  });
+
+  it("duplicates a tab right after it with all its content and a new name", () => {
+    const next = duplicateLtTab(tabs, FIRST_LT_TAB_ID, "x", "Tab 1 (copy)");
+    expect(next.map((t) => t.id)).toEqual([FIRST_LT_TAB_ID, "x", "b", "c"]);
+    expect(next[1]).toEqual({ id: "x", themeKey: "lt:a", size: "sm", name: "Tab 1 (copy)" });
+    // A separate object: changing the copy leaves the original alone.
+    expect(next[1]).not.toBe(next[0]);
+    expect(next[0]).toEqual(tabs[0]);
+    expect(duplicateLtTab(tabs, "missing", "x", "Copy")).toBe(tabs);
+  });
+
+  it("duplicates a pinned tab as an unpinned copy after the pinned tabs", () => {
+    const pinned = renameLtTab(setLtTabPinned(tabs, "c", true), "c", "Welcome");
+    const next = duplicateLtTab(pinned, "c", "x", "Welcome (copy)");
+    expect(next.map((t) => t.id)).toEqual(["c", "x", FIRST_LT_TAB_ID, "b"]);
+    expect(next[1]).toEqual({ id: "x", themeKey: null, name: "Welcome (copy)" });
+    expect(next[0].pinned).toBe(true);
+  });
+
+  it("keeps a duplicate's name after saving and loading", () => {
+    const next = duplicateLtTab(tabs, "b", "x", "Tab 2 (copy)");
+    expect(parseLtTabs(JSON.parse(JSON.stringify({ tabs: next, activeId: "x" })))).toEqual({ tabs: next, activeId: "x" });
   });
 
   it("saves and loads names and pins", () => {

@@ -962,6 +962,9 @@ export interface CustomThemeDoc {
   category?: string;
   categories?: string[];
   settings: Record<string, unknown>;  // BibleThemeSettings — kept generic to avoid circular deps
+  variants?: Record<string, unknown> | null;  // { fullscreen, lowerThird } looks
+  enabledVariants?: string[] | null;
+  rawTemplate?: Record<string, unknown> | null;
   preview?: string;
   hidden?: boolean;
   createdAt: string;

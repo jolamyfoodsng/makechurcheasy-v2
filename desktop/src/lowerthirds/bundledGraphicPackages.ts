@@ -8788,5 +8788,149 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
         }
       ]
     }
+  },
+  {
+    "format": "mce-graphic@1",
+    "id": "numbered-point-bar",
+    "version": 1,
+    "name": "Numbered Point Bar",
+    "category": "service",
+    "tags": [
+      "Sermon",
+      "Point",
+      "Number",
+      "Outline",
+      "Key point"
+    ],
+    "addedAt": "2026-12-03",
+    "description": "A dark red bar with a round numbered badge for a sermon point or a list item. The bar sweeps in, the number pops, then the point rises in capitals",
+    "color": "#7a0f14",
+    "hold": 0,
+    "placement": {
+      "x": 110,
+      "y": 60,
+      "scale": 1
+    },
+    "fields": [
+      {
+        "key": "num",
+        "label": "Number (leave empty for no badge)",
+        "type": "text",
+        "default": "1"
+      },
+      {
+        "key": "text",
+        "label": "Point (wraps on its own; press Enter for a new line)",
+        "type": "text",
+        "default": "Your sermon point goes here",
+        "multiline": true
+      },
+      {
+        "key": "size",
+        "label": "Text size",
+        "type": "select",
+        "default": "m",
+        "options": [
+          {
+            "value": "s",
+            "label": "Small"
+          },
+          {
+            "value": "m",
+            "label": "Medium"
+          },
+          {
+            "value": "l",
+            "label": "Large"
+          }
+        ]
+      },
+      {
+        "key": "bar",
+        "label": "Bar colour",
+        "type": "color",
+        "default": "#7a0f14",
+        "shades": true
+      },
+      {
+        "key": "t",
+        "label": "Text colour",
+        "type": "color",
+        "default": "#ffffff"
+      },
+      {
+        "key": "badge",
+        "label": "Badge colour",
+        "type": "color",
+        "default": "#a3141b"
+      },
+      {
+        "key": "nt",
+        "label": "Number colour",
+        "type": "color",
+        "default": "#ffffff"
+      }
+    ],
+    "animation": {
+      "in": [
+        [
+          ".np-bar",
+          "wipeL",
+          0,
+          {
+            "d": 0.7
+          }
+        ],
+        [
+          ".np-badge",
+          "pop",
+          0.4,
+          {
+            "d": 0.5
+          }
+        ],
+        [
+          ".np-text",
+          "up",
+          0.5,
+          {
+            "d": 0.6
+          }
+        ]
+      ],
+      "out": [
+        {
+          "sel": ".np-text",
+          "to": {
+            "y": -16,
+            "opacity": 0
+          },
+          "at": 0,
+          "d": 0.3,
+          "e": "power2.in"
+        },
+        {
+          "sel": ".np-badge",
+          "to": {
+            "scale": 0,
+            "opacity": 0
+          },
+          "at": 0,
+          "d": 0.3,
+          "e": "power2.in"
+        },
+        {
+          "sel": ".np-bar",
+          "to": {
+            "clipPath": "inset(0% 0% 0% 100%)"
+          },
+          "at": 0.2,
+          "d": 0.55,
+          "e": "power3.inOut"
+        }
+      ]
+    },
+    "css": ".np{position:relative;width:1700px}\n.np-bar{position:relative;display:flex;align-items:center;min-height:170px;padding:26px 64px;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,var(--bar) 0%,var(--bar) 70%,var(--bar-d) 150%);box-shadow:0 12px 30px rgba(0,0,0,.35)}\n.np-badge{position:absolute;left:44px;top:calc(50% - 68px);width:136px;height:136px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:7px solid rgba(255,255,255,.55);background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.38),rgba(255,255,255,0) 52%),var(--badge);box-shadow:0 6px 16px rgba(0,0,0,.35)}\n.np-num{font:600 84px/1 Montserrat,Arial,sans-serif;color:var(--nt)}\n.np-badge+.np-text{margin-left:164px}\n.np-text{position:relative;width:100%;font:800 50px/1.16 Montserrat,Arial,sans-serif;color:var(--t);text-transform:uppercase;white-space:normal;text-shadow:0 2px 4px rgba(0,0,0,.3)}\n.np-sz-s .np-text{font-size:42px}\n.np-sz-l .np-text{font-size:58px}",
+    "html": "<div class=\"np np-sz-{{size}}\">\n  <div class=\"np-bar\">{{#num}}<div class=\"np-badge\"><span class=\"np-num\">{{num}}</span></div>{{/num}}<div class=\"np-text\">{{text|br}}</div></div>\n</div>"
   }
 ];

@@ -45,6 +45,7 @@ import {
   DOCK_SELECT_NOTE_EVENT,
 } from "../dockScheduleService";
 import { resolveDockWorshipPresentationSettings } from "../dockWorshipThemeResolution";
+import { resolveCurrentBibleTheme } from "../dockScheduleTheme";
 import {
   DOCK_SELECT_BIBLE_VERSE_EVENT,
   extractBibleVerseFromPayload,
@@ -461,7 +462,16 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
       }
 
       if (item.type === "bible") {
-        const biblePayload = { ...payload, overlayMode };
+        // Use the theme the Bible tab shows now, not the one saved when the verse was queued.
+        let currentTheme: Awaited<ReturnType<typeof resolveCurrentBibleTheme>> | null = null;
+        try { currentTheme = await resolveCurrentBibleTheme(overlayMode); } catch { /* fall back to the queued theme */ }
+        const biblePayload = {
+          ...payload,
+          overlayMode,
+          ...(currentTheme
+            ? { theme: currentTheme.themeId, bibleThemeSettings: currentTheme.themeSettings, liveOverrides: currentTheme.liveOverrides }
+            : {}),
+        };
         // Select and scroll to this verse in the Bible tab's list.
         const bibleVerse = extractBibleVerseFromPayload(payload, item.label);
         if (bibleVerse) {

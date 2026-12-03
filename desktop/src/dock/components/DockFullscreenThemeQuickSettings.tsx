@@ -84,6 +84,7 @@ export type DockFullscreenQuickThemeSettings = Pick<
     | "layoutOffsetY"
     | "layoutBackdropDarkness"
     | "layoutBackdropFitText"
+    | "layoutBackdropPadding"
   >
 > & Partial<CompareThemeSettings> & {
   /** Dock-only: persisted background mode (off/theme/color/image/pattern/video) */

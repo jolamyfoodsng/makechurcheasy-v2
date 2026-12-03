@@ -1070,6 +1070,33 @@ export default function BackgroundPickerCard({
                         />
                         <span>{t("bgPicker.fitText", "Background follows the text")}</span>
                       </label>
+                      {quickSettings.layoutBackdropFitText === true && (() => {
+                        const padding = Math.min(100, Math.max(0, Math.round(quickSettings.layoutBackdropPadding ?? 0)));
+                        return (
+                          <div className="dtb-slider-field">
+                            <div className="dtb-slider-field__head">
+                              <span>{t("bgPicker.fitTextPadding", "Padding around the text")}</span>
+                              <span className="dtb-slider-field__value">{padding}%</span>
+                            </div>
+                            <input
+                              type="range"
+                              className="dtb-slider dtb-slider--filled"
+                              min={0}
+                              max={100}
+                              step={1}
+                              value={padding}
+                              style={sliderProgress(padding, 0, 100)}
+                              onChange={(e) => {
+                                const value = Number(e.target.value);
+                                onQuickSettingsChange((prev) => ({ ...prev, layoutBackdropPadding: value }));
+                                onBackgroundPresetChange?.("theme");
+                              }}
+                              aria-label={t("bgPicker.fitTextPadding", "Padding around the text")}
+                              aria-valuetext={`${padding} percent`}
+                            />
+                          </div>
+                        );
+                      })()}
                     </div>
                   )}
 
@@ -2504,14 +2531,6 @@ function ColorSection({
           />
         </div>
       </div>
-
-
-
-      {/* Theme Presets */}
-      <PresetSection
-        quickSettings={quickSettings}
-        onQuickSettingsChange={onQuickSettingsChange}
-      />
     </div>
   );
 }
@@ -3291,131 +3310,6 @@ function ThemeSection({
           );
         })}
       </div>
-    </div>
-  );
-}
-
-/* ── Theme Presets ── */
-const COLOR_PRESETS = [
-  {
-    label: "Faith",
-    backgroundColor: "#1A2244",
-    backgroundOpacity: 1,
-    referenceBackgroundEnabled: false,
-    referenceBackgroundColor: "#F4D17B",
-    referenceBackgroundStyle: "solid" as const,
-    referenceBackgroundRadius: 12,
-  },
-  {
-    label: "Minimal",
-    backgroundColor: "#0F172A",
-    backgroundOpacity: 1,
-    referenceBackgroundEnabled: false,
-    referenceBackgroundColor: "#CBD5E1",
-    referenceBackgroundStyle: "solid" as const,
-    referenceBackgroundRadius: 12,
-  },
-  {
-    label: "Bold",
-    backgroundColor: "#050816",
-    backgroundOpacity: 1,
-    referenceBackgroundEnabled: true,
-    referenceBackgroundColor: "#B9CCFF",
-    referenceBackgroundStyle: "pill" as const,
-    referenceBackgroundRadius: 20,
-  },
-  {
-    label: "High Contrast",
-    backgroundColor: "#000000",
-    backgroundOpacity: 1,
-    referenceBackgroundEnabled: true,
-    referenceBackgroundColor: "#FDE68A",
-    referenceBackgroundStyle: "outline" as const,
-    referenceBackgroundRadius: 4,
-  },
-  {
-    label: "Elegant",
-    backgroundColor: "#1C1917",
-    backgroundOpacity: 1,
-    referenceBackgroundEnabled: true,
-    referenceBackgroundColor: "#D4A574",
-    referenceBackgroundStyle: "solid" as const,
-    referenceBackgroundRadius: 6,
-  },
-];
-
-function PresetSection({
-  quickSettings,
-  onQuickSettingsChange,
-}: {
-  quickSettings: DockFullscreenQuickThemeSettings;
-  onQuickSettingsChange: (updater: (prev: DockFullscreenQuickThemeSettings) => DockFullscreenQuickThemeSettings) => void;
-}) {
-  const [open, setOpen] = useState(true);
-  const { t } = useTranslation();
-
-  return (
-    <div className="dtb-colors__section dtb-colors__section--collapsible">
-      <button
-        type="button"
-        className="dtb-colors__collapsible-header"
-        onClick={() => setOpen((v) => !v)}
-        aria-expanded={open}
-        title={t('bgPicker.themePresets')}>
-        <span className="dtb-colors__label">{t('bgPicker.themePresets')}</span>
-        <Icon name={open ? "expand_less" : "expand_more"} size={14} />
-      </button>
-      {open && (
-        <div className="dtb-colors__preset-grid">
-          {COLOR_PRESETS.map((preset) => {
-            const isActive =
-              quickSettings.backgroundColor === preset.backgroundColor &&
-              quickSettings.backgroundOpacity === preset.backgroundOpacity &&
-              quickSettings.referenceBackgroundEnabled === preset.referenceBackgroundEnabled &&
-              quickSettings.referenceBackgroundColor === preset.referenceBackgroundColor &&
-              quickSettings.referenceBackgroundStyle === preset.referenceBackgroundStyle &&
-              quickSettings.referenceBackgroundRadius === preset.referenceBackgroundRadius;
-            return (
-              <button
-                key={preset.label}
-                type="button"
-                className={`dtb-colors__preset-card${isActive ? " dtb-colors__preset-card--active" : ""}`}
-                onClick={() =>
-                  onQuickSettingsChange((prev) => ({
-                    ...prev,
-                    backgroundColor: preset.backgroundColor,
-                    backgroundOpacity: preset.backgroundOpacity,
-                    referenceBackgroundEnabled: preset.referenceBackgroundEnabled,
-                    referenceBackgroundColor: preset.referenceBackgroundColor,
-                    referenceBackgroundStyle: preset.referenceBackgroundStyle,
-                    referenceBackgroundRadius: preset.referenceBackgroundRadius,
-                  }))
-                }
-              >
-                <div
-                  className="dtb-colors__preset-preview"
-                  style={{ backgroundColor: preset.backgroundColor }}
-                >
-                  <span className="dtb-colors__preset-sample">Aa</span>
-                  <span
-                    className="dtb-colors__preset-ref"
-                    style={{
-                      backgroundColor: preset.referenceBackgroundEnabled && preset.referenceBackgroundStyle !== "outline" ? preset.referenceBackgroundColor : "transparent",
-                      borderRadius: preset.referenceBackgroundStyle === "pill" ? "999px" : `${preset.referenceBackgroundRadius}px`,
-                      border: preset.referenceBackgroundEnabled && preset.referenceBackgroundStyle === "outline" ? `1.5px solid ${preset.referenceBackgroundColor}` : "none",
-                      color: preset.referenceBackgroundColor,
-                      padding: preset.referenceBackgroundEnabled ? "2px 6px" : "0",
-                    }}
-                  >
-                    John 3:16
-                  </span>
-                </div>
-                <span className="dtb-colors__preset-name">{preset.label}</span>
-              </button>
-            );
-          })}
-        </div>
-      )}
     </div>
   );
 }

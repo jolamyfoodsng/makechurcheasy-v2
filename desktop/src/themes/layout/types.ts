@@ -92,6 +92,8 @@ export interface LayerStyle {
   fill?: string;
   /** Text layers: every line of words gets this colour behind it, capped to the words (not the box). */
   lineFill?: string;
+  /** With lineFill: extra space around each line of words, 0–100 (0 = the default snug fit). */
+  lineFillPadding?: number;
   gradient?: LayerGradient;
   /** px backdrop blur ("glass"). Expensive in OBS — keep to one layer. */
   backdropBlur?: number;

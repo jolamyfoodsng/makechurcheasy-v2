@@ -31,6 +31,8 @@ export interface LayoutAdjustSettings {
   layoutBackdropDarkness?: number;
   /** Background: Colour. The colour hugs the words, line by line, instead of filling the card or screen. */
   layoutBackdropFitText?: boolean;
+  /** Background follows the text: extra space around each line of words, percent (0 = as designed). */
+  layoutBackdropPadding?: number;
 }
 
 export type LayoutHeadingAlign = "left" | "center" | "right";
@@ -55,7 +57,7 @@ function num(value: unknown): number | undefined {
 }
 
 /** Reads the adjust fields from theme settings / quick settings (missing = as designed). */
-export function readLayoutAdjust(source: unknown): Required<Omit<LayoutAdjustSettings, "layoutBackdropDarkness" | "layoutBackdropFitText" | "layoutShowTitle" | "layoutHeadingAlign" | "layoutTextAlign" | "layoutBold" | "layoutItalic">> {
+export function readLayoutAdjust(source: unknown): Required<Omit<LayoutAdjustSettings, "layoutBackdropDarkness" | "layoutBackdropFitText" | "layoutBackdropPadding" | "layoutShowTitle" | "layoutHeadingAlign" | "layoutTextAlign" | "layoutBold" | "layoutItalic">> {
   const s = (source && typeof source === "object" ? source : {}) as Record<string, unknown>;
   return {
     layoutTextScale: clamp(num(s.layoutTextScale) ?? 100, LAYOUT_SCALE_MIN, LAYOUT_SCALE_MAX),
@@ -149,6 +151,7 @@ export function pickLayoutAdjust(source: unknown): LayoutAdjustSettings {
   if (num(s.layoutOffsetY) !== undefined) out.layoutOffsetY = num(s.layoutOffsetY);
   if (num(s.layoutBackdropDarkness) !== undefined) out.layoutBackdropDarkness = num(s.layoutBackdropDarkness);
   if (typeof s.layoutBackdropFitText === "boolean") out.layoutBackdropFitText = s.layoutBackdropFitText;
+  if (num(s.layoutBackdropPadding) !== undefined) out.layoutBackdropPadding = num(s.layoutBackdropPadding);
   return out;
 }
 
@@ -180,6 +183,8 @@ export interface LayoutBackdrop {
   darkness: number;
   /** Colour only: the colour hugs each line of words instead of filling the card or screen. */
   fitText: boolean;
+  /** With fitText: extra space around each line, 0–100 (0 = as designed). */
+  padding: number;
 }
 
 const FADE: LayerAnimation = { preset: "fade", duration: 350, delay: 0, easing: "linear" };
@@ -231,6 +236,7 @@ export function readLayoutBackdrop(source: unknown): LayoutBackdrop {
     video,
     darkness: clamp(num(s.layoutBackdropDarkness) ?? 0, 0, 100) / 100,
     fitText: kind === "color" && s.layoutBackdropFitText === true,
+    padding: clamp(num(s.layoutBackdropPadding) ?? 0, 0, 100),
   };
 }
 
@@ -306,6 +312,16 @@ function readableOn(color: string): string {
   return (0.299 * r + 0.587 * g + 0.114 * bl) / 255 > 0.62 ? "#111111" : "#ffffff";
 }
 
+const REFERENCE_TOKEN_RE = /\{(reference|referenceShort|book|chapter|verses|chapterVerse|translation)\}/g;
+
+/** A label made only of Bible reference pieces, such as {book}, {chapterVerse} or {translation}. */
+function isBibleReferencePattern(content: string | undefined): boolean {
+  const value = content || "";
+  REFERENCE_TOKEN_RE.lastIndex = 0;
+  if (!REFERENCE_TOKEN_RE.test(value)) return false;
+  return value.replace(REFERENCE_TOKEN_RE, "").replace(/[\s:()·,.\-–—]+/g, "") === "";
+}
+
 /**
  * Background: Colour (full screen and lower thirds). A plain coloured background with the words
  * centred on it. Every panel, frame, logo and line of the theme is dropped; for a lower third the
@@ -328,9 +344,13 @@ function plainColourLayers(layers: ThemeLayer[], format: ThemeLayout["format"], 
   const ink = readableOn(b.color);
 
   const words = layers.filter((l) => !l.hidden && l.type === "text" && hasTokens(l.content));
-  const headings = words
-    .filter((l) => !isVerseTextPattern(l.content))
-    .sort((a, c) => absoluteRect(a, byId).top - absoluteRect(c, byId).top || absoluteRect(a, byId).left - absoluteRect(c, byId).left);
+  const byPlace = (a: ThemeLayer, c: ThemeLayer) => absoluteRect(a, byId).top - absoluteRect(c, byId).top || absoluteRect(a, byId).left - absoluteRect(c, byId).left;
+  const allHeadings = words.filter((l) => !isVerseTextPattern(l.content)).sort(byPlace);
+  // The Bible reference is one straight line ("MARK 2:13 (KJV)"), not a book, a chapter and a translation stacked.
+  const referenceParts = allHeadings.filter((l) => isBibleReferencePattern(l.content));
+  const referenceLine = referenceParts.length ? referenceParts.find((l) => l.style.textTransform === "uppercase") ?? referenceParts[0] : null;
+  const mergedAway = new Set(referenceParts.filter((l) => l !== referenceLine).map((l) => l.id));
+  const headings = allHeadings.filter((l) => !mergedAway.has(l.id));
   const headSize = lower ? 28 : 40;
   const step = Math.round(headSize * 1.5);
   const headIndex = new Map(headings.map((l, i) => [l.id, i]));
@@ -349,13 +369,20 @@ function plainColourLayers(layers: ThemeLayer[], format: ThemeLayout["format"], 
       return { ...l, hidden: true };
     }
     if (!hasTokens(l.content)) return { ...l, hidden: true }; // fixed text such as a logo name
+    if (mergedAway.has(l.id)) return { ...l, hidden: true }; // folded into the single reference line
     const base: ThemeLayer["style"] = { ...l.style, align: "center", color: ink, verseNumberColor: ink };
     // Follow the text: no strip or screen colour, each line carries its own colour capped to the words.
-    if (b.fitText) base.lineFill = b.color;
+    if (b.fitText) {
+      base.lineFill = b.color;
+      if (b.padding > 0) base.lineFillPadding = b.padding;
+    }
     const idx = headIndex.get(l.id);
     if (idx !== undefined) {
+      const isReference = l === referenceLine;
+      if (isReference) base.textTransform = referenceParts.some((p) => p.style.textTransform === "uppercase") ? "uppercase" : l.style.textTransform;
       return {
         ...l,
+        ...(isReference ? { content: "{reference}" } : {}),
         parentId: undefined,
         anchor: "top-center",
         x: cx,
@@ -609,6 +636,36 @@ function anchorWithColumn(anchor: LayerAnchor | undefined, column: LayoutHeading
   return `${row}-${column}` as LayerAnchor;
 }
 
+/** Space kept between a side panel's edge and a heading that is lined up left or right inside it. */
+const PANEL_ALIGN_INSET = 48;
+
+/**
+ * What the heading lines up against. Normally the verse text. But when the heading sits beside the
+ * verse (a left panel with the chapter and book, the verse on the right), centring on the verse
+ * would throw it over the words, so it lines up inside its own panel instead.
+ */
+function headingSpan(
+  layers: ThemeLayer[],
+  byId: Map<string, ThemeLayer>,
+  headingIds: Set<string>,
+  verseSpan: { left: number; right: number } | null,
+): { left: number; right: number } | null {
+  if (!verseSpan) return null;
+  const rects = layers.filter((layer) => headingIds.has(layer.id)).map((layer) => absoluteRect(layer, byId));
+  if (!rects.length) return verseSpan;
+  const left = Math.min(...rects.map((r) => r.left));
+  const right = Math.max(...rects.map((r) => r.right));
+  const beside = right <= verseSpan.left || left >= verseSpan.right;
+  if (!beside) return verseSpan;
+  const panels = layers
+    .filter((layer) => layer.type === "box" && !layer.hidden && !headingIds.has(layer.id))
+    .map((layer) => absoluteRect(layer, byId))
+    .filter((r) => r.left <= left && r.right >= right && (r.right <= verseSpan.left || r.left >= verseSpan.right))
+    .sort((a, b) => (a.right - a.left) - (b.right - b.left));
+  const panel = panels[0];
+  return panel ? { left: panel.left + PANEL_ALIGN_INSET, right: panel.right - PANEL_ALIGN_INSET } : { left, right };
+}
+
 /**
  * Lines the heading up with the left edge, centre or right edge of the verse / lyric
  * text (or, with no verse text, of the heading's own box). A single label moves on
@@ -622,7 +679,8 @@ function alignHeading(layers: ThemeLayer[], layout: ThemeLayout, align: LayoutHe
   // Children of a heading layer follow their parent.
   const movers = layers.filter((layer) => ids.has(layer.id) && !(layer.parentId && ids.has(layer.parentId)));
   const verse = layers.find((layer) => layer.type === "text" && isVerseTextPattern(layer.content) && !layer.hidden);
-  const span = verse ? absoluteRect(verse, byId) : null;
+  const verseSpan = verse ? absoluteRect(verse, byId) : null;
+  const span = headingSpan(layers, byId, ids, verseSpan);
   const pick = (left: number, right: number) => (align === "left" ? left : align === "right" ? right : (left + right) / 2);
   const originLeft = (layer: ThemeLayer) => {
     const parent = layer.parentId ? byId.get(layer.parentId) : undefined;
@@ -634,9 +692,15 @@ function alignHeading(layers: ThemeLayer[], layout: ThemeLayout, align: LayoutHe
     const rects = movers.map((layer) => absoluteRect(layer, byId));
     const left = Math.min(...rects.map((r) => r.left));
     const right = Math.max(...rects.map((r) => r.right));
-    const dx = Math.round(pick(span?.left ?? left, span?.right ?? right) - pick(left, right));
-    if (!dx) return layers;
-    return layers.map((layer) => (movers.includes(layer) ? { ...layer, x: layer.x + dx } : layer));
+    // Labels stacked in one column (chapter:verse over book over translation) each line up on their own,
+    // so right-aligned words really move; labels side by side keep their spacing and move together.
+    const textRects = texts.map((layer) => absoluteRect(layer, byId));
+    const stacked = textRects.every((r) => Math.abs(r.left - textRects[0].left) < 1 && Math.abs(r.right - textRects[0].right) < 1);
+    if (!stacked) {
+      const dx = Math.round(pick(span?.left ?? left, span?.right ?? right) - pick(left, right));
+      if (!dx) return layers;
+      return layers.map((layer) => (movers.includes(layer) ? { ...layer, x: layer.x + dx } : layer));
+    }
   }
 
   return layers.map((layer) => {

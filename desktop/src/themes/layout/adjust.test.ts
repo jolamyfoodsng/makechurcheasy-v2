@@ -1,3 +1,4 @@
+import { SPLIT_CHAPTER } from "./presets";
 import { describe, expect, it } from "vitest";
 import { applyLayoutAdjust, isLayoutAdjustDefault, layoutDesignFontSizes, layoutHeadingAlignOf, layoutTextAlignOf, layoutVerseStyle, pickLayoutAdjust, readLayoutAdjust, readLayoutBackdrop, resolveBackdropMediaUrl } from "./adjust";
 import type { LayerAnimation, ThemeLayout } from "./types";
@@ -425,6 +426,37 @@ describe("layout adjust: heading alignment", () => {
     // The pair spans 120–640; its right edge moves to the lyrics' right edge (1620).
     expect(out.layers.find((l) => l.id === "a")!.x).toBe(1100);
     expect(out.layers.find((l) => l.id === "b")!.x).toBe(1420);
+  });
+
+  it("puts the Bible reference on one straight line when the background is a colour", () => {
+    const out = applyLayoutAdjust(SPLIT_CHAPTER, { backgroundType: "color", backgroundColor: "#8b1a1a" });
+    const shown = out.layers.filter((l) => !l.hidden && l.type === "text" && l.content !== "{text}");
+    expect(shown).toHaveLength(1);
+    expect(shown[0].content).toBe("{reference}");
+    expect(shown[0].style.maxLines).toBe(1);
+    for (const id of ["chapter-verse", "book", "translation"]) {
+      const layer = out.layers.find((l) => l.id === id)!;
+      expect(layer.hidden === true || layer.content === "{reference}").toBe(true);
+    }
+  });
+
+  it("adds padding around each line when the background follows the text", () => {
+    const out = applyLayoutAdjust(TAB, { backgroundType: "color", backgroundColor: "#000000", layoutBackdropFitText: true, layoutBackdropPadding: 50 });
+    const filled = out.layers.filter((l) => l.style.lineFill);
+    expect(filled.length).toBeGreaterThan(0);
+    expect(filled.every((l) => l.style.lineFillPadding === 50)).toBe(true);
+    const none = applyLayoutAdjust(TAB, { backgroundType: "color", backgroundColor: "#000000", layoutBackdropFitText: true });
+    expect(none.layers.every((l) => l.style.lineFillPadding === undefined)).toBe(true);
+  });
+
+  it("centres a heading inside its own side panel, not over the verse", () => {
+    const out = applyLayoutAdjust(SPLIT_CHAPTER, { layoutHeadingAlign: "center" });
+    for (const id of ["chapter-verse", "book", "translation"]) {
+      const layer = out.layers.find((l) => l.id === id)!;
+      expect(layer.anchor).toMatch(/center$/);
+      expect(layer.x).toBe(310); // the middle of the 620px left panel
+      expect(layer.style.align).toBe("center");
+    }
   });
 
   it("is stored with the other quick settings and counts as a change", () => {

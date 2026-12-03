@@ -1042,6 +1042,10 @@ export class ThemeRenderer {
         const fill = d.createElement("span");
         fill.className = "mtl-lf";
         fill.style.background = s.lineFill!;
+        if (s.lineFillPadding) {
+          const k = Math.min(100, Math.max(0, s.lineFillPadding)) / 100;
+          fill.style.padding = `${(0.06 + k * 0.3).toFixed(3)}em ${(0.55 + k * 0.6).toFixed(3)}em`;
+        }
         while (parent.firstChild) fill.appendChild(parent.firstChild);
         parent.appendChild(fill);
       };

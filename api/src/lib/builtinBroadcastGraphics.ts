@@ -902,5 +902,13 @@ export const BUILTIN_BROADCAST_GRAPHICS: BuiltinBroadcastGraphic[] = [
     "accentColor": "#0b1cf5",
     "description": "A line splits into stripes and fills into a blue box for the first name; the last name and the title type in underneath",
     "sortOrder": 110
+  },
+  {
+    "graphicId": "lt-pkg-numbered-point-bar",
+    "name": "Numbered Point Bar",
+    "category": "service",
+    "accentColor": "#7a0f14",
+    "description": "A dark red bar with a round numbered badge for a sermon point or a list item. The bar sweeps in, the number pops, then the point rises in capitals",
+    "sortOrder": 111
   }
 ];

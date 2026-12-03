@@ -14,11 +14,13 @@ import { getDockPlan, showUpgradeModal } from "../dockEntitlement";
 import { checkEntitlementSync } from "../../services/entitlementClient";
 import {
   matchesTranslationSearch,
+  TRANSLATION_SEARCH_ALIASES,
   searchDockBibleCatalog,
   downloadBibleInDock,
   type CatalogBibleItem,
 } from "../dockBibleCatalog";
 import { fitPopover } from "../useKeepInViewport";
+import { fuzzyMatchTranslations } from "../dockBibleFuzzySearch";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -199,11 +201,22 @@ export default function BibleVersionLibrary({
     const query = searchQuery.trim().toLowerCase();
     let list = availableTranslations;
     if (query) {
-      list = list.filter(
+      const exact = list.filter(
         (tr) =>
           matchesTranslationSearch({ abbr: tr.value, name: tr.label, language: tr.language }, query) ||
           getLanguageTag({ value: tr.value, label: tr.label, language: tr.language }).toLowerCase().includes(query)
       );
+      if (exact.length > 0) {
+        list = exact;
+      } else {
+        // Nothing matched as typed: the closest versions instead ("nkjvv", "nkvj" → NKJV).
+        const close = fuzzyMatchTranslations(
+          list.map((tr) => ({ abbr: tr.value, name: tr.label, language: tr.language, tr })),
+          query,
+          TRANSLATION_SEARCH_ALIASES,
+        );
+        list = close.map((entry) => entry.tr);
+      }
     }
     if (!hasExceededLimit || isUnlimited) return list;
     // Sort: allowed versions first, then locked versions

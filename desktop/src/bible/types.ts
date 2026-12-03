@@ -390,6 +390,8 @@ export interface BibleThemeSettings {
   layoutBackdropDarkness?: number;
   /** Dock, Background: Colour. The colour only sits behind the words, line by line, instead of filling the strip or screen. */
   layoutBackdropFitText?: boolean;
+  /** Dock, Background follows the text: extra space around each line of words, percent (0 = as designed). */
+  layoutBackdropPadding?: number;
 }
 
 export const DEFAULT_THEME_SETTINGS: BibleThemeSettings = {

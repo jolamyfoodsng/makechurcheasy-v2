@@ -11,6 +11,7 @@ import TextStyleControls from "../../components/TextStyleControls";
 import { textStyleCapabilityFor, textStyleKey } from "../../lowerthirds/textStyle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import { DockFieldVersionHistory } from "../components/DockFieldVersionHistory";
 import { isDockTabVisible } from "../dockTabVisibility";
 
 /** The Ctrl or Cmd key, spelled the way this computer's keyboard does. */
@@ -1257,26 +1258,29 @@ export default function DockLowerThirdEditor({
                     const guide = describeField(v);
                     const resetTo = themeDefaultValues[v.key] ?? "";
                     const canReset = (variableValues[v.key] ?? "") !== resetTo;
+                    const isLongTextField = !!v.multiline
+                      || looksLikeLongTextField(v.key, v.label || "")
+                      || (variableValues[v.key] ?? "").length > 60;
                     return (
                       <div className="dock-lt-field-row" key={v.key} style={{ display: "block" }}>
                         <div style={dockFieldHeadStyle}>
                           <label style={{ ...dockFieldLabelStyle, margin: 0 }} htmlFor={`dock-lt-field-${v.key}`} title={guide.hint || undefined}>
                             {guide.heading}
                           </label>
-                          {canReset && (
-                            <button
-                              type="button"
-                              style={dockFieldResetStyle}
-                              title="Put this box back to its default text"
-                              onClick={() => setVariableValues((prev) => ({ ...prev, [v.key]: resetTo }))}
-                            >
-                              Reset
-                            </button>
-                          )}
+                          <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
+                            {canReset && (
+                              <button
+                                type="button"
+                                style={dockFieldResetStyle}
+                                title="Put this box back to its default text"
+                                onClick={() => setVariableValues((prev) => ({ ...prev, [v.key]: resetTo }))}
+                              >
+                                Reset
+                              </button>
+                            )}
+                          </span>
                         </div>
-                        {(v.multiline
-                          || looksLikeLongTextField(v.key, v.label || "")
-                          || (variableValues[v.key] ?? "").length > 60) ? (
+                        {isLongTextField ? (
                           <textarea
                             id={`dock-lt-field-${v.key}`}
                             className="dock-lt-field-input"
@@ -1295,6 +1299,13 @@ export default function DockLowerThirdEditor({
                             value={variableValues[v.key] ?? ""}
                             onChange={(e) => setVariableValues((prev) => ({ ...prev, [v.key]: e.target.value }))}
                             placeholder={guide.heading}
+                          />
+                        )}
+                        {isLongTextField && (
+                          <DockFieldVersionHistory
+                            storageKey={`${theme.id}:${v.key}`}
+                            value={variableValues[v.key] ?? ""}
+                            onRestore={(text) => setVariableValues((prev) => ({ ...prev, [v.key]: text }))}
                           />
                         )}
                         {/* Case / size / weight make no sense on a number such as "Seconds per platform". */}

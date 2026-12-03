@@ -19,7 +19,28 @@ type SectionLabel = {
   label: string;
   shortLabel: string;
   type: Slide["type"];
+  /** Written by the operator with a heading tag: shown exactly as typed, with no "(cont)" added. */
+  custom?: boolean;
 };
+
+/**
+ * A heading tag on its own line sets the heading a slide shows, whatever the theme:
+ * `[heading: Verse 3 of 3]`, `{heading: Refrain}` or `<heading: Chorus (Yoruba)>`.
+ * It replaces the automatic "Verse 1" / "Chorus" label and is not shown as lyrics.
+ */
+const HEADING_TAG = /^[\[{<]\s*(?:heading|head|h)\s*[:=]\s*([^\]}>]{1,60}?)\s*[\]}>]\s*(.*)$/i;
+
+function parseHeadingTag(line: string): { section: SectionLabel; rest: string } | null {
+  const match = line.trim().match(HEADING_TAG);
+  if (!match) return null;
+  const text = match[1].replace(/\s+/g, " ").trim();
+  if (!text) return null;
+  const known = classifySectionLabel(text);
+  return {
+    section: { label: text, shortLabel: text, type: known?.type ?? "other", custom: true },
+    rest: match[2]?.trim() ?? "",
+  };
+}
 
 function normalizeLabelText(rawLabel: string): string {
   return rawLabel
@@ -111,6 +132,9 @@ function parseSectionLabelLine(line: string): { section: SectionLabel; rest: str
   const trimmed = line.trim();
   if (!trimmed) return null;
 
+  const headingTag = parseHeadingTag(trimmed);
+  if (headingTag) return headingTag;
+
   const bracketMatch = trimmed.match(/^[\<\[]([^\>\]]+)[\>\]]\s*(.*)$/);
   if (bracketMatch) {
     const section = classifySectionLabel(bracketMatch[1]);
@@ -176,7 +200,8 @@ export function extractStructuredTextTitle(rawText: string): StructuredTextDocum
   if (firstContentIndex < 0) return { title: null, body: "" };
 
   const titleMatch = lines[firstContentIndex].trim().match(/^\[([^\]\r\n]+)\]\s*\.?$/);
-  if (!titleMatch) return { title: null, body: normalized };
+  // "[heading: Refrain]" is a slide heading tag, never the song's title.
+  if (!titleMatch || /^(?:heading|head|h)\s*[:=]/i.test(titleMatch[1].trim())) return { title: null, body: normalized };
 
   const title = titleMatch[1].trim();
   const bodyLines = lines.filter((line, index) => {
@@ -212,7 +237,7 @@ function breakBeforeInlineLabels(text: string): string {
   for (const line of text.split("\n")) {
     const previous = out[out.length - 1];
     const trimmed = line.trim();
-    if (previous && previous.trim() && (/:/.test(trimmed) || /^[<\[]/.test(trimmed)) && parseSectionLabelLine(line)) out.push("");
+    if (previous && previous.trim() && (/:/.test(trimmed) || /^[<\[{]/.test(trimmed)) && parseSectionLabelLine(line)) out.push("");
     out.push(line);
   }
   return out.join("\n");
@@ -587,7 +612,7 @@ export function generateSlides(
         const partIndex = Math.floor(start / safeLinesPerSlide);
         continuousSlides.push({
           id: `slide-continuous-${continuousIndex}`,
-          label: partIndex === 0 ? section.label.label : `${section.label.label} (cont)`,
+          label: partIndex === 0 || section.label.custom ? section.label.label : `${section.label.label} (cont)`,
           content: section.lines.slice(start, start + safeLinesPerSlide).join("\n"),
           isContinuation: partIndex > 0,
           type: section.label.type,
@@ -648,7 +673,7 @@ export function generateSlides(
         const partIndex = Math.floor(start / safeLinesPerSlide);
         resultSlides.push({
           id: `slide-auto-${slideIndex}`,
-          label: partIndex === 0 ? label.label : `${label.label} (cont)`,
+          label: partIndex === 0 || label.custom ? label.label : `${label.label} (cont)`,
           content: contentLines.slice(start, start + safeLinesPerSlide).join("\n"),
           isContinuation: partIndex > 0,
           type: label.type,

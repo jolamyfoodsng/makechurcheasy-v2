@@ -46562,3 +46562,13 @@ textarea.dock-lt-field-input {
     transition: none;
   }
 }
+
+.dock-field-history {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  height: 24px;
+  margin: 4px 0 0;
+  padding: 0 4px;
+  font-size: 10px;
+}

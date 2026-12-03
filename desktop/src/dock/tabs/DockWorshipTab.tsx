@@ -45,6 +45,7 @@ import {
   extractStructuredTextTitle,
   generateSlides,
   normalizeWorshipDisplayText,
+  parseWorshipSectionLabelLine,
   reorderWorshipSections,
   stripLeadingVerseMarker,
 } from "../../worship/slideEngine";
@@ -551,7 +552,9 @@ function serializeLyricSections(
     .map((section) => {
       const label = section.label.trim();
       const isGenericVerse = !label || /^(?:verse(?:\s*\d+)?|v\d+)$/i.test(label);
-      const sectionTag = label && !isGenericVerse ? `[${label}]` : "";
+      // A heading the song's own section names do not cover ("Verse 3 of 3") is saved as a heading tag.
+      const readsBack = parseWorshipSectionLabelLine(`[${label}]`)?.label === label;
+      const sectionTag = label && !isGenericVerse ? (readsBack ? `[${label}]` : `[heading: ${label}]`) : "";
       const cleanText = stripLeadingVerseMarker(normalizeDockMultilineText(section.text).trim());
       return [sectionTag, cleanText].filter(Boolean).join("\n");
     })

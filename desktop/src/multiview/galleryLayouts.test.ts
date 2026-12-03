@@ -140,3 +140,20 @@ describe("removed templates exclusion", () => {
     }
   });
 });
+
+describe("speaker + content panel layout", () => {
+  it("has an overlapping speaker window, a content panel and three logo spots", () => {
+    const layout = GALLERY_LAYOUTS.find((item) => item.id === "speaker-content-panel");
+
+    expect(layout).toBeDefined();
+    expect(layout?.category).toBe("speaker-focus");
+    expect(layout?.defaultFrameId).toBe("clean-white-round");
+    expect(layout?.slots.filter((slot) => slot.contentType === "image")).toHaveLength(3);
+    const speaker = layout!.slots.find((slot) => slot.id === "scp-speaker")!;
+    const panel = layout!.slots.find((slot) => slot.id === "scp-content")!;
+    expect(speaker.zIndex).toBeGreaterThan(panel.zIndex);
+    expect(speaker.x).toBeLessThan(panel.x + panel.width);
+    expect(speaker.x + speaker.width).toBeGreaterThan(panel.x);
+    expect(JSON.stringify(layout).toLowerCase()).not.toContain("sanctuary");
+  });
+});

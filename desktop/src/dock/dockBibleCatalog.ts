@@ -7,6 +7,7 @@
  * 3. Curated popular translations + live catalog search
  */
 
+import { fuzzyMatchTranslations } from "./dockBibleFuzzySearch";
 import { searchCatalog } from "../bible/bibleApi";
 import { installBibleFromCatalog, deriveBibleAbbr } from "../bible/bibleInstallService";
 import type { CatalogBible, InstalledBible } from "../bible/types";
@@ -262,7 +263,11 @@ export async function searchDockBibleCatalog(
       isInstalled: true,
       isLocked: hasExceededLimit && !isUnlimited && index >= bibleVersionLimit,
     }))
-    .filter((item) => matchesTranslationSearch(item, needle));
+    ;
+  const installedMatches = installedItems.filter((item) => matchesTranslationSearch(item, needle));
+  const installedResult = installedMatches.length || !needle
+    ? installedMatches
+    : fuzzyMatchTranslations(installedItems, needle, TRANSLATION_SEARCH_ALIASES);
 
   // 2. Downloadable items from POPULAR_CATALOG_BIBLES
   const downloadableMap = new Map<string, CatalogBibleItem>();
@@ -299,8 +304,16 @@ export async function searchDockBibleCatalog(
     }
   }
 
+  // Nothing matched as typed: offer the closest versions ("nkjvv", "nkvj" → NKJV).
+  if (downloadableMap.size === 0 && installedResult.length === 0 && needle) {
+    const notInstalled = POPULAR_CATALOG_BIBLES.filter((cat) => !installedAbbrs.has(cat.abbr.toUpperCase()));
+    for (const cat of fuzzyMatchTranslations(notInstalled, needle, TRANSLATION_SEARCH_ALIASES)) {
+      downloadableMap.set(cat.id, { ...cat, isInstalled: false, isLocked: false });
+    }
+  }
+
   return {
-    installed: installedItems,
+    installed: installedResult,
     downloadable: Array.from(downloadableMap.values()),
   };
 }

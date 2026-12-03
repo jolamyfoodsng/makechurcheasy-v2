@@ -12,13 +12,13 @@ import {
   Loader2,
   ShieldCheck,
   Star,
-  X,
 } from "lucide-react";
 import { useSubscription } from "@/lib/useSubscription";
 import { useLocalizedPricing } from "@/lib/useLocalizedPricing";
 import { Card, Badge } from "@/components/ui";
 import { trackProductEvent } from "@/lib/productTracking";
 import { requestCountrySelection } from "@/components/ProfileCompletionModal";
+import { PlansErrorBanner, PlansFloatingHelp, PlansHelpStrip, PlansPaymentHelp, PlansSupportSection } from "./PlansSupport";
 
 type BillingCycle = "monthly" | "yearly";
 type PublicPlan = "free" | "basic" | "growth" | "pro";
@@ -584,6 +584,8 @@ export default function ComparePlansPage() {
         </div>
       </div>
 
+      <PlansHelpStrip />
+
       {validatedDiscount && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-300 bg-emerald-50/90 px-4 py-3 text-sm text-emerald-900 shadow-2xs">
           <div className="flex items-center gap-3">
@@ -618,11 +620,7 @@ export default function ComparePlansPage() {
         </div>
       )}
 
-      {error && (
-        <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm font-medium text-red-700">
-          <X className="h-4 w-4" /> {error}
-        </div>
-      )}
+      {error && <PlansErrorBanner message={error} />}
 
       {/* Special Offers Section */}
       {!offersLoading && offers.length > 0 && (
@@ -992,6 +990,8 @@ export default function ComparePlansPage() {
         })}
       </div>
 
+      <PlansPaymentHelp />
+
       {/* Feature Comparison Table Synchronized from /pricing */}
       <section className="pt-8">
         <div className="mb-4">
@@ -1110,6 +1110,9 @@ export default function ComparePlansPage() {
           </div>
         </div>
       </section>
+
+      <PlansSupportSection />
+      <PlansFloatingHelp />
     </div>
   );
 }

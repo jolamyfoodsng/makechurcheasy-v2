@@ -3073,6 +3073,41 @@ body.dock-modal-open {
   border-color: transparent;
 }
 
+/* A recent search with a verse under it: two lines, the verse cut with an ellipsis at the row width. */
+.dock-search-dropdown__grid--list .dock-search-dropdown__chip:has(.dock-search-dropdown__recent-text) {
+  height: auto;
+  align-items: flex-start;
+  padding-top: 4px;
+  padding-bottom: 4px;
+}
+
+.dock-search-dropdown__grid--list .dock-search-dropdown__chip:has(.dock-search-dropdown__recent-text) svg {
+  margin-top: 2px;
+}
+
+.dock-search-dropdown__grid--list .dock-search-dropdown__content {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 1px;
+}
+
+.dock-search-dropdown__item .dock-search-dropdown__content {
+  overflow: hidden;
+}
+
+.dock-search-dropdown__recent-text {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: left;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.3;
+  color: var(--dock-text-muted, var(--text-muted));
+}
+
 .dock-search-dropdown__grid--list .dock-search-dropdown__chip:hover {
   background: var(--dock-surface-alt, var(--surface-hover));
   border-color: transparent;

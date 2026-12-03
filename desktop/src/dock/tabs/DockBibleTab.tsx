@@ -6483,6 +6483,52 @@ function DockBibleTab({
     [focusReference]
   );
 
+  // Recent searches also show the start of the verse under the reference (one line, cut with "…" to fit the width).
+  const [recentSnippets, setRecentSnippets] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!showRecentSearches) return;
+    const missing = recentSearches.filter((item) => recentSnippets[item] === undefined);
+    if (missing.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const found: Record<string, string> = {};
+      for (const item of missing) {
+        const ref = parseSavedBibleSearch(item);
+        // A whole chapter or book has no single verse to show.
+        if (!ref || !ref.chapter || !ref.verse) { found[item] = ""; continue; }
+        const labelTranslation = /[—–-]\s*([A-Za-z0-9]{2,})\s*$|\(([A-Za-z0-9]{2,})\)\s*$/.exec(item.trim());
+        const translation = (ref.translationOverride || labelTranslation?.[1] || labelTranslation?.[2] || activeTranslation || "KJV").toUpperCase();
+        found[item] = (await fetchVerseText(ref.book, ref.chapter, ref.verse, translation)).replace(/\s+/g, " ");
+      }
+      if (!cancelled) setRecentSnippets((prev) => ({ ...prev, ...found }));
+    })();
+    return () => { cancelled = true; };
+  }, [showRecentSearches, recentSearches, recentSnippets, activeTranslation, fetchVerseText]);
+
+  // The verse a search result points at (e.g. "j33" -> John 3:3), shown under it and cut with "…" to fit.
+  const searchSnippetKey = (r: { book?: string; chapter?: number | null; verse?: number | null; translationOverride?: string }) =>
+    `${r.book}|${r.chapter}|${r.verse}|${(r.translationOverride || activeTranslation || "KJV").toUpperCase()}`;
+  const [searchSnippets, setSearchSnippets] = useState<Record<string, string>>({});
+  useEffect(() => {
+    if (!showDropdown) return;
+    const wanted = displayedSearchResults.filter((r) => (
+      r.kind !== "keyword" && r.kind !== "translation-directive" && !r.action && !r.isMacro && !r.compareTranslations
+      && r.book && r.chapter && r.verse && searchSnippets[searchSnippetKey(r)] === undefined
+    ));
+    if (wanted.length === 0) return;
+    let cancelled = false;
+    void (async () => {
+      const found: Record<string, string> = {};
+      for (const r of wanted) {
+        const translation = (r.translationOverride || activeTranslation || "KJV").toUpperCase();
+        found[searchSnippetKey(r)] = (await fetchVerseText(r.book!, r.chapter!, r.verse!, translation)).replace(/\s+/g, " ");
+      }
+      if (!cancelled) setSearchSnippets((prev) => ({ ...prev, ...found }));
+    })();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [showDropdown, displayedSearchResults, searchSnippets, activeTranslation, fetchVerseText]);
+
   const applyRecentBibleSearch = useCallback(
     (query: string) => {
       const recentResult = parseSavedBibleSearch(query);
@@ -8647,6 +8693,9 @@ function DockBibleTab({
                             {result.fullTitle || result.name}{result.language ? ` (${result.language})` : ""}
                           </span>
                         )}
+                        {searchSnippets[searchSnippetKey(result)] ? (
+                          <span className="dock-search-dropdown__recent-text">{searchSnippets[searchSnippetKey(result)]}</span>
+                        ) : null}
                         {result.kind === "keyword" && result.snippet ? (
                           <span className="dock-search-dropdown__snippet">
                             {renderHighlightedKeywordText(result.text, result.query)}
@@ -8695,9 +8744,12 @@ function DockBibleTab({
                               <Icon name="history" size={12} />
                               <span className="dock-search-dropdown__content">
                                 <span className="dock-search-dropdown__label">
-                                  <span className="dock-search-dropdown__label--full">{item}</span>
+                                  <span className="dock-search-dropdown__label--full">{item.replace(/\s*[—–-]\s*([A-Za-z0-9]{2,})\s*$/, " ($1)")}</span>
                                   <span className="dock-search-dropdown__label--short">{shortLabel}</span>
                                 </span>
+                                {recentSnippets[item] ? (
+                                  <span className="dock-search-dropdown__recent-text">{recentSnippets[item]}</span>
+                                ) : null}
                               </span>
                             </button>
                           );

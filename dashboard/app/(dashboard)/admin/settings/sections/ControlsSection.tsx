@@ -15,7 +15,8 @@ interface Props {
 }
 
 const PROVIDERS: Array<{ key: PaymentProviderKey; label: string; description: string }> = [
-  { key: "flutterwave", label: "Flutterwave (cards & bank)", description: "Card, bank transfer and USSD checkout. Paystack checkouts also go through Flutterwave." },
+  { key: "flutterwave", label: "Flutterwave (cards & bank)", description: "Card, bank transfer and USSD checkout." },
+  { key: "paystack", label: "Paystack (cards & bank)", description: "Card, bank transfer and USSD checkout through Paystack." },
   { key: "mtnMomo", label: "MTN Mobile Money", description: "MoMo checkout in supported countries." },
   { key: "nowpayments", label: "Crypto (NOWPayments)", description: "USD crypto checkout." },
 ];

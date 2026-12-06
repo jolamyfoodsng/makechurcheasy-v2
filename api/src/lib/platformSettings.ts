@@ -23,7 +23,7 @@ export function invalidatePlatformSettingsCache() {
   _cache = null;
 }
 
-export type PaymentProviderKey = "flutterwave" | "mtnMomo" | "nowpayments";
+export type PaymentProviderKey = "flutterwave" | "paystack" | "mtnMomo" | "nowpayments";
 export type FeatureSwitchKey =
   | "speechToScripture"
   | "liveTranslation"
@@ -59,7 +59,7 @@ export interface AdminControls {
 }
 
 export const DEFAULT_ADMIN_CONTROLS: AdminControls = {
-  paymentProviders: { flutterwave: true, mtnMomo: true, nowpayments: true },
+  paymentProviders: { flutterwave: true, paystack: true, mtnMomo: true, nowpayments: true },
   features: {
     speechToScripture: true,
     liveTranslation: true,

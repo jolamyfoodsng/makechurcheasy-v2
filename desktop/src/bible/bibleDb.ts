@@ -6,6 +6,7 @@
  * Translations are shared reference data — NOT user-scoped.
  */
 
+import { repairLegacyThemeLayouts } from "../themes/layout/legacyRepair";
 import { openDB, type IDBPDatabase } from "idb";
 import type { BiblePassage, BibleTheme, SlideConfig } from "./types";
 import type { InstalledBible, RawBibleData } from "./types";
@@ -676,6 +677,10 @@ export async function clearHistory(): Promise<void> {
 // ---------------------------------------------------------------------------
 
 export async function getCustomThemes(): Promise<BibleTheme[]> {
+  return (await loadCustomThemes()).map(repairLegacyThemeLayouts);
+}
+
+async function loadCustomThemes(): Promise<BibleTheme[]> {
   // Try MongoDB API first (source of truth) — requires device auth
   if (!getDeviceId()) {
     // No deviceId available yet; skip API and use local storage

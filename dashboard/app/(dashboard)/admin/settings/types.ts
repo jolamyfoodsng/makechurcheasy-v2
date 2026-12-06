@@ -1,6 +1,6 @@
 import { DEFAULT_SUPPORT_CONTENT, type SupportContent } from "./supportContent";
 
-export type PaymentProviderKey = "flutterwave" | "mtnMomo" | "nowpayments";
+export type PaymentProviderKey = "flutterwave" | "paystack" | "mtnMomo" | "nowpayments";
 export type FeatureSwitchKey =
   | "speechToScripture"
   | "liveTranslation"
@@ -279,7 +279,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
     allowPayments: true,
   },
   controls: {
-    paymentProviders: { flutterwave: true, mtnMomo: true, nowpayments: true },
+    paymentProviders: { flutterwave: true, paystack: true, mtnMomo: true, nowpayments: true },
     features: {
       speechToScripture: true,
       liveTranslation: true,

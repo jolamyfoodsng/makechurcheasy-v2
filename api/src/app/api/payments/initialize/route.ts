@@ -51,6 +51,12 @@ import { notifyTelegramCheckoutStarted } from "@/lib/telegramNotifications";
 import { reportPaymentToTelegram } from "@/lib/paymentTelegramNotifications";
 import crypto from "node:crypto";
 import { paymentProviderDisabledResponse } from "@/lib/adminControls";
+import {
+  PaystackError,
+  initializePaystackTransaction,
+  isPaystackConfigured,
+  isPaystackCurrencySupported,
+} from "@/lib/paystack";
 
 const limiter = rateLimit({ windowMs: 60_000, max: 10 });
 
@@ -95,8 +101,9 @@ export async function POST(req: NextRequest) {
 
     const body = (await req.json()) as InitializePaymentBody;
     const requestedMethod = body.paymentMethod || "flutterwave";
-    const paymentMethod = requestedMethod === "paystack" ? "flutterwave" : requestedMethod;
+    const paymentMethod = requestedMethod;
     if (
+      paymentMethod !== "paystack" &&
       paymentMethod !== "mtn_momo" &&
       paymentMethod !== "nowpayments" &&
       paymentMethod !== "flutterwave"
@@ -104,7 +111,7 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Unsupported payment method" }, { status: 400 });
     }
     {
-      const providerKey = paymentMethod === "mtn_momo" ? "mtnMomo" : paymentMethod === "nowpayments" ? "nowpayments" : "flutterwave";
+      const providerKey = paymentMethod === "mtn_momo" ? "mtnMomo" : paymentMethod === "paystack" ? "paystack" : paymentMethod === "nowpayments" ? "nowpayments" : "flutterwave";
       const disabled = await paymentProviderDisabledResponse(providerKey);
       if (disabled) return disabled;
     }
@@ -119,6 +126,9 @@ export async function POST(req: NextRequest) {
           { status: 503 },
         );
       }
+    }
+    if (paymentMethod === "paystack" && !isPaystackConfigured()) {
+      return NextResponse.json({ error: "Paystack is not configured" }, { status: 503 });
     }
     if (paymentMethod === "flutterwave" && !isFlutterwaveConfigured()) {
       return NextResponse.json(
@@ -381,6 +391,12 @@ export async function POST(req: NextRequest) {
         { status: 400 },
       );
     }
+    if (paymentMethod === "paystack" && !isPaystackCurrencySupported(paymentCurrency)) {
+      return NextResponse.json(
+        { error: `Paystack checkout is not available for ${paymentCurrency} pricing. Please choose another payment method.` },
+        { status: 400 },
+      );
+    }
     if (paymentMethod === "flutterwave" && !isFlutterwaveCurrencySupported(paymentCurrency)) {
       return NextResponse.json(
         { error: `Flutterwave checkout is not available for ${paymentCurrency} pricing yet.` },
@@ -463,6 +479,97 @@ export async function POST(req: NextRequest) {
       currency: paymentCurrency,
       createdAt: new Date(),
     });
+
+    // ── Initialize Paystack hosted checkout ────────────────────────────────
+
+    if (paymentMethod === "paystack") {
+      const reference = `mce_ps_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
+      const now = new Date();
+      const db = (await clientPromise).db();
+      const intents = db.collection<any>("paystack_payment_intents");
+      await intents.insertOne({
+        _id: reference,
+        reference,
+        userId,
+        email,
+        plan: purchasePlan,
+        billingCycle,
+        purchaseKind,
+        amount: numericAmount,
+        currency: paymentCurrency,
+        country: userCountry,
+        metadata: paymentMetadata,
+        status: "PENDING",
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      });
+
+      const appUrl = (process.env.NEXT_PUBLIC_APP_URL || "http://localhost:4000").replace(/\/$/, "");
+      try {
+        const payment = await initializePaystackTransaction({
+          email,
+          amount: numericAmount,
+          currency: paymentCurrency,
+          reference,
+          callbackUrl: `${appUrl}/billing/success?type=paystack`,
+          // user_id is what /api/payments/verify and the Paystack webhook look for.
+          metadata: { ...paymentMetadata, user_id: userId },
+        });
+
+        await intents.updateOne(
+          { _id: reference },
+          { $set: { paymentUrl: payment.authorizationUrl, accessCode: payment.accessCode, updatedAt: new Date().toISOString() } },
+        );
+
+        void recordActivationEvent(userId, "checkout_started", {
+          paymentMethod,
+          plan: purchasePlan,
+          billingCycle,
+          purchaseKind,
+        }).catch(() => { });
+
+        return NextResponse.json({
+          success: true,
+          paymentMethod: "paystack",
+          authorization_url: payment.authorizationUrl,
+          reference,
+          status: "PENDING",
+          amount: numericAmount,
+          currency: paymentCurrency,
+          currencySymbol: paymentCurrencySymbol,
+          country: userCountry,
+          price: numericAmount,
+          originalPrice: originalAmount,
+          discount: appliedDiscount,
+          offer: appliedOffer,
+          purchaseKind,
+          pricingVersion,
+          plan: purchasePlan,
+          billingCycle,
+        });
+      } catch (error) {
+        const failureReason = error instanceof Error ? error.message : "Paystack payment creation failed";
+        await intents.updateOne(
+          { _id: reference },
+          { $set: { status: "FAILED", failureReason, updatedAt: new Date().toISOString() } },
+        );
+        reportPaymentToTelegram({
+          outcome: "failed",
+          provider: "paystack",
+          reference,
+          userId,
+          name: authUser.mongoUser.name,
+          email,
+          plan: purchasePlan,
+          billingCycle,
+          amount: numericAmount,
+          currency: paymentCurrency,
+          failureReason,
+          source: "Checkout start",
+        });
+        throw error;
+      }
+    }
 
     // ── Initialize Flutterwave Standard hosted checkout ────────────────────
 
@@ -821,6 +928,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
     if (error instanceof NowPaymentsError) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode });
+    }
+    if (error instanceof PaystackError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
     if (error instanceof FlutterwaveError) {

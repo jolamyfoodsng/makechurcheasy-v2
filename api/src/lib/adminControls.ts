@@ -23,6 +23,7 @@ export async function getAdminControls(): Promise<AdminControls> {
 
 const PROVIDER_LABELS: Record<PaymentProviderKey, string> = {
   flutterwave: "Flutterwave",
+  paystack: "Paystack",
   mtnMomo: "MTN MoMo",
   nowpayments: "Crypto (NOWPayments)",
 };
@@ -109,6 +110,7 @@ export function sanitizeAdminControls(raw: Record<string, unknown>): AdminContro
   return {
     paymentProviders: {
       flutterwave: bool(pp.flutterwave, d.paymentProviders.flutterwave),
+      paystack: bool(pp.paystack, d.paymentProviders.paystack),
       mtnMomo: bool(pp.mtnMomo, d.paymentProviders.mtnMomo),
       nowpayments: bool(pp.nowpayments, d.paymentProviders.nowpayments),
     },

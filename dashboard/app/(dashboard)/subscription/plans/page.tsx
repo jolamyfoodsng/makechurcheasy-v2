@@ -23,7 +23,7 @@ import { PlansErrorBanner, PlansFloatingHelp, PlansHelpStrip, PlansPaymentHelp, 
 type BillingCycle = "monthly" | "yearly";
 type PublicPlan = "free" | "basic" | "growth" | "pro";
 type PaidPlan = Exclude<PublicPlan, "free">;
-type PaymentMethod = "flutterwave" | "nowpayments";
+type PaymentMethod = "flutterwave" | "paystack" | "nowpayments";
 
 /** What changing plan / billing cycle costs now, with the unused time of the current plan credited. */
 type PlanChangeQuote = {
@@ -191,6 +191,8 @@ export default function ComparePlansPage() {
   const [nowPaymentsConfigLoaded, setNowPaymentsConfigLoaded] = useState(false);
   const [flutterwaveEnabled, setFlutterwaveEnabled] = useState(false);
   const [flutterwaveConfigLoaded, setFlutterwaveConfigLoaded] = useState(false);
+  const [paystackEnabled, setPaystackEnabled] = useState(false);
+  const [paystackConfigLoaded, setPaystackConfigLoaded] = useState(false);
   const [validatedDiscount, setValidatedDiscount] = useState<{
     code: string;
     percentOff: number;
@@ -228,6 +230,7 @@ export default function ComparePlansPage() {
   const localMethods = getLocalPaymentMethods(pricing.pricing?.country, pricing.pricing?.currency);
 
   const flutterwaveReady = flutterwaveConfigLoaded && flutterwaveEnabled;
+  const paystackReady = paystackConfigLoaded && paystackEnabled;
   const nowPaymentsReady = nowPaymentsConfigLoaded && nowPaymentsEnabled;
   const isAnyUpgrading = Boolean(upgradingState || offerCheckout);
 
@@ -302,6 +305,25 @@ export default function ComparePlansPage() {
         if (cancelled) return;
         setFlutterwaveEnabled(false);
         setFlutterwaveConfigLoaded(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch("/api/payments/paystack/config", { credentials: "include", cache: "no-store" })
+      .then(async (res) => (res.ok ? res.json() : { enabled: false }))
+      .then((data) => {
+        if (cancelled) return;
+        setPaystackEnabled(data?.enabled === true);
+        setPaystackConfigLoaded(true);
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setPaystackEnabled(false);
+        setPaystackConfigLoaded(true);
       });
     return () => {
       cancelled = true;
@@ -390,6 +412,40 @@ export default function ComparePlansPage() {
     window.location.href = data.authorization_url;
   };
 
+  const startPaystackPayment = async (payload: {
+    plan: PaidPlan;
+    billingCycle: EligibleSpecialOffer["billingCycle"] | BillingCycle;
+    offerId?: string;
+  }) => {
+    const { res, data } = await initializePayment({
+      paymentMethod: "paystack",
+      plan: payload.plan,
+      billingCycle: payload.billingCycle,
+      ...(payload.offerId ? { offerId: payload.offerId } : {}),
+      ...(promoCode.trim() ? { discountCode: promoCode.trim() } : {}),
+    });
+    if (!res.ok || !data.authorization_url || data.paymentMethod !== "paystack") {
+      throw new Error(data.error || "Could not start Paystack checkout");
+    }
+    try {
+      localStorage.setItem(
+        "mce_pending_payment",
+        JSON.stringify({
+          type: "subscription",
+          paymentMethod: "paystack",
+          reference: data.reference,
+          planId: data.plan || payload.plan,
+          billingCycle: data.billingCycle || payload.billingCycle,
+          offerId: payload.offerId,
+          purchaseKind: data.purchaseKind,
+        }),
+      );
+    } catch {
+      // Best effort only.
+    }
+    window.location.href = data.authorization_url;
+  };
+
   const startFlutterwavePayment = async (payload: {
     plan: PaidPlan;
     billingCycle: EligibleSpecialOffer["billingCycle"] | BillingCycle;
@@ -458,6 +514,10 @@ export default function ComparePlansPage() {
         await startNowPaymentsPayment({ plan, billingCycle: billing });
         return;
       }
+      if (paymentMethod === "paystack") {
+        await startPaystackPayment({ plan, billingCycle: billing });
+        return;
+      }
       await startFlutterwavePayment({ plan, billingCycle: billing });
     } catch (e) {
       trackProductEvent("payment_failed", {
@@ -511,6 +571,10 @@ export default function ComparePlansPage() {
     try {
       if (paymentMethod === "nowpayments") {
         await startNowPaymentsPayment({ plan: offer.plan, billingCycle: offer.billingCycle, offerId: offer.id });
+        return;
+      }
+      if (paymentMethod === "paystack") {
+        await startPaystackPayment({ plan: offer.plan, billingCycle: offer.billingCycle, offerId: offer.id });
         return;
       }
       await startFlutterwavePayment({ plan: offer.plan, billingCycle: offer.billingCycle, offerId: offer.id });
@@ -698,6 +762,23 @@ export default function ComparePlansPage() {
                         <span>Pay with Cash / Card</span>
                       </button>
 
+                      {/* Paystack Option */}
+                      {paystackReady && (
+                        <button
+                          type="button"
+                          disabled={isAnyUpgrading}
+                          onClick={() => handleOfferCheckout(offer, "paystack")}
+                          className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors disabled:opacity-50"
+                        >
+                          {offerCheckout?.offerId === offer.id && offerCheckout.method === "paystack" ? (
+                            <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-600" />
+                          ) : (
+                            <CreditCard className="h-3.5 w-3.5 shrink-0 text-sky-600" />
+                          )}
+                          <span>Pay with Paystack</span>
+                        </button>
+                      )}
+
                       {/* Crypto Option */}
                       <button
                         type="button"
@@ -752,6 +833,7 @@ export default function ComparePlansPage() {
 
           const planCopy = PLAN_COPY[planKey];
           const isUpgradingThisPlanCash = upgradingState?.plan === planKey && upgradingState.method === "flutterwave";
+          const isUpgradingThisPlanPaystack = upgradingState?.plan === planKey && upgradingState.method === "paystack";
           const isUpgradingThisPlanCrypto = upgradingState?.plan === planKey && upgradingState.method === "nowpayments";
 
           return (
@@ -944,6 +1026,33 @@ export default function ComparePlansPage() {
                         {isNigerian ? "Cards, Bank Transfer, USSD" : localMethods} · Flutterwave
                       </p>
                     </div>
+
+                    {/* Secondary Button: Pay with Paystack */}
+                    {paystackReady && (
+                    <div>
+                      <button
+                        type="button"
+                        disabled={isAnyUpgrading || quoteLoading}
+                        onClick={() => handleUpgrade(planKey, "paystack")}
+                        className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-all hover:bg-slate-50 hover:border-slate-300 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
+                      >
+                        {isUpgradingThisPlanPaystack ? (
+                          <>
+                            <Loader2 className="h-4 w-4 animate-spin text-slate-600" />
+                            <span>Connecting Paystack...</span>
+                          </>
+                        ) : (
+                          <>
+                            <CreditCard className="h-4 w-4 shrink-0 text-sky-600" />
+                            <span>Pay with Paystack</span>
+                          </>
+                        )}
+                      </button>
+                      <p className="mt-1 text-center text-[11px] text-slate-400 font-medium">
+                        Cards, Bank Transfer, USSD · Paystack
+                      </p>
+                    </div>
+                    )}
 
                     {/* Secondary Button: Pay with Crypto (not for plan changes with credit) */}
                     {!creditQuote && (

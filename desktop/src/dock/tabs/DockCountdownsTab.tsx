@@ -4,6 +4,7 @@
  */
 
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
+import { WallClockCountdown } from "./wallClockCountdown";
 import { useTranslation } from "react-i18next";
 import { Upload } from "../../components/icons/NativeIcons";
 import { dockObsClient } from "../dockObsClient";
@@ -101,67 +102,41 @@ function useCountdownTimer(cd: CountdownConfig | null) {
   const [remaining, setRemaining] = useState(cd?.timer.durationSeconds ?? 0);
   const [isRunning, setIsRunning] = useState(false);
   const [isComplete, setIsComplete] = useState(false);
-  const intervalRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const cdRef = useRef(cd);
+  const clockRef = useRef<WallClockCountdown | null>(null);
+  if (!clockRef.current) {
+    clockRef.current = new WallClockCountdown(cd?.timer.durationSeconds ?? 0, {
+      onRemaining: setRemaining,
+      onRunning: setIsRunning,
+      onComplete: () => setIsComplete(true),
+    });
+  }
+  const clock = clockRef.current;
 
   useEffect(() => {
     cdRef.current = cd;
     if (cd) {
-      setRemaining(cd.timer.durationSeconds);
+      clock.reset(cd.timer.durationSeconds);
       setIsComplete(false);
     }
   }, [cd?.id]);
 
   const start = useCallback(() => {
-    if (intervalRef.current) clearInterval(intervalRef.current);
-    setIsRunning(true);
     setIsComplete(false);
-    intervalRef.current = setInterval(() => {
-      setRemaining((prev) => {
-        if (prev <= 1) {
-          clearInterval(intervalRef.current!);
-          intervalRef.current = null;
-          setIsRunning(false);
-          setIsComplete(true);
-          return 0;
-        }
-        return prev - 1;
-      });
-    }, 1000);
-  }, []);
+    clock.start();
+  }, [clock]);
 
-  const pause = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    setIsRunning(false);
-    return remaining;
-  }, [remaining]);
+  const pause = useCallback(() => clock.pause(), [clock]);
 
   const reset = useCallback(() => {
-    if (intervalRef.current) {
-      clearInterval(intervalRef.current);
-      intervalRef.current = null;
-    }
-    setIsRunning(false);
     setIsComplete(false);
-    setRemaining(cdRef.current?.timer.durationSeconds ?? 0);
-  }, []);
+    clock.reset(cdRef.current?.timer.durationSeconds ?? 0);
+  }, [clock]);
 
-  const adjustTime = useCallback((delta: number) => {
-    setRemaining((prev) => Math.max(0, prev + delta));
-  }, []);
+  const adjustTime = useCallback((delta: number) => clock.adjust(delta), [clock]);
+  const setRemainingDirect = useCallback((secs: number) => clock.set(secs), [clock]);
 
-  const setRemainingDirect = useCallback((secs: number) => {
-    setRemaining(Math.max(0, secs));
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (intervalRef.current) clearInterval(intervalRef.current);
-    };
-  }, []);
+  useEffect(() => () => clock.dispose(), [clock]);
 
   const formatted = (() => {
     const h = Math.floor(remaining / 3600);
@@ -773,6 +748,15 @@ export default function DockCountdownsTab({
       clearInterval(interval);
     };
   }, [liveCountdownId, timer.remaining, timer.isRunning]);
+
+  // Leaving the tab (or the page) must not lose the running countdown: write where it is now,
+  // so the next mount carries on from the real time instead of restarting.
+  const latestLiveRef = useRef({ liveCountdownId, remaining: timer.remaining, running: timer.isRunning });
+  latestLiveRef.current = { liveCountdownId, remaining: timer.remaining, running: timer.isRunning };
+  useEffect(() => () => {
+    const { liveCountdownId: id, remaining, running } = latestLiveRef.current;
+    if (id) writeLivePersistState({ id, remaining, running, savedAt: Date.now() });
+  }, []);
 
   // Clear live countdown when timer completes
   useEffect(() => {

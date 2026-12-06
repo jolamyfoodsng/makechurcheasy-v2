@@ -24,8 +24,8 @@ import {
 } from "./dockSessionTransfer";
 
 export const BUNDLE_SESSION_FILE = "session.json";
-const BUNDLE_MEDIA_DIR = "media/";
-const MAX_BUNDLE_BYTES = 4 * 1024 * 1024 * 1024;
+export const BUNDLE_MEDIA_DIR = "media/";
+export const MAX_BUNDLE_BYTES = 4 * 1024 * 1024 * 1024;
 
 /* ── Finding media references ─────────────────────────────────────────────── */
 
@@ -34,7 +34,7 @@ const URL_REF = /(https?:\/\/[^/\s"'()<>\\]+)?\/uploads\/([^\s"'()<>?#\\]+)/g;
 /** A path on disk like /Users/me/Documents/MakeChurchEasy/uploads/a.png or C:\...\uploads\a.png. */
 const PATH_REF = /^((?:[A-Za-z]:)?[\\/].*?[\\/])uploads[\\/](.+)$/s;
 
-function safeRel(rel: string): string | null {
+export function safeRel(rel: string): string | null {
   const clean = rel.replace(/\\/g, "/").replace(/^\/+/, "");
   if (!clean || clean.split("/").some((part) => part === ".." || part === "." || part === "")) return null;
   return clean;
@@ -48,7 +48,7 @@ function decodeRel(raw: string): string | null {
   }
 }
 
-function encodeRel(rel: string): string {
+export function encodeRel(rel: string): string {
   return rel.split("/").map((part) => encodeURIComponent(part)).join("/");
 }
 
@@ -90,15 +90,20 @@ function mapStrings<T>(value: T, fn: (text: string) => string): T {
   return value;
 }
 
-export function collectUploadRefs(session: DockSessionExport): string[] {
+/** Every uploads-relative file mentioned anywhere inside `value` (a session, a theme, …). */
+export function collectUploadRefsIn(value: unknown): string[] {
   const refs = new Set<string>();
-  walkStrings(session, (text) => refsInString(text, refs));
+  walkStrings(value, (text) => refsInString(text, refs));
   return [...refs].sort();
+}
+
+export function collectUploadRefs(session: DockSessionExport): string[] {
+  return collectUploadRefsIn(session);
 }
 
 /* ── Where the uploads folder is on this computer ─────────────────────────── */
 
-function overlayBase(): string {
+export function overlayBase(): string {
   return getOverlayBaseUrlSync().replace(/\/+$/, "");
 }
 
@@ -119,7 +124,7 @@ function isLoopbackPage(): boolean {
   return ["localhost", "127.0.0.1", "[::1]", "::1"].includes(location.hostname);
 }
 
-function isTauriRuntime(): boolean {
+export function isTauriRuntime(): boolean {
   return typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
 }
 
@@ -133,7 +138,7 @@ export interface DockBundleDownloadResult extends DockSessionDownloadResult {
   format: "zip" | "json";
 }
 
-async function saveBytes(filename: string, bytes: Blob, mime: string, label: string, ext: string): Promise<
+export async function saveBytes(filename: string, bytes: Blob, mime: string, label: string, ext: string): Promise<
   { status: "saved"; path: string | null } | { status: "cancelled" } | { status: "download" }
 > {
   if (isTauriRuntime()) {
@@ -279,7 +284,7 @@ function withSuffix(rel: string): string {
   return `${dir}${stem}-imported-${Date.now().toString(36)}${ext}`;
 }
 
-async function restoreMediaFiles(
+export async function restoreMediaFiles(
   zip: JSZip,
   warnings: string[],
 ): Promise<{ renamed: Map<string, string>; written: number; skippedSame: number; uploadsDir: string; failed: number }> {
@@ -326,8 +331,8 @@ async function restoreMediaFiles(
   return { renamed, written, skippedSame, uploadsDir, failed };
 }
 
-/** Point every address and path in the session at this computer's uploads folder. */
-function rewriteSession(session: DockSessionExport, renamed: Map<string, string>, uploadsDir: string): DockSessionExport {
+/** Point every address and path in `value` at this computer's uploads folder. */
+export function rewriteUploadRefs<T>(session: T, renamed: Map<string, string>, uploadsDir: string): T {
   const base = overlayBase();
   const sep = uploadsDir.includes("\\") ? "\\" : "/";
   const finalRel = (rel: string) => renamed.get(rel) ?? rel;
@@ -372,7 +377,7 @@ export async function importDockSessionAnyFile(
   const session = parseDockSessionJSON(await sessionEntry.async("string"));
   const warnings: string[] = [];
   const media = await restoreMediaFiles(zip, warnings);
-  const rewritten = media.uploadsDir ? rewriteSession(session, media.renamed, media.uploadsDir) : session;
+  const rewritten = media.uploadsDir ? rewriteUploadRefs(session, media.renamed, media.uploadsDir) : session;
   const result = await applyDockSession(rewritten, options);
   result.warnings.push(...warnings);
   return result;

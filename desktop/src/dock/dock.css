@@ -46607,3 +46607,17 @@ textarea.dock-lt-field-input {
   padding: 0 4px;
   font-size: 10px;
 }
+
+/* The Time panel and its countdown stay mounted (so a running countdown keeps counting) and are hidden, not removed. */
+.dock-time-tab-host,
+.dock-time-countdown-host {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  height: 100%;
+  min-height: 0;
+}
+.dock-time-tab-host[hidden],
+.dock-time-countdown-host[hidden] {
+  display: none;
+}

@@ -20876,6 +20876,8 @@ html.mv-theme-light .tc-editor .canvas-area {
   position: absolute;
   top: 2px;
   right: 2px;
+  display: flex;
+  gap: 2px;
   opacity: 0;
   transition: opacity 0.15s;
 }
@@ -20900,6 +20902,18 @@ html.mv-theme-light .tc-editor .canvas-area {
 
 .tc-theme-card-action:hover {
   background-color: #ef4444;
+}
+
+.tc-theme-card-action--export:hover {
+  background-color: var(--primary);
+}
+
+.tc-transfer-notice-list {
+  margin: 0;
+  padding-left: 16px;
+  text-align: left;
+  font-size: 12px;
+  color: var(--text-secondary);
 }
 
 .tc-theme-card-preview {

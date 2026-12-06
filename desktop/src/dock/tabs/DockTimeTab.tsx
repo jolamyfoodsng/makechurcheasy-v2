@@ -613,9 +613,7 @@ export default function DockTimeTab({
   }, [publish, stagedClock]);
 
   const renderToolPanel = () => {
-    if (activeTab === "countdown") {
-      return <DockCountdownsTab presentationOutputTarget={presentationOutputTarget} />;
-    }
+    if (activeTab === "countdown") return null;
 
     const currentMode = stagedClock.mode;
     const currentPlacement = stagedClock.placement;
@@ -835,6 +833,10 @@ export default function DockTimeTab({
       </div>
 
       <div className="dock-time-shell__body">
+        {/* Kept mounted (just hidden) on the Clock sub-tab: the countdown's timer lives in it. */}
+        <div hidden={activeTab !== "countdown"} className="dock-time-countdown-host">
+          <DockCountdownsTab presentationOutputTarget={presentationOutputTarget} />
+        </div>
         {renderToolPanel()}
       </div>
     </div>

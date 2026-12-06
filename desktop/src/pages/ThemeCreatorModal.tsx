@@ -79,6 +79,7 @@ import { BLANK_FULLSCREEN, BLANK_LOWER_THIRD } from "../themes/layout/blankTheme
 import { fullscreenFromLowerThird, lowerThirdFromFullscreen } from "../themes/layout/companions";
 import ThemeLayoutPreview from "../themes/layout/ThemeLayoutPreview";
 import ModalDialog from "../components/ModalDialog";
+import { exportThemeBundle, importThemeFile } from "../themes/themeBundle";
 import LayerPanel from "../themes/layout/editor/LayerPanel";
 import LayerCanvasOverlay from "../themes/layout/editor/LayerCanvasOverlay";
 import { continuesLastEdit, historyShortcut, isTextEntryTarget, type LastEdit } from "../themes/layout/editor/editHistory";
@@ -917,6 +918,29 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
     } catch { /* silent */ }
   }, [loadThemeLibrary]);
 
+  const [transferNotice, setTransferNotice] = useState<{ tone: "info" | "warning" | "danger"; title: string; text: string; lines?: string[] } | null>(null);
+
+  const exportThemeToFile = useCallback(async (theme: BibleTheme) => {
+    try {
+      const result = await exportThemeBundle(theme);
+      if (result.cancelled) return;
+      const lines: string[] = [];
+      if (result.missingMedia.length) {
+        lines.push(`${result.missingMedia.length} picture or video couldn't be found on this computer, so it isn't in the file: ${result.missingMedia.slice(0, 3).join(", ")}${result.missingMedia.length > 3 ? "…" : ""}`);
+      }
+      setTransferNotice({
+        tone: lines.length ? "warning" : "info",
+        title: lines.length ? "Theme exported, with a problem" : "Theme exported",
+        text: result.format === "zip"
+          ? `"${theme.name}" and its ${result.mediaCount} picture${result.mediaCount === 1 ? "" : "s"} or video${result.mediaCount === 1 ? "" : "s"} were saved in one zip file.`
+          : `"${theme.name}" was saved as a file.`,
+        lines,
+      });
+    } catch (err) {
+      setTransferNotice({ tone: "danger", title: "Couldn't export the theme", text: err instanceof Error ? err.message : "Something went wrong while saving the file." });
+    }
+  }, []);
+
   const handleExportTheme = useCallback(() => {
     const theme: BibleTheme = {
       id: uid(),
@@ -935,40 +959,29 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
       createdAt: new Date().toISOString(),
       updatedAt: new Date().toISOString(),
     };
-    const blob = new Blob([JSON.stringify(theme, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${theme.name.replace(/[^a-z0-9]/gi, "-").toLowerCase()}.json`;
-    a.click();
-    URL.revokeObjectURL(url);
-  }, [name, description, activeVariant, categories, settings, activeRawTemplate, enabledVariants, fullscreenSettings, fullscreenRawTemplate, lowerThirdSettings, lowerThirdRawTemplate]);
+    void exportThemeToFile(theme);
+  }, [name, description, activeVariant, categories, settings, activeRawTemplate, enabledVariants, fullscreenSettings, fullscreenRawTemplate, lowerThirdSettings, lowerThirdRawTemplate, exportThemeToFile]);
 
-  const handleImportTheme = useCallback(async () => {
+  const handleImportTheme = useCallback(() => {
     const input = document.createElement("input");
     input.type = "file";
-    input.accept = ".json";
+    input.accept = ".zip,.json,application/zip,application/json";
     input.onchange = async (e) => {
       const file = (e.target as HTMLInputElement).files?.[0];
       if (!file) return;
       try {
-        const text = await file.text();
-        const imported = JSON.parse(text) as BibleTheme;
-        if (imported.settings) {
-          handleLoadTheme(imported);
-          if (imported.name) setName(imported.name);
-          if (imported.variants) {
-            if (imported.variants.fullscreen) {
-              setFullscreenSettings(normalizeThemeSettings({ ...DEFAULT_THEME_SETTINGS, ...imported.variants.fullscreen.settings }));
-              setFullscreenRawTemplate(imported.variants.fullscreen.rawTemplate || null);
-            }
-            if (imported.variants.lowerThird) {
-              setLowerThirdSettings(normalizeThemeSettings({ ...DEFAULT_THEME_SETTINGS, ...imported.variants.lowerThird.settings }));
-              setLowerThirdRawTemplate(imported.variants.lowerThird.rawTemplate || null);
-            }
-          }
-        }
-      } catch { /* silent */ }
+        const { theme, warnings } = await importThemeFile(file);
+        // It opens in the editor like any other theme; saving it is what counts against the plan.
+        handleLoadTheme(theme);
+        setTransferNotice({
+          tone: warnings.length ? "warning" : "info",
+          title: warnings.length ? "Theme imported, with a problem" : "Theme imported",
+          text: `"${theme.name}" is open in the editor. Press Save to add it to your themes.`,
+          lines: warnings,
+        });
+      } catch (err) {
+        setTransferNotice({ tone: "danger", title: "Couldn't import the theme", text: err instanceof Error ? err.message : "This file could not be read." });
+      }
     };
     input.click();
   }, [handleLoadTheme]);
@@ -1753,6 +1766,13 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                   {theme.source !== "builtin" && (
                     <div className="tc-theme-card-overlay">
                       <button
+                        className="tc-theme-card-action tc-theme-card-action--export"
+                        title="Export theme"
+                        onClick={(e) => { e.stopPropagation(); void exportThemeToFile(theme); }}
+                      >
+                        <Download size={12} />
+                      </button>
+                      <button
                         className="tc-theme-card-action"
                         title="Delete theme"
                         onClick={(e) => { e.stopPropagation(); handleDeleteTheme(theme.id); }}
@@ -1819,6 +1839,24 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
             ]}
           >
             A live preview with sample text. Nothing changes in your theme until you use it.
+          </ModalDialog>
+        )}
+
+        {transferNotice && (
+          <ModalDialog
+            tone={transferNotice.tone}
+            icon={<Download size={26} />}
+            title={transferNotice.title}
+            zIndex={100010}
+            onClose={() => setTransferNotice(null)}
+            extra={transferNotice.lines && transferNotice.lines.length > 0 ? (
+              <ul className="tc-transfer-notice-list">
+                {transferNotice.lines.map((line) => <li key={line}>{line}</li>)}
+              </ul>
+            ) : undefined}
+            actions={[{ label: "OK", variant: "primary", onClick: () => setTransferNotice(null) }]}
+          >
+            {transferNotice.text}
           </ModalDialog>
         )}
 

@@ -456,6 +456,8 @@ export default function DockMinistryTab({
   const showTickerTab = !hideTickerControls;
   const showLowerThirdTab = !hideLowerThirdControls;
   const [subTab, setSubTab] = useState<MinistrySubTab>(loadMinistryTab);
+  const [timeVisited, setTimeVisited] = useState(false);
+  useEffect(() => { if (subTab === "time") setTimeVisited(true); }, [subTab]);
   const [messages, setMessages] = useState<TickerMessage[]>(loadMessages);
   const [newText, setNewText] = useState("");
   const [settings, setSettings] = useState<TickerSettings>(loadSettings);
@@ -2895,8 +2897,12 @@ export default function DockMinistryTab({
           </button>
         </div>
       )}
-      {showTimeTab && subTab === "time" && timeEntitlement.allowed && (
-        <DockTimeTab presentationOutputTarget={presentationOutputTarget} />
+      {/* Mounted from the first visit and only hidden after that, so a running countdown keeps
+          counting while you use the Ticker or Lower thirds sub-tabs. */}
+      {showTimeTab && timeEntitlement.allowed && (timeVisited || subTab === "time") && (
+        <div hidden={subTab !== "time"} className="dock-time-tab-host">
+          <DockTimeTab presentationOutputTarget={presentationOutputTarget} />
+        </div>
       )}
 
       {tickerColorPopoverOpen && tickerColors && createPortal(

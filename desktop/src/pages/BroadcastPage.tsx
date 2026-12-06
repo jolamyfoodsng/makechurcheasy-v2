@@ -200,6 +200,10 @@ export default function BroadcastPage() {
   const [isSyncing, setIsSyncing] = useState(false);
   const [syncSuccess, setSyncSuccess] = useState(false);
   const [isConnectingObs, setIsConnectingObs] = useState(false);
+  // First-visit connection check: fields stay disabled until OBS answers.
+  const [obsPhase, setObsPhase] = useState<"connecting" | "connected" | "failed">("connecting");
+  const [obsLiveKey, setObsLiveKey] = useState<string>("");
+  const [obsConnectedBannerGone, setObsConnectedBannerGone] = useState(false);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showHowItWorksModal, setShowHowItWorksModal] = useState(false);
   const [showObsSettingsModal, setShowObsSettingsModal] = useState(false);
@@ -352,6 +356,37 @@ export default function BroadcastPage() {
       unsub();
     };
   }, []);
+
+  const connectObsOnVisit = useCallback(async () => {
+    setObsPhase("connecting");
+    setObsConnectedBannerGone(false);
+    const res = await ensureObsConnected();
+    if (!res.connected) {
+      setObsConnected(false);
+      setObsLiveKey("");
+      setObsPhase("failed");
+      return;
+    }
+    setObsConnected(true);
+    try {
+      const cfg = await dockObsClient.getStreamServiceSettings();
+      const key = cfg?.streamServiceSettings?.key;
+      setObsLiveKey(typeof key === "string" ? key.trim() : "");
+    } catch {
+      setObsLiveKey("");
+    }
+    setObsPhase("connected");
+  }, []);
+
+  useEffect(() => {
+    void connectObsOnVisit();
+  }, [connectObsOnVisit]);
+
+  useEffect(() => {
+    if (obsPhase !== "connected") return;
+    const t = window.setTimeout(() => setObsConnectedBannerGone(true), 4000);
+    return () => window.clearTimeout(t);
+  }, [obsPhase]);
 
   // Poll OBS stream status periodically
   useEffect(() => {
@@ -901,6 +936,9 @@ export default function BroadcastPage() {
             <span className="broadcast-pulse-dot broadcast-pulse-dot--live" />
             <span className="broadcast-live-badge">LIVE ON AIR</span>
             <span className="broadcast-live-timecode">{streamTimecode}</span>
+            <span className="broadcast-live-lock-note">
+              Profiles and channels are locked while you're live. Stop the stream to change them.
+            </span>
           </div>
           <button
             type="button"
@@ -964,8 +1002,39 @@ export default function BroadcastPage() {
         </div>
       )}
 
+      {obsPhase === "connecting" && (
+        <div className="app-banner broadcast-obs-banner" role="status">
+          <div className="app-banner__content">
+            <span className="mce-spinner" aria-hidden="true" />
+            <span>Connecting to OBS…</span>
+          </div>
+        </div>
+      )}
+      {obsPhase === "failed" && (
+        <div className="app-banner app-banner--warning broadcast-obs-banner" role="alert">
+          <div className="app-banner__content">
+            <AlertTriangle size={16} />
+            <span>
+              Couldn't reach OBS. Open OBS Studio and turn on the WebSocket server (Tools → WebSocket Server Settings), then try again.
+            </span>
+          </div>
+          <button type="button" className="app-btn" onClick={() => void connectObsOnVisit()}>Try again</button>
+        </div>
+      )}
+      {obsPhase === "connected" && !obsConnectedBannerGone && (
+        <div className="app-banner broadcast-obs-banner broadcast-obs-banner--ok" role="status">
+          <div className="app-banner__content">
+            <Check size={16} />
+            <span>Successfully connected to OBS.</span>
+          </div>
+        </div>
+      )}
+
       {/* ── Main Layout: Sidebar on Left, Content on Right (Stacked in Small Width) ── */}
-      <div className="broadcast-main-container">
+      <div
+        className={`broadcast-main-container${obsPhase === "connecting" ? " broadcast-main-container--obs-wait" : ""}`}
+        aria-busy={obsPhase === "connecting"}
+      >
         {/* ── Left Column / Top in Small Mode: Profiles Card ── */}
         <aside className="broadcast-profiles-panel">
           <div className="broadcast-panel-header">
@@ -1225,13 +1294,14 @@ export default function BroadcastPage() {
                       const hasKey = Boolean(ch.streamKey.trim());
                       const applied = targetFreshness === "applied"
                         ? multistreamTarget?.destinations.find(d => d.id === ch.id) : undefined;
-                      const status = !ch.enabled ? "Not enabled" : !hasKey ? "Stream key missing"
+                      const inObs = obsPhase === "connected" && hasKey && obsLiveKey !== "" && ch.streamKey.trim() === obsLiveKey;
+                      const status = inObs ? "Currently set in OBS" : !ch.enabled ? "Not enabled" : !hasKey ? "Stream key missing"
                         : applied && !applied.ok ? applied.reason || "Not included"
                         : applied?.ok ? (isStreaming ? "Receiving the stream" : "Ready") : "Waiting to be applied";
-                      const tone = !ch.enabled ? "muted" : !hasKey || (applied && !applied.ok) ? "error"
+                      const tone = inObs ? "ready" : !ch.enabled ? "muted" : !hasKey || (applied && !applied.ok) ? "error"
                         : applied?.ok ? "ready" : "muted";
                       return (
-                        <div key={ch.id} className="broadcast-destination-row">
+                        <div key={ch.id} className={`broadcast-destination-row${inObs ? " broadcast-destination-row--in-obs" : ""}`}>
                           <div className="broadcast-destination-identity">
                             <span className="broadcast-destination-number" aria-label={`Channel ${index + 1}`}>{String(index + 1).padStart(2, "0")}</span>
                             <span className="broadcast-destination-logo"><PlatformBadgeIcon platform={ch.platform} size={42} /></span>

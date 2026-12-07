@@ -22,6 +22,33 @@ export async function GET(req: NextRequest) {
   );
   mongoUser = (await checkAndExpireAmbassador(mongoUser._id.toString(), mongoUser)) as any;
 
+  // The dashboard asks for the account on every load, so this is where the country follows the
+  // person: prices come from the saved country, and the browser's current country (from Cloudflare)
+  // replaces it when they differ. signupCountry stays as the country they first signed up from.
+  const currentLocation = await extractRequestLocation(req.headers);
+  if (currentLocation.country && mongoUser.country && mongoUser.country !== currentLocation.country) {
+    const client = await clientPromise;
+    const setDoc: Record<string, any> = {
+      country: currentLocation.country,
+      lastLoginCountry: currentLocation.country,
+    };
+    if (currentLocation.city) setDoc.lastLoginCity = currentLocation.city;
+    if (currentLocation.ip) setDoc.lastLoginIp = currentLocation.ip;
+    await client.db().collection("users").updateOne(
+      { _id: mongoUser._id },
+      {
+        $set: setDoc,
+        $push: {
+          locationHistory: {
+            $each: [{ country: currentLocation.country, city: currentLocation.city, ip: currentLocation.ip, timestamp: new Date().toISOString() }],
+            $slice: -20,
+          },
+        } as any,
+      },
+    );
+    mongoUser.country = currentLocation.country;
+  }
+
   if (!mongoUser.country || !mongoUser.signupCountry) {
     const location = await extractRequestLocation(req.headers);
     const countryToPersist = mongoUser.country || mongoUser.signupCountry || location.country;

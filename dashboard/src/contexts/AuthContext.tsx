@@ -141,6 +141,10 @@ export function AuthProvider({
   const authOptionalPath = isAuthOptionalPath(pathname);
   const [mongoUser, setMongoUser] = useState<MongoUser | null>(initialMongoUser);
   const [loading, setLoading] = useState(() => !initialMongoUser && !authOptionalPath);
+  // Has the session cookie been checked at least once? Pages like /signup skip the check, so after
+  // signing up the app moves to /dashboard with no answer yet. Without this the dashboard sees
+  // "no user", sends you back to login, and only a manual reload shows the dashboard.
+  const [sessionChecked, setSessionChecked] = useState(() => Boolean(initialMongoUser));
   const [requiresTwoFactor, setRequiresTwoFactor] = useState(false);
   const [pendingCredentials, setPendingCredentials] = useState<{ email: string; password: string } | { passkeyTicket: string } | null>(null);
   const signingUpRef = useState(false)[0];
@@ -164,6 +168,7 @@ export function AuthProvider({
         setMongoUser(mongo);
       } finally {
         if (!cancelled) {
+          setSessionChecked(true);
           setLoading(false);
         }
       }
@@ -494,7 +499,7 @@ export function AuthProvider({
     <AuthContext.Provider
       value={{
         mongoUser,
-        loading,
+        loading: loading || (!mongoUser && !sessionChecked && !authOptionalPath),
         requiresTwoFactor,
         refreshMongoUser,
         verifyTwoFactor,

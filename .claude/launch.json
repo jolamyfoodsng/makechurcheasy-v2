@@ -13,6 +13,17 @@
       "port": 4000
     },
     {
+      "name": "desktop",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": [
+        "--prefix",
+        "desktop",
+        "run",
+        "dev"
+      ],
+      "port": 1420
+    },
+    {
       "name": "api",
       "runtimeExecutable": "npm",
       "runtimeArgs": [

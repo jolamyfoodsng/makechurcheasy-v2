@@ -213,3 +213,24 @@ describe("Bible keyword search", () => {
     expect(results.every((r) => r.text.toLowerCase().includes("follow me"))).toBe(true);
   });
 });
+
+describe("plural -ies words match their singular", () => {
+  it.each([
+    ["mercy that we are not consumed", "Lamentations", 3, 22],
+    ["the mercy of the lord that we are not consumed", "Lamentations", 3, 22],
+  ])("finds the verse when the query uses the singular: %s", async (query, book, chapter, verse) => {
+    expect((await searchBibleRanked(String(query), "KJV", 5))[0]).toMatchObject({ book, chapter, verse });
+  });
+
+  it("still finds a verse when the query uses the plural", async () => {
+    const top = (await searchBibleRanked("his mercies that we are not consumed", "KJV", 5))
+      .map((r) => `${r.book} ${r.chapter}:${r.verse}`);
+    expect(top[0]).toBe("Lamentations 3:22");
+  });
+
+  it("keeps other -ies words working", async () => {
+    const top = (await searchBibleRanked("cities of refuge", "KJV", 5))
+      .map((r) => `${r.book} ${r.chapter}:${r.verse}`);
+    expect(top).toContain("Numbers 35:11");
+  });
+});

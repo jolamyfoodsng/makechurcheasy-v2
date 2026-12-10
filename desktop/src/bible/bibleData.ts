@@ -918,6 +918,11 @@ function computeNormalizedSearchToken(token: string): string {
   if (spellingNormalized.endsWith("ed") && spellingNormalized.length > 5) {
     return canonicalizeSearchSpelling(spellingNormalized.slice(0, -2));
   }
+  // Plurals of words ending in -y: mercies -> mercy, cities -> city. This has to run before the
+  // generic -es rule below, which would otherwise stop at "merci" and never meet a query's "mercy".
+  if (spellingNormalized.endsWith("ies") && spellingNormalized.length > 4) {
+    return canonicalizeSearchSpelling(`${spellingNormalized.slice(0, -3)}y`);
+  }
   if (spellingNormalized.endsWith("es") && spellingNormalized.length > 5) {
     return canonicalizeSearchSpelling(spellingNormalized.slice(0, -2));
   }

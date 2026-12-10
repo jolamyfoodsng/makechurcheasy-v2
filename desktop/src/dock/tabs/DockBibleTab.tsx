@@ -8394,6 +8394,18 @@ function DockBibleTab({
                 >
                   <button
                     type="button"
+                    className="dock-bible-actions__menu-item-entry"
+                    role="menuitem"
+                    onClick={() => {
+                      setShowBibleActionsMenu(false);
+                      window.location.reload();
+                    }}
+                  >
+                    <Icon name="refresh" size={16} />
+                    <span>{t("dock.reloadDock", "Reload / Refresh Dock")}</span>
+                  </button>
+                  <button
+                    type="button"
                     className="dock-bible-actions__menu-item"
                     role="menuitem"
                     data-dock-compare-trigger="true"
@@ -8443,18 +8455,6 @@ function DockBibleTab({
                     <Icon name="history" size={16} />
                     <span>{t("bible.viewHistory", "View Bible History")}</span>
                   </button>
-                  <button
-                    type="button"
-                    className="dock-bible-actions__menu-item-entry"
-                    role="menuitem"
-                    onClick={() => {
-                      setShowBibleActionsMenu(false);
-                      window.location.reload();
-                    }}
-                  >
-                    <Icon name="refresh" size={16} />
-                    <span>{t("dock.reloadDock", "Reload / Refresh Dock")}</span>
-                  </button>
                 </div>
               )}
           </div>
@@ -8491,6 +8491,18 @@ function DockBibleTab({
                 role="menu"
                 onMouseDown={(e) => e.stopPropagation()}
               >
+                <button
+                  type="button"
+                  className="dock-bible-actions__menu-item-entry"
+                  role="menuitem"
+                  onClick={() => {
+                    setShowBibleActionsMenu(false);
+                    window.location.reload();
+                  }}
+                >
+                  <Icon name="refresh" size={16} />
+                  <span>{t("dock.reloadDock", "Reload / Refresh Dock")}</span>
+                </button>
                 <button
                   type="button"
                   className="dock-bible-actions__menu-item"
@@ -8541,18 +8553,6 @@ function DockBibleTab({
                 >
                   <Icon name="history" size={16} />
                   <span>{t("bible.viewHistory", "View Bible History")}</span>
-                </button>
-                <button
-                  type="button"
-                  className="dock-bible-actions__menu-item-entry"
-                  role="menuitem"
-                  onClick={() => {
-                    setShowBibleActionsMenu(false);
-                    window.location.reload();
-                  }}
-                >
-                  <Icon name="refresh" size={16} />
-                  <span>{t("dock.reloadDock", "Reload / Refresh Dock")}</span>
                 </button>
               </div>
             )}

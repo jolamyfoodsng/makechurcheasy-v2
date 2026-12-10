@@ -11,6 +11,39 @@ describe("Bible keyword search", () => {
     expect((await searchBibleRanked(String(query), "KJV", 5))[0]).toMatchObject({ book, chapter, verse, endVerse: undefined });
   });
 
+  it.each([
+    ["lve the world"],
+    ["loe the world"],
+    ["lov the world"],
+    ["luv the world"],
+    ["Ive the world"],
+  ])("still finds the love verses when love is mistyped: %s", async (query) => {
+    const top = (await searchBibleRanked(String(query), "KJV", 3)).map((r) => `${r.book} ${r.chapter}:${r.verse}`);
+    expect(top).toContain("John 3:16");
+    expect(top).toContain("1 John 2:15");
+  });
+
+  it.each([
+    ["God so loved the wrld", "John", 3, 16],
+    ["blesed are the peacemakers", "Matthew", 5, 9],
+  ])("still corrects typos in the middle of a word: %s", async (query, book, chapter, verse) => {
+    expect((await searchBibleRanked(String(query), "KJV", 5))[0]).toMatchObject({ book, chapter, verse });
+  });
+
+  it.each([
+    ["the lord is my sheperd", "Psalms", 23, 1],
+    ["I can do all thigns through christ who strenghtens me", "Philippians", 4, 13],
+    ["trust in the lord with all your haert", "Proverbs", 3, 5],
+    ["in the begining god created", "Genesis", 1, 1],
+    ["the fruit of the sprit is lov joy peace", "Galatians", 5, 22],
+    ["fear not for I am with yuo", "Isaiah", 41, 10],
+    ["the wages of sinn is deth", "Romans", 6, 23],
+    ["rejoyce in the lord alwys", "Philippians", 4, 4],
+    ["ather forgive them", "Luke", 23, 34],
+  ])("finds the verse with several typos, including a wrong or missing first letter: %s", async (query, book, chapter, verse) => {
+    expect((await searchBibleRanked(String(query), "KJV", 5))[0]).toMatchObject({ book, chapter, verse });
+  });
+
   it("returns distinct actual verses for a phrase shared by many passages", async () => {
     const results = await searchBibleRanked("sons of men", "KJV", 5);
     expect(results).toHaveLength(5);

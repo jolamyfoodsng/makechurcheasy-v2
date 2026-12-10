@@ -590,6 +590,8 @@ const COMMON_SEARCH_TOKEN_ALIASES = new Map<string, string>([
   ["bonus", "bones"],
   ["word", "world"],
   ["load", "lord"],
+  ["luv", "love"],
+  ["lurv", "love"],
   ["ion", "zion"],
   ["vally", "valley"],
   ["rejoyce", "rejoice"],
@@ -985,6 +987,44 @@ function buildSearchVocabulary(
   return vocabulary;
 }
 
+/** The most similar word the Bible actually uses (ties go to the more common word), or null. */
+function findClosestVocabularyWord(
+  token: string,
+  vocabulary: Map<string, number>,
+  maxDist: number,
+  firstLetter: "same-first-letter" | "any-first-letter",
+): { word: string; distance: number; frequency: number } | null {
+  let bestCandidate: string | null = null;
+  let bestDistance = Number.POSITIVE_INFINITY;
+  let bestFrequency = -1;
+  for (const [candidate, frequency] of vocabulary) {
+    if (candidate.length < 3 || Math.abs(candidate.length - token.length) > maxDist) continue;
+    if (firstLetter === "same-first-letter") {
+      const transposedFirstTwo =
+        token.length >= 4 &&
+        candidate.length >= 4 &&
+        token[0] === candidate[1] &&
+        token[1] === candidate[0];
+      if (candidate[0] !== token[0] && !transposedFirstTwo) continue;
+    } else if (candidate[0] === token[0] || frequency < 20) {
+      // Wrong first letter is a weak signal: only well-known words, never an obscure name.
+      continue;
+    }
+    let distance = damerauLevenshteinDistance(token, candidate, maxDist);
+    if (distance > maxDist) continue;
+    // The same letters in a different order ("hungre" for "hunger") is a likelier slip than a changed letter.
+    if (distance === 1 && candidate.length === token.length && [...candidate].sort().join("") === [...token].sort().join("")) {
+      distance = 0.5;
+    }
+    if (distance < bestDistance || (distance === bestDistance && frequency > bestFrequency)) {
+      bestCandidate = candidate;
+      bestDistance = distance;
+      bestFrequency = frequency;
+    }
+  }
+  return bestCandidate === null ? null : { word: bestCandidate, distance: bestDistance, frequency: bestFrequency };
+}
+
 export function repairSearchQuery(
   query: string,
   translation: BibleTranslation,
@@ -1007,44 +1047,28 @@ export function repairSearchQuery(
       return token;
     }
 
-    let bestCandidate: string | null = null;
-    let bestDistance = Number.POSITIVE_INFINITY;
-    let bestFrequency = -1;
     const maxDist = token.length <= 4 ? 1 : 2;
-
-    for (const [candidate, frequency] of vocabulary) {
-      if (
-        candidate.length < 3 ||
-        Math.abs(candidate.length - token.length) > maxDist
-      ) {
-        continue;
-      }
-
-      const firstLetterMatch = candidate[0] === token[0];
-      const transposedFirstTwo =
-        token.length >= 4 &&
-        candidate.length >= 4 &&
-        token[0] === candidate[1] &&
-        token[1] === candidate[0];
-
-      if (!firstLetterMatch && !transposedFirstTwo) {
-        continue;
-      }
-
-      const distance = damerauLevenshteinDistance(token, candidate, maxDist);
-      if (distance > maxDist) continue;
-
-      if (
-        distance < bestDistance ||
-        (distance === bestDistance && frequency > bestFrequency)
-      ) {
-        bestCandidate = candidate;
-        bestDistance = distance;
-        bestFrequency = frequency;
-      }
-    }
-
-    return bestCandidate && bestDistance <= maxDist ? bestCandidate : token;
+    // The closest real word wins; between equally close words the more common one ("love", not "ice").
+    // A same-first-letter word is the usual typo and wins ties. A word with a different first letter
+    // ("water" for "qater", "father" for "ather") is only taken when it is clearly closer, and only
+    // when it is a well-known word. A leading i is also tried as l ("Ive" for "lve").
+    const variants = token[0] === "i" ? [token, `l${token.slice(1)}`] : [token];
+    const rank = (a: { distance: number; frequency: number }, b: { distance: number; frequency: number }) =>
+      a.distance - b.distance || b.frequency - a.frequency;
+    const sameFirst = variants
+      .map((variant) => findClosestVocabularyWord(variant, vocabulary, maxDist, "same-first-letter"))
+      .filter((match): match is NonNullable<typeof match> => match !== null)
+      .sort(rank)[0] ?? null;
+    const otherFirst = findClosestVocabularyWord(token, vocabulary, maxDist, "any-first-letter");
+    // On a tie, a different-first-letter word still wins when it is far more common ("father" over "asher").
+    const closest = otherFirst && (
+      !sameFirst
+      || otherFirst.distance < sameFirst.distance
+      || (otherFirst.distance === sameFirst.distance && otherFirst.frequency >= sameFirst.frequency * 10)
+    )
+      ? otherFirst.word
+      : sameFirst?.word ?? null;
+    return closest ?? token;
   });
 
   return corrected.join(" ")

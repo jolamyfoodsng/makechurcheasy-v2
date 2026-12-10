@@ -561,6 +561,13 @@ export default function DockNotesTab({
     if (!hasSceneRoute || pushOptions?.bypassSceneRoute) {
       return dockObsClient.pushNotesLyrics(data, options);
     }
+    // MCE Presentation (the church screens) goes out first and is awaited before the scenes: the
+    // send queues keep only the newest waiting update, so starting both together drops one.
+    let presentationResult: Awaited<ReturnType<typeof dockObsClient.pushNotesLyrics>> | null = null;
+    let presentationError: { error: unknown } | null = null;
+    if (sceneRoute.syncPresentation) {
+      try { presentationResult = await dockObsClient.pushNotesLyrics(data, options); } catch (error) { presentationError = { error }; }
+    }
     await Promise.all(sceneRoute.targets.map((target) => {
       if (target.mode === "inherit") {
         return dockObsClient.pushNotesToScene(data, target.sceneName);
@@ -575,8 +582,8 @@ export default function DockNotesTab({
         bibleThemeSettings: targetThemeSettings,
       }, target.sceneName);
     }));
-    if (sceneRoute.syncPresentation) return dockObsClient.pushNotesLyrics(data, options);
-    return null;
+    if (presentationError) throw presentationError.error;
+    return presentationResult;
   }, [hasSceneRoute, sceneRoute.targets, sceneRoute.syncPresentation, sendToDisplay]);
 
   /** The lower-third fast path skips pushNotesToConfiguredOutput, so it feeds the display itself. */

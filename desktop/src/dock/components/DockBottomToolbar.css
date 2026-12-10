@@ -710,6 +710,19 @@
   white-space: nowrap;
 }
 
+/* Narrow dock: the "Output" label always stays readable; the scene chip is what shrinks
+   (and shows … with the full names in its tooltip). */
+.dock-scene-routing-control__trigger--labelled > span:not(.dock-scene-route-send-btn__route-badge) {
+  flex: 0 0 auto;
+}
+
+.dock-scene-routing-control__trigger--labelled > .dock-scene-route-send-btn__route-badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  max-width: none;
+  margin-left: auto;
+}
+
 .dock-btm-overflow__menu-item svg,
 .dock-scene-routing-control__trigger--labelled svg {
   flex-shrink: 0;

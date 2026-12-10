@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { describeDockDisplays, type DockDisplayChoice } from "./dockDisplayOutput";
 import { getLastKnownDockDisplays, listDockDisplays } from "./dockDisplayOutputClient";
@@ -17,13 +17,19 @@ export function useDockDisplays(active: boolean): { displays: DockDisplayChoice[
     return known ? describeDockDisplays(known) : null;
   });
   const [error, setError] = useState("");
+  const loadingRef = useRef(false);
 
   const load = useCallback(async () => {
+    // A slow answer must not stack another request on top every few seconds.
+    if (loadingRef.current) return;
+    loadingRef.current = true;
     try {
       setDisplays(describeDockDisplays(await listDockDisplays()));
       setError("");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : t("sceneRouting.displaysUnavailable", "Screens could not be listed."));
+    } finally {
+      loadingRef.current = false;
     }
   }, [t]);
 

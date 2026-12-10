@@ -24,6 +24,8 @@ import type { DockStageType } from "./dockTypes";
 
 const CHANNEL = "dock-display";
 const REQUEST_TIMEOUT_MS = 6000;
+const SLOW_DISPLAY_SEND_MS = 400;
+let directHostReady = false;
 const APP_NOT_REACHED = "MakeChurchEazy didn't answer. Make sure the app is open on this computer.";
 
 let requestCounter = 0;
@@ -66,7 +68,10 @@ async function isMainAppWindow(): Promise<boolean> {
 
 let hostPromise: Promise<typeof import("../studio/dockDisplayHost") | null> | null = null;
 function directHost(): Promise<typeof import("../studio/dockDisplayHost") | null> {
-  hostPromise ??= isMainAppWindow().then((main) => (main ? import("../studio/dockDisplayHost") : null));
+  hostPromise ??= isMainAppWindow().then((main) => {
+    directHostReady = main;
+    return main ? import("../studio/dockDisplayHost") : null;
+  });
   return hostPromise;
 }
 
@@ -222,6 +227,7 @@ async function drain(): Promise<void> {
 
 async function runShow(op: Extract<DisplayOp, { kind: "show" }>): Promise<void> {
   let result: DockDisplayShowResult;
+  const startedAt = performance.now();
   try {
     const host = await directHost();
     result = host
@@ -230,6 +236,13 @@ async function runShow(op: Extract<DisplayOp, { kind: "show" }>): Promise<void> 
   } catch (error) {
     emitNotice(error instanceof Error ? error.message : APP_NOT_REACHED);
     return;
+  }
+  const tookMs = Math.round(performance.now() - startedAt);
+  if (tookMs > SLOW_DISPLAY_SEND_MS) {
+    // Where the time goes: a big item (theme pictures) or a slow answer from the app window.
+    let itemKb = 0;
+    try { itemKb = Math.round(JSON.stringify(op.item).length / 1024); } catch { /* size is only a hint */ }
+    console.warn(`[Dock display] Slow send to the display: ${tookMs} ms (${itemKb} KB, ${directHostReady ? "this window" : "via the app window"}).`);
   }
   if (!result.ok) {
     if (result.message) emitNotice(result.message);

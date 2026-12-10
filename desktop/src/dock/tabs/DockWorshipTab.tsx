@@ -1631,6 +1631,13 @@ function DockWorshipTab({
     if (!hasSceneRoute || pushOptions?.bypassSceneRoute) {
       return dockObsClient.pushWorshipLyrics(data, options);
     }
+    // MCE Presentation (the church screens) goes out first and is awaited before the scenes: the
+    // send queues keep only the newest waiting update, so starting both together drops one.
+    let presentationResult: Awaited<ReturnType<typeof dockObsClient.pushWorshipLyrics>> | null = null;
+    let presentationError: { error: unknown } | null = null;
+    if (sceneRoute.syncPresentation) {
+      try { presentationResult = await dockObsClient.pushWorshipLyrics(data, options); } catch (error) { presentationError = { error }; }
+    }
     await Promise.all(sceneRoute.targets.map((target) => {
       if (target.mode === "inherit") {
         return dockObsClient.pushWorshipToScene(data, target.sceneName);
@@ -1645,8 +1652,8 @@ function DockWorshipTab({
         bibleThemeSettings: targetThemeSettings,
       }, target.sceneName);
     }));
-    if (sceneRoute.syncPresentation) return dockObsClient.pushWorshipLyrics(data, options);
-    return null;
+    if (presentationError) throw presentationError.error;
+    return presentationResult;
   }, [hasSceneRoute, sceneRoute.targets, sceneRoute.syncPresentation, sendToDisplay]);
 
   /** The lower-third fast path skips pushWorshipToConfiguredOutput, so it feeds the display itself. */

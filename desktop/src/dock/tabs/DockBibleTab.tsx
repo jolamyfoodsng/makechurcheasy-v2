@@ -1752,6 +1752,13 @@ function DockBibleTab({
     if (!hasSceneRoute || pushOptions?.bypassSceneRoute) {
       return dockObsClient.pushBible(data, options);
     }
+    // MCE Presentation (the church screens) goes out first and is awaited before the scenes: the
+    // send queues keep only the newest waiting update, so starting both together drops one.
+    let presentationResult: Awaited<ReturnType<typeof dockObsClient.pushBible>> | null = null;
+    let presentationError: { error: unknown } | null = null;
+    if (sceneRoute.syncPresentation) {
+      try { presentationResult = await dockObsClient.pushBible(data, options); } catch (error) { presentationError = { error }; }
+    }
     await dockObsClient.pushBibleToScenes(sceneRoute.targets.map((target) => {
       const outputMode = target.mode === "inherit"
         ? (data.overlayMode === "lower-third" ? "lower-third" : "fullscreen")
@@ -1779,8 +1786,8 @@ function DockBibleTab({
         sceneName: target.sceneName,
       };
     }));
-    if (sceneRoute.syncPresentation) return dockObsClient.pushBible(data, options);
-    return null;
+    if (presentationError) throw presentationError.error;
+    return presentationResult;
   }, [hasSceneRoute, presentationLinkMode, sceneRoute.targets, sceneRoute.syncPresentation, sendToDisplay]);
 
   /** The lower-third fast path skips pushBibleToConfiguredOutput, so it feeds the display itself. */

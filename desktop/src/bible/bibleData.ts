@@ -944,6 +944,87 @@ function restoreSilentE(token: string): string {
   return token.endsWith("v") ? `${token}e` : token;
 }
 
+/**
+ * Words people swap in without noticing when they half-remember a verse. The KJV says
+ * "the LORD's mercies"; someone searching says "the mercy of God". It says "charity";
+ * they say "love". Nothing here is a rewrite — a synonym match earns part of a word's
+ * weight, so a verse carrying the exact word still outranks one carrying only a cousin.
+ *
+ * Keep these tight. A loose pair ("word"/"scripture") drags unrelated verses into every
+ * result; a wrong one is worse than a missing one, because it displaces a real match.
+ */
+const SEARCH_SYNONYM_GROUPS: readonly (readonly string[])[] = [
+  // Divine names. People say "God" wherever the KJV prints "the LORD".
+  ["god", "lord"],
+  ["jesus", "christ"],
+  ["ghost", "spirit"],
+  // The KJV's "charity" is the modern "love" — 1 Corinthians 13 is unfindable without this.
+  ["love", "charity"],
+  ["mercy", "compassion", "lovingkindness", "kindness"],
+  ["sin", "iniquity", "transgression"],
+  ["devil", "satan"],
+  ["everlasting", "eternal", "forever"],
+  ["strength", "power", "might"],
+  ["happy", "blessed"],
+  ["joy", "gladness"],
+  ["trouble", "tribulation", "affliction"],
+  ["nation", "heathen", "gentile"],
+  ["enemy", "foe"],
+  ["afraid", "fear"],
+  ["heal", "cure"],
+  ["help", "succour"],
+  ["children", "sons"],
+  ["speak", "say"],
+];
+
+/**
+ * A word found only through a synonym is worth this share of its weight. Below 1 so that
+ * the verse using the word that was actually typed still wins.
+ */
+const SYNONYM_MATCH_CREDIT = 0.6;
+
+let searchTokenSynonymCache: Map<string, Set<string>> | null = null;
+
+/**
+ * Synonyms indexed in stem space, both directions, built on first use: the groups above are
+ * written as whole words, but matching happens after normalization ("mercies" -> "mercy",
+ * "jesus" -> "jesu"), and building lazily keeps this off the module's start-up path.
+ */
+function getSearchTokenSynonyms(): Map<string, Set<string>> {
+  if (searchTokenSynonymCache) return searchTokenSynonymCache;
+
+  const map = new Map<string, Set<string>>();
+  for (const group of SEARCH_SYNONYM_GROUPS) {
+    const stems = [...new Set(group.map((word) => normalizeSearchToken(word)))];
+    for (const stem of stems) {
+      const others = stems.filter((other) => other !== stem);
+      if (others.length === 0) continue;
+      const entry = map.get(stem) ?? new Set<string>();
+      for (const other of others) entry.add(other);
+      map.set(stem, entry);
+    }
+  }
+
+  searchTokenSynonymCache = map;
+  return map;
+}
+
+/** True when the verse carries a synonym of this query word, but not the word itself. */
+function hasSynonymInSet(token: string, textTokenSet: Set<string>): boolean {
+  const synonyms = getSearchTokenSynonyms().get(token);
+  if (!synonyms) return false;
+  for (const synonym of synonyms) {
+    if (textTokenSet.has(synonym)) return true;
+  }
+  return false;
+}
+
+/** Same word, or close enough to count for part of its weight. */
+function tokensAreEquivalent(queryToken: string, textToken: string): boolean {
+  if (queryToken === textToken) return true;
+  return getSearchTokenSynonyms().get(queryToken)?.has(textToken) ?? false;
+}
+
 function buildNormalizedSearchVocabulary(
   translation: BibleTranslation,
   data: RawBibleData,
@@ -1099,8 +1180,12 @@ function weightedTokenCoverage(
   if (totalWeight <= 0) return 0;
 
   const matchedWeight = queryTokens.reduce((sum, token, index) => {
-    const matched = textTokenSet.has(token);
-    return matched ? sum + queryTokenWeights[index] : sum;
+    if (textTokenSet.has(token)) return sum + queryTokenWeights[index];
+    // A synonym still counts, at a discount, so "mercy" can reach "mercies ... compassions".
+    if (hasSynonymInSet(token, textTokenSet)) {
+      return sum + queryTokenWeights[index] * SYNONYM_MATCH_CREDIT;
+    }
+    return sum;
   }, 0);
 
   return matchedWeight / totalWeight;
@@ -1119,11 +1204,18 @@ function weightedOrderedTokenCoverage(
 
   for (let index = 0; index < queryTokens.length; index += 1) {
     const queryToken = queryTokens[index];
-    const foundIndex = textTokens.findIndex(
+    let credit = 1;
+    let foundIndex = textTokens.findIndex(
       (textToken, textIndex) => textIndex >= startIndex && queryToken === textToken,
     );
+    if (foundIndex === -1) {
+      foundIndex = textTokens.findIndex(
+        (textToken, textIndex) => textIndex >= startIndex && tokensAreEquivalent(queryToken, textToken),
+      );
+      credit = SYNONYM_MATCH_CREDIT;
+    }
     if (foundIndex === -1) continue;
-    matchedWeight += queryTokenWeights[index];
+    matchedWeight += queryTokenWeights[index] * credit;
     startIndex = foundIndex + 1;
   }
 
@@ -1138,11 +1230,11 @@ function nearbyPairCoverage(queryTokens: string[], textTokens: string[]): number
   for (let index = 0; index < queryTokens.length - 1; index += 1) {
     const first = queryTokens[index];
     const second = queryTokens[index + 1];
-    const firstIndex = textTokens.findIndex((textToken) => first === textToken);
+    const firstIndex = textTokens.findIndex((textToken) => tokensAreEquivalent(first, textToken));
     if (firstIndex === -1) continue;
 
     const window = textTokens.slice(firstIndex + 1, firstIndex + 4);
-    if (window.some((textToken) => second === textToken)) {
+    if (window.some((textToken) => tokensAreEquivalent(second, textToken))) {
       matchedPairs += 1;
     }
   }
@@ -1301,7 +1393,9 @@ function scoreVerseMatch(
   if (textTokens.length === 0 || queryTokens.length === 0) return 0;
 
   const textTokenSet = entry.searchTokenSet ?? new Set(textTokens);
-  const tokenMatches = normalizedQueryTokens.filter((token) => textTokenSet.has(token)).length;
+  const tokenMatches = normalizedQueryTokens.filter(
+    (token) => textTokenSet.has(token) || hasSynonymInSet(token, textTokenSet),
+  ).length;
   const numericReferenceMatch = numericReferenceCoverage(queryTokens, entry);
   if (tokenMatches === 0 && numericReferenceMatch === 0) return 0;
 

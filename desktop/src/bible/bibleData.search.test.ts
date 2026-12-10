@@ -234,3 +234,31 @@ describe("plural -ies words match their singular", () => {
     expect(top).toContain("Numbers 35:11");
   });
 });
+
+describe("infers the words people swap in", () => {
+  it.each([
+    // The KJV word is on the right; the query never uses it.
+    ["the greatest of these is love", "1 Corinthians", 13, 13],      // charity
+    ["whosoever believeth in him should have eternal life", "John", 3, 16], // everlasting
+    ["receive ye the holy spirit", "John", 20, 22],                   // Holy Ghost
+    ["blessed is the man that findeth wisdom", "Proverbs", 3, 13],    // happy
+    ["the manifestation of the children of god", "Romans", 8, 19],    // sons
+    ["resist satan and he will flee from you", "James", 4, 7],        // devil
+  ])("reaches the verse through a synonym: %s", async (query, book, chapter, verse) => {
+    expect((await searchBibleRanked(String(query), "KJV", 5))[0]).toMatchObject({ book, chapter, verse });
+  });
+
+  it("brings the verse back even when the query swaps both the name and the number", async () => {
+    const top = (await searchBibleRanked("mercy of god that we are not consumed", "KJV", 5))
+      .map((r) => `${r.book} ${r.chapter}:${r.verse}`);
+    expect(top).toContain("Lamentations 3:22");
+  });
+
+  it("still puts the verse that uses the actual word first", async () => {
+    // "charity" is the word on the page, so the synonym must not outrank it.
+    expect((await searchBibleRanked("charity suffereth long and is kind", "KJV", 5))[0])
+      .toMatchObject({ book: "1 Corinthians", chapter: 13, verse: 4 });
+    expect((await searchBibleRanked("charity never faileth", "KJV", 5))[0])
+      .toMatchObject({ book: "1 Corinthians", chapter: 13, verse: 8 });
+  });
+});

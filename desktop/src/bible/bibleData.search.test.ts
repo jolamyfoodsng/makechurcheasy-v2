@@ -262,3 +262,36 @@ describe("infers the words people swap in", () => {
       .toMatchObject({ book: "1 Corinthians", chapter: 13, verse: 8 });
   });
 });
+
+describe("gets the verse even when the typing is rough", () => {
+  it.each([
+    ["the lordd is my shepard", "Psalms", 23, 1],
+    ["trut in the lord with all thine hart", "Proverbs", 3, 5],
+    ["god so loevd the wrld", "John", 3, 16],
+    ["in the begining god creatd the heaven", "Genesis", 1, 1],
+    ["i can do all thigns thru chirst", "Philippians", 4, 13],
+    ["casting all yur cae upon him", "1 Peter", 5, 7],
+    ["all have sined and come shrot of the glory", "Romans", 3, 23],
+    ["the joy of the lrd is your strenght", "Nehemiah", 8, 10],
+    ["enter into his gates with thanksgivng", "Psalms", 100, 4],
+  ])("finds the verse through the typos: %s", async (query, book, chapter, verse) => {
+    expect((await searchBibleRanked(String(query), "KJV", 5))[0]).toMatchObject({ book, chapter, verse });
+  });
+
+  it("keeps the first letter when the word is long", async () => {
+    // "shepard" is two edits from both "shepherd" and "heard"; only one of them
+    // starts the way the person typed.
+    const top = (await searchBibleRanked("shepard", "KJV", 5)).map((r) => r.text.toLowerCase());
+    expect(top.some((text) => text.includes("shepherd"))).toBe(true);
+    expect(top.every((text) => !text.includes("heard") || text.includes("shepherd"))).toBe(true);
+  });
+
+  it("lets the surrounding words settle an ambiguous slip", async () => {
+    // "trut" is one letter from "truth" (commoner) and "trust" (wanted here).
+    expect((await searchBibleRanked("trut in the lord with all thine heart", "KJV", 5))[0])
+      .toMatchObject({ book: "Proverbs", chapter: 3, verse: 5 });
+    // ... and the commoner reading still wins where the verse actually supports it.
+    const top = (await searchBibleRanked("thy word is trut", "KJV", 5)).map((r) => r.text.toLowerCase());
+    expect(top.some((text) => text.includes("truth"))).toBe(true);
+  });
+});

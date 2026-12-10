@@ -1009,20 +1009,24 @@ function getSearchTokenSynonyms(): Map<string, Set<string>> {
   return map;
 }
 
-/** True when the verse carries a synonym of this query word, but not the word itself. */
-function hasSynonymInSet(token: string, textTokenSet: Set<string>): boolean {
-  const synonyms = getSearchTokenSynonyms().get(token);
-  if (!synonyms) return false;
-  for (const synonym of synonyms) {
-    if (textTokenSet.has(synonym)) return true;
-  }
-  return false;
+/**
+ * The synonyms of each query word, worked out once per search. Scoring runs over tens of
+ * thousands of verses, so the lookup has to happen here and not inside those loops.
+ * Entries are null for the ordinary words that have no synonyms, which is most of them.
+ */
+type QuerySynonyms = readonly (ReadonlySet<string> | null)[];
+
+function buildQuerySynonyms(normalizedQueryTokens: readonly string[]): QuerySynonyms {
+  const synonyms = getSearchTokenSynonyms();
+  return normalizedQueryTokens.map((token) => synonyms.get(token) ?? null);
 }
 
-/** Same word, or close enough to count for part of its weight. */
-function tokensAreEquivalent(queryToken: string, textToken: string): boolean {
-  if (queryToken === textToken) return true;
-  return getSearchTokenSynonyms().get(queryToken)?.has(textToken) ?? false;
+/** True when the verse carries a synonym of this query word. */
+function setHasAny(candidates: ReadonlySet<string>, textTokenSet: Set<string>): boolean {
+  for (const candidate of candidates) {
+    if (textTokenSet.has(candidate)) return true;
+  }
+  return false;
 }
 
 function buildNormalizedSearchVocabulary(
@@ -1073,16 +1077,33 @@ function buildSearchVocabulary(
   return vocabulary;
 }
 
+type VocabularyMatch = { word: string; distance: number; frequency: number };
+
 /** The most similar word the Bible actually uses (ties go to the more common word), or null. */
 function findClosestVocabularyWord(
   token: string,
   vocabulary: Map<string, number>,
   maxDist: number,
   firstLetter: "same-first-letter" | "any-first-letter",
-): { word: string; distance: number; frequency: number } | null {
-  let bestCandidate: string | null = null;
-  let bestDistance = Number.POSITIVE_INFINITY;
-  let bestFrequency = -1;
+): VocabularyMatch | null {
+  return findClosestVocabularyWords(token, vocabulary, maxDist, firstLetter)[0] ?? null;
+}
+
+/**
+ * The closest real words, best first. More than one matters when a slip is genuinely
+ * ambiguous: "trut" is one letter from both "truth" and "trust", and the word frequency
+ * alone picks the wrong one for "trut in the lord". The caller tries both against the text.
+ */
+function findClosestVocabularyWords(
+  token: string,
+  vocabulary: Map<string, number>,
+  maxDist: number,
+  firstLetter: "same-first-letter" | "any-first-letter",
+  limit = 2,
+): VocabularyMatch[] {
+  const best: VocabularyMatch[] = [];
+  const isBetter = (a: VocabularyMatch, b: VocabularyMatch) =>
+    a.distance !== b.distance ? a.distance < b.distance : a.frequency > b.frequency;
   for (const [candidate, frequency] of vocabulary) {
     if (candidate.length < 3 || Math.abs(candidate.length - token.length) > maxDist) continue;
     if (firstLetter === "same-first-letter") {
@@ -1102,13 +1123,16 @@ function findClosestVocabularyWord(
     if (distance === 1 && candidate.length === token.length && [...candidate].sort().join("") === [...token].sort().join("")) {
       distance = 0.5;
     }
-    if (distance < bestDistance || (distance === bestDistance && frequency > bestFrequency)) {
-      bestCandidate = candidate;
-      bestDistance = distance;
-      bestFrequency = frequency;
+    const match: VocabularyMatch = { word: candidate, distance, frequency };
+    if (best.length < limit) {
+      best.push(match);
+      best.sort((a, b) => (isBetter(a, b) ? -1 : 1));
+    } else if (isBetter(match, best[best.length - 1])) {
+      best[best.length - 1] = match;
+      best.sort((a, b) => (isBetter(a, b) ? -1 : 1));
     }
   }
-  return bestCandidate === null ? null : { word: bestCandidate, distance: bestDistance, frequency: bestFrequency };
+  return best;
 }
 
 export function repairSearchQuery(
@@ -1116,20 +1140,62 @@ export function repairSearchQuery(
   translation: BibleTranslation,
   data: RawBibleData,
 ): string {
+  return repairSearchQueryReadings(query, translation, data)[0] ?? normalizeSearchText(query);
+}
+
+/** How many close-but-different repairs are worth carrying. Each one costs a pass over the candidates. */
+const MAX_AMBIGUOUS_REPAIRS = 2;
+
+/** What a second reading of an ambiguous slip is worth next to the first. */
+const ALTERNATE_READING_WEIGHT = 0.93;
+
+/** Widen the search to a synonym only while it stays this rare. Scoring still credits the rest. */
+const SYNONYM_INDEX_EXPANSION_LIMIT = 1500;
+
+/** A real word this rare may still be a slip for a commoner one; above this, take it as written. */
+const REAL_WORD_RETYPE_MAX_FREQUENCY = 40;
+/** And only when the other word is this much more common, so a real choice is never overruled. */
+const REAL_WORD_RETYPE_FREQUENCY_RATIO = 10;
+
+/**
+ * The repaired query, then up to two alternative readings of it.
+ *
+ * A mistyped word is often one letter from two real words: "trut" is one from "truth" and
+ * one from "trust". Picking by word frequency alone answers "trut in the lord" with "truth",
+ * when the verse wanted is "Trust in the LORD". Rather than guess harder, hand both readings
+ * to the search and let the one that actually forms a verse win.
+ */
+function repairSearchQueryReadings(
+  query: string,
+  translation: BibleTranslation,
+  data: RawBibleData,
+): string[] {
   const normalized = normalizeSearchText(query);
-  if (!normalized) return normalized;
+  if (!normalized) return [normalized];
 
   const vocabulary = buildSearchVocabulary(translation, data);
-  const corrected = normalized.split(" ").filter(Boolean).map((token) => {
+  // position in the sentence -> an equally close word that was not chosen
+  const alternatives: Array<{ index: number; word: string; gap: number }> = [];
+  const corrected = normalized.split(" ").filter(Boolean).map((token, tokenIndex) => {
     const alias = COMMON_SEARCH_TOKEN_ALIASES.get(token);
     if (alias) return alias;
 
-    if (
-      token.length < 3 ||
-      SEARCH_STOP_WORDS.has(token) ||
-      /^\d+$/.test(token) ||
-      vocabulary.has(token)
-    ) {
+    if (token.length < 3 || SEARCH_STOP_WORDS.has(token) || /^\d+$/.test(token)) {
+      return token;
+    }
+
+    const ownFrequency = vocabulary.get(token);
+    if (ownFrequency !== undefined) {
+      // The word is really in the Bible, so it stands. But some slips land on another real
+      // word: "hart" is a deer, and the Bible has it, yet "with all thine hart" is plainly
+      // "heart". When a word this rare sits one letter from a far commoner one, offer that
+      // as a second reading and let the verses decide, rather than overruling what was typed.
+      if (ownFrequency <= REAL_WORD_RETYPE_MAX_FREQUENCY) {
+        const commoner = findClosestVocabularyWords(token, vocabulary, 1, "same-first-letter", 3)
+          .filter((match) => match.word !== token)
+          .find((match) => match.frequency >= ownFrequency * REAL_WORD_RETYPE_FREQUENCY_RATIO);
+        if (commoner) alternatives.push({ index: tokenIndex, word: commoner.word, gap: 0.5 });
+      }
       return token;
     }
 
@@ -1141,26 +1207,72 @@ export function repairSearchQuery(
     const variants = token[0] === "i" ? [token, `l${token.slice(1)}`] : [token];
     const rank = (a: { distance: number; frequency: number }, b: { distance: number; frequency: number }) =>
       a.distance - b.distance || b.frequency - a.frequency;
-    const sameFirst = variants
-      .map((variant) => findClosestVocabularyWord(variant, vocabulary, maxDist, "same-first-letter"))
-      .filter((match): match is NonNullable<typeof match> => match !== null)
-      .sort(rank)[0] ?? null;
+    const sameFirstMatches = variants
+      .flatMap((variant) => findClosestVocabularyWords(variant, vocabulary, maxDist, "same-first-letter"))
+      .sort(rank);
+    const sameFirst = sameFirstMatches[0] ?? null;
     const otherFirst = findClosestVocabularyWord(token, vocabulary, maxDist, "any-first-letter");
-    // On a tie, a different-first-letter word still wins when it is far more common ("father" over "asher").
+    // On a tie a different-first-letter word can still win when it is far more common
+    // ("father" over "asher") - but only on a short word, where the first letter is a big
+    // share of the evidence. On a longer word people rarely mistype the first letter, and
+    // letting frequency win there turned "shepard" into "heard".
+    const tieCanFlipFirstLetter = token.length <= 5;
     const closest = otherFirst && (
       !sameFirst
       || otherFirst.distance < sameFirst.distance
-      || (otherFirst.distance === sameFirst.distance && otherFirst.frequency >= sameFirst.frequency * 10)
+      || (
+        tieCanFlipFirstLetter
+        && otherFirst.distance === sameFirst.distance
+        && otherFirst.frequency >= sameFirst.frequency * 10
+      )
     )
       ? otherFirst.word
       : sameFirst?.word ?? null;
+
+    // Remember a rival that is just as close, so the caller can try it as well.
+    const chosen = [otherFirst, ...sameFirstMatches].find((match) => match?.word === closest) ?? null;
+    const rival = [...sameFirstMatches, otherFirst]
+      .filter((match): match is VocabularyMatch => Boolean(match) && match!.word !== closest)
+      .sort(rank)[0];
+    if (closest && chosen && rival) {
+      const gap = rival.distance - chosen.distance;
+      if (gap <= 0.5) alternatives.push({ index: tokenIndex, word: rival.word, gap });
+    }
+
     return closest ?? token;
   });
 
-  return corrected.join(" ")
-    .replace(/\breverse\b(?=.*\bcaptivity\b)/g, "turn")
-    .replace(/\s+/g, " ")
-    .trim();
+  const tidy = (words: string[]) =>
+    words.join(" ")
+      .replace(/\breverse\b(?=.*\bcaptivity\b)/g, "turn")
+      .replace(/\s+/g, " ")
+      .trim();
+
+  const readings = [tidy(corrected)];
+  // A second reading only pays off when there are other words to judge it against: it wins
+  // because "trust in the lord" is a verse and "truth in the lord" is not. On a one-word
+  // query there is nothing to weigh it with, so don't pay for it.
+  if (corrected.length < 2) return readings;
+
+  // Closest call first: that is where the choice was most nearly a coin toss.
+  const closest = alternatives.sort((a, b) => a.gap - b.gap).slice(0, MAX_AMBIGUOUS_REPAIRS);
+  for (const alternative of closest) {
+    const swapped = [...corrected];
+    swapped[alternative.index] = alternative.word;
+    const reading = tidy(swapped);
+    if (!readings.includes(reading)) readings.push(reading);
+  }
+
+  // Two shaky words in one query need a reading that fixes both at once. "trut ... thine
+  // hart" is "trust ... thine heart", and swapping one word at a time never gets there.
+  if (closest.length > 1) {
+    const swapped = [...corrected];
+    for (const alternative of closest) swapped[alternative.index] = alternative.word;
+    const reading = tidy(swapped);
+    if (!readings.includes(reading)) readings.push(reading);
+  }
+
+  return readings;
 }
 
 function getSearchTokenWeight(
@@ -1175,6 +1287,7 @@ function weightedTokenCoverage(
   queryTokens: string[],
   textTokenSet: Set<string>,
   queryTokenWeights: number[],
+  querySynonyms?: QuerySynonyms,
 ): number {
   const totalWeight = queryTokenWeights.reduce((sum, weight) => sum + weight, 0);
   if (totalWeight <= 0) return 0;
@@ -1182,7 +1295,8 @@ function weightedTokenCoverage(
   const matchedWeight = queryTokens.reduce((sum, token, index) => {
     if (textTokenSet.has(token)) return sum + queryTokenWeights[index];
     // A synonym still counts, at a discount, so "mercy" can reach "mercies ... compassions".
-    if (hasSynonymInSet(token, textTokenSet)) {
+    const synonyms = querySynonyms?.[index];
+    if (synonyms && setHasAny(synonyms, textTokenSet)) {
       return sum + queryTokenWeights[index] * SYNONYM_MATCH_CREDIT;
     }
     return sum;
@@ -1195,6 +1309,7 @@ function weightedOrderedTokenCoverage(
   queryTokens: string[],
   textTokens: string[],
   queryTokenWeights: number[],
+  querySynonyms?: QuerySynonyms,
 ): number {
   const totalWeight = queryTokenWeights.reduce((sum, weight) => sum + weight, 0);
   if (totalWeight <= 0 || textTokens.length === 0) return 0;
@@ -1209,10 +1324,13 @@ function weightedOrderedTokenCoverage(
       (textToken, textIndex) => textIndex >= startIndex && queryToken === textToken,
     );
     if (foundIndex === -1) {
-      foundIndex = textTokens.findIndex(
-        (textToken, textIndex) => textIndex >= startIndex && tokensAreEquivalent(queryToken, textToken),
-      );
-      credit = SYNONYM_MATCH_CREDIT;
+      const synonyms = querySynonyms?.[index];
+      if (synonyms) {
+        foundIndex = textTokens.findIndex(
+          (textToken, textIndex) => textIndex >= startIndex && synonyms.has(textToken),
+        );
+        credit = SYNONYM_MATCH_CREDIT;
+      }
     }
     if (foundIndex === -1) continue;
     matchedWeight += queryTokenWeights[index] * credit;
@@ -1222,7 +1340,11 @@ function weightedOrderedTokenCoverage(
   return matchedWeight / totalWeight;
 }
 
-function nearbyPairCoverage(queryTokens: string[], textTokens: string[]): number {
+function nearbyPairCoverage(
+  queryTokens: string[],
+  textTokens: string[],
+  querySynonyms?: QuerySynonyms,
+): number {
   if (queryTokens.length < 2 || textTokens.length === 0) return 0;
 
   let matchedPairs = 0;
@@ -1230,11 +1352,15 @@ function nearbyPairCoverage(queryTokens: string[], textTokens: string[]): number
   for (let index = 0; index < queryTokens.length - 1; index += 1) {
     const first = queryTokens[index];
     const second = queryTokens[index + 1];
-    const firstIndex = textTokens.findIndex((textToken) => tokensAreEquivalent(first, textToken));
+    const firstSynonyms = querySynonyms?.[index];
+    const secondSynonyms = querySynonyms?.[index + 1];
+    const firstIndex = textTokens.findIndex(
+      (textToken) => textToken === first || (firstSynonyms?.has(textToken) ?? false),
+    );
     if (firstIndex === -1) continue;
 
     const window = textTokens.slice(firstIndex + 1, firstIndex + 4);
-    if (window.some((textToken) => tokensAreEquivalent(second, textToken))) {
+    if (window.some((textToken) => textToken === second || (secondSynonyms?.has(textToken) ?? false))) {
       matchedPairs += 1;
     }
   }
@@ -1377,6 +1503,7 @@ function scoreVerseMatch(
   normalizedQueryTokens: string[],
   queryTokenWeights: number[],
   queryContent: string[],
+  querySynonyms?: QuerySynonyms,
 ): number {
   if (!normalizedQuery) return 0;
 
@@ -1393,15 +1520,17 @@ function scoreVerseMatch(
   if (textTokens.length === 0 || queryTokens.length === 0) return 0;
 
   const textTokenSet = entry.searchTokenSet ?? new Set(textTokens);
-  const tokenMatches = normalizedQueryTokens.filter(
-    (token) => textTokenSet.has(token) || hasSynonymInSet(token, textTokenSet),
-  ).length;
+  const tokenMatches = normalizedQueryTokens.filter((token, index) => {
+    if (textTokenSet.has(token)) return true;
+    const synonyms = querySynonyms?.[index];
+    return synonyms ? setHasAny(synonyms, textTokenSet) : false;
+  }).length;
   const numericReferenceMatch = numericReferenceCoverage(queryTokens, entry);
   if (tokenMatches === 0 && numericReferenceMatch === 0) return 0;
 
-  const tokenCoverage = weightedTokenCoverage(normalizedQueryTokens, textTokenSet, queryTokenWeights);
-  const orderedCoverage = weightedOrderedTokenCoverage(normalizedQueryTokens, textTokens, queryTokenWeights);
-  const pairCoverage = nearbyPairCoverage(normalizedQueryTokens, textTokens);
+  const tokenCoverage = weightedTokenCoverage(normalizedQueryTokens, textTokenSet, queryTokenWeights, querySynonyms);
+  const orderedCoverage = weightedOrderedTokenCoverage(normalizedQueryTokens, textTokens, queryTokenWeights, querySynonyms);
+  const pairCoverage = nearbyPairCoverage(normalizedQueryTokens, textTokens, querySynonyms);
   const textContent = entry.searchContentTokens ?? contentTokens(textTokens);
   // A compact phrase beats words scattered through a long verse/window.
   // Keep a little separation below an exact quotation for inflection changes
@@ -1440,9 +1569,10 @@ function scoreVerseUpperBound(
   tokens: string[],
   weights: number[],
   queryContent: string[],
+  querySynonyms?: QuerySynonyms,
 ): number {
   const textTokens = entry.searchTokenSet!;
-  const coverage = weightedTokenCoverage(tokens, textTokens, weights);
+  const coverage = weightedTokenCoverage(tokens, textTokens, weights, querySynonyms);
   const contentMatches = queryContent.filter((token) => textTokens.has(token)).length;
   const contentCoverage = queryContent.length >= 2 ? contentMatches / queryContent.length : 0;
   const possiblePairs = tokens.slice(1).filter((token, i) => textTokens.has(tokens[i]) && textTokens.has(token)).length;
@@ -1475,24 +1605,46 @@ async function searchBibleInTranslation(
     .filter((target): target is NonNullable<typeof target> => Boolean(target));
   const results: RankedSearchResult[] = [];
   await warmSearchVocabulary(translation, data);
-  const repairedQuery = repairSearchQuery(query, translation, data);
+  const repairedReadings = repairSearchQueryReadings(query, translation, data);
+  // The signals were read from what the person typed. If a slip stopped a well-known quote
+  // being recognised, look again at the repaired wording - otherwise "the lordd is my shepard"
+  // scores like any other verse mentioning the LORD.
+  if (!signals.aliasReference && repairedReadings[0] && repairedReadings[0] !== normalizeSearchText(query)) {
+    const repairedSignals = buildBibleSearchSignals(repairedReadings[0]);
+    signals = {
+      aliasReference: repairedSignals.aliasReference,
+      conceptReferences: new Set([...signals.conceptReferences, ...repairedSignals.conceptReferences]),
+    };
+  }
   const normalizedVocabulary = buildNormalizedSearchVocabulary(translation, data);
   const spelledQuery = normalizeSearchText(query)
     .split(" ")
     .map((w) => numberSearchWord(w) ?? canonicalizeSearchSpelling(w))
     .join(" ");
 
-  const queryVariants = Array.from(
-    new Set([
-      normalizeSearchText(query),
-      spelledQuery,
-      normalizeSearchText(repairedQuery),
-      // Modal wording varies between spoken quotations and translations.
-      normalizeSearchText(query).replace(/\bshall\b/g, "should"),
-    ].filter(Boolean)),
-  ).map((variant) => ({
-    normalizedQuery: variant,
-    queryTokens: tokenizeSearch(variant),
+  // A second reading of an ambiguous slip is a guess, so it scores just below the others.
+  // Without this, "shepard" read as "heard" matches Genesis word for word and buries the
+  // shepherd verses the person was asking for.
+  const readings: Array<{ text: string; weight: number }> = [
+    { text: normalizeSearchText(query), weight: 1 },
+    { text: spelledQuery, weight: 1 },
+    ...repairedReadings.map((reading, index) => ({
+      text: normalizeSearchText(reading),
+      weight: index === 0 ? 1 : ALTERNATE_READING_WEIGHT,
+    })),
+    // Modal wording varies between spoken quotations and translations.
+    { text: normalizeSearchText(query).replace(/\bshall\b/g, "should"), weight: 1 },
+  ].filter((reading) => Boolean(reading.text));
+
+  const readingWeights = new Map<string, number>();
+  for (const reading of readings) {
+    readingWeights.set(reading.text, Math.max(readingWeights.get(reading.text) ?? 0, reading.weight));
+  }
+
+  const queryVariants = [...readingWeights].map(([text, weight]) => ({
+    normalizedQuery: text,
+    readingWeight: weight,
+    queryTokens: tokenizeSearch(text),
   })).map((variant) => ({
     ...variant,
     normalizedQueryTokens: variant.queryTokens.map((token) => normalizeSearchToken(token)),
@@ -1500,6 +1652,11 @@ async function searchBibleInTranslation(
     queryTokenWeights: variant.queryTokens.map((token) =>
       getSearchTokenWeight(token, normalizedVocabulary),
     ),
+    querySynonyms: buildQuerySynonyms(variant.queryTokens.map((token) => normalizeSearchToken(token))),
+    // Constant for the whole search; it used to be recomputed for every candidate verse.
+    numericCap: variant.queryTokens.some(
+      (token) => !/^\d+$/.test(token) && !SEARCH_ORDINAL_MAP.has(token),
+    ) ? 0.38 : 0.78,
   }));
 
   const scopedBook = scope?.book ? normalizeSearchScopeBook(scope.book) : undefined;
@@ -1513,9 +1670,30 @@ async function searchBibleInTranslation(
     const weights = new Map<number, number>();
     const totalWeight = variant.queryTokenWeights.reduce((sum, weight) => sum + weight, 0);
     variant.normalizedQueryTokens.forEach((token, tokenIndex) => {
-      const ids = index.tokens.get(token) ?? [];
-      for (const id of ids) {
-        weights.set(id, (weights.get(id) ?? 0) + variant.queryTokenWeights[tokenIndex]);
+      const weight = variant.queryTokenWeights[tokenIndex];
+      const counted = new Set<number>();
+      for (const id of index.tokens.get(token) ?? []) {
+        counted.add(id);
+        weights.set(id, (weights.get(id) ?? 0) + weight);
+      }
+      // Without this a verse that only a synonym reaches is never a candidate, so it is
+      // dropped before anything scores it. Each word counts once per verse, at most.
+      const synonyms = variant.querySynonyms[tokenIndex];
+      if (!synonyms) return;
+      for (const synonym of synonyms) {
+        const ids = index.tokens.get(synonym);
+        // A synonym as common as "lord" appears in thousands of verses, and pulling them
+        // all in doubles the work of every search that says "God". A verse whose only link
+        // to the query is a word that ordinary is not the verse being looked for - it will
+        // already be a candidate through one of its rarer words. Widening the net is worth
+        // it for a distinctive word ("charity", "Ghost", "succour"), so cap it by how much
+        // of the Bible the word covers.
+        if (!ids || ids.length > SYNONYM_INDEX_EXPANSION_LIMIT) continue;
+        for (const id of ids) {
+          if (counted.has(id)) continue;
+          counted.add(id);
+          weights.set(id, (weights.get(id) ?? 0) + weight * SYNONYM_MATCH_CREDIT);
+        }
       }
     });
     for (const [id, weight] of weights) {
@@ -1546,23 +1724,33 @@ async function searchBibleInTranslation(
       continue;
     }
 
-    if (coverage < 1 && queryVariants.every((variant) => {
-      const hasNonNumeric = variant.queryTokens.some(
-        (token) => !/^\d+$/.test(token) && !SEARCH_ORDINAL_MAP.has(token),
-      );
-      const cap = hasNonNumeric ? 0.38 : 0.78;
-      return (
-        Math.max(
-          scoreVerseUpperBound(entry, variant.normalizedQueryTokens, variant.queryTokenWeights, variant.queryContent),
-          numericReferenceCoverage(variant.queryTokens, entry) * cap,
-        ) + 1e-9 < cutoff
-      );
-    })) continue;
+    // One bound per reading, worked out once: it decides whether this verse is worth
+    // scoring at all, and then in what order the readings are tried.
+    const bounds = queryVariants.map((variant) => Math.max(
+      scoreVerseUpperBound(
+        entry,
+        variant.normalizedQueryTokens,
+        variant.queryTokenWeights,
+        variant.queryContent,
+        variant.querySynonyms,
+      ) * variant.readingWeight,
+      numericReferenceCoverage(variant.queryTokens, entry) * variant.numericCap,
+    ));
+
+    if (coverage < 1 && bounds.every((bound) => bound + 1e-9 < cutoff)) continue;
 
     let bestScore = 0;
     let bestTokens: string[] = [];
 
-    for (const variant of queryVariants) {
+    // Most readings of a query are near-identical, so the first one usually settles it.
+    // Taking them best-bound first lets the rest be skipped without being scored.
+    const readingOrder = bounds
+      .map((bound, index) => ({ bound, index }))
+      .sort((a, b) => b.bound - a.bound);
+
+    for (const { bound, index: variantIndex } of readingOrder) {
+      if (bound <= bestScore) break;
+      const variant = queryVariants[variantIndex];
       const score = scoreVerseMatch(
         entry,
         variant.normalizedQuery,
@@ -1570,7 +1758,8 @@ async function searchBibleInTranslation(
         variant.normalizedQueryTokens,
         variant.queryTokenWeights,
         variant.queryContent,
-      );
+        variant.querySynonyms,
+      ) * variant.readingWeight;
       if (score > bestScore) {
         bestScore = score;
         bestTokens = variant.queryTokens;

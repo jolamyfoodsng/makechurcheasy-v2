@@ -42,6 +42,10 @@ import ScriptureGoldCircleGalleryCard from "./ScriptureGoldCircleGalleryCard";
 import ScriptureGoldCircleEditor from "./ScriptureGoldCircleEditor";
 import ScriptureGoldCirclePreview from "./ScriptureGoldCirclePreview";
 import { deleteScriptureGoldCircleTheme, listScriptureGoldCircleThemes, renameScriptureGoldCircleTheme, type ScriptureGoldCircleTheme } from "../multiview/scriptureGoldCircleLook";
+import ScriptureGoldFrameGalleryCard from "./ScriptureGoldFrameGalleryCard";
+import ScriptureGoldFrameEditor from "./ScriptureGoldFrameEditor";
+import ScriptureGoldFramePreview from "./ScriptureGoldFramePreview";
+import { deleteScriptureGoldFrameTheme, listScriptureGoldFrameThemes, renameScriptureGoldFrameTheme, type ScriptureGoldFrameTheme } from "../multiview/scriptureGoldFrameLook";
 import {
   listCustomMultiViewLooks,
   refreshMultiviewLookCatalog,
@@ -49,12 +53,13 @@ import {
   type CustomMultiViewLook,
 } from "../multiview/customLookCatalog";
 
-/** A "My" tab entry from any of the three scripture+camera looks, tagged by which one it is so the
+/** A "My" tab entry from any of the four scripture+camera looks, tagged by which one it is so the
  *  card knows which preview/editor/CRUD functions to use (they're mixed together in one list). */
 type MyThemeEntry =
   | { kind: "circle"; theme: ScriptureCircleTheme }
   | { kind: "arch"; theme: ScriptureArchTheme }
-  | { kind: "gold-circle"; theme: ScriptureGoldCircleTheme };
+  | { kind: "gold-circle"; theme: ScriptureGoldCircleTheme }
+  | { kind: "gold-frame"; theme: ScriptureGoldFrameTheme };
 import "./MultiViewGalleryPage.css";
 
 // ── Dock layout storage helpers ────────────────────────────────────────────
@@ -409,15 +414,32 @@ export default function MultiViewGalleryPage() {
     setGoldCircleThemes(listScriptureGoldCircleThemes());
   }, []);
 
-  // The "My" tab lists saved themes from all three scripture+camera looks together, newest first.
+  // Scripture Gold Frame — same editor/theme pattern as Scripture Circle, its own state.
+  const [editingGoldFrame, setEditingGoldFrame] = useState(false);
+  const [editingGoldFrameThemeId, setEditingGoldFrameThemeId] = useState<string | undefined>(undefined);
+  const [goldFrameThemes, setGoldFrameThemes] = useState<ScriptureGoldFrameTheme[]>(() => listScriptureGoldFrameThemes());
+
+  const openGoldFrameEditor = useCallback((themeId?: string) => {
+    setEditingGoldFrameThemeId(themeId);
+    setEditingGoldFrame(true);
+  }, []);
+
+  const closeGoldFrameEditor = useCallback(() => {
+    setEditingGoldFrame(false);
+    setEditingGoldFrameThemeId(undefined);
+    setGoldFrameThemes(listScriptureGoldFrameThemes());
+  }, []);
+
+  // The "My" tab lists saved themes from all four scripture+camera looks together, newest first.
   const myThemeEntries = useMemo<MyThemeEntry[]>(() => {
     const entries: MyThemeEntry[] = [
       ...circleThemes.map((theme): MyThemeEntry => ({ kind: "circle", theme })),
       ...archThemes.map((theme): MyThemeEntry => ({ kind: "arch", theme })),
       ...goldCircleThemes.map((theme): MyThemeEntry => ({ kind: "gold-circle", theme })),
+      ...goldFrameThemes.map((theme): MyThemeEntry => ({ kind: "gold-frame", theme })),
     ];
     return entries.sort((a, b) => b.theme.updatedAt.localeCompare(a.theme.updatedAt));
-  }, [circleThemes, archThemes, goldCircleThemes]);
+  }, [circleThemes, archThemes, goldCircleThemes, goldFrameThemes]);
 
   // Native confirm()/prompt() are never used in this app — the dialog plugin's confirm/ask
   // commands aren't in src-tauri/capabilities (only dialog:allow-save is granted), so calling them
@@ -438,9 +460,12 @@ export default function MultiViewGalleryPage() {
     } else if (deleteThemeTarget.kind === "arch") {
       deleteScriptureArchTheme(deleteThemeTarget.theme.id);
       setArchThemes(listScriptureArchThemes());
-    } else {
+    } else if (deleteThemeTarget.kind === "gold-circle") {
       deleteScriptureGoldCircleTheme(deleteThemeTarget.theme.id);
       setGoldCircleThemes(listScriptureGoldCircleThemes());
+    } else {
+      deleteScriptureGoldFrameTheme(deleteThemeTarget.theme.id);
+      setGoldFrameThemes(listScriptureGoldFrameThemes());
     }
     setDeleteThemeTarget(null);
   }, [deleteThemeTarget]);
@@ -460,9 +485,12 @@ export default function MultiViewGalleryPage() {
       } else if (renameThemeTarget.kind === "arch") {
         renameScriptureArchTheme(renameThemeTarget.theme.id, name);
         setArchThemes(listScriptureArchThemes());
-      } else {
+      } else if (renameThemeTarget.kind === "gold-circle") {
         renameScriptureGoldCircleTheme(renameThemeTarget.theme.id, name);
         setGoldCircleThemes(listScriptureGoldCircleThemes());
+      } else {
+        renameScriptureGoldFrameTheme(renameThemeTarget.theme.id, name);
+        setGoldFrameThemes(listScriptureGoldFrameThemes());
       }
     }
     setRenameThemeTarget(null);
@@ -471,8 +499,9 @@ export default function MultiViewGalleryPage() {
   const openEditorForEntry = useCallback((entry: MyThemeEntry) => {
     if (entry.kind === "circle") openCircleEditor(entry.theme.id);
     else if (entry.kind === "arch") openArchEditor(entry.theme.id);
-    else openGoldCircleEditor(entry.theme.id);
-  }, [openCircleEditor, openArchEditor, openGoldCircleEditor]);
+    else if (entry.kind === "gold-circle") openGoldCircleEditor(entry.theme.id);
+    else openGoldFrameEditor(entry.theme.id);
+  }, [openCircleEditor, openArchEditor, openGoldCircleEditor, openGoldFrameEditor]);
 
   // ── Seed server file with any existing added IDs on mount ──
   useEffect(() => {
@@ -518,8 +547,8 @@ export default function MultiViewGalleryPage() {
     return list;
   }, [filter, search, addedIds]);
 
-  // The Scripture Circle, Scripture Arch and Scripture Gold Circle looks are always shown on All
-  // and Scripture, unless a search rules them out.
+  // The Scripture Circle, Scripture Arch, Scripture Gold Circle and Scripture Gold Frame looks are
+  // always shown on All and Scripture, unless a search rules them out.
   const showScriptureCircle =
     (filter === "all" || filter === "scripture") &&
     (!search.trim() || "scripture circle camera verse".includes(search.trim().toLowerCase()));
@@ -529,8 +558,11 @@ export default function MultiViewGalleryPage() {
   const showScriptureGoldCircle =
     (filter === "all" || filter === "scripture") &&
     (!search.trim() || "scripture gold circle camera verse".includes(search.trim().toLowerCase()));
+  const showScriptureGoldFrame =
+    (filter === "all" || filter === "scripture") &&
+    (!search.trim() || "scripture gold frame camera verse".includes(search.trim().toLowerCase()));
 
-  // Admin-uploaded custom Multi-View looks (see customLookCatalog.ts). Unlike the three Scripture
+  // Admin-uploaded custom Multi-View looks (see customLookCatalog.ts). Unlike the four Scripture
   // looks above, there can be an arbitrary, growing number of these, so they're shown generically
   // as a list rather than one card per named design. Each one is already a usable Dock entry the
   // moment it's published — there is no separate "add to OBS" step here, so this card is purely
@@ -651,6 +683,20 @@ export default function MultiViewGalleryPage() {
     );
   }
 
+  if (editingGoldFrame) {
+    return (
+      <>
+        <ScriptureGoldFrameEditor obsConnected={obsConnected} themeId={editingGoldFrameThemeId} onBack={closeGoldFrameEditor} onNotify={showToast} />
+        {toast && (
+          <div className={`mvg-toast mvg-toast--${toast.type}`}>
+            <Icon name={toast.type === "success" ? "check_circle" : "info"} size={18} />
+            <span>{toast.message}</span>
+          </div>
+        )}
+      </>
+    );
+  }
+
   if (editingGoldCircle) {
     return (
       <>
@@ -723,11 +769,12 @@ export default function MultiViewGalleryPage() {
         </div>
 
         {/* Layout grid */}
-        {filtered.length > 0 || showScriptureCircle || showScriptureArch || showScriptureGoldCircle || visibleCustomLooks.length > 0 || (filter === "my" && myThemeEntries.length > 0) ? (
+        {filtered.length > 0 || showScriptureCircle || showScriptureArch || showScriptureGoldCircle || showScriptureGoldFrame || visibleCustomLooks.length > 0 || (filter === "my" && myThemeEntries.length > 0) ? (
           <div className="mvg-grid">
             {showScriptureCircle && <ScriptureCircleGalleryCard onEdit={() => openCircleEditor(undefined)} />}
             {showScriptureArch && <ScriptureArchGalleryCard onEdit={() => openArchEditor(undefined)} />}
             {showScriptureGoldCircle && <ScriptureGoldCircleGalleryCard onEdit={() => openGoldCircleEditor(undefined)} />}
+            {showScriptureGoldFrame && <ScriptureGoldFrameGalleryCard onEdit={() => openGoldFrameEditor(undefined)} />}
             {visibleCustomLooks.map((look) => (
               <div key={look.lookId} className="mvg-card">
                 <div className="mvg-card-preview">
@@ -745,13 +792,14 @@ export default function MultiViewGalleryPage() {
             ))}
             {filter === "my" && myThemeEntries.map((entry) => {
               const { theme } = entry;
-              const kindLabel = entry.kind === "circle" ? "Scripture Circle" : entry.kind === "arch" ? "Scripture Arch" : "Scripture Gold Circle";
+              const kindLabel = entry.kind === "circle" ? "Scripture Circle" : entry.kind === "arch" ? "Scripture Arch" : entry.kind === "gold-circle" ? "Scripture Gold Circle" : "Scripture Gold Frame";
               return (
                 <div key={`${entry.kind}:${theme.id}`} className="mvg-card">
                   <div className="mvg-card-preview">
                     {entry.kind === "circle" && <ScriptureCirclePreview settings={entry.theme.settings} placeholder="Camera" />}
                     {entry.kind === "arch" && <ScriptureArchPreview settings={entry.theme.settings} placeholder="Camera" />}
                     {entry.kind === "gold-circle" && <ScriptureGoldCirclePreview settings={entry.theme.settings} placeholder="Camera" />}
+                    {entry.kind === "gold-frame" && <ScriptureGoldFramePreview settings={entry.theme.settings} placeholder="Camera" />}
                     <span className="mvg-card-slots">Camera + Scripture</span>
                   </div>
                   <div className="mvg-card-info">

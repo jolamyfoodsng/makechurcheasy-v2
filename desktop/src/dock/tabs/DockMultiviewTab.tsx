@@ -81,6 +81,18 @@ import {
   buildScriptureGoldCirclePanelUrl,
 } from "../../multiview/scriptureGoldCircleLook";
 import {
+  applyScriptureGoldFrameLook,
+  getScriptureGoldFrameTheme,
+  isScriptureGoldFrameLayoutId,
+  listScriptureGoldFrameThemes,
+  loadScriptureGoldFrameThemesFromDockData,
+  parseScriptureGoldFrameThemeId,
+  scriptureGoldFrameLayoutId,
+  SCRIPTURE_GOLD_FRAME_SCENE_NAME,
+  type ScriptureGoldFrameTheme,
+  buildScriptureGoldFramePanelUrl,
+} from "../../multiview/scriptureGoldFrameLook";
+import {
   listCustomMultiViewLooks,
   refreshMultiviewLookCatalog,
   MULTIVIEW_LOOKS_CATALOG_UPDATED_EVENT,
@@ -166,12 +178,14 @@ interface SavedMultiView {
   scriptureArchCameraSceneName?: string;
   /** Same idea as scriptureCircleCameraSceneName, for a Scripture Gold Circle theme card. */
   scriptureGoldCircleCameraSceneName?: string;
+  /** Same idea as scriptureCircleCameraSceneName, for a Scripture Gold Frame theme card. */
+  scriptureGoldFrameCameraSceneName?: string;
   /** Same idea as scriptureCircleCameraSceneName, for an admin-uploaded custom Multi-View look
    *  card (layoutId starts with "multiview-look:"). Overrides the look's saved camera scene for
    *  this card only. Unused by every other layout. */
   customLookCameraSceneName?: string;
   /** Zoom / position of the camera inside a single-camera look card (Scripture Circle, Arch,
-   *  Gold Circle, custom looks). Overrides the theme's saved framing for this card only. */
+   *  Gold Circle, Gold Frame, custom looks). Overrides the theme's saved framing for this card only. */
   lookCameraFraming?: LookCameraFraming;
   slotFraming: Record<string, { displayMode: "fill" | "fit" | "custom"; zoom: number; focalX: number; focalY: number }>;
   /** Base64 data-URL thumbnails of assigned scenes */
@@ -3355,7 +3369,7 @@ function MVTemplateDropdown({
                     <LayoutMiniPreview layout={l} />
                   </span>
                   <span className="dock-mv-template-item__name">{l.name}</span>
-                  {onDeleteTemplate && !isScriptureCircleLayoutId(l.id) && !isScriptureArchLayoutId(l.id) && !isScriptureGoldCircleLayoutId(l.id) && !isCustomLookLayoutId(l.id) && (
+                  {onDeleteTemplate && !isScriptureCircleLayoutId(l.id) && !isScriptureArchLayoutId(l.id) && !isScriptureGoldCircleLayoutId(l.id) && !isScriptureGoldFrameLayoutId(l.id) && !isCustomLookLayoutId(l.id) && (
                     <button
                       type="button"
                       className="dock-mv-template-item__delete-btn"
@@ -3622,6 +3636,7 @@ const MVCard = memo(function MVCard({
   onAssignScriptureCircleCamera,
   onAssignScriptureArchCamera,
   onAssignScriptureGoldCircleCamera,
+  onAssignScriptureGoldFrameCamera,
   onAssignCustomLookCamera,
   resolveLookCamera,
   onUpdateLookCameraFraming,
@@ -3660,6 +3675,7 @@ const MVCard = memo(function MVCard({
   onAssignScriptureCircleCamera: (id: string, sceneName: string) => void;
   onAssignScriptureArchCamera: (id: string, sceneName: string) => void;
   onAssignScriptureGoldCircleCamera: (id: string, sceneName: string) => void;
+  onAssignScriptureGoldFrameCamera: (id: string, sceneName: string) => void;
   onAssignCustomLookCamera: (id: string, sceneName: string) => void;
   resolveLookCamera: (mv: SavedMultiView) => LookCameraTarget | null;
   onUpdateLookCameraFraming: (id: string, framing: LookCameraFraming | null) => void;
@@ -3695,14 +3711,16 @@ const MVCard = memo(function MVCard({
   const isScriptureCircle = isScriptureCircleLayoutId(mv.layoutId);
   const isScriptureArch = isScriptureArchLayoutId(mv.layoutId);
   const isScriptureGoldCircle = isScriptureGoldCircleLayoutId(mv.layoutId);
+  const isScriptureGoldFrame = isScriptureGoldFrameLayoutId(mv.layoutId);
   const customLookId = parseCustomLookLayoutId(mv.layoutId);
   const isCustomLook = !!customLookId;
-  const isSingleCameraLook = isScriptureCircle || isScriptureArch || isScriptureGoldCircle || isCustomLook;
+  const isSingleCameraLook = isScriptureCircle || isScriptureArch || isScriptureGoldCircle || isScriptureGoldFrame || isCustomLook;
   const assignedCount = Object.values(mv.assignments).filter(Boolean).length;
   const allSlotsFilled = !!layout && (isSingleCameraLook || assignedCount >= layout.slots.length);
   const scriptureCircleScenes = obsScenes.filter((name) => name !== SCRIPTURE_CIRCLE_SCENE_NAME && !/^MV:/i.test(name));
   const scriptureArchScenes = obsScenes.filter((name) => name !== SCRIPTURE_ARCH_SCENE_NAME && !/^MV:/i.test(name));
   const scriptureGoldCircleScenes = obsScenes.filter((name) => name !== SCRIPTURE_GOLD_CIRCLE_SCENE_NAME && !/^MV:/i.test(name));
+  const scriptureGoldFrameScenes = obsScenes.filter((name) => name !== SCRIPTURE_GOLD_FRAME_SCENE_NAME && !/^MV:/i.test(name));
   const customLookScenes = obsScenes.filter((name) => (!customLookId || name !== customLookSceneName(customLookId)) && !/^MV:/i.test(name));
   const isPushing = pushingId === mv.id;
   const isClearing = clearingId === mv.id;
@@ -4095,6 +4113,26 @@ const MVCard = memo(function MVCard({
         </div>
       )}
 
+      {layout && isScriptureGoldFrame && (
+        <div className="dock-mv-assign-section">
+          <div className="dock-mv-assign-header">
+            <Icon name="videocam" size={13} />
+            <span>{t('multiview.sceneAssignments')}</span>
+          </div>
+          <div className="dock-mv-property">
+            <span className="dock-mv-property__label">Camera scene</span>
+            <select
+              className="dock-mv-property__select dock-mv-property__select--visible"
+              value={mv.scriptureGoldFrameCameraSceneName ?? ""}
+              onChange={(e) => onAssignScriptureGoldFrameCamera(mv.id, e.target.value)}
+            >
+              <option value="">Use the theme's saved camera scene</option>
+              {scriptureGoldFrameScenes.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </div>
+        </div>
+      )}
+
       {layout && isCustomLook && (
         <div className="dock-mv-assign-section">
           <div className="dock-mv-assign-header">
@@ -4452,7 +4490,50 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     scenePrefix: SCRIPTURE_GOLD_CIRCLE_SCENE_NAME,
   })), [scriptureGoldCircleThemes]);
 
-  // Admin-uploaded custom Multi-View looks (see customLookCatalog.ts) — unlike the three Scripture
+  // Scripture Gold Frame themes — same cross-process dock-data sync, its own channel.
+  const [scriptureGoldFrameThemes, setScriptureGoldFrameThemes] = useState<ScriptureGoldFrameTheme[]>(() => listScriptureGoldFrameThemes());
+
+  const refreshScriptureGoldFrameThemes = useCallback(async () => {
+    const remote = await loadScriptureGoldFrameThemesFromDockData();
+    if (remote.length > 0) {
+      setScriptureGoldFrameThemes(remote);
+    } else {
+      setScriptureGoldFrameThemes(listScriptureGoldFrameThemes());
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isActive) return;
+    void refreshScriptureGoldFrameThemes();
+    const interval = setInterval(() => {
+      if (document.visibilityState === "hidden") return;
+      void refreshScriptureGoldFrameThemes();
+    }, 30000);
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key && event.key !== "mce-dock-scripture-gold-frame-themes") return;
+      void refreshScriptureGoldFrameThemes();
+    };
+    const handleFocus = () => void refreshScriptureGoldFrameThemes();
+    window.addEventListener("storage", handleStorage);
+    window.addEventListener("focus", handleFocus);
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener("storage", handleStorage);
+      window.removeEventListener("focus", handleFocus);
+    };
+  }, [isActive, refreshScriptureGoldFrameThemes]);
+
+  const scriptureGoldFrameStubLayouts = useMemo<GalleryLayout[]>(() => scriptureGoldFrameThemes.map((theme) => ({
+    id: scriptureGoldFrameLayoutId(theme.id),
+    name: theme.name,
+    description: "Camera in a gold-edged window with the verse you click in the Bible tab in a matching card beside it.",
+    category: "custom",
+    slots: [],
+    useCases: [],
+    scenePrefix: SCRIPTURE_GOLD_FRAME_SCENE_NAME,
+  })), [scriptureGoldFrameThemes]);
+
+  // Admin-uploaded custom Multi-View looks (see customLookCatalog.ts) — unlike the four Scripture
   // looks above, there can be an arbitrary, growing number of these, so they're iterated over
   // generically instead of being named one by one. Each fetched look becomes its own stub layout;
   // there is no separate "saved theme" step (one look = one directly usable Dock entry — see the
@@ -4503,10 +4584,11 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       ...scriptureCircleStubLayouts,
       ...scriptureArchStubLayouts,
       ...scriptureGoldCircleStubLayouts,
+      ...scriptureGoldFrameStubLayouts,
       ...customLookStubLayouts,
       ...GALLERY_LAYOUTS.filter(l => visibleIds.has(l.id)),
     ];
-  }, [addedLayoutIds, usedLayoutIds, scriptureCircleStubLayouts, scriptureArchStubLayouts, scriptureGoldCircleStubLayouts, customLookStubLayouts]);
+  }, [addedLayoutIds, usedLayoutIds, scriptureCircleStubLayouts, scriptureArchStubLayouts, scriptureGoldCircleStubLayouts, scriptureGoldFrameStubLayouts, customLookStubLayouts]);
 
   // ── Load saved list without overwriting it during a remount ──
   useEffect(() => {
@@ -4819,6 +4901,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       scriptureCircleCameraSceneName: undefined,
       scriptureArchCameraSceneName: undefined,
       scriptureGoldCircleCameraSceneName: undefined,
+      scriptureGoldFrameCameraSceneName: undefined,
       customLookCameraSceneName: undefined,
       lookCameraFraming: undefined,
       layoutFrameId: selectedLayout?.defaultFrameId ?? null,
@@ -4850,6 +4933,15 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     const next = savedListRef.current.map(m => m.id === id ? {
       ...m,
       scriptureGoldCircleCameraSceneName: sceneName || undefined,
+      updatedAt: new Date().toISOString(),
+    } : m);
+    commitSavedList(next);
+  }, [commitSavedList]);
+
+  const handleAssignScriptureGoldFrameCamera = useCallback((id: string, sceneName: string) => {
+    const next = savedListRef.current.map(m => m.id === id ? {
+      ...m,
+      scriptureGoldFrameCameraSceneName: sceneName || undefined,
       updatedAt: new Date().toISOString(),
     } : m);
     commitSavedList(next);
@@ -5042,11 +5134,12 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       await refreshScriptureCircleThemes();
       await refreshScriptureArchThemes();
       await refreshScriptureGoldCircleThemes();
+      await refreshScriptureGoldFrameThemes();
       void refreshObsScenes({ forceThumbnails: true });
     } finally {
       setTimeout(() => setIsReloadingTemplates(false), 400);
     }
-  }, [refreshObsScenes, refreshScriptureCircleThemes, refreshScriptureArchThemes, refreshScriptureGoldCircleThemes]);
+  }, [refreshObsScenes, refreshScriptureCircleThemes, refreshScriptureArchThemes, refreshScriptureGoldCircleThemes, refreshScriptureGoldFrameThemes]);
 
   const handleDeleteTemplate = useCallback((layoutId: string) => {
     const currentLocal = loadLocalAddedLayoutIds();
@@ -5129,6 +5222,19 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         cameraShape: "circle",
       };
     }
+    const frameId = parseScriptureGoldFrameThemeId(mv.layoutId);
+    if (frameId) {
+      const theme = scriptureGoldFrameThemes.find((e) => e.id === frameId) ?? getScriptureGoldFrameTheme(frameId);
+      if (!theme) return null;
+      const w = theme.settings.window;
+      return {
+        sceneName: SCRIPTURE_GOLD_FRAME_SCENE_NAME,
+        cameraSceneName: mv.scriptureGoldFrameCameraSceneName || theme.settings.cameraSceneName,
+        rect: { x: w.x, y: w.y, width: w.width, height: w.height },
+        baseFraming: theme.settings.camera,
+        panelUrl: safePanelUrl(() => buildScriptureGoldFramePanelUrl(theme.settings)),
+      };
+    }
     const lookId = parseCustomLookLayoutId(mv.layoutId);
     if (lookId) {
       const look = customLooks.find((e) => e.lookId === lookId);
@@ -5144,7 +5250,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       };
     }
     return null;
-  }, [scriptureCircleThemes, scriptureArchThemes, scriptureGoldCircleThemes, customLooks, customLookCameraScenes]);
+  }, [scriptureCircleThemes, scriptureArchThemes, scriptureGoldCircleThemes, scriptureGoldFrameThemes, customLooks, customLookCameraScenes]);
 
   const reframeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const handleUpdateLookCameraFraming = useCallback((id: string, framing: LookCameraFraming | null) => {
@@ -5243,6 +5349,30 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
           camera: mv.lookCameraFraming ?? theme.settings.camera,
         };
         const { sceneName } = await applyScriptureArchLook(dockObsClient, settings);
+        try { await dockObsClient.call("SetCurrentPreviewScene", { sceneName }); } catch { /* non-critical */ }
+        showFeedback("success", `"${sceneName}" previewed in OBS`);
+        refreshObsScenes({ forceThumbnails: true });
+      } catch (err) {
+        showFeedback("error", err instanceof Error ? err.message : t('multiview.previewFailed', 'Preview failed'));
+      } finally {
+        if (mountedRef.current) setPushingId(null);
+      }
+      return;
+    }
+
+    // Scripture Gold Frame — same single-look pipeline as Scripture Circle above.
+    const goldFrameThemeId = parseScriptureGoldFrameThemeId(mv.layoutId);
+    if (goldFrameThemeId) {
+      const theme = scriptureGoldFrameThemes.find((entry) => entry.id === goldFrameThemeId) ?? getScriptureGoldFrameTheme(goldFrameThemeId);
+      if (!theme) { showFeedback("error", t('multiview.layoutNotFound')); return; }
+      setPushingId(mv.id);
+      try {
+        const settings = {
+          ...theme.settings,
+          cameraSceneName: mv.scriptureGoldFrameCameraSceneName || theme.settings.cameraSceneName,
+          camera: mv.lookCameraFraming ?? theme.settings.camera,
+        };
+        const { sceneName } = await applyScriptureGoldFrameLook(dockObsClient, settings);
         try { await dockObsClient.call("SetCurrentPreviewScene", { sceneName }); } catch { /* non-critical */ }
         showFeedback("success", `"${sceneName}" previewed in OBS`);
         refreshObsScenes({ forceThumbnails: true });
@@ -5553,7 +5683,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     } finally {
       if (mountedRef.current) setPushingId(null);
     }
-  }, [ensureScene, refreshObsScenes, showFeedback, t, addedLayouts, scriptureCircleThemes, scriptureArchThemes, scriptureGoldCircleThemes, customLooks, customLookCameraScenes]);
+  }, [ensureScene, refreshObsScenes, showFeedback, t, addedLayouts, scriptureCircleThemes, scriptureArchThemes, scriptureGoldCircleThemes, scriptureGoldFrameThemes, customLooks, customLookCameraScenes]);
 
   const handleClear = useCallback(async (mv: SavedMultiView) => {
     await ensureObsConnected();
@@ -5655,6 +5785,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
             onAssignScriptureCircleCamera={handleAssignScriptureCircleCamera}
             onAssignScriptureArchCamera={handleAssignScriptureArchCamera}
             onAssignScriptureGoldCircleCamera={handleAssignScriptureGoldCircleCamera}
+            onAssignScriptureGoldFrameCamera={handleAssignScriptureGoldFrameCamera}
             onAssignCustomLookCamera={handleAssignCustomLookCamera}
             resolveLookCamera={resolveLookCamera}
             onUpdateLookCameraFraming={handleUpdateLookCameraFraming}

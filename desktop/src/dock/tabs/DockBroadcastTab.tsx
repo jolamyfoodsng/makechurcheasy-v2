@@ -762,119 +762,69 @@ export default function DockBroadcastTab() {
 
         </div>
 
-        {/* Clean Profile Pills Bar */}
-        <div
-          style={{
-            display: "flex",
-            gap: "8px",
-            overflowX: "auto",
-            paddingBottom: "3px",
-            scrollbarWidth: "none",
-          }}
-        >
+        {/* One row per profile: tap the row to switch to it, edit and delete on the row.
+            A sideways pill bar hid profiles past the third and needed a second strip
+            underneath to say which one was selected. */}
+        <div className="dock-broadcast-profiles" role="list">
           {store.profiles.map((p) => {
             const isActive = p.id === store.activeProfileId;
+            const liveChannels = p.channels.filter((c) => c.enabled && c.streamKey.trim()).length;
             return (
-              <button
+              <div
                 key={p.id}
-                type="button"
-                onClick={() => !isStreaming && requestSelectPerson(p.id)}
-                disabled={isStreaming}
-                title={isStreaming ? "Cannot switch profiles while streaming live" : undefined}
-                style={{
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "6px",
-                  padding: "5px 10px",
-                  borderRadius: "var(--radius-sm, 3px)",
-                  fontSize: "12px",
-                  fontWeight: isActive ? 650 : 500,
-                  background: isActive ? "var(--dock-accent-soft, rgba(99, 102, 241, 0.18))" : "var(--dock-surface-alt, var(--surface-raised))",
-                  border: `1px solid ${
-                    isActive ? "var(--dock-accent, var(--primary))" : "var(--dock-border, var(--border))"
-                  }`,
-                  color: isActive ? "#ffffff" : "var(--dock-text-secondary, var(--text-secondary))",
-                  cursor: isStreaming ? "not-allowed" : "pointer",
-                  opacity: isStreaming && !isActive ? 0.4 : 1,
-                  whiteSpace: "nowrap",
-                  flexShrink: 0,
-                  transition: "all 0.15s ease",
-                }}
+                role="listitem"
+                className={`dock-broadcast-profile${isActive ? " dock-broadcast-profile--active" : ""}${isStreaming ? " dock-broadcast-profile--locked" : ""}`}
               >
-                <span
-                  style={{
-                    width: "7px",
-                    height: "7px",
-                    borderRadius: "50%",
-                    background: p.color || "#6366F1",
-                  }}
-                />
-                <span>{p.nickname}</span>
-              </button>
+                <button
+                  type="button"
+                  className="dock-broadcast-profile__select"
+                  onClick={() => !isStreaming && requestSelectPerson(p.id)}
+                  disabled={isStreaming}
+                  aria-current={isActive}
+                  title={isStreaming ? "Cannot switch profiles while streaming live" : `Use ${p.nickname}`}
+                >
+                  <span
+                    className={`dock-broadcast-profile__dot${isActive && isStreaming ? " dock-broadcast-profile__dot--live" : ""}`}
+                    style={{ background: p.color || "var(--primary)" }}
+                  />
+                  <span className="dock-broadcast-profile__copy">
+                    <span className="dock-broadcast-profile__name">{p.nickname}</span>
+                    <span className="dock-broadcast-profile__meta">
+                      {p.name ? `${p.name} · ` : ""}
+                      {liveChannels === 0
+                        ? "No channel ready"
+                        : `${liveChannels} channel${liveChannels === 1 ? "" : "s"} ready`}
+                    </span>
+                  </span>
+                </button>
+                <div className="dock-broadcast-profile__actions">
+                  <button
+                    type="button"
+                    className="dock-broadcast-profile__action"
+                    onClick={() => !isStreaming && openEditPersonModal(p)}
+                    disabled={isStreaming}
+                    title={isStreaming ? "Cannot edit profile while streaming live" : "Edit profile name / tag colour"}
+                    aria-label={`Edit ${p.nickname}`}
+                  >
+                    <Icon name="edit" size={13} />
+                  </button>
+                  {store.profiles.length > 1 && (
+                    <button
+                      type="button"
+                      className="dock-broadcast-profile__action dock-broadcast-profile__action--danger"
+                      onClick={() => !isStreaming && handleDeletePerson(p)}
+                      disabled={isStreaming}
+                      title={isStreaming ? "Cannot delete profile while streaming live" : "Delete profile"}
+                      aria-label={`Delete ${p.nickname}`}
+                    >
+                      <Icon name="delete" size={13} />
+                    </button>
+                  )}
+                </div>
+              </div>
             );
           })}
         </div>
-
-        {/* Active Profile Context & Quick Edit Row */}
-        {activeProfile && (
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              padding: "0 2px",
-              fontSize: "11px",
-              color: "var(--dock-text-dim, var(--text-muted))",
-            }}
-          >
-            <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-              {activeProfile.name}
-            </span>
-            <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-              <button
-                type="button"
-                onClick={() => !isStreaming && openEditPersonModal(activeProfile)}
-                disabled={isStreaming}
-                title={isStreaming ? "Cannot edit profile while streaming live" : "Edit Profile Name / Tag Color"}
-                style={{
-                  background: "transparent",
-                  border: "none",
-                  color: "var(--dock-text-dim, var(--text-muted))",
-                  cursor: isStreaming ? "not-allowed" : "pointer",
-                  opacity: isStreaming ? 0.4 : 1,
-                  fontSize: "11px",
-                  display: "flex",
-                  alignItems: "center",
-                  gap: "3px",
-                  padding: "2px",
-                }}
-              >
-                <Icon name="edit" size={12} />
-                <span>Edit</span>
-              </button>
-              {store.profiles.length > 1 && (
-                <button
-                  type="button"
-                  onClick={() => !isStreaming && handleDeletePerson(activeProfile)}
-                  disabled={isStreaming}
-                  title={isStreaming ? "Cannot delete profile while streaming live" : "Delete Profile"}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--dock-red, #ef4444)",
-                    cursor: isStreaming ? "not-allowed" : "pointer",
-                    opacity: isStreaming ? 0.4 : 1,
-                    padding: "2px",
-                    display: "flex",
-                    alignItems: "center",
-                  }}
-                >
-                  <Icon name="delete" size={13} />
-                </button>
-              )}
-            </div>
-          </div>
-        )}
       </section>
 
       {/* ═══ STEP 2: CHANNELS LIST (VISUAL LEADING MIDDLE) ═══ */}

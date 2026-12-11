@@ -6212,6 +6212,138 @@ body.dock-modal-open {
 }
 
 /* ── Sidebar ── */
+/* ── Broadcast: speaker profiles ───────────────────────────────────────────
+   One row per profile. The row itself is the control that switches to it, so
+   there is no second strip under the list saying which one is selected. */
+.dock-broadcast-profiles {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.dock-broadcast-profile {
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+  border: 1px solid var(--dock-border, var(--border));
+  border-radius: var(--radius, 4px);
+  background: var(--dock-surface-alt, var(--surface-raised));
+  transition: border-color var(--transition, 0.15s ease), background var(--transition, 0.15s ease);
+}
+
+.dock-broadcast-profile:hover {
+  border-color: var(--dock-border-strong, var(--border-strong));
+}
+
+.dock-broadcast-profile--active {
+  border-color: var(--dock-accent, var(--primary));
+  background: var(--dock-accent-soft, var(--primary-soft));
+}
+
+.dock-broadcast-profile--locked {
+  opacity: 0.55;
+}
+
+.dock-broadcast-profile__select {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 8px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dock-broadcast-profile__select:disabled {
+  cursor: not-allowed;
+}
+
+.dock-broadcast-profile__select:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: -2px;
+}
+
+.dock-broadcast-profile__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.dock-broadcast-profile__dot--live {
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 35%, transparent);
+}
+
+.dock-broadcast-profile__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.dock-broadcast-profile__name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--dock-text, var(--text-primary));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-broadcast-profile__meta {
+  font-size: 10px;
+  color: var(--dock-text-dim, var(--text-muted));
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-broadcast-profile__actions {
+  display: flex;
+  align-items: center;
+  gap: 1px;
+  padding-right: 4px;
+  flex-shrink: 0;
+}
+
+.dock-broadcast-profile__action {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: none;
+  border-radius: var(--radius-sm, 3px);
+  background: transparent;
+  color: var(--dock-text-dim, var(--text-muted));
+  cursor: pointer;
+  transition: background var(--transition, 0.15s ease), color var(--transition, 0.15s ease);
+}
+
+.dock-broadcast-profile__action:hover:not(:disabled) {
+  background: var(--dock-surface-hover, var(--surface-hover));
+  color: var(--dock-text, var(--text-primary));
+}
+
+.dock-broadcast-profile__action:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: -2px;
+}
+
+.dock-broadcast-profile__action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+.dock-broadcast-profile__action--danger:hover:not(:disabled) {
+  color: var(--error);
+}
+
 .dock-sidebar-backdrop {
   position: fixed;
   inset: 0;

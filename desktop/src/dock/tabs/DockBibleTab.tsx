@@ -5,6 +5,7 @@
  * Resolves straight into a fast chapter reader with stage / live actions per verse.
  */
 
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   DOCK_THEMES_REFRESHED_EVENT,
@@ -252,6 +253,8 @@ interface Props {
   onToggleMenu?: () => void;
   /** Shown at the right of the chapter bar, before its menu (the Verse AI button). */
   chapterBarAccessory?: ReactNode;
+  /** A row right under the chapter bar (above it when the search sits at the bottom): the Verse AI chips. */
+  chapterBarFooter?: ReactNode;
 }
 
 type OverlayMode = "fullscreen" | "lower-third";
@@ -1711,6 +1714,7 @@ function DockBibleTab({
   onSaveFeedback,
   onToggleMenu,
   chapterBarAccessory,
+  chapterBarFooter,
 }: Props) {
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
@@ -1887,9 +1891,7 @@ function DockBibleTab({
   const pickerOtBooks = useMemo(() => filterBooksForTranslation(OT_BOOKS, translationBooks), [translationBooks]);
   const pickerNtBooks = useMemo(() => filterBooksForTranslation(NT_BOOKS, translationBooks), [translationBooks]);
   const filteredPickerBooks = useMemo(() => {
-    const q = chapterPickerSearch.trim().toLowerCase();
-    if (!q) return allBibleBooks;
-    return allBibleBooks.filter((b) => b.toLowerCase().includes(q));
+    return fuzzyFilter(allBibleBooks, chapterPickerSearch, (b) => b);
   }, [allBibleBooks, chapterPickerSearch]);
   const previewBookChapterCount = BOOK_CHAPTERS[previewPickerBook] || 1;
 
@@ -8141,6 +8143,8 @@ function DockBibleTab({
   };
 
   const renderChapterBar = () => (
+    <>
+    {searchPlacement === "bottom" && chapterBarFooter}
     <div
       className={`dock-bible-chapter-bar${showChapterPicker ? " dock-bible-chapter-bar--picker-open" : ""}${searchPlacement === "bottom" ? " dock-bible-chapter-bar--bottom" : ""}${isSub300Width ? " dock-bible-chapter-bar--sub300" : ""}`}
       ref={chapterPickerRef}
@@ -8356,6 +8360,8 @@ function DockBibleTab({
         </div>
       )}
     </div>
+    {searchPlacement !== "bottom" && chapterBarFooter}
+    </>
   );
 
   return (
@@ -8730,6 +8736,16 @@ function DockBibleTab({
 
               {showRecentSearches && !searchQuery.trim() && (
                 <div className={`dock-search-dropdown dock-search-dropdown--recent${isUltraNarrowWidth ? " dock-search-dropdown--compact" : ""}`}>
+                  <button
+                    type="button"
+                    className="dock-search-dropdown__close"
+                    onMouseDown={(event) => event.preventDefault()}
+                    onClick={() => setShowRecentSearches(false)}
+                    aria-label={t("common.close", "Close")}
+                    title={t("common.close", "Close")}
+                  >
+                    <Icon name="close" size={12} />
+                  </button>
                   {recentSearches.length > 0 && (
                     <>
                       <div className="dock-search-dropdown__heading" style={{ display: "flex", alignItems: "center", gap: 5 }}>

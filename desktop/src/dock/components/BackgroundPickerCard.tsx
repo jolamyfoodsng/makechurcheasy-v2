@@ -47,6 +47,7 @@ import { DOCK_THEMES_REFRESHED_EVENT, type DockThemesRefreshedDetail } from "../
 import type { ThemeLayout } from "../../themes/layout/types";
 import ThemeLayoutPreview from "../../themes/layout/ThemeLayoutPreview";
 import { fitPopover } from "../useKeepInViewport";
+import { fuzzyFilter } from "../../services/fuzzySearch";
 
 /* ── Types ── */
 type BackgroundType = "off" | "theme" | "color" | "image" | "pattern" | "video";
@@ -1705,9 +1706,7 @@ function ImageTab({
 
   const filtered = useMemo(() => {
     const availableMedia = limitBackgroundPickerAssets(media, limit);
-    const q = search.toLowerCase().trim();
-    if (!q) return availableMedia;
-    return availableMedia.filter((m) => m.name.toLowerCase().includes(q));
+    return fuzzyFilter(availableMedia, search, (m) => m.name);
   }, [limit, media, search]);
 
   const selectedUrl = quickSettings.backgroundImage;
@@ -1938,9 +1937,7 @@ function VideoTab({
 
   const filtered = useMemo(() => {
     const availableMedia = limitBackgroundPickerAssets(media, limit);
-    const q = search.toLowerCase().trim();
-    if (!q) return availableMedia;
-    return availableMedia.filter((m) => m.name.toLowerCase().includes(q));
+    return fuzzyFilter(availableMedia, search, (m) => m.name);
   }, [limit, media, search]);
 
   const selectedUrl = quickSettings.backgroundVideo;
@@ -3199,7 +3196,7 @@ function ThemeSection({
 
   const needle = query.trim().toLowerCase();
   const shownThemes = needle
-    ? themes.filter((theme) => `${theme.name} ${theme.description ?? ""}`.toLowerCase().includes(needle))
+    ? fuzzyFilter(themes, needle, (theme) => [theme.name, theme.description ?? ""])
     : themes;
 
   // The grid scrolls in a short box: bring the selected theme into view when it opens.

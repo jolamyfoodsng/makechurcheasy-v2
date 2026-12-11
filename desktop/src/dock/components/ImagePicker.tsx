@@ -1,3 +1,4 @@
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
@@ -75,9 +76,7 @@ export default function ImagePicker({
     })();
   }, [showLibrary, libraryItems.length]);
 
-  const filteredLibrary = libraryItems.filter((item) =>
-    item.name.toLowerCase().includes(librarySearch.toLowerCase())
-  );
+  const filteredLibrary = fuzzyFilter(libraryItems, librarySearch, (item) => item.name);
 
   // ---- URL input commit ----
   const commitUrl = useCallback(() => {

@@ -1,3 +1,4 @@
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { isDockFeatureEnabled } from "../dockAdminControls";
 import { createPortal } from "react-dom";
@@ -201,12 +202,7 @@ export default function DockTranslationControls({
 
   const selectedLanguage = getGoogleTranslateLanguage(targetLanguage);
   const filteredLanguages = useMemo(() => {
-    const query = languageQuery.trim().toLocaleLowerCase();
-    if (!query) return GOOGLE_TRANSLATE_LANGUAGES;
-    return GOOGLE_TRANSLATE_LANGUAGES.filter((language) =>
-      language.label.toLocaleLowerCase().includes(query)
-      || language.code.toLocaleLowerCase().includes(query),
-    );
+    return fuzzyFilter(GOOGLE_TRANSLATE_LANGUAGES, languageQuery, (language) => [language.label, language.code]);
   }, [languageQuery]);
 
   const translateSections = useCallback(async (language: GoogleTranslateLanguage) => {

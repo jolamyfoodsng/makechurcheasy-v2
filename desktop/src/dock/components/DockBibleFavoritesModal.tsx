@@ -1,3 +1,4 @@
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
@@ -42,14 +43,13 @@ export default function DockBibleFavoritesModal({
   }, [favoritePassages]);
 
   const filteredFavorites = useMemo(() => {
-    const q = filterQuery.trim().toLowerCase();
+    const q = filterQuery.trim();
     if (!q) return favorites;
-    return favorites.filter((fav) => {
-      const ref = fav.reference.toLowerCase();
-      const trans = fav.translation?.toLowerCase() || "";
-      const text = passageTextMap.get(ref) || "";
-      return ref.includes(q) || trans.includes(q) || text.toLowerCase().includes(q);
-    });
+    return fuzzyFilter(favorites, q, (fav) => [
+      fav.reference,
+      fav.translation ?? "",
+      passageTextMap.get(fav.reference.toLowerCase().trim()) || "",
+    ]);
   }, [favorites, filterQuery, passageTextMap]);
 
   if (!isOpen) return null;

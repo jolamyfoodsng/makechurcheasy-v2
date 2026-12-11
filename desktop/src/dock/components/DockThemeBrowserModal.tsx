@@ -1,3 +1,4 @@
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useState, useMemo, useEffect } from "react";
 import { useTranslation } from "react-i18next";
 import type { BibleTheme } from "../../bible/types";
@@ -71,16 +72,12 @@ export default function DockThemeBrowserModal({
   }, [allowedCategories, open, templateType]);
 
   const favorites = useMemo(() => {
-    const q = search.toLowerCase().trim();
-    return q
-      ? allThemes.filter(
-        (theme) =>
-          theme.name.toLowerCase().includes(q) ||
-          (theme.description ?? "").toLowerCase().includes(q) ||
-          (theme.category ?? "").toLowerCase().includes(q) ||
-          (theme.categories ?? []).some((category) => category.toLowerCase().includes(q)),
-      )
-      : allThemes;
+    return fuzzyFilter(allThemes, search, (theme) => [
+      theme.name,
+      theme.description ?? "",
+      theme.category ?? "",
+      ...(theme.categories ?? []),
+    ]);
   }, [allThemes, search]);
 
   if (!open) return null;

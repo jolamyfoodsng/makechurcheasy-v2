@@ -30,7 +30,10 @@ const DOCK_PROMOTABLE_OWNER_CLASS_NAMES = new Set([
 // Keep structural panels out of the transient scroll layer. Generic names
 // such as "panel" and "pane" are used throughout the Dock for layout
 // containers, while these names identify surfaces that may extend over cards.
-const DOCK_SURFACE_CLASS = /(?:^|[-_])(?:modal|popover|dropdown|menu|dialog)(?:$|--|-(?:list|wrap|content|panel))/;
+// "-wrap" is left out on purpose: a "…menu-wrap" is the small anchor box that
+// holds a button and its menu. Treating it as a scroll surface gives it
+// overflow: auto, which clips the menu it is meant to show.
+const DOCK_SURFACE_CLASS = /(?:^|[-_])(?:modal|popover|dropdown|menu|dialog)(?:$|--|-(?:list|content|panel))/;
 const DOCK_SURFACE_CLASS_NAMES = new Set([
   // This surface uses role="region" because it is also embedded in the
   // toolbar, so it needs an explicit transient classification.

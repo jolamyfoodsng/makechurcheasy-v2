@@ -83,6 +83,12 @@ export type DockObsStatus = "disconnected" | "connecting" | "connected" | "error
 
 type StatusCallback = (status: DockObsStatus, error?: string) => void;
 
+/** OBS opened another scene collection, or its list of collections changed. */
+export type DockSceneCollectionEvent =
+  | { type: "switched"; name: string }
+  | { type: "list"; names: string[] };
+type SceneCollectionCallback = (event: DockSceneCollectionEvent) => void;
+
 /** A minimal theme shape used by the dock for lower-third overlays */
 export interface DockLTThemeRef {
   id: string;
@@ -1309,6 +1315,39 @@ export class DockObsClient {
     return () => this.listeners.delete(cb);
   }
 
+  // ── Scene collections ──
+
+  private sceneCollectionListeners = new Set<SceneCollectionCallback>();
+
+  /** Called when OBS switches scene collection, or its list of collections changes (add, rename, remove). */
+  onSceneCollectionEvent(cb: SceneCollectionCallback): () => void {
+    this.sceneCollectionListeners.add(cb);
+    return () => this.sceneCollectionListeners.delete(cb);
+  }
+
+  private emitSceneCollectionEvent(event: DockSceneCollectionEvent): void {
+    this.sceneCollectionListeners.forEach((cb) => {
+      try {
+        cb(event);
+      } catch (err) {
+        console.warn("[DockOBS] Scene collection listener failed:", err);
+      }
+    });
+  }
+
+  /** The scene collection OBS has open, and every collection it knows about. */
+  async getSceneCollections(): Promise<{ current: string; all: string[] }> {
+    const res = await this.call("GetSceneCollectionList") as {
+      currentSceneCollectionName?: unknown;
+      sceneCollections?: unknown;
+    };
+    const current = typeof res?.currentSceneCollectionName === "string" ? res.currentSceneCollectionName : "";
+    const all = Array.isArray(res?.sceneCollections)
+      ? res.sceneCollections.filter((name): name is string => typeof name === "string")
+      : [];
+    return { current, all };
+  }
+
   // ── Resolve connection params ──
 
   private resolveParams(url?: string, password?: string) {
@@ -1528,6 +1567,21 @@ export class DockObsClient {
             this._presentationSceneDeletedAt = Date.now();
             this.resetPresentationSceneState();
           }
+        });
+        // A new scene collection means every scene and source is different, so
+        // nothing cached about the old one can be trusted.
+        this.obs.on("CurrentSceneCollectionChanged" as never, (data: { sceneCollectionName?: string } | unknown) => {
+          if (this._obsGeneration !== gen) return;
+          const name = String((data as { sceneCollectionName?: string } | undefined)?.sceneCollectionName || "").trim();
+          this.resetObsStateCaches();
+          this.startProgramBackgroundWatcher();
+          if (name) this.emitSceneCollectionEvent({ type: "switched", name });
+        });
+        this.obs.on("SceneCollectionListChanged" as never, (data: { sceneCollections?: unknown } | unknown) => {
+          if (this._obsGeneration !== gen) return;
+          const list = (data as { sceneCollections?: unknown } | undefined)?.sceneCollections;
+          const names = Array.isArray(list) ? list.filter((name): name is string => typeof name === "string") : [];
+          this.emitSceneCollectionEvent({ type: "list", names });
         });
         this.obs.on("SceneNameChanged" as never, (data: { oldSceneName?: string; sceneName?: string } | unknown) => {
           if (this._obsGeneration !== gen) return;

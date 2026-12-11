@@ -22,3 +22,12 @@ describe("dock layer classification", () => {
     expect(getDockLayerKind(mockElement("dock-custom-dialog", "dialog"))).toBe("surface");
   });
 });
+
+describe("menu anchor boxes", () => {
+  it("does not treat a menu-wrap anchor as a scroll surface, so its menu is not clipped", () => {
+    for (const className of ["dtb-local-styles__menu-wrap", "dock-mv-card__menu-wrap", "dock-mv-slot-row__menu-wrap"]) {
+      expect(getDockLayerKind(mockElement(className))).toBeNull();
+    }
+    expect(getDockLayerKind(mockElement("dtb-local-styles__menu"))).toBe("surface");
+  });
+});

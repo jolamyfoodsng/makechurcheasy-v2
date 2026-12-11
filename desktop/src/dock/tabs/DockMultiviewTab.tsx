@@ -9,6 +9,7 @@
  *   - No detail pages, no back buttons, everything on one screen
  */
 
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useState, useEffect, useCallback, useRef, useMemo, type ChangeEvent, type DragEvent } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -1242,8 +1243,7 @@ function ContentPicker({
   if (!open) return null;
 
   const exclude = new Set(excludeScenes ?? []);
-  const normalizedQuery = query.trim().toLowerCase();
-  const scenes = obsScenes.filter(s => (!normalizedQuery || s.toLowerCase().includes(normalizedQuery)) && !exclude.has(s));
+  const scenes = fuzzyFilter(obsScenes.filter(s => !exclude.has(s)), query, (s) => s);
 
   const modalContent = (
     <div className="dock-mv-modal-overlay" onClick={onClose}>
@@ -2001,9 +2001,9 @@ function ImageSlotControl({
   const selectedItem = imageItems.find((item) => isMediaItemSelectedForBackground(item, value));
   const selectedName = value ? getBackgroundMediaLabel(value) : "";
   const previewSrc = selectedItem ? getMediaItemPreviewSrc(selectedItem) : getInlineImagePreviewSrc(value);
-  const normalizedQuery = query.trim().toLowerCase();
+  const normalizedQuery = query.trim();
   const visibleImageItems = normalizedQuery
-    ? imageItems.filter((item) => item.name.toLowerCase().includes(normalizedQuery))
+    ? fuzzyFilter(imageItems, normalizedQuery, (item) => item.name)
     : imageItems;
 
   const handleUpload = useCallback(async (file: File) => {
@@ -2548,9 +2548,9 @@ function BackgroundSection({
     ? "Drop an image here or click to browse. PNG, JPG, WEBP, SVG."
     : "Drop a video here or click to browse. MP4, MOV, WEBM, M4V.";
   const mediaLibraryItems = libraryMedia.filter((item) => isSelectableBackgroundMediaItem(item, mediaType));
-  const normalizedMediaQuery = mediaQuery.trim().toLowerCase();
+  const normalizedMediaQuery = mediaQuery.trim();
   const visibleMediaLibraryItems = normalizedMediaQuery
-    ? mediaLibraryItems.filter((item) => item.name.toLowerCase().includes(normalizedMediaQuery))
+    ? fuzzyFilter(mediaLibraryItems, normalizedMediaQuery, (item) => item.name)
     : mediaLibraryItems;
   const selectedMediaItem = mediaLibraryItems.find((item) => isMediaItemSelectedForBackground(item, background.filePath));
   const selectedMediaPreviewSrc = selectedMediaItem ? getMediaItemPreviewSrc(selectedMediaItem) : "";

@@ -1,3 +1,4 @@
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
@@ -34,15 +35,7 @@ export default function DockBibleMacrosModal({
   const [formError, setFormError] = useState("");
 
   const filteredMacros = useMemo(() => {
-    const q = filterQuery.trim().toLowerCase();
-    if (!q) return macros;
-    return macros.filter((m) => {
-      return (
-        m.keyword.toLowerCase().includes(q) ||
-        m.reference.toLowerCase().includes(q) ||
-        (m.label && m.label.toLowerCase().includes(q))
-      );
-    });
+    return fuzzyFilter(macros, filterQuery, (m) => [m.keyword, m.reference, m.label ?? ""]);
   }, [macros, filterQuery]);
 
   const keywordCollision = useMemo(() => {

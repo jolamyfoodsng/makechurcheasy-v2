@@ -3,6 +3,7 @@
  * classic ones) plus 3 ready-made defaults. Each card has a live preview and Push & Start controls.
  */
 
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { WallClockCountdown } from "./wallClockCountdown";
 import { useTranslation } from "react-i18next";
@@ -1550,8 +1551,7 @@ export default function DockCountdownsTab({
                           <div style={{ padding: 16, textAlign: "center", color: "var(--dock-text-dim)", fontSize: 12 }}>{t("media.noMediaFilesFound", "No media files found")}</div>
                         ) : (
                           <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-                            {editMediaItems
-                              .filter((m) => !editMediaSearch || m.name.toLowerCase().includes(editMediaSearch.toLowerCase()))
+                            {fuzzyFilter(editMediaItems, editMediaSearch, (m) => m.name)
                               .map((item) => (
                                 <button key={item.id} type="button"
                                   onClick={() => {

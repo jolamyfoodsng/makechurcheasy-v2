@@ -3,7 +3,7 @@ export { normalizeLmOverlayMode } from "../../services/lmSettings";
 import { resolveScriptureProjection, isConfidentScriptureSuggestion } from "../../services/scriptureProjection";
 import { useState, useEffect, useCallback, useRef, useMemo, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
-import { Copy, Edit2, MonitorUp, Check, StickyNote, MoreHorizontal, X, Mic, MicOff, StopCircle, HelpCircle } from "../../components/icons/NativeIcons";
+import { Copy, Edit2, MonitorUp, Check, StickyNote, MoreHorizontal, X, MicOff, StopCircle, HelpCircle } from "../../components/icons/NativeIcons";
 import ModalDialog, { ModalPanel } from "../../components/ModalDialog";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { dockObsClient, type DockObsStatus } from "../dockObsClient";
@@ -131,7 +131,12 @@ export interface VerseAiActivity {
   heard: number;
   /** The most recently heard verse, newest first. */
   latest: VerseAiHeardSummary | null;
+  /** The newest heard verses (queue first, then suggestions), newest first. Shown as chips in the Bible tab. */
+  recent: VerseAiHeardSummary[];
 }
+
+/** How many heard verses the Bible tab keeps as chips. */
+export const VERSE_AI_CHIP_LIMIT = 6;
 
 export interface VerseAiControl {
   /** Puts a heard verse on screen, exactly like its Show button. */
@@ -466,7 +471,6 @@ export default function DockLmTab({
   const [history, setHistory] = useState<string[]>(() => loadHistory());
   const [liveVerse, setLiveVerseState] = useState<VoiceBibleCandidate | null>(() => loadLiveVerse());
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const [inactivityPrompt, setInactivityPrompt] = useState<{ active: boolean; remainingSeconds: number; intervalMinutes: number } | null>(null);
   const [inactivityNotice, setInactivityNotice] = useState<string | null>(null);
 
   const detectedAtRef = useRef<Map<string, number>>(new Map());
@@ -744,9 +748,6 @@ export default function DockLmTab({
         }
         setMatching(payload.matching);
         setError(payload.error ?? null);
-        if (payload.inactivityPrompt !== undefined) {
-          setInactivityPrompt(payload.inactivityPrompt);
-        }
         if (payload.inactivityNotice !== undefined) {
           setInactivityNotice(payload.inactivityNotice);
         }
@@ -802,9 +803,6 @@ export default function DockLmTab({
               state.suggestions,
               state.status === "idle" || state.status === "requesting-mic" || state.status === "connecting",
             );
-          }
-          if (state.inactivityPrompt !== undefined) {
-            setInactivityPrompt(state.inactivityPrompt);
           }
           if (state.inactivityNotice !== undefined) {
             setInactivityNotice(state.inactivityNotice);
@@ -1358,26 +1356,6 @@ export default function DockLmTab({
     setShowStopConfirm(false);
   }, [allowLocalMicControls, sendLmCommand]);
 
-  const handleConfirmStillUsing = useCallback(async () => {
-    setInactivityPrompt(null);
-    if (allowLocalMicControls) {
-      const service = await loadLmDockService();
-      service.confirmStillUsing();
-    } else {
-      sendLmCommand("lm:keep-listening");
-    }
-  }, [allowLocalMicControls, sendLmCommand]);
-
-  const handleInactivityStop = useCallback(async () => {
-    setInactivityPrompt(null);
-    if (allowLocalMicControls) {
-      const service = await loadLmDockService();
-      service.stopDueToInactivity();
-    } else {
-      sendLmCommand("lm:stop");
-    }
-  }, [allowLocalMicControls, sendLmCommand]);
-
   useEffect(() => {
     if (!inactivityNotice) return;
     const timer = setTimeout(() => {
@@ -1875,6 +1853,16 @@ export default function DockLmTab({
   const newestHeardLabel = newestHeard?.label ?? "";
   const newestHeardSnippet = newestHeard?.snippet ?? "";
   const newestIsSuggestion = !visibleQueueVerses[0] && Boolean(visibleSuggestions[0]);
+  const recentHeard = useMemo<VerseAiHeardSummary[]>(() => {
+    const rows: Array<{ raw: (typeof visibleQueueVerses)[number]; suggestion: boolean }> = [
+      ...visibleQueueVerses.map((raw) => ({ raw, suggestion: false })),
+      ...visibleSuggestions.map((raw) => ({ raw, suggestion: true })),
+    ];
+    return rows.slice(0, VERSE_AI_CHIP_LIMIT).map(({ raw, suggestion }) => {
+      const shown = displayHeardVerse(raw);
+      return { key: getLmCandidateKey(raw), label: shown.label, snippet: shown.snippet, suggestion };
+    });
+  }, [displayHeardVerse, visibleQueueVerses, visibleSuggestions]);
   useEffect(() => {
     onActivity?.({
       status: activityStatus,
@@ -1882,8 +1870,9 @@ export default function DockLmTab({
       latest: newestHeardKey
         ? { key: newestHeardKey, label: newestHeardLabel, snippet: newestHeardSnippet, suggestion: newestIsSuggestion }
         : null,
+      recent: recentHeard,
     });
-  }, [activityStatus, heardVerseCount, newestHeardKey, newestHeardLabel, newestHeardSnippet, newestIsSuggestion, onActivity]);
+  }, [activityStatus, heardVerseCount, newestHeardKey, newestHeardLabel, newestHeardSnippet, newestIsSuggestion, recentHeard, onActivity]);
 
   useEffect(() => {
     if (!controlRef) return;
@@ -2628,24 +2617,6 @@ export default function DockLmTab({
           zIndex={10002}
         >
           <p>{t("lm.stopListeningConfirm")}</p>
-        </ModalDialog>
-      )}
-
-      {inactivityPrompt?.active && (
-        <ModalDialog
-          tone="warning"
-          role="alertdialog"
-          icon={<Mic size={26} />}
-          title="Are you still using Voice AI?"
-          actions={[
-            { label: "No, stop", variant: "ghost", onClick: handleInactivityStop },
-            { label: "Yes, keep listening", variant: "primary", autoFocus: true, onClick: handleConfirmStillUsing },
-          ]}
-          zIndex={10002}
-        >
-          <p>
-            No speech detected for {inactivityPrompt.intervalMinutes} minutes. Voice AI will stop in {inactivityPrompt.remainingSeconds}s unless you keep it on.
-          </p>
         </ModalDialog>
       )}
 

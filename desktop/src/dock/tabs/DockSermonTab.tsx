@@ -6,6 +6,7 @@
  * sent live with the standard single-click / double-click interaction.
  */
 
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BibleTheme, BibleThemeCategory } from "../../bible/types";
 import type { ThemeLike } from "../../lowerthirds/themes";
@@ -747,7 +748,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
   const activeTheme = themeSource === "lt-template" ? null : (overlayMode === "fullscreen" ? fullscreenTheme : lowerThirdTheme);
 
   const filteredThemes = useMemo(() => {
-    const q = themeSearch.toLowerCase().trim();
+    const q = themeSearch.trim();
     let result = allThemes;
     if (themeCategory !== "all") {
       result = result.filter((theme) => {
@@ -756,11 +757,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
       });
     }
     if (q) {
-      result = result.filter(
-        (theme) =>
-          theme.name.toLowerCase().includes(q) ||
-          (theme.description ?? "").toLowerCase().includes(q),
-      );
+      result = fuzzyFilter(result, q, (theme) => [theme.name, theme.description ?? ""]);
     }
     return result;
   }, [allThemes, themeCategory, themeSearch]);

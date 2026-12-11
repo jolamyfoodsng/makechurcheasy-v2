@@ -63,3 +63,26 @@ describe("Verse AI in the Dock", () => {
     expect(formatVerseAiElapsed(-5)).toBe("0:00");
   });
 });
+
+import { pickVerseAiChips } from "./dockVerseAi";
+
+describe("pickVerseAiChips", () => {
+  const rows = [
+    { key: "a", label: "John 3:16" },
+    { key: "b", label: "Romans 8:28" },
+    { key: "a", label: "John 3:16 (again)" },
+    { key: "c", label: "Psalm 23:1" },
+  ];
+
+  it("keeps the newest first and drops repeats", () => {
+    expect(pickVerseAiChips(rows, new Set()).map((v) => v.key)).toEqual(["a", "b", "c"]);
+  });
+
+  it("leaves out verses the operator cleared", () => {
+    expect(pickVerseAiChips(rows, new Set(["a"])).map((v) => v.key)).toEqual(["b", "c"]);
+  });
+
+  it("caps the row", () => {
+    expect(pickVerseAiChips(rows, new Set(), 2).map((v) => v.key)).toEqual(["a", "b"]);
+  });
+});

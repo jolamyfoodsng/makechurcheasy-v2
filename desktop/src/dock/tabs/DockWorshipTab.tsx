@@ -83,6 +83,7 @@ import DockTranslationControls, {
   type DockTranslationValue,
 } from "../components/DockTranslationControls";
 import DockAutoAdvanceControl from "../components/DockAutoAdvanceControl";
+import { useFollowSinging } from "../useFollowSinging";
 import DockOutputQuickActions, {
   DEFAULT_DOCK_OUTPUT_QUICK_ACTIONS_TOP,
   type DockOutputLineMode,
@@ -770,6 +771,9 @@ function DockLyricsEditorDialog({
   const [songTitle, setSongTitle] = useState(initialDraft.title);
   const [songArtist, setSongArtist] = useState(initialDraft.artist);
   const [linesPerSlide, setLinesPerSlide] = useState(initialDraft.linesPerSlide ?? DEFAULT_WORSHIP_LINES_PER_SLIDE);
+  // Choosing a number of lines per slide means "split by lines": a song kept as original stanzas
+  // would otherwise ignore the dropdown completely.
+  const [autoSplit, setAutoSplit] = useState(initialDraft.autoSplit ?? false);
   const {
     value: lyrics,
     setValue: setLyrics,
@@ -792,10 +796,11 @@ function DockLyricsEditorDialog({
         artist: songArtist,
         lyrics,
         linesPerSlide,
+        autoSplit,
       }));
     }, 180);
     return () => window.clearTimeout(timer);
-  }, [lyrics, songTitle, songArtist, linesPerSlide, onDraftChange, initialDraft]);
+  }, [lyrics, songTitle, songArtist, linesPerSlide, autoSplit, onDraftChange, initialDraft]);
 
   const formatDraft = useCallback((action: LyricsFormatAction) => {
     const nextLyrics = applyLyricsFormat(lyrics, action);
@@ -808,6 +813,7 @@ function DockLyricsEditorDialog({
 
   const handleLinesPerSlideChange = useCallback((value: number) => {
     setLinesPerSlide(clampLinesPerSlide(value));
+    setAutoSplit(true);
   }, []);
 
   const handleReset = useCallback(() => {
@@ -818,6 +824,7 @@ function DockLyricsEditorDialog({
     setSongArtist(nextDraft.artist);
     setLyrics(nextDraft.lyrics, true);
     setLinesPerSlide(nextDraft.linesPerSlide ?? DEFAULT_WORSHIP_LINES_PER_SLIDE);
+    setAutoSplit(nextDraft.autoSplit ?? false);
   }, [onReset, setLyrics]);
 
   const handleSave = useCallback(() => {
@@ -835,9 +842,9 @@ function DockLyricsEditorDialog({
       artist: songArtist,
       lyrics,
       linesPerSlide,
-      autoSplit: initialDraft.autoSplit ?? false,
+      autoSplit,
     });
-  }, [initialDraft, lyrics, linesPerSlide, onSave, saving, songArtist, songTitle]);
+  }, [autoSplit, initialDraft, lyrics, linesPerSlide, onSave, saving, songArtist, songTitle]);
 
   return (
     <DockModalPortal>
@@ -1774,6 +1781,8 @@ function DockWorshipTab({
   const [worshipOverlayVisible, setWorshipOverlayVisible] = useState(true);
   const [visibilityActionPending, setVisibilityActionPending] = useState(false);
   const [autoAdvanceActive, setAutoAdvanceActive] = useState(false);
+  // Follow singing: off until the operator turns it on, and never saved.
+  const [followSinging, setFollowSinging] = useState(false);
   const [selectedFSTheme, setSelectedFSTheme] = useState<BibleTheme>(
     productionDefaults.fullscreenTheme ?? BUILTIN_THEMES[0],
   );
@@ -3670,6 +3679,26 @@ function DockWorshipTab({
     if (startSectionIndex !== null) goLiveSection(startSectionIndex);
   }, [activeSectionIndex, goLiveSection, selectedSongAutoAdvanceIndex, visibleSectionIndexes]);
 
+  // Follow singing moves the slide that is already on screen to match the singing. It never puts a
+  // song on screen by itself, and a hidden slide is never picked.
+  const followSections = useMemo(
+    () => selectedSongSections.map((section, index) => ({
+      label: section.label,
+      text: hiddenSectionIndexes.has(index) ? "" : section.text,
+    })),
+    [hiddenSectionIndexes, selectedSongSections],
+  );
+  const followState = useFollowSinging({
+    enabled: followSinging && Boolean(selectedSong),
+    sections: followSections,
+    currentIdx: visibleIdx,
+    canMove: worshipOverlayVisible && visibleIdx !== null,
+    onMove: (idx) => goLiveSection(idx),
+  });
+  useEffect(() => {
+    if (!selectedSong) setFollowSinging(false);
+  }, [selectedSong]);
+
   const handleAutoAdvanceSongStep = useCallback(
     (currentSongIndex: number, nextItemIndex: number | null) => {
       if (!selectedSong || currentSongIndex !== selectedSongAutoAdvanceIndex) return;
@@ -3813,7 +3842,10 @@ function DockWorshipTab({
     setSavingSong(true);
     setActionError("");
     try {
-      const maintainedAutoSplit = selectedSong.autoSplit ?? false;
+      // Picking a different number of lines means "split by lines". Without this a song kept as
+      // original stanzas would save the number and still ignore it.
+      const lineCountChanged = nextLinesPerSlide !== clampLinesPerSlide(slideEditor.linesPerSlide);
+      const maintainedAutoSplit = (selectedSong.autoSplit ?? false) || lineCountChanged;
       const updatedSong = await persistSong(selectedSong.id, {
         title: selectedSong.title,
         artist: selectedSong.artist,
@@ -4860,6 +4892,17 @@ function DockWorshipTab({
                   <div className="dock-worship-summary__actions">
                     <button
                       type="button"
+                      className={`dock-follow-toggle${followSinging ? " dock-follow-toggle--on" : ""}${followSinging && followState.listening ? " dock-follow-toggle--live" : ""}`}
+                      onClick={() => setFollowSinging((on) => !on)}
+                      aria-pressed={followSinging}
+                      title={followSinging ? "Stop following the singing" : "Follow the singing: moves the slides to match what is sung"}
+                      data-testid="dock-follow-singing"
+                    >
+                      <span className="dock-follow-toggle__dot" aria-hidden="true" />
+                      <span>Follow</span>
+                    </button>
+                    <button
+                      type="button"
                       className="dock-shell-icon-btn"
                       onClick={() => openSongEditor(selectedSong)}
                       title={t('worship.editSong')}
@@ -4956,6 +4999,28 @@ function DockWorshipTab({
                   </div>
                 </div>
               </section>
+
+              {followSinging && selectedSong && (
+                <div className="dock-follow-status" role="status" aria-live="polite" data-testid="dock-follow-status">
+                  <span className={`dock-follow-status__dot${followState.listening ? " dock-follow-status__dot--live" : ""}`} aria-hidden="true" />
+                  <span className="dock-follow-status__text">
+                    {!followState.appConnected
+                      ? "Open the MakeChurchEazy app to listen"
+                      : !followState.listening
+                        ? (followState.error || "Starting to listen…")
+                        : !worshipOverlayVisible || visibleIdx === null
+                          ? "Put a slide on screen to start following"
+                          : followState.heard
+                            ? `Heard: "${followState.heard}"`
+                            : "Listening for the singing…"}
+                  </span>
+                  {followState.listening && worshipOverlayVisible && visibleIdx !== null && followState.heard && (
+                    <span className={`dock-follow-status__sure${followState.sure ? " dock-follow-status__sure--yes" : ""}`}>
+                      {followState.sure ? "Sure" : "Unsure"}
+                    </span>
+                  )}
+                </div>
+              )}
 
               {/* Lyrics Search */}
               {searchPlacement !== "bottom" && renderLyricsSearchPanel()}

@@ -45,3 +45,27 @@ export function readVerseAiOpen(): boolean {
 export function writeVerseAiOpen(open: boolean): void {
   writeFlag(VERSE_AI_OPEN_STORAGE_KEY, open);
 }
+
+export interface VerseAiChipVerse {
+  key: string;
+  label: string;
+  snippet: string;
+  suggestion: boolean;
+}
+
+/** The chips to show under the chapter bar: newest first, minus what the operator cleared, capped at `limit`. */
+export function pickVerseAiChips<T extends { key: string }>(
+  recent: readonly T[],
+  cleared: ReadonlySet<string>,
+  limit = 6,
+): T[] {
+  const seen = new Set<string>();
+  const out: T[] = [];
+  for (const verse of recent) {
+    if (!verse.key || cleared.has(verse.key) || seen.has(verse.key)) continue;
+    seen.add(verse.key);
+    out.push(verse);
+    if (out.length >= limit) break;
+  }
+  return out;
+}

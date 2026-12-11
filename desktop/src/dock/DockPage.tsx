@@ -11,12 +11,15 @@ import i18n from "../i18n";
 import { dockClient, dockBridge, type DockStateMessage } from "../services/dockBridge";
 import {
   readVerseAiOpen,
+  pickVerseAiChips,
   readVerseAiTabHidden,
   writeVerseAiOpen,
   writeVerseAiTabHidden,
 } from "./dockVerseAi";
-import type { VerseAiActivity, VerseAiControl, VerseAiHeardSummary } from "./tabs/DockLmTab";
+import type { VerseAiActivity, VerseAiControl } from "./tabs/DockLmTab";
+import { DockVerseAiChips } from "./tabs/DockVerseAiChips";
 import { dockObsClient, type DockObsStatus } from "./dockObsClient";
+import { useSceneCollectionLooks } from "./useSceneCollectionLooks";
 import {
   DOCK_TABS,
   FREE_PLAN_HIDDEN_DOCK_TABS,
@@ -33,7 +36,6 @@ import {
 import {
   DOCK_OUTPUT_SOFTWARE_STORAGE_KEY,
   readDockOutputSoftware,
-  writeDockOutputSoftware,
   type DockOutputSoftware,
 } from "./dockOutputSoftware";
 import { useAppTheme } from "../hooks/useAppTheme";
@@ -410,6 +412,7 @@ function DockPageContent({
     || (responsiveDockHeight > 0 && responsiveDockHeight <= 600)
   );
   const [obsConnected, setObsConnected] = useState(false);
+  const sceneCollectionLooks = useSceneCollectionLooks(dockObsClient, obsConnected && !presentationLinkMode);
   const [obsError, setObsError] = useState("");
   const [staged, setStaged] = useState<DockStagedItem | null>(() => loadDockStagedItem());
   const [appConnected, setAppConnected] = useState(false);
@@ -796,12 +799,12 @@ function DockPageContent({
   // the tab. It stays mounted while closed so heard verses and edits are kept.
   const [verseAiExpanded, setVerseAiExpanded] = useState(false);
   const [verseAiOpen, setVerseAiOpen] = useState<boolean>(() => readVerseAiOpen());
-  const [verseAiActivity, setVerseAiActivity] = useState<VerseAiActivity>({ status: "offline", heard: 0, latest: null });
+  const [verseAiActivity, setVerseAiActivity] = useState<VerseAiActivity>({ status: "offline", heard: 0, latest: null, recent: [] });
   const verseAiControlRef = useRef<VerseAiControl | null>(null);
-  // While Verse AI is closed, a newly heard verse shows as a small banner at the
-  // bottom of the Bible tab (it never covers the verses).
-  const [verseAiBanner, setVerseAiBanner] = useState<VerseAiHeardSummary | null>(null);
-  const verseAiBannerSeenRef = useRef<string>("");
+  // Heard verses show as chips under the chapter bar while the Verse AI panel is closed. One tap
+  // puts a verse on screen; the panel (transcript, history) opens from the "AI" button.
+  const [verseAiShownKeys, setVerseAiShownKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [verseAiClearedKeys, setVerseAiClearedKeys] = useState<ReadonlySet<string>>(() => new Set());
   const toggleVerseAiExpanded = useCallback(() => setVerseAiExpanded((prev) => !prev), []);
   const toggleVerseAiOpen = useCallback(() => {
     setVerseAiExpanded(false);
@@ -812,62 +815,24 @@ function DockPageContent({
   }, []);
   const showVerseAiInBible = !verseAiTabHidden && !presentationBibleLmSplit;
   const verseAiPanelVisible = verseAiOpen || verseAiExpanded;
-  const latestHeard = verseAiActivity.latest;
-  useEffect(() => {
-    const key = latestHeard?.key ?? "";
-    if (!key || key === verseAiBannerSeenRef.current) return;
-    verseAiBannerSeenRef.current = key;
-    if (!showVerseAiInBible || verseAiPanelVisible) return;
-    setVerseAiBanner(latestHeard);
-  }, [latestHeard, showVerseAiInBible, verseAiPanelVisible]);
-  useEffect(() => {
-    if (verseAiPanelVisible || !showVerseAiInBible || verseAiActivity.status === "offline") setVerseAiBanner(null);
-  }, [showVerseAiInBible, verseAiActivity.status, verseAiPanelVisible]);
-  useEffect(() => {
-    if (!verseAiBanner) return;
-    const timer = window.setTimeout(() => setVerseAiBanner(null), 20_000);
-    return () => window.clearTimeout(timer);
-  }, [verseAiBanner]);
-  const verseAiBannerEl = verseAiBanner && showVerseAiInBible && !verseAiPanelVisible ? (
-    <div className="dock-verse-ai-banner" role="status" aria-live="polite" data-testid="dock-verse-ai-banner">
-      <span className="dock-verse-ai-banner__dot" aria-hidden="true" />
-      <button
-        type="button"
-        className="dock-verse-ai-banner__body"
-        onClick={() => {
-          setVerseAiBanner(null);
-          setVerseAiOpen(true);
-          writeVerseAiOpen(true);
-        }}
-        title="Open Verse AI"
-      >
-        <span className="dock-verse-ai-banner__eyebrow">
-          {verseAiBanner.suggestion ? "Verse AI suggests" : "Verse AI heard"}
-        </span>
-        <span className="dock-verse-ai-banner__ref">{verseAiBanner.label}</span>
-        {verseAiBanner.snippet && <span className="dock-verse-ai-banner__text">{verseAiBanner.snippet}</span>}
-      </button>
-      <button
-        type="button"
-        className="dock-verse-ai-banner__show"
-        onClick={() => {
-          verseAiControlRef.current?.showHeardVerse(verseAiBanner.key);
-          setVerseAiBanner(null);
-        }}
-        data-testid="dock-verse-ai-banner-show"
-      >
-        Show
-      </button>
-      <button
-        type="button"
-        className="dock-verse-ai-banner__close"
-        onClick={() => setVerseAiBanner(null)}
-        aria-label="Dismiss"
-        title="Dismiss"
-      >
-        <Icon name="close" size={13} />
-      </button>
-    </div>
+  const verseAiChipVerses = useMemo(
+    () => pickVerseAiChips(verseAiActivity.recent, verseAiClearedKeys),
+    [verseAiActivity.recent, verseAiClearedKeys],
+  );
+  const verseAiChipsEl = showVerseAiInBible && !verseAiPanelVisible && verseAiActivity.status !== "offline" ? (
+    <DockVerseAiChips
+      verses={verseAiChipVerses}
+      shownKeys={verseAiShownKeys}
+      onShow={(key) => {
+        verseAiControlRef.current?.showHeardVerse(key);
+        setVerseAiShownKeys((prev) => new Set(prev).add(key));
+      }}
+      onClear={() => setVerseAiClearedKeys((prev) => {
+        const next = new Set(prev);
+        for (const verse of verseAiChipVerses) next.add(verse.key);
+        return next;
+      })}
+    />
   ) : null;
   const verseAiLive = verseAiActivity.status === "listening" || verseAiActivity.status === "starting";
   const verseAiButton = showVerseAiInBible ? (
@@ -883,10 +848,7 @@ function DockPageContent({
       data-testid="dock-verse-ai-button"
     >
       <span className="dock-verse-ai-toggle__dot" aria-hidden="true" />
-      <span className="dock-verse-ai-toggle__label">Verse AI</span>
-      {verseAiActivity.heard > 0 && (
-        <span className="dock-verse-ai-toggle__count">{verseAiActivity.heard > 9 ? "9+" : verseAiActivity.heard}</span>
-      )}
+      <span className="dock-verse-ai-toggle__label">AI</span>
     </button>
   ) : null;
 
@@ -1613,33 +1575,6 @@ function DockPageContent({
                   </div>
                 </div>
 
-                {/* Output software (OBS / vMix). Free plans publish through the presentation link. */}
-                {!requestedPresentationOutputTarget && String(dockPlan || "").toLowerCase() !== "free" && (
-                  <div className="dock-sidebar__subpanel" data-testid="dock-output-software">
-                    <div className="dock-sidebar__section-label">{t('page.outputSoftware', 'Output software')}</div>
-                    <div className="dock-appearance-mode" role="group" aria-label={t('page.outputSoftware', 'Output software')}>
-                      {([
-                        ["obs", "OBS"],
-                        ["vmix", "vMix"],
-                      ] as const).map(([value, label]) => (
-                        <button
-                          key={value}
-                          type="button"
-                          className={`dock-appearance-mode__button${outputSoftware === value ? " dock-appearance-mode__button--active" : ""}`}
-                          onClick={() => {
-                            writeDockOutputSoftware(value);
-                            setOutputSoftware(value);
-                          }}
-                          aria-pressed={outputSoftware === value}
-                          data-testid={`dock-output-software-${value}`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
                 {/* Verse AI at the top of the Bible tab: show or hide. */}
                 {!presentationBibleLmSplit && (
                   <div className="dock-sidebar__subpanel" data-testid="dock-verse-ai-visibility">
@@ -2047,6 +1982,51 @@ function DockPageContent({
                   </>
                 )}
 
+                {sceneCollectionLooks.collection && (
+                  <>
+                    <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
+                      {t('page.sceneCollectionThemes', 'Scene collection themes')}
+                    </div>
+                    <div className="dock-session-transfer" data-testid="dock-collection-themes">
+                      <div className="dock-session-transfer__copy">
+                        <span className="dock-session-transfer__title">
+                          <Icon name="palette" size={13} />
+                          <span>{sceneCollectionLooks.collection}</span>
+                        </span>
+                        <span className="dock-session-transfer__desc">
+                          {sceneCollectionLooks.autoSave
+                            ? t('page.collectionThemesAutoDesc', 'Your theme changes are saved to this OBS scene collection. Opening it again brings them back.')
+                            : sceneCollectionLooks.hasLook
+                              ? t('page.collectionThemesManualDesc', 'Opening this collection uses the themes you last saved to it. Changes are not saved unless you press Save.')
+                              : t('page.collectionThemesOffDesc', 'This collection uses whatever themes are open. Nothing is saved to it.')}
+                        </span>
+                      </div>
+                      <label className="dock-session-transfer__hint dock-collection-autosave">
+                        <input
+                          type="checkbox"
+                          checked={sceneCollectionLooks.autoSave}
+                          onChange={(e) => { void sceneCollectionLooks.setAutoSave(e.target.checked); }}
+                        />
+                        {t('page.collectionThemesAutoSave', 'Save theme changes to this collection')}
+                      </label>
+                      {!sceneCollectionLooks.autoSave && (
+                        <div className="dock-session-transfer__actions">
+                          <button
+                            type="button"
+                            className="dock-btn dock-btn--preview dock-btn--sm"
+                            onClick={() => {
+                              void sceneCollectionLooks.save().then(() =>
+                                showDockSaveFeedback(t('page.collectionThemesSaved', 'Themes saved to this scene collection')));
+                            }}>
+                            <Icon name="save" size={13} />
+                            {t('page.collectionThemesSaveNow', 'Save current themes')}
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  </>
+                )}
+
                 {/* Session sections — keep this at the end of the menu after the destructive OBS action. */}
                 <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
                   {t('page.sessionSections', 'Session sections')}
@@ -2316,12 +2296,12 @@ function DockPageContent({
                           onSaveFeedback={showDockSaveFeedback}
                           fullscreenOnly={hideLowerThirdControls}
                           chapterBarAccessory={verseAiButton}
+                          chapterBarFooter={verseAiChipsEl}
                           showHistory={showHistory}
                           onHistoryClose={handleHistoryClose}
                           onToggleMenu={() => setShowSettingsMenu((prev) => !prev)}
                         />
                       </div>
-                      {verseAiBannerEl}
                     </div>
                   )}
                 </div>

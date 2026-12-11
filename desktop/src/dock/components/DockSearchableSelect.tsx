@@ -10,6 +10,7 @@
  * 14 days after the Dock first saw it; the first time a list is seen nothing is marked new.
  */
 
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import DockIcon from "../DockIcon";
@@ -123,8 +124,7 @@ export default function DockSearchableSelect({ options, value, onChange, storage
 
   const searching = query.trim().length > 0;
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return q ? options.filter((o) => `${o.label} ${o.badge ?? ""} ${o.group ?? ""}`.toLowerCase().includes(q)) : options;
+    return fuzzyFilter(options, query, (o) => [o.label, o.badge ?? "", o.group ?? ""]);
   }, [options, query]);
 
   const groups = useMemo(() => {

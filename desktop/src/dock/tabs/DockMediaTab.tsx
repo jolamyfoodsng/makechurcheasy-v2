@@ -70,7 +70,7 @@ import {
   publishMediaToPresentation,
   publishTextOverlayToPresentation,
 } from "../../services/presentationPublish";
-import { fuzzyMatch } from "../../services/fuzzySearch";
+import { fuzzyFilter, fuzzyMatch } from "../../services/fuzzySearch";
 import { isDockTabVisible } from "../dockTabVisibility";
 import {
   EDITABLE_TEMPLATE_BROADCAST_CHANNEL,
@@ -2498,18 +2498,18 @@ let _cachedGlobalUploadsDir: string | null = null;
       ? documentDecks
       : documentDecks.filter((deck) => deck.pages.some((page) => mediaPrefs[page.prefKey]?.folder === activeFolder));
     if (!query) return folderDecks;
-    return folderDecks.filter((deck) => deck.name.toLowerCase().includes(query));
+    return fuzzyFilter(folderDecks, query, (deck) => deck.name);
   }, [activeFolder, assetSearch, documentDecks, mediaPrefs]);
 
   const filteredPatternEntries = useMemo(() => {
     const query = assetSearch.trim().toLowerCase();
     if (!query) return patternEntries;
-    return patternEntries.filter((entry) => entry.name.toLowerCase().includes(query));
+    return fuzzyFilter(patternEntries, query, (entry) => entry.name);
   }, [assetSearch, patternEntries]);
   const filteredSavedTemplateEntries = useMemo(() => {
     const query = assetSearch.trim().toLowerCase();
     if (!query) return savedTemplateEntries;
-    return savedTemplateEntries.filter((entry) => entry.name.toLowerCase().includes(query));
+    return fuzzyFilter(savedTemplateEntries, query, (entry) => entry.name);
   }, [assetSearch, savedTemplateEntries]);
   const filteredAnimationEntries = useMemo(() => {
     if (animationsLocked) return [];
@@ -2525,19 +2525,19 @@ let _cachedGlobalUploadsDir: string | null = null;
   const filteredTemplateVideos = useMemo(() => {
     const query = templateVideoSearch.trim().toLowerCase();
     return templateVideos
-      .filter((asset) => !query || asset.fileName.toLowerCase().includes(query))
+      .filter((asset) => !query || fuzzyMatch(query, asset.fileName))
       .sort(compareTemplateAssetsNewest);
   }, [templateVideoSearch, templateVideos]);
   const filteredAnimationTemplateVideos = useMemo(() => {
     const query = assetSearch.trim().toLowerCase();
     return templateVideos
-      .filter((asset) => !query || asset.fileName.toLowerCase().includes(query))
+      .filter((asset) => !query || fuzzyMatch(query, asset.fileName))
       .sort(compareTemplateAssetsNewest);
   }, [assetSearch, templateVideos]);
   const filteredAnimationTemplatePictures = useMemo(() => {
     const query = assetSearch.trim().toLowerCase();
     return templatePictures
-      .filter((asset) => !query || asset.fileName.toLowerCase().includes(query))
+      .filter((asset) => !query || fuzzyMatch(query, asset.fileName))
       .sort(compareTemplateAssetsNewest);
   }, [assetSearch, templatePictures]);
   // The Animations tab represents the shared template catalog. Downloaded

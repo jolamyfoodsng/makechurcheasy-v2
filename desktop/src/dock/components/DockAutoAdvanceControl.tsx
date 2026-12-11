@@ -71,7 +71,6 @@ export function getAutoAdvancePopoverPosition(
   triggerRect: Pick<DOMRect, "top" | "right" | "bottom">,
   viewport: DockAutoAdvanceViewport,
   popoverHeight: number,
-  measuredPopoverWidth?: number,
 ): DockAutoAdvancePopoverPosition {
   const viewportPadding = 8;
   const gap = 8;
@@ -79,13 +78,10 @@ export function getAutoAdvancePopoverPosition(
   const viewportWidth = Math.max(0, viewport.width);
   const viewportHeight = Math.max(0, viewport.height);
   const availableWidth = Math.max(0, viewportWidth - (viewportPadding * 2));
-  const width = Math.min(
-    maxWidth,
-    availableWidth,
-    Number.isFinite(measuredPopoverWidth) && measuredPopoverWidth && measuredPopoverWidth > 0
-      ? measuredPopoverWidth
-      : maxWidth,
-  );
+  // The width comes only from the viewport. It must never be taken from the panel's own measured
+  // width: the Dock is zoomed (often not 1 on Windows), so a measured screen width differs from the
+  // CSS width it is applied as, and every resize pass would shrink the panel a little more.
+  const width = Math.min(maxWidth, availableWidth);
   const maxViewportHeight = Math.max(0, viewportHeight - (viewportPadding * 2));
   const minimumPanelHeight = Math.min(120, maxViewportHeight);
   const naturalHeight = Math.min(
@@ -612,7 +608,6 @@ export default function DockAutoAdvanceControl({
         triggerRect,
         viewport,
         popoverRect?.height ?? 420,
-        popoverRect?.width,
       );
 
       setPopoverPosition((current) => (

@@ -45908,94 +45908,72 @@ textarea.dock-lt-field-input {
   outline-offset: 2px;
 }
 
-/* Suggestion banner at the bottom of the Bible tab while Verse AI is closed. */
-.dock-verse-ai-banner {
+/* Verse AI chips: the verses it heard, one row under the chapter bar. */
+.dock-verse-ai-chips {
   flex-shrink: 0;
   display: flex;
   align-items: center;
-  gap: 8px;
-  margin: 0 8px 8px;
-  padding: 6px 6px 6px 10px;
-  border: 1px solid var(--primary-soft-border);
-  border-left: 3px solid var(--primary);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: 4px;
+  margin: 0 8px 4px;
+  min-width: 0;
 }
 
-.dock-verse-ai-banner__dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--success);
-  flex-shrink: 0;
-}
-
-.dock-verse-ai-banner__body {
+.dock-verse-ai-chips__list {
   flex: 1;
   min-width: 0;
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 6px;
-  align-items: baseline;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  scrollbar-width: none;
 }
 
-.dock-verse-ai-banner__eyebrow {
-  grid-column: 1 / -1;
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-muted);
+.dock-verse-ai-chips__list::-webkit-scrollbar {
+  display: none;
 }
 
-.dock-verse-ai-banner__ref {
-  font-size: 13px;
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.dock-verse-ai-banner__text {
-  min-width: 0;
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.dock-verse-ai-banner__show {
+.dock-verse-ai-chip {
   flex-shrink: 0;
-  height: 28px;
-  padding: 0 12px;
-  border: 0;
+  height: 26px;
+  padding: 0 8px;
+  border: 1px solid var(--dock-border);
   border-radius: var(--radius);
-  background: var(--primary);
-  color: #ffffff;
+  background: var(--surface-raised);
+  color: var(--text-secondary);
   font: inherit;
   font-size: 12px;
-  font-weight: 600;
+  white-space: nowrap;
   cursor: pointer;
-  transition: background var(--transition);
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
 }
 
-.dock-verse-ai-banner__show:hover {
-  background: var(--primary-hover);
+.dock-verse-ai-chip:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
 }
 
-.dock-verse-ai-banner__close {
+.dock-verse-ai-chip--new {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.dock-verse-ai-chip--shown {
+  color: var(--text-muted);
+}
+
+.dock-verse-ai-chip--suggestion {
+  border-style: dashed;
+}
+
+.dock-verse-ai-chips__clear {
   flex-shrink: 0;
   width: 26px;
   height: 26px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  border: 0;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: transparent;
   color: var(--text-muted);
@@ -46003,14 +45981,13 @@ textarea.dock-lt-field-input {
   transition: background var(--transition), color var(--transition);
 }
 
-.dock-verse-ai-banner__close:hover {
+.dock-verse-ai-chips__clear:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
 }
 
-.dock-verse-ai-banner__body:focus-visible,
-.dock-verse-ai-banner__show:focus-visible,
-.dock-verse-ai-banner__close:focus-visible {
+.dock-verse-ai-chip:focus-visible,
+.dock-verse-ai-chips__clear:focus-visible {
   outline: 2px solid var(--focus-ring, var(--primary));
   outline-offset: 2px;
 }
@@ -46620,4 +46597,134 @@ textarea.dock-lt-field-input {
 .dock-time-tab-host[hidden],
 .dock-time-countdown-host[hidden] {
   display: none;
+}
+
+.dock-collection-autosave {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.dock-session-transfer__actions:has(> .dock-btn:only-child) {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+/* Close button in the top-right corner of the Bible recent searches dropdown. */
+.dock-search-dropdown__close {
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  z-index: 1;
+  width: 22px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.dock-search-dropdown__close:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.dock-search-dropdown__close:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 1px;
+}
+
+/* Keep the first heading clear of the close button. */
+.dock-search-dropdown--recent > .dock-search-dropdown__close + .dock-search-dropdown__heading,
+.dock-search-dropdown--recent > .dock-search-dropdown__close + .dock-search-dropdown__header-row {
+  padding-right: 28px;
+}
+
+/* Follow singing: the Worship toggle and its status line. */
+.dock-follow-toggle {
+  flex-shrink: 0;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.dock-follow-toggle:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.dock-follow-toggle:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+}
+
+.dock-follow-toggle--on {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--text-primary);
+}
+
+.dock-follow-toggle__dot,
+.dock-follow-status__dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--text-disabled);
+  flex-shrink: 0;
+}
+
+.dock-follow-toggle--live .dock-follow-toggle__dot,
+.dock-follow-status__dot--live {
+  background: var(--success);
+}
+
+.dock-follow-status {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 8px 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: 12px;
+  color: var(--text-muted);
+  min-width: 0;
+}
+
+.dock-follow-status__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-follow-status__sure {
+  flex-shrink: 0;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.dock-follow-status__sure--yes {
+  color: var(--success);
 }

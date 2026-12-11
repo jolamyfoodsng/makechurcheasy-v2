@@ -33,7 +33,6 @@ describe("dock auto-advance queue", () => {
       { top: 70, right: 278, bottom: 110 },
       { left: 26, top: 0, width: 316, height: 512 },
       430,
-      360,
     );
 
     expect(position.width).toBe(300);
@@ -42,16 +41,25 @@ describe("dock auto-advance queue", () => {
     expect(position.maxHeight).toBe(386);
   });
 
+  it("does not shrink the panel as the viewport stays the same", () => {
+    const viewport = { left: 0, top: 0, width: 320, height: 512 };
+    const trigger = { top: 70, right: 300, bottom: 110 };
+    const first = getAutoAdvancePopoverPosition(trigger, viewport, 400);
+    const second = getAutoAdvancePopoverPosition(trigger, viewport, 400);
+    expect(second.width).toBe(first.width);
+    expect(first.width).toBe(304);
+  });
+
   it("opens above the trigger when the lower viewport has no room", () => {
     const position = getAutoAdvancePopoverPosition(
       { top: 450, right: 300, bottom: 490 },
       { left: 0, top: 0, width: 320, height: 512 },
       240,
-      260,
     );
 
     expect(position.top).toBe(202);
-    expect(position.left).toBe(40);
+    expect(position.width).toBe(304);
+    expect(position.left).toBe(8);
   });
 
   describe("computeDefaultAutoAdvanceBannerPosition", () => {

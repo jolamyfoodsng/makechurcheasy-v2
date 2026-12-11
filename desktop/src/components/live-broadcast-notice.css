@@ -1,0 +1,66 @@
+/* A small badge pinned low on the screen naming the profile currently on air.
+   Pinned rather than inline so it reads the same on every page, and low so it
+   never covers a page's own header or primary action. */
+.live-broadcast-notice {
+  position: fixed;
+  left: 16px;
+  bottom: 16px;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: 8px 12px;
+  border: 1px solid color-mix(in srgb, var(--error) 45%, var(--border));
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: var(--mce-modal-shadow);
+  transition: border-color var(--transition), background var(--transition);
+}
+
+.live-broadcast-notice:hover {
+  border-color: var(--error);
+  background: var(--surface-raised);
+}
+
+.live-broadcast-notice:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 2px;
+}
+
+.live-broadcast-notice__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error);
+  flex-shrink: 0;
+  animation: live-broadcast-pulse 2s ease-in-out infinite;
+}
+
+.live-broadcast-notice__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.live-broadcast-notice__hint {
+  font-weight: 500;
+  color: var(--text-muted);
+}
+
+@keyframes live-broadcast-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .live-broadcast-notice__dot { animation: none; }
+}

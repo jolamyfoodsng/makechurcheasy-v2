@@ -6212,6 +6212,73 @@ body.dock-modal-open {
 }
 
 /* ── Sidebar ── */
+/* ── Who is on air ─────────────────────────────────────────────────────────
+   A strip under the Dock header naming the profile a running stream belongs to,
+   and the way back to the Broadcast tab from wherever you are. */
+.dock-live-banner {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 1px solid color-mix(in srgb, var(--error) 35%, var(--dock-border, var(--border)));
+  background: color-mix(in srgb, var(--error) 12%, transparent);
+  color: var(--dock-text, var(--text-primary));
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: background var(--transition, 0.15s ease);
+}
+
+.dock-live-banner:hover {
+  background: color-mix(in srgb, var(--error) 20%, transparent);
+}
+
+.dock-live-banner:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: -2px;
+}
+
+.dock-live-banner__dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error);
+  flex-shrink: 0;
+  animation: dock-live-pulse 2s ease-in-out infinite;
+}
+
+.dock-live-banner__text {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-live-banner__hint {
+  font-weight: 500;
+  color: var(--dock-text-dim, var(--text-muted));
+}
+
+@keyframes dock-live-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-live-banner__dot { animation: none; }
+}
+
+/* The header's Broadcast button turns red while a stream is running. */
+.dock-inline-header__icon-btn--live {
+  color: var(--error);
+}
+
 /* ── Broadcast: speaker profiles ───────────────────────────────────────────
    One row per profile. The row itself is the control that switches to it, so
    there is no second strip under the list saying which one is selected. */

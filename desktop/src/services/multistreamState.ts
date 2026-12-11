@@ -153,6 +153,23 @@ export function getCachedCloudIngest(profileId: string, fingerprint: string): Ca
   return entry;
 }
 
+/**
+ * Which profile a cloud stream key belongs to, or null.
+ *
+ * OBS reports only the key it is pointed at, so this is how a running stream is
+ * traced back to the profile that set it up - even one synced days ago, or from
+ * another computer in the same church.
+ */
+export function findProfileIdByCloudStreamKey(streamKey: string): string | null {
+  const key = streamKey.trim();
+  if (!key) return null;
+  const all = readJson<Record<string, CachedCloudIngest>>(MULTISTREAM_INGEST_CACHE_KEY) || {};
+  for (const [profileId, entry] of Object.entries(all)) {
+    if (entry?.streamKey?.trim() === key) return profileId;
+  }
+  return null;
+}
+
 export function saveCachedCloudIngest(profileId: string, entry: CachedCloudIngest): void {
   const all = readJson<Record<string, CachedCloudIngest>>(MULTISTREAM_INGEST_CACHE_KEY) || {};
   all[profileId] = entry;

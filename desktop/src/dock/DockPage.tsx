@@ -39,6 +39,7 @@ import {
   type DockOutputSoftware,
 } from "./dockOutputSoftware";
 import { useAppTheme } from "../hooks/useAppTheme";
+import { useLiveBroadcast } from "../hooks/useLiveBroadcast";
 import {
   APP_APPEARANCE_PALETTES,
   DEFAULT_DOCK_VISUALS,
@@ -1282,6 +1283,20 @@ function DockPageContent({
   const [showObsOutput, setShowObsOutput] = useState(false);
   const [showCollectionThemes, setShowCollectionThemes] = useState(false);
   const [showDockSession, setShowDockSession] = useState(false);
+
+  // Who is on air. The stream is often started from OBS itself rather than from here,
+  // so this is read back out of OBS instead of assumed from what this machine synced.
+  const liveBroadcast = useLiveBroadcast();
+  const openBroadcastTab = useCallback(() => {
+    setShowSettingsMenu(false);
+    setActiveTab("broadcast");
+    setRenderedTab("broadcast");
+  }, []);
+  const broadcastButtonLabel = liveBroadcast.live
+    ? liveBroadcast.profileName
+      ? `Broadcasting with ${liveBroadcast.profileName} - open Broadcast`
+      : "Broadcasting - open Broadcast"
+    : t("page.shortcutTabBroadcast", "Broadcast & Stream Destinations");
   const [showHistory, setShowHistory] = useState(false);
   const handleHistoryClose = useCallback(() => setShowHistory(false), []);
   const [showClearScenesConfirm, setShowClearScenesConfirm] = useState(false);
@@ -1450,6 +1465,15 @@ function DockPageContent({
                 <>
                   <button
                     type="button"
+                    className={`dock-inline-header__icon-btn${liveBroadcast.live ? " dock-inline-header__icon-btn--live" : ""}`}
+                    onClick={openBroadcastTab}
+                    aria-label={broadcastButtonLabel}
+                    title={broadcastButtonLabel}
+                  >
+                    <Icon name="cell_tower" size={14} />
+                  </button>
+                  <button
+                    type="button"
                     className="dock-inline-header__icon-btn"
                     onClick={() => setTheme(nextTheme)}
                     aria-label={themeToggleLabel}
@@ -1470,6 +1494,26 @@ function DockPageContent({
               )}
             </div>
           </div>
+        )}
+
+        {/* Who is on air, on every tab. OBS only knows a stream key, so without this
+            nothing in the Dock says which profile a running broadcast belongs to. */}
+        {liveBroadcast.live && (
+          <button
+            type="button"
+            className="dock-live-banner"
+            onClick={openBroadcastTab}
+            title={broadcastButtonLabel}
+          >
+            <span className="dock-live-banner__dot" aria-hidden="true" />
+            <span className="dock-live-banner__text">
+              {liveBroadcast.profileName
+                ? `Broadcasting with ${liveBroadcast.profileName}`
+                : "Broadcasting"}
+              {liveBroadcast.via === "synced" && <span className="dock-live-banner__hint"> (last synced)</span>}
+            </span>
+            <Icon name="chevron_right" size={13} />
+          </button>
         )}
 
         {/* ── Sidebar ── */}

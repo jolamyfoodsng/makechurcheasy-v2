@@ -82,6 +82,7 @@ import { syncCustomThemesToDock, syncInstalledTranslationsToDock } from "./bible
 import CreditsGuard from "./components/CreditsGuard";
 import { AnnouncementModalHost } from "./components/AnnouncementModalHost";
 import { VoiceAiInactivityModal } from "./components/VoiceAiInactivityModal";
+import { LiveBroadcastNotice } from "./components/LiveBroadcastNotice";
 import {
   getServicePlannerSnapshot,
   importDockServicePlansFromUploads,
@@ -1785,6 +1786,7 @@ function App() {
 
       <AnnouncementModalHost />
       <VoiceAiInactivityModal />
+      <LiveBroadcastNotice />
       {!splashVisible && <UpdateDownloadingBanner />}
       <UpdateBackgroundNoticeModal />
       <UpdateCloseAppWarningModal />

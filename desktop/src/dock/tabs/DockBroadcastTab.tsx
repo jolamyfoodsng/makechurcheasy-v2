@@ -752,7 +752,7 @@ export default function DockBroadcastTab() {
                     "Simultaneous multi-platform broadcasting sends your stream to YouTube, Facebook, and multiple platforms at once directly from OBS. Upgrade to Growth (20 hrs) or Basic (10 hrs) to unlock."
                   )
                 }
-                title="Free plan streams to 1 channel at a time. Click to upgrade for 20h multistreaming."
+                title="Free plan streams to 1 channel at a time. Click to upgrade for multistreaming — Basic 10 hrs/mo, Growth 20 hrs/mo."
               >
                 <Icon name="lock" size={11} />
                 <span>1 channel</span>

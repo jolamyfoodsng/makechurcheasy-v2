@@ -340,7 +340,9 @@ export class LmDockService {
   /** Inactivity detection timer and thresholds */
   private inactivityTimer: ReturnType<typeof setInterval> | null = null;
   /** Prompt intervals: first after 5 min of silence, then 10, then every 15. */
-  private static readonly INACTIVITY_STEPS_MIN = [5, 10, 15];
+  // Five minutes is a quiet moment in a service - a long prayer, a song, a slow reading -
+  // not someone walking away, and being asked then is interruption rather than a safety net.
+  private static readonly INACTIVITY_STEPS_MIN = [20, 30, 45];
   private static readonly INACTIVITY_COUNTDOWN_S = 60;
   private inactivityStep = 0;
   private currentInactivityThresholdMs = 5 * 60 * 1000;

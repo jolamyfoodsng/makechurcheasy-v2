@@ -54,7 +54,9 @@ pub fn mark_activity() {
 /// "Yes, keep listening". `interval_minutes` is the next prompt interval.
 #[tauri::command]
 pub fn voice_guard_keep_alive(interval_minutes: Option<u32>) {
-    let minutes = interval_minutes.unwrap_or(5).clamp(1, 120) as u64;
+    // Keep this in step with INACTIVITY_STEPS_MIN in lmDockService.ts: if the native net
+    // fires sooner than the prompt, the microphone stops with nothing having asked.
+    let minutes = interval_minutes.unwrap_or(20).clamp(1, 120) as u64;
     IDLE_LIMIT_MS.store(minutes * 60_000 + PROMPT_COUNTDOWN_MS + GRACE_MS, Ordering::Relaxed);
     mark_activity();
 }

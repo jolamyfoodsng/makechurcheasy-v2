@@ -251,6 +251,12 @@ interface Props {
   onHistoryClose?: () => void;
   onSaveFeedback?: (message: string) => void;
   onToggleMenu?: () => void;
+  /** Opens the live stream tab. The Bible tab has its own header, so it needs its own button. */
+  onOpenBroadcast?: () => void;
+  /** True while OBS is streaming, so the button can say so. */
+  broadcastLive?: boolean;
+  /** What the live stream button should say when hovered. */
+  broadcastLabel?: string;
   /** Shown at the right of the chapter bar, before its menu (the Verse AI button). */
   chapterBarAccessory?: ReactNode;
   /** A row right under the chapter bar (above it when the search sits at the bottom): the Verse AI chips. */
@@ -1713,6 +1719,9 @@ function DockBibleTab({
   onHistoryClose,
   onSaveFeedback,
   onToggleMenu,
+  onOpenBroadcast,
+  broadcastLive = false,
+  broadcastLabel,
   chapterBarAccessory,
   chapterBarFooter,
 }: Props) {
@@ -8469,6 +8478,17 @@ function DockBibleTab({
       headerActions={
         () => (
           <div className="dock-bible-header-actions dock-bible-compact-actions" ref={comparePopoverRef}>
+            {onOpenBroadcast && (
+              <button
+                type="button"
+                className={`dock-bible-actions__overflow${broadcastLive ? " dock-bible-actions__overflow--live" : ""}`}
+                onClick={onOpenBroadcast}
+                aria-label={broadcastLabel || t("page.shortcutTabBroadcast", "Live stream")}
+                title={broadcastLabel || t("page.shortcutTabBroadcast", "Live stream")}
+              >
+                <Icon name="cell_tower" size={15} />
+              </button>
+            )}
             <button
               type="button"
               className="dock-bible-actions__overflow"

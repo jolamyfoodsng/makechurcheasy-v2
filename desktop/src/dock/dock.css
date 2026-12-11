@@ -41867,6 +41867,11 @@ textarea.dock-lt-field-input {
   flex-shrink: 0;
 }
 
+/* The Bible tab's live stream button, red while a stream is running. */
+.dock-bible-actions__overflow--live {
+  color: var(--error);
+}
+
 .dock-bible-actions__overflow:hover,
 .dock-bible-actions__overflow[aria-expanded="true"] {
   border-color: color-mix(in srgb, var(--dock-accent) 42%, var(--dock-border));

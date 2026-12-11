@@ -1296,7 +1296,7 @@ function DockPageContent({
     ? liveBroadcast.profileName
       ? `Broadcasting with ${liveBroadcast.profileName} - open Broadcast`
       : "Broadcasting - open Broadcast"
-    : t("page.shortcutTabBroadcast", "Broadcast & Stream Destinations");
+    : t("page.shortcutTabBroadcast", "Live stream");
   const [showHistory, setShowHistory] = useState(false);
   const handleHistoryClose = useCallback(() => setShowHistory(false), []);
   const [showClearScenesConfirm, setShowClearScenesConfirm] = useState(false);
@@ -1567,10 +1567,10 @@ function DockPageContent({
                       setActiveTab("broadcast");
                       setRenderedTab("broadcast");
                     }}
-                    title={t('page.shortcutTabBroadcast', 'Broadcast & Stream Destinations')}
+                    title={t('page.shortcutTabBroadcast', 'Live stream')}
                   >
                     <Icon name="cell_tower" size={16} />
-                    <span>{t('page.shortcutTabBroadcast', 'Broadcast & Stream Destinations')}</span>
+                    <span>{t('page.shortcutTabBroadcast', 'Live stream')}</span>
                   </button>
                 )}
 
@@ -2327,6 +2327,9 @@ function DockPageContent({
                           showHistory={showHistory}
                           onHistoryClose={handleHistoryClose}
                           onToggleMenu={() => setShowSettingsMenu((prev) => !prev)}
+                          onOpenBroadcast={presentationLinkMode ? undefined : openBroadcastTab}
+                          broadcastLive={liveBroadcast.live}
+                          broadcastLabel={broadcastButtonLabel}
                         />
                       </section>
                       <section className="dock-presentation-bible-lm-pane" aria-label="Scripture assistant dock">
@@ -2373,6 +2376,9 @@ function DockPageContent({
                           showHistory={showHistory}
                           onHistoryClose={handleHistoryClose}
                           onToggleMenu={() => setShowSettingsMenu((prev) => !prev)}
+                          onOpenBroadcast={presentationLinkMode ? undefined : openBroadcastTab}
+                          broadcastLive={liveBroadcast.live}
+                          broadcastLabel={broadcastButtonLabel}
                         />
                       </div>
                     </div>

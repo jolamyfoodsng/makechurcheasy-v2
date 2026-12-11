@@ -1279,6 +1279,9 @@ function DockPageContent({
   }, []);
   const [showReconnectModal, setShowReconnectModal] = useState(false);
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [showObsOutput, setShowObsOutput] = useState(false);
+  const [showCollectionThemes, setShowCollectionThemes] = useState(false);
+  const [showDockSession, setShowDockSession] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const handleHistoryClose = useCallback(() => setShowHistory(false), []);
   const [showClearScenesConfirm, setShowClearScenesConfirm] = useState(false);
@@ -1846,198 +1849,238 @@ function DockPageContent({
                   <div id="dock-advanced-panel" className="dock-sidebar__subpanel">
                     {!presentationLinkMode && (
                       <>
-                        <div className="dock-sidebar__section-label">{t('page.advancedObsOutput', 'Advanced OBS Output')}</div>
-                        {/* Scene Routing */}
-                        <div className="dock-sidebar__section-label">{t('page.sceneRouting', 'Scene Routing')}</div>
-                        <label className="dock-sidebar__select-field">
-                          <span className="dock-sidebar__select-label">
-                            <Icon name={projectionSettings.sceneMode === "auto-duplicate" ? "visibility" : "visibility_off"} size={14} />
-                            <span>{t('page.programBackground', 'Program background')}</span>
-                          </span>
-                          <select
-                            className="dock-sidebar__select dock-sidebar__select--routing"
-                            value={projectionSettings.sceneMode}
-                            onChange={(event) => updateProjectionSceneMode(event.target.value as ProjectionSettings["sceneMode"])}
-                            aria-label={t('page.programBackground', 'Program background')}
-                          >
-                            <option value="no-clone">{t('page.off', 'Off')}</option>
-                            <option value="auto-duplicate">{t('page.on', 'On')}</option>
-                          </select>
-                        </label>
-                        <div className="dock-sidebar__hint">
-                          {projectionSettings.sceneMode === "auto-duplicate"
-                            ? t('page.programBackgroundOnDesc', 'Put the current Program scene under MCE Presentation immediately.')
-                            : t('page.programBackgroundOffDesc', 'Do not place the Program scene inside MCE Presentation.')}
-                        </div>
+                        <button
+                          type="button"
+                          className={`dock-sidebar__item dock-sidebar__item--nested${showObsOutput ? " dock-sidebar__item--open" : ""}`}
+                          onClick={() => setShowObsOutput((current) => !current)}
+                          title={t('page.advancedObsOutput', 'Advanced OBS Output')}
+                          aria-expanded={showObsOutput}
+                          aria-controls="dock-obs-output-panel"
+                        >
+                          <Icon name="videocam" size={15} />
+                          <span>{t('page.advancedObsOutput', 'Advanced OBS Output')}</span>
+                          <Icon name={showObsOutput ? "expand_less" : "expand_more"} size={13} />
+                        </button>
+                        {showObsOutput && (
+                          <div id="dock-obs-output-panel" className="dock-sidebar__subpanel">
+                            {/* Scene Routing */}
+                            <div className="dock-sidebar__section-label">{t('page.sceneRouting', 'Scene Routing')}</div>
+                            <label className="dock-sidebar__select-field">
+                              <span className="dock-sidebar__select-label">
+                                <Icon name={projectionSettings.sceneMode === "auto-duplicate" ? "visibility" : "visibility_off"} size={14} />
+                                <span>{t('page.programBackground', 'Program background')}</span>
+                              </span>
+                              <select
+                                className="dock-sidebar__select dock-sidebar__select--routing"
+                                value={projectionSettings.sceneMode}
+                                onChange={(event) => updateProjectionSceneMode(event.target.value as ProjectionSettings["sceneMode"])}
+                                aria-label={t('page.programBackground', 'Program background')}
+                              >
+                                <option value="no-clone">{t('page.off', 'Off')}</option>
+                                <option value="auto-duplicate">{t('page.on', 'On')}</option>
+                              </select>
+                            </label>
+                            <div className="dock-sidebar__hint">
+                              {projectionSettings.sceneMode === "auto-duplicate"
+                                ? t('page.programBackgroundOnDesc', 'Put the current Program scene under MCE Presentation immediately.')
+                                : t('page.programBackgroundOffDesc', 'Do not place the Program scene inside MCE Presentation.')}
+                            </div>
 
-                        <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">{t('page.sendBehavior', 'Send Behavior')}</div>
+                            <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">{t('page.sendBehavior', 'Send Behavior')}</div>
 
-                        <label className="dock-sidebar__check dock-sidebar__check--stacked">
-                          <input
-                            type="checkbox"
-                            checked={projectionSettings.restoreOriginalScene}
-                            onChange={(e) => updateProjectionSettings({ restoreOriginalScene: e.target.checked })}
-                          />
-                          <span className="dock-sidebar__check-copy">
-                            <span>{t('page.returnToPreviousScene', 'Return to previous Program scene after clear')}</span>
-                            <small>{t('page.returnToPreviousSceneDesc', 'When MCE clears its overlay, OBS goes back to the scene that was live before.')}</small>
-                          </span>
-                        </label>
+                            <label className="dock-sidebar__check dock-sidebar__check--stacked">
+                              <input
+                                type="checkbox"
+                                checked={projectionSettings.restoreOriginalScene}
+                                onChange={(e) => updateProjectionSettings({ restoreOriginalScene: e.target.checked })}
+                              />
+                              <span className="dock-sidebar__check-copy">
+                                <span>{t('page.returnToPreviousScene', 'Return to previous Program scene after clear')}</span>
+                                <small>{t('page.returnToPreviousSceneDesc', 'When MCE clears its overlay, OBS goes back to the scene that was live before.')}</small>
+                              </span>
+                            </label>
 
-                        <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
-                          {t('page.sourceVisibility', 'MCE Presentation source visibility')}
-                        </div>
-                        <label className="dock-sidebar__select-field">
-                          <span className="dock-sidebar__select-label">
-                            <Icon name={projectionSettings.presentationSourceVisibility === "active-only" ? "visibility_off" : "visibility"} size={14} />
-                            <span>{t('page.presentationSourceVisibility', 'MCE Presentation content')}</span>
-                          </span>
-                          <select
-                            className="dock-sidebar__select"
-                            value={projectionSettings.presentationSourceVisibility}
-                            onChange={(event) => {
-                              updateProjectionSettings({
-                                presentationSourceVisibility: event.target.value as ProjectionSettings["presentationSourceVisibility"],
-                              });
-                              void dockObsClient.reconcileMcePresentationVisibility().catch(() => {});
-                            }}
-                            aria-label={t('page.presentationSourceVisibility', 'MCE Presentation content')}
-                          >
-                            <option value="active-only">{t('page.showActiveOnly', 'Show only active MCE content')}</option>
-                            <option value="keep-visible">{t('page.keepOtherSourcesVisible', 'Keep all MCE content visible')}</option>
-                          </select>
-                        </label>
-                        <div className="dock-sidebar__hint">
-                          {t('page.sourceVisibilityDesc', 'When Bible, Worship, Notes, Media, Ticker, or Countdown is pushed, hide every other MCE-created content source in MCE Presentation. Your own OBS sources are untouched.')}
-                        </div>
+                            <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
+                              {t('page.sourceVisibility', 'MCE Presentation source visibility')}
+                            </div>
+                            <label className="dock-sidebar__select-field">
+                              <span className="dock-sidebar__select-label">
+                                <Icon name={projectionSettings.presentationSourceVisibility === "active-only" ? "visibility_off" : "visibility"} size={14} />
+                                <span>{t('page.presentationSourceVisibility', 'MCE Presentation content')}</span>
+                              </span>
+                              <select
+                                className="dock-sidebar__select"
+                                value={projectionSettings.presentationSourceVisibility}
+                                onChange={(event) => {
+                                  updateProjectionSettings({
+                                    presentationSourceVisibility: event.target.value as ProjectionSettings["presentationSourceVisibility"],
+                                  });
+                                  void dockObsClient.reconcileMcePresentationVisibility().catch(() => {});
+                                }}
+                                aria-label={t('page.presentationSourceVisibility', 'MCE Presentation content')}
+                              >
+                                <option value="active-only">{t('page.showActiveOnly', 'Show only active MCE content')}</option>
+                                <option value="keep-visible">{t('page.keepOtherSourcesVisible', 'Keep all MCE content visible')}</option>
+                              </select>
+                            </label>
+                            <div className="dock-sidebar__hint">
+                              {t('page.sourceVisibilityDesc', 'When Bible, Worship, Notes, Media, Ticker, or Countdown is pushed, hide every other MCE-created content source in MCE Presentation. Your own OBS sources are untouched.')}
+                            </div>
 
-                        <label className="dock-sidebar__select-field">
-                          <span className="dock-sidebar__select-label">
-                            <Icon name={projectionSettings.preserveAudioOnSourceSwitch ? "volume_up" : "volume_off"} size={14} />
-                            <span>{t('page.presentationAudioVisibility', 'Presentation audio playback')}</span>
-                          </span>
-                          <select
-                            className="dock-sidebar__select"
-                            value={projectionSettings.preserveAudioOnSourceSwitch ? "keep-playing" : "mute"}
-                            onChange={(event) => {
-                              updateProjectionSettings({
-                                preserveAudioOnSourceSwitch: event.target.value === "keep-playing",
-                              });
-                              void dockObsClient.reconcileMcePresentationVisibility().catch(() => {});
-                            }}
-                            aria-label={t('page.presentationAudioVisibility', 'Presentation audio playback')}
-                          >
-                            <option value="keep-playing">{t('page.keepAudioPlaying', 'Keep audio playing (Recommended)')}</option>
-                            <option value="mute">{t('page.muteAudioWithSources', 'Mute/hide audio with other sources')}</option>
-                          </select>
-                        </label>
-                        <div className="dock-sidebar__hint">
-                          {t('page.presentationAudioVisibilityDesc', 'When Bible, Worship, or Notes is pushed, keep background music and audio tracks playing in OBS.')}
-                        </div>
+                            <label className="dock-sidebar__select-field">
+                              <span className="dock-sidebar__select-label">
+                                <Icon name={projectionSettings.preserveAudioOnSourceSwitch ? "volume_up" : "volume_off"} size={14} />
+                                <span>{t('page.presentationAudioVisibility', 'Presentation audio playback')}</span>
+                              </span>
+                              <select
+                                className="dock-sidebar__select"
+                                value={projectionSettings.preserveAudioOnSourceSwitch ? "keep-playing" : "mute"}
+                                onChange={(event) => {
+                                  updateProjectionSettings({
+                                    preserveAudioOnSourceSwitch: event.target.value === "keep-playing",
+                                  });
+                                  void dockObsClient.reconcileMcePresentationVisibility().catch(() => {});
+                                }}
+                                aria-label={t('page.presentationAudioVisibility', 'Presentation audio playback')}
+                              >
+                                <option value="keep-playing">{t('page.keepAudioPlaying', 'Keep audio playing (Recommended)')}</option>
+                                <option value="mute">{t('page.muteAudioWithSources', 'Mute/hide audio with other sources')}</option>
+                              </select>
+                            </label>
+                            <div className="dock-sidebar__hint">
+                              {t('page.presentationAudioVisibilityDesc', 'When Bible, Worship, or Notes is pushed, keep background music and audio tracks playing in OBS.')}
+                            </div>
 
-                        <label className="dock-sidebar__check dock-sidebar__check--stacked">
-                          <input
-                            type="checkbox"
-                            checked={projectionSettings.lowerThirdSourceVisibility === "active-only"}
-                            onChange={(event) => {
-                              updateProjectionSettings({
-                                lowerThirdSourceVisibility: event.target.checked ? "active-only" : "overlay",
-                              });
-                              void dockObsClient.reconcileMcePresentationVisibility().catch(() => {});
-                            }}
-                          />
-                          <span className="dock-sidebar__check-copy">
-                            <span>{t('page.lowerThirdHideOthers', 'Hide slides and verses while a lower third is showing')}</span>
-                            <small>{t('page.lowerThirdHideOthersDesc', 'Off (recommended): a lower third appears on top of whatever is already on screen. On: only the lower third shows. OBS sources you created yourself are never changed.')}</small>
-                          </span>
-                        </label>
+                            <label className="dock-sidebar__check dock-sidebar__check--stacked">
+                              <input
+                                type="checkbox"
+                                checked={projectionSettings.lowerThirdSourceVisibility === "active-only"}
+                                onChange={(event) => {
+                                  updateProjectionSettings({
+                                    lowerThirdSourceVisibility: event.target.checked ? "active-only" : "overlay",
+                                  });
+                                  void dockObsClient.reconcileMcePresentationVisibility().catch(() => {});
+                                }}
+                              />
+                              <span className="dock-sidebar__check-copy">
+                                <span>{t('page.lowerThirdHideOthers', 'Hide slides and verses while a lower third is showing')}</span>
+                                <small>{t('page.lowerThirdHideOthersDesc', 'Off (recommended): a lower third appears on top of whatever is already on screen. On: only the lower third shows. OBS sources you created yourself are never changed.')}</small>
+                              </span>
+                            </label>
+                          </div>
+                        )}
                       </>
                     )}
                     {sceneCollectionLooks.collection && (
                       <>
-                        <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
-                          {t('page.sceneCollectionThemes', 'Scene collection themes')}
-                        </div>
-                        <div className="dock-session-transfer" data-testid="dock-collection-themes">
-                          <div className="dock-session-transfer__copy">
-                            <span className="dock-session-transfer__title">
-                              <Icon name="palette" size={13} />
-                              <span>{sceneCollectionLooks.collection}</span>
-                            </span>
-                            <span className="dock-session-transfer__desc">
-                              {sceneCollectionLooks.autoSave
-                                ? t('page.collectionThemesAutoDesc', 'Your theme changes are saved to this OBS scene collection. Opening it again brings them back.')
-                                : sceneCollectionLooks.hasLook
-                                  ? t('page.collectionThemesManualDesc', 'Opening this collection uses the themes you last saved to it. Changes are not saved unless you press Save.')
-                                  : t('page.collectionThemesOffDesc', 'This collection uses whatever themes are open. Nothing is saved to it.')}
-                            </span>
-                          </div>
-                          <label className="dock-session-transfer__hint dock-collection-autosave">
-                            <input
-                              type="checkbox"
-                              checked={sceneCollectionLooks.autoSave}
-                              onChange={(e) => { void sceneCollectionLooks.setAutoSave(e.target.checked); }}
-                            />
-                            {t('page.collectionThemesAutoSave', 'Save theme changes to this collection')}
-                          </label>
-                          {!sceneCollectionLooks.autoSave && (
-                            <div className="dock-session-transfer__actions">
-                              <button
-                                type="button"
-                                className="dock-btn dock-btn--preview dock-btn--sm"
-                                onClick={() => {
-                                  void sceneCollectionLooks.save().then(() =>
-                                    showDockSaveFeedback(t('page.collectionThemesSaved', 'Themes saved to this scene collection')));
-                                }}>
-                                <Icon name="save" size={13} />
-                                {t('page.collectionThemesSaveNow', 'Save current themes')}
-                              </button>
+                        <button
+                          type="button"
+                          className={`dock-sidebar__item dock-sidebar__item--nested${showCollectionThemes ? " dock-sidebar__item--open" : ""}`}
+                          onClick={() => setShowCollectionThemes((current) => !current)}
+                          title={t('page.sceneCollectionThemes', 'Scene collection themes')}
+                          aria-expanded={showCollectionThemes}
+                          aria-controls="dock-collection-themes-panel"
+                        >
+                          <Icon name="palette" size={15} />
+                          <span>{t('page.sceneCollectionThemes', 'Scene collection themes')}</span>
+                          <Icon name={showCollectionThemes ? "expand_less" : "expand_more"} size={13} />
+                        </button>
+                        {showCollectionThemes && (
+                          <div id="dock-collection-themes-panel" className="dock-sidebar__subpanel">
+                            <div className="dock-session-transfer" data-testid="dock-collection-themes">
+                              <div className="dock-session-transfer__copy">
+                                <span className="dock-session-transfer__title">
+                                  <Icon name="palette" size={13} />
+                                  <span>{sceneCollectionLooks.collection}</span>
+                                </span>
+                                <span className="dock-session-transfer__desc">
+                                  {sceneCollectionLooks.autoSave
+                                    ? t('page.collectionThemesAutoDesc', 'Your theme changes are saved to this OBS scene collection. Opening it again brings them back.')
+                                    : sceneCollectionLooks.hasLook
+                                      ? t('page.collectionThemesManualDesc', 'Opening this collection uses the themes you last saved to it. Changes are not saved unless you press Save.')
+                                      : t('page.collectionThemesOffDesc', 'This collection uses whatever themes are open. Nothing is saved to it.')}
+                                </span>
+                              </div>
+                              <label className="dock-session-transfer__hint dock-collection-autosave">
+                                <input
+                                  type="checkbox"
+                                  checked={sceneCollectionLooks.autoSave}
+                                  onChange={(e) => { void sceneCollectionLooks.setAutoSave(e.target.checked); }}
+                                />
+                                {t('page.collectionThemesAutoSave', 'Save theme changes to this collection')}
+                              </label>
+                              {!sceneCollectionLooks.autoSave && (
+                                <div className="dock-session-transfer__actions">
+                                  <button
+                                    type="button"
+                                    className="dock-btn dock-btn--preview dock-btn--sm"
+                                    onClick={() => {
+                                      void sceneCollectionLooks.save().then(() =>
+                                        showDockSaveFeedback(t('page.collectionThemesSaved', 'Themes saved to this scene collection')));
+                                    }}>
+                                    <Icon name="save" size={13} />
+                                    {t('page.collectionThemesSaveNow', 'Save current themes')}
+                                  </button>
+                                </div>
+                              )}
                             </div>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </>
                     )}
-                    {/* Session sections — keep this at the end of the menu after the destructive OBS action. */}
-                    <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
-                      {t('page.sessionSections', 'Session sections')}
-                    </div>
-                    <div className="dock-session-transfer">
-                      <div className="dock-session-transfer__copy">
-                        <span className="dock-session-transfer__title">
-                          <Icon name="folder_zip" size={13} />
-                          <span>{t('page.dockSession', 'Dock Session')}</span>
-                        </span>
-                        <span className="dock-session-transfer__desc">
-                          {t('page.dockSessionDesc', 'Move Bible, lyrics, notes, Studio, Ministry, Multi-View, appearance and your pictures and videos in one file.')}
-                        </span>
+                    <button
+                      type="button"
+                      className={`dock-sidebar__item dock-sidebar__item--nested${showDockSession ? " dock-sidebar__item--open" : ""}`}
+                      onClick={() => setShowDockSession((current) => !current)}
+                      title={t('page.dockSession', 'Dock Session')}
+                      aria-expanded={showDockSession}
+                      aria-controls="dock-session-panel"
+                    >
+                      <Icon name="folder_zip" size={15} />
+                      <span>{t('page.dockSession', 'Dock Session')}</span>
+                      <Icon name={showDockSession ? "expand_less" : "expand_more"} size={13} />
+                    </button>
+                    {showDockSession && (
+                      <div id="dock-session-panel" className="dock-sidebar__subpanel">
+                        <div className="dock-session-transfer">
+                          <div className="dock-session-transfer__copy">
+                            <span className="dock-session-transfer__title">
+                              <Icon name="folder_zip" size={13} />
+                              <span>{t('page.dockSession', 'Dock Session')}</span>
+                            </span>
+                            <span className="dock-session-transfer__desc">
+                              {t('page.dockSessionDesc', 'Move Bible, lyrics, notes, Studio, Ministry, Multi-View, appearance and your pictures and videos in one file.')}
+                            </span>
+                          </div>
+                          <div className="dock-session-transfer__actions">
+                            <button
+                              type="button"
+                              className="dock-btn dock-btn--preview dock-btn--sm"
+                              onClick={() => { void handleDockSessionExport(); }}
+                              disabled={dockSessionTransferBusy}
+                              title={t('page.exportDockSession', 'Export Dock session')}
+                            >
+                              <Icon name={dockSessionTransferBusy ? "sync" : "download"} size={13} className={dockSessionTransferBusy ? "dock-spin" : undefined} />
+                              {t('common.export', 'Export')}
+                            </button>
+                            <button
+                              type="button"
+                              className="dock-btn dock-btn--primary dock-btn--sm"
+                              onClick={() => dockSessionImportInputRef.current?.click()}
+                              disabled={dockSessionTransferBusy}
+                              title={t('page.importDockSession', 'Import Dock session')}
+                            >
+                              <Icon name={dockSessionTransferBusy ? "sync" : "upload_file"} size={13} className={dockSessionTransferBusy ? "dock-spin" : undefined} />
+                              {t('common.import', 'Import')}
+                            </button>
+                          </div>
+                          <label className="dock-session-transfer__hint" style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                            <input type="checkbox" checked={dockSessionMerge} onChange={(e) => setDockSessionMerge(e.target.checked)} />
+                            {t('page.dockSessionMerge', 'Keep what I already have (only add what is missing)')}
+                          </label>
+                        </div>
                       </div>
-                      <div className="dock-session-transfer__actions">
-                        <button
-                          type="button"
-                          className="dock-btn dock-btn--preview dock-btn--sm"
-                          onClick={() => { void handleDockSessionExport(); }}
-                          disabled={dockSessionTransferBusy}
-                          title={t('page.exportDockSession', 'Export Dock session')}
-                        >
-                          <Icon name={dockSessionTransferBusy ? "sync" : "download"} size={13} className={dockSessionTransferBusy ? "dock-spin" : undefined} />
-                          {t('common.export', 'Export')}
-                        </button>
-                        <button
-                          type="button"
-                          className="dock-btn dock-btn--primary dock-btn--sm"
-                          onClick={() => dockSessionImportInputRef.current?.click()}
-                          disabled={dockSessionTransferBusy}
-                          title={t('page.importDockSession', 'Import Dock session')}
-                        >
-                          <Icon name={dockSessionTransferBusy ? "sync" : "upload_file"} size={13} className={dockSessionTransferBusy ? "dock-spin" : undefined} />
-                          {t('common.import', 'Import')}
-                        </button>
-                      </div>
-                      <label className="dock-session-transfer__hint" style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                        <input type="checkbox" checked={dockSessionMerge} onChange={(e) => setDockSessionMerge(e.target.checked)} />
-                        {t('page.dockSessionMerge', 'Keep what I already have (only add what is missing)')}
-                      </label>
-                    </div>
+                    )}
                     {!presentationLinkMode && (
                       <button
                         type="button"

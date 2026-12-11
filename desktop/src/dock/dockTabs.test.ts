@@ -49,11 +49,23 @@ describe("combined Worship and Notes Dock tab", () => {
     expect(dockPageSource.indexOf('id="appearance-panel"')).toBeLessThan(dockPageSource.indexOf('id="dock-interface-panel"'));
     // Verse AI is a Bible-tab setting, so it belongs to the Bible group.
     expect(dockPageSource.indexOf('id="bible-search-panel"')).toBeLessThan(dockPageSource.indexOf('data-testid="dock-verse-ai-visibility"'));
-    // One-off setup and the destructive action are tucked into Advanced.
+    // One-off setup and the destructive action are tucked into Advanced, and
+    // each section inside it collapses on its own rather than unrolling at once.
     const advanced = dockPageSource.indexOf('id="dock-advanced-panel"');
-    for (const buried of ["page.advancedObsOutput', 'Advanced OBS Output'", "page.sceneCollectionThemes", "page.sessionSections", "page.clearAllScenes"]) {
+    for (const buried of [
+      'id="dock-obs-output-panel"',
+      'id="dock-collection-themes-panel"',
+      'id="dock-session-panel"',
+      "page.clearAllScenes",
+    ]) {
       expect(dockPageSource.indexOf(buried)).toBeGreaterThan(advanced);
     }
+    for (const state of ["showObsOutput", "showCollectionThemes", "showDockSession"]) {
+      expect(dockPageSource).toContain(`${state} ? "expand_less" : "expand_more"`);
+    }
+    expect(dockPageSource).toContain("dock-sidebar__item--nested");
+    expect(dockCssSource).toContain(".dock-sidebar__item--nested {");
+    expect(dockCssSource).toContain(".dock-sidebar__subpanel .dock-sidebar__subpanel {");
   });
 
   it("keeps compact section navigation visibly button-like", () => {

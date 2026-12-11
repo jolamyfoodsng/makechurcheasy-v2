@@ -6335,6 +6335,21 @@ body.dock-modal-open {
   background: color-mix(in srgb, var(--dock-border) 86%, transparent);
 }
 
+/* A collapsible row sitting inside a group panel: the same row, trimmed so a
+   second level of nesting does not eat the sidebar's width. */
+.dock-sidebar__item--nested {
+  gap: 10px;
+  padding: 9px 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* A panel nested one level deeper keeps a smaller inset than a top-level one. */
+.dock-sidebar__subpanel .dock-sidebar__subpanel {
+  margin: 0 0 6px 11px;
+  padding-right: 2px;
+}
+
 .dock-sidebar__subpanel {
   margin: 2px 0 10px 22px;
   padding: 4px 8px 4px 10px;

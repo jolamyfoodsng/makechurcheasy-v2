@@ -24,17 +24,36 @@ describe("combined Worship and Notes Dock tab", () => {
     expect(dockPageSource).not.toContain('mountedDockTabs.has("notes")');
   });
 
-  it("keeps the dock interface standalone above collapsible settings sections", () => {
+  it("opens the menu on service actions and keeps settings in three groups", () => {
     expect(dockPageSource).not.toContain("showDockInterface");
-    expect(dockPageSource).toContain('className="dock-sidebar__standalone-section"');
-    expect(dockPageSource).toContain('aria-controls="appearance-panel"');
-    expect(dockPageSource).toContain('id="appearance-panel"');
-    expect(dockPageSource).toContain('id="dock-interface-panel"');
-    expect(dockPageSource.indexOf('className="dock-sidebar__standalone-section"')).toBeLessThan(dockPageSource.indexOf("{/* Appearance */}"));
-    expect(dockPageSource).toContain("showBibleSearch");
-    expect(dockPageSource).toContain('aria-controls="bible-search-panel"');
-    expect(dockPageSource).toContain('id="bible-search-panel"');
-    expect(dockPageSource).toContain("dock-sidebar__item--open");
+    // Nothing is splayed across the top of the menu any more: every setting
+    // lives inside Appearance, Bible or Advanced.
+    expect(dockPageSource).not.toContain('className="dock-sidebar__standalone-section"');
+    for (const hook of [
+      'aria-controls="appearance-panel"',
+      'id="appearance-panel"',
+      'id="dock-interface-panel"',
+      'aria-controls="bible-search-panel"',
+      'id="bible-search-panel"',
+      'aria-controls="dock-advanced-panel"',
+      'id="dock-advanced-panel"',
+      "showBibleSearch",
+      "showAdvanced",
+      "dock-sidebar__item--open",
+    ]) {
+      expect(dockPageSource).toContain(hook);
+    }
+    // Reconnect, History and Broadcast come before the first collapsible group.
+    expect(dockPageSource.indexOf("{t('dock.history')}")).toBeLessThan(dockPageSource.indexOf("{/* Appearance"));
+    // Dock text and search placement sit inside Appearance, not above it.
+    expect(dockPageSource.indexOf('id="appearance-panel"')).toBeLessThan(dockPageSource.indexOf('id="dock-interface-panel"'));
+    // Verse AI is a Bible-tab setting, so it belongs to the Bible group.
+    expect(dockPageSource.indexOf('id="bible-search-panel"')).toBeLessThan(dockPageSource.indexOf('data-testid="dock-verse-ai-visibility"'));
+    // One-off setup and the destructive action are tucked into Advanced.
+    const advanced = dockPageSource.indexOf('id="dock-advanced-panel"');
+    for (const buried of ["page.advancedObsOutput', 'Advanced OBS Output'", "page.sceneCollectionThemes", "page.sessionSections", "page.clearAllScenes"]) {
+      expect(dockPageSource.indexOf(buried)).toBeGreaterThan(advanced);
+    }
   });
 
   it("keeps compact section navigation visibly button-like", () => {

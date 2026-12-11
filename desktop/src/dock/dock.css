@@ -6215,8 +6215,10 @@ body.dock-modal-open {
 .dock-sidebar-backdrop {
   position: fixed;
   inset: 0;
-  height: 100dvh;
-  min-height: 100vh;
+  /* The Dock is zoomed by --dock-font-scale, so viewport units have to be divided
+     by it or the menu renders taller than the window and its last row is cut off. */
+  height: calc(100dvh / var(--dock-font-scale, 1));
+  min-height: calc(100vh / var(--dock-font-scale, 1));
   z-index: 500;
   background: color-mix(in srgb, #000 40%, transparent);
   display: flex;
@@ -6246,10 +6248,10 @@ body.dock-modal-open {
 
 .dock-sidebar {
   width: 240px;
-  max-width: 80vw;
-  height: 100dvh;
+  max-width: calc(80vw / var(--dock-font-scale, 1));
+  height: calc(100dvh / var(--dock-font-scale, 1));
   min-height: 100%;
-  max-height: 100dvh;
+  max-height: calc(100dvh / var(--dock-font-scale, 1));
   box-sizing: border-box;
   background: var(--dock-surface, var(--surface));
   border-right: 1px solid var(--dock-border, var(--border));

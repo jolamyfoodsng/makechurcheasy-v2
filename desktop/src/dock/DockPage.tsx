@@ -1278,7 +1278,7 @@ function DockPageContent({
     return () => window.removeEventListener("dock-open-menu", handler);
   }, []);
   const [showReconnectModal, setShowReconnectModal] = useState(false);
-  const [showProjectionSettings, setShowProjectionSettings] = useState(false);
+  const [showAdvanced, setShowAdvanced] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const handleHistoryClose = useCallback(() => setShowHistory(false), []);
   const [showClearScenesConfirm, setShowClearScenesConfirm] = useState(false);
@@ -1486,127 +1486,50 @@ function DockPageContent({
               </div>
 
               <div className="dock-sidebar__content">
-                {/* Dock interface */}
-                <div className="dock-sidebar__standalone-section">
-                  <div className="dock-sidebar__section-label">{t('page.dockTypography', 'Dock interface')}</div>
-                  <div id="dock-interface-panel" className="dock-sidebar__dock-interface-panel">
-                    <div className="dock-sidebar__select-field">
-                      <span className="dock-sidebar__select-label">
-                        <Icon name="search" size={14} />
-                        <span>{t('page.searchPlacement', 'Search placement')}</span>
-                      </span>
-                      <div className="dock-appearance-mode" role="group" aria-label={t('page.searchPlacement', 'Search placement')}>
-                        {([
-                          ["top", t('page.searchPlacementTop', 'Top only')],
-                          ["bottom", t('page.searchPlacementBottom', 'Bottom only')],
-                        ] as const).map(([placement, label]) => (
-                          <button
-                            key={placement}
-                            type="button"
-                            className={`dock-appearance-mode__button${searchPlacement === placement ? " dock-appearance-mode__button--active" : ""}`}
-                            onClick={() => setSearchPlacement(placement)}
-                            aria-pressed={searchPlacement === placement}
-                          >
-                            {label}
-                          </button>
-                        ))}
-                      </div>
-                      <div className="dock-sidebar__hint">
-                        {t('page.searchPlacementDesc', 'Choose where the Bible, Worship, and Notes search card appears in the Dock.')}
-                      </div>
-                    </div>
-                    <label className="dock-sidebar__select-field">
-                      <span className="dock-sidebar__select-label">
-                        <Icon name="font_download" size={14} />
-                        <span>{t('page.dockFontFamily', 'Dock font family')}</span>
-                      </span>
-                      <select
-                        className="dock-sidebar__select"
-                        value={dockFontFamily}
-                        onChange={(event) => updateDockFontFamily(event.target.value)}
-                        aria-label={t('page.dockFontFamily', 'Dock font family')}
-                      >
-                        <option value="">{t('page.dockFontFamilySourceDefault', 'Use app default')}</option>
-                        {DOCK_FONT_FAMILY_GROUPS.map((group) => (
-                          <optgroup key={group} label={group}>
-                            {DOCK_FONT_FAMILY_OPTIONS.filter((option) => option.group === group).map((option) => (
-                              <option key={option.id} value={option.family} style={{ fontFamily: option.family }}>
-                                {option.label}
-                              </option>
-                            ))}
-                          </optgroup>
-                        ))}
-                      </select>
-                    </label>
-                    <label className="dock-sidebar__select-field">
-                      <span className="dock-sidebar__select-label">
-                        <Icon name="text_fields" size={14} />
-                        <span>{t('page.dockFontSize', 'Dock font size')}</span>
-                        <output className="dock-sidebar__value" htmlFor="dock-font-scale">
-                          {Math.round(dockFontScale * dockAutoFit * 100)}%
-                        </output>
-                      </span>
-                      <select
-                        id="dock-font-scale"
-                        className="dock-sidebar__select"
-                        value={String(dockFontScale)}
-                        onChange={(event) => updateDockFontScale(event.target.value)}
-                        aria-label={t('page.dockFontSize', 'Dock font size')}
-                      >
-                        {DOCK_FONT_SCALE_OPTIONS.map((option) => (
-                          <option key={option.id} value={String(option.value)}>
-                            {t(`page.fontSize.${option.id}`, option.label)}
-                          </option>
-                        ))}
-                      </select>
-                    </label>
-                    <div className="dock-sidebar__hint">
-                      {t('page.dockTypographyDesc', 'Changes the Dock interface only. OBS text uses CMG Sans by default.')}
-                    </div>
-                    <button
-                      type="button"
-                      className="dock-sidebar__reset"
-                      onClick={resetDockTypography}
-                      disabled={dockFontFamily === DEFAULT_DOCK_FONT_FAMILY && dockFontScale === DEFAULT_DOCK_FONT_SCALE}
-                    >
-                      <Icon name="restart_alt" size={13} />
-                      <span>{t('page.resetTypography', 'Reset typography')}</span>
-                    </button>
-                  </div>
-                </div>
-
-                {/* Verse AI at the top of the Bible tab: show or hide. */}
-                {!presentationBibleLmSplit && (
-                  <div className="dock-sidebar__subpanel" data-testid="dock-verse-ai-visibility">
-                    <div className="dock-sidebar__section-label">{t('dock.verseAi.bibleSetting', 'Verse AI in the Bible tab')}</div>
-                    <div className="dock-appearance-mode" role="group" aria-label={t('dock.verseAi.bibleSetting', 'Verse AI in the Bible tab')}>
-                      {([
-                        [false, t('dock.verseAi.show', 'Show')],
-                        [true, t('dock.verseAi.hide', 'Hide')],
-                      ] as const).map(([hidden, label]) => (
-                        <button
-                          key={String(hidden)}
-                          type="button"
-                          className={`dock-appearance-mode__button${verseAiTabHidden === hidden ? " dock-appearance-mode__button--active" : ""}`}
-                          onClick={() => {
-                            writeVerseAiTabHidden(hidden);
-                            setVerseAiTabHidden(hidden);
-                            if (hidden) setVerseAiExpanded(false);
-                          }}
-                          aria-pressed={verseAiTabHidden === hidden}
-                          data-testid={`dock-verse-ai-${hidden ? "hide" : "show"}`}
-                        >
-                          {label}
-                        </button>
-                      ))}
-                    </div>
-                    <div className="dock-sidebar__hint">
-                      {t('dock.verseAi.bibleSettingHint', 'Verse AI is started and stopped in the MakeChurchEazy app. Hiding it here does not stop it.')}
-                    </div>
-                  </div>
+                {/* Everyday first: the things reached for during a service. */}
+                {!presentationLinkMode && (
+                  <button
+                    type="button"
+                    className="dock-sidebar__item"
+                    onClick={() => {
+                      setShowSettingsMenu(false);
+                      setShowReconnectModal(true);
+                    }}
+                    title={t('page.connection')}>
+                    <Icon name="link" size={16} />
+                    <span>{obsConnected ? t('dock.reconnectToObs') : t('dock.connectToObs')}</span>
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="dock-sidebar__item"
+                  onClick={() => {
+                    setShowHistory(true);
+                    setShowSettingsMenu(false);
+                  }}
+                  title={t('dock.history')}>
+                  <Icon name="history" size={16} />
+                  <span>{t('dock.history')}</span>
+                </button>
+                {!presentationLinkMode && (
+                  <button
+                    type="button"
+                    className="dock-sidebar__item"
+                    onClick={() => {
+                      setShowSettingsMenu(false);
+                      setActiveTab("broadcast");
+                      setRenderedTab("broadcast");
+                    }}
+                    title={t('page.shortcutTabBroadcast', 'Broadcast & Stream Destinations')}
+                  >
+                    <Icon name="cell_tower" size={16} />
+                    <span>{t('page.shortcutTabBroadcast', 'Broadcast & Stream Destinations')}</span>
+                  </button>
                 )}
 
-                {/* Appearance */}
+                <div className="dock-sidebar__divider" />
+
+                {/* Appearance — colours, Dock text and Dock style in one place. */}
                 <button
                   type="button"
                   className={`dock-sidebar__item${showAppearance ? " dock-sidebar__item--open" : ""}`}
@@ -1729,6 +1652,150 @@ function DockPageContent({
                       <span>{t('page.resetDockStyle', 'Reset Dock style')}</span>
                     </button>
 
+                    <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">{t('page.dockTypography', 'Dock interface')}</div>
+                    <div id="dock-interface-panel" className="dock-sidebar__dock-interface-panel">
+                      <div className="dock-sidebar__select-field">
+                        <span className="dock-sidebar__select-label">
+                          <Icon name="search" size={14} />
+                          <span>{t('page.searchPlacement', 'Search placement')}</span>
+                        </span>
+                        <div className="dock-appearance-mode" role="group" aria-label={t('page.searchPlacement', 'Search placement')}>
+                          {([
+                            ["top", t('page.searchPlacementTop', 'Top only')],
+                            ["bottom", t('page.searchPlacementBottom', 'Bottom only')],
+                          ] as const).map(([placement, label]) => (
+                            <button
+                              key={placement}
+                              type="button"
+                              className={`dock-appearance-mode__button${searchPlacement === placement ? " dock-appearance-mode__button--active" : ""}`}
+                              onClick={() => setSearchPlacement(placement)}
+                              aria-pressed={searchPlacement === placement}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="dock-sidebar__hint">
+                          {t('page.searchPlacementDesc', 'Choose where the Bible, Worship, and Notes search card appears in the Dock.')}
+                        </div>
+                      </div>
+                      <label className="dock-sidebar__select-field">
+                        <span className="dock-sidebar__select-label">
+                          <Icon name="font_download" size={14} />
+                          <span>{t('page.dockFontFamily', 'Dock font family')}</span>
+                        </span>
+                        <select
+                          className="dock-sidebar__select"
+                          value={dockFontFamily}
+                          onChange={(event) => updateDockFontFamily(event.target.value)}
+                          aria-label={t('page.dockFontFamily', 'Dock font family')}
+                        >
+                          <option value="">{t('page.dockFontFamilySourceDefault', 'Use app default')}</option>
+                          {DOCK_FONT_FAMILY_GROUPS.map((group) => (
+                            <optgroup key={group} label={group}>
+                              {DOCK_FONT_FAMILY_OPTIONS.filter((option) => option.group === group).map((option) => (
+                                <option key={option.id} value={option.family} style={{ fontFamily: option.family }}>
+                                  {option.label}
+                                </option>
+                              ))}
+                            </optgroup>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="dock-sidebar__select-field">
+                        <span className="dock-sidebar__select-label">
+                          <Icon name="text_fields" size={14} />
+                          <span>{t('page.dockFontSize', 'Dock font size')}</span>
+                          <output className="dock-sidebar__value" htmlFor="dock-font-scale">
+                            {Math.round(dockFontScale * dockAutoFit * 100)}%
+                          </output>
+                        </span>
+                        <select
+                          id="dock-font-scale"
+                          className="dock-sidebar__select"
+                          value={String(dockFontScale)}
+                          onChange={(event) => updateDockFontScale(event.target.value)}
+                          aria-label={t('page.dockFontSize', 'Dock font size')}
+                        >
+                          {DOCK_FONT_SCALE_OPTIONS.map((option) => (
+                            <option key={option.id} value={String(option.value)}>
+                              {t(`page.fontSize.${option.id}`, option.label)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <div className="dock-sidebar__hint">
+                        {t('page.dockTypographyDesc', 'Changes the Dock interface only. OBS text uses CMG Sans by default.')}
+                      </div>
+                      <button
+                        type="button"
+                        className="dock-sidebar__reset"
+                        onClick={resetDockTypography}
+                        disabled={dockFontFamily === DEFAULT_DOCK_FONT_FAMILY && dockFontScale === DEFAULT_DOCK_FONT_SCALE}
+                      >
+                        <Icon name="restart_alt" size={13} />
+                        <span>{t('page.resetTypography', 'Reset typography')}</span>
+                      </button>
+                    </div>
+                  </div>
+                )}
+
+                {/* Bible — what the Bible tab shows and how search behaves. */}
+                <button
+                  type="button"
+                  className={`dock-sidebar__item${showBibleSearch ? " dock-sidebar__item--open" : ""}`}
+                  onClick={() => setShowBibleSearch((current) => !current)}
+                  title={t('page.bible', 'Bible')}
+                  aria-expanded={showBibleSearch}
+                  aria-controls="bible-search-panel"
+                >
+                  <Icon name="menu_book" size={16} />
+                  <span>{t('page.bible', 'Bible')}</span>
+                  <Icon name={showBibleSearch ? "expand_less" : "expand_more"} size={14} />
+                </button>
+                {showBibleSearch && (
+                  <div id="bible-search-panel" className="dock-sidebar__subpanel">
+                    {!presentationBibleLmSplit && (
+                      <>
+                        <div className="dock-sidebar__section-label" data-testid="dock-verse-ai-visibility">{t('dock.verseAi.bibleSetting', 'Verse AI in the Bible tab')}</div>
+                        <div className="dock-appearance-mode" role="group" aria-label={t('dock.verseAi.bibleSetting', 'Verse AI in the Bible tab')}>
+                          {([
+                            [false, t('dock.verseAi.show', 'Show')],
+                            [true, t('dock.verseAi.hide', 'Hide')],
+                          ] as const).map(([hidden, label]) => (
+                            <button
+                              key={String(hidden)}
+                              type="button"
+                              className={`dock-appearance-mode__button${verseAiTabHidden === hidden ? " dock-appearance-mode__button--active" : ""}`}
+                              onClick={() => {
+                                writeVerseAiTabHidden(hidden);
+                                setVerseAiTabHidden(hidden);
+                                if (hidden) setVerseAiExpanded(false);
+                              }}
+                              aria-pressed={verseAiTabHidden === hidden}
+                              data-testid={`dock-verse-ai-${hidden ? "hide" : "show"}`}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </div>
+                        <div className="dock-sidebar__hint">
+                          {t('dock.verseAi.bibleSettingHint', 'Verse AI is started and stopped in the MakeChurchEazy app. Hiding it here does not stop it.')}
+                        </div>
+                      </>
+                    )}
+                    <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">{t('page.bibleSearch', 'Bible search')}</div>
+                    <label className="dock-sidebar__check dock-sidebar__check--stacked">
+                      <input
+                        type="checkbox"
+                        checked={keywordMatchPushDirectlyToObs}
+                        onChange={(event) => updateKeywordMatchDirectPush(event.target.checked)}
+                      />
+                      <span className="dock-sidebar__check-copy">
+                        <span>{t('page.keywordMatchDirectPush', 'Auto-send keyword matches')}</span>
+                        <small>{t('page.keywordMatchDirectPushDesc', 'Send a matched verse to OBS right away.')}</small>
+                      </span>
+                    </label>
                   </div>
                 )}
 
@@ -1762,50 +1829,24 @@ function DockPageContent({
 
                 <div className="dock-sidebar__divider" />
 
+                {/* Advanced — setup people touch once, plus the destructive action. */}
                 <button
                   type="button"
-                  className={`dock-sidebar__item${showBibleSearch ? " dock-sidebar__item--open" : ""}`}
-                  onClick={() => setShowBibleSearch((current) => !current)}
-                  title={t('page.bibleSearch', 'Bible search')}
-                  aria-expanded={showBibleSearch}
-                  aria-controls="bible-search-panel"
+                  className={`dock-sidebar__item${showAdvanced ? " dock-sidebar__item--open" : ""}`}
+                  onClick={() => setShowAdvanced((current) => !current)}
+                  title={t('page.advanced', 'Advanced')}
+                  aria-expanded={showAdvanced}
+                  aria-controls="dock-advanced-panel"
                 >
-                  <Icon name="search" size={16} />
-                  <span>{t('page.bibleSearch', 'Bible search')}</span>
-                  <Icon name={showBibleSearch ? "expand_less" : "expand_more"} size={14} />
+                  <Icon name="tune" size={16} />
+                  <span>{t('page.advanced', 'Advanced')}</span>
+                  <Icon name={showAdvanced ? "expand_less" : "expand_more"} size={14} />
                 </button>
-                {showBibleSearch && (
-                  <div id="bible-search-panel" className="dock-sidebar__subpanel">
-                    <label className="dock-sidebar__check dock-sidebar__check--stacked">
-                      <input
-                        type="checkbox"
-                        checked={keywordMatchPushDirectlyToObs}
-                        onChange={(event) => updateKeywordMatchDirectPush(event.target.checked)}
-                      />
-                      <span className="dock-sidebar__check-copy">
-                        <span>{t('page.keywordMatchDirectPush', 'Auto-send keyword matches')}</span>
-                        <small>{t('page.keywordMatchDirectPushDesc', 'Send a matched verse to OBS right away.')}</small>
-                      </span>
-                    </label>
-                  </div>
-                )}
-
-                {!presentationLinkMode && (
-                  <>
-                    <div className="dock-sidebar__divider" />
-
-                    {/* Advanced OBS Output */}
-                    <button
-                      type="button"
-                      className="dock-sidebar__item"
-                      onClick={() => setShowProjectionSettings(!showProjectionSettings)}
-                      title={t('page.advancedObsOutput', 'Advanced OBS Output')}>
-                      <Icon name="videocam" size={16} />
-                      <span>{t('page.advancedObsOutput', 'Advanced OBS Output')}</span>
-                      <Icon name={showProjectionSettings ? "expand_less" : "expand_more"} size={14} />
-                    </button>
-                    {showProjectionSettings && (
-                      <div className="dock-sidebar__subpanel">
+                {showAdvanced && (
+                  <div id="dock-advanced-panel" className="dock-sidebar__subpanel">
+                    {!presentationLinkMode && (
+                      <>
+                        <div className="dock-sidebar__section-label">{t('page.advancedObsOutput', 'Advanced OBS Output')}</div>
                         {/* Scene Routing */}
                         <div className="dock-sidebar__section-label">{t('page.sceneRouting', 'Scene Routing')}</div>
                         <label className="dock-sidebar__select-field">
@@ -1910,164 +1951,109 @@ function DockPageContent({
                             <small>{t('page.lowerThirdHideOthersDesc', 'Off (recommended): a lower third appears on top of whatever is already on screen. On: only the lower third shows. OBS sources you created yourself are never changed.')}</small>
                           </span>
                         </label>
-                      </div>
+                      </>
                     )}
-                  </>
-                )}
-
-                <div className="dock-sidebar__divider" />
-
-                {/* History */}
-                <button
-                  type="button"
-                  className="dock-sidebar__item"
-                  onClick={() => {
-                    setShowHistory(true);
-                    setShowSettingsMenu(false);
-                  }}
-                  title={t('dock.history')}>
-                  <Icon name="history" size={16} />
-                  <span>{t('dock.history')}</span>
-                </button>
-
-                {!presentationLinkMode && (
-                  <>
-                    <div className="dock-sidebar__divider" />
-
-                    {/* Broadcast & Stream Destinations */}
-                    <button
-                      type="button"
-                      className="dock-sidebar__item"
-                      onClick={() => {
-                        setShowSettingsMenu(false);
-                        setActiveTab("broadcast");
-                        setRenderedTab("broadcast");
-                      }}
-                      title={t('page.shortcutTabBroadcast', 'Broadcast & Stream Destinations')}
-                    >
-                      <Icon name="cell_tower" size={16} />
-                      <span>{t('page.shortcutTabBroadcast', 'Broadcast & Stream Destinations')}</span>
-                    </button>
-
-                    <div className="dock-sidebar__divider" />
-
-                    {/* OBS Connection */}
-                    <button
-                      type="button"
-                      className="dock-sidebar__item"
-                      onClick={() => {
-                        setShowSettingsMenu(false);
-                        setShowReconnectModal(true);
-                      }}
-                      title={t('page.connection')}>
-                      <Icon name="link" size={16} />
-                      <span>{obsConnected ? t('dock.reconnectToObs') : t('dock.connectToObs')}</span>
-                    </button>
-
-                    <div className="dock-sidebar__divider" />
-
-                    {/* Clear All MCE Scenes */}
-                    <button
-                      type="button"
-                      className="dock-sidebar__item"
-                      onClick={() => {
-                        setShowSettingsMenu(false);
-                        setShowClearScenesConfirm(true);
-                      }}
-                      style={{ color: "var(--dock-red, #EF4444)" }}
-                      title={t('page.clearAllScenes')}>
-                      <Icon name="delete_sweep" size={16} />
-                      <span>{t('page.clearAllScenes')}</span>
-                    </button>
-                  </>
-                )}
-
-                {sceneCollectionLooks.collection && (
-                  <>
+                    {sceneCollectionLooks.collection && (
+                      <>
+                        <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
+                          {t('page.sceneCollectionThemes', 'Scene collection themes')}
+                        </div>
+                        <div className="dock-session-transfer" data-testid="dock-collection-themes">
+                          <div className="dock-session-transfer__copy">
+                            <span className="dock-session-transfer__title">
+                              <Icon name="palette" size={13} />
+                              <span>{sceneCollectionLooks.collection}</span>
+                            </span>
+                            <span className="dock-session-transfer__desc">
+                              {sceneCollectionLooks.autoSave
+                                ? t('page.collectionThemesAutoDesc', 'Your theme changes are saved to this OBS scene collection. Opening it again brings them back.')
+                                : sceneCollectionLooks.hasLook
+                                  ? t('page.collectionThemesManualDesc', 'Opening this collection uses the themes you last saved to it. Changes are not saved unless you press Save.')
+                                  : t('page.collectionThemesOffDesc', 'This collection uses whatever themes are open. Nothing is saved to it.')}
+                            </span>
+                          </div>
+                          <label className="dock-session-transfer__hint dock-collection-autosave">
+                            <input
+                              type="checkbox"
+                              checked={sceneCollectionLooks.autoSave}
+                              onChange={(e) => { void sceneCollectionLooks.setAutoSave(e.target.checked); }}
+                            />
+                            {t('page.collectionThemesAutoSave', 'Save theme changes to this collection')}
+                          </label>
+                          {!sceneCollectionLooks.autoSave && (
+                            <div className="dock-session-transfer__actions">
+                              <button
+                                type="button"
+                                className="dock-btn dock-btn--preview dock-btn--sm"
+                                onClick={() => {
+                                  void sceneCollectionLooks.save().then(() =>
+                                    showDockSaveFeedback(t('page.collectionThemesSaved', 'Themes saved to this scene collection')));
+                                }}>
+                                <Icon name="save" size={13} />
+                                {t('page.collectionThemesSaveNow', 'Save current themes')}
+                              </button>
+                            </div>
+                          )}
+                        </div>
+                      </>
+                    )}
+                    {/* Session sections — keep this at the end of the menu after the destructive OBS action. */}
                     <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
-                      {t('page.sceneCollectionThemes', 'Scene collection themes')}
+                      {t('page.sessionSections', 'Session sections')}
                     </div>
-                    <div className="dock-session-transfer" data-testid="dock-collection-themes">
+                    <div className="dock-session-transfer">
                       <div className="dock-session-transfer__copy">
                         <span className="dock-session-transfer__title">
-                          <Icon name="palette" size={13} />
-                          <span>{sceneCollectionLooks.collection}</span>
+                          <Icon name="folder_zip" size={13} />
+                          <span>{t('page.dockSession', 'Dock Session')}</span>
                         </span>
                         <span className="dock-session-transfer__desc">
-                          {sceneCollectionLooks.autoSave
-                            ? t('page.collectionThemesAutoDesc', 'Your theme changes are saved to this OBS scene collection. Opening it again brings them back.')
-                            : sceneCollectionLooks.hasLook
-                              ? t('page.collectionThemesManualDesc', 'Opening this collection uses the themes you last saved to it. Changes are not saved unless you press Save.')
-                              : t('page.collectionThemesOffDesc', 'This collection uses whatever themes are open. Nothing is saved to it.')}
+                          {t('page.dockSessionDesc', 'Move Bible, lyrics, notes, Studio, Ministry, Multi-View, appearance and your pictures and videos in one file.')}
                         </span>
                       </div>
-                      <label className="dock-session-transfer__hint dock-collection-autosave">
-                        <input
-                          type="checkbox"
-                          checked={sceneCollectionLooks.autoSave}
-                          onChange={(e) => { void sceneCollectionLooks.setAutoSave(e.target.checked); }}
-                        />
-                        {t('page.collectionThemesAutoSave', 'Save theme changes to this collection')}
+                      <div className="dock-session-transfer__actions">
+                        <button
+                          type="button"
+                          className="dock-btn dock-btn--preview dock-btn--sm"
+                          onClick={() => { void handleDockSessionExport(); }}
+                          disabled={dockSessionTransferBusy}
+                          title={t('page.exportDockSession', 'Export Dock session')}
+                        >
+                          <Icon name={dockSessionTransferBusy ? "sync" : "download"} size={13} className={dockSessionTransferBusy ? "dock-spin" : undefined} />
+                          {t('common.export', 'Export')}
+                        </button>
+                        <button
+                          type="button"
+                          className="dock-btn dock-btn--primary dock-btn--sm"
+                          onClick={() => dockSessionImportInputRef.current?.click()}
+                          disabled={dockSessionTransferBusy}
+                          title={t('page.importDockSession', 'Import Dock session')}
+                        >
+                          <Icon name={dockSessionTransferBusy ? "sync" : "upload_file"} size={13} className={dockSessionTransferBusy ? "dock-spin" : undefined} />
+                          {t('common.import', 'Import')}
+                        </button>
+                      </div>
+                      <label className="dock-session-transfer__hint" style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
+                        <input type="checkbox" checked={dockSessionMerge} onChange={(e) => setDockSessionMerge(e.target.checked)} />
+                        {t('page.dockSessionMerge', 'Keep what I already have (only add what is missing)')}
                       </label>
-                      {!sceneCollectionLooks.autoSave && (
-                        <div className="dock-session-transfer__actions">
-                          <button
-                            type="button"
-                            className="dock-btn dock-btn--preview dock-btn--sm"
-                            onClick={() => {
-                              void sceneCollectionLooks.save().then(() =>
-                                showDockSaveFeedback(t('page.collectionThemesSaved', 'Themes saved to this scene collection')));
-                            }}>
-                            <Icon name="save" size={13} />
-                            {t('page.collectionThemesSaveNow', 'Save current themes')}
-                          </button>
-                        </div>
-                      )}
                     </div>
-                  </>
+                    {!presentationLinkMode && (
+                      <button
+                        type="button"
+                        className="dock-sidebar__item"
+                        onClick={() => {
+                          setShowSettingsMenu(false);
+                          setShowClearScenesConfirm(true);
+                        }}
+                        style={{ color: "var(--dock-red, #EF4444)" }}
+                        title={t('page.clearAllScenes')}>
+                        <Icon name="delete_sweep" size={16} />
+                        <span>{t('page.clearAllScenes')}</span>
+                      </button>
+                    )}
+                  </div>
                 )}
-
-                {/* Session sections — keep this at the end of the menu after the destructive OBS action. */}
-                <div className="dock-sidebar__section-label dock-sidebar__section-label--spaced">
-                  {t('page.sessionSections', 'Session sections')}
-                </div>
-                <div className="dock-session-transfer">
-                  <div className="dock-session-transfer__copy">
-                    <span className="dock-session-transfer__title">
-                      <Icon name="folder_zip" size={13} />
-                      <span>{t('page.dockSession', 'Dock Session')}</span>
-                    </span>
-                    <span className="dock-session-transfer__desc">
-                      {t('page.dockSessionDesc', 'Move Bible, lyrics, notes, Studio, Ministry, Multi-View, appearance and your pictures and videos in one file.')}
-                    </span>
-                  </div>
-                  <div className="dock-session-transfer__actions">
-                    <button
-                      type="button"
-                      className="dock-btn dock-btn--preview dock-btn--sm"
-                      onClick={() => { void handleDockSessionExport(); }}
-                      disabled={dockSessionTransferBusy}
-                      title={t('page.exportDockSession', 'Export Dock session')}
-                    >
-                      <Icon name={dockSessionTransferBusy ? "sync" : "download"} size={13} className={dockSessionTransferBusy ? "dock-spin" : undefined} />
-                      {t('common.export', 'Export')}
-                    </button>
-                    <button
-                      type="button"
-                      className="dock-btn dock-btn--primary dock-btn--sm"
-                      onClick={() => dockSessionImportInputRef.current?.click()}
-                      disabled={dockSessionTransferBusy}
-                      title={t('page.importDockSession', 'Import Dock session')}
-                    >
-                      <Icon name={dockSessionTransferBusy ? "sync" : "upload_file"} size={13} className={dockSessionTransferBusy ? "dock-spin" : undefined} />
-                      {t('common.import', 'Import')}
-                    </button>
-                  </div>
-                  <label className="dock-session-transfer__hint" style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }}>
-                    <input type="checkbox" checked={dockSessionMerge} onChange={(e) => setDockSessionMerge(e.target.checked)} />
-                    {t('page.dockSessionMerge', 'Keep what I already have (only add what is missing)')}
-                  </label>
-                </div>
               </div>
             </div>
           </div>

@@ -455,7 +455,9 @@
       "5": "Awọn akori Ere",
       "6": "Awọn orin ailopin & Media",
       "7": "Multiview Ijade"
-    }
+    },
+    "freePlanNotice": "You are currently on the Free plan. Subscribe now to unlock unlimited Bible translations, direct OBS automation, cloud sync, and all features.",
+    "subscribeNow": "Subscribe Now"
   },
   "settings": {
     "profileSettings": "Eto profaili",

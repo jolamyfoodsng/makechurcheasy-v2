@@ -456,7 +456,9 @@
       "5": "Premium Themes",
       "6": "Unlimited Songs & Media",
       "7": "Multiview Output"
-    }
+    },
+    "freePlanNotice": "You are currently on the Free plan. Subscribe now to unlock unlimited Bible translations, direct OBS automation, cloud sync, and all features.",
+    "subscribeNow": "Subscribe Now"
   },
   "settings": {
     "profileSettings": "Growthfile Settings",

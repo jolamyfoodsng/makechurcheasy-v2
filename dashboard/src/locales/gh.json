@@ -455,7 +455,9 @@
       "5": "Nsɛmti a Ɛyɛ Fɛ",
       "6": "Nnwom & Nsɛm ho amanneɛbɔ a anohyeto nni mu",
       "7": "Multiview Nneɛma a Wɔde Di Dwuma"
-    }
+    },
+    "freePlanNotice": "You are currently on the Free plan. Subscribe now to unlock unlimited Bible translations, direct OBS automation, cloud sync, and all features.",
+    "subscribeNow": "Subscribe Now"
   },
   "settings": {
     "profileSettings": "Growthfile Nsiesiei",

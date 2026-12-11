@@ -455,7 +455,9 @@
       "5": "Premium Themes",
       "6": "Egwu & Mgbasa Ozi Na-akparaghị ókè",
       "7": "Mpụta Multiview"
-    }
+    },
+    "freePlanNotice": "You are currently on the Free plan. Subscribe now to unlock unlimited Bible translations, direct OBS automation, cloud sync, and all features.",
+    "subscribeNow": "Subscribe Now"
   },
   "settings": {
     "profileSettings": "Ntọala profaịlụ",

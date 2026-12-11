@@ -1,15 +1,20 @@
 "use client";
 
 import { useState } from "react";
-import { ChevronDown, LifeBuoy, Mail, MessageCircle, Users, X } from "lucide-react";
+import { ChevronDown, LifeBuoy, Mail, MessageCircle, MessageSquare, Phone, Users, X } from "lucide-react";
 
 const SUPPORT_EMAIL = "support@makechurcheazy.com";
 const COMMUNITY_URL = "https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?mode=gi_t";
-/** Direct WhatsApp line, digits only with country code (e.g. 2547XXXXXXXX). Set in the dashboard env; hidden until then. */
-const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "").replace(/\D/g, "");
+/** Direct WhatsApp line, digits only with country code. 08072538919 is 2348072538919; the env value can override it. */
+const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "2348072538919").replace(/\D/g, "");
 
 const whatsappHref = (message: string) =>
   SUPPORT_WHATSAPP ? `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(message)}` : COMMUNITY_URL;
+/** Phone line for calls and text messages, in international format. */
+const SUPPORT_PHONE = "+2348126741053";
+const SUPPORT_PHONE_LABEL = "+234 812 674 1053";
+const callHref = `tel:${SUPPORT_PHONE}`;
+const smsHref = (message: string) => `sms:${SUPPORT_PHONE}?&body=${encodeURIComponent(message)}`;
 const emailHref = (subject: string) => `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}`;
 
 /** A payment or plan error, with the way to reach support and the error text ready to send along. */
@@ -28,6 +33,12 @@ export function PlansErrorBanner({ message }: { message: string }) {
           className="inline-flex items-center gap-1 font-bold underline"
         >
           <MessageCircle className="h-3.5 w-3.5" aria-hidden /> WhatsApp
+        </a>
+        <a href={callHref} className="inline-flex items-center gap-1 font-bold underline">
+          <Phone className="h-3.5 w-3.5" aria-hidden /> Call
+        </a>
+        <a href={smsHref(`Hi MakeChurchEazy, I got this error on the plans page: "${message}"`)} className="inline-flex items-center gap-1 font-bold underline">
+          <MessageSquare className="h-3.5 w-3.5" aria-hidden /> SMS
         </a>
         <a href={emailHref("MakeChurchEazy plans page error") + `&body=${encodeURIComponent(`Error: ${message}`)}`} className="inline-flex items-center gap-1 font-bold underline">
           <Mail className="h-3.5 w-3.5" aria-hidden /> Email
@@ -53,6 +64,12 @@ export function PlansHelpStrip() {
         >
           <MessageCircle className="h-4 w-4" aria-hidden /> WhatsApp
         </a>
+        <a href={callHref} className="inline-flex items-center gap-1.5 font-semibold text-[#0238E9] hover:underline">
+          <Phone className="h-4 w-4" aria-hidden /> Call
+        </a>
+        <a href={smsHref("Hi MakeChurchEazy, I need help choosing a plan.")} className="inline-flex items-center gap-1.5 font-semibold text-[#0238E9] hover:underline">
+          <MessageSquare className="h-4 w-4" aria-hidden /> SMS
+        </a>
         <a href={emailHref("Help choosing a MakeChurchEazy plan")} className="inline-flex items-center gap-1.5 font-semibold text-[#0238E9] hover:underline">
           <Mail className="h-4 w-4" aria-hidden /> Email
         </a>
@@ -73,6 +90,14 @@ export function PlansPaymentHelp() {
         className="font-semibold text-emerald-700 hover:underline"
       >
         Message us on WhatsApp
+      </a>
+      ,{" "}
+      <a href={callHref} className="font-semibold text-[#0238E9] hover:underline">
+        call
+      </a>
+      ,{" "}
+      <a href={smsHref("Hi MakeChurchEazy, I need help with a payment.")} className="font-semibold text-[#0238E9] hover:underline">
+        text
       </a>{" "}
       or{" "}
       <a href={emailHref("MakeChurchEazy payment help")} className="font-semibold text-[#0238E9] hover:underline">
@@ -131,6 +156,22 @@ export function PlansSupportSection() {
           text={`Send details and screenshots to ${SUPPORT_EMAIL}. Growth and Pro get priority.`}
           action="Write to us"
           href={emailHref("MakeChurchEazy support")}
+        />
+        <ChannelCard
+          icon={<Phone className="h-5 w-5" aria-hidden />}
+          tone="blue"
+          title="Call us"
+          text={`Speak to someone on ${SUPPORT_PHONE_LABEL}. Best for payment problems.`}
+          action="Call now"
+          href={callHref}
+        />
+        <ChannelCard
+          icon={<MessageSquare className="h-5 w-5" aria-hidden />}
+          tone="blue"
+          title="Send an SMS"
+          text="Prefer a text message? Send it and we reply as soon as we can."
+          action="Text us"
+          href={smsHref("Hi MakeChurchEazy, I have a question about plans.")}
         />
         <ChannelCard
           icon={<Users className="h-5 w-5" aria-hidden />}

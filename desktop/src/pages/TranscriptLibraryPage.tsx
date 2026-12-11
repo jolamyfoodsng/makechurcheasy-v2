@@ -47,6 +47,7 @@ import { checkEntitlementSync, getEffectivePlan } from "../services/entitlementC
 import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
 import { onCreditChange, syncCreditsWithBackend } from "../services/credits";
 import CreditsDisplay from "../components/CreditsDisplay";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 // ── Source type labels ───────────────────────────────────────────────────────
 
@@ -147,13 +148,7 @@ export default function TranscriptLibraryPage({
     let list = [...transcripts];
 
     if (filters.search) {
-      const q = filters.search.toLowerCase();
-      list = list.filter(
-        (tr) =>
-          tr.title.toLowerCase().includes(q) ||
-          tr.church.toLowerCase().includes(q) ||
-          tr.transcriptText.toLowerCase().includes(q),
-      );
+      list = fuzzyFilter(list, filters.search, (tr) => [tr.title, tr.church, tr.transcriptText]);
     }
     if (filters.language) {
       list = list.filter((tr) => tr.language === filters.language);

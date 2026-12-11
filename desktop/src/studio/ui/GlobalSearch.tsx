@@ -11,6 +11,7 @@
  *   Shift+Enter    add it to the Schedule
  *   Esc            close
  */
+import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { BookOpen, CalendarPlus, Command as CommandIcon, FileText, Image as ImageIcon, Layers, Music, Search, StickyNote, X } from "../../components/icons/NativeIcons";
 import { parseBibleSearch } from "../../dock/bibleSearchParser";
@@ -155,7 +156,7 @@ export default function GlobalSearch(props: GlobalSearchProps) {
   const results = useMemo<GlobalResult[]>(() => {
     const out: GlobalResult[] = [];
     const matchCommands = (list: GlobalCommand[]) => list
-      .filter((c) => !needle || norm(`${c.title} ${c.keywords}`).includes(needle))
+      .filter((c) => !needle || fuzzyMatch(needle, `${c.title} ${c.keywords}`))
       .slice(0, commandMode || !needle ? 12 : 4)
       .map<GlobalResult>((c) => ({ kind: "command", key: `cmd-${c.id}`, title: c.title, sub: c.hint, run: c.run }));
 
@@ -208,13 +209,11 @@ export default function GlobalSearch(props: GlobalSearchProps) {
       let songCount = 0;
       for (const song of songs) {
         if (song.archived || songCount >= 5) continue;
-        const title = norm(song.metadata.title);
-        const artist = norm(song.metadata.artist || "");
-        const byTitle = title.includes(needle) || artist.includes(needle) || (song.metadata.hymnNumber || "") === text;
+        const byTitle = fuzzyMatch(needle, song.metadata.title) || fuzzyMatch(needle, song.metadata.artist || "") || (song.metadata.hymnNumber || "") === text;
         let slideAt = -1;
         let slideText = "";
         (song.slides || []).forEach((slide, i) => {
-          if (slideAt < 0 && norm(slide.content).includes(needle)) { slideAt = i; slideText = slide.content; }
+          if (slideAt < 0 && fuzzyMatch(needle, slide.content)) { slideAt = i; slideText = slide.content; }
         });
         if (!byTitle && slideAt < 0) continue;
         songCount += 1;
@@ -232,9 +231,9 @@ export default function GlobalSearch(props: GlobalSearchProps) {
       let noteCount = 0;
       for (const note of notes) {
         if (noteCount >= 4) break;
-        const inTitle = norm(note.title || "").includes(needle);
+        const inTitle = fuzzyMatch(needle, note.title || "");
         const blocks = (note.content || "").split(/\n[ \t]*\n+/).map((b) => b.trim()).filter(Boolean);
-        const at = blocks.findIndex((b) => norm(b).includes(needle));
+        const at = blocks.findIndex((b) => fuzzyMatch(needle, b));
         if (!inTitle && at < 0) continue;
         noteCount += 1;
         out.push({ kind: "note", key: `note-${note.id}`, title: note.title || "Untitled note", sub: at >= 0 ? snippet(blocks[at], needle) : `${blocks.length} slides`, noteId: note.id, index: Math.max(0, at) });
@@ -247,7 +246,7 @@ export default function GlobalSearch(props: GlobalSearchProps) {
       for (const item of media) {
         const isDoc = Boolean(item.documentId) || item.source === "document-conversion";
         const name = isDoc ? (item.documentSourceName || item.name) : item.name;
-        if (!norm(name).includes(needle)) continue;
+        if (!fuzzyMatch(needle, name)) continue;
         if (isDoc) {
           const id = item.documentId || name;
           if (seenDocs.has(id) || docCount >= 4) continue;
@@ -269,7 +268,7 @@ export default function GlobalSearch(props: GlobalSearchProps) {
       for (const layer of mix) {
         if (graphicCount >= 4) break;
         const label = `${layer.name} ${layer.text ?? ""} ${layer.subtext ?? ""} ${layer.kind}`;
-        if (!norm(label).includes(needle)) continue;
+        if (!fuzzyMatch(needle, label)) continue;
         graphicCount += 1;
         out.push({ kind: "graphic", key: `gfx-${layer.id}`, title: layer.name || layer.text || layer.kind, sub: `${layer.kind}${layer.shown ? " · on the screen now (Enter hides it)" : " · Enter shows it"}`, layerId: layer.id });
       }

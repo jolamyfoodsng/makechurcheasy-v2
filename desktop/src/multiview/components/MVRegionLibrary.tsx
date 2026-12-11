@@ -6,6 +6,7 @@
  *     Fetches real OBS scenes and lets users place them on the canvas.
  */
 
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useEditor } from "../editorStore";
 import { regionTypeLabel, regionTypeIcon, type Region, type OBSSceneRegion, type RegionId, type MVLayout, type TemplateId } from "../types";
@@ -942,20 +943,12 @@ export function MVRegionLibrary() {
 
           // Filter templates
           const filteredTemplates = q
-            ? TEMPLATE_LIBRARY.filter((t) =>
-              t.name.toLowerCase().includes(q) ||
-              t.description.toLowerCase().includes(q) ||
-              t.tags.some((tag) => tag.toLowerCase().includes(q))
-            )
+            ? fuzzyFilter(TEMPLATE_LIBRARY, q, (t) => [t.name, t.description, ...t.tags])
             : TEMPLATE_LIBRARY;
 
           // Filter past layouts
           const filteredLayouts = q
-            ? pastLayouts.filter((l) =>
-              l.name.toLowerCase().includes(q) ||
-              l.description?.toLowerCase().includes(q) ||
-              l.tags?.some((tag) => tag.toLowerCase().includes(q))
-            )
+            ? fuzzyFilter(pastLayouts, q, (l) => [l.name, l.description ?? "", ...(l.tags ?? [])])
             : pastLayouts;
 
           const fmtDate = (ts: string) => {

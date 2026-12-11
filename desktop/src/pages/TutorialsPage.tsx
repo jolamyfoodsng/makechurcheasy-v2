@@ -23,6 +23,7 @@ import {
   type TutorialVideo,
 } from "../services/tutorialCatalog";
 import "./TutorialsPage.css";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 function videoThumbnail(video: TutorialVideo): string | undefined {
   if (video.thumbnailUrl?.trim()) return video.thumbnailUrl;
@@ -81,18 +82,14 @@ export default function TutorialsPage() {
   );
 
   const filteredPlaylists = useMemo(() => {
-    const term = search.trim().toLowerCase();
-    return availablePlaylists.filter((playlist) => {
-      const matchesCategory = category === "All" || playlist.category === category;
-      const haystack = [
-        playlist.title,
-        playlist.description,
-        playlist.category,
-        ...playlist.tags,
-        ...getCurrentTutorialVideos(playlist).flatMap((video) => [video.title, video.description, ...video.tags]),
-      ].join(" ").toLowerCase();
-      return matchesCategory && (!term || haystack.includes(term));
-    });
+    const inCategory = availablePlaylists.filter((playlist) => category === "All" || playlist.category === category);
+    return fuzzyFilter(inCategory, search, (playlist) => [
+      playlist.title,
+      playlist.description,
+      playlist.category,
+      ...playlist.tags,
+      ...getCurrentTutorialVideos(playlist).flatMap((video) => [video.title, video.description, ...video.tags]),
+    ]);
   }, [availablePlaylists, category, search]);
 
   const currentVideos = useMemo(

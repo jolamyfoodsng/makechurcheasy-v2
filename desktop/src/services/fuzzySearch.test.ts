@@ -99,3 +99,21 @@ describe("fuzzySearch", () => {
     });
   });
 });
+
+describe("abbreviations stay precise on long text", () => {
+  it("matches initials and short names", () => {
+    expect(fuzzyMatch("awm", "Abide With Me")).toBe(true);
+    expect(fuzzyMatch("jdg", "Judges")).toBe(true);
+  });
+
+  it("does not match scattered letters across lyrics or notes", () => {
+    const lyrics = "Amazing grace how sweet the sound that saved a wretch like me I once was lost but now am found";
+    expect(fuzzyMatch("xyz", lyrics)).toBe(false);
+    expect(fuzzyMatch("gold", lyrics)).toBe(false);
+  });
+
+  it("finds a theme name through a typo", () => {
+    expect(fuzzyMatch("tradtional", "Traditional Scripture")).toBe(true);
+    expect(fuzzyMatch("scripure", "Traditional Scripture")).toBe(true);
+  });
+});

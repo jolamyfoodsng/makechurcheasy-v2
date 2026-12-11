@@ -16,6 +16,9 @@ export interface FuzzyMatchOptions {
   allowTypos?: boolean;
 }
 
+/** Longest text still matched by scattered letters (see fuzzyScore step 6). */
+const SUBSEQUENCE_MAX_TARGET_LENGTH = 24;
+
 /**
  * Remove diacritics / accents and normalize spaces.
  */
@@ -210,9 +213,14 @@ export function fuzzyScore(query: string, target: string): number {
     }
   }
 
-  // 6. Subsequence matching (abbreviations, initials)
-  if (q.length >= 2 && isSubsequence(q, t)) {
-    return 250;
+  // 6. Abbreviations: word initials ("awm" → "abide with me") or letters of a
+  // short name ("jdg" → "judges"). Long text (lyrics, notes) holds almost any
+  // short run of letters in order, so it only matches by its initials.
+  if (q.length >= 2 && !q.includes(" ")) {
+    const initials = tTokens.map((token) => token[0]).join("");
+    if (initials.startsWith(q) || (t.length <= SUBSEQUENCE_MAX_TARGET_LENGTH && isSubsequence(q, t))) {
+      return 250;
+    }
   }
 
   return 0;

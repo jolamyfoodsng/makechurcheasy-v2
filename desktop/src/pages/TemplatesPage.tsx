@@ -9,6 +9,7 @@ import {
 import { loadEditableTemplates } from "../templates/editableTemplateStorage";
 import { TemplateCanvas } from "../templates/TemplateCanvas";
 import "./TemplatesPage.css";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 type CategoryFilter = "All" | TemplateCategory;
 
@@ -38,7 +39,7 @@ function formatCanvas(template: EditableTemplate): string {
   return `${ratioLabel} · ${template.canvas.width} × ${template.canvas.height}`;
 }
 
-function templateSearchText(template: EditableTemplate): string {
+function templateSearchText(template: EditableTemplate): string[] {
   return [
     template.name,
     template.description,
@@ -47,7 +48,7 @@ function templateSearchText(template: EditableTemplate): string {
     ...template.layers
       .filter((layer): layer is TemplateTextLayer => layer.kind === "text")
       .map((layer) => layer.text),
-  ].join(" ").toLowerCase();
+  ];
 }
 
 function TemplateCard({
@@ -171,11 +172,8 @@ export default function TemplatesPage() {
   const previewTemplate = templates.find((template) => template.id === previewTemplateId) ?? null;
 
   const filteredTemplates = useMemo(() => {
-    const normalizedQuery = query.trim().toLowerCase();
-    return templates.filter((template) => {
-      const matchesCategory = category === "All" || template.category === category;
-      return matchesCategory && (!normalizedQuery || templateSearchText(template).includes(normalizedQuery));
-    });
+    const inCategory = templates.filter((template) => category === "All" || template.category === category);
+    return fuzzyFilter(inCategory, query, templateSearchText);
   }, [category, query, templates]);
 
   useEffect(() => {

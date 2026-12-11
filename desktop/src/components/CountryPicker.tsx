@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Search, X, ChevronDown } from "./icons/NativeIcons";
 import { countries } from "../services/countries";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 interface CountryPickerProps {
   value: string;
@@ -17,13 +18,9 @@ export default function CountryPicker({ value, onChange, placeholder = "Select c
   const selected = useMemo(() => countries.find((c) => c.code === value), [value]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return countries;
-    return countries.filter(
-      (c) =>
-        c.name.toLowerCase().includes(q) ||
-        c.code.toLowerCase().includes(q),
-    );
+    return fuzzyFilter([...countries], q, (c) => [c.name, c.code]);
   }, [query]);
 
   useEffect(() => {

@@ -53,6 +53,7 @@ import { validateMediaFile, backgroundFileAccept } from "../countdowns/mediaVali
 import { saveCountdownAsset, deleteCountdownAsset } from "../countdowns/countdownStore";
 import type { MediaItem } from "../library/libraryTypes";
 import RundownsView from "./RundownsView";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 // ── Timer hook ─────────────────────────────────────────────────────────────
 
@@ -727,8 +728,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
               <div style={{ padding: 16, textAlign: "center", color: "var(--text-muted)", fontSize: 12 }}>No {showMediaPicker} files in library</div>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
-                {mediaLibrary
-                  .filter((m) => !mediaSearch || m.name.toLowerCase().includes(mediaSearch.toLowerCase()))
+                {fuzzyFilter(mediaLibrary, mediaSearch, (m) => m.name)
                   .map((item) => (
                     <button key={item.id} onClick={() => handleMediaLibrarySelect(item)}
                       style={{ borderRadius: 6, overflow: "hidden", border: "2px solid transparent", cursor: "pointer", background: "none", padding: 0, textAlign: "left" }}

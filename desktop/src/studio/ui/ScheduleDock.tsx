@@ -9,6 +9,7 @@
  *
  * It remembers its width and tab.
  */
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
   ArrowDown,
@@ -163,9 +164,8 @@ export default function ScheduleDock(props: ScheduleDockProps) {
   const nextId = useMemo(() => nextScheduleItemId(items, liveId, done), [items, liveId, done]);
 
   const shownHistory = useMemo(() => {
-    const needle = query.trim().toLowerCase();
-    return history.filter((h) => (filter === "all" || h.type === filter)
-      && (!needle || h.label.toLowerCase().includes(needle) || (h.subtitle ?? "").toLowerCase().includes(needle)));
+    const ofType = history.filter((h) => filter === "all" || h.type === filter);
+    return fuzzyFilter(ofType, query, (h) => [h.label, h.subtitle ?? ""]);
   }, [history, query, filter]);
 
   const onDrop = (event: DragEvent, index: number) => {

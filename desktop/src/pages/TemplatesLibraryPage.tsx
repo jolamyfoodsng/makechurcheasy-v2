@@ -33,6 +33,7 @@ import Icon from "../components/Icon";
 import ThemeCreatorModal from "./ThemeCreatorModal";
 import { useThemeCreateGate } from "../hooks/useThemeCreateGate";
 import ThemePreviewSurface from "../components/ThemePreviewSurface";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -499,14 +500,7 @@ export default function TemplatesLibraryPage() {
 
     // Search
     if (searchQuery.trim()) {
-      const q = searchQuery.toLowerCase();
-      list = list.filter(
-        (t) =>
-          t.name.toLowerCase().includes(q) ||
-          t.description.toLowerCase().includes(q) ||
-          t.categories.some((category) => category.toLowerCase().includes(q)) ||
-          t.tags.some((tag) => tag.toLowerCase().includes(q))
-      );
+      list = fuzzyFilter(list, searchQuery, (t) => [t.name, t.description, ...t.categories, ...t.tags.map(String)]);
     }
 
     // Sort: favorites first, then newest custom themes, then alphabetical

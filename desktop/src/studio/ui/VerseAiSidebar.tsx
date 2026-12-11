@@ -10,6 +10,7 @@
  *
  * The » button folds it to a slim rail (mic button, counts) to give the reader more room.
  */
+import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronsLeft, ChevronsRight, ListOrdered, Mic, MicOff, Pencil, Plus, RefreshCw, Scissors, Search, SlidersHorizontal, Sparkles, Trash2, X, Zap } from "../../components/icons/NativeIcons";
 import type { StudioVerseAi } from "../useVerseAi";
@@ -135,7 +136,7 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
 
   const lines = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    const list = needle ? ai.lines.filter((l) => l.text.toLowerCase().includes(needle)) : ai.lines;
+    const list = needle ? ai.lines.filter((l) => fuzzyMatch(needle, l.text)) : ai.lines;
     return showAll || needle ? list : list.slice(-MAX_LINES);
   }, [ai.lines, query, showAll]);
   const hiddenCount = query.trim() || showAll ? 0 : Math.max(0, ai.lines.length - MAX_LINES);

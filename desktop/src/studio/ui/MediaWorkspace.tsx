@@ -8,6 +8,7 @@
  *  Playback  for the video or sound on the screen: play / pause, stop, seek, loop, volume,
  *            mute, Fit / Fill. Only shown while one is playing.
  */
+import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   CalendarPlus,
@@ -177,7 +178,7 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
     return media.filter((m) => !isDocumentPage(m)
       && (kind === "all" || m.type === kind)
       && (origin === "all" || (origin === "templates" ? m.source === "template-cloudflare" : m.source !== "template-cloudflare"))
-      && (!needle || m.name.toLowerCase().includes(needle)));
+      && (!needle || fuzzyMatch(needle, m.name)));
   }, [media, query, kind, origin]);
 
   const selectAllOfKind = () => {

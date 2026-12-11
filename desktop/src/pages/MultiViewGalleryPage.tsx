@@ -61,6 +61,7 @@ type MyThemeEntry =
   | { kind: "gold-circle"; theme: ScriptureGoldCircleTheme }
   | { kind: "gold-frame"; theme: ScriptureGoldFrameTheme };
 import "./MultiViewGalleryPage.css";
+import { fuzzyFilter, fuzzyMatch } from "../services/fuzzySearch";
 
 // ── Dock layout storage helpers ────────────────────────────────────────────
 
@@ -535,13 +536,7 @@ export default function MultiViewGalleryPage() {
     }
 
     if (search.trim()) {
-      const q = search.toLowerCase();
-      list = list.filter(
-        (l) =>
-          l.name.toLowerCase().includes(q) ||
-          l.description.toLowerCase().includes(q) ||
-          l.useCases.some((uc) => uc.toLowerCase().includes(q))
-      );
+      list = fuzzyFilter(list, search, (l) => [l.name, l.description, ...l.useCases]);
     }
 
     return list;
@@ -551,16 +546,16 @@ export default function MultiViewGalleryPage() {
   // always shown on All and Scripture, unless a search rules them out.
   const showScriptureCircle =
     (filter === "all" || filter === "scripture") &&
-    (!search.trim() || "scripture circle camera verse".includes(search.trim().toLowerCase()));
+    (!search.trim() || fuzzyMatch(search.trim(), "scripture circle camera verse"));
   const showScriptureArch =
     (filter === "all" || filter === "scripture") &&
-    (!search.trim() || "scripture arch camera verse".includes(search.trim().toLowerCase()));
+    (!search.trim() || fuzzyMatch(search.trim(), "scripture arch camera verse"));
   const showScriptureGoldCircle =
     (filter === "all" || filter === "scripture") &&
-    (!search.trim() || "scripture gold circle camera verse".includes(search.trim().toLowerCase()));
+    (!search.trim() || fuzzyMatch(search.trim(), "scripture gold circle camera verse"));
   const showScriptureGoldFrame =
     (filter === "all" || filter === "scripture") &&
-    (!search.trim() || "scripture gold frame camera verse".includes(search.trim().toLowerCase()));
+    (!search.trim() || fuzzyMatch(search.trim(), "scripture gold frame camera verse"));
 
   // Admin-uploaded custom Multi-View looks (see customLookCatalog.ts). Unlike the four Scripture
   // looks above, there can be an arbitrary, growing number of these, so they're shown generically
@@ -579,7 +574,7 @@ export default function MultiViewGalleryPage() {
     if (filter !== "all" && filter !== "scripture") return [];
     const q = search.trim().toLowerCase();
     if (!q) return customLooks;
-    return customLooks.filter((l) => [l.name, l.description].some((v) => (v || "").toLowerCase().includes(q)));
+    return fuzzyFilter(customLooks, q, (l) => [l.name, l.description || ""]);
   }, [customLooks, filter, search]);
 
   // ── Toast helper ──

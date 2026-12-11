@@ -3,6 +3,7 @@
  * Every action with its key(s). Add a key, remove a key, put one back, or put them all back.
  * While a key is being recorded, the next key press is taken as the new shortcut (Esc cancels).
  */
+import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, RotateCcw, Search, X } from "../../components/icons/NativeIcons";
 import {
@@ -109,7 +110,7 @@ export default function ShortcutsPanel() {
     const def = shortcutDef(id);
     if (!def) return false;
     const keysText = bindings[id].map((c) => comboLabel(c, mac)).join(" ");
-    return `${def.label} ${def.hint ?? ""} ${keysText}`.toLowerCase().includes(query);
+    return fuzzyMatch(query, `${def.label} ${def.hint ?? ""} ${keysText}`);
   };
 
   const groups = SHORTCUT_GROUPS.map((group) => ({

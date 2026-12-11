@@ -5,6 +5,7 @@
  *     font controls, and locked width/height fields.
  */
 
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useState, useEffect } from "react";
 import { useEditor } from "../editorStore";
 import { regionTypeLabel, regionTypeIcon, type Region, type RegionConstraints, type RegionAnimation, DEFAULT_REGION_ANIMATION, INTRO_ANIMATION_OPTIONS, OUTRO_ANIMATION_OPTIONS, ANIMATION_EASING_OPTIONS } from "../types";
@@ -701,11 +702,7 @@ function LTInspectorPanel({ region, update }: { region: Region; update: (changes
 
 
   const filteredThemes = searchTerm.trim()
-    ? LT_THEMES.filter((t) =>
-      t.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      t.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      t.tags.some((tag) => tag.includes(searchTerm.toLowerCase()))
-    )
+    ? fuzzyFilter(LT_THEMES, searchTerm, (t) => [t.name, t.description, ...t.tags])
     : null;
 
   const renderLTGrid = (themes: LowerThirdTheme[]) => (

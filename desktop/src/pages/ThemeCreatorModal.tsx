@@ -91,6 +91,7 @@ import {
 import LayerContextMenu from "../themes/layout/editor/LayerContextMenu";
 import type { ThemeContent, ThemeLayer, ThemeLayout } from "../themes/layout/types";
 import { SectionHelp } from "../themes/layout/editor/editorHelp";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -783,12 +784,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
       .filter((t) => (libraryTab === "builtin") === (t.source === "builtin"))
       .filter((t) => t.templateType === activeVariant || Boolean(t.settings.layout));
     if (librarySearch.trim()) {
-      const q = librarySearch.toLowerCase();
-      list = list.filter(
-        (t) =>
-          t.name.toLowerCase().includes(q) ||
-          t.description?.toLowerCase().includes(q)
-      );
+      list = fuzzyFilter(list, librarySearch, (t) => [t.name, t.description ?? ""]);
     }
     return list;
   }, [themeLibrary, librarySearch, activeVariant, libraryTab]);

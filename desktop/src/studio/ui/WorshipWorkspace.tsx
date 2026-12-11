@@ -8,6 +8,7 @@
  * Songs are added and edited on the Worship page (New / Edit open it); Import document
  * opens the document song import.
  */
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarPlus, Eye, FileUp, Music, Pencil, Play, Plus, Search, Star, X } from "../../components/icons/NativeIcons";
 import type { Song } from "../../worship/types";
@@ -94,10 +95,9 @@ export default function WorshipWorkspace(props: WorshipWorkspaceProps) {
       base = [...base].sort((a, b) => a.metadata.title.localeCompare(b.metadata.title));
     }
     if (!needle) return base;
-    return base.filter((s) => s.metadata.title.toLowerCase().includes(needle)
-      || (s.metadata.artist || "").toLowerCase().includes(needle)
-      || (s.metadata.hymnNumber || "") === needle
-      || s.lyrics.toLowerCase().includes(needle));
+    const hits = fuzzyFilter(base, needle, (s) => [s.metadata.title, s.metadata.artist || "", s.lyrics]);
+    const byNumber = base.filter((s) => (s.metadata.hymnNumber || "") === needle && !hits.includes(s));
+    return [...byNumber, ...hits];
   }, [songs, query, filter, favorites, recent]);
 
   useEffect(() => setActive(0), [query, filter]);

@@ -20,6 +20,7 @@ import { normalizeScriptureReference, getConceptVerses } from "../../bible/scrip
 
 import "./BibleModule.css";
 import "../../dock/dock.css";
+import { fuzzyFilter } from "../../services/fuzzySearch";
 
 const MIN_KEYWORD_SEARCH_LENGTH = 2;
 const KEYWORD_SEARCH_LIMIT = 24;
@@ -498,9 +499,7 @@ function VersionModal({
 
   if (!isOpen) return null;
 
-  const filtered = installed.filter((t) =>
-    t.name.toLowerCase().includes(search.toLowerCase()) || t.abbr.toLowerCase().includes(search.toLowerCase())
-  );
+  const filtered = fuzzyFilter(installed, search, (t) => [t.name, t.abbr]);
 
   return (
     <div className="bm-modal-overlay" onClick={onClose}>

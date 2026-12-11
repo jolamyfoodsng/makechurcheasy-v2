@@ -19,6 +19,7 @@ import { getSettings } from "../multiview/mvStore";
 import { assessStreamQuality, createInitialStreamAssessmentMemory } from "../services/streamQuality";
 import "./BroadcastLayout.css";
 import Icon from "./Icon";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 interface Props {
     onDisconnect: () => Promise<void>;
@@ -247,18 +248,11 @@ export function BroadcastLayout({ onDisconnect }: Props) {
     }, [updateSystem]);
 
     // ── Filter library based on tab + search ──
-    const filteredLibrary = library.filter((item) => {
-        if (state.libraryTab !== "all" && item.type !== state.libraryTab) return false;
-        if (state.librarySearch) {
-            const q = state.librarySearch.toLowerCase();
-            return (
-                item.title.toLowerCase().includes(q) ||
-                item.subtitle?.toLowerCase().includes(q) ||
-                item.type.toLowerCase().includes(q)
-            );
-        }
-        return true;
-    });
+    const filteredLibrary = fuzzyFilter(
+        library.filter((item) => state.libraryTab === "all" || item.type === state.libraryTab),
+        state.librarySearch ?? "",
+        (item) => [item.title, item.subtitle ?? "", item.type],
+    );
 
     return (
         <div className="broadcast-layout">

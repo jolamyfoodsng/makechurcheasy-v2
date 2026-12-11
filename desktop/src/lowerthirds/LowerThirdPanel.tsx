@@ -11,6 +11,7 @@
  *   - Blank / Clear controls
  */
 
+import { fuzzyFilter } from "../services/fuzzySearch";
 import { useState, useMemo } from "react";
 import { useLowerThird } from "./lowerThirdStore";
 import { LT_THEMES, LT_BIBLE_THEMES, LT_WORSHIP_THEMES, LT_GENERAL_THEMES } from "./themes";
@@ -35,13 +36,7 @@ function ThemePickerModal({
 
   const filtered = useMemo(() => {
     if (!search.trim()) return null;
-    const q = search.toLowerCase();
-    return LT_THEMES.filter(
-      (t) =>
-        t.name.toLowerCase().includes(q) ||
-        t.description.toLowerCase().includes(q) ||
-        t.tags.some((tag) => tag.includes(q))
-    );
+    return fuzzyFilter(LT_THEMES, search, (t) => [t.name, t.description, ...t.tags]);
   }, [search]);
 
   const renderGrid = (themes: LowerThirdTheme[]) => (

@@ -12,6 +12,7 @@
  * The graphic is drawn by the same runtime that OBS and the Dock use (public/kinetic/*), inside an iframe on
  * the output page, so In / Out animations are the real ones.
  */
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, Eye, Loader2, MoreHorizontal, Pause, Pencil, Play, Repeat, RotateCcw, Search, Send, Square, Trash2, X } from "../../components/icons/NativeIcons";
@@ -221,9 +222,8 @@ export default function BroadcastGraphicsDrawer({ mode: initialMode = "all", liv
   }, [tabs, category]);
 
   const visible = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return entries.filter((e) => (mode === "mine" ? e.category === "mine" : category === "all" || e.category === category)
-      && (!q || e.name.toLowerCase().includes(q) || (e.theme.description ?? "").toLowerCase().includes(q) || (e.theme.tags ?? []).some((t) => t.toLowerCase().includes(q))));
+    const inTab = entries.filter((e) => (mode === "mine" ? e.category === "mine" : category === "all" || e.category === category));
+    return fuzzyFilter(inTab, query, (e) => [e.name, e.theme.description ?? "", ...(e.theme.tags ?? [])]);
   }, [entries, category, query, mode]);
 
   const editing = editKey ? entries.find((e) => e.key === editKey) ?? null : null;

@@ -1,6 +1,7 @@
 /**
  * LibraryLists.tsx — the left panel for Worship (songs), Notes and Media.
  */
+import { fuzzyFilter, fuzzyMatch } from "../../services/fuzzySearch";
 import { useMemo, useState } from "react";
 import { Film, Image as ImageIcon, Search } from "../../components/icons/NativeIcons";
 import type { Song } from "../../worship/types";
@@ -23,11 +24,9 @@ export function SongList({ songs, selectedId, onSelect }: { songs: Song[]; selec
     const needle = query.trim().toLowerCase();
     const sorted = [...songs].filter((s) => !s.archived).sort((a, b) => a.metadata.title.localeCompare(b.metadata.title));
     if (!needle) return sorted;
-    return sorted.filter((s) =>
-      s.metadata.title.toLowerCase().includes(needle)
-      || (s.metadata.artist || "").toLowerCase().includes(needle)
-      || (s.metadata.hymnNumber || "") === needle
-      || s.lyrics.toLowerCase().includes(needle));
+    const hits = fuzzyFilter(sorted, needle, (s) => [s.metadata.title, s.metadata.artist || "", s.lyrics]);
+    const byNumber = sorted.filter((s) => (s.metadata.hymnNumber || "") === needle && !hits.includes(s));
+    return [...byNumber, ...hits];
   }, [songs, query]);
   return (
     <div className="sx-lib">
@@ -52,7 +51,7 @@ export function NoteList({ notes, selectedId, onSelect }: { notes: DockNote[]; s
   const list = useMemo(() => {
     const needle = query.trim().toLowerCase();
     const sorted = [...notes].sort((a, b) => b.updatedAt - a.updatedAt);
-    return needle ? sorted.filter((n) => n.title.toLowerCase().includes(needle) || n.content.toLowerCase().includes(needle)) : sorted;
+    return fuzzyFilter(sorted, needle, (n) => [n.title, n.content]);
   }, [notes, query]);
   return (
     <div className="sx-lib">
@@ -77,7 +76,7 @@ export function MediaList({ media, selectedId, base, onSelect }: { media: MediaI
   const [filter, setFilter] = useState<MediaFilter>("all");
   const list = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return media.filter((m) => (filter === "all" || m.type === filter) && (!needle || m.name.toLowerCase().includes(needle)));
+    return media.filter((m) => (filter === "all" || m.type === filter) && (!needle || fuzzyMatch(needle, m.name)));
   }, [media, query, filter]);
   return (
     <div className="sx-lib">

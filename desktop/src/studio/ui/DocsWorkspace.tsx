@@ -7,6 +7,7 @@
  *             the screen.
  *  Notes      sermon notes (from Verse AI and the Dock's Notes tab); each blank-line block is a slide.
  */
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarPlus, ChevronDown, ChevronLeft, ChevronUp, Maximize2, ChevronRight, Eye, FileText, Loader2, Minus, NotebookPen, Pencil, Play, Plus, Search, Upload, X } from "../../components/icons/NativeIcons";
 import type { MediaItem } from "../../library/libraryTypes";
@@ -106,10 +107,9 @@ export default function DocsWorkspace(props: DocsWorkspaceProps) {
   };
 
   const needle = query.trim().toLowerCase();
-  const docList = useMemo(() => documents.filter((d) => !needle || d.name.toLowerCase().includes(needle)), [documents, needle]);
-  const noteList = useMemo(() => [...notes]
-    .sort((a, b) => b.updatedAt - a.updatedAt)
-    .filter((n) => !needle || (n.title || "").toLowerCase().includes(needle) || n.content.toLowerCase().includes(needle)), [notes, needle]);
+  const docList = useMemo(() => fuzzyFilter(documents, needle, (d) => d.name), [documents, needle]);
+  const noteList = useMemo(() => fuzzyFilter([...notes].sort((a, b) => b.updatedAt - a.updatedAt),
+    needle, (n) => [n.title || "", n.content]), [notes, needle]);
 
   const selectedIndex = slides.findIndex((s) => s.key === selectedKey);
   const isDoc = selection?.kind === "doc";

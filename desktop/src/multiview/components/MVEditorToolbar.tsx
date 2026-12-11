@@ -5,6 +5,7 @@
  * v2: Reset Canvas button + delete-with-confirmation for assigned scenes.
  */
 
+import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useState, useRef, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -530,12 +531,7 @@ function ShortcutsReferenceModal({ onClose }: { onClose: () => void }) {
         </div>
         <div className="mv-shortcuts-body">
           {Array.from(grouped.entries()).map(([cat, items]) => {
-            const filtered = search
-              ? items.filter((s) =>
-                s.label.toLowerCase().includes(search.toLowerCase()) ||
-                (s.description ?? "").toLowerCase().includes(search.toLowerCase())
-              )
-              : items;
+            const filtered = fuzzyFilter(items, search, (s) => [s.label, s.description ?? ""]);
             if (filtered.length === 0) return null;
             return (
               <div key={cat} className="mv-shortcuts-group">

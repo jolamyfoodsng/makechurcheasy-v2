@@ -40,6 +40,7 @@ import { useAuth } from "../../contexts/AuthContext";
 import { getEffectivePlan } from "../../services/licenseService";
 import { checkEntitlementSync } from "../../services/entitlementClient";
 import { getDashboardSubscriptionPlansUrl, openDashboardSubscriptionPlans } from "../../services/subscriptionNavigation";
+import { fuzzyFilter } from "../../services/fuzzySearch";
 
 /** Auto-download bible abbreviations that cannot be deleted */
 const PROTECTED_ABBRS = new Set(AUTO_DOWNLOAD_BIBLES.map(b => b.abbr));
@@ -149,9 +150,9 @@ export default function BibleLibrary({
   }, [open, allLanguages.length]);
 
   const filteredLanguages = useMemo(() => {
-    const needle = languageQuery.trim().toLowerCase();
+    const needle = languageQuery.trim();
     if (!needle) return allLanguages;
-    return allLanguages.filter((lang) => lang.toLowerCase().includes(needle));
+    return fuzzyFilter(allLanguages, needle, (lang) => lang);
   }, [allLanguages, languageQuery]);
 
   const languageLabel = language || "All languages";

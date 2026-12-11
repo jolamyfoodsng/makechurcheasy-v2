@@ -3,6 +3,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import allLanguageData from '../../full_langugae_list.json';
 import './LanguagePicker.css';
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 export interface LanguageEntry {
   code: string;
@@ -70,14 +71,9 @@ export default function LanguagePicker({ value, onChange }: LanguagePickerProps)
   const selected = useMemo(() => languages.find(l => l.code === value), [value]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = query.trim();
     if (!q) return languages;
-    return languages.filter(
-      l =>
-        l.name.toLowerCase().includes(q) ||
-        l.nativeName.toLowerCase().includes(q) ||
-        l.code.toLowerCase().includes(q),
-    );
+    return fuzzyFilter(languages, q, l => [l.name, l.nativeName, l.code]);
   }, [query]);
 
   const popular = useMemo(() => filtered.filter(l => l.popular), [filtered]);

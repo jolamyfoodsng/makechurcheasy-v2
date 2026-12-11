@@ -39,6 +39,7 @@ import {
 } from "../services/productionSettings";
 import { useThemeCreateGate } from "../hooks/useThemeCreateGate";
 import { lockedThemeMessage, planLockedThemeIds } from "../themes/planLocks";
+import { fuzzyMatch } from "../services/fuzzySearch";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -100,10 +101,10 @@ function themeTime(theme: BibleTheme): number {
 }
 
 function matchesThemeSearch(theme: BibleTheme, query: string): boolean {
-  const q = query.trim().toLowerCase();
+  const q = query.trim();
   if (!q) return true;
   return [theme.name, theme.description ?? "", ...(theme.categories ?? [])]
-    .some((value) => value.toLowerCase().includes(q));
+    .some((value) => fuzzyMatch(q, value));
 }
 
 function alignSettingsToThemes(

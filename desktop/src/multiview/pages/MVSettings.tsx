@@ -24,6 +24,7 @@ import {
 import { ltDurationStore } from "../../lowerthirds/ltDurationStore";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { APP_APPEARANCE_PALETTES } from "../../services/appAppearance";
+import { readCollectionThemesAutoSave, writeCollectionThemesAutoSave } from "../../dock/sceneCollectionLooks";
 import { DOCK_FONT_FAMILY_GROUPS, DOCK_FONT_FAMILY_OPTIONS } from "../../dock/dockFontFamily";
 import { applyBrandingSettingsToDom } from "../../services/branding";
 import { fetchCreditDetails, fetchCreditTransactions, onCreditChange, type CreditDetails, type CreditTransaction } from "../../services/credits";
@@ -262,6 +263,7 @@ export function MVSettings() {
     }
   }, [searchParams, activeTab]);
   const hasSettingsSidebar = activeTab === "obs";
+  const [collectionThemesAutoSave, setCollectionThemesAutoSave] = useState(() => readCollectionThemesAutoSave());
   const [settings, setSettings] = useState<MVSettingsType>(db.getSettings);
   const [confirmClear, setConfirmClear] = useState(false);
   const [cleared, setCleared] = useState(false);
@@ -1682,6 +1684,26 @@ export function MVSettings() {
                             type="checkbox"
                             checked={settings.obsAutoReconnect}
                             onChange={() => update({ obsAutoReconnect: !settings.obsAutoReconnect })}
+                          />
+                          <span className="switch-slider" />
+                        </label>
+                      </div>
+                      <div className="switch-row" style={{ padding: "10px 0" }}>
+                        <div className="switch-left">
+                          <span className="switch-title">Save themes to each scene collection</span>
+                          <span className="switch-subtitle">
+                            When on, the Dock saves your themes to each OBS scene collection and switches to them when you open that collection. When off, a collection with no saved themes just uses the themes that are open. You can also turn this on for one collection from the Dock menu.
+                          </span>
+                        </div>
+                        <label className="switch-toggle-label">
+                          <input
+                            type="checkbox"
+                            checked={collectionThemesAutoSave}
+                            onChange={() => {
+                              const next = !collectionThemesAutoSave;
+                              setCollectionThemesAutoSave(next);
+                              void writeCollectionThemesAutoSave(next);
+                            }}
                           />
                           <span className="switch-slider" />
                         </label>

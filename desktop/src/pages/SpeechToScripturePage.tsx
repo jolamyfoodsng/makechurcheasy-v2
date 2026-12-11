@@ -69,6 +69,7 @@ import { isConfirmedAppClose } from "../services/appCloseGuard";
 import { useDockBaseUrl } from "../services/overlayUrl";
 import { ADMIN_FEATURE_OFF_MESSAGES, getDesktopConfig } from "../services/desktopConfig";
 import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
+import { fuzzyMatch } from "../services/fuzzySearch";
 
 const API_BASE =
   import.meta.env.VITE_AUTH_API_URL ||
@@ -1047,8 +1048,8 @@ export default function SpeechToScripturePage() {
   // ── Filter transcript entries by search ──
   const filteredEntries = useMemo(() => {
     if (!transcriptSearch.trim()) return snapshot.entries;
-    const q = transcriptSearch.toLowerCase();
-    return snapshot.entries.filter((e) => e.text.toLowerCase().includes(q));
+    const q = transcriptSearch.trim();
+    return snapshot.entries.filter((e) => fuzzyMatch(q, e.text));
   }, [snapshot.entries, transcriptSearch]);
 
   const visibleEntries = useMemo(() => filteredEntries.slice(-250), [filteredEntries]);

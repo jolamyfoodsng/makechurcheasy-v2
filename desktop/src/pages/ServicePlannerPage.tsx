@@ -20,6 +20,7 @@ import {
 import { generateSlides } from "../worship/slideEngine";
 import { getAllSongs } from "../worship/worshipDb";
 import type { Song } from "../worship/types";
+import { fuzzyFilter } from "../services/fuzzySearch";
 
 type CueDraftType = ServicePlanItemType;
 
@@ -651,8 +652,7 @@ export default function ServicePlannerPage() {
                           />
                         </label>
                         <div className="service-planner-media-tiles">
-                          {media
-                            .filter((item) => !mediaSearch || item.name.toLowerCase().includes(mediaSearch.toLowerCase()))
+                          {fuzzyFilter(media, mediaSearch, (item) => item.name)
                             .map((item) => (
                               <button
                                 key={item.id}

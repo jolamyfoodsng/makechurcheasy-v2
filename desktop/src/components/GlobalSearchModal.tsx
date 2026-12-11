@@ -17,6 +17,7 @@ import type { Song } from "../worship/types";
 import "./global-search.css";
 import Icon from "./Icon";
 import { getUserScopedKey } from "../services/userScopedStorage";
+import { fuzzyMatch } from "../services/fuzzySearch";
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -214,19 +215,18 @@ export default function GlobalSearchModal({
 
     try {
       const allResults: GlobalSearchResult[] = [];
-      const qLower = trimmed.toLowerCase();
 
       // ─── 1. SPEAKER SEARCH (instant — localStorage) ───
       const speakerPresets = loadSpeakerPresets();
       for (const preset of speakerPresets) {
         if (allResults.filter((r) => r.category === "speaker").length >= MAX_SPEAKER_RESULTS) break;
-        const searchable = `${preset.name} ${preset.title} ${preset.ministry} ${preset.label} ${preset.titleLabel}`.toLowerCase();
-        if (searchable.includes(qLower)) {
-          const matchField = preset.name.toLowerCase().includes(qLower)
+        const fields = [preset.name, preset.title, preset.ministry, preset.label, preset.titleLabel];
+        if (fields.some((field) => fuzzyMatch(trimmed, field))) {
+          const matchField = fuzzyMatch(trimmed, preset.name)
             ? preset.name
-            : preset.title.toLowerCase().includes(qLower)
+            : fuzzyMatch(trimmed, preset.title)
               ? preset.title
-              : preset.ministry.toLowerCase().includes(qLower)
+              : fuzzyMatch(trimmed, preset.ministry)
                 ? preset.ministry
                 : preset.label;
           allResults.push({
@@ -252,9 +252,9 @@ export default function GlobalSearchModal({
       for (const song of songsCache.current) {
         if (allResults.filter((r) => r.category === "worship").length >= MAX_WORSHIP_RESULTS) break;
 
-        const titleMatch = song.metadata.title.toLowerCase().includes(qLower);
-        const artistMatch = song.metadata.artist?.toLowerCase().includes(qLower);
-        const lyricsMatch = song.lyrics?.toLowerCase().includes(qLower);
+        const titleMatch = fuzzyMatch(trimmed, song.metadata.title);
+        const artistMatch = Boolean(song.metadata.artist) && fuzzyMatch(trimmed, song.metadata.artist ?? "");
+        const lyricsMatch = Boolean(song.lyrics) && fuzzyMatch(trimmed, song.lyrics ?? "");
 
         if (titleMatch || artistMatch || lyricsMatch) {
           let snippet = "";

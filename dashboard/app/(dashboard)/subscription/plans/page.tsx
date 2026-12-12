@@ -26,7 +26,7 @@ type PaidPlan = Exclude<PublicPlan, "free">;
 
 /** How each provider is named mid-sentence, e.g. "Pay ₦2,295 with Paystack". */
 const PAY_WITH_LABEL: Record<PaymentMethod, string> = {
-  flutterwave: "Cash / Card",
+  flutterwave: "Flutterwave",
   paystack: "Paystack",
   nowpayments: "Crypto",
 };
@@ -245,12 +245,12 @@ export default function ComparePlansPage() {
   const [chosenPaymentMethod, setChosenPaymentMethod] = useState<PaymentMethod | null>(null);
   const paymentMethodCopy: Record<PaymentMethod, { label: string; caption: string }> = {
     flutterwave: {
-      label: "Pay with Cash / Card",
-      caption: `${isNigerian ? "Cards, Bank Transfer, USSD" : localMethods} · Flutterwave`,
+      label: "Pay with Flutterwave",
+      caption: isNigerian ? "Cards, Bank Transfer, USSD" : localMethods,
     },
     paystack: {
       label: "Pay with Paystack",
-      caption: "Cards, Bank Transfer, USSD · Paystack",
+      caption: "Cards, Bank Transfer, USSD",
     },
     nowpayments: {
       label: "Pay with Crypto",
@@ -772,7 +772,7 @@ export default function ComparePlansPage() {
                         <p className="mt-1 text-xs font-medium text-slate-500">{billingLabel}</p>
                       </div>
 
-                      {/* Cash / Card Option */}
+                      {/* Flutterwave Option */}
                       <button
                         type="button"
                         disabled={isAnyUpgrading || !flutterwaveReady}
@@ -784,7 +784,7 @@ export default function ComparePlansPage() {
                         ) : (
                           <CreditCard className="h-3.5 w-3.5 shrink-0" />
                         )}
-                        <span>Pay with Cash / Card</span>
+                        <span>Pay with Flutterwave</span>
                       </button>
 
                       {/* Paystack Option */}

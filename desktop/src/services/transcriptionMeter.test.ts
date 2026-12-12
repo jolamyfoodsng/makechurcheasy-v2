@@ -5,7 +5,7 @@ import { TranscriptionMeter, type TranscriptionMeterDeps } from "./transcription
 const creditsForSeconds = (seconds: number) => Math.ceil(seconds / 60);
 
 function makeMeter(overrides: Partial<TranscriptionMeterDeps> = {}) {
-  const deduct = vi.fn(async () => true);
+  const deduct = vi.fn<TranscriptionMeterDeps["deduct"]>(async () => true);
   const deps: TranscriptionMeterDeps = {
     calculateCredits: async (seconds) => creditsForSeconds(seconds),
     deduct,

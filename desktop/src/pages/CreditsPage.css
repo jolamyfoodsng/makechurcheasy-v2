@@ -852,6 +852,11 @@
   color: var(--error);
 }
 
+.credits-ledger-icon-box.neutral {
+  background: var(--surface-raised);
+  color: var(--text-muted);
+}
+
 .credits-ledger-icon-box.credit {
   background: var(--success-bg);
   color: var(--success);
@@ -895,6 +900,11 @@
 
 .credits-ledger-amount.credit {
   color: var(--success);
+}
+
+/* Nothing was charged: say so quietly rather than in the colour of money. */
+.credits-ledger-amount.neutral {
+  color: var(--text-muted);
 }
 
 /* ── Error State ───────────────────────────────────────────────────────────── */

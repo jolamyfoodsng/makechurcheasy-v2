@@ -893,12 +893,15 @@ export default function CreditsPage() {
               <tbody>
                 {recentTransactions.slice(0, 10).map((tx) => {
                   const Icon = getTransactionIcon(tx);
-                  const isDeduction = tx.amount < 0;
+                  // A row can also be worth nothing: admin and unlimited use is
+                  // recorded so it can be seen, but never charged. Styled as a
+                  // credit it read as money gained, which it is not.
+                  const tone = tx.amount < 0 ? "deduction" : tx.amount > 0 ? "credit" : "neutral";
                   return (
                     <tr key={tx._id || tx.createdAt}>
                       <td>
                         <div className="credits-ledger-activity">
-                          <div className={`credits-ledger-icon-box ${isDeduction ? "deduction" : "credit"}`}>
+                          <div className={`credits-ledger-icon-box ${tone}`}>
                             <Icon size={13} />
                           </div>
                           <span className="credits-ledger-title" title={tx.description || getTransactionLabel(tx)}>
@@ -915,7 +918,7 @@ export default function CreditsPage() {
                         {formatRelativeDate(tx.createdAt)}
                       </td>
                       <td style={{ textAlign: "right" }}>
-                        <span className={`credits-ledger-amount ${isDeduction ? "deduction" : "credit"}`}>
+                        <span className={`credits-ledger-amount ${tone}`}>
                           {tx.amount > 0 ? "+" : ""}{tx.amount}
                         </span>
                       </td>

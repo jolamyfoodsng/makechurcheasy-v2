@@ -24,7 +24,7 @@ import { attachLayoutMode, isLayoutDesign } from "../../countdowns/layoutMode";
 import { buildCountdownContent } from "../../countdowns/countdownTime";
 import { getTextTheme, loadTextThemeFont } from "../../countdowns/textThemes";
 import { validateMediaFile, backgroundFileAccept } from "../../countdowns/mediaValidation";
-import { saveCountdownAsset, deleteCountdownAsset } from "../../countdowns/countdownStore";
+import { saveCountdownAsset, deleteCountdownAsset, deleteCountdown } from "../../countdowns/countdownStore";
 import type { MediaItem } from "../../library/libraryTypes";
 import { trackOutputShown } from "../../services/tracking";
 import {
@@ -195,6 +195,7 @@ function CountdownCard({
   onStop,
   onEdit,
   onReset,
+  onDelete,
   onUpdateObs,
   isCompact = false,
 }: {
@@ -214,6 +215,7 @@ function CountdownCard({
   onStop: () => void;
   onEdit: () => void;
   onReset: () => void;
+  onDelete: (() => void) | null;
   onUpdateObs: (patch: Partial<OBSSettings>) => void;
   isCompact?: boolean;
 }) {
@@ -223,6 +225,9 @@ function CountdownCard({
   const [editingTime, setEditingTime] = useState(false);
   const [editValue, setEditValue] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
+  // Delete asks twice in place rather than opening a dialog: one menu item, and
+  // no way to lose a countdown to a stray click.
+  const [confirmDelete, setConfirmDelete] = useState(false);
   const [showAutoSwitch, setShowAutoSwitch] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -427,6 +432,26 @@ function CountdownCard({
                   <Icon name="restart_alt" size={13} />
                   <span>{t("countdowns.reset", "Reset")}</span>
                 </button>
+                {onDelete && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      if (!confirmDelete) { setConfirmDelete(true); return; }
+                      setConfirmDelete(false);
+                      setMenuOpen(false);
+                      onDelete();
+                    }}
+                    disabled={isLive}
+                    title={isLive ? t("countdowns.stopBeforeDeleting", "Stop the countdown before deleting") : undefined}
+                    style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "6px 10px", background: "none", border: "none", borderRadius: 4, cursor: isLive ? "not-allowed" : "pointer", color: "var(--dock-red, #ef4444)", opacity: isLive ? 0.4 : 1, fontSize: 12, textAlign: "left" }}
+                    onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.06)")}
+                    onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
+                  >
+                    <Icon name="delete" size={13} />
+                    <span>{confirmDelete ? t("countdowns.deleteConfirm", "Tap again to delete") : t("common.delete", "Delete")}</span>
+                  </button>
+                )}
               </div>
             )}
           </div>
@@ -1201,6 +1226,13 @@ export default function DockCountdownsTab({
                   setEditBgUploading(false);
                   const scenes = await loadObsScenes();
                   setObsScenes(scenes);
+                }}
+                onDelete={cd.id.startsWith("hardcoded-") ? null : () => {
+                  // The built-ins are rebuilt on every open, so deleting one
+                  // would only make it come back; those get no Delete at all.
+                  void deleteCountdown(cd.id).catch(() => { });
+                  setCountdowns((prev) => prev.filter((c) => c.id !== cd.id));
+                  if (activeId === cd.id) setActiveId(null);
                 }}
                 onReset={() => {
                   if (liveCountdownId === cd.id) {

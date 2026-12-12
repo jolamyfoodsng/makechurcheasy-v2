@@ -343,3 +343,38 @@
   grid-row: 1 / -1;
   align-self: center;
 }
+
+/* Verse AI across the top on a short window: it was taller than its row, so the flow strip was cut
+   off and the title ran into the tagline. Keep it to the title, tagline and a short description. */
+.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero {
+  padding: 16px 20px;
+  row-gap: 8px;
+}
+
+.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__icon {
+  width: 36px;
+  height: 36px;
+}
+
+.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__title {
+  font-size: 18px;
+}
+
+.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__tagline {
+  font-size: 18px;
+}
+
+.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__body {
+  gap: 4px;
+}
+
+.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__description {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__flow {
+  display: none;
+}

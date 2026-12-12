@@ -266,7 +266,7 @@ function ObsSetup() {
             <p>In OBS: <strong>Tools → WebSocket Server Settings</strong>, tick <strong>Enable WebSocket server</strong>.</p>
           </Step>
           <Step n={2} title="Open the Dock in OBS">
-            <p>The Dock is built into OBS once the MakeChurchEazy OBS plugin is installed. Restart OBS, then tick <strong>Docks → MakeChurchEazy</strong>. Verse AI is at the top of its Bible tab.</p>
+            <p>The Dock is built into OBS once the MakeChurchEazy OBS plugin is installed. Restart OBS, then tick <strong>Docks → MakeChurchEazy</strong>. Verse AI opens from the AI button on its Bible tab.</p>
             <p className="setup-note">Don&apos;t see it? Add it by hand: <strong>Docks → Custom Browser Docks</strong>, paste the link, click <strong>Apply</strong>.</p>
             <CopyLink id="dock" label="Dock link" value={dockUrl} copied={copied} onCopy={copy} />
           </Step>

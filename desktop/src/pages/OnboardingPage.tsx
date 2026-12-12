@@ -846,7 +846,7 @@ function StepInstallDock({
                 In OBS, tick <strong>Docks → MakeChurchEazy</strong>
               </p>
               <p className="ob-dock-step__text">
-                Verse AI is at the top of its Bible tab.
+                Verse AI opens from the AI button on its Bible tab.
                 Drag the dock where you want it; OBS remembers.
               </p>
             </div>

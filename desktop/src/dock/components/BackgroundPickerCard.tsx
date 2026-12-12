@@ -448,6 +448,8 @@ export default function BackgroundPickerCard({
   // Reference text follows the verse's colour, weight and case unless the
   // operator turns "Same style as verse" off. Starts on when they already match.
   const [fontStyleOpen, setFontStyleOpen] = useState(false);
+  const [darkMotionOpen, setDarkMotionOpen] = useState(false);
+  const hasMotionScope = storageScope === "bible" || storageScope === "worship" || storageScope === "notes";
   const [referenceStyleLinked, setReferenceStyleLinked] = useState<boolean>(() => (
     (quickSettings.refFontColor ?? quickSettings.fontColor) === quickSettings.fontColor
     && (quickSettings.refFontWeight ?? quickSettings.fontWeight) === quickSettings.fontWeight
@@ -1101,7 +1103,38 @@ export default function BackgroundPickerCard({
                     </div>
                   )}
 
-                  {layerBackdropMode && bgType !== "off" && (
+                  {layerBackdropMode && bgType !== "off" && hasMotionScope && (
+                    <div className={`dtb-colors__section dtb-collapsible${darkMotionOpen ? " dtb-collapsible--open" : ""}`}>
+                      <button
+                        type="button"
+                        className="dtb-control-section__head dtb-collapsible__head"
+                        aria-expanded={darkMotionOpen}
+                        onClick={() => setDarkMotionOpen((v) => !v)}
+                      >
+                        <span className="dtb-control-section__title">
+                          {t("bgPicker.darknessAndMotion", "Darkness & Motion")}
+                        </span>
+                        <Icon name="expand_more" size={14} className="dtb-collapsible__chevron" />
+                      </button>
+                      {darkMotionOpen && (
+                        <>
+                          <LayerBackdropControls
+                            bare
+                            quickSettings={quickSettings}
+                            onQuickSettingsChange={onQuickSettingsChange}
+                            onBackgroundPresetChange={onBackgroundPresetChange}
+                          />
+                          <MotionSection
+                            bare
+                            quickSettings={quickSettings}
+                            onQuickSettingsChange={onQuickSettingsChange}
+                          />
+                        </>
+                      )}
+                    </div>
+                  )}
+
+                  {layerBackdropMode && bgType !== "off" && !hasMotionScope && (
                     <LayerBackdropControls
                       quickSettings={quickSettings}
                       onQuickSettingsChange={onQuickSettingsChange}
@@ -1117,7 +1150,7 @@ export default function BackgroundPickerCard({
                     />
                   )}
 
-                  {(storageScope === "bible" || storageScope === "worship" || storageScope === "notes") && (
+                  {hasMotionScope && !(layerBackdropMode && bgType !== "off") && (
                     <MotionSection
                       quickSettings={quickSettings}
                       onQuickSettingsChange={onQuickSettingsChange}
@@ -2216,7 +2249,10 @@ const MOTION_OPTIONS: Array<{ value: NonNullable<DockFullscreenQuickThemeSetting
 function MotionSection({
   quickSettings,
   onQuickSettingsChange,
+  bare = false,
 }: {
+  /** true: no header of its own (a parent collapsible holds it). */
+  bare?: boolean;
   quickSettings: DockFullscreenQuickThemeSettings;
   onQuickSettingsChange: (updater: (prev: DockFullscreenQuickThemeSettings) => DockFullscreenQuickThemeSettings) => void;
 }) {
@@ -2225,50 +2261,73 @@ function MotionSection({
   const animationEnabled = animation !== "none";
   const duration = Math.min(1500, Math.max(100, Number(quickSettings.animationDuration) || 400));
 
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = bare || ownOpen;
+  const currentLabel = MOTION_OPTIONS.find((option) => option.value === animation)?.label ?? "";
+
   return (
-    <section className="dtb-bg-picker__motion-section" aria-labelledby="dtb-motion-title">
-      <div className="dtb-bg-picker__motion-header">
-        <div>
-          <div id="dtb-motion-title" className="dtb-bg-picker__motion-title">
-            {t("bgPicker.motion", "Motion")}
-          </div>
-        </div>
-        <select
-          className="dtb-bg-picker__motion-select"
-          value={animation}
-          onChange={(event) => onQuickSettingsChange((prev) => ({
-            ...prev,
-            animation: event.target.value as NonNullable<DockFullscreenQuickThemeSettings["animation"]>,
-          }))}
-          aria-label={t("bgPicker.motion", "Motion")}
+    <section
+      className={`dtb-bg-picker__motion-section${bare ? "" : " dtb-collapsible"}${open && !bare ? " dtb-collapsible--open" : ""}`}
+      aria-label={bare ? t("bgPicker.motion", "Motion") : undefined}
+      aria-labelledby={bare ? undefined : "dtb-motion-title"}
+    >
+      {!bare && (
+        <button
+          type="button"
+          className="dtb-control-section__head dtb-collapsible__head"
+          aria-expanded={ownOpen}
+          onClick={() => setOwnOpen((v) => !v)}
         >
-          {MOTION_OPTIONS.map((option) => (
-            <option key={option.value} value={option.value}>{option.label}</option>
-          ))}
-        </select>
-      </div>
-      {animationEnabled && (
-        <div className="dtb-bg-picker__motion-duration">
-          <div className="dtb-slider-field__head">
-            <span>{t("bgPicker.duration", "Duration")}</span>
-            <span className="dtb-slider-field__value">{duration} ms</span>
+          <span id="dtb-motion-title" className="dtb-control-section__title">
+            {t("bgPicker.motion", "Motion")}
+          </span>
+          <span className="dtb-collapsible__summary">
+            {currentLabel}{animationEnabled ? ` · ${duration} ms` : ""}
+          </span>
+          <Icon name="expand_more" size={14} className="dtb-collapsible__chevron" />
+        </button>
+      )}
+      {open && (
+        <>
+          <div className="dtb-bg-picker__motion-header">
+            <select
+              className="dtb-bg-picker__motion-select"
+              value={animation}
+              onChange={(event) => onQuickSettingsChange((prev) => ({
+                ...prev,
+                animation: event.target.value as NonNullable<DockFullscreenQuickThemeSettings["animation"]>,
+              }))}
+              aria-label={t("bgPicker.motion", "Motion")}
+            >
+              {MOTION_OPTIONS.map((option) => (
+                <option key={option.value} value={option.value}>{option.label}</option>
+              ))}
+            </select>
           </div>
-          <input
-            type="range"
-            className="dtb-slider dtb-slider--filled"
-            min={100}
-            max={1500}
-            step={10}
-            value={duration}
-            style={sliderProgress(duration, 100, 1500)}
-            onChange={(event) => onQuickSettingsChange((prev) => ({
-              ...prev,
-              animationDuration: Number(event.target.value),
-            }))}
-            aria-label={t("bgPicker.duration", "Duration")}
-            aria-valuetext={`${duration} milliseconds`}
-          />
-        </div>
+          {animationEnabled && (
+            <div className="dtb-bg-picker__motion-duration">
+              <div className="dtb-slider-field__head">
+                <span>{t("bgPicker.duration", "Duration")}</span>
+                <span className="dtb-slider-field__value">{duration} ms</span>
+              </div>
+              <input
+                type="range"
+                className="dtb-slider dtb-slider--filled"
+                min={100}
+                max={1500}
+                step={10}
+                value={duration}
+                style={sliderProgress(duration, 100, 1500)}
+                onChange={(event) => onQuickSettingsChange((prev) => ({
+                  ...prev,
+                  animationDuration: Number(event.target.value),
+                }))}
+                aria-label={t("bgPicker.duration", "Duration")}
+                aria-valuetext={`${duration} milliseconds`}
+              />
+            </div>
+          )}
+        </>
       )}
     </section>
   );
@@ -2285,6 +2344,7 @@ function ColorSection({
   onBackgroundPresetChange?: (preset: DockBackgroundPreset) => void;
 }) {
   const { t } = useTranslation();
+  const [darknessOpen, setDarknessOpen] = useState(false);
   const [presetsCollapsed, setPresetsCollapsed] = useState(false);
   const isGradient = !!(quickSettings.backgroundColor && quickSettings.backgroundColorEnd);
   const colorStart = quickSettings.backgroundColor || "#000000";
@@ -2471,33 +2531,39 @@ function ColorSection({
         </>
       )}
 
-      {/* ── Darkness slider (shared) ── */}
-      <div className="dtb-colors__section">
-        <div className="dtb-slider-field">
-          <div className="dtb-slider-field__head">
-            <span>{t('bgPicker.darkness')}</span>
-            <span className="dtb-slider-field__value">
-              {Math.round(quickSettings.fullscreenShadeOpacity * 100)}%
-            </span>
+      {/* ── Darkness slider (shared) — collapsed until opened ── */}
+      <div className={`dtb-colors__section dtb-collapsible${darknessOpen ? " dtb-collapsible--open" : ""}`}>
+        <button
+          type="button"
+          className="dtb-control-section__head dtb-collapsible__head"
+          aria-expanded={darknessOpen}
+          onClick={() => setDarknessOpen((v) => !v)}
+        >
+          <span className="dtb-control-section__title">{t('bgPicker.darkness')}</span>
+          <span className="dtb-collapsible__summary">{Math.round(quickSettings.fullscreenShadeOpacity * 100)}%</span>
+          <Icon name="expand_more" size={14} className="dtb-collapsible__chevron" />
+        </button>
+        {darknessOpen && (
+          <div className="dtb-slider-field">
+            <input
+              type="range"
+              className="dtb-slider dtb-slider--filled"
+              min={0}
+              max={100}
+              step={1}
+              value={Math.round(quickSettings.fullscreenShadeOpacity * 100)}
+              style={sliderProgress(quickSettings.fullscreenShadeOpacity * 100, 0, 100)}
+              onChange={(e) =>
+                pushChange((prev) => ({
+                  ...prev,
+                  fullscreenShadeOpacity: Number(e.target.value) / 100,
+                }))
+              }
+              aria-label={t('bgPicker.darkness')}
+              aria-valuetext={`${Math.round(quickSettings.fullscreenShadeOpacity * 100)} percent`}
+            />
           </div>
-          <input
-            type="range"
-            className="dtb-slider dtb-slider--filled"
-            min={0}
-            max={100}
-            step={1}
-            value={Math.round(quickSettings.fullscreenShadeOpacity * 100)}
-            style={sliderProgress(quickSettings.fullscreenShadeOpacity * 100, 0, 100)}
-            onChange={(e) =>
-              pushChange((prev) => ({
-                ...prev,
-                fullscreenShadeOpacity: Number(e.target.value) / 100,
-              }))
-            }
-            aria-label={t('bgPicker.darkness')}
-            aria-valuetext={`${Math.round(quickSettings.fullscreenShadeOpacity * 100)} percent`}
-          />
-        </div>
+        )}
       </div>
 
       {/* ── Opacity slider (shared) ── */}
@@ -2536,40 +2602,57 @@ function LayerBackdropControls({
   quickSettings,
   onQuickSettingsChange,
   onBackgroundPresetChange,
+  bare = false,
 }: {
+  /** true: just the slider, no header of its own (a parent collapsible holds it). */
+  bare?: boolean;
   quickSettings: DockFullscreenQuickThemeSettings;
   onQuickSettingsChange: (updater: (prev: DockFullscreenQuickThemeSettings) => DockFullscreenQuickThemeSettings) => void;
   onBackgroundPresetChange?: (preset: DockBackgroundPreset) => void;
 }) {
   const { t } = useTranslation();
   const darkness = Math.min(100, Math.max(0, Math.round(quickSettings.layoutBackdropDarkness ?? 0)));
+  const [ownOpen, setOwnOpen] = useState(false);
+  const open = bare || ownOpen;
   return (
-    <div className="dtb-colors__section">
-      <div className="dtb-slider-field">
-        <div className="dtb-slider-field__head">
-          <span>{t("bgPicker.darkness")}</span>
-          <span className="dtb-slider-field__value">{darkness}%</span>
-        </div>
-        <input
-          type="range"
-          className="dtb-slider dtb-slider--filled"
-          min={0}
-          max={100}
-          step={1}
-          value={darkness}
-          style={sliderProgress(darkness, 0, 100)}
-          onChange={(e) => {
-            const value = Number(e.target.value);
-            onQuickSettingsChange((prev) => ({ ...prev, layoutBackdropDarkness: value }));
-            onBackgroundPresetChange?.("theme");
-          }}
-          aria-label={t("bgPicker.darkness")}
-          aria-valuetext={`${darkness} percent`}
-        />
-      </div>
-      <p className="dtb-compare-section__description">
-        {t("bgPicker.layerBackdropHint", "Applies behind this theme's text. Choose Theme to keep the theme's own background.")}
-      </p>
+    <div className={`dtb-colors__section${bare ? "" : " dtb-collapsible"}${open && !bare ? " dtb-collapsible--open" : ""}`}>
+      {!bare && (
+        <button
+          type="button"
+          className="dtb-control-section__head dtb-collapsible__head"
+          aria-expanded={ownOpen}
+          onClick={() => setOwnOpen((v) => !v)}
+        >
+          <span className="dtb-control-section__title">{t("bgPicker.darkness")}</span>
+          <span className="dtb-collapsible__summary">{darkness}%</span>
+          <Icon name="expand_more" size={14} className="dtb-collapsible__chevron" />
+        </button>
+      )}
+      {open && (
+        <>
+          <div className="dtb-slider-field">
+            <input
+              type="range"
+              className="dtb-slider dtb-slider--filled"
+              min={0}
+              max={100}
+              step={1}
+              value={darkness}
+              style={sliderProgress(darkness, 0, 100)}
+              onChange={(e) => {
+                const value = Number(e.target.value);
+                onQuickSettingsChange((prev) => ({ ...prev, layoutBackdropDarkness: value }));
+                onBackgroundPresetChange?.("theme");
+              }}
+              aria-label={t("bgPicker.darkness")}
+              aria-valuetext={`${darkness} percent`}
+            />
+          </div>
+          <p className="dtb-compare-section__description">
+            {t("bgPicker.layerBackdropHint", "Applies behind this theme's text. Choose Theme to keep the theme's own background.")}
+          </p>
+        </>
+      )}
     </div>
   );
 }

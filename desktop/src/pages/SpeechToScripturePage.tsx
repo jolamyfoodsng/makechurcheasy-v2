@@ -51,7 +51,8 @@ import {
   getDeviceSecret,
   refreshAccountBootstrapFromServer,
 } from "../services/authService";
-import { calculateTranscriptionCredits, deductCreditsWithSync, getCreditsBalance, onCreditChange, syncCreditsWithBackend } from "../services/credits";
+import { getCreditsBalance, onCreditChange, syncCreditsWithBackend } from "../services/credits";
+import { transcriptionMeter } from "../services/transcriptionMeter";
 import { checkEntitlementSync } from "../services/entitlementClient";
 import { getEffectivePlan } from "../services/licenseService";
 import { lmDockService, vaiDiag, type LmDockSnapshot } from "../services/lmDockService";
@@ -291,8 +292,6 @@ export default function SpeechToScripturePage() {
   }, [hasCustomApiKey, hasUnlimitedPlan]);
 
   const hasCredits = isAdmin || hasUnlimitedPlan || isUnlimited || hasCustomApiKey || creditBalance > 0;
-  const chargedSessionCreditsRef = useRef(0);
-  const chargingSessionCreditsRef = useRef(false);
   const stoppedForCreditFailureRef = useRef(false);
   const limitStopTriggeredRef = useRef(false);
 
@@ -432,56 +431,6 @@ export default function SpeechToScripturePage() {
   const [showStopConfirm, setShowStopConfirm] = useState(false);
   const [generatedTranscriptId, setGeneratedTranscriptId] = useState<string | null>(null);
 
-  const chargeTranscriptionCredits = useCallback(async (
-    targetCredits: number,
-    elapsedSeconds: number,
-    reason: "live" | "final",
-  ): Promise<boolean> => {
-    if (isAdmin || hasUnlimitedPlan || isUnlimited || hasCustomApiKey) {
-      chargedSessionCreditsRef.current = Math.max(chargedSessionCreditsRef.current, targetCredits);
-      return true;
-    }
-
-    const delta = targetCredits - chargedSessionCreditsRef.current;
-    if (delta <= 0) return true;
-    if (chargingSessionCreditsRef.current) return true;
-
-    chargingSessionCreditsRef.current = true;
-    try {
-      const ok = await deductCreditsWithSync(
-        user?.id || "device",
-        delta,
-        "transcription",
-        reason === "live"
-          ? `Transcription live charge: ${delta} credit${delta === 1 ? "" : "s"}`
-          : `Transcription final charge: ${Math.round(elapsedSeconds)}s audio`,
-        {
-          durationSec: Math.round(elapsedSeconds),
-          source: "speech_to_scripture",
-          chargeReason: reason,
-          previouslyChargedCredits: chargedSessionCreditsRef.current,
-        },
-        { allowOffline: false },
-      );
-
-      if (!ok) {
-        setSaveToast({ message: t("verseAi.creditDeductionFailed"), isError: true });
-        setTimeout(() => setSaveToast(null), 4000);
-        return false;
-      }
-
-      chargedSessionCreditsRef.current += delta;
-      return true;
-    } catch (err) {
-      console.warn("[Credits] Transcription credit deduction error:", err);
-      setSaveToast({ message: t("verseAi.creditSyncFailed"), isError: true });
-      setTimeout(() => setSaveToast(null), 4000);
-      return false;
-    } finally {
-      chargingSessionCreditsRef.current = false;
-    }
-  }, [hasCustomApiKey, hasUnlimitedPlan, isAdmin, isUnlimited, t, user?.id]);
-
   const handleStart = useCallback(async () => {
     // Disable button and show checking state
     setCheckingAccess(true);
@@ -491,7 +440,6 @@ export default function SpeechToScripturePage() {
     try {
       if (hasCustomApiKey) {
         console.log("[SpeechToScripture] 🚀 Using direct API key / Dev mode — starting lmDockService directly");
-        chargedSessionCreditsRef.current = 0;
         stoppedForCreditFailureRef.current = false;
         limitStopTriggeredRef.current = false;
         setSessionLimitSeconds(null);
@@ -557,7 +505,6 @@ export default function SpeechToScripturePage() {
 
       // Backend approved — start listening
       console.log("[SpeechToScripture] ✅ Access ALLOWED — calling lmDockService.startListening()");
-      chargedSessionCreditsRef.current = 0;
       stoppedForCreditFailureRef.current = false;
       limitStopTriggeredRef.current = false;
       setSessionLimitSeconds(typeof data.dailyRemainingSeconds === "number" ? data.dailyRemainingSeconds : null);
@@ -577,30 +524,10 @@ export default function SpeechToScripturePage() {
     track("sts_listening_stopped", { durationSec: elapsedRef.current });
     trackVoiceSessionCompleted(Math.round(elapsedRef.current));
 
-    const serviceFailed = snapshot.status === "error";
     const durationSec = elapsedRef.current;
 
-    // Deduct transcription credits for the actual AI audio session. This must
-    // not depend on transcript saving or finalized rows; otherwise a real
-    // AssemblyAI session can complete with no credit transaction recorded.
-    void (async () => {
-      try {
-        const creditsNeeded = await calculateTranscriptionCredits(durationSec);
-        const remainingCredits = Math.max(0, creditsNeeded - chargedSessionCreditsRef.current);
-        if (remainingCredits > 0 && !serviceFailed) {
-          const ok = await chargeTranscriptionCredits(creditsNeeded, durationSec, "final");
-          if (!ok) {
-            setAccessDenied({ reason: "insufficient_credits" });
-            setSaveToast({ message: t("verseAi.creditDeductionFailed"), isError: true });
-            setTimeout(() => setSaveToast(null), 4000);
-          }
-        }
-      } catch (err) {
-        console.warn("[Credits] Transcription credit deduction error:", err);
-        setSaveToast({ message: t("verseAi.creditSyncFailed"), isError: true });
-        setTimeout(() => setSaveToast(null), 4000);
-      }
-    })();
+    // The final charge is lmDockService's: it runs inside stopListening below,
+    // so it happens for a session stopped from anywhere, not only this page.
 
     // ── Persist transcript to library before clearing session ──
     const finalized = snapshot.entries.filter((e) => e.finalized);
@@ -665,7 +592,7 @@ export default function SpeechToScripturePage() {
 
     lmDockService.stopListening();
     setShowStopConfirm(false);
-  }, [chargeTranscriptionCredits, snapshot.entries, snapshot.queue, snapshot.status, snapshot.suggestions, t, user?.id]);
+  }, [snapshot.entries, snapshot.queue, snapshot.status, snapshot.suggestions, t, user?.id]);
 
   const isListening = snapshot.status === "listening";
   const isConnecting = snapshot.status === "requesting-mic" || snapshot.status === "connecting";
@@ -747,30 +674,17 @@ export default function SpeechToScripturePage() {
     confirmStop();
   }, [confirmStop, elapsed, isTranscribing, sessionLimitSeconds]);
 
+  // Charging lives in lmDockService via transcriptionMeter, so a session is
+  // billed whether it was started here or from the OBS dock. This page only
+  // reacts when the meter reports the church has run out.
   useEffect(() => {
-    if (!isListening || stoppedForCreditFailureRef.current) return;
-
-    let cancelled = false;
-    void (async () => {
-      const chargeSeconds = Math.max(1, elapsed);
-      const targetCredits = await calculateTranscriptionCredits(chargeSeconds);
-      if (cancelled || targetCredits <= chargedSessionCreditsRef.current) return;
-
-      const ok = await chargeTranscriptionCredits(targetCredits, chargeSeconds, "live");
-      if (!cancelled && !ok) {
-        console.warn("[SpeechToScripture] 🛑 Stopped listening due to credit failure!", { targetCredits, chargeSeconds });
-        stoppedForCreditFailureRef.current = true;
-        vaiDiag("page stop: credit charge failed", { targetCredits, chargeSeconds });
-        lmDockService.stopListening();
-        setShowStopConfirm(false);
-        setAccessDenied({ reason: "insufficient_credits" });
-      }
-    })();
-
-    return () => {
-      cancelled = true;
-    };
-  }, [chargeTranscriptionCredits, elapsed, isListening]);
+    return transcriptionMeter.onExhausted(() => {
+      stoppedForCreditFailureRef.current = true;
+      vaiDiag("page notice: credits exhausted");
+      setShowStopConfirm(false);
+      setAccessDenied({ reason: "insufficient_credits" });
+    });
+  }, []);
 
   // ── Selected candidate (overrides auto top-match when set) ──
   const [selectedCandidate, setSelectedCandidate] = useState<VoiceBibleCandidate | null>(null);

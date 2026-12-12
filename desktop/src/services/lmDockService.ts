@@ -20,6 +20,7 @@ import type { VoiceBibleCandidate, TranscriptEntry, DetectionSpeed, LmDockTeleme
 import { DETECTION_SPEED_CONFIG } from "./voiceBibleTypes";
 import { hasTauriInvoke, safeTauriInvoke, safeTauriListen, type TauriUnlisten } from "./tauriSafe";
 import { getSpeechCredential } from "./speechCredential";
+import { transcriptionMeter } from "./transcriptionMeter";
 
 /**
  * Bible abbreviations and common honorifics/contractions that should not trigger sentence splits.
@@ -339,6 +340,9 @@ export class LmDockService {
   private commandPollTimer: ReturnType<typeof setInterval> | null = null;
   /** Inactivity detection timer and thresholds */
   private inactivityTimer: ReturnType<typeof setInterval> | null = null;
+  private creditMeterTimer: ReturnType<typeof setInterval> | null = null;
+  /** Charge every 15 s: often enough to cap a runaway session, light on the API. */
+  private static readonly CREDIT_METER_INTERVAL_MS = 15_000;
   /** Prompt intervals: first after 5 min of silence, then 10, then every 15. */
   // Five minutes is a quiet moment in a service - a long prayer, a song, a slow reading -
   // not someone walking away, and being asked then is interruption rather than a safety net.
@@ -630,6 +634,20 @@ export class LmDockService {
   init(): () => void {
     if (this.initialized) return () => { };
     this.initialized = true;
+
+    // Out of credits mid-service: stop listening rather than keep transcribing
+    // for free. Whatever screen is open shows the notice.
+    transcriptionMeter.onExhausted(() => {
+      if (this.snapshot.status === "idle") return;
+      vaiDiag("stop: credits exhausted", this.diagState());
+      this.snapshot = {
+        ...this.snapshot,
+        status: "error",
+        error: "You have run out of Verse AI credits. Top up to keep listening.",
+      };
+      this.pushStatus();
+      this.stopListening();
+    });
 
     // Eagerly resolve the overlay base URL so relay POSTs always use
     // http://127.0.0.1:<port> instead of falling back to tauri://localhost
@@ -1594,6 +1612,9 @@ export class LmDockService {
     if (!options.reconnect) {
       this.inactivityStep = 0;
       this.currentInactivityThresholdMs = LmDockService.INACTIVITY_STEPS_MIN[0] * 60 * 1000;
+      // A reconnect keeps billing the same session, so only a real start resets it.
+      transcriptionMeter.beginSession();
+      this.startCreditMeter();
     }
     this.inactivityPromptActive = false;
     this.inactivityPromptExpiresAt = 0;
@@ -1874,6 +1895,9 @@ export class LmDockService {
   stopListening(): void {
     console.log("[LmDockService] 🛑 stopListening() called. Call stack:\n", new Error().stack);
     vaiDiag("stopListening", { caller: vaiCaller(), ...this.diagState() });
+    // Charge before the session state is cleared: startedAt is the only record
+    // of how long this church actually listened for.
+    this.settleCreditMeter(this.snapshot.status === "error");
     this.shouldKeepListening = false;
     this.activeMicId = undefined;
     this.reconnectAttempts = 0;
@@ -1964,6 +1988,37 @@ export class LmDockService {
       clearInterval(this.inactivityTimer);
       this.inactivityTimer = null;
     }
+  }
+
+  /**
+   * Bills the session as it runs, wherever it was started from. The timer lives
+   * here rather than on the Speech-to-Scripture page, which is not open during
+   * a normal service driven from the OBS dock.
+   */
+  private startCreditMeter(): void {
+    this.stopCreditMeter();
+    this.creditMeterTimer = setInterval(() => {
+      const startedAt = this.snapshot.startedAt;
+      if (!startedAt) return;
+      const elapsed = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+      void transcriptionMeter.recordElapsed(elapsed);
+    }, LmDockService.CREDIT_METER_INTERVAL_MS);
+  }
+
+  private stopCreditMeter(): void {
+    if (this.creditMeterTimer) {
+      clearInterval(this.creditMeterTimer);
+      this.creditMeterTimer = null;
+    }
+  }
+
+  /** The final charge for a session that is ending, run once per stop. */
+  private settleCreditMeter(serviceFailed: boolean): void {
+    const startedAt = this.snapshot.startedAt;
+    this.stopCreditMeter();
+    if (!startedAt) return;
+    const elapsed = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
+    void transcriptionMeter.endSession(elapsed, { serviceFailed });
   }
 
   private obsLive = false;

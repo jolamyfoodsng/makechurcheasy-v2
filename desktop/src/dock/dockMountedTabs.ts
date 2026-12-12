@@ -47,3 +47,38 @@ export function nextVisitedDockTabs(
   }
   return next;
 }
+
+/**
+ * Whether the Dock should run in low-memory mode, holding one tab instead of two.
+ *
+ * The hardware profile carries the real figure and is the thing to trust.
+ * `navigator.deviceMemory` is only a hint: browsers cap it at 8, so a value of 8
+ * means "8GB or more" and cannot tell a tight 8GB laptop from a 64GB workstation.
+ * Reading it as "8 or less" put every machine in low-memory mode, whatever it had.
+ */
+export function isLowMemoryDockDevice(
+  totalRAMMB?: number,
+  readCachedProfile: () => string | null = () => {
+    try { return localStorage.getItem("ocs-perf-profile-v1"); } catch { return null; }
+  },
+  deviceMemoryGb: number | undefined = typeof navigator !== "undefined"
+    ? (navigator as unknown as { deviceMemory?: number }).deviceMemory
+    : undefined,
+): boolean {
+  // Below the cap, the browser is telling us something real: the machine is small.
+  if (typeof deviceMemoryGb === "number" && deviceMemoryGb > 0 && deviceMemoryGb < 8) return true;
+
+  const cached = readCachedProfile();
+  if (cached) {
+    try {
+      const ram = (JSON.parse(cached) as { hardware?: { totalRAMMB?: number } })?.hardware?.totalRAMMB;
+      if (typeof ram === "number" && ram > 0) return ram <= 8 * 1024;
+    } catch { /* a corrupt profile is no profile */ }
+  }
+
+  if (typeof totalRAMMB === "number" && totalRAMMB > 0) return totalRAMMB <= 8 * 1024;
+
+  // Unknown, inside an OBS dock: assume small, so a budget laptop does not grow
+  // its way to a stutter mid-service.
+  return true;
+}

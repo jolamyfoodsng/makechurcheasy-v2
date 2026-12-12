@@ -38,7 +38,7 @@ import {
 } from "./dockOutputSoftware";
 import { useAppTheme } from "../hooks/useAppTheme";
 import { useLiveBroadcast } from "../hooks/useLiveBroadcast";
-import { nextVisitedDockTabs } from "./dockMountedTabs";
+import { isLowMemoryDockDevice, nextVisitedDockTabs } from "./dockMountedTabs";
 import {
   APP_APPEARANCE_PALETTES,
   DEFAULT_DOCK_VISUALS,
@@ -181,33 +181,6 @@ const DOCK_TAB_SHORTCUTS = [
 
 function preloadDockTab(tab: DockTab): void {
   void DOCK_TAB_PRELOADERS[tab]?.();
-}
-
-function isSubEightGbDevice(totalRAMMB?: number): boolean {
-  // 1. Check navigator.deviceMemory if available in browser / CEF (reported in GB)
-  if (typeof navigator !== "undefined" && typeof (navigator as any).deviceMemory === "number") {
-    if ((navigator as any).deviceMemory <= 8) return true;
-  }
-  // 2. Check cached hardware profile from main app in localStorage
-  try {
-    const cached = localStorage.getItem("ocs-perf-profile-v1");
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      const ram = parsed?.hardware?.totalRAMMB;
-      if (typeof ram === "number" && ram > 0) {
-        return ram <= 8 * 1024;
-      }
-    }
-  } catch { /* ignore */ }
-
-  // 3. If totalRAMMB is provided, devices <= 8GB (8192 MB) run in low-memory mode
-  if (typeof totalRAMMB === "number" && totalRAMMB > 0) {
-    return totalRAMMB <= 8 * 1024;
-  }
-
-  // 4. Default to true in embedded/OBS dock environment where RAM is unknown,
-  // preventing runaway memory growth on budget laptops (e.g. 6GB RAM).
-  return true;
 }
 
 function normalizeDockVersion(version?: string): string | null {
@@ -394,7 +367,7 @@ function DockPageContent({
   // Usage analytics: the dock tab on screen is the "page".
   useEffect(() => { setUsagePage(`dock/${renderedTab}`); }, [renderedTab]);
   const [lowMemoryMode, setLowMemoryMode] = useState(() =>
-    isSubEightGbDevice(getDeviceProfile()?.hardware.totalRAMMB ?? 0),
+    isLowMemoryDockDevice(getDeviceProfile()?.hardware.totalRAMMB ?? 0),
   );
   const [visitedTabs, setVisitedTabs] = useState<Set<DockTab>>(() => new Set([initialActiveTab]));
   const [disabledTabs] = useState<DockTab[]>(() =>
@@ -605,11 +578,11 @@ function DockPageContent({
     void import("../services/performanceManager").then(async (m) => {
       if (cancelled) return;
       unsubscribePerformance = onPerformanceTierChange((profile) => {
-        setLowMemoryMode(isSubEightGbDevice(profile.hardware.totalRAMMB));
+        setLowMemoryMode(isLowMemoryDockDevice(profile.hardware.totalRAMMB));
       });
       try {
         const profile = await m.init();
-        if (!cancelled) setLowMemoryMode(isSubEightGbDevice(profile.hardware.totalRAMMB));
+        if (!cancelled) setLowMemoryMode(isLowMemoryDockDevice(profile.hardware.totalRAMMB));
       } catch (err) {
         console.warn("[Dock] Performance manager init failed (non-critical):", err);
       }

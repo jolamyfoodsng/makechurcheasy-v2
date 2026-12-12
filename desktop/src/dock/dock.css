@@ -6490,7 +6490,8 @@ body.dock-modal-open {
   min-height: 100%;
   max-height: calc(100dvh / var(--dock-font-scale, 1));
   box-sizing: border-box;
-  background: var(--dock-surface, var(--surface));
+  /* Solid even when Glass is on: a menu you can read the page through is not a menu. */
+  background: var(--dock-surface-solid, var(--dock-surface, var(--surface)));
   border-right: 1px solid var(--dock-border, var(--border));
   display: flex;
   flex-direction: column;
@@ -47041,7 +47042,7 @@ textarea.dock-lt-field-input {
   top: 0;
   bottom: 0;
   left: 0;
-  z-index: 30;
+  z-index: 20010;
   width: min(92%, 440px);
   max-height: none;
   border-bottom: 0;
@@ -47061,7 +47062,7 @@ textarea.dock-lt-field-input {
 .dock-verse-ai-scrim {
   position: absolute;
   inset: 0;
-  z-index: 29;
+  z-index: 20009;
   border: 0;
   padding: 0;
   background: color-mix(in srgb, var(--dock-bg) 60%, transparent);

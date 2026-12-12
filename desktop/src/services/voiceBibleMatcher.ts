@@ -106,6 +106,9 @@ const TRANSLATION_ALIASES: Record<string, string[]> = {
   NKJV: ["nkjv", "new king james", "new king james version"],
   NLT: ["nlt", "new living translation"],
   NASB: ["nasb", "new american standard bible"],
+  MSG: ["msg", "the message", "message"],
+  TPT: ["tpt", "the passion translation", "passion translation", "passion"],
+  AMP: ["amp", "amplified", "amplified bible"],
 };
 const EMBEDDING_MODEL_PATTERN = /(embed|embedding|bge|gte|e5|nomic-embed)/i;
 const PREFERRED_NORMALIZER_MODELS = [
@@ -640,12 +643,20 @@ async function buildCandidate(
   };
 }
 
+/** Words a speaker puts in front of a version name: "give me NLT", "go to KJV", "switch to the ESV". */
+const TRANSLATION_COMMAND_PREFIX = /^(?:please\s+|can you\s+|could you\s+)?(?:use|switch to|change to|set|give me|show me|show|go to|open|turn to|bring up|put)\s+(?:the\s+)?/;
+/** Words after it, including the way speech-to-text often mishears "translation". */
+const TRANSLATION_COMMAND_SUFFIX = /\s+(?:version|translation|transition|translations|bible)$/;
+
 function resolveTranslationCommand(
   transcript: string,
   availableTranslations: Array<{ value: string; label: string }>,
 ): string | null {
   const normalized = normalizeSearchText(transcript);
   const installed = new Set(availableTranslations.map((item) => item.value.toUpperCase()));
+  // "give me NLT translation" -> "nlt"; "go to KJV" -> "kjv"
+  const hasCommandPrefix = TRANSLATION_COMMAND_PREFIX.test(normalized);
+  const core = normalized.replace(TRANSLATION_COMMAND_PREFIX, "").replace(TRANSLATION_COMMAND_SUFFIX, "").trim();
 
   for (const translation of installed) {
     const aliases = TRANSLATION_ALIASES[translation] ?? [translation.toLowerCase()];
@@ -653,7 +664,9 @@ function resolveTranslationCommand(
       aliases.some((alias) =>
         normalized === alias ||
         normalized.endsWith(` ${alias}`) ||
-        normalized.includes(` use ${alias} `),
+        normalized.includes(` use ${alias} `) ||
+        // Only with a command word in front, so "message" in a sermon never switches the Bible.
+        (hasCommandPrefix && core === alias),
       )
     ) {
       return translation;

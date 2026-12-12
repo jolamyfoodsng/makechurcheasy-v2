@@ -593,7 +593,7 @@ export function parseScriptureIntent(text: string): ScriptureIntent {
   // ── Translation command ──
   // High priority — must be checked BEFORE reference parsing
   const transPatterns = [
-    /\b(?:use|switch to|change to|set|give me|show me|show|give)\s+(.+?)(?:\s+(?:version|translation))?$/i,
+    /\b(?:use|switch to|change to|set|give me|show me|show|give|go to|open|turn to)\s+(?:the\s+)?(.+?)(?:\s+(?:version|translation|transition))?$/i,
     /^(.+?)\s+(?:version|translation)$/i,
     /^(kjv|nkjv|nkj|niv|esv|nlt|nasb|nassb|msg|amp|csb|hcsb|net|web|ceb|gnt|gnb|nrsv|rsv|tlb|tpt|icb|erv|nirv|asv)$/i,
   ];

@@ -443,6 +443,9 @@ describe("Speech command matrix", () => {
       type: "use-translation",
       translation: "MSG",
     });
+    expect(parseScriptureIntent("go to KJV")).toMatchObject({ type: "use-translation", translation: "KJV" });
+    expect(parseScriptureIntent("give me NLT translation")).toMatchObject({ type: "use-translation", translation: "NLT" });
+    expect(parseScriptureIntent("give me the message transition")).toMatchObject({ type: "use-translation", translation: "MSG" });
     expect(parseScriptureIntent("use KJV")).toMatchObject({
       type: "use-translation",
       translation: "KJV",

@@ -100,7 +100,7 @@ import {
 import { appendTextToDockNotes, loadDockNotes, loadDockNotesSavedAt, syncDockNotesToDock } from "./dock/dockNotesStorage";
 import type { DockNotesAppendCommand } from "./services/dockNotesInterop";
 import { getLiveToolsSnapshot, syncLiveToolsToDock } from "./live-tools/liveToolStore";
-import { getCountdownSnapshot } from "./countdowns/countdownStore";
+import { getCountdownSnapshot, saveCountdown as saveCountdownRecord, deleteCountdown as deleteCountdownRecord } from "./countdowns/countdownStore";
 import { STORES, putRecord } from "./services/db";
 import { getPendingReceiverFiles, type ReceiverFile } from "./services/receiverService";
 import {
@@ -949,6 +949,23 @@ function App() {
           });
         } catch (err) {
           console.warn("[App] Failed to save dock media:", err);
+        }
+      }
+
+      // The Dock runs in OBS on its own origin, so it cannot touch the app's saved countdowns itself.
+      if (cmd.type === "countdown:save" || cmd.type === "countdown:delete") {
+        try {
+          if (cmd.type === "countdown:save") {
+            const cd = cmd.payload as { id?: string } | null;
+            if (!cd?.id) throw new Error("Invalid countdown payload.");
+            await saveCountdownRecord(cd as Parameters<typeof saveCountdownRecord>[0]);
+          } else {
+            const ids = (cmd.payload as { ids?: unknown } | null)?.ids;
+            if (!Array.isArray(ids)) throw new Error("Invalid countdown delete payload.");
+            for (const id of ids) if (typeof id === "string" && id) await deleteCountdownRecord(id);
+          }
+        } catch (err) {
+          console.warn("[App] Failed to apply dock countdown change:", err);
         }
       }
 

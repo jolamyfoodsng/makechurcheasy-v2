@@ -26,6 +26,24 @@ import { buildCountdownContent } from "../../countdowns/countdownTime";
 import { getTextTheme, loadTextThemeFont } from "../../countdowns/textThemes";
 import { validateMediaFile, backgroundFileAccept } from "../../countdowns/mediaValidation";
 import { saveCountdownAsset, deleteCountdownAsset, deleteCountdown, saveCountdown } from "../../countdowns/countdownStore";
+import { dockClient } from "../../services/dockBridge";
+
+/**
+ * The Dock runs in OBS on its own origin, so saving or deleting here only touches the Dock's own copy
+ * of the data. The saved list lives in the app, which rewrites the file the Dock reads - so the change
+ * has to be sent there too, or the countdown comes back on the next refresh.
+ */
+// Until the app has rewritten the file, a refresh could still read a deleted countdown back in.
+const deletedHere = new Set<string>();
+function removeSavedCountdowns(ids: string[]) {
+  if (!ids.length) return;
+  for (const id of ids) deletedHere.add(id);
+  for (const id of ids) void deleteCountdown(id).catch(() => { });
+  dockClient.sendCommand({ type: "countdown:delete", payload: { ids }, timestamp: Date.now(), commandId: `dock-countdown-delete-${ids.join(",")}` });
+}
+function sendSavedCountdown(cd: CountdownConfig) {
+  dockClient.sendCommand({ type: "countdown:save", payload: cd, timestamp: Date.now(), commandId: `dock-countdown-save-${cd.id}` });
+}
 import type { MediaItem } from "../../library/libraryTypes";
 import { trackOutputShown } from "../../services/tracking";
 import {
@@ -733,6 +751,7 @@ export default function DockCountdownsTab({
     setCountdowns((prev) => [cd, ...prev]);
     try {
       await saveCountdown(cd);
+      sendSavedCountdown(cd);
     } catch {
       // Saving is what makes it survive a restart; if it fails, do not leave a
       // card behind that quietly disappears the next time the Dock opens.
@@ -761,13 +780,16 @@ export default function DockCountdownsTab({
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
-      const loaded = await loadSavedDesigns();
-      if (cancelled || !loaded) return;
+      const fromFile = await loadSavedDesigns();
+      if (cancelled || !fromFile) return;
+      const stillThere = new Set(fromFile.map((cd) => cd.id));
+      for (const id of [...deletedHere]) if (!stillThere.has(id)) deletedHere.delete(id);
+      const loaded = fromFile.filter((cd) => !deletedHere.has(cd.id));
       // A design taken out of the app should take its saved countdowns with
       // it, or they sit in the list for good with no way back to the design.
       const retired = loaded.filter((cd) => cd.presetId && RETIRED_PRESET_IDS.has(cd.presetId));
       const saved = retired.length ? loaded.filter((cd) => !(cd.presetId && RETIRED_PRESET_IDS.has(cd.presetId))) : loaded;
-      for (const cd of retired) void deleteCountdown(cd.id).catch(() => { });
+      removeSavedCountdowns(retired.map((cd) => cd.id));
       const stamps = syncedStampsRef.current;
       const savedSorted = [...saved].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
       const savedIds = new Set(savedSorted.map((c) => c.id));
@@ -1278,7 +1300,7 @@ export default function DockCountdownsTab({
               type="button"
               onClick={() => {
                 if (!confirmClearEmpty) { setConfirmClearEmpty(true); return; }
-                for (const cd of emptyCountdowns) void deleteCountdown(cd.id).catch(() => { });
+                removeSavedCountdowns(emptyCountdowns.map((c) => c.id));
                 const gone = new Set(emptyCountdowns.map((c) => c.id));
                 setCountdowns((prev) => prev.filter((c) => !gone.has(c.id)));
                 if (activeId && gone.has(activeId)) setActiveId(null);
@@ -1345,7 +1367,7 @@ export default function DockCountdownsTab({
                 onDelete={cd.id.startsWith("hardcoded-") ? null : () => {
                   // The built-ins are rebuilt on every open, so deleting one
                   // would only make it come back; those get no Delete at all.
-                  void deleteCountdown(cd.id).catch(() => { });
+                  removeSavedCountdowns([cd.id]);
                   setCountdowns((prev) => prev.filter((c) => c.id !== cd.id));
                   if (activeId === cd.id) setActiveId(null);
                 }}

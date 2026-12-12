@@ -46,6 +46,9 @@ export type DockCommandType =
   // Media
   | "media:save"
   | "media:delete"
+  // Countdowns (the Dock runs on its own origin, so the app owns the saved list)
+  | "countdown:save"
+  | "countdown:delete"
   // Service Planner
   | "request-service-plans"
   | "service-plan:save"

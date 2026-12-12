@@ -1,6 +1,6 @@
 import { parseNumberedSongDrafts } from "./numberedSongImport";
 import { invoke } from "@tauri-apps/api/core";
-import { deductCreditsWithSync, fetchCreditsFromBackend } from "../services/credits";
+import { deductTranscriptionDurationWithSync, fetchTranscriptionBalance } from "../services/credits";
 import { parseCccHymnDrafts } from "./cccHymnImport";
 import { parseGenericSongDrafts, parseSlideDeckDrafts } from "./genericSongImport";
 import { detectSongs } from "./legacy/songDetector";
@@ -434,28 +434,32 @@ function estimateWorshipImportAiCredits(text: string): number {
   return chunkText(text).length;
 }
 
+/** Song-import AI is paid for with Verse AI time: 1 credit = 1 minute, the same balance Verse AI listening uses. */
+const SECONDS_PER_VERSE_AI_CREDIT = 60;
+
 async function ensureWorshipImportCredits(creditsNeeded: number): Promise<void> {
   if (creditsNeeded <= 0) return;
 
-  let availableCredits: number | null = null;
+  let balance: Awaited<ReturnType<typeof fetchTranscriptionBalance>> = null;
   try {
-    availableCredits = await withTimeout(
-      fetchCreditsFromBackend(),
+    balance = await withTimeout(
+      fetchTranscriptionBalance(),
       WORSHIP_IMPORT_CREDIT_CHECK_TIMEOUT_MS,
       "Credit check timed out.",
     );
   } catch (error) {
-    console.warn("[WorshipImport] Credit check timed out/unavailable.", error);
-    throw new Error("Could not verify AI credits. Check your connection and try again.");
+    console.warn("[WorshipImport] Verse AI time check timed out/unavailable.", error);
+    throw new Error("Could not verify your Verse AI time. Check your connection and try again.");
   }
 
-  if (availableCredits === null) {
-    throw new Error("Could not verify AI credits. Check your connection and try again.");
+  if (!balance) {
+    throw new Error("Could not verify your Verse AI time. Check your connection and try again.");
   }
 
-  // -1 represents unlimited/admin access from the backend.
-  if (availableCredits >= 0 && availableCredits < creditsNeeded) {
-    throw new Error(`Not enough AI credits for this import. Required: ${creditsNeeded}, available: ${availableCredits}.`);
+  if (!balance.unlimited && balance.totalAvailableCredits < creditsNeeded) {
+    throw new Error(
+      `Not enough Verse AI time for this import. Needed: ${creditsNeeded} credits, available: ${Math.floor(balance.totalAvailableCredits)}.`,
+    );
   }
 }
 
@@ -468,31 +472,31 @@ async function deductWorshipImportCredits(
 
   let ok = true;
   try {
-    ok = await withTimeout(
-      deductCreditsWithSync(
-        "device",
-        creditsUsed,
-        "worship_import_ai",
-        `Worship import AI: ${fileName}`,
-        {
+    const result = await withTimeout(
+      deductTranscriptionDurationWithSync({
+        seconds: creditsUsed * SECONDS_PER_VERSE_AI_CREDIT,
+        requestId: `worship-import-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        description: `Worship import AI: ${fileName}`,
+        metadata: {
+          feature: "worship_import_ai",
           fileName,
           provider: stats.provider,
           totalChunks: stats.totalChunks,
           aiChunks: stats.aiChunks,
           fallbackChunks: stats.fallbackChunks,
         },
-        { allowOffline: false },
-      ),
+      }),
       WORSHIP_IMPORT_CREDIT_DEDUCT_TIMEOUT_MS,
       "Credit deduction timed out.",
     );
+    ok = result.success;
   } catch (error) {
-    console.warn("[WorshipImport] Credit deduction timed out/unavailable after import.", error);
-    throw new Error("Could not deduct AI credits. Check your connection and try again.");
+    console.warn("[WorshipImport] Verse AI time deduction timed out/unavailable after import.", error);
+    throw new Error("Could not take the Verse AI time. Check your connection and try again.");
   }
 
   if (!ok) {
-    throw new Error(`Not enough AI credits for this import. Required: ${creditsUsed}.`);
+    throw new Error(`Not enough Verse AI time for this import. Needed: ${creditsUsed} credits.`);
   }
 }
 

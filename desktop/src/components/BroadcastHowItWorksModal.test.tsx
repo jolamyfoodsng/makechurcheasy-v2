@@ -34,7 +34,7 @@ describe("BroadcastHowItWorksModal", () => {
 
     // Steps matching mockup
     expect(html).toContain("Create Profiles");
-    expect(html).toContain("First Lady’s Account");
+    expect(html).toContain("Pastor’s Wife Account");
     expect(html).toContain("Add Channels");
     expect(html).toContain("Select a Profile");
     expect(html).toContain("Sync with OBS");

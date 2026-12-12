@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
+import { readDockLastView, writeDockLastView } from "../dockLastView";
+import DockAiAssistModal from "../components/DockAiAssistModal";
 import { useTranslation } from "react-i18next";
 import type { DockStagedItem } from "../dockTypes";
 import type { DockPresentationOutputTarget } from "../dockPresentationTarget";
@@ -628,6 +630,34 @@ export default function DockNotesTab({
   const debouncedNoteSlidesSearchQuery = useDebouncedValue(noteSlidesSearchQuery, 160);
   const [selectedSlideIdx, setSelectedSlideIdx] = useState<number | null>(null);
   const [visibleSlideIdx, setVisibleSlideIdx] = useState<number | null>(null);
+  const [aiSummaryOpen, setAiSummaryOpen] = useState(false);
+
+  // ── Remember the open note and slide across reloads ──
+  // Reopening only selects them; nothing is sent to the output until the operator does it.
+  const [noteRestoreTarget] = useState<{ noteId: string; slideIdx: number } | null>(() => {
+    const saved = readDockLastView<{ noteId: string; slideIdx: number }>("notes");
+    return saved && typeof saved.noteId === "string" && saved.noteId
+      ? { noteId: saved.noteId, slideIdx: Number.isInteger(saved.slideIdx) && (saved.slideIdx ?? 0) >= 0 ? saved.slideIdx as number : 0 }
+      : null;
+  });
+  const noteRestoreSettledRef = useRef(noteRestoreTarget === null);
+  useEffect(() => {
+    if (noteRestoreSettledRef.current || !noteRestoreTarget) return;
+    // Something else already opened a note (the operator, a voice session, another tab).
+    if (selectedNote) {
+      noteRestoreSettledRef.current = true;
+      return;
+    }
+    const match = notes.find((note) => note.id === noteRestoreTarget.noteId);
+    if (!match) return;
+    noteRestoreSettledRef.current = true;
+    setSelectedNote(match);
+    setSelectedSlideIdx(noteRestoreTarget.slideIdx);
+  }, [notes, selectedNote, noteRestoreTarget]);
+  useEffect(() => {
+    if (!noteRestoreSettledRef.current) return;
+    writeDockLastView("notes", selectedNote ? { noteId: selectedNote.id, slideIdx: selectedSlideIdx ?? 0 } : {});
+  }, [selectedNote?.id, selectedSlideIdx]);
   const [noteContextMenu, setNoteContextMenu] = useState<{ x: number; y: number; note: DockNote } | null>(null);
   const [noteDeleteTarget, setNoteDeleteTarget] = useState<DockNote | null>(null);
   const [slideContextMenu, setSlideContextMenu] = useState<{ x: number; y: number; slideIdx: number } | null>(null);
@@ -2769,6 +2799,18 @@ export default function DockNotesTab({
                       <Icon name="edit" size={14} />
                       <span>{t("worship.quickEdits", "Quick Edits")}</span>
                     </button>
+                    <button
+                      type="button"
+                      className="dock-btm-overflow__menu-item"
+                      data-dock-close-overflow="true"
+                      onClick={() => setAiSummaryOpen(true)}
+                      disabled={!selectedNote}
+                      title="AI: summarize this note (uses 1 Verse AI credit)"
+                      aria-label="AI summary"
+                    >
+                      <Icon name="auto_awesome" size={14} />
+                      <span>AI summary</span>
+                    </button>
                     <DockSceneRoutingControl
                       module="notes"
                       route={sceneRoute}
@@ -2857,6 +2899,15 @@ export default function DockNotesTab({
         subtitle={t("notes.themeDescription")}
         storageScope="notes"
       />
+
+      {aiSummaryOpen && selectedNote && (
+        <DockAiAssistModal
+          task="summarize-note"
+          title={selectedNoteDisplayTitle || selectedNote.title}
+          text={selectedNote.content}
+          onClose={() => setAiSummaryOpen(false)}
+        />
+      )}
 
       {showNoteEditor && (
         <DockNoteEditorDialog

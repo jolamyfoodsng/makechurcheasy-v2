@@ -57,6 +57,8 @@ export type DockCommandType =
   | "lm:start"
   | "lm:stop"
   | "lm:keep-listening"
+  /** Follow singing: the song's lyrics as context for the speech service. */
+  | "lm:set-context"
   | "lm:navigate"
   // General
   | "ping"

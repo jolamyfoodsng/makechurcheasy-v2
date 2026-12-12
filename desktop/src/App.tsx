@@ -781,7 +781,7 @@ function App() {
               })
               .filter((cmd): cmd is { type: string; commandId?: string; payload?: unknown } => Boolean(cmd?.type));
             if (!commands.length) return;
-            const needsService = commands.some((cmd) => cmd.type === "lm:start" || cmd.type === "lm:stop" || cmd.type === "lm:keep-listening");
+            const needsService = commands.some((cmd) => cmd.type === "lm:start" || cmd.type === "lm:stop" || cmd.type === "lm:keep-listening" || cmd.type === "lm:set-context");
             if (needsService) {
               const service = await ensureLmService();
               stopLmRelayWatch();

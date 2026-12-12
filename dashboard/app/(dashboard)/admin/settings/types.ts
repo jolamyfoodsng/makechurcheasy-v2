@@ -12,7 +12,7 @@ export interface AdminControls {
   paymentProviders: Record<PaymentProviderKey, boolean>;
   features: Record<FeatureSwitchKey, boolean>;
   speech: {
-    model: "universal-streaming-english" | "universal-streaming-multilingual";
+    model: "universal-streaming-english" | "universal-streaming-multilingual" | "assemblyai-stt-3-7-realtime" | "universal-3-6-pro";
     dailyMinutesCap: number;
   };
   signup: {
@@ -185,8 +185,8 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   credits: {
     freePlanCredits: 50,
     trialCredits: 500,
-    basicCredits: 50,
-    growthCredits: 2000,
+    basicCredits: 720,
+    growthCredits: 1800,
     proCredits: -1,
     translationCost: 1,
     speechToScriptureCost: 2,

@@ -80,7 +80,7 @@ describe("Full <-> Lower third plays out, then in", () => {
   it("theme renderer swaps layouts out -> swap -> in on a mode switch", () => {
     expect(rendererSource).toContain("switchLayout(layout: ThemeLayout");
     expect(rendererSource).toContain('kind: "switch"');
-    expect(rendererSource).toContain("MODE_SWITCH_MAX_OUT_MS");
+    expect(rendererSource).toContain("MODE_SWITCH_RESIZE_MS");
     // A newer explicit layout must win over a switch that was still fading out.
     expect(rendererSource).toContain("this.layoutEpoch !== epoch");
   });

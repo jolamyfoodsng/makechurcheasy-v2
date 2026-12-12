@@ -4,7 +4,7 @@ import clientPromise from "@/lib/mongodb";
 import { apiLimiter } from "@/lib/rateLimit";
 import { getEffectivePlan } from "@/lib/trial";
 import {
-  deductTranscriptionSeconds,
+  chargeVerseAiTime,
   getTranscriptionBalanceSummary,
 } from "@/lib/transcriptionCredits";
 import { getFreeSpeechToScriptureUsage } from "@/lib/speechToScriptureUsage";
@@ -75,11 +75,14 @@ export async function POST(req: NextRequest) {
       }
     }
 
-    const result = await deductTranscriptionSeconds({
+    // This route serves features other than live listening (e.g. song import AI), so it keeps the
+    // credits a church sees in step with the time balance.
+    const result = await chargeVerseAiTime({
       userId,
       seconds,
+      source: "ai_generation",
       requestId: typeof requestId === "string" ? requestId.trim() : undefined,
-      description: typeof description === "string" ? description : undefined,
+      description: typeof description === "string" && description ? description : "Verse AI time",
       metadata: typeof metadata === "object" && metadata !== null ? metadata : undefined,
       mongoUser,
     });

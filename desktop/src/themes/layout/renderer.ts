@@ -200,8 +200,6 @@ function nextFrame(): Promise<void> {
   return new Promise((resolve) => requestAnimationFrame(() => resolve()));
 }
 
-/** Longest the old layout may take to play out on a Full <-> Lower third switch. */
-const MODE_SWITCH_MAX_OUT_MS = 450;
 /**
  * Next verse / slide while one is already on screen: only the first show plays
  * the theme's full entrance. Later swaps are squeezed into these budgets so
@@ -209,6 +207,8 @@ const MODE_SWITCH_MAX_OUT_MS = 450;
  */
 const QUICK_SWAP_OUT_MS = 100;
 const QUICK_SWAP_IN_MS = 220;
+/** Fast resize (shrink to the bottom / grow from the bottom) on a Full <-> Lower third switch. */
+const MODE_SWITCH_RESIZE_MS = 190;
 /** Stage fade used on a mode switch when the layers have no out animation. */
 const MODE_SWITCH_FALLBACK_FADE_MS = 220;
 
@@ -610,10 +610,22 @@ export class ThemeRenderer {
     return total > maxMs ? maxMs / total : 1;
   }
 
+  /** Set by a mode switch; the next entrance fades the stage in if the layers have no in animation. */
+  private fadeInNext = false;
+
   private async runSwitch(layout: ThemeLayout, content: ThemeContent | null) {
     const epoch = this.layoutEpoch;
     // Keep a live mode switch snappy even if the theme's out is long.
-    if (this.visibleState) await this.playOutWithin(MODE_SWITCH_MAX_OUT_MS);
+    if (this.visibleState) {
+      // Full <-> Lower third: the leaving layout shrinks down to the bottom edge.
+      this.stage.style.transformOrigin = "50% 100%";
+      await finished([
+        this.animate(this.stage, [
+          { transform: "scaleY(1)", opacity: 1 },
+          { transform: "scaleY(0.04)", opacity: 0 },
+        ], { duration: MODE_SWITCH_RESIZE_MS, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }),
+      ]);
+    }
     // Something else set a newer layout while we were fading out: it owns the stage now.
     if (this.layoutEpoch !== epoch) return;
     this.cancelRunning();
@@ -621,6 +633,7 @@ export class ThemeRenderer {
     this.stage.classList.remove("is-visible");
     this.visibleState = false;
     this.setLayout(layout);
+    this.fadeInNext = true;
     if (content) await this.runShow(content);
   }
 
@@ -1196,6 +1209,16 @@ export class ThemeRenderer {
     this.stage.classList.add("is-visible");
     const wasVisible = this.visibleState;
     this.visibleState = true;
+    // After a mode switch the new layout grows up from the bottom edge.
+    const resizeIn = this.fadeInNext && !wasVisible;
+    this.fadeInNext = false;
+    if (resizeIn) {
+      this.stage.style.transformOrigin = "50% 100%";
+      this.animate(this.stage, [
+        { transform: "scaleY(0.04)", opacity: 0 },
+        { transform: "scaleY(1)", opacity: 1 },
+      ], { duration: MODE_SWITCH_RESIZE_MS, easing: "cubic-bezier(0,0,.2,1)" });
+    }
     // Cancel any held "out" frames on these nodes so the in starts clean.
     this.cancelOn(nodes);
     const anims: Animation[] = [];

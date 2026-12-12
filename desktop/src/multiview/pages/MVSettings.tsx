@@ -150,7 +150,6 @@ export const SETTINGS_CATEGORIES: SettingsNavCategory[] = [
       { id: "obs", label: "OBS Studio", icon: Radio, description: "WebSocket connection, credentials, and live status." },
       { id: "vmix", label: "vMix", icon: MonitorPlay, description: "Web Controller connection, overlay channel and output." },
       { id: "audio", label: "Audio & Voice AI", icon: Mic, description: "Microphone input, gain boost, and speech-to-scripture settings." },
-      { id: "automation", label: "Automations", icon: Zap, description: "Create and manage desktop automations for OBS." },
     ],
   },
   {
@@ -165,6 +164,7 @@ export const SETTINGS_CATEGORIES: SettingsNavCategory[] = [
     items: [
       // The tab itself is kept (see activeTab === "mobile" below); remove `comingSoon` to switch it back on.
       { id: "mobile", label: "Mobile Companion", icon: Smartphone, description: "Wireless phone pairing, QR code, and remote permissions.", comingSoon: true },
+      { id: "automation", label: "Automations", icon: Zap, description: "Create and manage desktop automations for OBS.", comingSoon: true },
     ],
   },
 ];
@@ -237,6 +237,23 @@ function resolveSpeakerProfiles(settings: MVSettingsType): SpeakerProfileSetting
   return parseLegacyPastorNames(settings.pastorNames);
 }
 
+interface BrandDraft { primaryColor: string; secondaryColor: string; accentColor: string; fontFamily: string }
+
+function brandDraftFrom(settings: MVSettingsType): BrandDraft {
+  return {
+    primaryColor: settings.brandColor || "",
+    secondaryColor: settings.brandSecondaryColor || "",
+    accentColor: settings.brandAccentColor || "",
+    fontFamily: settings.brandFontFamily || "",
+  };
+}
+
+/** Empty, or a #RGB / #RRGGBB colour. */
+function isValidBrandColor(value: string): boolean {
+  const v = value.trim();
+  return v === "" || /^#([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v);
+}
+
 function formatUpdateBytes(bytes: number): string {
   if (bytes <= 0) return "0 B";
   if (bytes < 1024) return `${bytes} B`;
@@ -280,6 +297,12 @@ export function MVSettings() {
     const profiles = resolveSpeakerProfiles(db.getSettings());
     return profiles.length > 0 ? profiles : [{ ...EMPTY_SPEAKER_PROFILE }];
   });
+  // Church profile edits the person is making (saved to the church profile on the web with the Save button).
+  const [churchNameDraft, setChurchNameDraft] = useState(() => db.getSettings().churchName);
+  const [brandDraft, setBrandDraft] = useState(() => brandDraftFrom(db.getSettings()));
+  const [profileDirty, setProfileDirty] = useState(false);
+  const [profileSaving, setProfileSaving] = useState(false);
+  const [profileSaveMessage, setProfileSaveMessage] = useState<{ ok: boolean; text: string } | null>(null);
   const [syncStatus, setSyncStatus] = useState<string | null>(null);
   const [syncing, setSyncing] = useState(false);
   const [brandingProfileFound, setBrandingProfileFound] = useState<boolean | null>(null);
@@ -756,9 +779,12 @@ export function MVSettings() {
   }, []);
 
   useEffect(() => {
+    if (profileDirty) return;
     const profiles = resolveSpeakerProfiles(settings);
     setSpeakerProfiles(profiles.length > 0 ? profiles : [{ ...EMPTY_SPEAKER_PROFILE }]);
-  }, [settings.pastorSpeakers, settings.pastorNames]);
+    setChurchNameDraft(settings.churchName);
+    setBrandDraft(brandDraftFrom(settings));
+  }, [settings.pastorSpeakers, settings.pastorNames, settings.churchName, settings.brandColor, settings.brandSecondaryColor, settings.brandAccentColor, settings.brandFontFamily, profileDirty]);
 
   const applyLowerThirdDefaultDuration = useCallback((seconds: number) => {
     const safe = Math.max(1, Math.min(300, Math.floor(seconds || 10)));
@@ -828,6 +854,10 @@ export function MVSettings() {
       setSettings(fresh);
       const profiles = resolveSpeakerProfiles(fresh);
       setSpeakerProfiles(profiles.length > 0 ? profiles : [{ ...EMPTY_SPEAKER_PROFILE }]);
+      setChurchNameDraft(fresh.churchName);
+      setBrandDraft(brandDraftFrom(fresh));
+      setProfileDirty(false);
+      setProfileSaveMessage(null);
       setSyncStatus(result.message);
     } catch {
       setBrandingProfileFound(false);
@@ -841,6 +871,44 @@ export function MVSettings() {
     if (activeTab !== "branding") return;
     runSync();
   }, [activeTab, runSync]);
+
+  const editProfile = useCallback((change: () => void) => {
+    change();
+    setProfileDirty(true);
+    setProfileSaveMessage(null);
+  }, []);
+
+  const saveProfile = useCallback(async () => {
+    const colors = [brandDraft.primaryColor, brandDraft.secondaryColor, brandDraft.accentColor];
+    if (!churchNameDraft.trim()) {
+      setProfileSaveMessage({ ok: false, text: "Enter your church name first." });
+      return;
+    }
+    if (!colors.every(isValidBrandColor)) {
+      setProfileSaveMessage({ ok: false, text: "Colours must look like #6C48F5." });
+      return;
+    }
+    setProfileSaving(true);
+    setProfileSaveMessage(null);
+    try {
+      const { saveChurchProfileEdits } = await import("../../services/churchProfileSync");
+      const named = speakerProfiles.filter((p) => p.name.trim());
+      // One main speaker at most; the first is main when none is chosen.
+      const mainIndex = named.findIndex((p) => p.isMain);
+      const result = await saveChurchProfileEdits({
+        churchName: churchNameDraft,
+        speakers: named.map((p, i) => ({ ...p, isMain: mainIndex >= 0 ? i === mainIndex : i === 0 })),
+        brand: brandDraft,
+      });
+      setProfileSaveMessage({ ok: result.success, text: result.message });
+      if (result.success) {
+        setSettings(db.getSettings());
+        setProfileDirty(false);
+      }
+    } finally {
+      setProfileSaving(false);
+    }
+  }, [brandDraft, churchNameDraft, speakerProfiles]);
 
   /* ── Speaker profiles ── */
 
@@ -2532,39 +2600,77 @@ export function MVSettings() {
                   <div className="settings-card fields-rows-stack">
                     <div className="form-group">
                       <label className="form-label">{t("mvSettings.branding.churchName")}</label>
-                      <input className="custom-textbox" type="text" value={settings.churchName} readOnly tabIndex={-1} style={{ opacity: 0.7, cursor: "default" }} />
+                      <input
+                        className="custom-textbox"
+                        type="text"
+                        value={churchNameDraft}
+                        onChange={(e) => editProfile(() => setChurchNameDraft(e.target.value))}
+                      />
                     </div>
-                    {/* <div className="form-group">
-                      <label className="form-label">Main Pastor Name</label>
-                      <input className="custom-textbox" type="text" value={settings.mainPastorName} readOnly tabIndex={-1} style={{ opacity: 0.7, cursor: "default" }} />
-                    </div> */}
                     <div className="form-group">
                       <label className="form-label">{t("mvSettings.branding.pastorsSpeakers")}</label>
                       <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-                        <div style={{ display: "grid", gridTemplateColumns: "44px 1.1fr 1fr auto", gap: 8, alignItems: "center", fontSize: 11, color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase" as const }}>
-                          <span>{t("mvSettings.branding.photo")}</span><span>{t("mvSettings.branding.name")}</span><span>{t("mvSettings.branding.position")}</span><span />
+                        <div style={{ display: "grid", gridTemplateColumns: "44px 1.1fr 1fr 64px 32px", gap: 8, alignItems: "center", fontSize: 11, color: "var(--text-muted)", fontWeight: 600, textTransform: "uppercase" as const }}>
+                          <span>{t("mvSettings.branding.photo")}</span><span>{t("mvSettings.branding.name")}</span><span>{t("mvSettings.branding.position")}</span><span>{t("mvSettings.branding.main")}</span><span />
                         </div>
-                        {speakerProfiles.filter((p) => p.name.trim()).map((profile, index) => (
-                          <div key={`sp-${index}`} style={{ display: "grid", gridTemplateColumns: "44px 1.1fr 1fr auto", gap: 8, alignItems: "center" }}>
+                        {speakerProfiles.map((profile, index) => (
+                          <div key={`sp-${index}`} style={{ display: "grid", gridTemplateColumns: "44px 1.1fr 1fr 64px 32px", gap: 8, alignItems: "center" }}>
                             {profile.imageUrl ? (
                               <img
                                 src={resolveLogoPreviewSrc(profile.imageUrl)}
                                 alt={profile.name}
-                                style={{ width: 36, height: 36, borderRadius: 8, objectFit: "cover", border: "1px solid var(--border-color)" }}
+                                style={{ width: 36, height: 36, borderRadius: 4, objectFit: "cover", border: "1px solid var(--border-color)" }}
                               />
                             ) : (
-                              <div style={{ width: 36, height: 36, borderRadius: 8, background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }} />
+                              <div style={{ width: 36, height: 36, borderRadius: 4, background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }} />
                             )}
-                            <input className="custom-textbox" type="text" value={profile.name} readOnly tabIndex={-1} style={{ opacity: 0.7, cursor: "default" }} />
-                            <input className="custom-textbox" type="text" value={profile.role} readOnly tabIndex={-1} style={{ opacity: 0.7, cursor: "default" }} />
-                            {profile.isMain && (
-                              <span style={{ fontSize: 10, fontWeight: 700, color: "var(--accent, #F59E0B)", background: "rgba(245, 158, 11, 0.15)", padding: "2px 8px", borderRadius: 8, whiteSpace: "nowrap" }}>{t("mvSettings.branding.main")}</span>
-                            )}
+                            <input
+                              className="custom-textbox"
+                              type="text"
+                              value={profile.name}
+                              placeholder="Pastor Henry Odewale"
+                              onChange={(e) => editProfile(() => setSpeakerProfiles((list) => list.map((p, i) => (i === index ? { ...p, name: e.target.value } : p))))}
+                            />
+                            <input
+                              className="custom-textbox"
+                              type="text"
+                              value={profile.role}
+                              placeholder="Lead Pastor"
+                              onChange={(e) => editProfile(() => setSpeakerProfiles((list) => list.map((p, i) => (i === index ? { ...p, role: e.target.value } : p))))}
+                            />
+                            <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
+                              <input
+                                type="radio"
+                                name="main-speaker"
+                                checked={Boolean(profile.isMain)}
+                                onChange={() => editProfile(() => setSpeakerProfiles((list) => list.map((p, i) => ({ ...p, isMain: i === index }))))}
+                              />
+                              {t("mvSettings.branding.main")}
+                            </label>
+                            <button
+                              type="button"
+                              className="app-btn"
+                              title="Remove"
+                              aria-label="Remove"
+                              onClick={() => editProfile(() => setSpeakerProfiles((list) => {
+                                const next = list.filter((_, i) => i !== index);
+                                return next.length > 0 ? next : [{ ...EMPTY_SPEAKER_PROFILE }];
+                              }))}
+                              style={{ minHeight: 32, padding: 0 }}
+                            >
+                              ×
+                            </button>
                           </div>
                         ))}
-                        {speakerProfiles.filter((p) => p.name.trim()).length === 0 && (
-                          <p style={{ fontSize: 13, color: "var(--text-muted)" }}>{t("mvSettings.branding.noSpeakersConfigured")}</p>
-                        )}
+                        <div>
+                          <button
+                            type="button"
+                            className="app-btn"
+                            onClick={() => editProfile(() => setSpeakerProfiles((list) => [...list, { ...EMPTY_SPEAKER_PROFILE }]))}
+                          >
+                            + Add pastor / speaker
+                          </button>
+                        </div>
                       </div>
                     </div>
                   </div>
@@ -2578,36 +2684,65 @@ export function MVSettings() {
 
                     <div className="settings-card fields-rows-stack">
                       <div className="grid-2-col">
-                        <div className="form-group">
-                          <label className="form-label">{t("mvSettings.branding.primaryColor")}</label>
-                          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                            <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: settings.brandColor, border: "1px solid var(--border-color)", flexShrink: 0 }} />
-                            <input className="custom-textbox" type="text" value={settings.brandColor} readOnly tabIndex={-1} style={{ flex: 1, fontFamily: "monospace", opacity: 0.7, cursor: "default" }} />
+                        {([
+                          ["primaryColor", "mvSettings.branding.primaryColor"],
+                          ["secondaryColor", "mvSettings.branding.secondaryColor"],
+                          ["accentColor", "mvSettings.branding.accentColor"],
+                        ] as const).map(([field, labelKey]) => (
+                          <div className="form-group" key={field}>
+                            <label className="form-label">{t(labelKey)}</label>
+                            <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                              <input
+                                type="color"
+                                value={/^#[0-9a-f]{6}$/i.test(brandDraft[field]) ? brandDraft[field] : "#000000"}
+                                onChange={(e) => editProfile(() => setBrandDraft((b) => ({ ...b, [field]: e.target.value.toUpperCase() })))}
+                                aria-label={t(labelKey)}
+                                style={{ width: 36, height: 36, padding: 0, border: "1px solid var(--border-color)", borderRadius: 4, background: "none", flexShrink: 0, cursor: "pointer" }}
+                              />
+                              <input
+                                className="custom-textbox"
+                                type="text"
+                                value={brandDraft[field]}
+                                placeholder="#6C48F5"
+                                onChange={(e) => editProfile(() => setBrandDraft((b) => ({ ...b, [field]: e.target.value })))}
+                                style={{ flex: 1, fontFamily: "monospace" }}
+                              />
+                            </div>
                           </div>
-                        </div>
-                        <div className="form-group">
-                          <label className="form-label">{t("mvSettings.branding.secondaryColor")}</label>
-                          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                            <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: settings.brandSecondaryColor || DEFAULT_SETTINGS.brandColor, border: "1px solid var(--border-color)", flexShrink: 0 }} />
-                            <input className="custom-textbox" type="text" value={settings.brandSecondaryColor} readOnly tabIndex={-1} style={{ flex: 1, fontFamily: "monospace", opacity: 0.7, cursor: "default" }} />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="grid-2-col">
-                        <div className="form-group">
-                          <label className="form-label">{t("mvSettings.branding.accentColor")}</label>
-                          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                            <div style={{ width: 36, height: 36, borderRadius: 8, backgroundColor: settings.brandAccentColor, border: "1px solid var(--border-color)", flexShrink: 0 }} />
-                            <input className="custom-textbox" type="text" value={settings.brandAccentColor} readOnly tabIndex={-1} style={{ flex: 1, fontFamily: "monospace", opacity: 0.7, cursor: "default" }} />
-                          </div>
-                        </div>
+                        ))}
                         <div className="form-group">
                           <label className="form-label">{t("mvSettings.branding.fontFamily")}</label>
-                          <input className="custom-textbox" type="text" value={settings.brandFontFamily} readOnly tabIndex={-1} style={{ opacity: 0.7, cursor: "default" }} />
+                          <input
+                            className="custom-textbox"
+                            type="text"
+                            value={brandDraft.fontFamily}
+                            onChange={(e) => editProfile(() => setBrandDraft((b) => ({ ...b, fontFamily: e.target.value })))}
+                          />
                         </div>
                       </div>
                     </div>
+                  </div>
+
+                  {/* Save the edits to the church profile on the web */}
+                  <div style={{ display: "flex", alignItems: "center", gap: 12, marginTop: 16 }}>
+                    <button
+                      type="button"
+                      className="app-btn app-btn--primary"
+                      onClick={saveProfile}
+                      disabled={!profileDirty || profileSaving}
+                    >
+                      {profileSaving ? "Saving…" : "Save changes"}
+                    </button>
+                    {profileDirty && !profileSaving && (
+                      <button type="button" className="app-btn" onClick={runSync}>
+                        Discard
+                      </button>
+                    )}
+                    {profileSaveMessage && (
+                      <span role="status" style={{ fontSize: 12, color: profileSaveMessage.ok ? "var(--success)" : "var(--error)" }}>
+                        {profileSaveMessage.text}
+                      </span>
+                    )}
                   </div>
 
                   {/* Brand logo */}

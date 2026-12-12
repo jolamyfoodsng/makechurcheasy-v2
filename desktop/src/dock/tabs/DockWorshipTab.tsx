@@ -73,6 +73,8 @@ import {
 import Icon from "../DockIcon";
 import ModalDialog from "../../components/ModalDialog";
 import { Hourglass, Trash2 } from "../../components/icons/NativeIcons";
+import DockAiAssistModal from "../components/DockAiAssistModal";
+import { regroupLines } from "../regroupLines";
 import LoadingScreen from "../../components/LoadingScreen";
 import DockBottomToolbar from "../components/DockBottomToolbar";
 import DockBottomSearchPanel from "../components/DockBottomSearchPanel";
@@ -1095,7 +1097,12 @@ function DockWorshipSlideEditorDialog({
             <div className="dock-lyrics-toolbar__row dock-lyrics-toolbar__row--layout">
               <WorshipLinesPerSlideControl
                 value={linesPerSlide}
-                onChange={(val) => setLinesPerSlide(clampLinesPerSlide(val))}
+                onChange={(val) => {
+                  const next = clampLinesPerSlide(val);
+                  setLinesPerSlide(next);
+                  // The box shows where each slide starts, so it re-spaces to the new number of lines.
+                  setText(regroupLines(text, next), true);
+                }}
               />
               <div className="dock-lyrics-toolbar__group" role="group" aria-label={t("worship.textCaseControls")}>
                 <button type="button" className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--case"
@@ -3679,8 +3686,8 @@ function DockWorshipTab({
     if (startSectionIndex !== null) goLiveSection(startSectionIndex);
   }, [activeSectionIndex, goLiveSection, selectedSongAutoAdvanceIndex, visibleSectionIndexes]);
 
-  // Follow singing moves the slide that is already on screen to match the singing. It never puts a
-  // song on screen by itself, and a hidden slide is never picked.
+  // Follow singing puts up the slide that matches what is sung (starting from the one on screen, or
+  // from nothing). A hidden slide is never picked.
   const followSections = useMemo(
     () => selectedSongSections.map((section, index) => ({
       label: section.label,
@@ -3691,12 +3698,29 @@ function DockWorshipTab({
   const followState = useFollowSinging({
     enabled: followSinging && Boolean(selectedSong),
     sections: followSections,
-    currentIdx: visibleIdx,
-    canMove: worshipOverlayVisible && visibleIdx !== null,
+    currentIdx: worshipOverlayVisible ? visibleIdx : null,
+    title: selectedSongDisplayTitle || selectedSong?.title || "",
     onMove: (idx) => goLiveSection(idx),
   });
+  // A short banner each time Follow changes the slide.
+  const [followBanner, setFollowBanner] = useState<string | null>(null);
   useEffect(() => {
-    if (!selectedSong) setFollowSinging(false);
+    const moved = followState.lastMove;
+    if (!moved) return;
+    const label = selectedSongSections[moved.idx]?.label || `Slide ${moved.idx + 1}`;
+    setFollowBanner(label);
+    const timer = window.setTimeout(() => setFollowBanner(null), 4000);
+    return () => window.clearTimeout(timer);
+    // Only a new move should show the banner, not a change of the song's sections.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [followState.lastMove]);
+  const [aiSummaryOpen, setAiSummaryOpen] = useState(false);
+  const [followStopAsk, setFollowStopAsk] = useState(false);
+  useEffect(() => {
+    if (!selectedSong) {
+      setFollowSinging(false);
+      setFollowStopAsk(false);
+    }
   }, [selectedSong]);
 
   const handleAutoAdvanceSongStep = useCallback(
@@ -4893,13 +4917,28 @@ function DockWorshipTab({
                     <button
                       type="button"
                       className={`dock-follow-toggle${followSinging ? " dock-follow-toggle--on" : ""}${followSinging && followState.listening ? " dock-follow-toggle--live" : ""}`}
-                      onClick={() => setFollowSinging((on) => !on)}
+                      onClick={() => (followSinging ? setFollowStopAsk(true) : setFollowSinging(true))}
                       aria-pressed={followSinging}
                       title={followSinging ? "Stop following the singing" : "Follow the singing: moves the slides to match what is sung"}
                       data-testid="dock-follow-singing"
                     >
-                      <span className="dock-follow-toggle__dot" aria-hidden="true" />
+                      {followSinging && !followState.listening ? (
+                        // Turned on, still connecting to the microphone: a spinner until it is listening.
+                        <Icon name="refresh" size={13} className="dock-spin dock-follow-toggle__spinner" />
+                      ) : (
+                        <span className="dock-follow-toggle__dot" aria-hidden="true" />
+                      )}
                       <span>Follow</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="dock-shell-icon-btn"
+                      onClick={() => setAiSummaryOpen(true)}
+                      title="AI: summarize this song (uses 1 Verse AI credit)"
+                      aria-label="AI summary"
+                      data-testid="dock-worship-ai-summary"
+                    >
+                      <Icon name="auto_awesome" size={16} />
                     </button>
                     <button
                       type="button"
@@ -5001,25 +5040,56 @@ function DockWorshipTab({
               </section>
 
               {followSinging && selectedSong && (
-                <div className="dock-follow-status" role="status" aria-live="polite" data-testid="dock-follow-status">
+                <div className={`dock-follow-status${followBanner ? " dock-follow-status--moved" : ""}`} role="status" aria-live="polite" data-testid="dock-follow-status">
                   <span className={`dock-follow-status__dot${followState.listening ? " dock-follow-status__dot--live" : ""}`} aria-hidden="true" />
                   <span className="dock-follow-status__text">
-                    {!followState.appConnected
-                      ? "Open the MakeChurchEazy app to listen"
-                      : !followState.listening
-                        ? (followState.error || "Starting to listen…")
-                        : !worshipOverlayVisible || visibleIdx === null
-                          ? "Put a slide on screen to start following"
+                    {followBanner
+                      ? `Following: ${followBanner} is on screen`
+                      : !followState.appConnected
+                        ? "Open the MakeChurchEazy app to listen"
+                        : !followState.listening
+                          ? (followState.error || "Starting to listen…")
                           : followState.heard
                             ? `Heard: "${followState.heard}"`
-                            : "Listening for the singing…"}
+                            : "Listening. The matching slide goes up when it's sung"}
                   </span>
-                  {followState.listening && worshipOverlayVisible && visibleIdx !== null && followState.heard && (
+                  {followState.listening && !followBanner && followState.heard && (
                     <span className={`dock-follow-status__sure${followState.sure ? " dock-follow-status__sure--yes" : ""}`}>
-                      {followState.sure ? "Sure" : "Unsure"}
+                      {followState.sure ? "Sure" : "Waiting for more words"}
                     </span>
                   )}
                 </div>
+              )}
+              {aiSummaryOpen && selectedSong && (
+                <DockAiAssistModal
+                  task="summarize-song"
+                  title={selectedSongDisplayTitle || selectedSong.title}
+                  text={structuredSongText.body}
+                  onClose={() => setAiSummaryOpen(false)}
+                />
+              )}
+              {followStopAsk && (
+                <ModalDialog
+                  tone="warning"
+                  icon={<Hourglass size={26} />}
+                  eyebrow={t("worship.title")}
+                  title="Turn off Follow?"
+                  actions={[
+                    { label: "Keep following", variant: "ghost", onClick: () => setFollowStopAsk(false) },
+                    {
+                      label: "Turn off",
+                      variant: "primary",
+                      onClick: () => {
+                        setFollowStopAsk(false);
+                        setFollowSinging(false);
+                      },
+                    },
+                  ]}
+                  onClose={() => setFollowStopAsk(false)}
+                  zIndex={10002}
+                >
+                  <p>Slides will stop changing with the singing. Listening stops too, unless Verse AI is using it.</p>
+                </ModalDialog>
               )}
 
               {/* Lyrics Search */}

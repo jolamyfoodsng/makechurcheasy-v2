@@ -10,10 +10,8 @@ import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
 import { dockClient, dockBridge, type DockStateMessage } from "../services/dockBridge";
 import {
-  readVerseAiOpen,
   pickVerseAiChips,
   readVerseAiTabHidden,
-  writeVerseAiOpen,
   writeVerseAiTabHidden,
 } from "./dockVerseAi";
 import type { VerseAiActivity, VerseAiControl } from "./tabs/DockLmTab";
@@ -230,7 +228,7 @@ import { loadProjectionSettings, saveProjectionSettings, type ProjectionSettings
 function resolveDockTab(tab?: DockTab | "live" | null, isFreePlan = false): DockTab {
   if (tab === "notes") return "worship";
   if (tab === "planner") return "bible";
-  if (tab === "bible" || tab === "worship" || tab === "media" || tab === "multiview" || tab === "ministry") {
+  if (tab === "bible" || tab === "worship" || tab === "media" || tab === "multiview" || tab === "ministry" || tab === "broadcast") {
     return isDockTabAvailableForPlan(tab, isFreePlan) ? tab : "bible";
   }
   return "bible";
@@ -519,13 +517,17 @@ function DockPageContent({
 
   // Program background is Off by default. After this update every church is asked once whether
   // they want it; until they answer it stays Off.
-  const [askProgramBackground, setAskProgramBackground] = useState(
-    () => isNativeDockSettingsHydrated() && readNativeDockSetting<boolean>(PROGRAM_BACKGROUND_ASKED_KEY) !== true,
-  );
-  useEffect(() => {
-    if (askProgramBackground && loadProjectionSettings().sceneMode !== "no-clone") updateProjectionSceneMode("no-clone");
-    // Only when the question first shows.
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Never ask (or switch it off) for a church that already turned it on: that is an answer too.
+  // Asking again used to reset the saved "On" back to Off every time the question came back.
+  const [askProgramBackground, setAskProgramBackground] = useState(() => {
+    if (!isNativeDockSettingsHydrated()) return false;
+    if (readNativeDockSetting<boolean>(PROGRAM_BACKGROUND_ASKED_KEY) === true) return false;
+    if (loadProjectionSettings().sceneMode === "auto-duplicate") {
+      writeNativeDockSetting(PROGRAM_BACKGROUND_ASKED_KEY, true);
+      return false;
+    }
+    return true;
+  });
   const answerProgramBackground = useCallback((on: boolean) => {
     writeNativeDockSetting(PROGRAM_BACKGROUND_ASKED_KEY, true);
     setAskProgramBackground(false);
@@ -799,20 +801,21 @@ function DockPageContent({
   // chapter bar opens it at the top of the tab, and it can be enlarged to fill
   // the tab. It stays mounted while closed so heard verses and edits are kept.
   const [verseAiExpanded, setVerseAiExpanded] = useState(false);
-  const [verseAiOpen, setVerseAiOpen] = useState<boolean>(() => readVerseAiOpen());
+  const [verseAiOpen, setVerseAiOpen] = useState<boolean>(false);
   const [verseAiActivity, setVerseAiActivity] = useState<VerseAiActivity>({ status: "offline", heard: 0, latest: null, recent: [] });
   const verseAiControlRef = useRef<VerseAiControl | null>(null);
   // Heard verses show as chips under the chapter bar while the Verse AI panel is closed. One tap
   // puts a verse on screen; the panel (transcript, history) opens from the "AI" button.
   const [verseAiShownKeys, setVerseAiShownKeys] = useState<ReadonlySet<string>>(() => new Set());
   const [verseAiClearedKeys, setVerseAiClearedKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const toggleVerseAiExpanded = useCallback(() => setVerseAiExpanded((prev) => !prev), []);
+  // Verse AI is a drawer that slides in from the left over the Bible tab.
+  const closeVerseAiDrawer = useCallback(() => {
+    setVerseAiExpanded(false);
+    setVerseAiOpen(false);
+  }, []);
   const toggleVerseAiOpen = useCallback(() => {
     setVerseAiExpanded(false);
-    setVerseAiOpen((prev) => {
-      writeVerseAiOpen(!prev);
-      return !prev;
-    });
+    setVerseAiOpen((prev) => !prev);
   }, []);
   const showVerseAiInBible = !verseAiTabHidden && !presentationBibleLmSplit;
   const verseAiPanelVisible = verseAiOpen || verseAiExpanded;
@@ -2369,24 +2372,35 @@ function DockPageContent({
                   ) : (
                     <div className="dock-bible-with-verse-ai">
                       {showVerseAiInBible && (
-                        <div
-                          className={`dock-verse-ai-top${verseAiExpanded ? " dock-verse-ai-top--expanded" : ""}`}
-                          hidden={!verseAiOpen && !verseAiExpanded}
-                        >
-                          <DockLmTab
-                            presentationOutputTarget={presentationOutputTarget}
-                            enablePresentationMicControls={enablePresentationAssistantMicControls}
-                            variant="bible"
-                            expanded={verseAiExpanded}
-                            onToggleExpanded={toggleVerseAiExpanded}
-                            onToggleCollapsed={toggleVerseAiOpen}
-                            onActivity={setVerseAiActivity}
-                            controlRef={verseAiControlRef}
-                            onOpenInBible={() => setVerseAiExpanded(false)}
-                          />
-                        </div>
+                        <>
+                          {verseAiPanelVisible && (
+                            <button
+                              type="button"
+                              className="dock-verse-ai-scrim"
+                              aria-label="Close Verse AI"
+                              onClick={closeVerseAiDrawer}
+                            />
+                          )}
+                          <aside
+                            className={`dock-verse-ai-top dock-verse-ai-top--drawer${verseAiPanelVisible ? " is-open" : ""}`}
+                            aria-hidden={!verseAiPanelVisible}
+                            aria-label="Verse AI"
+                          >
+                            <DockLmTab
+                              presentationOutputTarget={presentationOutputTarget}
+                              enablePresentationMicControls={enablePresentationAssistantMicControls}
+                              variant="bible"
+                              expanded={verseAiPanelVisible}
+                              onToggleExpanded={closeVerseAiDrawer}
+                              onToggleCollapsed={closeVerseAiDrawer}
+                              onActivity={setVerseAiActivity}
+                              controlRef={verseAiControlRef}
+                              onOpenInBible={closeVerseAiDrawer}
+                            />
+                          </aside>
+                        </>
                       )}
-                      <div className="dock-bible-with-verse-ai__bible" hidden={showVerseAiInBible && verseAiExpanded}>
+                      <div className="dock-bible-with-verse-ai__bible">
                         <DockBibleTab
                           staged={staged}
                           onStage={handleStage}

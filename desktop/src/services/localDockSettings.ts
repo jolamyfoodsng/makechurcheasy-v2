@@ -86,6 +86,12 @@ let hydrated = false;
 let hydratedScope = "";
 let hydrationPromise: Promise<void> | null = null;
 const dirtyKeys = new Set<string>();
+/**
+ * Changes made in this page that the desktop app has not confirmed yet. Writes for one setting are
+ * sent one after another, so a change queued behind a slow one could still be waiting when the page
+ * is refreshed. These are sent again right as the page goes away (see flushNativeDockSettings).
+ */
+const unconfirmedWrites = new Map<string, { scope: string; value: unknown }>();
 const writeQueues = new Map<string, Promise<void>>();
 const browserWriteQueues = new Map<string, Promise<void>>();
 let transportWarningShown = false;
@@ -532,11 +538,48 @@ export function writeNativeDockSetting(key: string, value: unknown): Promise<voi
   // Capture the scope at the moment the operator changes a setting. If the
   // auth session changes while an earlier write is queued, that write must
   // not be redirected into the new user's scope.
-  const pending = queueWrite(currentScope, key, value);
+  const scope = currentScope;
+  unconfirmedWrites.set(key, { scope, value });
+  const pending = queueWrite(scope, key, value);
   // Keep fire-and-forget callers safe while allowing preference helpers to
   // await the native write before reporting a save as complete.
-  void pending.catch(() => undefined);
+  void pending
+    .then(() => {
+      // Only this exact change is confirmed; a newer one for the same setting stays listed.
+      const waiting = unconfirmedWrites.get(key);
+      if (waiting && waiting.value === value) unconfirmedWrites.delete(key);
+    })
+    .catch(() => undefined);
   return pending.catch(() => undefined);
+}
+
+/**
+ * Sends every change the desktop app has not confirmed yet, straight away. Called as the page is
+ * hidden or unloaded (a refresh), so the last click is still there after the reload. The request is
+ * allowed to finish after the page is gone. Does nothing inside the desktop window itself, where
+ * saving is already immediate.
+ */
+export function flushNativeDockSettings(): void {
+  if (!canUseLocalHttpApi() || unconfirmedWrites.size === 0) return;
+  for (const [key, { scope, value }] of unconfirmedWrites) {
+    try {
+      void fetch("/api/dock-settings", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ scope, key, value }),
+        keepalive: true,
+      }).catch(() => undefined);
+    } catch {
+      // A value too large for a background request is left to the normal write.
+    }
+  }
+}
+
+if (typeof window !== "undefined") {
+  window.addEventListener("pagehide", flushNativeDockSettings);
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "hidden") flushNativeDockSettings();
+  });
 }
 
 export function removeNativeDockSetting(key: string): Promise<void> {

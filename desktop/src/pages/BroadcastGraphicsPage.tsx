@@ -55,7 +55,11 @@ import {
   churchAwareDefaults,
   type ChurchThemeLike,
 } from "../lowerthirds/churchDefaults";
-import { getMinistryData, getMinistryHistory, refreshMinistry } from "../services/ministryStore";
+import { buildSpeakerRoleMap, getMinistryData, getMinistryHistory, refreshMinistry } from "../services/ministryStore";
+import { speakerValuesFor } from "../lowerthirds/speakerFill";
+import { isSpeakerTheme } from "../lowerthirds/speakerThemeUtils";
+import { MV_SETTINGS_UPDATED_EVENT } from "../multiview/mvStore";
+import type { LowerThirdTheme } from "../lowerthirds/types";
 import { defaultTickerThemes, type TickerTheme } from "../data/tickerThemes";
 import {
   TICKER_THEMES as DOCK_TICKER_THEMES,
@@ -855,6 +859,29 @@ export default function BroadcastGraphicsPage() {
     },
     [ensureUsable],
   );
+
+  // Pastors / speakers from the church profile, to pick from when a graphic has name and title boxes.
+  const [churchSpeakers, setChurchSpeakers] = useState(() => getMinistryData().speakers.filter((s) => s.name.trim()));
+  useEffect(() => {
+    const reload = () => {
+      refreshMinistry();
+      setChurchSpeakers(getMinistryData().speakers.filter((s) => s.name.trim()));
+    };
+    window.addEventListener(MV_SETTINGS_UPDATED_EVENT, reload);
+    return () => window.removeEventListener(MV_SETTINGS_UPDATED_EVENT, reload);
+  }, []);
+
+  const handlePickSpeaker = useCallback((index: number) => {
+    const speaker = churchSpeakers[index];
+    if (!speaker) return;
+    const role = speaker.role || buildSpeakerRoleMap().get(speaker.name.trim().toLowerCase()) || "";
+    setEditorState((prev) => {
+      if (!prev) return prev;
+      const vars = (prev.template.variables ?? []) as unknown as Parameters<typeof speakerValuesFor>[0];
+      const patch = speakerValuesFor(vars, speaker, getMinistryData().churchName || "", role);
+      return { ...prev, variables: { ...prev.variables, ...patch } };
+    });
+  }, [churchSpeakers]);
 
   // Fill the church name, main pastor, website, phone, email, address and social icons from the church profile, replacing whatever is typed.
   const handleUseChurchInfo = useCallback(() => {
@@ -2143,6 +2170,28 @@ export default function BroadcastGraphicsPage() {
                       </button>
                     </span>
                   </div>
+
+                  {churchSpeakers.length > 0 && isSpeakerTheme(editorState.template as unknown as LowerThirdTheme) && (
+                    <div className="bg-form-group">
+                      <label className="bg-form-group__label" htmlFor="bg-speaker-pick">Pastor / speaker</label>
+                      <select
+                        id="bg-speaker-pick"
+                        key={editorState.template.id}
+                        className="bg-form-group__input"
+                        defaultValue=""
+                        onChange={(e) => {
+                          if (e.target.value !== "") handlePickSpeaker(Number(e.target.value));
+                        }}
+                      >
+                        <option value="">Choose from your church profile…</option>
+                        {churchSpeakers.map((speaker, i) => (
+                          <option key={`${speaker.name}-${i}`} value={i}>
+                            {speaker.name}{speaker.isMain ? " ★" : ""}{speaker.role ? ` — ${speaker.role}` : ""}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
 
                   {hasGivingBankFields((editorState.template.variables ?? []).map((v) => String((v as Record<string, unknown>).key))) && (
                     <GivingBankFields

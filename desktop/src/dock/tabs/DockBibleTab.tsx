@@ -132,7 +132,7 @@ import type { DockPresentationOutputTarget } from "../dockPresentationTarget";
 import { isPresentationLinkTarget } from "../dockPresentationTarget";
 import type { DockSearchPlacement } from "../dockSearchPlacement";
 import { requireEntitlement } from "../dockEntitlement";
-import { readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
+import { flushNativeDockSettings, readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import {
   loadDockPreference,
@@ -3084,6 +3084,25 @@ function DockBibleTab({
     fullscreenVerseLineCount,
     lowerThirdVerseLineCount,
   ]);
+
+  // A refresh (or OBS reloading the Dock) must not lose the verse picked a moment ago: save any
+  // change still waiting on the short save delay, then send everything not yet confirmed.
+  const persistNowRef = useRef(persistDockBiblePreferencesNow);
+  persistNowRef.current = persistDockBiblePreferencesNow;
+  useEffect(() => {
+    const saveBeforeLeaving = () => {
+      if (document.visibilityState === "hidden" || prefsSaveDebounceRef.current !== null) {
+        if (prefsReadyRef.current && prefsSaveDebounceRef.current !== null) persistNowRef.current();
+        flushNativeDockSettings();
+      }
+    };
+    window.addEventListener("pagehide", saveBeforeLeaving);
+    document.addEventListener("visibilitychange", saveBeforeLeaving);
+    return () => {
+      window.removeEventListener("pagehide", saveBeforeLeaving);
+      document.removeEventListener("visibilitychange", saveBeforeLeaving);
+    };
+  }, []);
 
   const handleBackgroundPresetChange = useCallback((preset: DockBackgroundPreset) => {
     backgroundPresetRef.current = preset;

@@ -19174,10 +19174,10 @@ body.dock-modal-open {
 /* Quick Edit / Background Picker opens at 90% of the browser width. Keep the
    small-screen guard so the modal still fits beside the backdrop padding. */
 .dtb-studio__modal--picker {
-  --dtb-studio-width: min(390px, calc((100vw - 20px) / var(--dock-font-scale, 1)));
-  --dtb-studio-width: min(390px, calc((100dvw - 20px) / var(--dock-font-scale, 1)));
+  --dtb-studio-width: min(460px, calc((100vw - 20px) / var(--dock-font-scale, 1)));
+  --dtb-studio-width: min(460px, calc((100dvw - 20px) / var(--dock-font-scale, 1)));
   width: var(--dtb-studio-width);
-  max-width: 390px;
+  max-width: 460px;
 }
 
 /* Header — fixed at top */
@@ -25561,7 +25561,7 @@ body.dock-modal-open {
   align-items: center;
   justify-content: center;
   gap: 8px;
-  background: rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--dock-bg) 60%, transparent);
   color: rgba(255, 255, 255, 0.9);
   z-index: 3;
 }
@@ -40800,7 +40800,7 @@ textarea.dock-lt-field-input {
   align-items: center;
   justify-content: center;
   gap: 6px;
-  background: rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--dock-bg) 60%, transparent);
   opacity: 0;
   transition: opacity 0.18s ease;
   color: #fff;
@@ -43819,7 +43819,7 @@ textarea.dock-lt-field-input {
   justify-content: space-between;
   padding: 8px 12px;
   min-height: 38px;
-  background: rgba(0, 0, 0, 0.45);
+  background: color-mix(in srgb, var(--dock-bg) 60%, transparent);
   border: 1px solid var(--border);
   border-radius: var(--radius, 4px);
   color: var(--dock-text);
@@ -45930,6 +45930,7 @@ textarea.dock-lt-field-input {
 
 /* ── Verse AI at the top of the Bible tab ── */
 .dock-bible-with-verse-ai {
+  position: relative;
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
@@ -46955,6 +46956,22 @@ textarea.dock-lt-field-input {
   background: var(--success);
 }
 
+/* Turned on and still connecting: accent colour with a spinner. Listening: green. */
+.dock-follow-toggle__spinner {
+  color: var(--primary);
+}
+
+.dock-follow-toggle--live {
+  border-color: var(--success);
+  background: var(--success-bg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-follow-toggle__spinner {
+    animation: none;
+  }
+}
+
 .dock-follow-status {
   flex-shrink: 0;
   display: flex;
@@ -46986,4 +47003,74 @@ textarea.dock-lt-field-input {
 
 .dock-follow-status__sure--yes {
   color: var(--success);
+}
+
+.dock-follow-status--moved {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+/* Short "what to do" line under a Dock Broadcast section title. */
+.dock-broadcast-help {
+  margin: 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: var(--dock-text-dim, var(--text-muted));
+}
+
+/* The AI summary text in its dialog. */
+.dock-ai-assist__answer {
+  max-height: 280px;
+  overflow-y: auto;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-size: 13px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  text-align: left;
+}
+
+/* Verse AI as a drawer: slides in from the left over the Bible tab. */
+.dock-verse-ai-top--drawer {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  width: min(92%, 440px);
+  max-height: none;
+  border-bottom: 0;
+  border-right: 1px solid var(--dock-border);
+  background: var(--dock-bg);
+  transform: translateX(-100%);
+  visibility: hidden;
+  transition: transform var(--transition), visibility 0s linear 150ms;
+}
+
+.dock-verse-ai-top--drawer.is-open {
+  transform: translateX(0);
+  visibility: visible;
+  transition: transform var(--transition), visibility 0s;
+}
+
+.dock-verse-ai-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  border: 0;
+  padding: 0;
+  background: color-mix(in srgb, var(--dock-bg) 60%, transparent);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-verse-ai-top--drawer,
+  .dock-verse-ai-top--drawer.is-open {
+    transition: none;
+  }
 }

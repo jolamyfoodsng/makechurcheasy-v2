@@ -344,6 +344,8 @@ export class LmDockService {
   // not someone walking away, and being asked then is interruption rather than a safety net.
   private static readonly INACTIVITY_STEPS_MIN = [20, 30, 45];
   private static readonly INACTIVITY_COUNTDOWN_S = 60;
+  /** While live: minutes of silent/flat audio before asking whether the mic still works. */
+  private static readonly LIVE_SILENCE_MIN = 5;
   private inactivityStep = 0;
   private currentInactivityThresholdMs = 5 * 60 * 1000;
   private inactivityPromptActive = false;
@@ -597,6 +599,8 @@ export class LmDockService {
       this.stopListening();
     } else if (cmd.type === "lm:keep-listening") {
       if (this.inactivityPromptActive) this.confirmStillUsing();
+    } else if (cmd.type === "lm:set-context") {
+      this.setSpeechContext((cmd.payload as { text?: unknown } | undefined)?.text);
     } else if (cmd.type === "lm:navigate") {
       // The LM dock can run in a separate OBS CEF process. Re-broadcast
       // the relayed command so the Bible dock can focus the reference
@@ -609,6 +613,18 @@ export class LmDockService {
       });
       dockBridge.sendState({ type: "state:lm-status", payload: { ...this.snapshot }, timestamp: Date.now() });
     }
+  }
+
+  /**
+   * Context for the speech service while a song is sung (the song's lyrics, from Follow singing).
+   * It only helps the transcript spell the words; it never starts anything. Ignored when nothing is
+   * listening, and by speech models that do not take context.
+   */
+  private setSpeechContext(text: unknown): void {
+    if (typeof text !== "string" || this.snapshot.status !== "listening") return;
+    void safeTauriInvoke("set_assemblyai_context", { text: text.slice(0, 1750) }).catch(() => {
+      // An older native build has no such command, or the model takes no context: nothing to do.
+    });
   }
 
   init(): () => void {
@@ -639,6 +655,8 @@ export class LmDockService {
         this.stopListening();
       } else if (cmd.type === "lm:keep-listening") {
         if (this.inactivityPromptActive) this.confirmStillUsing();
+      } else if (cmd.type === "lm:set-context") {
+        this.setSpeechContext((cmd.payload as { text?: unknown } | undefined)?.text);
       } else if (cmd.type === "ping") {
         // Dock just connected — push current state so it updates immediately
         this.pushStatus();
@@ -1948,10 +1966,62 @@ export class LmDockService {
     }
   }
 
+  private obsLive = false;
+  private obsLiveCheckedAt = 0;
+
+  /** True while OBS or vMix is streaming or recording. Checked at most every 15 s; never throws. */
+  private refreshObsLive(now: number): void {
+    if (now - this.obsLiveCheckedAt < 15_000) return;
+    this.obsLiveCheckedAt = now;
+    void (async () => {
+      try {
+        let live = false;
+        const { obsService } = await import("./obsService");
+        if (obsService.isConnected) {
+          const [stream, record] = await Promise.all([
+            obsService.call("GetStreamStatus").catch(() => null),
+            obsService.call("GetRecordStatus").catch(() => null),
+          ]);
+          live = Boolean(stream?.outputActive || record?.outputActive);
+        }
+        if (!live) {
+          // vMix: only asked when vMix is the chosen workspace, so OBS users never poll it.
+          const { getPreferredWorkspace } = await import("./workspacePreference");
+          if (getPreferredWorkspace() === "vmix") {
+            const { VmixClient, loadVmixSettings } = await import("./vmixClient");
+            const status = await new VmixClient(loadVmixSettings()).getStatus().catch(() => null);
+            live = Boolean(status?.streaming || status?.recording);
+          }
+        }
+        this.obsLive = live;
+      } catch {
+        this.obsLive = false;
+      }
+    })();
+  }
+
   private checkInactivity(): void {
     if (this.snapshot.status !== "listening") return;
 
     const now = Date.now();
+    // While OBS or vMix is live, "no words" is normal (worship, prayer) and must not trigger
+    // "Are you still using Voice AI?". What matters is whether audio is reaching the mic: if
+    // sound is arriving, stay on and stay quiet; only if it has been silent/flat for a while
+    // (dead or muted mic) ask, and judge it by the last loud audio, not the last words.
+    this.refreshObsLive(now);
+    const liveSilenceMs = LmDockService.LIVE_SILENCE_MIN * 60 * 1000;
+    const audioHeard = this.lastLoudAudioAt > 0 && now - this.lastLoudAudioAt < liveSilenceMs;
+    if (this.obsLive && audioHeard) {
+      if (this.inactivityPromptActive) this.confirmStillUsing();
+      this.lastSpeechReceivedAt = now;
+      this.snapshot = { ...this.snapshot, lastSpeechAt: now };
+      this.syncNativeGuard();
+      return;
+    }
+    if (this.obsLive && !this.inactivityPromptActive && this.currentInactivityThresholdMs !== liveSilenceMs) {
+      this.currentInactivityThresholdMs = liveSilenceMs;
+      this.syncNativeGuard();
+    }
     const lastSpeech = this.snapshot.lastSpeechAt ?? this.snapshot.startedAt ?? now;
 
     if (!this.inactivityPromptActive) {

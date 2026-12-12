@@ -38,7 +38,7 @@ export interface AdminControls {
   features: Record<FeatureSwitchKey, boolean>;
   speech: {
     /** AssemblyAI realtime model used for Speech-to-Scripture. */
-    model: "universal-streaming-english" | "universal-streaming-multilingual";
+    model: "universal-streaming-english" | "universal-streaming-multilingual" | "assemblyai-stt-3-7-realtime" | "universal-3-6-pro";
     /**
      * Fair-use cap: max Speech-to-Scripture minutes per day for trial and paid users.
      * 0 = no cap. Free users use transcriptionPricing.freeDailyMinutes (Admin → Credits).
@@ -312,15 +312,15 @@ const DEFAULTS: Omit<PlatformSettings, "_id" | "updatedAt" | "updatedBy"> = {
   credits: {
     freePlanCredits: 50,
     trialCredits: 500,
-    basicCredits: 50,
-    growthCredits: 2000,
+    basicCredits: 720,
+    growthCredits: 1800,
     proCredits: -1,
     translationCost: 1,
     speechToScriptureCost: 2,
     aiSummaryCost: 3,
   },
   transcriptionPricing: {
-    providerCostPerHourUSD: 0.027,
+    providerCostPerHourUSD: 0.15,
     profitPerHourNGN: 40,
     freeDailyMinutes: 15,
     freeWeeklyMinutes: 60,

@@ -220,6 +220,8 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
             options={[
               { value: "universal-streaming-english", label: "Universal Streaming — English (most accurate)" },
               { value: "universal-streaming-multilingual", label: "Universal Streaming — Multilingual" },
+              { value: "assemblyai-stt-3-7-realtime", label: "Newer model — ambient & worship (takes song lyrics as context)" },
+              { value: "universal-3-6-pro", label: "Newer model — Universal 3.6 Pro (takes song lyrics as context)" },
             ]}
           />
           <Input

@@ -8,6 +8,7 @@
 
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { Send } from "./icons/NativeIcons";
+import "./MultistreamStatusPanel.css";
 import type { BroadcastPersonProfile } from "../services/broadcastSettingsService";
 import type { MultistreamUsageInfo } from "../services/broadcastUsageService";
 import {
@@ -73,6 +74,8 @@ export function MultistreamStatusPanel({
 
   if (delivery.length === 0 && !workspace) return null;
 
+  // Pulse "Send to OBS" until OBS has the current destinations.
+  const needsSend = freshness !== "applied" && !applying && delivery.length > 0;
   const statusFor = (id: string) => forThisProfile?.destinations.find((d) => d.id === id);
 
   let headline: string;
@@ -120,7 +123,7 @@ export function MultistreamStatusPanel({
             {icon}
             <div><h2>Where your stream goes</h2><p>These platforms will be streamed when you go live in OBS.</p></div>
           </div>
-          <button type="button" className="broadcast-send-obs" onClick={onApply} disabled={applying || delivery.length === 0}>
+          <button type="button" className={`broadcast-send-obs${needsSend ? " multistream-send-pulse" : ""}`} onClick={onApply} disabled={applying || delivery.length === 0} data-needs-send={needsSend || undefined}>
             <Send size={19} />{applying ? "Applying…" : "Send to OBS"}
           </button>
         </div>
@@ -131,7 +134,7 @@ export function MultistreamStatusPanel({
           <span style={{ color: headlineColor, fontWeight: 600 }}>{headline}</span>
         </div>
         {freshness !== "applied" && (
-          <button type="button" onClick={onApply} disabled={applying} style={applyBtn}>
+          <button type="button" className={needsSend ? "multistream-send-pulse" : undefined} onClick={onApply} disabled={applying} style={applyBtn} data-needs-send={needsSend || undefined}>
             {applying ? "Applying…" : freshness === "none" ? "Send to OBS" : "Apply changes"}
           </button>
         )}

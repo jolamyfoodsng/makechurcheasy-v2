@@ -8,6 +8,7 @@
 
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import Icon from "../DockIcon";
+import { useInstalledTranslations } from "../useInstalledTranslations";
 import { parseScriptureReference } from "../../services/scriptureParser";
 import { resolveScriptureProjection } from "../../services/scriptureProjection";
 import type { VoiceBibleCandidate } from "../../services/voiceBibleTypes";
@@ -284,6 +285,7 @@ interface HeardVerseEditFormProps {
 
 /** Correct a misheard verse: change the reference or version, trim the text. */
 export function HeardVerseEditForm({ candidate, translation, showDisabled, onCancel, onSave }: HeardVerseEditFormProps) {
+  const installedTranslations = useInstalledTranslations();
   const original = candidate as VerseAiEditedCandidate;
   const heardLabel = useRef(candidate.label).current;
   const [reference, setReference] = useState(candidate.label);
@@ -394,7 +396,10 @@ export function HeardVerseEditForm({ candidate, translation, showDisabled, onCan
               setTextTouched(false);
             }}
           >
-            {VERSE_AI_TRANSLATIONS.map((code) => (
+            {(installedTranslations.some((o) => o.value === version)
+              ? installedTranslations.map((o) => o.value)
+              : [...installedTranslations.map((o) => o.value), version]
+            ).map((code) => (
               <option key={code} value={code}>{code}</option>
             ))}
           </select>

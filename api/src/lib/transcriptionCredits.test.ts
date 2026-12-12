@@ -7,6 +7,8 @@ import {
   formatDurationSummary,
   calculateTopupPricing,
   PLAN_INCLUDED_SECONDS,
+  getSpeechModelCostUsdPerHour,
+  SPEECH_MODEL_COST_USD_PER_HOUR,
   SECONDS_PER_CREDIT,
   CREDITS_PER_HOUR,
 } from "./transcriptionCredits";
@@ -59,7 +61,7 @@ test("calculateTopupPricing returns valid packages and currency math", async () 
 
   assert.equal(result.currency, "NGN");
   assert.ok(result.usdRate > 0);
-  assert.equal(result.providerCostPerHourUSD, 0.027);
+  assert.equal(result.providerCostPerHourUSD, 0.15);
   assert.equal(result.profitPerHourNGN, 40);
   assert.ok(result.sellingPricePerHour > 40);
 
@@ -117,4 +119,14 @@ test("deduction priority logic correctly splits included and purchased balances"
   assert.equal(r3.newIncluded, 0);
   assert.equal(r3.newPurchased, 80);
   assert.equal(r3.source, "purchased");
+});
+
+test("each speech model has the cost AssemblyAI charges, and the price follows the dearest model in use", () => {
+  assert.equal(getSpeechModelCostUsdPerHour("universal-streaming-english"), 0.15);
+  assert.equal(getSpeechModelCostUsdPerHour("assemblyai-stt-3-7-realtime"), 0.30);
+  assert.equal(getSpeechModelCostUsdPerHour("universal-3-6-pro"), 0.45);
+  // An unknown or missing model is priced as the standard one, never as free.
+  assert.equal(getSpeechModelCostUsdPerHour("something-new"), 0.15);
+  assert.equal(getSpeechModelCostUsdPerHour(undefined), 0.15);
+  for (const cost of Object.values(SPEECH_MODEL_COST_USD_PER_HOUR)) assert.ok(cost >= 0.15);
 });

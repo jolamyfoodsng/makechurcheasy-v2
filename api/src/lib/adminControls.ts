@@ -103,7 +103,8 @@ export function sanitizeAdminControls(raw: Record<string, unknown>): AdminContro
   const sp = r.speech ?? {};
   const su = r.signup ?? {};
   const st = r.support ?? {};
-  const model = sp.model === "universal-streaming-multilingual" ? "universal-streaming-multilingual" : "universal-streaming-english";
+  const SPEECH_MODELS = ["universal-streaming-english", "universal-streaming-multilingual", "assemblyai-stt-3-7-realtime", "universal-3-6-pro"] as const;
+  const model = SPEECH_MODELS.find((m) => m === sp.model) ?? "universal-streaming-english";
   const domains = Array.isArray(su.blockedDomains)
     ? su.blockedDomains
     : String(su.blockedDomains ?? "").split(/[\s,]+/);

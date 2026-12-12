@@ -33,7 +33,7 @@ import {
 } from "../../lowerthirds/contentSlots";
 import type { SlotStylePatch, SlotStyleScope } from "../../lowerthirds/contentSlots";
 import { buildOverlayUrl } from "../../lowerthirds/lowerThirdObsService";
-import { isLogoVariable, resolveOverlayAssetUrl } from "../../lowerthirds/runtimeBranding";
+import { resolveOverlayAssetUrl } from "../../lowerthirds/runtimeBranding";
 import { isSpeakerTheme } from "../../lowerthirds/speakerThemeUtils";
 import type {
   LTAnimationIn,
@@ -62,6 +62,7 @@ import { describeField } from "../../lowerthirds/fieldGuide";
 import { looksLikeLongTextField } from "../../lowerthirds/graphicPackages";
 import type { ChurchThemeLike } from "../../lowerthirds/churchDefaults";
 import { applyChurchDefaults, churchAwareDefaults, sameValues } from "../../lowerthirds/churchDefaults";
+import { speakerValuesFor } from "../../lowerthirds/speakerFill";
 import { getSafeFileName, saveToDisk } from "../dockUploadService";
 import GivingBankFields, { hasGivingBankFields, isGivingBankFieldKey } from "../components/GivingBankFields";
 import Icon from "../DockIcon";
@@ -528,63 +529,8 @@ export default function DockLowerThirdEditor({
     const resolvedRole = sp.role || roleMap.get(sp.name.trim().toLowerCase()) || "";
     const ministry = getMinistryData();
     const churchName = ministry.churchName || "";
-    const resolvedSpeakerImage = sp.imageUrl ? resolveOverlayAssetUrl(sp.imageUrl) : "";
-
-    setVariableValues((prev) => {
-      const next = { ...prev };
-      for (const v of theme.variables) {
-        const key = v.key.toLowerCase();
-        const label = (v.label || "").toLowerCase();
-        const hint = `${key} ${label}`;
-        const logoField = isLogoVariable(v);
-
-        const isSpeakerImageField =
-          !logoField && (
-            String(v.type || "").toLowerCase() === "image"
-            || key === "image"
-            || hint.includes("photo")
-            || hint.includes("avatar")
-            || hint.includes("picture")
-          );
-
-        // Name fields: exact key matches + label/hint heuristics
-        const isNameField =
-          !isSpeakerImageField && (
-            key === "name" || key === "fullname" || key === "firstname" || key === "lastname"
-            || hint.includes("name") || hint.includes("speaker") || hint.includes("pastor")
-          );
-
-        // Title/role fields: exact key matches + label/hint heuristics
-        const isTitleField =
-          !isSpeakerImageField && (
-            key === "title" || key === "role" || key === "position" || key === "subtitle"
-            || hint.includes("title") || hint.includes("role") || hint.includes("position")
-          );
-
-        // Ministry/church fields
-        const isChurchField =
-          !isSpeakerImageField && (
-            key === "ministry" || key === "church" || key === "organization"
-            || hint.includes("ministry") || hint.includes("church")
-          );
-
-        if (isNameField && (key === "firstname" || key === "lastname")) {
-          // Separate first/last fields (Motion straps): split the speaker's name.
-          const parts = sp.name.trim().split(/\s+/);
-          next[v.key] = key === "firstname" ? (parts.length > 1 ? parts.slice(0, -1).join(" ") : parts[0] || "") : (parts.length > 1 ? parts[parts.length - 1] : "");
-        } else if (isNameField) {
-          next[v.key] = sp.name;
-        } else if (isTitleField) {
-          const combined = [resolvedRole, churchName].filter(Boolean).join(", ");
-          next[v.key] = combined || resolvedRole || v.defaultValue || "";
-        } else if (isChurchField) {
-          next[v.key] = churchName || v.defaultValue || "";
-        } else if (isSpeakerImageField) {
-          next[v.key] = resolvedSpeakerImage || v.defaultValue || "";
-        }
-      }
-      return next;
-    });
+    const patch = speakerValuesFor(theme.variables, sp, churchName, resolvedRole);
+    setVariableValues((prev) => ({ ...prev, ...patch }));
   }, [selectedSpeakerIdx, speakers, theme, isCurrentThemeSpeaker]);
 
   const dismissSpeakerHint = useCallback(() => {

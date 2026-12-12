@@ -81,4 +81,35 @@ describe("decideFollow", () => {
     expect(decideFollow([], 0, hear("a b c d e f")).move).toBe(false);
     expect(decideFollow(song, 9, hear("a b c d e f")).move).toBe(false);
   });
+
+  it("puts a slide up when nothing is on screen and the keywords clearly match", () => {
+    const d = decideFollow(song, -1, hear("all my life you have been so so good"));
+    expect(d).toMatchObject({ idx: 2, move: true });
+  });
+
+  it("matches by keywords when the engine mishears the order", () => {
+    const d = decideFollow(song, 0, hear("faithful you have been all my life"));
+    expect(d).toMatchObject({ idx: 2, move: true });
+  });
+
+  it("waits when a few common words fit two different slides far away", () => {
+    const many = [
+      { label: "A", text: "Water in the desert" },
+      { label: "B", text: "Mountains bow down" },
+      { label: "C", text: "Rivers run to You" },
+      { label: "D", text: "Hold me close" },
+      { label: "E", text: "Even in my weakness you are good\nGood good" },
+      { label: "F", text: "Even when broken you are good\nGood good" },
+    ];
+    expect(decideFollow(many, 0, hear("you are good")).move).toBe(false);
+  });
+
+  it("picks the near one of two different slides that share the heard words", () => {
+    const near = [
+      { label: "A", text: "Water in the desert" },
+      { label: "B", text: "Even in my weakness you are good" },
+      { label: "C", text: "Even when broken you are good" },
+    ];
+    expect(decideFollow(near, 0, hear("you are good")).idx).toBe(1);
+  });
 });

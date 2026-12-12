@@ -3,6 +3,7 @@ export { normalizeLmOverlayMode } from "../../services/lmSettings";
 import { resolveScriptureProjection, isConfidentScriptureSuggestion } from "../../services/scriptureProjection";
 import { useState, useEffect, useCallback, useRef, useMemo, type MutableRefObject } from "react";
 import { useTranslation } from "react-i18next";
+import { useInstalledTranslations } from "../useInstalledTranslations";
 import { Copy, Edit2, MonitorUp, Check, StickyNote, MoreHorizontal, X, MicOff, StopCircle, HelpCircle } from "../../components/icons/NativeIcons";
 import ModalDialog, { ModalPanel } from "../../components/ModalDialog";
 import { useAppTheme } from "../../hooks/useAppTheme";
@@ -393,6 +394,7 @@ export default function DockLmTab({
   controlRef,
 }: DockLmTabProps = {}) {
   const { t } = useTranslation();
+  const installedTranslations = useInstalledTranslations();
   useAppTheme();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const allowLocalMicControls = presentationLinkMode && enablePresentationMicControls;
@@ -2364,6 +2366,12 @@ export default function DockLmTab({
       {activeTab === "transcript" && (
         <div style={S.tabContent}>
           <div style={S.transcriptSectionFull}>
+            <div style={S.transcriptHint}>
+              {t(
+                "lm.transcriptHint",
+                "Click a line to copy it. Double-click to select lines, then copy, edit, save in Notes or show on screen. Right-click a line for the same options.",
+              )}
+            </div>
             <div style={S.transcriptFeed} ref={transcriptRef}>
               {recentEntries.length === 0 && (
                 <div style={S.sectionEmpty}>
@@ -2979,11 +2987,12 @@ export default function DockLmTab({
                     value={settings.translation}
                     onChange={(e) => updateSetting("translation", e.target.value)}
                   >
-                    <option value="KJV">KJV</option>
-                    <option value="NKJV">NKJV</option>
-                    <option value="NIV">NIV</option>
-                    <option value="ESV">ESV</option>
-                    <option value="NLT">NLT</option>
+                    {(installedTranslations.some((o) => o.value === settings.translation)
+                      ? installedTranslations
+                      : [...installedTranslations, { value: settings.translation, label: settings.translation }]
+                    ).map((option) => (
+                      <option key={option.value} value={option.value}>{option.value}</option>
+                    ))}
                   </select>
                 </div>
               </div>
@@ -3440,6 +3449,18 @@ const S: Record<string, React.CSSProperties> = {
     justifyContent: "center",
     gap: 8,
     padding: 16,
+  },
+  transcriptHint: {
+    flexShrink: 0,
+    position: "sticky",
+    top: 0,
+    zIndex: 2,
+    background: "var(--dock-bg, var(--surface))",
+    padding: "6px 12px",
+    fontSize: 11,
+    lineHeight: 1.4,
+    color: "var(--dock-text-dim, var(--text-muted))",
+    borderBottom: "1px solid var(--border-subtle)",
   },
   sectionEmptyText: {
     fontSize: 11,

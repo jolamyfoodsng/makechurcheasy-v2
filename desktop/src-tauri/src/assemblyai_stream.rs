@@ -55,13 +55,41 @@ fn realtime_model() -> String {
         .unwrap_or_default();
     let valid = matches!(
         chosen.as_str(),
-        "universal-streaming-english" | "universal-streaming-multilingual"
+        "universal-streaming-english"
+            | "universal-streaming-multilingual"
+            | "assemblyai-stt-3-7-realtime"
+            | "universal-3-6-pro"
     );
     if valid {
         chosen
     } else {
         REALTIME_MODEL.to_string()
     }
+}
+
+/// The newer speech models take a free-text `prompt` (context about the audio) and do not take
+/// `format_turns`. The older universal-streaming models take neither the prompt nor that change.
+fn model_takes_context(model: &str) -> bool {
+    matches!(model, "assemblyai-stt-3-7-realtime" | "universal-3-6-pro")
+}
+
+/// Longest context the speech service accepts, in characters.
+const MAX_CONTEXT_CHARS: usize = 1750;
+
+/// Context for the audio (for worship: the lyrics of the song being sung). Set by the app while
+/// Follow singing is on; empty = none. Only sent to models that take it.
+static SPEECH_CONTEXT: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+/// Detection speed of the running stream, so a context update keeps the same turn timing.
+static CURRENT_DETECTION: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
+
+fn clean_context(text: &str) -> String {
+    let collapsed = text.split_whitespace().collect::<Vec<_>>().join(" ");
+    collapsed.chars().take(MAX_CONTEXT_CHARS).collect()
+}
+
+fn current_context() -> String {
+    SPEECH_CONTEXT.lock().map(|c| c.clone()).unwrap_or_default()
 }
 const TARGET_RATE: u32 = 16_000;
 const CHUNK_MS: u64 = 50;
@@ -308,6 +336,10 @@ pub async fn start_assemblyai_stream(
     if let Ok(mut model) = SPEECH_MODEL_OVERRIDE.lock() {
         *model = speech_model.unwrap_or_default();
     }
+    // A new session starts with no song context; Follow singing sends it again once listening.
+    if let Ok(mut context) = SPEECH_CONTEXT.lock() {
+        context.clear();
+    }
     // Guard against double-start
     {
         let guard = state.is_streaming.lock().map_err(|e| e.to_string())?;
@@ -324,6 +356,9 @@ pub async fn start_assemblyai_stream(
     let audio_ready = Arc::new(AtomicBool::new(false));
     let audio_drop_count = Arc::new(AtomicU32::new(0));
     let (profile_tx, profile_rx) = mpsc::channel::<RealtimeProfile>(4);
+    if let Ok(mut speed) = CURRENT_DETECTION.lock() {
+        *speed = detection_speed.clone().unwrap_or_default();
+    }
     let profile = realtime_profile(detection_speed.as_deref());
 
     // One-shot: signal the WS task to shut down.
@@ -907,12 +942,13 @@ fn apply_realtime_credential(endpoint: &str, credential: &str) -> (String, Optio
 }
 
 fn build_realtime_endpoint(profile: &RealtimeProfile) -> String {
-    let params = [
-        ("speech_model", realtime_model()),
+    let model = realtime_model();
+    let takes_context = model_takes_context(&model);
+    let mut params = vec![
+        ("speech_model", model),
         ("encoding", "pcm_s16le".to_string()),
         ("sample_rate", TARGET_RATE.to_string()),
         ("include_partial_turns", "true".to_string()),
-        ("format_turns", "true".to_string()),
         ("min_turn_silence", profile.min_turn_silence_ms.to_string()),
         ("max_turn_silence", profile.max_turn_silence_ms.to_string()),
         (
@@ -921,6 +957,15 @@ fn build_realtime_endpoint(profile: &RealtimeProfile) -> String {
         ),
         ("session_heartbeat", "true".to_string()),
     ];
+    if takes_context {
+        let context = current_context();
+        if !context.is_empty() {
+            params.push(("prompt", context));
+        }
+    } else {
+        // The older models are told to format finished turns; the newer ones always do.
+        params.push(("format_turns", "true".to_string()));
+    }
 
     let query = params
         .iter()
@@ -939,13 +984,19 @@ where
     S: SinkExt<Message> + Unpin,
     <S as futures_util::Sink<Message>>::Error: std::fmt::Display,
 {
-    let update = serde_json::json!({
+    let mut update = serde_json::json!({
         "type": "UpdateConfiguration",
         "keyterms_prompt": REALTIME_KEYTERMS,
         "min_turn_silence": profile.min_turn_silence_ms,
         "max_turn_silence": profile.max_turn_silence_ms,
-    })
-    .to_string();
+    });
+    if model_takes_context(&realtime_model()) {
+        let context = current_context();
+        if !context.is_empty() {
+            update["prompt"] = serde_json::Value::String(context);
+        }
+    }
+    let update = update.to_string();
 
     write
         .send(Message::Text(update.into()))
@@ -1102,6 +1153,9 @@ pub async fn set_assemblyai_stream_speed(
     state: State<'_, AssemblyAiStreamState>,
     detection_speed: String,
 ) -> Result<(), String> {
+    if let Ok(mut speed) = CURRENT_DETECTION.lock() {
+        *speed = detection_speed.clone();
+    }
     let profile = realtime_profile(Some(detection_speed.as_str()));
     let sender = {
         let guard = state.profile_tx.lock().map_err(|e| e.to_string())?;
@@ -1115,6 +1169,39 @@ pub async fn set_assemblyai_stream_speed(
             .map_err(|e| format!("Failed to update AssemblyAI realtime profile: {e}"))?;
     }
 
+    Ok(())
+}
+
+/// Sets the context for the audio while a song is sung (the song's lyrics). It helps the speech
+/// service spell what it hears; it does not choose any slide. Sent on the open stream when the model
+/// takes context; models that do not simply ignore it. An empty text clears it.
+#[tauri::command]
+pub async fn set_assemblyai_context(
+    state: State<'_, AssemblyAiStreamState>,
+    text: String,
+) -> Result<(), String> {
+    let cleaned = clean_context(&text);
+    if let Ok(mut context) = SPEECH_CONTEXT.lock() {
+        if *context == cleaned {
+            return Ok(());
+        }
+        *context = cleaned;
+    }
+    if !model_takes_context(&realtime_model()) {
+        return Ok(());
+    }
+    let speed = CURRENT_DETECTION.lock().map(|s| s.clone()).unwrap_or_default();
+    let profile = realtime_profile(if speed.is_empty() { None } else { Some(speed.as_str()) });
+    let sender = {
+        let guard = state.profile_tx.lock().map_err(|e| e.to_string())?;
+        guard.clone()
+    };
+    if let Some(sender) = sender {
+        sender
+            .send(profile)
+            .await
+            .map_err(|e| format!("Failed to send context to the speech service: {e}"))?;
+    }
     Ok(())
 }
 
@@ -1394,6 +1481,22 @@ mod tests {
         assert_eq!(header.as_deref(), Some("rawkey"));
     }
     use super::*;
+
+    #[test]
+    fn only_the_newer_models_take_song_context() {
+        assert!(model_takes_context("assemblyai-stt-3-7-realtime"));
+        assert!(model_takes_context("universal-3-6-pro"));
+        assert!(!model_takes_context("universal-streaming-english"));
+        assert!(!model_takes_context("universal-streaming-multilingual"));
+    }
+
+    #[test]
+    fn context_is_tidied_and_kept_under_the_limit() {
+        assert_eq!(clean_context("  Great  is\n Thy   faithfulness "), "Great is Thy faithfulness");
+        let long = "word ".repeat(1000);
+        assert!(clean_context(&long).chars().count() <= MAX_CONTEXT_CHARS);
+        assert_eq!(clean_context("   "), "");
+    }
 
     #[test]
     fn a_formatted_partial_reference_stays_provisional() {

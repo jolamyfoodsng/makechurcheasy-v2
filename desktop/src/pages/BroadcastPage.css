@@ -1832,3 +1832,67 @@
   line-height: 1.4;
   min-width: 0;
 }
+
+/* Add another channel: make it plain that each platform is a button to click. */
+.broadcast-add-another-strip {
+  padding: 16px;
+  border: 1px dashed var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+}
+.broadcast-add-another-heading {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.broadcast-add-another-label {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+.broadcast-add-another-hint {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+.broadcast-add-another-buttons .broadcast-pill-btn {
+  background: var(--surface);
+  border-color: var(--border-strong);
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.broadcast-add-another-buttons .broadcast-pill-btn:hover:not(:disabled) {
+  background: var(--primary-soft);
+  border-color: var(--primary);
+}
+.broadcast-add-another-buttons .broadcast-pill-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.broadcast-add-another-buttons .broadcast-pill-btn .broadcast-pill-btn__plus {
+  width: 16px;
+  height: 16px;
+  color: var(--primary);
+}
+
+/* First channel: the empty box is centred and its one button is the obvious next step. */
+.broadcast-empty-channels-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+}
+.broadcast-empty-channels-box .broadcast-empty-add-btn {
+  margin-top: 8px;
+  min-height: 40px;
+  padding: 0 24px;
+  font-size: 14px;
+}
+
+/* "How it works" sits at the top right of the banner. */
+.broadcast-hero-banner > .broadcast-hero-how-it-works-btn {
+  align-self: flex-start;
+  flex-shrink: 0;
+  margin-left: 0;
+}

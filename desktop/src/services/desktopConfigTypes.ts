@@ -140,7 +140,7 @@ export type DesktopFeatureSwitch =
 
 export interface DesktopAdminControls {
   features: Record<DesktopFeatureSwitch, boolean>;
-  speech: { model: "universal-streaming-english" | "universal-streaming-multilingual" };
+  speech: { model: "universal-streaming-english" | "universal-streaming-multilingual" | "assemblyai-stt-3-7-realtime" | "universal-3-6-pro" };
   /** The Support window (see supportContent.ts). */
   support: SupportContent;
 }

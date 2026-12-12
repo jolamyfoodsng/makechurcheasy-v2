@@ -10568,6 +10568,7 @@ pub fn run() {
             assemblyai_stream::is_assemblyai_streaming,
             assemblyai_stream::set_microphone_gain,
             assemblyai_stream::set_assemblyai_stream_speed,
+            assemblyai_stream::set_assemblyai_context,
             voice_guard::voice_guard_keep_alive,
             close_app_confirmed,
             set_update_close_guard,

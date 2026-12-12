@@ -51,6 +51,7 @@ import {
   type CloudStorageUsage,
 } from "./cloudBackupFiles";
 import { getOverlayBaseUrl } from "./overlayUrl";
+import { collectDockSettingsForBackup, restoreDockSettingsFromBackup } from "./dockSettingsBackup";
 import type { MediaItem } from "../library/libraryTypes";
 
 // ── Events & Keys ───────────────────────────────────────────────────────────
@@ -206,6 +207,8 @@ export interface CloudSyncSnapshot {
       customThemes?: string | null;
       /** The logo picked in Studio settings (a picture, as a data URL). */
       studioLogoData?: string;
+      /** The Dock's own saved settings (scene routing, quick settings, preferences, looks). */
+      dockSettings?: Record<string, unknown>;
     };
     media?: {
       items: MediaItem[];
@@ -578,6 +581,7 @@ export async function createLocalSnapshot(options: {
       settings: {
         mvSettings: sanitizedMvSettings,
         customThemes,
+        dockSettings: collectDockSettingsForBackup(),
         ...(studioLogoData ? { studioLogoData } : {}),
       },
       ...(includeMedia ? { media: { items: mediaItems } } : {}),
@@ -670,6 +674,9 @@ export async function restoreSnapshot(
       } catch {
         // The logo could not be restored.
       }
+    }
+    if (data.settings.dockSettings) {
+      restoreDockSettingsFromBackup(data.settings.dockSettings);
     }
     if (data.settings.customThemes && typeof localStorage !== "undefined") {
       try {

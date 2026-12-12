@@ -205,6 +205,109 @@ export async function syncChurchProfile(options: SyncOptions = {}): Promise<Sync
   }
 }
 
+export interface ChurchProfileEdits {
+  churchName: string;
+  speakers: Array<{ name: string; role: string; imageUrl?: string; isMain?: boolean }>;
+  brand: { primaryColor: string; secondaryColor: string; accentColor: string; fontFamily: string };
+}
+
+export interface SaveProfileResult {
+  success: boolean;
+  message: string;
+}
+
+/** A photo address the website can show (not a file on this computer). */
+function isWebImageUrl(url: string): boolean {
+  return /^https?:\/\//i.test(url) || url.startsWith("/uploads/");
+}
+
+/**
+ * Save edits made in the app (church name, pastors / speakers, brand colours and font) to the
+ * church profile on the web, then keep the local copy the lower-thirds read in step.
+ * Photos and the logo stay as the website has them: this never sends a file path from this computer.
+ */
+export async function saveChurchProfileEdits(edits: ChurchProfileEdits): Promise<SaveProfileResult> {
+  try {
+    await initAuthStore();
+    const session = getSession();
+    if (!session?.user?.id || !session.deviceId) {
+      return { success: false, message: "Sign in to save changes to your church profile." };
+    }
+    const headers = { "X-User-Id": session.user.id, "X-Device-Id": session.deviceId };
+
+    // What the website holds now: its branding (logo, favicon) and speaker photos are kept.
+    let remote: ChurchProfile | null = null;
+    try {
+      const res = await fetch(`${API_BASE}/api/device/church-profile`, { headers });
+      if (res.ok) remote = await res.json();
+    } catch {
+      return { success: false, message: "Could not reach the server. Check your connection and try again." };
+    }
+    const remotePhotoByName = new Map<string, string>();
+    for (const speaker of Array.isArray(remote?.speakers) ? remote!.speakers : []) {
+      if (speaker.name && speaker.imageUrl) remotePhotoByName.set(speaker.name.trim().toLowerCase(), speaker.imageUrl);
+    }
+
+    const speakers = edits.speakers
+      .map((speaker) => ({
+        name: speaker.name.trim(),
+        role: speaker.role.trim(),
+        isMain: Boolean(speaker.isMain),
+        imageUrl: remotePhotoByName.get(speaker.name.trim().toLowerCase())
+          || (speaker.imageUrl && isWebImageUrl(speaker.imageUrl) ? speaker.imageUrl : ""),
+      }))
+      .filter((speaker) => speaker.name.length > 0);
+
+    const res = await fetch(`${API_BASE}/api/device/church-profile`, {
+      method: "PUT",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({
+        churchName: edits.churchName.trim(),
+        speakers,
+        branding: {
+          logoUrl: remote?.branding?.logoUrl || "",
+          faviconUrl: remote?.branding?.faviconUrl || "",
+          primaryColor: edits.brand.primaryColor.trim(),
+          secondaryColor: edits.brand.secondaryColor.trim(),
+          accentColor: edits.brand.accentColor.trim(),
+          fontFamily: edits.brand.fontFamily.trim(),
+        },
+      }),
+    });
+    if (!res.ok) {
+      return { success: false, message: res.status === 404 || res.status === 405
+        ? "The server does not accept saving from the app yet. Edit it on makechurcheazy.com for now."
+        : "Could not save your changes. Try again in a moment." };
+    }
+    const saved = (await res.json()) as ChurchProfile;
+
+    // Local copy: keep the photos already on this computer, so nothing re-downloads.
+    const localPhotoByName = new Map<string, string>();
+    for (const speaker of edits.speakers) {
+      if (speaker.name.trim() && speaker.imageUrl) localPhotoByName.set(speaker.name.trim().toLowerCase(), speaker.imageUrl);
+    }
+    const localSpeakers = speakers.map((speaker) => ({
+      ...speaker,
+      imageUrl: localPhotoByName.get(speaker.name.toLowerCase()) || speaker.imageUrl,
+    }));
+    updateSettings({
+      churchName: saved.churchName || edits.churchName.trim(),
+      churchProfileUpdatedAt: saved.updatedAt || "",
+      brandColor: edits.brand.primaryColor.trim(),
+      brandSecondaryColor: edits.brand.secondaryColor.trim(),
+      brandAccentColor: edits.brand.accentColor.trim(),
+      brandFontFamily: edits.brand.fontFamily.trim(),
+      pastorSpeakers: localSpeakers,
+      pastorNames: localSpeakers.map((speaker) => speaker.name).join("\n"),
+      mainPastorName: localSpeakers.find((speaker) => speaker.isMain)?.name || "",
+    });
+    return { success: true, message: "Saved to your church profile." };
+  } catch (err) {
+    console.error("[churchProfileSync] Save failed:", err);
+    return { success: false, message: "Could not save your changes. Try again in a moment." };
+  }
+}
+
 const AUTO_REFRESH_INTERVAL_MS = 5 * 60 * 1000;
 const AUTO_REFRESH_MIN_GAP_MS = 60 * 1000;
 let _autoRefreshStarted = false;

@@ -1803,7 +1803,7 @@
   "mvSettings.appearance.highContrastMode": "High contrast mode",
   "mvSettings.appearance.highContrastDesc": "Increase text & border contrast for better readability.",
   "mvSettings.branding.churchProfile": "Church Profile",
-  "mvSettings.branding.churchProfileDesc": "Identity values synced from the web dashboard. Edit at makechurcheazy.com → Church Profile.",
+  "mvSettings.branding.churchProfileDesc": "Your church name, pastors and brand colours. Edit them here and they save to your account, or edit at makechurcheazy.com → Church Profile.",
   "mvSettings.branding.syncingFromDashboard": "Syncing from web dashboard…",
   "mvSettings.branding.retry": "Retry",
   "mvSettings.branding.fillChurchProfile": "Fill Church Profile",

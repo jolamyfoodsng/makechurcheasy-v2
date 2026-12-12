@@ -27,7 +27,7 @@ function getPlanContinuationText(allocation: MultistreamPlanAllocation): string 
 }
 
 const STEPS: Array<{ title: string; text: string }> = [
-  { title: "Create Profiles", text: "One profile per account: Church Account, First Lady’s Account, Youth Ministry Account." },
+  { title: "Create Profiles", text: "One profile per account: Church Account, Pastor Account, Pastor’s Wife Account." },
   { title: "Add Channels", text: "Save YouTube and Facebook streaming details to each profile once." },
   { title: "Select a Profile", text: "Choose which setup you want to use for the current service." },
   { title: "Sync with OBS", text: "Church Eazy loads that profile's streaming setup into OBS in one click." },

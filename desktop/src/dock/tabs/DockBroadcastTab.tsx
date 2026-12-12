@@ -765,6 +765,9 @@ export default function DockBroadcastTab() {
         {/* One row per profile: tap the row to switch to it, edit and delete on the row.
             A sideways pill bar hid profiles past the third and needed a second strip
             underneath to say which one was selected. */}
+        <p className="dock-broadcast-help">
+          Step 1: tap the profile that is going live. Each profile has its own channels and stream keys.
+        </p>
         <div className="dock-broadcast-profiles" role="list">
           {store.profiles.map((p) => {
             const isActive = p.id === store.activeProfileId;
@@ -861,6 +864,11 @@ export default function DockBroadcastTab() {
               <span>Add Channel</span>
             </button>
           </div>
+
+          <p className="dock-broadcast-help">
+            Step 2: add a channel (YouTube, Facebook and more) and switch it on. Switched-on channels go live together.
+            Step 3: press Start Live Stream at the bottom.
+          </p>
 
           {activeProfile.channels.length === 0 ? (
             <div

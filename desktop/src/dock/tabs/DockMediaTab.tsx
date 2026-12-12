@@ -62,6 +62,7 @@ import { Trash2 } from "../../components/icons/NativeIcons";
 import { addMediaToActiveSchedule } from "../dockScheduleService";
 import { getUserScopedKey } from "../../services/userScopedStorage";
 import { readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
+import { readDockLastView, writeDockLastView } from "../dockLastView";
 import { isUserSelectableObsScene } from "../../services/dockSceneNames";
 import DockMediaDisplayDialog from "../components/DockMediaDisplayDialog";
 import { useTranslation } from "react-i18next";
@@ -934,7 +935,10 @@ function DockMediaTab({
   }, [downloadSuccess]);
   const [mediaPrefs, setMediaPrefs] = useState<DockMediaPreferences>(() => loadMediaPreferences());
   const [mediaFolders, setMediaFolders] = useState<string[]>(() => loadMediaFolders());
-  const [activeFolder, setActiveFolder] = useState("all");
+  const [activeFolder, setActiveFolder] = useState<string>(() => {
+    const saved = readDockLastView<{ folder: string }>("media")?.folder;
+    return typeof saved === "string" && saved ? saved : "all";
+  });
   const [localLibrary, setLocalLibrary] = useState<MediaItem[]>(() => loadLocalMediaLibrary());
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState("");
@@ -2802,6 +2806,11 @@ let _cachedGlobalUploadsDir: string | null = null;
       active: activeTargetKeys.active ? entryMap.get(activeTargetKeys.active) ?? null : null,
     });
   }, [activeTargetKeys.active, allResolvableEntries]);
+
+  // The folder being browsed comes back after a refresh, like the other filters above.
+  useEffect(() => {
+    writeDockLastView("media", { folder: activeFolder });
+  }, [activeFolder]);
 
   useEffect(() => {
     try {

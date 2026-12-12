@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { getPlanConfig, upsertPlanConfig } from "@/lib/db";
 import { getAuthUser } from "@/lib/auth";
 import { sanitizeSpecialOffers } from "@/lib/specialOffers";
+import { syncTranscriptionBalancesForPlans } from "@/lib/transcriptionCredits";
 
 /**
  * GET /api/admin/plan-config
@@ -89,7 +90,22 @@ export async function PUT(req: NextRequest) {
       body.specialOffers = sanitized;
     }
 
+    const previous = await getPlanConfig();
     const updated = await upsertPlanConfig(body);
+
+    // The time balance follows the plan credits (one credit is one minute), so a changed
+    // allowance is applied to that plan's churches right away.
+    const changedPlans = body.plans && typeof body.plans === "object"
+      ? Object.keys(body.plans).filter((tier) => {
+          if (!["trial", "basic", "growth"].includes(tier)) return false;
+          return previous.plans?.[tier]?.credits !== updated.plans?.[tier]?.credits;
+        })
+      : [];
+    if (changedPlans.length > 0) {
+      await syncTranscriptionBalancesForPlans(changedPlans, "Admin changed plan credits").catch((error) =>
+        console.warn("[plan-config PUT] Time balance sync failed:", error),
+      );
+    }
     return NextResponse.json(updated);
   } catch (error) {
     console.error("Update plan config error:", error);

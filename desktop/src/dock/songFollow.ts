@@ -3,9 +3,13 @@
  * song on screen and says which slide the singers are on. Pure functions, so it can be tested
  * without a mic.
  *
- * Every heard line stands on its own: it is never joined with earlier lines. A lyric line is a
- * match only when the heard words fit it in order, allowing small spelling slips. When two slides
- * fit equally well (a repeated chorus) it stays put. The operator's own Prev / Next always work.
+ * Every heard line stands on its own: it is never joined with earlier lines. Two ways to match:
+ *  1. Line match: the heard words fit one lyric line in order, allowing small spelling slips.
+ *  2. Keyword match (like the Bible search): most of the heard words are found in one slide, in any
+ *     order, and rarer words count for more. This puts the right lyrics up even when the engine
+ *     mishears a line or the singers repeat words.
+ * When two slides fit equally well (a repeated chorus) it stays put. The operator's own Prev / Next
+ * always work. `currentIdx` is -1 when nothing is on screen yet: a clear match then puts a slide up.
  */
 
 export interface FollowSection {
@@ -109,10 +113,64 @@ function lyricLines(sections: ReadonlyArray<FollowSection>): LyricLine[] {
   return out;
 }
 
+/** Keyword match: at least this many heard words must be found in the slide... */
+export const FOLLOW_KEYWORD_MIN_MATCH = 3;
+/** ...and at least this share of all the heard words. */
+export const FOLLOW_KEYWORD_MIN_SHARE = 0.75;
+/** With only 3 words found they must be rare enough (each word counts 1 / slides that have it). */
+export const FOLLOW_KEYWORD_MIN_RARITY = 0.6;
+/** From this many words found, rarity no longer matters. */
+export const FOLLOW_KEYWORD_STRONG_MATCH = 4;
+/** When slides tie, only one within this many slides ahead of the current one is picked. */
+export const FOLLOW_KEYWORD_NEAR_SLIDES = 3;
+
+function decideByKeywords(
+  sections: ReadonlyArray<FollowSection>,
+  currentIdx: number,
+  heardWords: ReadonlyArray<string>,
+  options: FollowOptions,
+): FollowDecision | null {
+  const heard = [...new Set(heardWords)];
+  if (heard.length < FOLLOW_KEYWORD_MIN_MATCH) return null;
+  const slideWords = sections.map((section) => followWords(section.text));
+  const has = (words: string[], word: string) => words.some((other) => sameWord(word, other));
+  const slidesWith = new Map<string, number>();
+  for (const word of heard) slidesWith.set(word, slideWords.filter((words) => has(words, word)).length);
+
+  const scored = slideWords.map((words, index) => {
+    const found = heard.filter((word) => has(words, word));
+    const rarity = found.reduce((sum, word) => sum + 1 / Math.max(1, slidesWith.get(word) ?? 1), 0);
+    return { index, count: found.length, rarity };
+  }).filter((slide) => (
+    slide.count >= FOLLOW_KEYWORD_MIN_MATCH
+    && slide.count / heard.length >= FOLLOW_KEYWORD_MIN_SHARE
+    && (slide.count >= FOLLOW_KEYWORD_STRONG_MATCH || slide.rarity >= FOLLOW_KEYWORD_MIN_RARITY)
+  ));
+  if (scored.length === 0) return null;
+
+  scored.sort((a, b) => b.count - a.count || b.rarity - a.rarity);
+  const top = scored.filter((slide) => slide.count === scored[0].count && Math.abs(slide.rarity - scored[0].rarity) < 1e-6);
+  const share = scored[0].count / heard.length;
+  const stay = (confident: boolean): FollowDecision => ({ idx: currentIdx, score: share, move: false, confident });
+  const move = (idx: number): FollowDecision => (
+    idx === currentIdx || idx === options.avoidIdx ? stay(idx === currentIdx) : { idx, score: share, move: true, confident: true }
+  );
+
+  if (top.length === 1) return move(top[0].index);
+  // Tied: the slide on screen wins; otherwise only an early, different slide just ahead is picked.
+  if (top.some((slide) => slide.index === currentIdx)) return stay(true);
+  const texts = new Set(top.map((slide) => slideWords[slide.index].join(" ")));
+  if (texts.size === 1 || currentIdx < 0) return stay(false);
+  const ahead = top
+    .filter((slide) => slide.index > currentIdx && slide.index - currentIdx <= FOLLOW_KEYWORD_NEAR_SLIDES)
+    .sort((a, b) => a.index - b.index)[0];
+  return ahead ? move(ahead.index) : stay(false);
+}
+
 /**
- * Decides which slide the singers are on, from the newest heard line only.
- * Moves only on one clear lyric-line match. Stays put when there is too little heard, when the
- * line could be in two different slides, or when it only fits the slide already on screen.
+ * Decides which slide the singers are on, from the newest heard line only: first by lyric line,
+ * then by keywords. Stays put when there is too little heard, when the words could be in two
+ * different slides, or when they only fit the slide already on screen.
  */
 export function decideFollow(
   sections: ReadonlyArray<FollowSection>,
@@ -120,8 +178,21 @@ export function decideFollow(
   heard: ReadonlyArray<string>,
   options: FollowOptions = {},
 ): FollowDecision {
+  const byLine = decideByLine(sections, currentIdx, heard, options);
+  if (byLine.move || byLine.confident) return byLine;
+  const words = heard.slice(-FOLLOW_WINDOW_WORDS);
+  const byKeywords = decideByKeywords(sections, currentIdx, words, options);
+  return byKeywords ?? byLine;
+}
+
+function decideByLine(
+  sections: ReadonlyArray<FollowSection>,
+  currentIdx: number,
+  heard: ReadonlyArray<string>,
+  options: FollowOptions = {},
+): FollowDecision {
   const stay = (score = 0, confident = false): FollowDecision => ({ idx: currentIdx, score, move: false, confident });
-  if (sections.length === 0 || currentIdx < 0 || currentIdx >= sections.length) return stay();
+  if (sections.length === 0 || currentIdx < -1 || currentIdx >= sections.length) return stay();
   const words = heard.slice(-FOLLOW_WINDOW_WORDS);
   if (words.length < FOLLOW_MIN_WORDS) return stay();
 

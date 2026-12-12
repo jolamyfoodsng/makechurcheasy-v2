@@ -710,3 +710,32 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* "How it works": the steps open under this button. */
+.mvg-how {
+  margin-top: 8px;
+}
+.mvg-how__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--accent-blue);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+.mvg-how__toggle:hover {
+  background: var(--primary);
+  color: #ffffff;
+}
+.mvg-how__toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}

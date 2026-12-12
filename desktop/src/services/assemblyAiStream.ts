@@ -47,7 +47,10 @@ export function connectAssemblyAiStream(
   sampleRate: number,
   callbacks: AssemblyAiCallbacks,
 ): AssemblyAiStreamHandle {
-  const url = `${WS_BASE}?sample_rate=${sampleRate}&encoding=pcm_s16le&format_turns=true&token=${encodeURIComponent(apiKey)}&speech_model=${encodeURIComponent(getAdminControls().speech.model)}`;
+  const speechModel = getAdminControls().speech.model;
+  // The newer models always format finished turns and take no format_turns setting.
+  const formatTurns = speechModel === "assemblyai-stt-3-7-realtime" || speechModel === "universal-3-6-pro" ? "" : "&format_turns=true";
+  const url = `${WS_BASE}?sample_rate=${sampleRate}&encoding=pcm_s16le${formatTurns}&token=${encodeURIComponent(apiKey)}&speech_model=${encodeURIComponent(speechModel)}`;
 
   let ws: WebSocket | null = null;
   let closed = false;

@@ -355,6 +355,7 @@ function OBSDisconnectedModal({ onClose }: { onClose: () => void }) {
 export default function MultiViewGalleryPage() {
   const { t } = useTranslation();
   const [search, setSearch] = useState("");
+  const [howOpen, setHowOpen] = useState(false);
   const [filter, setFilter] = useState<GalleryLayoutCategory | "all" | "my">("all");
   const [previewLayout, setPreviewLayout] = useState<GalleryLayout | null>(null);
   const [obsConnected, setObsConnected] = useState(obsService.status === "connected");
@@ -715,14 +716,31 @@ export default function MultiViewGalleryPage() {
             <p className="app-page__eyebrow">{t("gallery.eyebrow")}</p>
             <h1 className="app-page__title">{t("gallery.title")}</h1>
             <p className="app-page__subtitle">
-              {t("gallery.subtitle")}
+              {t("gallery.subtitleShort", "A layout shows several things on screen at once, like a camera next to Scripture.")}
             </p>
-            <ol className="mvg-steps">
-              <li>{t("gallery.howTo1", "Find a layout you like. Click Preview to see it full size.")}</li>
-              <li>{t("gallery.howTo2", "Click Add to OBS. The layout is saved to the Multi-View tab in the Dock inside OBS.")}</li>
-              <li>{t("gallery.howTo3", "In the Dock, open Multi-View and pick the layout. Fill each box with what you want there: an OBS scene (such as a camera), Scripture, a picture, a video or an overlay.")}</li>
-              <li>{t("gallery.howTo4", "Send it to OBS. You can change what is in each box at any time.")}</li>
-            </ol>
+            <div className="mvg-how">
+              <button
+                type="button"
+                className="mvg-how__toggle"
+                aria-expanded={howOpen}
+                aria-controls="mvg-how-steps"
+                onClick={() => setHowOpen((open) => !open)}
+              >
+                <Icon name="help_outline" size={14} />
+                <span>{t("gallery.howItWorks", "How it works")}</span>
+                <Icon name={howOpen ? "expand_less" : "expand_more"} size={14} />
+              </button>
+              {howOpen && (
+                <div id="mvg-how-steps">
+                  <ol className="mvg-steps">
+                    <li>{t("gallery.howTo1", "Find a layout you like. Click Preview to see it full size.")}</li>
+                    <li>{t("gallery.howTo2", "Click Add to OBS. The layout is saved to the Multi-View tab in the Dock inside OBS.")}</li>
+                    <li>{t("gallery.howTo3", "In the Dock, open Multi-View and pick the layout. Fill each box with what you want there: an OBS scene (such as a camera), Scripture, a picture, a video or an overlay.")}</li>
+                    <li>{t("gallery.howTo4", "Send it to OBS. You can change what is in each box at any time.")}</li>
+                  </ol>
+                </div>
+              )}
+            </div>
           </div>
         </header>
 

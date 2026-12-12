@@ -1025,6 +1025,23 @@ input[type="radio"] {
   text-wrap: pretty;
 }
 
+/* The "still transcribing" banner: the title sits above its description, not run into it. */
+.voice-bible-resume-banner__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.voice-bible-resume-banner__title {
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.voice-bible-resume-banner__copy span {
+  color: var(--text-secondary);
+}
+
 .app-btn {
   display: inline-flex;
   align-items: center;
@@ -17643,6 +17660,24 @@ html.mv-theme-light .dash-v2-footer {
   gap: 8px;
 }
 
+/* The OBS guide button: a quiet secondary action, the same neutral look as other toolbar buttons. */
+.sts3-guide-btn {
+  min-height: 28px;
+  padding: 0 10px;
+  gap: 6px;
+  background: var(--surface-raised);
+  border-color: var(--border);
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.sts3-guide-btn:hover {
+  background: var(--surface-hover);
+  border-color: var(--border-strong);
+  color: var(--text-primary);
+}
+
 .sts3-dock-btn {
   display: inline-flex;
   align-items: center;
@@ -22298,4 +22333,9 @@ video:not([controls])::-webkit-media-controls-play-button { display: none !impor
   font-size: 11px;
   font-weight: 700;
   pointer-events: none;
+}
+
+.app-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
 }

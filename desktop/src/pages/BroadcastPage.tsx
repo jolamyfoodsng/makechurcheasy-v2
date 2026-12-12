@@ -975,19 +975,17 @@ export default function BroadcastPage() {
               <Users size={13} className="broadcast-hero-chip__icon" />
               <span>Save multiple profiles</span>
             </div>
-            <button
-              type="button"
-              onClick={() => setShowHowItWorksModal(true)}
-              className="broadcast-hero-how-it-works-btn"
-              title="Learn how Multi-Platform Streaming works"
-            >
-              <HelpCircle size={13} />
-              <span>How it works</span>
-            </button>
           </div>
         </div>
-
-
+        <button
+          type="button"
+          onClick={() => setShowHowItWorksModal(true)}
+          className="broadcast-hero-how-it-works-btn"
+          title="Learn how Multi-Platform Streaming works"
+        >
+          <HelpCircle size={13} />
+          <span>How it works</span>
+        </button>
       </div>
 
       {multistreamLocked && (
@@ -1286,7 +1284,17 @@ export default function BroadcastPage() {
                   <div className="broadcast-empty-channels-box">
                     <Radio size={32} aria-hidden="true" />
                     <h4 className="broadcast-empty-title">Add your first channel</h4>
-                    <p className="broadcast-empty-subtitle">Choose a platform below to add your streaming destination.</p>
+                    <p className="broadcast-empty-subtitle">Add the platform you stream to. You pick YouTube, Facebook and others in the next step.</p>
+                    <button
+                      type="button"
+                      className="app-btn app-btn--primary broadcast-empty-add-btn"
+                      onClick={() => !isStreaming && openNewChannelModalWithPlatform(activeProfile.id, "youtube")}
+                      disabled={isStreaming}
+                      data-testid="broadcast-add-first-channel"
+                    >
+                      <Plus size={16} aria-hidden="true" />
+                      <span>Add channel</span>
+                    </button>
                   </div>
                 ) : (
                   <div className="broadcast-destination-list">
@@ -1352,8 +1360,11 @@ export default function BroadcastPage() {
                 )}
 
                 {/* Bottom Quick-Add Pill Strip (Always present to easily add more platforms) */}
-                <div className="broadcast-add-another-strip">
-                  <span className="broadcast-add-another-label">Add another channel:</span>
+                {activeProfile.channels.length > 0 && <div className="broadcast-add-another-strip">
+                  <div className="broadcast-add-another-heading">
+                    <span className="broadcast-add-another-label">Add another channel:</span>
+                    <span className="broadcast-add-another-hint">Click a platform below to add it.</span>
+                  </div>
                   <div className="broadcast-add-another-buttons">
                     <button
                       type="button"
@@ -1362,6 +1373,7 @@ export default function BroadcastPage() {
                       className="broadcast-pill-btn broadcast-pill-btn--youtube"
                       title="Add YouTube Channel"
                     >
+                      <Plus size={16} className="broadcast-pill-btn__plus" aria-hidden="true" />
                       <PlatformBadgeIcon platform="youtube" size={16} />
                       <span>YouTube</span>
                     </button>
@@ -1372,6 +1384,7 @@ export default function BroadcastPage() {
                       className="broadcast-pill-btn broadcast-pill-btn--facebook"
                       title="Add Facebook Channel"
                     >
+                      <Plus size={16} className="broadcast-pill-btn__plus" aria-hidden="true" />
                       <PlatformBadgeIcon platform="facebook" size={16} />
                       <span>Facebook</span>
                     </button>
@@ -1382,6 +1395,7 @@ export default function BroadcastPage() {
                       className="broadcast-pill-btn broadcast-pill-btn--instagram"
                       title="Add Instagram Channel"
                     >
+                      <Plus size={16} className="broadcast-pill-btn__plus" aria-hidden="true" />
                       <PlatformBadgeIcon platform="instagram" size={16} />
                       <span>Instagram</span>
                     </button>
@@ -1392,6 +1406,7 @@ export default function BroadcastPage() {
                       className="broadcast-pill-btn broadcast-pill-btn--tiktok"
                       title="Add TikTok Channel"
                     >
+                      <Plus size={16} className="broadcast-pill-btn__plus" aria-hidden="true" />
                       <PlatformBadgeIcon platform="tiktok" size={16} />
                       <span>TikTok</span>
                     </button>
@@ -1402,6 +1417,7 @@ export default function BroadcastPage() {
                       className="broadcast-pill-btn broadcast-pill-btn--twitch"
                       title="Add Twitch Channel"
                     >
+                      <Plus size={16} className="broadcast-pill-btn__plus" aria-hidden="true" />
                       <PlatformBadgeIcon platform="twitch" size={16} />
                       <span>Twitch</span>
                     </button>
@@ -1412,11 +1428,12 @@ export default function BroadcastPage() {
                       className="broadcast-pill-btn broadcast-pill-btn--rtmp"
                       title="Add Custom RTMP Channel"
                     >
+                      <Plus size={16} className="broadcast-pill-btn__plus" aria-hidden="true" />
                       <Link2 size={14} />
                       <span>RTMP</span>
                     </button>
                   </div>
-                </div>
+                </div>}
               </div>
 
               {/* 4. Bottom Info Box */}

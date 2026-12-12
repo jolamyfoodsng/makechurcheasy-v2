@@ -1465,21 +1465,12 @@ export default function SpeechToScripturePage() {
               <div className="sts3-detected-header-actions">
                 <button
                   type="button"
-                  className="sts3-dock-btn"
+                  className="app-btn sts3-guide-btn"
                   onClick={() => setShowObsGuideModal(true)}
                   title="How to display on OBS Studio"
                 >
                   <ExternalLink size={13} />
                   <span>OBS Setup Guide</span>
-                </button>
-                <button
-                  type="button"
-                  className={`sts3-dock-btn ${copiedDockLink ? "sts3-dock-btn--active" : ""}`}
-                  onClick={handleCopyDockUrl}
-                  title="Copy the OBS Browser Dock URL to clipboard"
-                >
-                  {copiedDockLink ? <Check size={13} /> : <Copy size={13} />}
-                  <span>{copiedDockLink ? "Copied Dock URL" : "Copy Dock Link"}</span>
                 </button>
               </div>
             </div>

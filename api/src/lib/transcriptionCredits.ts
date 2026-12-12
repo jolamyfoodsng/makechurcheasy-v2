@@ -21,10 +21,28 @@ export const PLAN_INCLUDED_SECONDS: Record<string, number> = {
 };
 
 /** Default provider and profit configuration */
-export const DEFAULT_PROVIDER_COST_USD_PER_HOUR = 0.027; // DeepInfra cost
+export const DEFAULT_PROVIDER_COST_USD_PER_HOUR = 0.15; // AssemblyAI Universal-Streaming
 export const DEFAULT_PROFIT_NGN_PER_HOUR = 40;            // Configurable profit margin per hour
 
+/**
+ * What each speech model really costs us per hour of open connection (AssemblyAI bills the time
+ * the stream is open, not the audio sent). The price never drops below the cost of the model the
+ * admin has switched on, even if the saved cost setting is older and lower.
+ */
+export const SPEECH_MODEL_COST_USD_PER_HOUR: Record<string, number> = {
+  "universal-streaming-english": 0.15,
+  "universal-streaming-multilingual": 0.15,
+  "assemblyai-stt-3-7-realtime": 0.30,
+  "universal-3-6-pro": 0.45,
+};
+
+export function getSpeechModelCostUsdPerHour(model?: string | null): number {
+  return SPEECH_MODEL_COST_USD_PER_HOUR[String(model || "")] ?? DEFAULT_PROVIDER_COST_USD_PER_HOUR;
+}
+
 export async function getProviderCostUsdPerHour(): Promise<number> {
+  let configured = 0;
+  let modelCost = DEFAULT_PROVIDER_COST_USD_PER_HOUR;
   try {
     const { getPlatformSettings } = await import("./platformSettings");
     const settings = await getPlatformSettings();
@@ -32,13 +50,17 @@ export async function getProviderCostUsdPerHour(): Promise<number> {
       typeof settings?.transcriptionPricing?.providerCostPerHourUSD === "number" &&
       settings.transcriptionPricing.providerCostPerHourUSD > 0
     ) {
-      return settings.transcriptionPricing.providerCostPerHourUSD;
+      configured = settings.transcriptionPricing.providerCostPerHourUSD;
     }
+    modelCost = getSpeechModelCostUsdPerHour(settings?.controls?.speech?.model);
   } catch {
     // fallback
   }
-  const envVal = Number(process.env.TRANSCRIPTION_PROVIDER_COST_USD_PER_HOUR);
-  return Number.isFinite(envVal) && envVal > 0 ? envVal : DEFAULT_PROVIDER_COST_USD_PER_HOUR;
+  if (!configured) {
+    const envVal = Number(process.env.TRANSCRIPTION_PROVIDER_COST_USD_PER_HOUR);
+    configured = Number.isFinite(envVal) && envVal > 0 ? envVal : DEFAULT_PROVIDER_COST_USD_PER_HOUR;
+  }
+  return Math.max(configured, modelCost);
 }
 
 export async function getProfitNgnPerHour(): Promise<number> {
@@ -60,6 +82,17 @@ export async function getProfitNgnPerHour(): Promise<number> {
 
 export async function getPlanIncludedSeconds(plan = "free"): Promise<number> {
   const normPlan = (plan || "free").toLowerCase().trim();
+  // Plan credits (Admin → Credits) are the one source of truth for Trial, Basic and Growth, so the
+  // time balance always matches the credits a church sees. One credit is one minute.
+  if (normPlan === "trial" || normPlan === "basic" || normPlan === "growth") {
+    try {
+      const { getPlanConfig } = await import("./db");
+      const credits = (await getPlanConfig()).plans?.[normPlan]?.credits;
+      if (typeof credits === "number" && credits >= 0) return Math.round(credits * SECONDS_PER_CREDIT);
+    } catch {
+      // fall through to the saved hours
+    }
+  }
   try {
     const { getPlatformSettings } = await import("./platformSettings");
     const settings = await getPlatformSettings();
@@ -698,6 +731,47 @@ export async function deductTranscriptionSeconds(params: {
 }
 
 /**
+ * Takes Verse AI time for a feature that is not a live listening session (AI summaries, song
+ * import AI) and keeps the two balances together: the time balance AND the credits a church sees
+ * on its Credits page. Live listening already does both through /api/credit-transactions/deduct,
+ * so it must not call this.
+ */
+export async function chargeVerseAiTime(params: {
+  userId: string;
+  seconds: number;
+  source: "ai_generation" | "transcription";
+  description: string;
+  requestId?: string;
+  metadata?: Record<string, unknown>;
+  mongoUser?: any;
+}): Promise<TranscriptionDeductionResult> {
+  const { userId, seconds, source, description, requestId, metadata, mongoUser } = params;
+  const result = await deductTranscriptionSeconds({ userId, seconds, requestId, description, metadata, mongoUser });
+  if (!result.success || result.duplicate || result.deductedSeconds <= 0) return result;
+  if (result.source === "admin") return result; // admins never enter the credit system
+
+  const effectivePlan = getEffectivePlan(mongoUser);
+  if (effectivePlan === "free") return result; // free plans use the daily and weekly minutes instead
+
+  try {
+    const { insertCreditTransaction } = await import("./db");
+    const { CreditTransactionType } = await import("@/types/schemas");
+    await insertCreditTransaction({
+      userId,
+      type: CreditTransactionType.USAGE,
+      source,
+      amount: -secondsToCredits(result.deductedSeconds),
+      description,
+      metadata: { ...(metadata ?? {}), durationSec: result.deductedSeconds, ...(requestId ? { requestId } : {}) } as any,
+      createdAt: new Date().toISOString(),
+    });
+  } catch (error) {
+    console.warn("[chargeVerseAiTime] Credit ledger sync failed:", error);
+  }
+  return result;
+}
+
+/**
  * Adds purchased seconds to the user's purchased balance (never resets with billing cycle).
  */
 export async function addPurchasedTranscriptionSeconds(params: {
@@ -757,6 +831,26 @@ export async function addPurchasedTranscriptionSeconds(params: {
     },
     createdAt: nowIso,
   });
+
+  // Bought time also adds to the credits a church sees. Without this a church that had used up its
+  // plan credits would be turned away at the listening gate even after paying for a top-up.
+  if (addedSeconds > 0) {
+    try {
+      const { insertCreditTransaction } = await import("./db");
+      const { CreditTransactionType } = await import("@/types/schemas");
+      await insertCreditTransaction({
+        userId,
+        type: CreditTransactionType.ADMIN_GRANT,
+        source: "credit_pack_purchase",
+        amount: secondsToCredits(addedSeconds),
+        description: description || `Top-up purchase: ${secondsToHours(addedSeconds)}h`,
+        metadata: { reference, packId, amountPaid, currency } as any,
+        createdAt: nowIso,
+      });
+    } catch (error) {
+      console.warn("[addPurchasedTranscriptionSeconds] Credit ledger sync failed:", error);
+    }
+  }
 
   return getTranscriptionBalanceSummary(userId);
 }
@@ -1041,7 +1135,7 @@ export async function syncTranscriptionBalancesForPlans(
 
 /**
  * Computes dynamic top-up pricing based on:
- *   - DeepInfra provider cost: $0.027 per transcription hour (or admin configured)
+ *   - Provider cost: AssemblyAI per hour of open stream (never below the chosen model's cost)
  *   - Exchange rate: live USD to target currency (via getUsdExchangeRate)
  *   - Profit margin: ₦40 per hour (or admin configured)
  *

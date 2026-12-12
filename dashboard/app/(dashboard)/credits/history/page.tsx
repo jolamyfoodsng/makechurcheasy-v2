@@ -142,11 +142,15 @@ export default function CreditsHistory() {
   const filterRef = useRef<HTMLDivElement>(null);
   const limit = 10;
 
+  // The signed-in church. mongoUser arrives once the session resolves, which can be
+  // after this page has mounted; getUserId() only reads what login wrote to this
+  // browser, so on a direct entry it can still be empty while the session is valid.
+  const userId = mongoUser?._id ?? getUserId();
+
   // ── Fetch paginated transactions for table ──
   const fetchTransactions = useCallback(async (skip: number) => {
-    const userId = getUserId();
     if (!userId) {
-      setLoading(false);
+      if (!subLoading) setLoading(false);
       return;
     }
     setLoading(true);
@@ -159,16 +163,17 @@ export default function CreditsHistory() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userId, subLoading]);
 
   // ── Fetch ALL transactions for summary computation ──
   useEffect(() => {
-    const userId = getUserId();
     if (!userId) return;
+    let cancelled = false;
     getCreditTransactions(userId, { limit: 10000, skip: 0 })
-      .then((res) => setAllTransactions(res.transactions))
+      .then((res) => { if (!cancelled) setAllTransactions(res.transactions); })
       .catch(() => { });
-  }, []);
+    return () => { cancelled = true; };
+  }, [userId]);
 
   useEffect(() => {
     fetchTransactions(page * limit);

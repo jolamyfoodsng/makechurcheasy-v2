@@ -102,6 +102,11 @@ export default function Credits() {
   const [topupSuccessMessage, setTopupSuccessMessage] = useState("");
   const [isVerifyingTopup, setIsVerifyingTopup] = useState(false);
 
+  // The signed-in church. mongoUser arrives once the session resolves, which can be
+  // after this page has mounted; getUserId() only reads what login wrote to this
+  // browser, so on a direct entry it can still be empty while the session is valid.
+  const userId = mongoUser?._id ?? getUserId();
+
   // Top-ups are charged in the subscription's currency, so that is the currency shown.
   const currency = subscription?.currency || "NGN";
   const isUnlimited = subIsUnlimited || Boolean(transcriptionBalance?.unlimited);
@@ -114,9 +119,10 @@ export default function Credits() {
 
   // Initial data + return from the payment page
   useEffect(() => {
-    const userId = getUserId();
     if (!userId) {
-      setLoading(false);
+      // Still waiting for the session. Keep the skeleton up unless the session
+      // itself has finished loading and there is genuinely nobody signed in.
+      if (!subLoading) setLoading(false);
       return;
     }
 
@@ -148,23 +154,26 @@ export default function Credits() {
       }
     }
 
+    let cancelled = false;
+    setLoading(true);
     Promise.all([
       getCreditTransactions(userId, { limit: 5 }),
       getTranscriptionBalance().catch(() => null),
       getTranscriptionPackages(currency).catch(() => null),
     ])
       .then(([txns, balanceData, packagesData]) => {
+        if (cancelled) return;
         setRecentTransactions(txns.transactions || []);
         if (balanceData) setTranscriptionBalance(balanceData);
         if (packagesData) setTopupPricing(packagesData);
       })
       .catch(console.error)
-      .finally(() => setLoading(false));
-  }, [currency]);
+      .finally(() => { if (!cancelled) setLoading(false); });
+    return () => { cancelled = true; };
+  }, [currency, userId, subLoading]);
 
   // Usage chart: refetched when the range changes.
   useEffect(() => {
-    const userId = getUserId();
     if (!userId) return;
     let cancelled = false;
     getCreditUsageByDay(userId, rangeDays)
@@ -173,7 +182,7 @@ export default function Credits() {
       })
       .catch(() => { if (!cancelled) setChartData([]); });
     return () => { cancelled = true; };
-  }, [rangeDays]);
+  }, [rangeDays, userId]);
 
   const packages: TopupPackage[] = useMemo(() => topupPricing?.packages ?? [], [topupPricing]);
   const selectedPack = packages.find((pack) => pack.id === selectedPackId)

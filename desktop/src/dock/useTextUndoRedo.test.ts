@@ -137,8 +137,11 @@ describe("dock typing responsiveness and tab switching architecture", () => {
     // No artificial setTimeout(..., 0) deferral on tab switch
     expect(dockPageSource).not.toContain("window.setTimeout(() => {\n      startTransition");
     expect(dockPageSource).toContain("setRenderedTab(activeTab);");
-    // Visited tabs retain only active tab (1) on <=8GB / lowMemoryMode, or 2 tabs on high-memory systems
-    expect(dockPageSource).toContain("const maxTabs = lowMemoryMode ? 1 : 2;");
+    // How many tabs stay mounted (1 on a low-memory Dock, otherwise 2) now lives
+    // in dockMountedTabs.ts, where dockMountedTabs.test.ts exercises the real
+    // behaviour instead of grepping for a line. Here we only check DockPage
+    // still defers to it rather than keeping its own copy of the rule.
+    expect(dockPageSource).toContain("nextVisitedDockTabs(current, activeTab, lowMemoryMode)");
     // Passes isActive to DockWorshipTab
     expect(dockPageSource).toContain('isActive={renderedTab === "worship"}');
   });

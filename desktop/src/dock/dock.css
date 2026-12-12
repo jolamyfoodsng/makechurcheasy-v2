@@ -47078,16 +47078,58 @@ textarea.dock-lt-field-input {
   }
 }
 
-/* A 300px OBS dock: give the song title its own row so the action buttons do not cover it. */
-@media (max-width: 340px) {
-  .dock-worship-summary__header {
-    grid-template-columns: 28px minmax(0, 1fr);
+/* A 300px OBS dock: the song title gets the full row, the action buttons sit under it and the
+   search goes last, so nothing covers the title. */
+@media screen and (max-width: 360px) {
+  .dock-module--worship .dock-worship-summary__header {
+    grid-template-columns: 26px minmax(0, 1fr);
     row-gap: 6px;
   }
 
-  .dock-worship-summary__actions {
+  .dock-module--worship .dock-worship-summary__copy {
+    grid-column: 2;
+    grid-row: 1;
+  }
+
+  .dock-module--worship .dock-worship-summary__actions {
     grid-column: 1 / -1;
+    grid-row: 2;
     justify-content: flex-start;
     flex-wrap: wrap;
+  }
+
+  .dock-module--worship .dock-worship-summary__compact-search {
+    grid-column: 1 / -1;
+    grid-row: 3;
+  }
+}
+
+/* A 300px OBS dock: tighter Ministry tabs so the output button on the right stays on screen. */
+@media screen and (max-width: 360px) {
+  .dock-ministry-tabs {
+    min-width: 0;
+  }
+
+  .dock-ministry-tab {
+    min-width: 0;
+    padding: 8px 4px;
+    gap: 3px;
+    font-size: 11px;
+  }
+
+  .dock-ministry-tabs__end {
+    gap: 2px;
+    padding-right: 2px;
+  }
+}
+
+/* A 300px OBS dock: let colour-theme names and switch descriptions wrap instead of cutting off. */
+@media screen and (max-width: 360px) {
+  .dock-appearance-palette__title,
+  .dock-appearance-palette__desc,
+  .dock-appearance-toggle__desc {
+    white-space: normal;
+    overflow: visible;
+    text-overflow: clip;
   }
 }

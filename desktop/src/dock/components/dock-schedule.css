@@ -56,6 +56,9 @@
   display: flex;
   flex-direction: column;
   align-items: center;
+  /* content-box here made the rail its padding taller than the container that
+     clips it, so the bottom 16px - the expand button - was cut off. */
+  box-sizing: border-box;
   width: 34px;
   height: 100%;
   padding: 8px 0;

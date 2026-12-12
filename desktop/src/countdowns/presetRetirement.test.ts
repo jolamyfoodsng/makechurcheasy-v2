@@ -6,6 +6,7 @@ describe("designs that were taken out of the app", () => {
     const ids = COUNTDOWN_PRESETS.map((p) => p.id);
     expect(ids).not.toContain("red-blocks");
     expect(ids).not.toContain("split-panel");
+    expect(ids).not.toContain("welcome-crimson");
   });
 
   it("cannot be looked up by id", () => {
@@ -16,6 +17,7 @@ describe("designs that were taken out of the app", () => {
   it("are listed as retired, so saved countdowns using them get cleaned up", () => {
     expect(RETIRED_PRESET_IDS.has("red-blocks")).toBe(true);
     expect(RETIRED_PRESET_IDS.has("split-panel")).toBe(true);
+    expect(RETIRED_PRESET_IDS.has("welcome-crimson")).toBe(true);
   });
 
   it("never names a retired id that is still shipping", () => {
@@ -44,11 +46,12 @@ describe("the teal circle's ring empties as the clock runs", () => {
   it("is bound to the timer as an arc, not drawn as a plain border", () => {
     const preset = countdownPresetById("circle-teal")!;
     const ring = preset.layout.layers.find((l) => l.id === "ring")!;
-    const style = ring.style as { progress?: string; borderWidth?: number; arcTrack?: string };
-    expect(style.progress).toBe("arc-remaining");
-    // The arc builds its ring from these two, so losing either would leave a
-    // sweep with no thickness or no colour.
-    expect(style.borderWidth).toBeGreaterThan(0);
-    expect(style.arcTrack).toBeTruthy();
+    const style = ring.style as { dial?: { kind?: string; thickness?: number; color?: string; trackColor?: string } };
+    expect(style.dial?.kind).toBe("ring");
+    // The dial builds the ring from these, so losing one would leave a sweep
+    // with no thickness, no colour, or nothing behind it.
+    expect(style.dial?.thickness).toBeGreaterThan(0);
+    expect(style.dial?.color).toBeTruthy();
+    expect(style.dial?.trackColor).toBeTruthy();
   });
 });

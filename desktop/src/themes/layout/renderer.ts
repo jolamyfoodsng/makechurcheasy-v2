@@ -816,10 +816,7 @@ export class ThemeRenderer {
     el.className = auto ? "mtl-el is-auto" : "mtl-el";
     const es = el.style;
     if (s.radius) es.borderRadius = `${s.radius}px`;
-    // An arc paints its ring with a conic gradient, so a CSS border here would
-    // sit under it as a full circle that never empties.
-    const isArc = s.progress === "arc-elapsed" || s.progress === "arc-remaining";
-    if (s.borderWidth && !isArc) es.border = `${s.borderWidth}px solid ${s.borderColor || "rgba(255,255,255,.2)"}`;
+    if (s.borderWidth) es.border = `${s.borderWidth}px solid ${s.borderColor || "rgba(255,255,255,.2)"}`;
     if (s.shadow) es.boxShadow = s.shadow;
     if (s.clipPath) es.clipPath = s.clipPath;
     if (s.backdropBlur) {
@@ -838,21 +835,11 @@ export class ThemeRenderer {
       const period = on + Math.max(0.5, s.stripes.off);
       bg = `repeating-linear-gradient(90deg, ${s.fill} 0px, ${s.fill} ${on}px, transparent ${on}px, transparent ${period}px)`;
     }
-    // The arc needs a surface to paint on even though the box has no fill.
-    if (layer.type === "box" && isArc) bg = s.borderColor || bg || WARN_DEFAULTS.green;
     if (bg && layer.type !== "image") {
       surface = d.createElement("div");
       // The double-width surface is only needed while a drift loop pans it.
       surface.className = this.opts.loops && layer.loop?.preset === "drift" ? "mtl-surface is-drift" : "mtl-surface";
       surface.style.background = bg;
-      if (layer.type === "box" && isArc) {
-        // Punch the middle out so the conic gradient reads as a ring of
-        // borderWidth rather than a filled pie.
-        const hole = `calc(100% - ${Math.max(1, s.borderWidth || 1)}px)`;
-        const donut = `radial-gradient(closest-side, transparent ${hole}, #000 ${hole})`;
-        surface.style.setProperty("mask", donut);
-        surface.style.setProperty("-webkit-mask", donut);
-      }
       el.appendChild(surface);
     }
     // Box layers can carry a picture or video over their fill (Theme Editor → Background).
@@ -1298,16 +1285,6 @@ export class ThemeRenderer {
       } else if (s.progress === "elapsed" && n.surface) n.surface.style.width = `${(frac * 100).toFixed(2)}%`;
       else if (s.progress === "remaining" && n.surface) n.surface.style.width = `${((1 - frac) * 100).toFixed(2)}%`;
       else if (s.progress === "marker") n.pos.style.left = `${(frac * 100).toFixed(2)}%`;
-      else if ((s.progress === "arc-elapsed" || s.progress === "arc-remaining") && n.surface) {
-        const swept = s.progress === "arc-elapsed" ? frac : 1 - frac;
-        const deg = (swept * 360).toFixed(2);
-        const level = live?.level;
-        // A ring that also carries warn={"fill"} should change colour as it empties.
-        const lit = (s.warn === "fill" && level ? s.warnColors?.[level] ?? WARN_DEFAULTS[level] : "")
-          || s.borderColor || WARN_DEFAULTS.green;
-        const track = s.arcTrack || "transparent";
-        n.surface.style.background = `conic-gradient(${lit} 0deg ${deg}deg, ${track} ${deg}deg 360deg)`;
-      }
       else if (s.progress === "zones" && n.surface) {
         const y = live?.yellowFrom;
         const r = live?.redFrom;

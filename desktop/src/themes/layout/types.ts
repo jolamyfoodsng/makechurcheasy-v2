@@ -200,13 +200,9 @@ export interface LayerStyle {
   /**
    * Box layers bound to the timer: "elapsed" / "remaining" resize the fill as a progress bar,
    * "marker" slides the layer along its parent's width, "zones" paints green / yellow / red
-   * stretches matching the warning times, and "arc-elapsed" / "arc-remaining" sweep the box
-   * as a ring, clockwise from twelve o'clock. An arc draws its own ring from borderWidth and
-   * borderColor instead of a CSS border, so the box keeps those two but loses the plain outline.
+   * stretches matching the warning times. For a ring that empties, use style.dial.
    */
-  progress?: "elapsed" | "remaining" | "marker" | "zones" | "arc-elapsed" | "arc-remaining";
-  /** Arc progress: colour of the part not yet swept. Default: nothing drawn there. */
-  arcTrack?: string;
+  progress?: "elapsed" | "remaining" | "marker" | "zones";
   /** Text layers: flip animation each time the value changes (flip clocks). */
   flip?: boolean;
   /** Text layers: keep to one line and shrink to fit the width (times, never wrapped). */

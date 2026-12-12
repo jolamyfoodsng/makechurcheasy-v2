@@ -332,8 +332,9 @@ function flipClockLight(): ThemeLayout {
 
 // ── Circle, teal ───────────────────────────────────────────────────────────
 function circleTeal(): ThemeLayout {
-  // The ring empties as the clock runs: it sweeps anticlockwise from a full
-  // circle down to nothing, over a faint track so the full circle still reads.
+  // The ring empties as the clock runs, over a faint track so the full circle
+  // still reads. It is drawn by the shared dial, which carries the motion on
+  // between whole seconds instead of stepping once a second.
   const ring = "#17505c";
   const bokeh = (id: string, x: number, y: number, d: number, a: number) =>
     box(id, x, y, d, d, { radius: 9999, fill: `rgba(255,255,255,${a})` }, { in: anim("fade", 700), out: anim("none", 0) });
@@ -347,8 +348,7 @@ function circleTeal(): ThemeLayout {
     bokeh("b4", 1700, 840, 240, 0.42),
     bokeh("b5", 980, 150, 150, 0.38),
     box("ring", CX, CY, 760, 760, {
-      radius: 9999, borderWidth: 46, borderColor: ring,
-      progress: "arc-remaining", arcTrack: "rgba(23,80,92,0.14)",
+      dial: { kind: "ring", color: ring, trackColor: "rgba(23,80,92,0.14)", thickness: 6.05, direction: "cw" },
     }, { in: anim("pop", 650) }),
     text("time", "{sign}{tm}", CX, CY, 560, 300, {
       fontFamily: "Montserrat", fontWeight: 700, fontSize: 250, color: ring,
@@ -537,7 +537,7 @@ function lcdCyan(): ThemeLayout {
  * from one are retired on sight, so a removed design does not linger in a
  * church's list long after it left the picker.
  */
-export const RETIRED_PRESET_IDS: ReadonlySet<string> = new Set(["red-blocks", "split-panel"]);
+export const RETIRED_PRESET_IDS: ReadonlySet<string> = new Set(["red-blocks", "split-panel", "welcome-crimson"]);
 
 export const COUNTDOWN_PRESETS: CountdownPreset[] = [
   {
@@ -619,14 +619,6 @@ export const COUNTDOWN_PRESETS: CountdownPreset[] = [
     accent: "#22c55e",
     layout: stageTimer(),
     sample: sample({ value: 298, durationSeconds: 300, title: "Timer 1", subtitle: "Speaker name" }),
-  },
-  {
-    id: "welcome-crimson",
-    name: "Welcome · Crimson",
-    description: "Welcome card on a deep crimson background.",
-    accent: "#ffd27a",
-    layout: welcomeCard({ stops: [{ color: "#8a1228", at: 0 }, { color: "#2a0610", at: 100 }] }, "#ffd27a"),
-    sample: sample(),
   },
   {
     id: "brush-circle",

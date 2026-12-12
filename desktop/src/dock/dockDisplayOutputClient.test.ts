@@ -39,12 +39,12 @@ describe("dock display client", () => {
   });
 
   it("uses the look chosen for the display, with the tab's theme for that look", () => {
-    const tabLowerThird = { verseText: "For God so loved", overlayMode: "lower-third", bibleThemeSettings: ltTheme };
-    const full = buildDockDisplayItem("bible", tabLowerThird, "fullscreen", { fullscreen: fsTheme, lowerThird: ltTheme });
+    const tabLowerThird = { sectionText: "For God so loved", overlayMode: "lower-third", bibleThemeSettings: ltTheme };
+    const full = buildDockDisplayItem("worship", tabLowerThird, "fullscreen", { fullscreen: fsTheme, lowerThird: ltTheme });
     expect(full?.mode).toBe("fullscreen");
     expect(full?.item).toMatchObject({ data: { overlayMode: "fullscreen", bibleThemeSettings: fsTheme } });
 
-    const follow = buildDockDisplayItem("bible", tabLowerThird, "inherit", { fullscreen: fsTheme, lowerThird: ltTheme });
+    const follow = buildDockDisplayItem("worship", tabLowerThird, "inherit", { fullscreen: fsTheme, lowerThird: ltTheme });
     expect(follow?.mode).toBe("lower-third");
     expect(follow?.item).toMatchObject({ data: { overlayMode: "lower-third", bibleThemeSettings: ltTheme } });
 
@@ -55,33 +55,33 @@ describe("dock display client", () => {
   });
 
   it("sends one update at a time and skips to the newest when verses change quickly", async () => {
-    const item = (text: string) => buildDockDisplayItem("bible", { verseText: text }, "fullscreen");
+    const item = (text: string) => buildDockDisplayItem("worship", { sectionText: text }, "fullscreen");
     showOnDockDisplay(display, item("v1"));
     showOnDockDisplay(display, item("v2"));
     showOnDockDisplay(display, item("v3"));
     await vi.waitFor(() => expect(sent).toHaveLength(1));
-    expect(sent[0]).toMatchObject({ type: "show", mode: "fullscreen", item: { data: { verseText: "v1" } } });
+    expect(sent[0]).toMatchObject({ type: "show", mode: "fullscreen", item: { data: { sectionText: "v1" } } });
     reply(0);
     await vi.waitFor(() => expect(sent).toHaveLength(2));
     // v2 was replaced by v3 while v1 was on its way.
-    expect(sent[1]).toMatchObject({ type: "show", item: { data: { verseText: "v3" } } });
+    expect(sent[1]).toMatchObject({ type: "show", item: { data: { sectionText: "v3" } } });
     reply(1);
   });
 
   it("does not let an older show land after a clear", async () => {
-    showOnDockDisplay(display, buildDockDisplayItem("bible", { verseText: "v1" }, "fullscreen"));
-    showOnDockDisplay(display, buildDockDisplayItem("bible", { verseText: "v2" }, "fullscreen"));
-    clearDockDisplay(display, "bible");
+    showOnDockDisplay(display, buildDockDisplayItem("worship", { sectionText: "v1" }, "fullscreen"));
+    showOnDockDisplay(display, buildDockDisplayItem("worship", { sectionText: "v2" }, "fullscreen"));
+    clearDockDisplay(display, "worship");
     await vi.waitFor(() => expect(sent).toHaveLength(1));
     reply(0);
     await vi.waitFor(() => expect(sent).toHaveLength(2));
-    expect(sent[1]).toMatchObject({ type: "clear", module: "bible" });
+    expect(sent[1]).toMatchObject({ type: "clear", module: "worship" });
     reply(1);
   });
 
   it("does nothing while the display is off", () => {
-    showOnDockDisplay({ ...display, enabled: false }, buildDockDisplayItem("bible", { verseText: "v1" }, "fullscreen"));
-    clearDockDisplay({ ...display, enabled: false }, "bible");
+    showOnDockDisplay({ ...display, enabled: false }, buildDockDisplayItem("worship", { sectionText: "v1" }, "fullscreen"));
+    clearDockDisplay({ ...display, enabled: false }, "worship");
     expect(sent).toHaveLength(0);
   });
 });

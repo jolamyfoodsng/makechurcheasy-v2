@@ -32,8 +32,11 @@ export const DEFAULT_DOCK_DISPLAY_OUTPUT: DockDisplayOutput = {
   mode: "fullscreen",
 };
 
-/** Tabs whose content the projector page can draw (words and their theme). */
-export const DOCK_DISPLAY_MODULES = ["bible", "worship", "notes"] as const;
+/**
+ * Tabs that offer "Send to a display" (words and their theme on a projector or TV).
+ * The Bible tab does not: it only outputs to OBS and MCE Presentation.
+ */
+export const DOCK_DISPLAY_MODULES = ["worship", "notes"] as const;
 export type DockDisplayModule = typeof DOCK_DISPLAY_MODULES[number];
 
 export function supportsDockDisplayOutput(module: string): module is DockDisplayModule {

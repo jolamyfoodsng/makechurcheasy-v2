@@ -25,7 +25,7 @@ import { attachLayoutMode, isLayoutDesign } from "../../countdowns/layoutMode";
 import { buildCountdownContent } from "../../countdowns/countdownTime";
 import { getTextTheme, loadTextThemeFont } from "../../countdowns/textThemes";
 import { validateMediaFile, backgroundFileAccept } from "../../countdowns/mediaValidation";
-import { saveCountdownAsset, deleteCountdownAsset, deleteCountdown, saveCountdown } from "../../countdowns/countdownStore";
+import { saveCountdownAsset, deleteCountdownAsset, deleteCountdown } from "../../countdowns/countdownStore";
 import { dockClient } from "../../services/dockBridge";
 
 /**
@@ -51,9 +51,6 @@ function removeSavedCountdowns(ids: string[]) {
   rememberDeleted();
   for (const id of ids) void deleteCountdown(id).catch(() => { });
   dockClient.sendCommand({ type: "countdown:delete", payload: { ids }, timestamp: Date.now(), commandId: `dock-countdown-delete-${ids.join(",")}` });
-}
-function sendSavedCountdown(cd: CountdownConfig) {
-  dockClient.sendCommand({ type: "countdown:save", payload: cd, timestamp: Date.now(), commandId: `dock-countdown-save-${cd.id}` });
 }
 import type { MediaItem } from "../../library/libraryTypes";
 import { trackOutputShown } from "../../services/tracking";
@@ -88,6 +85,24 @@ export const HARDCODED_COUNTDOWNS: CountdownConfig[] = [
   makeDesignCountdown("Pre-Service", "", 15, "minimal-black", 120, 30),
   makeDesignCountdown("Worship Set", "Starting in", 5, "brush-circle", 60, 15),
   makeDesignCountdown("Sermon Start", "Until the message", 10, "segment-coral", 60, 15),
+];
+
+/**
+ * Every design as its own card, so the Dock is one scrolling list where each
+ * design has its own time, -1m/+1m and Push & Start (no separate picker grid).
+ */
+const USED_PRESET_IDS = new Set(["minimal-black", "brush-circle", "segment-coral"]);
+export const ALL_DESIGN_COUNTDOWNS: CountdownConfig[] = [
+  ...HARDCODED_COUNTDOWNS,
+  ...COUNTDOWN_PRESETS
+    .filter((p) => !USED_PRESET_IDS.has(p.id) && !RETIRED_PRESET_IDS.has(p.id))
+    .map((p) => {
+      const minutes = (p.sample.durationSeconds || 300) / 60;
+      return {
+        ...makeDesignCountdown(p.name, p.sample.subtitle ?? "", minutes, p.id, p.sample.warnYellowSeconds || 60, p.sample.warnRedSeconds || 15),
+        id: `hardcoded-preset-${p.id}`,
+      };
+    }),
 ];
 
 /** Saved designs from the app, written to /uploads/dock-countdowns.json by countdownStore. */
@@ -208,52 +223,6 @@ function DesignThumb({ cd, seconds }: { cd: CountdownConfig & { layout: NonNulla
 
 // ── Design picker ─────────────────────────────────────────────────────────
 
-function PresetThumb({ preset }: { preset: (typeof COUNTDOWN_PRESETS)[number] }) {
-  const content = useMemo(
-    () =>
-      buildCountdownContent({
-        kind: preset.sample.kind,
-        value: preset.sample.value,
-        durationSeconds: preset.sample.durationSeconds,
-        warnYellowSeconds: preset.sample.warnYellowSeconds,
-        warnRedSeconds: preset.sample.warnRedSeconds,
-        title: preset.sample.title,
-        subtitle: preset.sample.subtitle,
-        name: preset.sample.title,
-      }),
-    [preset],
-  );
-  return (
-    <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 4, overflow: "hidden", background: "#000" }}>
-      <ThemeLayoutPreview layout={preset.layout} content={content} />
-    </div>
-  );
-}
-
-/**
- * Picking a design used to live on the app's Countdowns page. That page is
- * gone from the sidebar, so without this the designs could not be reached at
- * all - the list only ever showed what was already saved.
- */
-// Always visible — picking any design immediately adds it to "My Countdowns" below.
-// There is no separate "add new" button/step gating this list, and no section label
-// either — it's just a plain, scrollable list of designs, ready to tap.
-function CountdownDesignPicker({ onPick }: { onPick: (presetId: string) => void }) {
-  return (
-    <div style={{ display: "flex", flexDirection: "column", flexShrink: 0, borderTop: "1px solid var(--dock-border, var(--border))" }}>
-      <div style={{ padding: 8, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
-        {COUNTDOWN_PRESETS.map((preset) => (
-          <button key={preset.id} type="button" onClick={() => onPick(preset.id)} title={preset.description}
-            style={{ display: "flex", flexDirection: "column", gap: 4, padding: 4, background: "var(--dock-surface, var(--surface))", border: "1px solid var(--dock-border, var(--border))", borderRadius: 4, cursor: "pointer", textAlign: "left" }}>
-            <PresetThumb preset={preset} />
-            <span style={{ fontSize: 11, fontWeight: 600, color: "var(--dock-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{preset.name}</span>
-          </button>
-        ))}
-      </div>
-    </div>
-  );
-}
-
 // ── Simplified Countdown Card ──────────────────────────────────────────────
 
 function CountdownCard({
@@ -301,6 +270,7 @@ function CountdownCard({
   const [editingTitle, setEditingTitle] = useState(false);
   const [editTitleValue, setEditTitleValue] = useState(cd.title);
   const [editingTime, setEditingTime] = useState(false);
+  const [showAutoSwitch, setShowAutoSwitch] = useState(false);
   const [editValue, setEditValue] = useState("");
   const [menuOpen, setMenuOpen] = useState(false);
   // Delete asks twice in place rather than opening a dialog: one menu item, and
@@ -314,7 +284,6 @@ function CountdownCard({
     const id = window.setTimeout(() => setConfirmDelete(false), 4000);
     return () => window.clearTimeout(id);
   }, [confirmDelete]);
-  const [showAutoSwitch, setShowAutoSwitch] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
   // Close menu on outside click
@@ -718,7 +687,7 @@ export default function DockCountdownsTab({
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const [sceneRoute, updateSceneRoute] = useDockSceneRoute("countdown");
   const hasSceneRoute = sceneRoute.enabled && sceneRoute.targets.length > 0;
-  const [countdowns, setCountdowns] = useState<CountdownConfig[]>(HARDCODED_COUNTDOWNS);
+  const [countdowns, setCountdowns] = useState<CountdownConfig[]>(ALL_DESIGN_COUNTDOWNS);
   const [confirmClearEmpty, setConfirmClearEmpty] = useState(false);
   const [liveCountdownId, setLiveCountdownId] = useState<string | null>(() => readLivePersistState()?.id ?? null);
   const livePersistRef = useRef<LivePersistState | null>(readLivePersistState());
@@ -749,19 +718,6 @@ export default function DockCountdownsTab({
 
   // Per-card timer state
   const [activeId, setActiveId] = useState<string | null>(null);
-  const handlePickDesign = useCallback(async (presetId: string) => {
-    const id = (globalThis.crypto?.randomUUID?.() ?? `cd-${Date.now()}`);
-    const cd = createLayoutCountdown(presetId, id);
-    setCountdowns((prev) => [cd, ...prev]);
-    try {
-      await saveCountdown(cd);
-      sendSavedCountdown(cd);
-    } catch {
-      // Saving is what makes it survive a restart; if it fails, do not leave a
-      // card behind that quietly disappears the next time the Dock opens.
-      setCountdowns((prev) => prev.filter((c) => c.id !== id));
-    }
-  }, []);
   const [playbackState, setPlaybackState] = useState<"running" | "paused">("running");
   const activeCd = countdowns.find((c) => c.id === activeId) ?? null;
   const timer = useCountdownTimer(activeCd);
@@ -1395,7 +1351,6 @@ export default function DockCountdownsTab({
             );
           })}
         </div>
-        <CountdownDesignPicker onPick={handlePickDesign} />
       </div>
 
       {/* Edit Modal */}

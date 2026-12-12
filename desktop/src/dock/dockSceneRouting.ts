@@ -1,6 +1,6 @@
 import { useCallback, useState } from "react";
 import { readNativeDockSetting, writeNativeDockSetting } from "../services/localDockSettings";
-import { DEFAULT_DOCK_DISPLAY_OUTPUT, normalizeDockDisplayOutput, type DockDisplayOutput } from "./dockDisplayOutput";
+import { DEFAULT_DOCK_DISPLAY_OUTPUT, normalizeDockDisplayOutput, supportsDockDisplayOutput, type DockDisplayOutput } from "./dockDisplayOutput";
 
 export type DockSceneRouteModule =
   | "bible"
@@ -99,7 +99,9 @@ function writeStoredRoutes(routes: StoredSceneRoutes): void {
 }
 
 export function loadDockSceneRoute(module: DockSceneRouteModule): DockSceneRoute {
-  return normalizeDockSceneRoute(readStoredRoutes()[module]);
+  const route = normalizeDockSceneRoute(readStoredRoutes()[module]);
+  // A tab without "Send to a display" (the Bible tab) ignores a display saved earlier, so nothing is sent there.
+  return supportsDockDisplayOutput(module) ? route : { ...route, display: { ...DEFAULT_DOCK_DISPLAY_OUTPUT } };
 }
 
 export function saveDockSceneRoute(module: DockSceneRouteModule, route: DockSceneRoute): void {

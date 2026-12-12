@@ -191,7 +191,6 @@ const BG_OPTIONS: Array<{ id: BackgroundType; label: string; icon: string }> = [
   { id: "image", label: "common.image", icon: "image" },
   { id: "video", label: "common.video", icon: "videocam" },
 ];
-const COMPARE_BG_OPTIONS = BG_OPTIONS.filter((option) => option.id !== "theme");
 
 const INLINE_COLOR_SWATCHES = [
   "#FFFFFF",
@@ -1628,6 +1627,7 @@ export default function BackgroundPickerCard({
                   selectedThemeId={_selectedThemeId}
                   onThemeSelect={_onThemeSelect}
                   allowedCategories={_allowedCategories}
+                  storageScope={storageScope}
                   overlayMode={overlayMode}
                   imageLimit={imageLimit}
                   videoLimit={videoLimit}
@@ -3857,6 +3857,10 @@ function CompareSettingsPanel({
   compareBackdropValue,
   onBackdropChange,
   onBackgroundPresetChange,
+  selectedThemeId = null,
+  onThemeSelect,
+  allowedCategories,
+  storageScope = "global",
   overlayMode = "fullscreen",
   imageLimit,
   videoLimit,
@@ -3870,6 +3874,7 @@ function CompareSettingsPanel({
   selectedThemeId?: string | null;
   onThemeSelect?: (theme: BibleTheme) => void;
   allowedCategories?: Array<NonNullable<BibleTheme["category"]>>;
+  storageScope?: BackgroundPickerStorageScope;
   overlayMode?: "fullscreen" | "lower-third";
   imageLimit: number;
   videoLimit: number;
@@ -3882,7 +3887,7 @@ function CompareSettingsPanel({
   );
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const compareLowerThirdTextDirection = quickSettings.lowerThirdTextDirection === "inverted" ? "inverted" : "normal";
-  const resolvedCompareBackdropValue = compareBackdropValue === "theme" ? "color" : compareBackdropValue;
+  const resolvedCompareBackdropValue = compareBackdropValue;
   const layoutOptions = useMemo(
     () => [
       ...COMPARE_LAYOUT_PRESETS.map((preset) => ({
@@ -3964,7 +3969,7 @@ function CompareSettingsPanel({
           label="Background"
           value={resolvedCompareBackdropValue}
           onChange={(value) => onBackdropChange(value as BackgroundType)}
-          options={COMPARE_BG_OPTIONS.map((option) => ({
+          options={BG_OPTIONS.map((option) => ({
             value: option.id,
             label: t(option.label, option.label),
           }))}
@@ -4097,6 +4102,15 @@ function CompareSettingsPanel({
         )}
       </div>
 
+      {resolvedCompareBackdropValue === "theme" && onThemeSelect && (
+        <ThemeSection
+          selectedThemeId={selectedThemeId}
+          onThemeSelect={onThemeSelect}
+          allowedCategories={allowedCategories}
+          overlayMode={overlayMode}
+          area={dockAreaFromScope(storageScope)}
+        />
+      )}
       {resolvedCompareBackdropValue === "color" && (
         <ColorSection
           quickSettings={quickSettings}

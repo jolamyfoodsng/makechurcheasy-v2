@@ -59,7 +59,7 @@ describe("dock display output", () => {
   });
 
   it("only offers it on tabs the projector can draw", () => {
-    expect(supportsDockDisplayOutput("bible")).toBe(true);
+    expect(supportsDockDisplayOutput("bible")).toBe(false);
     expect(supportsDockDisplayOutput("worship")).toBe(true);
     expect(supportsDockDisplayOutput("notes")).toBe(true);
     expect(supportsDockDisplayOutput("countdown")).toBe(false);

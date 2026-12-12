@@ -832,7 +832,7 @@ describe("Active OBS Bible overlay wiring", () => {
     expect(backgroundPickerSource).not.toContain("label=\"Layout preset\"");
   });
 
-  it("keeps compare-only quick settings compact without the single Compare tab or theme presets", () => {
+  it("keeps compare-only quick settings compact and still lets the operator pick a theme", () => {
     const comparePanelStart = backgroundPickerSource.indexOf("function CompareSettingsPanel");
     const comparePanelEnd = backgroundPickerSource.indexOf("/* ── Inline Color Picker ── */", comparePanelStart);
     const comparePanelSource = backgroundPickerSource.slice(comparePanelStart, comparePanelEnd);
@@ -840,10 +840,12 @@ describe("Active OBS Bible overlay wiring", () => {
     expect(backgroundPickerSource).toContain('const compareOnlyMode = hideBackgroundOnCompare && displayMode === "compare"');
     expect(backgroundPickerSource).toContain('{!compareOnlyMode && (');
     expect(backgroundPickerSource).toContain("dtb-bg-picker--compare-only");
-    expect(backgroundPickerSource).toContain("const COMPARE_BG_OPTIONS = BG_OPTIONS.filter((option) => option.id !== \"theme\")");
+    // Compare keeps the "Theme" background choice, so a theme can still be picked while compare is on.
+    expect(backgroundPickerSource).not.toContain("COMPARE_BG_OPTIONS");
     expect(comparePanelSource).toContain("resolvedCompareBackdropValue");
-    expect(comparePanelSource).toContain("COMPARE_BG_OPTIONS.map");
-    expect(comparePanelSource).not.toContain("<ThemeSection");
+    expect(comparePanelSource).toContain("BG_OPTIONS.map");
+    expect(comparePanelSource).toContain('resolvedCompareBackdropValue === "theme"');
+    expect(comparePanelSource).toContain("<ThemeSection");
   });
 
   it("exposes lower-third bar placement and direction controls inside compare settings", () => {

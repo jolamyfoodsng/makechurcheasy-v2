@@ -1,0 +1,119 @@
+name: Windows Build Artifact
+
+env:
+  OBS_BUNDLE_DOWNLOAD_TIMEOUT_MS: 1200000
+  OBS_BUNDLE_DOWNLOAD_ATTEMPTS: 3
+
+on:
+  push:
+    branches:
+      - codex/windows-build-b21faddc
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Build Windows installer (no release)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Setup LLVM
+        id: llvm
+        uses: KyleMayes/install-llvm-action@v2
+        with:
+          version: "18"
+
+      - name: Install Ninja
+        uses: seanmiddleditch/gha-setup-ninja@v5
+
+      - name: Resolve LIBCLANG_PATH
+        id: resolve-llvm
+        shell: pwsh
+        run: |
+          $llvmPath = "${{ steps.llvm.outputs.LLVM_PATH }}"
+          if (-not $llvmPath) { $llvmPath = $env:LLVM_PATH }
+          if (-not $llvmPath) {
+            $candidates = @(
+              "C:\Program Files\LLVM",
+              "C:\Program Files (x86)\LLVM",
+              "$env:USERPROFILE\scoop\apps\llvm\current"
+            )
+            foreach ($candidate in $candidates) {
+              if (Test-Path "$candidate\bin\libclang.dll") {
+                $llvmPath = $candidate
+                break
+              }
+            }
+          }
+          if (-not $llvmPath) { throw "Cannot find LLVM installation." }
+          if (-not (Test-Path (Join-Path $llvmPath "bin/libclang.dll"))) {
+            throw "libclang.dll is missing from the LLVM installation."
+          }
+          echo "RESOLVED_LLVM_PATH=$llvmPath" >> $env:GITHUB_OUTPUT
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare bundled assets
+        run: node scripts/prepare-bundle-assets.cjs
+
+      - name: Prepare bundled mobile client
+        run: npm run mobile:web
+
+      - name: Apply production app identity
+        run: node scripts/build-env-config.mjs
+        env:
+          VITE_APP_ENV: production
+
+      - name: Typecheck
+        run: npx tsc --noEmit
+
+      - name: Build Windows installers
+        run: npx tauri build --target x86_64-pc-windows-msvc --bundles msi,nsis
+        env:
+          VITE_APP_ENV: production
+          VITE_AUTH_API_URL: ${{ secrets.PROD_AUTH_API_URL || secrets.VITE_AUTH_API_URL }}
+          VITE_API_BASE_URL: ${{ secrets.PROD_API_BASE_URL || secrets.VITE_API_BASE_URL }}
+          VITE_WS_URL: ${{ secrets.PROD_WS_URL || secrets.VITE_WS_URL }}
+          VITE_UPDATER_TOKEN: ${{ secrets.UPDATER_GITHUB_TOKEN }}
+          VITE_SUBSCRIPTION_PUBLIC_KEY: ${{ secrets.VITE_SUBSCRIPTION_PUBLIC_KEY }}
+          VITE_ASSEMBLYAI_API_KEYS: ${{ secrets.VITE_ASSEMBLYAI_API_KEYS }}
+          VITE_ANALYTICS_ENDPOINT: ${{ secrets.VITE_ANALYTICS_ENDPOINT }}
+          VITE_ANALYTICS_TOKEN: ${{ secrets.VITE_ANALYTICS_TOKEN }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
+          LIBCLANG_PATH: ${{ steps.resolve-llvm.outputs.RESOLVED_LLVM_PATH }}/bin
+          CMAKE_GENERATOR: Ninja
+
+      - name: Upload Windows installers for short-term retrieval
+        uses: actions/upload-artifact@v4
+        with:
+          name: makechurcheasy-windows-${{ github.sha }}
+          path: |
+            desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/msi/*.msi
+            desktop/src-tauri/target/x86_64-pc-windows-msvc/release/bundle/nsis/*.exe
+            desktop/src-tauri/target/release/bundle/msi/*.msi
+            desktop/src-tauri/target/release/bundle/nsis/*.exe
+          if-no-files-found: error
+          retention-days: 1

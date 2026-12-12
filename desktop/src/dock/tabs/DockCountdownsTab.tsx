@@ -20,11 +20,12 @@ import type { CountdownConfig, BackgroundSettings, BackgroundType, ImageFit, Mes
 import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
 import ThemeLayoutPreview from "../../themes/layout/ThemeLayoutPreview";
 import { createLayoutCountdown } from "../../countdowns/countdownDefaults";
+import { RETIRED_PRESET_IDS, COUNTDOWN_PRESETS } from "../../countdowns/layouts/presets";
 import { attachLayoutMode, isLayoutDesign } from "../../countdowns/layoutMode";
 import { buildCountdownContent } from "../../countdowns/countdownTime";
 import { getTextTheme, loadTextThemeFont } from "../../countdowns/textThemes";
 import { validateMediaFile, backgroundFileAccept } from "../../countdowns/mediaValidation";
-import { saveCountdownAsset, deleteCountdownAsset, deleteCountdown } from "../../countdowns/countdownStore";
+import { saveCountdownAsset, deleteCountdownAsset, deleteCountdown, saveCountdown } from "../../countdowns/countdownStore";
 import type { MediaItem } from "../../library/libraryTypes";
 import { trackOutputShown } from "../../services/tracking";
 import {
@@ -176,6 +177,59 @@ function DesignThumb({ cd, seconds }: { cd: CountdownConfig & { layout: NonNulla
   );
 }
 
+// ── Design picker ─────────────────────────────────────────────────────────
+
+function PresetThumb({ preset }: { preset: (typeof COUNTDOWN_PRESETS)[number] }) {
+  const content = useMemo(
+    () =>
+      buildCountdownContent({
+        kind: preset.sample.kind,
+        value: preset.sample.value,
+        durationSeconds: preset.sample.durationSeconds,
+        warnYellowSeconds: preset.sample.warnYellowSeconds,
+        warnRedSeconds: preset.sample.warnRedSeconds,
+        title: preset.sample.title,
+        subtitle: preset.sample.subtitle,
+        name: preset.sample.title,
+      }),
+    [preset],
+  );
+  return (
+    <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 4, overflow: "hidden", background: "#000" }}>
+      <ThemeLayoutPreview layout={preset.layout} content={content} />
+    </div>
+  );
+}
+
+/**
+ * Picking a design used to live on the app's Countdowns page. That page is
+ * gone from the sidebar, so without this the designs could not be reached at
+ * all - the list only ever showed what was already saved.
+ */
+function CountdownDesignPicker({ onPick, onClose }: { onPick: (presetId: string) => void; onClose: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <div style={{ position: "absolute", inset: 0, zIndex: 40, background: "var(--dock-bg, var(--bg))", display: "flex", flexDirection: "column" }}>
+      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 12px", borderBottom: "1px solid var(--dock-border, var(--border))", flexShrink: 0 }}>
+        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--dock-text)" }}>{t("countdowns.chooseDesign", "Choose a design")}</span>
+        <button type="button" onClick={onClose} title={t("common.close", "Close")}
+          style={{ background: "none", border: "none", padding: 2, cursor: "pointer", color: "var(--dock-text-dim)", display: "flex", alignItems: "center", borderRadius: 4 }}>
+          <Icon name="dismiss" size={14} />
+        </button>
+      </div>
+      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: 8, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
+        {COUNTDOWN_PRESETS.map((preset) => (
+          <button key={preset.id} type="button" onClick={() => onPick(preset.id)} title={preset.description}
+            style={{ display: "flex", flexDirection: "column", gap: 4, padding: 4, background: "var(--dock-surface, var(--surface))", border: "1px solid var(--dock-border, var(--border))", borderRadius: 4, cursor: "pointer", textAlign: "left" }}>
+            <PresetThumb preset={preset} />
+            <span style={{ fontSize: 11, fontWeight: 600, color: "var(--dock-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{preset.name}</span>
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 // ── Simplified Countdown Card ──────────────────────────────────────────────
 
 function CountdownCard({
@@ -228,6 +282,14 @@ function CountdownCard({
   // Delete asks twice in place rather than opening a dialog: one menu item, and
   // no way to lose a countdown to a stray click.
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // These menus stay open until something else is clicked, so an armed delete
+  // could sit there waiting for an unrelated tap. Disarm it after a moment:
+  // confirming is meant to be the answer to a question just asked.
+  useEffect(() => {
+    if (!confirmDelete) return;
+    const id = window.setTimeout(() => setConfirmDelete(false), 4000);
+    return () => window.clearTimeout(id);
+  }, [confirmDelete]);
   const [showAutoSwitch, setShowAutoSwitch] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -662,6 +724,20 @@ export default function DockCountdownsTab({
 
   // Per-card timer state
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [pickerOpen, setPickerOpen] = useState(false);
+  const handlePickDesign = useCallback(async (presetId: string) => {
+    setPickerOpen(false);
+    const id = (globalThis.crypto?.randomUUID?.() ?? `cd-${Date.now()}`);
+    const cd = createLayoutCountdown(presetId, id);
+    setCountdowns((prev) => [cd, ...prev]);
+    try {
+      await saveCountdown(cd);
+    } catch {
+      // Saving is what makes it survive a restart; if it fails, do not leave a
+      // card behind that quietly disappears the next time the Dock opens.
+      setCountdowns((prev) => prev.filter((c) => c.id !== id));
+    }
+  }, []);
   const [playbackState, setPlaybackState] = useState<"running" | "paused">("running");
   const activeCd = countdowns.find((c) => c.id === activeId) ?? null;
   const timer = useCountdownTimer(activeCd);
@@ -684,8 +760,13 @@ export default function DockCountdownsTab({
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
-      const saved = await loadSavedDesigns();
-      if (cancelled || !saved) return;
+      const loaded = await loadSavedDesigns();
+      if (cancelled || !loaded) return;
+      // A design taken out of the app should take its saved countdowns with
+      // it, or they sit in the list for good with no way back to the design.
+      const retired = loaded.filter((cd) => cd.presetId && RETIRED_PRESET_IDS.has(cd.presetId));
+      const saved = retired.length ? loaded.filter((cd) => !(cd.presetId && RETIRED_PRESET_IDS.has(cd.presetId))) : loaded;
+      for (const cd of retired) void deleteCountdown(cd.id).catch(() => { });
       const stamps = syncedStampsRef.current;
       const savedSorted = [...saved].sort((a, b) => String(b.updatedAt).localeCompare(String(a.updatedAt)));
       const savedIds = new Set(savedSorted.map((c) => c.id));
@@ -1171,13 +1252,22 @@ export default function DockCountdownsTab({
   // ── Render ──────────────────────────────────────────────────────────────
 
   return (
-    <div className="dock-tab-content" style={{ display: "flex", flexDirection: "column", height: "100%" }}>
+    <div className="dock-tab-content" style={{ display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
+      {pickerOpen && <CountdownDesignPicker onPick={handlePickDesign} onClose={() => setPickerOpen(false)} />}
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: isUltraCompactHeight ? "4px 8px" : "8px 12px", borderBottom: "1px solid var(--dock-border, var(--border))", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <Icon name="hourglass" size={14} style={{ color: "var(--dock-accent, var(--primary))" }} />
           <span style={{ fontSize: isUltraCompactHeight ? 11 : 12, fontWeight: 600, color: "var(--dock-text)" }}>{t("countdowns.myCountdowns")}</span>
           <span style={{ fontSize: 10, color: "var(--dock-text-dim)" }}>({countdowns.length})</span>
+          <button
+            type="button"
+            onClick={() => setPickerOpen(true)}
+            title={t("countdowns.addCountdown", "Add a countdown")}
+            style={{ background: "none", border: "none", padding: 2, marginLeft: 2, cursor: "pointer", color: "var(--dock-text-dim)", display: "flex", alignItems: "center", borderRadius: 4 }}
+          >
+            <Icon name="add" size={14} />
+          </button>
         </div>
         <DockSceneRoutingControl
           module="countdown"

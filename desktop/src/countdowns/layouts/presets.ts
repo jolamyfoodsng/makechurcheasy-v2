@@ -108,41 +108,6 @@ function flipClock(): ThemeLayout {
   return countdownLayout(layers);
 }
 
-// ── 2 · Red blocks (HRS / MIN / SEC) ───────────────────────────────────────
-function redBlocks(): ThemeLayout {
-  const blocks: Array<[string, string, string]> = [
-    ["hrs", "{hh}", "HRS"],
-    ["min", "{mm}", "MIN"],
-    ["sec", "{ss}", "SEC"],
-  ];
-  const bw = 400;
-  const step = 470;
-  const x0 = CX - step;
-  const layers = [
-    box("bg", CX, CY, W, H, { fill: "#101012" }, { in: anim("none", 0), out: anim("none", 0) }),
-    text("title", "{title}", CX, 190, 1500, 90, {
-      fontFamily: "Montserrat", fontWeight: 700, fontSize: 52, letterSpacing: 12, color: "#f4f4f5", textTransform: "uppercase",
-    }),
-  ];
-  blocks.forEach(([id, token, label], i) => {
-    const x = x0 + step * i;
-    layers.push(
-      box(`${id}-block`, x, 560, bw, 440, {
-        radius: 34,
-        gradient: { type: "linear", angle: 160, stops: [{ color: "#f0242f", at: 0 }, { color: "#b80f1c", at: 100 }] },
-        shadow: "0 24px 60px rgba(220,30,40,0.35)",
-      }, { in: anim("pop", 520, 100 + i * 110) }),
-      text(`${id}-num`, token, x, 520, bw - 30, 280, {
-        fontFamily: "Montserrat", fontWeight: 900, fontSize: 250, color: "#ffffff",
-      }, { in: anim("fade", 400, 300 + i * 110) }),
-      text(`${id}-label`, label, x, 718, bw, 64, {
-        fontFamily: "Montserrat", fontWeight: 700, fontSize: 44, letterSpacing: 10, color: "rgba(255,255,255,0.85)",
-      }, { in: anim("fade", 400, 400 + i * 110) }),
-    );
-  });
-  return countdownLayout(layers);
-}
-
 // ── 3 · Seven-segment on coral ─────────────────────────────────────────────
 function segmentCoral(): ThemeLayout {
   return countdownLayout([
@@ -313,6 +278,87 @@ function brushCircle(): ThemeLayout {
   ]);
 }
 
+// ── Flip clock, light ──────────────────────────────────────────────────────
+function flipClockLight(): ThemeLayout {
+  // The dark Flip Clock's twin, built for a white church screen: three units
+  // only (days / hours / minutes), the way the printed flip clocks read.
+  const units: Array<[string, string, string]> = [
+    ["days", "{dd}", "DAYS"],
+    ["hours", "{hh}", "HOURS"],
+    ["mins", "{mm}", "MINUTES"],
+  ];
+  const cardW = 330;
+  const cardH = 360;
+  const step = 470;
+  const x0 = CX - step;
+  const layers = [
+    box("bg", CX, CY, W, H, { fill: "#ffffff" }, { in: anim("none", 0), out: anim("none", 0) }),
+    text("title", "{title}", CX, 180, 1500, 110, {
+      fontFamily: "Montserrat", fontWeight: 800, fontSize: 76, letterSpacing: 16, color: "#1c1c1e", textTransform: "uppercase",
+    }, { in: anim("slide-down", 600, 100) }),
+  ];
+  units.forEach(([id, token, label], i) => {
+    const x = x0 + step * i;
+    layers.push(
+      box(`${id}-card`, x, CY, cardW, cardH, {
+        radius: 26,
+        shadow: "0 14px 30px rgba(0,0,0,0.16)",
+        gradient: {
+          type: "linear",
+          angle: 180,
+          stops: [
+            { color: "#ffffff", at: 0 },
+            { color: "#f4f4f5", at: 49.5 },
+            { color: "#e4e4e7", at: 50.5 },
+            { color: "#f7f7f8", at: 100 },
+          ],
+        },
+      }, { in: anim("pop", 500, 150 + i * 90) }),
+      text(`${id}-num`, token, x, CY, cardW - 24, cardH - 44, {
+        fontFamily: "Montserrat", fontWeight: 800, fontSize: 250, color: "#232326", flip: true,
+      }, { in: anim("fade", 400, 350 + i * 90) }),
+      // The hinge: a hairline across the fold with a cap at each end, which is
+      // what makes a flip clock read as one even while it is standing still.
+      line(`${id}-split`, x, CY, cardW, 4, "#9a9aa2", { in: anim("none", 0), out: anim("none", 0) }),
+      box(`${id}-pin-l`, x - cardW / 2, CY, 26, 44, { radius: 6, fill: "#c9c9d0" }, { in: anim("none", 0), out: anim("none", 0) }),
+      box(`${id}-pin-r`, x + cardW / 2, CY, 26, 44, { radius: 6, fill: "#c9c9d0" }, { in: anim("none", 0), out: anim("none", 0) }),
+      text(`${id}-label`, label, x, CY + 265, cardW + 80, 64, {
+        fontFamily: "Montserrat", fontWeight: 700, fontSize: 42, letterSpacing: 6, color: "#1c1c1e",
+      }, { in: anim("fade", 400, 450 + i * 90) }),
+    );
+  });
+  return countdownLayout(layers);
+}
+
+// ── Circle, teal ───────────────────────────────────────────────────────────
+function circleTeal(): ThemeLayout {
+  // A plain ring with the time inside. The ring is drawn whole: the layer
+  // engine fills bars, not arcs, so nothing here sweeps round as it counts.
+  const ring = "#17505c";
+  const bokeh = (id: string, x: number, y: number, d: number, a: number) =>
+    box(id, x, y, d, d, { radius: 9999, fill: `rgba(255,255,255,${a})` }, { in: anim("fade", 700), out: anim("none", 0) });
+  return countdownLayout([
+    box("bg", CX, CY, W, H, {
+      gradient: { type: "radial", stops: [{ color: "#f2f4f4", at: 0 }, { color: "#dfe4e4", at: 100 }] },
+    }, { in: anim("none", 0), out: anim("none", 0) }),
+    bokeh("b1", 300, 240, 260, 0.55),
+    bokeh("b2", 1640, 300, 200, 0.45),
+    bokeh("b3", 250, 860, 300, 0.5),
+    bokeh("b4", 1700, 840, 240, 0.42),
+    bokeh("b5", 980, 150, 150, 0.38),
+    box("ring", CX, CY, 760, 760, { radius: 9999, borderWidth: 46, borderColor: ring }, { in: anim("pop", 650) }),
+    text("time", "{sign}{tm}", CX, CY, 560, 300, {
+      fontFamily: "Montserrat", fontWeight: 700, fontSize: 250, color: ring,
+    }, { in: anim("scale", 600, 250) }),
+    text("title", "{title}", CX, CY - 470, 1200, 90, {
+      fontFamily: "Montserrat", fontWeight: 700, fontSize: 52, letterSpacing: 14, color: ring, textTransform: "uppercase",
+    }, { in: anim("fade", 500, 450) }),
+    text("subtitle", "{subtitle}", CX, CY + 470, 1200, 80, {
+      fontFamily: "Montserrat", fontWeight: 600, fontSize: 40, letterSpacing: 10, color: "rgba(23,80,92,0.75)", textTransform: "uppercase",
+    }, { in: anim("fade", 500, 500) }),
+  ]);
+}
+
 // ── 13 · Red stamp on parchment ────────────────────────────────────────────
 function stamp(): ThemeLayout {
   return countdownLayout([
@@ -336,44 +382,12 @@ function stamp(): ThemeLayout {
 
 // ── 14 · Split panel (black grid + angled colour panel) ────────────────────
 // Headline words typed between asterisks take the accent colour: "*Starting* soon".
-function splitPanel(): ThemeLayout {
-  const accent = "#4cff4c";
-  const panelClip = "polygon(44% 0, 100% 0, 100% 100%, 62% 100%)";
-  const gridLine = "rgba(76,255,76,0.22)";
-  const sparks: Array<[number, number, number, number]> = [
-    [150, 830, 9, 2600], [470, 930, 7, 3400], [890, 700, 8, 3000], [700, 180, 6, 3800], [300, 330, 6, 3200], [1010, 960, 7, 2800],
-  ];
-  const layers = [
-    box("bg", CX, CY, W, H, { fill: "#0b0b0b" }, { in: anim("none", 0), out: anim("none", 0) }),
-    box("grid", 0, 0, W, H, {
-      fill: `linear-gradient(${gridLine} 2px, transparent 2px) 0 0 / 144px 144px, linear-gradient(90deg, ${gridLine} 2px, transparent 2px) 0 0 / 144px 144px`,
-    }, { name: "Grid", anchor: "top-left", in: anim("fade", 700), loop: { preset: "drift", duration: 60000 } }),
-  ];
-  sparks.forEach(([x, y, d, ms], i) => {
-    layers.push(box(`spark-${i + 1}`, x, y, d, d, { fill: accent, radius: 9999, shadow: `0 0 14px ${accent}` }, {
-      name: `Spark ${i + 1}`, opacity: 0.8, in: anim("fade", 600, 300 + i * 80), loop: { preset: "pulse", duration: ms },
-    }));
-  });
-  layers.push(
-    box("panel", 0, 0, W, H, { fill: accent, clipPath: panelClip }, { name: "Colour panel", anchor: "top-left", in: anim("wipe-left", 700, 100) }),
-    // Big faint seconds behind the timer, cut to the panel's shape.
-    text("ghost", "{ss}", 0, 0, W, H, {
-      fontFamily: "Montserrat", fontWeight: 900, fontSize: 900, color: "rgba(255,255,255,0.14)", clipPath: panelClip, padding: [0, 0, 0, 1080],
-    }, { name: "Ghost seconds", anchor: "top-left", in: anim("fade", 600, 400) }),
-    text("time", "{sign}{tm}", 1500, CY, 760, 260, {
-      fontFamily: "Montserrat", fontWeight: 800, fontSize: 200, letterSpacing: 6, color: "#161616",
-    }, { name: "Timer", in: anim("scale", 600, 350) }),
-    text("subtitle", "{subtitle}", 186, 420, 760, 70, {
-      fontFamily: "Montserrat", fontWeight: 500, fontSize: 46, letterSpacing: 6, color: "#ffffff", textTransform: "uppercase", align: "left",
-    }, { name: "Kicker", anchor: "middle-left", in: anim("slide-right", 500, 300) }),
-    text("title", "{title}", 186, 460, 780, 300, {
-      fontFamily: "Montserrat", fontWeight: 900, fontSize: 140, lineHeight: 1.02, color: "#ffffff", textTransform: "uppercase",
-      align: "left", verticalAlign: "top", nowrap: false, maxLines: 2, emphasisColor: accent, emphasisWeight: 900,
-      textShadow: "0 6px 24px rgba(0,0,0,0.45)",
-    }, { name: "Headline", anchor: "top-left", in: anim("slide-right", 600, 400) }),
-  );
-  return countdownLayout(layers);
-}
+/**
+ * Designs that used to ship and have been taken out. Countdowns already saved
+ * from one are retired on sight, so a removed design does not linger in a
+ * church's list long after it left the picker.
+ */
+export const RETIRED_PRESET_IDS: ReadonlySet<string> = new Set(["red-blocks", "split-panel"]);
 
 export const COUNTDOWN_PRESETS: CountdownPreset[] = [
   {
@@ -393,12 +407,20 @@ export const COUNTDOWN_PRESETS: CountdownPreset[] = [
     sample: sample({ value: 2 * 86400 + 3 * 3600 + 4 * 60 + 5, durationSeconds: 0, warnYellowSeconds: 0, warnRedSeconds: 0, title: "Coming Soon", subtitle: "" }),
   },
   {
-    id: "red-blocks",
-    name: "Red Blocks",
-    description: "Hours, minutes and seconds in bold red blocks.",
-    accent: "#e11d2e",
-    layout: redBlocks(),
-    sample: sample({ value: 3725, durationSeconds: 7200, warnYellowSeconds: 300, warnRedSeconds: 60, title: "Starting soon", subtitle: "" }),
+    id: "flip-clock-light",
+    name: "Flip Clock Light",
+    description: "Days, hours and minutes on white flipping cards.",
+    accent: "#232326",
+    layout: flipClockLight(),
+    sample: sample({ value: 3 * 86400 + 20 * 3600 + 15 * 60, durationSeconds: 0, warnYellowSeconds: 0, warnRedSeconds: 0, title: "Starting soon", subtitle: "" }),
+  },
+  {
+    id: "circle-teal",
+    name: "Teal Circle",
+    description: "Time inside a thick teal ring on a soft light background.",
+    accent: "#17505c",
+    layout: circleTeal(),
+    sample: sample({ value: 57, durationSeconds: 60, warnYellowSeconds: 0, warnRedSeconds: 0, title: "Starting soon", subtitle: "" }),
   },
   {
     id: "segment-coral",
@@ -471,14 +493,6 @@ export const COUNTDOWN_PRESETS: CountdownPreset[] = [
     accent: "#b3261e",
     layout: stamp(),
     sample: sample({ value: 300, durationSeconds: 300, title: "Time left", subtitle: "Minutes" }),
-  },
-  {
-    id: "split-panel",
-    name: "Split Panel",
-    description: "Headline on a black grid, timer on an angled colour panel.",
-    accent: "#4cff4c",
-    layout: splitPanel(),
-    sample: sample({ value: 54, durationSeconds: 60, warnYellowSeconds: 0, warnRedSeconds: 0, title: "*Starting* soon", subtitle: "Live stream" }),
   },
 ];
 

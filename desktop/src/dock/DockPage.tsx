@@ -246,7 +246,8 @@ function getCompactDockTabLabel(tab: DockTab, t: (key: string) => string): strin
     case "bible":
       return t('page.shortcutTabBible');
     case "worship":
-      return t('page.shortcutTabWorship');
+      // Short on the bar so it fits one line; the full "Worship and Notes" is the tooltip.
+      return t('page.shortcutTabWorshipShort');
     case "notes":
       return t('notes.title');
     case "media":

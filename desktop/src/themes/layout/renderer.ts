@@ -23,6 +23,7 @@ import {
 import { emphasisColorFor, emphasisWeightFor, parseEmphasis } from "./emphasis";
 import { headingLayers } from "./heading";
 import { segmentSvg } from "./segments";
+import { createDial, type DialHandle } from "./dial";
 import { fillTokens, hasTokens, isVerseTextPattern, resolveTokens, splitVerseLines, verseTokenKey, type ResolvedTokens } from "./content";
 import {
   DESIGN_HEIGHT,
@@ -92,6 +93,10 @@ interface LayerNode {
   /** "text" = the reference / label; "decor" = a box or line drawn behind it. */
   heading: "text" | "decor" | null;
   loopAnims: Animation[];
+  /** Box layers with `style.dial`: the ring / ticks that follow the timer. */
+  dial: DialHandle | null;
+  /** performance.now() of the last pulse of a `style.blink` layer. */
+  blinkAt: number;
 }
 
 const STYLE_ID = "mtl-renderer-style";
@@ -123,6 +128,11 @@ video::-webkit-media-controls,video::-webkit-media-controls-enclosure,video::-we
 .mtl-text.is-nowrap{white-space:nowrap}
 .mtl-text.is-segment{padding:0}
 .mtl-text.is-segment>svg{display:block;overflow:visible}
+@property --mtl-k{syntax:'<integer>';inherits:false;initial-value:0}
+@keyframes mtl-ff-down{from{--mtl-k:29}to{--mtl-k:0}}
+@keyframes mtl-ff-up{from{--mtl-k:0}to{--mtl-k:29}}
+.mtl-ff{display:inline-block;font-variant-numeric:tabular-nums;counter-reset:mtl-ff calc(var(--mtl-k)*2)}
+.mtl-ff::before{content:counter(mtl-ff,decimal-leading-zero)}
 `;
 
 const ANCHOR_SHIFT: Record<LayerAnchor, [number, number]> = {
@@ -806,7 +816,10 @@ export class ThemeRenderer {
     el.className = auto ? "mtl-el is-auto" : "mtl-el";
     const es = el.style;
     if (s.radius) es.borderRadius = `${s.radius}px`;
-    if (s.borderWidth) es.border = `${s.borderWidth}px solid ${s.borderColor || "rgba(255,255,255,.2)"}`;
+    // An arc paints its ring with a conic gradient, so a CSS border here would
+    // sit under it as a full circle that never empties.
+    const isArc = s.progress === "arc-elapsed" || s.progress === "arc-remaining";
+    if (s.borderWidth && !isArc) es.border = `${s.borderWidth}px solid ${s.borderColor || "rgba(255,255,255,.2)"}`;
     if (s.shadow) es.boxShadow = s.shadow;
     if (s.clipPath) es.clipPath = s.clipPath;
     if (s.backdropBlur) {
@@ -819,11 +832,27 @@ export class ThemeRenderer {
     let shine: HTMLDivElement | null = null;
     let bg = gradientCss(layer) || s.fill || "";
     if (!bg && layer.type === "box" && (s.progress === "elapsed" || s.progress === "remaining" || s.progress === "zones")) bg = WARN_DEFAULTS.green;
+    // Thin bars (a ticked progress strip): the fill is cut into lit and dark stripes that keep their place as it grows.
+    if (s.stripes && layer.type === "box" && s.fill && !s.gradient) {
+      const on = Math.max(0.5, s.stripes.on);
+      const period = on + Math.max(0.5, s.stripes.off);
+      bg = `repeating-linear-gradient(90deg, ${s.fill} 0px, ${s.fill} ${on}px, transparent ${on}px, transparent ${period}px)`;
+    }
+    // The arc needs a surface to paint on even though the box has no fill.
+    if (layer.type === "box" && isArc) bg = s.borderColor || bg || WARN_DEFAULTS.green;
     if (bg && layer.type !== "image") {
       surface = d.createElement("div");
       // The double-width surface is only needed while a drift loop pans it.
       surface.className = this.opts.loops && layer.loop?.preset === "drift" ? "mtl-surface is-drift" : "mtl-surface";
       surface.style.background = bg;
+      if (layer.type === "box" && isArc) {
+        // Punch the middle out so the conic gradient reads as a ring of
+        // borderWidth rather than a filled pie.
+        const hole = `calc(100% - ${Math.max(1, s.borderWidth || 1)}px)`;
+        const donut = `radial-gradient(closest-side, transparent ${hole}, #000 ${hole})`;
+        surface.style.setProperty("mask", donut);
+        surface.style.setProperty("-webkit-mask", donut);
+      }
       el.appendChild(surface);
     }
     // Box layers can carry a picture or video over their fill (Theme Editor → Background).
@@ -831,6 +860,8 @@ export class ThemeRenderer {
       es.overflow = "hidden";
     }
     if (layer.type === "box") this.appendDim(el, s);
+    let dial: DialHandle | null = null;
+    if (layer.type === "box" && s.dial) dial = createDial(d, s.dial, el);
     if (this.opts.loops && layer.loop?.preset === "shimmer") {
       shine = d.createElement("div");
       shine.className = "mtl-shine";
@@ -883,6 +914,8 @@ export class ThemeRenderer {
       empty: false,
       heading: null,
       loopAnims: [],
+      dial,
+      blinkAt: 0,
     };
   }
 
@@ -960,6 +993,10 @@ export class ThemeRenderer {
 
   private applyContent(n: LayerNode, tokens: ResolvedTokens, content: ThemeContent) {
     if (n.layer.type !== "text" || !n.text) return;
+    if (n.layer.style.subsecond) {
+      this.applySubsecond(n, content);
+      return;
+    }
     const value = this.valueFor(n, tokens, content);
     if (value === n.lastValue) return;
     const previous = n.lastValue;
@@ -1079,6 +1116,61 @@ export class ThemeRenderer {
     if (flipping && outgoingFace && !n.empty) this.playFlip(n, inner, outgoingFace, outgoingFont);
   }
 
+  /** Motion is on: not a thumbnail, and the viewer has not asked for less of it. */
+  private motionOk(): boolean {
+    if (this.opts.static) return false;
+    return !this.doc.defaultView?.matchMedia?.("(prefers-reduced-motion: reduce)").matches;
+  }
+
+  /**
+   * The two digits after the seconds on a timecode clock. The browser counts them (a CSS animation
+   * over a counter, thirty steps a second), so the page does nothing while they run; here we only
+   * restart the count whenever the seconds change, so they wrap in step with the digits beside them.
+   */
+  private applySubsecond(n: LayerNode, content: ThemeContent) {
+    const text = n.text;
+    if (!text) return;
+    const live = content.live;
+    const seconds = content.extra?.tmm ?? "";
+    const key = `${seconds}|${live?.paused ? "p" : "r"}|${live?.countsUp ? "u" : "d"}`;
+    if (key === n.lastValue) return;
+    const first = n.lastValue === "\u0000";
+    const secondChanged = first || n.lastValue.split("|")[0] !== seconds;
+    n.lastValue = key;
+    n.empty = false;
+    n.pos.classList.remove("mtl-hidden");
+    let span = text.firstElementChild as HTMLElement | null;
+    if (!span || !span.classList.contains("mtl-ff")) {
+      span = this.doc.createElement("span");
+      span.className = "mtl-ff";
+      text.replaceChildren(span);
+    }
+    if (!this.motionOk()) {
+      span.style.animation = "none";
+      return;
+    }
+    if (secondChanged) {
+      span.style.animation = "none";
+      void span.offsetWidth;
+      span.style.animation = `${live?.countsUp ? "mtl-ff-up" : "mtl-ff-down"} 1000ms steps(29, end) forwards`;
+    }
+    span.style.animationPlayState = live?.paused ? "paused" : "running";
+  }
+
+  /** A pulsing layer (a colon): fades out and back in, then waits for the next tick of the clock to go again. */
+  private pulse(n: LayerNode, live?: ThemeLive) {
+    if (!this.motionOk() || live?.paused) return;
+    const view = this.doc.defaultView;
+    const now = view?.performance?.now() ?? Date.now();
+    if (n.blinkAt && now - n.blinkAt < 1650) return;
+    n.blinkAt = now;
+    const base = n.layer.opacity ?? 1;
+    n.pos.animate(
+      [{ opacity: base }, { opacity: 0, offset: 0.44 }, { opacity: 0, offset: 0.56 }, { opacity: base }],
+      { duration: 1600, easing: "ease-in-out" },
+    );
+  }
+
   /**
    * Split-flap, the way a flip clock or an airport board reads: the top half of
    * the old value folds down on its hinge, and the new value's bottom half
@@ -1194,11 +1286,28 @@ export class ThemeRenderer {
         else if (s.warn === "fill" && n.surface) n.surface.style.background = color || gradientCss(n.layer) || s.fill || "";
         else if (s.warn === "border") n.el.style.borderColor = color || s.borderColor || "rgba(255,255,255,.2)";
       }
+      if (n.dial) n.dial.update(live?.fraction ?? 0, live?.step ?? 0, !!live?.paused, this.motionOk());
+      if (s.blink) this.pulse(n, live);
       if (!s.progress) continue;
       const frac = Math.min(1, Math.max(0, live?.fraction ?? 0));
-      if (s.progress === "elapsed" && n.surface) n.surface.style.width = `${(frac * 100).toFixed(2)}%`;
+      if ((s.progress === "elapsed" || s.progress === "remaining") && n.surface && s.barFrom === "center") {
+        // Growing from the middle: the fill keeps its full width and is trimmed from both ends, so stripes stay put.
+        const share = s.progress === "elapsed" ? frac : 1 - frac;
+        const trim = `${(((1 - share) / 2) * 100).toFixed(3)}%`;
+        n.surface.style.clipPath = `inset(0 ${trim} 0 ${trim})`;
+      } else if (s.progress === "elapsed" && n.surface) n.surface.style.width = `${(frac * 100).toFixed(2)}%`;
       else if (s.progress === "remaining" && n.surface) n.surface.style.width = `${((1 - frac) * 100).toFixed(2)}%`;
       else if (s.progress === "marker") n.pos.style.left = `${(frac * 100).toFixed(2)}%`;
+      else if ((s.progress === "arc-elapsed" || s.progress === "arc-remaining") && n.surface) {
+        const swept = s.progress === "arc-elapsed" ? frac : 1 - frac;
+        const deg = (swept * 360).toFixed(2);
+        const level = live?.level;
+        // A ring that also carries warn={"fill"} should change colour as it empties.
+        const lit = (s.warn === "fill" && level ? s.warnColors?.[level] ?? WARN_DEFAULTS[level] : "")
+          || s.borderColor || WARN_DEFAULTS.green;
+        const track = s.arcTrack || "transparent";
+        n.surface.style.background = `conic-gradient(${lit} 0deg ${deg}deg, ${track} ${deg}deg 360deg)`;
+      }
       else if (s.progress === "zones" && n.surface) {
         const y = live?.yellowFrom;
         const r = live?.redFrom;

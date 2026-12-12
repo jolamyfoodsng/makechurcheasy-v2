@@ -39,3 +39,16 @@ describe("the designs added for flip-clock and circle looks", () => {
     expect(flipping.length).toBe(3);
   });
 });
+
+describe("the teal circle's ring empties as the clock runs", () => {
+  it("is bound to the timer as an arc, not drawn as a plain border", () => {
+    const preset = countdownPresetById("circle-teal")!;
+    const ring = preset.layout.layers.find((l) => l.id === "ring")!;
+    const style = ring.style as { progress?: string; borderWidth?: number; arcTrack?: string };
+    expect(style.progress).toBe("arc-remaining");
+    // The arc builds its ring from these two, so losing either would leave a
+    // sweep with no thickness or no colour.
+    expect(style.borderWidth).toBeGreaterThan(0);
+    expect(style.arcTrack).toBeTruthy();
+  });
+});

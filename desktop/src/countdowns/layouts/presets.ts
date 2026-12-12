@@ -332,8 +332,8 @@ function flipClockLight(): ThemeLayout {
 
 // ── Circle, teal ───────────────────────────────────────────────────────────
 function circleTeal(): ThemeLayout {
-  // A plain ring with the time inside. The ring is drawn whole: the layer
-  // engine fills bars, not arcs, so nothing here sweeps round as it counts.
+  // The ring empties as the clock runs: it sweeps anticlockwise from a full
+  // circle down to nothing, over a faint track so the full circle still reads.
   const ring = "#17505c";
   const bokeh = (id: string, x: number, y: number, d: number, a: number) =>
     box(id, x, y, d, d, { radius: 9999, fill: `rgba(255,255,255,${a})` }, { in: anim("fade", 700), out: anim("none", 0) });
@@ -346,7 +346,10 @@ function circleTeal(): ThemeLayout {
     bokeh("b3", 250, 860, 300, 0.5),
     bokeh("b4", 1700, 840, 240, 0.42),
     bokeh("b5", 980, 150, 150, 0.38),
-    box("ring", CX, CY, 760, 760, { radius: 9999, borderWidth: 46, borderColor: ring }, { in: anim("pop", 650) }),
+    box("ring", CX, CY, 760, 760, {
+      radius: 9999, borderWidth: 46, borderColor: ring,
+      progress: "arc-remaining", arcTrack: "rgba(23,80,92,0.14)",
+    }, { in: anim("pop", 650) }),
     text("time", "{sign}{tm}", CX, CY, 560, 300, {
       fontFamily: "Montserrat", fontWeight: 700, fontSize: 250, color: ring,
     }, { in: anim("scale", 600, 250) }),

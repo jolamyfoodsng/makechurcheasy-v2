@@ -85,6 +85,46 @@ export interface SegmentStyle {
   offOpacity?: number;
   /** Glow blur in px. 0 = none. */
   glow?: number;
+  /** Width of one digit against its height of 100. Default 56; wider reads as a bolder, squarer display. */
+  digitWidth?: number;
+  /** Gap after a colon as a share of the digit spacing (before it is always the full spacing). Default 0.5. */
+  colonSpacing?: number;
+  /** Colon dots: round (default) or square, the way a real LCD draws them. */
+  colonShape?: "round" | "square";
+}
+
+/**
+ * A timer dial drawn as SVG on a box layer: a ring that is used up, or a circle of
+ * ticks that go out one by one. It follows the timer on its own, so one design
+ * works for countdowns, count-ups and rundown timers.
+ */
+export interface DialStyle {
+  kind: "ring" | "ticks";
+  /** Colour of what is left. */
+  color: string;
+  /** Colour of what is used up (the track behind a ring). Unset: nothing is drawn there. */
+  trackColor?: string;
+  /**
+   * Ring: stroke width as a % of the dial's diameter (default 19). Ticks: width of one tick, in the
+   * same units (default 2).
+   */
+  thickness?: number;
+  /** Ticks: how many (default 60). */
+  count?: number;
+  /** Ticks: length as a % of the diameter (default 19). */
+  length?: number;
+  /** Ticks: rounded ends. */
+  round?: boolean;
+  /**
+   * Which way the used-up part grows from 12 o'clock: "cw" opens a gap just after 12 and
+   * eats clockwise; "ccw" shortens the arc from its far end. Default "cw".
+   */
+  direction?: "cw" | "ccw";
+  /** Ticks: ms a tick waits after its second starts, then ms it takes to shrink away. Defaults 330 / 570. */
+  holdMs?: number;
+  fadeMs?: number;
+  /** Ticks: the leaving tick also gets thinner as it shrinks. */
+  taper?: boolean;
 }
 
 export interface LayerStyle {
@@ -160,15 +200,33 @@ export interface LayerStyle {
   /**
    * Box layers bound to the timer: "elapsed" / "remaining" resize the fill as a progress bar,
    * "marker" slides the layer along its parent's width, "zones" paints green / yellow / red
-   * stretches matching the warning times.
+   * stretches matching the warning times, and "arc-elapsed" / "arc-remaining" sweep the box
+   * as a ring, clockwise from twelve o'clock. An arc draws its own ring from borderWidth and
+   * borderColor instead of a CSS border, so the box keeps those two but loses the plain outline.
    */
-  progress?: "elapsed" | "remaining" | "marker" | "zones";
+  progress?: "elapsed" | "remaining" | "marker" | "zones" | "arc-elapsed" | "arc-remaining";
+  /** Arc progress: colour of the part not yet swept. Default: nothing drawn there. */
+  arcTrack?: string;
   /** Text layers: flip animation each time the value changes (flip clocks). */
   flip?: boolean;
   /** Text layers: keep to one line and shrink to fit the width (times, never wrapped). */
   nowrap?: boolean;
   /** Text layers: roughen the edges (stamp / distressed look), 0–10. */
   roughen?: number;
+  /** Box layers: draw a ring or a circle of ticks that follows the timer. */
+  dial?: DialStyle;
+  /**
+   * Text layers: the two-digit group after the seconds on a timecode clock (05:00:58). It counts
+   * 58 → 00 in steps of two, thirty times a second, and restarts every second. Drawn by the browser
+   * on its own, so the page does no work for it.
+   */
+  subsecond?: boolean;
+  /** Any layer: fade out and back in every couple of seconds (a pulsing colon). Sits still when the viewer asks for less motion. */
+  blink?: boolean;
+  /** Progress bars: grow from the middle outwards instead of from the left. */
+  barFrom?: "start" | "center";
+  /** Progress bars: cut the fill into thin bars - `on` px lit, `off` px dark, in design pixels. */
+  stripes?: { on: number; off: number };
 }
 
 export interface ThemeLayer {
@@ -251,6 +309,12 @@ export interface ThemeLive {
   /** Fraction of the timer where yellow starts / red starts (for the zones bar). */
   yellowFrom?: number;
   redFrom?: number;
+  /** How much `fraction` moves in one second of the timer (1 / duration). 0 when there is no duration. */
+  step?: number;
+  /** The timer is held: dials stop where they are instead of running on to the next second. */
+  paused?: boolean;
+  /** Count-ups: the sub-second digits run upwards. */
+  countsUp?: boolean;
 }
 
 export function isThemeLayout(value: unknown): value is ThemeLayout {

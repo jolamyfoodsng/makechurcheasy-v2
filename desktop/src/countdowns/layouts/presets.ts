@@ -5,7 +5,7 @@
  *
  * Sample text is placeholder only — users type their own title / subtitle.
  */
-import type { ThemeLayout } from "../../themes/layout/types";
+import type { LayerStyle, ThemeLayout } from "../../themes/layout/types";
 import type { RundownTimerKind } from "../rundownTypes";
 import { anim, box, countdownLayout, line, outlineShadow, text } from "./dsl";
 
@@ -385,6 +385,153 @@ function stamp(): ThemeLayout {
 
 // ── 14 · Split panel (black grid + angled colour panel) ────────────────────
 // Headline words typed between asterisks take the accent colour: "*Starting* soon".
+// ── Top and bottom text ────────────────────────────────────────────────────
+// Every design below leaves room for a line above and a line below the timer. They read the
+// Top text / Bottom text boxes in the Dock editor ({title} / {subtitle}) and vanish when left
+// empty, so a design looks the way it was drawn until someone types in them.
+const topText = (y: number, style: LayerStyle) =>
+  text("title", "{title}", CX, y, 1500, 110, style, { name: "Top text", in: anim("fade", 500, 300) });
+const bottomText = (y: number, style: LayerStyle) =>
+  text("subtitle", "{subtitle}", CX, y, 1500, 110, style, { name: "Bottom text", in: anim("fade", 500, 400) });
+
+const still = { in: anim("none", 0), out: anim("none", 0) };
+
+// ── Blue ring: an arc that is used up, a bold number inside ────────────────
+function ringBlue(): ThemeLayout {
+  return countdownLayout([
+    box("bg", CX, CY, W, H, { fill: "#000000" }, still),
+    box("ring", CX, CY, 734, 734, { dial: { kind: "ring", color: "#0090fd", thickness: 19.5, direction: "cw" } }, {
+      name: "Ring", in: anim("fade", 500),
+    }),
+    text("time", "{sign}{ts}", CX, CY, 440, 300, {
+      fontFamily: "Montserrat", fontWeight: 800, fontSize: 210, lineHeight: 1, color: "#ffffff",
+    }, { name: "Timer", in: anim("fade", 500, 200) }),
+    topText(96, { fontFamily: "Montserrat", fontWeight: 600, fontSize: 50, letterSpacing: 12, color: "#ffffff", textTransform: "uppercase" }),
+    bottomText(986, { fontFamily: "Montserrat", fontWeight: 600, fontSize: 44, letterSpacing: 10, color: "rgba(255,255,255,0.8)", textTransform: "uppercase" }),
+  ]);
+}
+
+// ── White tick dial: sixty ticks that shrink away one a second ─────────────
+function dialWhite(): ThemeLayout {
+  return countdownLayout([
+    box("bg", CX, CY, W, H, { fill: "#000000" }, still),
+    box("dial", CX, CY, 738, 738, {
+      dial: { kind: "ticks", color: "#fcfcfc", count: 60, thickness: 2, length: 19.7, round: true, direction: "cw", holdMs: 330, fadeMs: 570 },
+    }, { name: "Ticks", in: anim("fade", 500) }),
+    text("time", "{sign}{ts}", CX, CY, 420, 320, {
+      fontFamily: "Barlow Condensed", fontWeight: 300, fontSize: 290, lineHeight: 1, color: "#ffffff",
+    }, { name: "Timer", in: anim("fade", 500, 200) }),
+    topText(92, { fontFamily: "Barlow Condensed", fontWeight: 400, fontSize: 60, letterSpacing: 14, color: "#ffffff", textTransform: "uppercase" }),
+    bottomText(988, { fontFamily: "Barlow Condensed", fontWeight: 400, fontSize: 54, letterSpacing: 12, color: "rgba(255,255,255,0.75)", textTransform: "uppercase" }),
+  ]);
+}
+
+// ── Green tick dial with an LCD number: a hundred and twenty fine ticks ────
+function dialGreen(): ThemeLayout {
+  const green = "#8bfb52";
+  return countdownLayout([
+    box("bg", CX, CY, W, H, { fill: "#000000" }, still),
+    box("dial", CX, CY, 727, 727, {
+      dial: { kind: "ticks", color: green, count: 120, thickness: 0.9, length: 18.9, direction: "ccw", holdMs: 300, fadeMs: 300, taper: true },
+    }, { name: "Ticks", in: anim("fade", 500) }),
+    text("time", "{sign}{ts}", CX, CY, 300, 210, {
+      color: green,
+      segment: { thickness: 13, gap: 2, spacing: 22, digitWidth: 42, offOpacity: 0 },
+    }, { name: "Timer", in: anim("fade", 500, 200) }),
+    topText(92, { fontFamily: "Orbitron", fontWeight: 600, fontSize: 44, letterSpacing: 12, color: green, textTransform: "uppercase" }),
+    bottomText(988, { fontFamily: "Orbitron", fontWeight: 500, fontSize: 38, letterSpacing: 10, color: "rgba(139,251,82,0.75)", textTransform: "uppercase" }),
+  ]);
+}
+
+// ── Black LCD on white, with a ticked strip that fills from the middle ─────
+function lcdBar(): ThemeLayout {
+  return countdownLayout([
+    box("bg", CX, CY, W, H, { fill: "#fdfdfd" }, still),
+    text("time", "{sign}{mt}:{ss}", CX, 540, 940, 255, {
+      color: "#000000",
+      segment: { thickness: 12, gap: 2.4, spacing: 38, digitWidth: 64, colonSpacing: 1, colonShape: "square", offColor: "#000000", offOpacity: 0.06 },
+    }, { name: "Timer", in: anim("fade", 500, 200) }),
+    // 5.5px lit, 8.2px dark, like the strip in the original; it grows outwards from the centre as time passes.
+    box("strip", CX, 746, 830, 17, {
+      fill: "#000000", progress: "elapsed", barFrom: "center", stripes: { on: 5.5, off: 8.2 },
+    }, { name: "Progress strip", in: anim("fade", 500, 300) }),
+    topText(290, { fontFamily: "Montserrat", fontWeight: 600, fontSize: 48, letterSpacing: 12, color: "#222222", textTransform: "uppercase" }),
+    bottomText(890, { fontFamily: "Montserrat", fontWeight: 500, fontSize: 42, letterSpacing: 10, color: "#4a4a4a", textTransform: "uppercase" }),
+  ]);
+}
+
+// ── Timecode: minutes, seconds and the frames running past ─────────────────
+function timecodeBold(): ThemeLayout {
+  const ink = "#fefcff";
+  const digits: LayerStyle = { fontFamily: "Bebas Neue", fontWeight: 400, fontSize: 385, lineHeight: 1, color: ink };
+  const dot = (id: string, x: number, y: number) =>
+    box(id, x, y, 70, 70, { fill: ink, radius: 9999 }, { name: "Colon dot", in: anim("fade", 500, 250) });
+  return countdownLayout([
+    box("bg", CX, CY, W, H, { fill: "#000000" }, still),
+    topText(353, { fontFamily: "Montserrat", fontWeight: 500, fontSize: 82, letterSpacing: 1, color: ink, textTransform: "uppercase" }),
+    text("minutes", "{fmt}", 484, 604, 330, 400, digits, { name: "Minutes", in: anim("fade", 500, 200) }),
+    dot("colon-1a", 725, 540),
+    dot("colon-1b", 725, 670),
+    text("seconds", "{fss}", 962, 604, 330, 400, digits, { name: "Seconds", in: anim("fade", 500, 200) }),
+    dot("colon-2a", 1203, 540),
+    dot("colon-2b", 1203, 670),
+    text("frames", "{ff}", 1440, 604, 330, 400, { ...digits, subsecond: true }, { name: "Frames", in: anim("fade", 500, 200) }),
+    bottomText(880, { fontFamily: "Montserrat", fontWeight: 500, fontSize: 56, letterSpacing: 8, color: "rgba(254,252,255,0.8)", textTransform: "uppercase" }),
+  ]);
+}
+
+// ── Tech clock: wide digits, a colon that breathes ─────────────────────────
+function techPulse(): ThemeLayout {
+  const ink = "#ebe9ec";
+  const digits: LayerStyle = { fontFamily: "Rajdhani", fontWeight: 700, fontSize: 330, lineHeight: 1, color: ink, letterSpacing: 4 };
+  const dot = (id: string, y: number) =>
+    box(id, CX, y, 24, 24, { fill: ink }, { name: "Colon dot", in: anim("fade", 500, 250) });
+  const a = dot("colon-a", 492);
+  const b = dot("colon-b", 590);
+  a.style.blink = true;
+  b.style.blink = true;
+  return countdownLayout([
+    box("bg", CX, CY, W, H, { fill: "#000000" }, still),
+    topText(250, { fontFamily: "Rajdhani", fontWeight: 600, fontSize: 56, letterSpacing: 16, color: "rgba(235,233,236,0.85)", textTransform: "uppercase" }),
+    text("minutes", "{sign}{mt}", 647, 540, 420, 400, digits, { name: "Minutes", in: anim("fade", 500, 200) }),
+    a,
+    b,
+    text("seconds", "{ss}", 1273, 540, 420, 400, digits, { name: "Seconds", in: anim("fade", 500, 200) }),
+    bottomText(830, { fontFamily: "Rajdhani", fontWeight: 600, fontSize: 52, letterSpacing: 14, color: "rgba(235,233,236,0.7)", textTransform: "uppercase" }),
+  ]);
+}
+
+// ── Cyan digital: glowing LCD digits over HOUR / MINS / SECS ───────────────
+function lcdCyan(): ThemeLayout {
+  const cyan = "#29fcfb";
+  const seg = { thickness: 12, gap: 2.2, spacing: 23, digitWidth: 59, offColor: cyan, offOpacity: 0.05, glow: 9 };
+  const group = (id: string, token: string, x: number) =>
+    text(id, token, x, 484, 378, 284, { color: cyan, segment: seg }, { name: id, in: anim("fade", 500, 200) });
+  const square = (id: string, x: number, y: number) =>
+    box(id, x, y, 31, 31, { fill: cyan, shadow: `0 0 16px ${cyan}` }, { name: "Colon dot", in: anim("fade", 500, 250) });
+  const label = (id: string, word: string, x: number) =>
+    text(id, word, x, 764, 420, 120, {
+      fontFamily: "Rajdhani", fontWeight: 700, fontSize: 118, lineHeight: 1, color: cyan, textShadow: `0 0 14px rgba(41,252,251,0.6)`,
+    }, { name: word, in: anim("fade", 500, 400) });
+  return countdownLayout([
+    box("bg", CX, CY, W, H, {
+      gradient: { type: "radial", stops: [{ color: "#07302c", at: 0 }, { color: "#02201c", at: 55 }, { color: "#000b0b", at: 100 }] },
+    }, still),
+    topText(190, { fontFamily: "Rajdhani", fontWeight: 600, fontSize: 60, letterSpacing: 16, color: cyan, textTransform: "uppercase" }),
+    group("hours", "{hh}", 423),
+    square("colon-1a", 692, 420),
+    square("colon-1b", 692, 548),
+    group("minutes", "{mm}", 957),
+    square("colon-2a", 1223, 420),
+    square("colon-2b", 1223, 548),
+    group("seconds", "{ss}", 1494),
+    label("label-hour", "HOUR", 448),
+    label("label-mins", "MINS", 982),
+    label("label-secs", "SECS", 1505),
+    bottomText(930, { fontFamily: "Rajdhani", fontWeight: 600, fontSize: 52, letterSpacing: 14, color: "rgba(41,252,251,0.75)", textTransform: "uppercase" }),
+  ]);
+}
+
 /**
  * Designs that used to ship and have been taken out. Countdowns already saved
  * from one are retired on sight, so a removed design does not linger in a
@@ -496,6 +643,62 @@ export const COUNTDOWN_PRESETS: CountdownPreset[] = [
     accent: "#b3261e",
     layout: stamp(),
     sample: sample({ value: 300, durationSeconds: 300, title: "Time left", subtitle: "Minutes" }),
+  },
+  {
+    id: "ring-blue",
+    name: "Blue Ring",
+    description: "A bold number in a blue ring that is used up as time runs out.",
+    accent: "#0090fd",
+    layout: ringBlue(),
+    sample: sample({ value: 57, durationSeconds: 60, warnYellowSeconds: 0, warnRedSeconds: 0, title: "Starting soon", subtitle: "" }),
+  },
+  {
+    id: "dial-white",
+    name: "Tick Dial",
+    description: "Sixty white ticks that shrink away one by one around a thin number.",
+    accent: "#fcfcfc",
+    layout: dialWhite(),
+    sample: sample({ value: 53, durationSeconds: 60, warnYellowSeconds: 0, warnRedSeconds: 0, title: "Starting soon", subtitle: "" }),
+  },
+  {
+    id: "dial-green",
+    name: "Green Tick Dial",
+    description: "A hundred and twenty fine green ticks around an LCD number.",
+    accent: "#8bfb52",
+    layout: dialGreen(),
+    sample: sample({ value: 47, durationSeconds: 60, warnYellowSeconds: 0, warnRedSeconds: 0, title: "Starting soon", subtitle: "" }),
+  },
+  {
+    id: "lcd-bar",
+    name: "LCD Progress",
+    description: "Black LCD digits on white with a ticked strip that fills from the middle.",
+    accent: "#000000",
+    layout: lcdBar(),
+    sample: sample({ value: 150, durationSeconds: 300, warnYellowSeconds: 0, warnRedSeconds: 0, title: "Starting soon", subtitle: "" }),
+  },
+  {
+    id: "timecode-bold",
+    name: "Timecode Clock",
+    description: "Tall white digits with the frames running past, over a line of text.",
+    accent: "#fefcff",
+    layout: timecodeBold(),
+    sample: sample({ value: 292, durationSeconds: 300, warnYellowSeconds: 0, warnRedSeconds: 0, title: "Starting soon", subtitle: "" }),
+  },
+  {
+    id: "tech-pulse",
+    name: "Tech Clock",
+    description: "Wide techno digits with a colon that fades in and out.",
+    accent: "#ebe9ec",
+    layout: techPulse(),
+    sample: sample({ value: 1780, durationSeconds: 1800, warnYellowSeconds: 0, warnRedSeconds: 0, title: "", subtitle: "" }),
+  },
+  {
+    id: "lcd-cyan",
+    name: "Cyan Digital",
+    description: "Glowing cyan LCD hours, minutes and seconds with their labels.",
+    accent: "#29fcfb",
+    layout: lcdCyan(),
+    sample: sample({ value: 3500, durationSeconds: 3600, warnYellowSeconds: 0, warnRedSeconds: 0, title: "", subtitle: "" }),
   },
 ];
 

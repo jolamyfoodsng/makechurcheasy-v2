@@ -22,7 +22,7 @@ const DIGITS: Record<string, string> = {
 
 const ALL = "abcdefg";
 const H = 100;
-const W = 56;
+const DEFAULT_W = 56;
 
 function pts(list: Array<[number, number]>): string {
   return list.map(([x, y]) => `${+x.toFixed(2)},${+y.toFixed(2)}`).join(" ");
@@ -38,7 +38,7 @@ function vertical(x: number, y1: number, y2: number, t: number): string {
   return pts([[x, y1], [x + h, y1 + h], [x + h, y2 - h], [x, y2], [x - h, y2 - h], [x - h, y1 + h]]);
 }
 
-function segmentPolygons(t: number, g: number): Record<string, string> {
+function segmentPolygons(t: number, g: number, W: number): Record<string, string> {
   const h = t / 2;
   const xl = h;
   const xr = W - h;
@@ -71,10 +71,13 @@ export function segmentChars(text: string): string[] {
  * the unlit ones. The SVG scales to its box (preserveAspectRatio meet).
  */
 export function segmentSvg(text: string, style: SegmentStyle = {}, align: "left" | "center" | "right" = "center"): string {
+  const W = Math.max(30, Math.min(120, style.digitWidth ?? DEFAULT_W));
   const t = Math.max(4, Math.min(30, ((style.thickness ?? 12) / 100) * H));
   const g = Math.max(0, style.gap ?? 2.4);
   const spacing = ((style.spacing ?? 18) / 100) * W;
-  const polys = segmentPolygons(t, g);
+  const colonAfter = Math.max(0, style.colonSpacing ?? 0.5);
+  const square = style.colonShape === "square";
+  const polys = segmentPolygons(t, g, W);
   const offOpacity = style.offOpacity ?? 0;
   const chars = segmentChars(text);
 
@@ -85,12 +88,15 @@ export function segmentSvg(text: string, style: SegmentStyle = {}, align: "left"
       const cw = Math.max(t * 1.4, 10);
       const r = t * 0.55;
       const cx = cw / 2;
+      const dot = (cy: number) => square
+        ? `<rect x="${+(x + cx - r).toFixed(2)}" y="${+(cy - r).toFixed(2)}" width="${+(r * 2).toFixed(2)}" height="${+(r * 2).toFixed(2)}"/>`
+        : `<circle cx="${x + cx}" cy="${cy}" r="${r}"/>`;
       if (c === ":") {
-        parts.push(`<circle cx="${x + cx}" cy="${H * 0.32}" r="${r}"/><circle cx="${x + cx}" cy="${H * 0.68}" r="${r}"/>`);
+        parts.push(dot(H * 0.32) + dot(H * 0.68));
       } else {
-        parts.push(`<circle cx="${x + cx}" cy="${H - r}" r="${r}"/>`);
+        parts.push(dot(H - r));
       }
-      x += cw + (i < chars.length - 1 ? spacing * 0.5 : 0);
+      x += cw + (i < chars.length - 1 ? spacing * colonAfter : 0);
       return;
     }
     const lit = DIGITS[c] ?? "";

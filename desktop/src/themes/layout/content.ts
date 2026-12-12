@@ -72,9 +72,9 @@ export function resolveTokens(content: ThemeContent): ResolvedTokens {
 }
 
 /** Countdown tokens: {time} {sign} {tm} {tmm} {d} {dd} {h} {hh} {m} {mm} {s} {ss} {ampm} {title} {subtitle} {message} {name} {speaker} */
-export const COUNTDOWN_TOKENS = ["time", "sign", "tm", "tmm", "d", "dd", "h", "hh", "m", "mm", "s", "ss", "ampm", "title", "subtitle", "message", "name", "speaker"] as const;
+export const COUNTDOWN_TOKENS = ["time", "sign", "tm", "tmm", "d", "dd", "h", "hh", "m", "mm", "s", "ss", "ts", "mt", "fmt", "fss", "ff", "ampm", "title", "subtitle", "message", "name", "speaker"] as const;
 
-const TOKEN_RE = /\{(text|text2|reference|referenceShort|book|chapter|verses|chapterVerse|translation|time|sign|tm|tmm|d|dd|h|hh|m|mm|s|ss|ampm|title|subtitle|message|name|speaker)\}/g;
+const TOKEN_RE = /\{(text|text2|reference|referenceShort|book|chapter|verses|chapterVerse|translation|time|sign|tm|tmm|d|dd|h|hh|m|mm|s|ss|ts|mt|fmt|fss|ff|ampm|title|subtitle|message|name|speaker)\}/g;
 
 export function hasTokens(pattern: string | undefined): boolean {
   if (!pattern) return false;

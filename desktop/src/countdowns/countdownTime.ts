@@ -29,6 +29,8 @@ export interface CountdownContentInput {
   /** Used by timeofday. */
   now?: Date;
   hour12?: boolean;
+  /** The timer is held (dials stop where they are). */
+  paused?: boolean;
 }
 
 const pad2 = (n: number) => String(n).padStart(2, "0");
@@ -79,8 +81,24 @@ export function durationTokens(value: number): Record<string, string> {
     mm: pad2(mins),
     s: String(p.s),
     ss: pad2(p.s),
+    // {ts}: just the seconds while there are under a hundred of them ("58"), then the usual "1:40" - for rings and dials.
+    ts: Math.abs(Math.trunc(value)) < 100 ? String(Math.abs(Math.trunc(value))) : (hasHours ? `${hours}:${pad2(mins)}:${pad2(p.s)}` : `${p.m}:${pad2(p.s)}`),
+    // {mt}: minutes counted straight through, "90" for an hour and a half - for MM:SS displays that never roll into hours.
+    mt: pad2(p.totalMinutes),
     ampm: "",
   };
+}
+
+/**
+ * Timecode tokens: {fmt} {fss}. A clock that also shows the part of a second reads one second
+ * lower than the whole-second display (04:59:58, not 05:00:58), so these are taken from the second
+ * that is running out. Count-ups and clocks read as they are.
+ */
+export function timecodeTokens(value: number, kind: RundownTimerKind): Record<string, string> {
+  const shown = kind === "countdown" && value > 0 ? value - 1 : value;
+  const p = splitSeconds(shown);
+  // {ff} is only a stand-in: a layer with the frames style counts its own digits.
+  return { fmt: pad2(p.totalMinutes), fss: pad2(p.s), ff: "00" };
 }
 
 /** Token values for a time-of-day clock. */
@@ -103,6 +121,8 @@ export function clockTokens(now: Date, hour12 = true): Record<string, string> {
     mm: pad2(m),
     s: String(s),
     ss: pad2(s),
+    mt: pad2(m),
+    ts: `${h}:${pad2(m)}:${pad2(s)}`,
     ampm,
   };
 }
@@ -117,6 +137,10 @@ export function buildLive(input: CountdownContentInput): ThemeLive {
   const live: ThemeLive = {
     fraction: kind === "timeofday" ? 0 : progressFraction(kind, input.value, duration),
   };
+  // What a dial needs to run on its own to the end of the second (see themes/layout/dial.ts).
+  if (duration > 0 && kind !== "timeofday") live.step = 1 / duration;
+  if (input.paused) live.paused = true;
+  if (kind === "countup") live.countsUp = true;
   if (hasWarn) {
     live.level = warnLevel(kind, input.value, duration, yellow, red) as WarnLevel;
   }
@@ -132,6 +156,7 @@ export function buildCountdownContent(input: CountdownContentInput): ThemeConten
     input.kind === "timeofday" ? clockTokens(input.now || new Date(), input.hour12 !== false) : durationTokens(input.value);
   const extra: Record<string, string> = {
     ...timeTokens,
+    ...timecodeTokens(input.kind === "timeofday" ? 0 : input.value, input.kind),
     title: input.title ?? "",
     subtitle: input.subtitle ?? "",
     message: input.message ?? "",

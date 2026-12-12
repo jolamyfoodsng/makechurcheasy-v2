@@ -1396,12 +1396,12 @@ export default function DockCountdownsTab({
                 </div>
                 <div style={{ display: "grid", gridTemplateColumns: "minmax(0, 1fr) 124px", gap: 10 }}>
                   <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0 }}>
-                    <span style={{ fontSize: 10, color: "var(--dock-text-dim)" }}>{t("common.title", "Title")}</span>
+                    <span style={{ fontSize: 10, color: "var(--dock-text-dim)" }}>{t("countdowns.topText", "Top text")}</span>
                     <input
                       type="text"
                       value={editTitle}
                       onChange={(e) => setEditTitle(e.target.value)}
-                      placeholder={t("countdowns.titlePlaceholder", "Countdown title")}
+                      placeholder={t("countdowns.topTextPlaceholder", "e.g. Starting soon (also names this countdown)")}
                       style={{ background: "rgba(0,0,0,0.22)", border: "1px solid var(--dock-border, var(--border))", borderRadius: 7, padding: "8px 9px", color: "var(--dock-text)", fontSize: 12, outline: "none", minWidth: 0 }}
                     />
                   </label>
@@ -1419,12 +1419,12 @@ export default function DockCountdownsTab({
                 </div>
                 {isLayoutDesign(editingCd) && JSON.stringify(editingCd.layout).includes("{subtitle}") && (
                   <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, marginTop: 10 }}>
-                    <span style={{ fontSize: 10, color: "var(--dock-text-dim)" }}>{t("countdowns.textBelow", "Text below")}</span>
+                    <span style={{ fontSize: 10, color: "var(--dock-text-dim)" }}>{t("countdowns.bottomText", "Bottom text")}</span>
                     <input
                       type="text"
                       value={editSubtitle}
                       onChange={(e) => setEditSubtitle(e.target.value)}
-                      placeholder={t("countdowns.textBelowPlaceholder", "e.g. Until we begin")}
+                      placeholder={t("countdowns.bottomTextPlaceholder", "e.g. Until we begin")}
                       style={{ background: "rgba(0,0,0,0.22)", border: "1px solid var(--dock-border, var(--border))", borderRadius: 7, padding: "8px 9px", color: "var(--dock-text)", fontSize: 12, outline: "none", minWidth: 0 }}
                     />
                   </label>

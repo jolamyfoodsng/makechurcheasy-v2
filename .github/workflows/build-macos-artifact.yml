@@ -147,16 +147,13 @@ jobs:
             fi
           done < <(find "$ffmpeg_dir" -type f -print0)
 
-      - name: Build signed macOS DMG
+      - name: Build signed macOS DMG (not notarized)
         run: npx tauri build --target aarch64-apple-darwin --bundles dmg
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
           TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
           APPLE_SIGNING_IDENTITY: ${{ steps.apple-signing.outputs.identity }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
-          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
           VITE_APP_ENV: production
           VITE_AUTH_API_URL: ${{ secrets.PROD_AUTH_API_URL || secrets.VITE_AUTH_API_URL }}
           VITE_API_BASE_URL: ${{ secrets.PROD_API_BASE_URL || secrets.VITE_API_BASE_URL }}

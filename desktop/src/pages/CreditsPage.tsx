@@ -64,7 +64,11 @@ import {
   isInTrial,
 } from "../services/licenseService";
 import { getDeviceId, getDeviceSecret } from "../services/authService";
-import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
+import {
+  getDashboardUrl,
+  openDashboardSubscriptionPlans,
+  openExternalUrl,
+} from "../services/subscriptionNavigation";
 import "./CreditsPage.css";
 
 // ── Feature icon & label mapping ──────────────────────────────────────────
@@ -416,11 +420,11 @@ export default function CreditsPage() {
   }, []);
 
   const handleTopUp = useCallback(() => {
-    window.open("https://makechurcheazy.com/credits", "_blank", "noopener,noreferrer");
+    void openExternalUrl(getDashboardUrl("/credits"));
   }, []);
 
   const handleViewAll = useCallback(() => {
-    window.open("https://makechurcheazy.com/billing/history?type=credits", "_blank", "noopener,noreferrer");
+    void openExternalUrl(getDashboardUrl("/credits/history"));
   }, []);
 
   if (error && !loading) {

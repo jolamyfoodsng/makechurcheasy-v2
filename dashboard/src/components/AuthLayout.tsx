@@ -32,8 +32,8 @@ export function AuthShell({ children }: { children: React.ReactNode }) {
         <div className="pt-6 border-t border-slate-200/80 flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-xs text-slate-400">
           <span>&copy; {new Date().getFullYear()} MakeChurchEazy Inc. All rights reserved.</span>
           <div className="flex items-center gap-4">
-            <Link href="/terms" className="hover:text-slate-600 transition-colors">Terms</Link>
-            <Link href="/privacy" className="hover:text-slate-600 transition-colors">Privacy</Link>
+            {/* Terms and Privacy links are out until those pages exist — they used to 404. */}
+            <Link href="/contact" className="hover:text-slate-600 transition-colors">Contact</Link>
             <Link href="/support" className="hover:text-slate-600 transition-colors">Support</Link>
           </div>
         </div>

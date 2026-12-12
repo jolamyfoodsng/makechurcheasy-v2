@@ -27,6 +27,7 @@ const PAY_WITH_LABEL: Record<PaymentMethod, string> = {
   flutterwave: "Flutterwave",
   paystack: "Paystack",
   nowpayments: "Crypto",
+  bachs: "Bachs.io",
 };
 
 /** What changing plan / billing cycle costs now, with the unused time of the current plan credited. */
@@ -191,12 +192,11 @@ export default function ComparePlansPage() {
   const [offersLoading, setOffersLoading] = useState(true);
   const [error, setError] = useState("");
   const [quotes, setQuotes] = useState<Record<string, PlanChangeQuote | null>>({});
-  const [nowPaymentsEnabled, setNowPaymentsEnabled] = useState(false);
-  const [nowPaymentsConfigLoaded, setNowPaymentsConfigLoaded] = useState(false);
   const [flutterwaveEnabled, setFlutterwaveEnabled] = useState(false);
   const [flutterwaveConfigLoaded, setFlutterwaveConfigLoaded] = useState(false);
   const [paystackEnabled, setPaystackEnabled] = useState(false);
   const [paystackConfigLoaded, setPaystackConfigLoaded] = useState(false);
+  const [bachsConfig, setBachsConfig] = useState<{ enabled: boolean; currency: string; chargesLocalCurrency: boolean } | null>(null);
   const [validatedDiscount, setValidatedDiscount] = useState<{
     code: string;
     percentOff: number;
@@ -235,7 +235,10 @@ export default function ComparePlansPage() {
 
   const flutterwaveReady = flutterwaveConfigLoaded && flutterwaveEnabled;
   const paystackReady = paystackConfigLoaded && paystackEnabled;
-  const nowPaymentsReady = nowPaymentsConfigLoaded && nowPaymentsEnabled;
+  const bachsReady = bachsConfig?.enabled === true;
+  // Outside USD / NGN pricing, Bachs.io charges the USD price, which cannot
+  // carry a local-currency credit for unused time.
+  const bachsChargesLocal = bachsConfig?.chargesLocalCurrency === true;
   const payCountry = pricing.pricing?.country;
 
   // Which provider each plan card pays with. Null until the church picks one,
@@ -253,6 +256,14 @@ export default function ComparePlansPage() {
     nowpayments: {
       label: "Pay with Crypto",
       caption: "BTC, ETH, USDT & more · NOWPayments",
+    },
+    bachs: {
+      label: "Pay with Bachs.io",
+      caption: bachsConfig?.currency === "NGN"
+        ? "Cards, Bank Transfer, Crypto · Bachs.io"
+        : bachsChargesLocal
+          ? "Cards, Crypto · Bachs.io"
+          : "Cards, Crypto · charged in USD · Bachs.io",
     },
   };
   const isAnyUpgrading = Boolean(upgradingState || offerCheckout);
@@ -363,17 +374,18 @@ export default function ComparePlansPage() {
 
   useEffect(() => {
     let cancelled = false;
-    fetch("/api/payments/nowpayments/config", { credentials: "include", cache: "no-store" })
+    fetch("/api/payments/bachs/config", { credentials: "include", cache: "no-store" })
       .then(async (res) => (res.ok ? res.json() : { enabled: false }))
       .then((data) => {
         if (cancelled) return;
-        setNowPaymentsEnabled(data?.enabled === true);
-        setNowPaymentsConfigLoaded(true);
+        setBachsConfig({
+          enabled: data?.enabled === true,
+          currency: String(data?.currency || "USD").toUpperCase(),
+          chargesLocalCurrency: data?.chargesLocalCurrency === true,
+        });
       })
       .catch(() => {
-        if (cancelled) return;
-        setNowPaymentsEnabled(false);
-        setNowPaymentsConfigLoaded(true);
+        if (!cancelled) setBachsConfig({ enabled: false, currency: "USD", chargesLocalCurrency: false });
       });
     return () => {
       cancelled = true;
@@ -469,6 +481,40 @@ export default function ComparePlansPage() {
     window.location.href = data.authorization_url;
   };
 
+  const startBachsPayment = async (payload: {
+    plan: PaidPlan;
+    billingCycle: EligibleSpecialOffer["billingCycle"] | BillingCycle;
+    offerId?: string;
+  }) => {
+    const { res, data } = await initializePayment({
+      paymentMethod: "bachs",
+      plan: payload.plan,
+      billingCycle: payload.billingCycle,
+      ...(payload.offerId ? { offerId: payload.offerId } : {}),
+      ...(promoCode.trim() ? { discountCode: promoCode.trim() } : {}),
+    });
+    if (!res.ok || !data.authorization_url || data.paymentMethod !== "bachs") {
+      throw new Error(data.error || "Could not start Bachs.io checkout");
+    }
+    try {
+      localStorage.setItem(
+        "mce_pending_payment",
+        JSON.stringify({
+          type: "subscription",
+          paymentMethod: "bachs",
+          reference: data.reference,
+          planId: data.plan || payload.plan,
+          billingCycle: data.billingCycle || payload.billingCycle,
+          offerId: payload.offerId,
+          purchaseKind: data.purchaseKind,
+        }),
+      );
+    } catch {
+      // Best effort only.
+    }
+    window.location.href = data.authorization_url;
+  };
+
   const startFlutterwavePayment = async (payload: {
     plan: PaidPlan;
     billingCycle: EligibleSpecialOffer["billingCycle"] | BillingCycle;
@@ -541,6 +587,10 @@ export default function ComparePlansPage() {
         await startPaystackPayment({ plan, billingCycle: billing });
         return;
       }
+      if (paymentMethod === "bachs") {
+        await startBachsPayment({ plan, billingCycle: billing });
+        return;
+      }
       await startFlutterwavePayment({ plan, billingCycle: billing });
     } catch (e) {
       trackProductEvent("payment_failed", {
@@ -598,6 +648,10 @@ export default function ComparePlansPage() {
       }
       if (paymentMethod === "paystack") {
         await startPaystackPayment({ plan: offer.plan, billingCycle: offer.billingCycle, offerId: offer.id });
+        return;
+      }
+      if (paymentMethod === "bachs") {
+        await startBachsPayment({ plan: offer.plan, billingCycle: offer.billingCycle, offerId: offer.id });
         return;
       }
       await startFlutterwavePayment({ plan: offer.plan, billingCycle: offer.billingCycle, offerId: offer.id });
@@ -729,7 +783,7 @@ export default function ComparePlansPage() {
               const offerMethods: PaymentMethod[] = [
                 ...(flutterwaveReady ? (["flutterwave"] as const) : []),
                 ...(paystackReady ? (["paystack"] as const) : []),
-                ...(nowPaymentsReady ? (["nowpayments"] as const) : []),
+                ...(bachsReady ? (["bachs"] as const) : []),
               ];
               const offerMethod = resolvePaymentMethod(chosenPaymentMethod, offerMethods, payCountry);
               const isCheckingOutThisOffer = offerCheckout?.offerId === offer.id;
@@ -791,7 +845,9 @@ export default function ComparePlansPage() {
                             ? "Processing..."
                             : offerCheckout?.method === "paystack"
                               ? "Connecting Paystack..."
-                              : "Connecting Crypto..."
+                              : offerCheckout?.method === "bachs"
+                                ? "Connecting Bachs.io..."
+                                : "Connecting Crypto..."
                         }
                         disabled={isAnyUpgrading}
                       />
@@ -835,11 +891,13 @@ export default function ComparePlansPage() {
 
           const planCopy = PLAN_COPY[planKey];
 
-          // Crypto is not offered on a plan change that has unused days credited to it.
+          // Bachs.io, when it charges USD instead of the local price, is not offered
+          // on a plan change that has unused days credited to it. Crypto is paid
+          // through Bachs.io checkout, so there is no separate crypto option.
           const availableMethods: PaymentMethod[] = [
             ...(flutterwaveReady ? (["flutterwave"] as const) : []),
             ...(paystackReady ? (["paystack"] as const) : []),
-            ...(!creditQuote && nowPaymentsReady ? (["nowpayments"] as const) : []),
+            ...(bachsReady && (!creditQuote || bachsChargesLocal) ? (["bachs"] as const) : []),
           ];
           const payMethod = resolvePaymentMethod(chosenPaymentMethod, availableMethods, payCountry);
           const isUpgradingThisPlan = upgradingState?.plan === planKey;
@@ -953,7 +1011,7 @@ export default function ComparePlansPage() {
                 </div>
               </div>
 
-              {/* Action Buttons: Pay with Cash / Pay with Crypto */}
+              {/* Action Buttons */}
               <div className="pt-5 border-t border-slate-100 space-y-2.5">
                 {contactOnly && !isPaidCurrent ? (
                   <a
@@ -1028,7 +1086,9 @@ export default function ComparePlansPage() {
                           ? "Processing..."
                           : upgradingState?.method === "paystack"
                             ? "Connecting Paystack..."
-                            : "Connecting Crypto..."
+                            : upgradingState?.method === "bachs"
+                              ? "Connecting Bachs.io..."
+                              : "Connecting Crypto..."
                       }
                       disabled={isAnyUpgrading || quoteLoading}
                     />

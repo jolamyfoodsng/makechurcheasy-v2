@@ -63,6 +63,7 @@ function paymentMethodLabel(provider?: string, cycle?: string): string {
   switch (provider) {
     case "flutterwave": return "Card / bank (Flutterwave)";
     case "nowpayments": return "Crypto (NOWPayments)";
+    case "bachs": return "Card / bank (Bachs.io)";
     case "mtn_momo": return "MTN MoMo";
     case "paystack": return "Card (Paystack)";
     case "plan_credit": return "Credit for unused time";

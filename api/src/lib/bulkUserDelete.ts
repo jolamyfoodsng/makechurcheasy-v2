@@ -139,7 +139,7 @@ export async function loadCandidates(db: Db, ids: string[]): Promise<{ candidate
     .distinct("userId", { userId: { $in: variants } });
   for (const id of billedUserIds) withPayment.add(String(id));
 
-  for (const collection of ["flutterwave_payment_intents", "nowpayments_payment_intents"]) {
+  for (const collection of ["flutterwave_payment_intents", "nowpayments_payment_intents", "bachs_payment_intents"]) {
     const paid = await db
       .collection(collection)
       .distinct("userId", { userId: { $in: variants }, status: { $nin: UNPAID_INTENT_STATUSES } });

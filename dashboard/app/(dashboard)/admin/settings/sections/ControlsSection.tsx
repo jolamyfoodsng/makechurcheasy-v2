@@ -19,6 +19,7 @@ const PROVIDERS: Array<{ key: PaymentProviderKey; label: string; description: st
   { key: "paystack", label: "Paystack (cards & bank)", description: "Card, bank transfer and USSD checkout through Paystack." },
   { key: "mtnMomo", label: "MTN Mobile Money", description: "MoMo checkout in supported countries." },
   { key: "nowpayments", label: "Crypto (NOWPayments)", description: "USD crypto checkout." },
+  { key: "bachs", label: "Bachs.io (cards & bank)", description: "Card checkout in USD, card and bank transfer in NGN." },
 ];
 
 const FEATURES: Array<{ key: FeatureSwitchKey; label: string; description: string }> = [

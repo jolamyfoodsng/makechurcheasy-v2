@@ -26,6 +26,7 @@ const PROVIDER_LABELS: Record<PaymentProviderKey, string> = {
   paystack: "Paystack",
   mtnMomo: "MTN MoMo",
   nowpayments: "Crypto (NOWPayments)",
+  bachs: "Bachs.io",
 };
 
 export async function isPaymentProviderEnabled(provider: PaymentProviderKey): Promise<boolean> {
@@ -114,6 +115,7 @@ export function sanitizeAdminControls(raw: Record<string, unknown>): AdminContro
       paystack: bool(pp.paystack, d.paymentProviders.paystack),
       mtnMomo: bool(pp.mtnMomo, d.paymentProviders.mtnMomo),
       nowpayments: bool(pp.nowpayments, d.paymentProviders.nowpayments),
+      bachs: bool(pp.bachs, d.paymentProviders.bachs),
     },
     features: {
       speechToScripture: bool(f.speechToScripture, true),

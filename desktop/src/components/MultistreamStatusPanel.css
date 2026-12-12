@@ -1,0 +1,42 @@
+/*
+ * "Send to OBS" pulses while the stream destinations have not been sent to
+ * OBS yet (or changed since the last send). The ring is a pseudo-element that
+ * only animates transform and opacity, so it runs on the GPU and costs almost
+ * no CPU on low-end Church PCs.
+ */
+.multistream-send-pulse {
+  position: relative;
+  isolation: isolate;
+}
+
+.multistream-send-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: var(--radius);
+  border: 2px solid var(--primary);
+  background: rgba(var(--primary-rgb), 0.35);
+  pointer-events: none;
+  animation: multistream-send-pulse 1.6s ease-out infinite;
+  will-change: transform, opacity;
+}
+
+@keyframes multistream-send-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.95;
+  }
+  75%,
+  100% {
+    transform: scale(1.22, 1.6);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .multistream-send-pulse::after {
+    animation: none;
+    opacity: 0.5;
+  }
+}

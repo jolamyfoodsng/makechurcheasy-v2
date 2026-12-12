@@ -8,7 +8,8 @@
  *
  * Currency and amount are determined server-side from the selected payment
  * method and the user's country. Flutterwave uses its explicit market map and
- * falls back to USD for all other countries.
+ * falls back to USD for all other countries. Bachs.io charges USD or NGN
+ * (BACHS_SUPPORTED_CURRENCIES) and converts any other local price to USD.
  */
 
 import { NextRequest, NextResponse } from "next/server";
@@ -45,6 +46,14 @@ import {
   isFlutterwaveCurrencySupported,
   FlutterwaveError,
 } from "@/lib/flutterwave";
+import {
+  BachsError,
+  createBachsCheckoutSession,
+  getBachsReturnBaseUrl,
+  isBachsConfigured,
+  isBachsCurrencySupported,
+  meetsBachsMinimum,
+} from "@/lib/bachs";
 import clientPromise from "@/lib/mongodb";
 import { recordActivationEvent } from "@/lib/activation";
 import { notifyTelegramCheckoutStarted } from "@/lib/telegramNotifications";
@@ -73,7 +82,7 @@ interface InitializePaymentBody {
   billingCycle?: "monthly" | "yearly" | "lifetime";
   discountCode?: string;
   offerId?: string;
-  paymentMethod?: "paystack" | "mtn_momo" | "nowpayments" | "flutterwave";
+  paymentMethod?: "paystack" | "mtn_momo" | "nowpayments" | "flutterwave" | "bachs";
   mtnPhone?: string;
 }
 
@@ -106,12 +115,13 @@ export async function POST(req: NextRequest) {
       paymentMethod !== "paystack" &&
       paymentMethod !== "mtn_momo" &&
       paymentMethod !== "nowpayments" &&
-      paymentMethod !== "flutterwave"
+      paymentMethod !== "flutterwave" &&
+      paymentMethod !== "bachs"
     ) {
       return NextResponse.json({ error: "Unsupported payment method" }, { status: 400 });
     }
     {
-      const providerKey = paymentMethod === "mtn_momo" ? "mtnMomo" : paymentMethod === "paystack" ? "paystack" : paymentMethod === "nowpayments" ? "nowpayments" : "flutterwave";
+      const providerKey = paymentMethod === "mtn_momo" ? "mtnMomo" : paymentMethod === "paystack" ? "paystack" : paymentMethod === "nowpayments" ? "nowpayments" : paymentMethod === "bachs" ? "bachs" : "flutterwave";
       const disabled = await paymentProviderDisabledResponse(providerKey);
       if (disabled) return disabled;
     }
@@ -129,6 +139,9 @@ export async function POST(req: NextRequest) {
     }
     if (paymentMethod === "paystack" && !isPaystackConfigured()) {
       return NextResponse.json({ error: "Paystack is not configured" }, { status: 503 });
+    }
+    if (paymentMethod === "bachs" && !isBachsConfigured()) {
+      return NextResponse.json({ error: "Bachs.io is not configured" }, { status: 503 });
     }
     if (paymentMethod === "flutterwave" && !isFlutterwaveConfigured()) {
       return NextResponse.json(
@@ -336,7 +349,16 @@ export async function POST(req: NextRequest) {
         currency: paymentCurrency,
       });
     }
+    // Bachs.io collects a few currencies only; other local prices are charged in USD.
+    const convertToUsd = paymentMethod === "nowpayments" ||
+      (paymentMethod === "bachs" && !isBachsCurrencySupported(paymentCurrency));
     if (planChange) {
+      if (paymentMethod === "bachs" && convertToUsd) {
+        return NextResponse.json(
+          { error: `Changing plan with your unused-time credit is not available with Bachs.io in ${paymentCurrency}. Please choose another payment option.` },
+          { status: 400 },
+        );
+      }
       if (paymentMethod === "nowpayments") {
         return NextResponse.json(
           { error: "Changing plan with your unused-time credit is not available with crypto yet. Please choose Cash / Card." },
@@ -346,9 +368,10 @@ export async function POST(req: NextRequest) {
       numericAmount = planChange.amountDue;
     }
 
-    // NOWPayments invoices are always priced in USD. Convert the exact local
-    // amount selected above so the card price and the crypto invoice match.
-    if (paymentMethod === "nowpayments") {
+    // NOWPayments invoices are always priced in USD (and Bachs.io outside its
+    // own currencies). Convert the exact local amount selected above so the
+    // card price and the USD checkout match.
+    if (convertToUsd) {
       let cryptoAmount: number | null = null;
       let cryptoOriginalAmount: number | null = null;
 
@@ -374,7 +397,11 @@ export async function POST(req: NextRequest) {
 
       if (!cryptoAmount || cryptoAmount <= 0 || !cryptoOriginalAmount || cryptoOriginalAmount <= 0) {
         return NextResponse.json(
-          { error: "Crypto checkout could not convert this price to USD. Please choose another payment method." },
+          {
+            error: paymentMethod === "bachs"
+              ? "Bachs.io checkout could not convert this price to USD. Please choose another payment method."
+              : "Crypto checkout could not convert this price to USD. Please choose another payment method.",
+          },
           { status: 400 },
         );
       }
@@ -394,6 +421,18 @@ export async function POST(req: NextRequest) {
     if (paymentMethod === "paystack" && !isPaystackCurrencySupported(paymentCurrency)) {
       return NextResponse.json(
         { error: `Paystack checkout is not available for ${paymentCurrency} pricing. Please choose another payment method.` },
+        { status: 400 },
+      );
+    }
+    if (paymentMethod === "bachs" && !isBachsCurrencySupported(paymentCurrency)) {
+      return NextResponse.json(
+        { error: `Bachs.io checkout is not available for ${paymentCurrency} pricing. Please choose another payment method.` },
+        { status: 400 },
+      );
+    }
+    if (paymentMethod === "bachs" && !meetsBachsMinimum(numericAmount, paymentCurrency)) {
+      return NextResponse.json(
+        { error: `This amount is below Bachs.io's minimum for ${paymentCurrency}. Please choose another payment method.` },
         { status: 400 },
       );
     }
@@ -690,6 +729,127 @@ export async function POST(req: NextRequest) {
       }
     }
 
+    // ── Initialize Bachs.io hosted checkout session ─────────────────────────
+
+    if (paymentMethod === "bachs") {
+      const reference = `mce_bx_${Date.now()}_${crypto.randomBytes(6).toString("hex")}`;
+      const now = new Date();
+      const expiresInMinutes = 60;
+      const expiresAt = new Date(now.getTime() + expiresInMinutes * 60 * 1000).toISOString();
+      const db = (await clientPromise).db();
+      const intents = db.collection<any>("bachs_payment_intents");
+      await intents.insertOne({
+        _id: reference,
+        reference,
+        userId,
+        email,
+        plan: purchasePlan,
+        billingCycle,
+        purchaseKind,
+        amount: numericAmount,
+        currency: paymentCurrency,
+        expectedAmount: numericAmount,
+        expectedCurrency: paymentCurrency,
+        currencySymbol: paymentCurrencySymbol,
+        country: userCountry,
+        metadata: paymentMetadata,
+        status: "CREATING",
+        expiresAt,
+        createdAt: now.toISOString(),
+        updatedAt: now.toISOString(),
+      });
+
+      // Bachs refuses localhost return URLs, so local runs return to the public site.
+      const appUrl = getBachsReturnBaseUrl();
+      try {
+        const session = await createBachsCheckoutSession({
+          amount: numericAmount,
+          currency: paymentCurrency,
+          reference,
+          email,
+          name: String((authUser.mongoUser as any).name || "").trim() || undefined,
+          // Bachs appends ?checkout_id=… to the success URL.
+          successUrl: `${appUrl}/billing/success?type=bachs&reference=${encodeURIComponent(reference)}`,
+          cancelUrl: `${appUrl}/subscription/plans?payment=cancelled`,
+          expiresInMinutes,
+          metadata: {
+            userId,
+            plan: purchasePlan,
+            billingCycle,
+            purchaseKind,
+          },
+        });
+        const checkoutUrl = String(session.checkout_url || "").trim();
+        const checkoutId = String(session.checkout_id || "").trim();
+        if (!checkoutUrl || !checkoutId) {
+          throw new BachsError("Bachs.io did not return a checkout link", 502);
+        }
+
+        await intents.updateOne(
+          { _id: reference },
+          {
+            $set: {
+              status: "PENDING",
+              providerCheckoutId: checkoutId,
+              paymentUrl: checkoutUrl,
+              providerPayload: { checkoutId, checkoutUrl, expiresAt: session.expires_at ?? null },
+              updatedAt: new Date().toISOString(),
+            },
+          },
+        );
+
+        void recordActivationEvent(userId, "checkout_started", {
+          paymentMethod,
+          plan: purchasePlan,
+          billingCycle,
+          purchaseKind,
+        }).catch(() => { });
+
+        return NextResponse.json({
+          success: true,
+          paymentMethod: "bachs",
+          authorization_url: checkoutUrl,
+          reference,
+          providerReference: checkoutId,
+          status: "PENDING",
+          expiresAt,
+          amount: numericAmount,
+          currency: paymentCurrency,
+          currencySymbol: paymentCurrencySymbol,
+          country: userCountry,
+          price: numericAmount,
+          originalPrice: originalAmount,
+          discount: appliedDiscount,
+          offer: appliedOffer,
+          purchaseKind,
+          pricingVersion,
+          plan: purchasePlan,
+          billingCycle,
+        });
+      } catch (error) {
+        const failureReason = error instanceof Error ? error.message : "Bachs.io checkout creation failed";
+        await intents.updateOne(
+          { _id: reference },
+          { $set: { status: "FAILED", failureReason, updatedAt: new Date().toISOString() } },
+        );
+        reportPaymentToTelegram({
+          outcome: "failed",
+          provider: "bachs",
+          reference,
+          userId,
+          name: authUser.mongoUser.name,
+          email,
+          plan: purchasePlan,
+          billingCycle,
+          amount: numericAmount,
+          currency: paymentCurrency,
+          failureReason,
+          source: "Checkout start",
+        });
+        throw error;
+      }
+    }
+
     // ── Initialize MTN MoMo Collection payment ─────────────────────────────
 
     if (paymentMethod === "mtn_momo") {
@@ -934,6 +1094,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
     if (error instanceof FlutterwaveError) {
+      return NextResponse.json({ error: error.message }, { status: error.statusCode });
+    }
+    if (error instanceof BachsError) {
       return NextResponse.json({ error: error.message }, { status: error.statusCode });
     }
     console.error("[Payment Init] Error:", error);

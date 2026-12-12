@@ -91,6 +91,7 @@ export const COLLECTIONS = {
   REFERRALS: "referrals",
   NOWPAYMENTS_INTENTS: "nowpayments_payment_intents",
   FLUTTERWAVE_INTENTS: "flutterwave_payment_intents",
+  BACHS_INTENTS: "bachs_payment_intents",
   BLOG_POSTS: "blog_posts",
   /** Admin-uploaded Multi-View "complete look" packages (see lib/multiviewLooks.ts). */
   MULTIVIEW_LOOK_PACKAGES: "multiview_look_packages",
@@ -277,6 +278,11 @@ export async function ensureIndexes() {
     db.collection(COLLECTIONS.FLUTTERWAVE_INTENTS).createIndex({ reference: 1 }, { unique: true }),
     db.collection(COLLECTIONS.FLUTTERWAVE_INTENTS).createIndex({ userId: 1, createdAt: -1 }),
     db.collection(COLLECTIONS.FLUTTERWAVE_INTENTS).createIndex({ providerTransactionId: 1 }, { sparse: true }),
+
+    // bachs_payment_intents — one Bachs.io hosted checkout session per payment attempt
+    db.collection(COLLECTIONS.BACHS_INTENTS).createIndex({ reference: 1 }, { unique: true }),
+    db.collection(COLLECTIONS.BACHS_INTENTS).createIndex({ userId: 1, createdAt: -1 }),
+    db.collection(COLLECTIONS.BACHS_INTENTS).createIndex({ providerCheckoutId: 1 }, { sparse: true }),
 
     // blog_posts — unique slug and fast listing by status + publishedAt
     db.collection(COLLECTIONS.BLOG_POSTS).createIndex({ slug: 1 }, { unique: true }),

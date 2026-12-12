@@ -2,7 +2,7 @@
 
 import { Coins, CreditCard, Loader2, ShieldCheck } from "lucide-react";
 
-export type PaymentMethod = "flutterwave" | "paystack" | "nowpayments";
+export type PaymentMethod = "flutterwave" | "paystack" | "nowpayments" | "bachs";
 
 type MethodCopy = {
   /** What the option is called in the list and on the pay button. */
@@ -43,7 +43,7 @@ function methodIcon(method: PaymentMethod, muted: boolean) {
   }
   return (
     <CreditCard
-      className={`h-4 w-4 shrink-0 ${muted ? "text-slate-400" : method === "paystack" ? "text-sky-600" : "text-[#0238E9]"}`}
+      className={`h-4 w-4 shrink-0 ${muted ? "text-slate-400" : method === "paystack" ? "text-sky-600" : method === "bachs" ? "text-emerald-600" : "text-[#0238E9]"}`}
       aria-hidden
     />
   );

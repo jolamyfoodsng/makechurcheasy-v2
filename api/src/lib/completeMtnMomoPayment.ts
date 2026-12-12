@@ -448,3 +448,16 @@ export async function completeFlutterwavePayment(input: CompleteMtnMomoPaymentIn
     completionSource: "system:flutterwave",
   });
 }
+
+/**
+ * Bachs.io hosted checkout uses the same idempotent entitlement and receipt
+ * path as the other one-time checkout providers.
+ */
+export async function completeBachsPayment(input: CompleteMtnMomoPaymentInput) {
+  return completeMtnMomoPayment({
+    ...input,
+    paymentProvider: "bachs",
+    paymentMethod: "Bachs.io",
+    completionSource: "system:bachs",
+  });
+}

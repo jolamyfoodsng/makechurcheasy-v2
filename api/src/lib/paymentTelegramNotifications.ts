@@ -60,6 +60,7 @@ export interface PaymentNotificationDeps {
 }
 
 const PROVIDER_NAMES: Record<string, string> = {
+  bachs: "Bachs.io",
   flutterwave: "Flutterwave",
   mtn_momo: "MTN MoMo",
   nowpayments: "NOWPayments",

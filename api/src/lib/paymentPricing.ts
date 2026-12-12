@@ -3,7 +3,7 @@ import { resolveFlutterwavePricing, type FlutterwaveResolvedPricing } from "./fl
 import { resolveRequestCountry, type RequestCountryResolution } from "./requestCountry";
 import type { ResolvedPricing } from "@/types/countryPricing";
 
-export type PaymentMethod = "paystack" | "mtn_momo" | "nowpayments" | "flutterwave";
+export type PaymentMethod = "paystack" | "mtn_momo" | "nowpayments" | "flutterwave" | "bachs";
 
 export interface PaymentPricingResolution extends RequestCountryResolution {
   countryPricing: ResolvedPricing;

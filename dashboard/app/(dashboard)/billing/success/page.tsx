@@ -69,7 +69,7 @@ interface VerifyResult {
 
 interface PendingPayment {
   type?: "subscription" | "credits";
-  paymentMethod?: "paystack" | "mtn_momo" | "nowpayments" | "flutterwave";
+  paymentMethod?: "paystack" | "mtn_momo" | "nowpayments" | "flutterwave" | "bachs";
   reference?: string;
   planId?: string;
   billingCycle?: "monthly" | "yearly" | "lifetime";
@@ -171,6 +171,31 @@ function SuccessPageContent() {
         return;
       }
 
+      const isBachs = paymentType === "bachs" || pendingPaymentMethod === "bachs";
+      if (isBachs) {
+        // Bank transfers can take a little while; the webhook also completes it.
+        for (let attempt = 0; attempt < 20; attempt += 1) {
+          const res = await fetch(`/api/payments/bachs/status?reference=${encodeURIComponent(reference)}`, {
+            credentials: "include",
+            cache: "no-store",
+          });
+          const data = await res.json().catch(() => ({})) as VerifyResult & { status?: string; error?: string };
+          if (data.success) {
+            markSuccess(data);
+            return;
+          }
+          if (data.status === "FAILED" || (!res.ok && res.status !== 202)) {
+            setStatus("error");
+            setErrorMsg(data.error || "The Bachs.io payment was not completed.");
+            return;
+          }
+          if (attempt < 19) await new Promise((resolve) => window.setTimeout(resolve, 3000));
+        }
+        setStatus("error");
+        setErrorMsg("Bachs.io is still confirming the payment. Check Billing in a moment; access is added after verification.");
+        return;
+      }
+
       const isFlutterwave = paymentType === "flutterwave" || pendingPaymentMethod === "flutterwave";
       if (isFlutterwave) {
         for (let attempt = 0; attempt < 5; attempt += 1) {
@@ -233,6 +258,8 @@ function SuccessPageContent() {
           ? "Something went wrong while checking your crypto payment. Check Billing before trying again."
           : paymentType === "flutterwave"
             ? "Something went wrong while checking your Flutterwave payment. Check Billing before trying again."
+          : paymentType === "bachs"
+            ? "Something went wrong while checking your Bachs.io payment. Check Billing before trying again."
           : "Something went wrong while verifying your payment. Your card was not charged.",
       );
     }

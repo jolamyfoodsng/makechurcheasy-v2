@@ -1,0 +1,179 @@
+name: macOS Build Artifact (no release)
+
+on:
+  push:
+    branches:
+      - codex/macos-build-only-20261212
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  OBS_BUNDLE_DOWNLOAD_TIMEOUT_MS: 1200000
+  OBS_BUNDLE_DOWNLOAD_ATTEMPTS: 3
+
+jobs:
+  build-macos:
+    name: Build macOS Apple Silicon DMG (no release)
+    runs-on: macos-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: desktop
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: desktop/package-lock.json
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-darwin
+
+      - name: Install macOS native build dependencies
+        id: macos-deps
+        shell: bash
+        run: |
+          brew install ninja openssl@3 pkg-config
+          OPENSSL_ROOT="$(brew --prefix openssl@3)"
+          echo "openssl_root=$OPENSSL_ROOT" >> "$GITHUB_OUTPUT"
+          {
+            echo "OPENSSL_ROOT_DIR=$OPENSSL_ROOT"
+            echo "CMAKE_PREFIX_PATH=$OPENSSL_ROOT"
+            echo "PKG_CONFIG_PATH=$OPENSSL_ROOT/lib/pkgconfig"
+            echo "CMAKE_GENERATOR=Ninja"
+          } >> "$GITHUB_ENV"
+          test -f "$OPENSSL_ROOT/lib/libssl.dylib"
+          test -f "$OPENSSL_ROOT/lib/libcrypto.dylib"
+
+      - name: Cache Rust
+        uses: swatinem/rust-cache@v2
+        with:
+          workspaces: desktop/src-tauri
+          cache-on-failure: true
+
+      - name: Clean stale llama.cpp CMake cache
+        shell: bash
+        working-directory: desktop/src-tauri
+        run: |
+          cargo clean -p llama-cpp-sys-2 || true
+          rm -rf target/aarch64-apple-darwin/release/build/llama-cpp-sys-2-* target/release/build/llama-cpp-sys-2-* || true
+          find target -path "*/llama-cpp-sys-2-*/out/build" -type d -prune -exec rm -rf {} + || true
+          find target -name CMakeCache.txt -path "*/llama-cpp-sys-2-*" -delete || true
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Prepare bundled assets
+        run: node scripts/prepare-bundle-assets.cjs
+
+      - name: Prepare bundled mobile client
+        run: npm run mobile:web
+
+      - name: Apply production app identity
+        run: node scripts/build-env-config.mjs
+        env:
+          VITE_APP_ENV: production
+
+      - name: Validate TypeScript
+        run: npx tsc --noEmit
+
+      - name: Verify macOS native build tools
+        shell: bash
+        run: |
+          ninja --version
+          cmake --version
+          pkg-config --modversion openssl
+
+      - name: Import Apple Developer ID certificate
+        uses: Apple-Actions/import-codesign-certs@v7
+        with:
+          p12-file-base64: ${{ secrets.APPLE_CERTIFICATE }}
+          p12-password: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          create-keychain: true
+          keychain-password: ${{ secrets.APPLE_KEYCHAIN_PASSWORD }}
+
+      - name: Find Apple signing identity
+        id: apple-signing
+        shell: bash
+        env:
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          IDENTITY="$(security find-identity -v -p codesigning | awk -F '"' '/Developer ID Application:/ && index($2, "(" ENVIRON["APPLE_TEAM_ID"] ")") { print $2; exit }')"
+          test -n "$IDENTITY" || { echo "Developer ID Application identity for the configured team was not found"; exit 1; }
+          echo "identity=$IDENTITY" >> "$GITHUB_OUTPUT"
+
+      - name: Stage LGPL FFmpeg runtime
+        shell: bash
+        env:
+          MCE_TARGET_TRIPLE: aarch64-apple-darwin
+        run: node scripts/prepare-ffmpeg-assets.cjs
+
+      - name: Sign bundled OBS plugins and FFmpeg for notarization
+        shell: bash
+        env:
+          APPLE_SIGNING_IDENTITY: ${{ steps.apple-signing.outputs.identity }}
+          MCE_TARGET_TRIPLE: aarch64-apple-darwin
+        run: |
+          set -euo pipefail
+          plugin_bundles=(
+            "src-tauri/resources/obs-mce-bridge/darwin/mce-obs-bridge.plugin"
+            "src-tauri/resources/obs-move-transition/darwin/move-transition.plugin"
+          )
+          for bundle in "${plugin_bundles[@]}"; do
+            test -d "$bundle" || { echo "Expected OBS plugin bundle was not found: $bundle"; exit 1; }
+            while IFS= read -r -d '' candidate; do
+              if /usr/bin/file -b "$candidate" | /usr/bin/grep -q "Mach-O"; then
+                codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$candidate"
+              fi
+            done < <(find "$bundle" -type f -print0)
+            codesign --force --deep --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$bundle"
+            codesign --verify --deep --strict "$bundle"
+          done
+
+          ffmpeg_dir="src-tauri/resources/ffmpeg/macos-arm64"
+          test -d "$ffmpeg_dir" || { echo "Expected FFmpeg runtime was not staged: $ffmpeg_dir"; exit 1; }
+          while IFS= read -r -d '' candidate; do
+            if /usr/bin/file -b "$candidate" | /usr/bin/grep -q "Mach-O"; then
+              codesign --force --options runtime --timestamp --sign "$APPLE_SIGNING_IDENTITY" "$candidate"
+              codesign --verify --strict "$candidate"
+            fi
+          done < <(find "$ffmpeg_dir" -type f -print0)
+
+      - name: Build signed macOS DMG
+        run: npx tauri build --target aarch64-apple-darwin --bundles dmg
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+          TAURI_SIGNING_PUBLIC_KEY: ${{ secrets.TAURI_SIGNING_PUBLIC_KEY }}
+          APPLE_SIGNING_IDENTITY: ${{ steps.apple-signing.outputs.identity }}
+          APPLE_ID: ${{ secrets.APPLE_ID }}
+          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+          VITE_APP_ENV: production
+          VITE_AUTH_API_URL: ${{ secrets.PROD_AUTH_API_URL || secrets.VITE_AUTH_API_URL }}
+          VITE_API_BASE_URL: ${{ secrets.PROD_API_BASE_URL || secrets.VITE_API_BASE_URL }}
+          VITE_WS_URL: ${{ secrets.PROD_WS_URL || secrets.VITE_WS_URL }}
+          VITE_SUBSCRIPTION_PUBLIC_KEY: ${{ secrets.VITE_SUBSCRIPTION_PUBLIC_KEY }}
+          VITE_ANALYTICS_ENDPOINT: ${{ secrets.VITE_ANALYTICS_ENDPOINT }}
+          VITE_ANALYTICS_TOKEN: ${{ secrets.VITE_ANALYTICS_TOKEN }}
+          OPENCODE_API_KEY: ${{ secrets.OPENCODE_API_KEY }}
+          OPENSSL_ROOT_DIR: ${{ steps.macos-deps.outputs.openssl_root }}
+          CMAKE_PREFIX_PATH: ${{ steps.macos-deps.outputs.openssl_root }}
+          PKG_CONFIG_PATH: ${{ steps.macos-deps.outputs.openssl_root }}/lib/pkgconfig
+          CMAKE_GENERATOR: Ninja
+
+      - name: Upload DMG for short-term retrieval
+        uses: actions/upload-artifact@v4
+        with:
+          name: makechurcheasy-macos-aarch64-${{ github.sha }}
+          path: desktop/src-tauri/target/aarch64-apple-darwin/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+          retention-days: 1

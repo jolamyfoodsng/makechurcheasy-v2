@@ -1,13 +1,13 @@
-# MakeChurchEazy Release Highlights (v4.3.20)
+# MakeChurchEazy Release Highlights (v4.3.21)
 
-## Account access
-- Invalid or expired referral codes no longer block email or Google sign-up.
-- Clarified that sign-up and sign-in take place on the MakeChurchEazy website.
+## Studio, Dock, and broadcast
+- Added countdown clock designs and more controls for Studio, Dock tabs, and outputs.
+- Improved compact Dock layouts, countdown management, and live-stream controls.
 
-## Bible and broadcast
-- Added a vertical list of the last 10 Bible searches in Dock.
-- Verse line-count selections now begin at the selected verse.
-- Refined lower thirds, multiview scripture, and Studio graphics workflows.
+## Bible and Verse AI
+- Improved Bible search, translation voice commands, and Verse AI in the Dock.
+- Improved session usage tracking and verse navigation.
 
-## Support
-- Updated customer-support content and removed Telegram from default support options.
+## Plans and reliability
+- Added Paystack checkout and improved payment selection and localized pricing.
+- Improved credits and usage pages, sign-up routing, countdown persistence, and legacy theme layouts.

@@ -36,11 +36,16 @@ jobs:
         with:
           targets: x86_64-pc-windows-msvc
 
-      - name: Setup LLVM
-        id: llvm
-        uses: KyleMayes/install-llvm-action@v2
-        with:
-          version: "18"
+      - name: Install LLVM 23.1.4
+        shell: pwsh
+        run: |
+          $installer = Join-Path $env:RUNNER_TEMP "LLVM-23.1.4-win64.msi"
+          Invoke-WebRequest -Uri "https://github.com/llvm/llvm-project/releases/download/llvmorg-23.1.4/LLVM-23.1.4-win64.msi" -OutFile $installer
+          $process = Start-Process -FilePath msiexec.exe -ArgumentList @("/i", $installer, "/qn", "/norestart") -Wait -PassThru
+          if ($process.ExitCode -ne 0) { throw "LLVM installer failed with exit code $($process.ExitCode)." }
+          $llvmPath = "C:\Program Files\LLVM"
+          if (-not (Test-Path (Join-Path $llvmPath "bin/clang-cl.exe"))) { throw "LLVM 23.1.4 clang-cl.exe was not installed." }
+          & (Join-Path $llvmPath "bin/clang-cl.exe") --version
 
       - name: Install Ninja
         uses: seanmiddleditch/gha-setup-ninja@v5
@@ -49,22 +54,7 @@ jobs:
         id: resolve-llvm
         shell: pwsh
         run: |
-          $llvmPath = "${{ steps.llvm.outputs.LLVM_PATH }}"
-          if (-not $llvmPath) { $llvmPath = $env:LLVM_PATH }
-          if (-not $llvmPath) {
-            $candidates = @(
-              "C:\Program Files\LLVM",
-              "C:\Program Files (x86)\LLVM",
-              "$env:USERPROFILE\scoop\apps\llvm\current"
-            )
-            foreach ($candidate in $candidates) {
-              if (Test-Path "$candidate\bin\libclang.dll") {
-                $llvmPath = $candidate
-                break
-              }
-            }
-          }
-          if (-not $llvmPath) { throw "Cannot find LLVM installation." }
+          $llvmPath = "C:\Program Files\LLVM"
           if (-not (Test-Path (Join-Path $llvmPath "bin/libclang.dll"))) {
             throw "libclang.dll is missing from the LLVM installation."
           }

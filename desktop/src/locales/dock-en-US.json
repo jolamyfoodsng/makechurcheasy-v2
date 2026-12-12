@@ -1913,6 +1913,7 @@
   "ministry.tickerColor.separatorHint": "Choose a divider (Dot, Line, Diamond or Spark) to use this colour.",
   "ministry.tickerShort": "Ticker",
   "page.advanced": "Advanced",
+  "page.backTo": "Back to {{tab}}",
   "page.advancedObsOutput": "Advanced OBS output",
   "page.bible": "Bible",
   "page.bibleSearch": "Bible search",

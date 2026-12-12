@@ -510,6 +510,44 @@ body.dock-modal-open {
   outline-offset: 1px;
 }
 
+/* Filled while the live stream tab is the one you are on, so the button says where you are. */
+.dock-inline-header__icon-btn--on,
+.dock-inline-header__icon-btn--on:hover {
+  border-color: var(--dock-accent);
+  background: var(--dock-accent);
+  color: #ffffff;
+}
+
+/* The way back out of the live stream tab, which the bottom rail does not carry. */
+.dock-inline-header__back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 28px;
+  margin-left: 2px;
+  padding: 0 8px 0 4px;
+  border: 1px solid transparent;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--dock-text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 150ms ease, border-color 150ms ease, color 150ms ease;
+}
+
+.dock-inline-header__back:hover {
+  border-color: var(--dock-accent-soft-border);
+  background: var(--dock-accent-soft);
+  color: var(--dock-text);
+}
+
+.dock-inline-header__back:focus-visible {
+  outline: 2px solid var(--dock-accent);
+  outline-offset: 1px;
+}
+
 .dock-root.dock-root--motion-off *,
 .dock-root.dock-root--motion-off *::before,
 .dock-root.dock-root--motion-off *::after {

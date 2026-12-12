@@ -1287,10 +1287,22 @@ function DockPageContent({
   // Who is on air. The stream is often started from OBS itself rather than from here,
   // so this is read back out of OBS instead of assumed from what this machine synced.
   const liveBroadcast = useLiveBroadcast();
+  // The live stream tab is not on the bottom rail, so once you are on it there is no way
+  // back except the menu. Remember the tab you came from and offer it as a Back button.
+  const tabBeforeBroadcastRef = useRef<DockTab>("bible");
   const openBroadcastTab = useCallback(() => {
     setShowSettingsMenu(false);
-    setActiveTab("broadcast");
+    setActiveTab((prev) => {
+      if (prev !== "broadcast") tabBeforeBroadcastRef.current = prev;
+      return "broadcast";
+    });
     setRenderedTab("broadcast");
+  }, []);
+  const leaveBroadcastTab = useCallback(() => {
+    const back = tabBeforeBroadcastRef.current;
+    setShowSettingsMenu(false);
+    setActiveTab(back);
+    setRenderedTab(back);
   }, []);
   const broadcastButtonLabel = liveBroadcast.live
     ? liveBroadcast.profileName
@@ -1454,6 +1466,18 @@ function DockPageContent({
                   <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M4 5h16" /><path d="M4 12h16" /><path d="M4 19h16" /></svg>
                 </button>
               )}
+              {!headerCollapsed && activeTab === "broadcast" && (
+                <button
+                  type="button"
+                  className="dock-inline-header__back"
+                  onClick={leaveBroadcastTab}
+                  aria-label={t("page.backTo", "Back to {{tab}}", { tab: getCompactDockTabLabel(tabBeforeBroadcastRef.current, t) })}
+                  title={t("page.backTo", "Back to {{tab}}", { tab: getCompactDockTabLabel(tabBeforeBroadcastRef.current, t) })}
+                >
+                  <Icon name="chevron_left" size={13} />
+                  <span>{getCompactDockTabLabel(tabBeforeBroadcastRef.current, t)}</span>
+                </button>
+              )}
             </div>
 
             <div
@@ -1465,7 +1489,8 @@ function DockPageContent({
                 <>
                   <button
                     type="button"
-                    className={`dock-inline-header__icon-btn${liveBroadcast.live ? " dock-inline-header__icon-btn--live" : ""}`}
+                    className={`dock-inline-header__icon-btn${activeTab === "broadcast" ? " dock-inline-header__icon-btn--on" : liveBroadcast.live ? " dock-inline-header__icon-btn--live" : ""}`}
+                    aria-current={activeTab === "broadcast" ? "page" : undefined}
                     onClick={openBroadcastTab}
                     aria-label={broadcastButtonLabel}
                     title={broadcastButtonLabel}

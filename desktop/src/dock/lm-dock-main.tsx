@@ -5,6 +5,7 @@
  * URL in OBS: http://127.0.0.1:<overlay-port>/lm-dock.html
  */
 
+import { useState } from "react";
 import ReactDOM from "react-dom/client";
 import "../i18n";
 import i18n from "../i18n";
@@ -18,6 +19,67 @@ import "./dock.css";
 import "./dock-theme.css";
 import "./dock-auth.css";
 import { setUsagePage, startUsageTracking } from "../services/usageTracker";
+import ModalDialog, { ModalPanel } from "../components/ModalDialog";
+import { Megaphone } from "../components/icons/NativeIcons";
+
+const BIBLE_TAB_NOTICE_SEEN_KEY = "mce-lm-dock-seen-bible-tab-notice";
+
+function hasSeenBibleTabNotice(): boolean {
+  try {
+    return typeof localStorage !== "undefined" && localStorage.getItem(BIBLE_TAB_NOTICE_SEEN_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function markBibleTabNoticeSeen(): void {
+  try {
+    if (typeof localStorage !== "undefined") localStorage.setItem(BIBLE_TAB_NOTICE_SEEN_KEY, "1");
+  } catch {
+    /* keep going without it */
+  }
+}
+
+/** This standalone Verse AI dock is superseded by the main Dock's Bible tab; tell first-time visitors once. */
+function LmDockRoot() {
+  const [showNotice, setShowNotice] = useState(() => !hasSeenBibleTabNotice());
+
+  return (
+    <>
+      <DockLmTab />
+      <ModalDialog
+        open={showNotice}
+        tone="info"
+        icon={<Megaphone size={26} />}
+        title="Verse AI is now in the Bible tab"
+        onClose={() => {
+          markBibleTabNoticeSeen();
+          setShowNotice(false);
+        }}
+        actions={[
+          {
+            label: "Got it",
+            variant: "primary",
+            autoFocus: true,
+            onClick: () => {
+              markBibleTabNoticeSeen();
+              setShowNotice(false);
+            },
+          },
+        ]}
+      >
+        <p>You don't need this separate dock anymore. Verse AI now lives in the main Dock's Bible tab.</p>
+        <ModalPanel heading="To enable it">
+          <ol style={{ margin: 0, paddingLeft: 18 }}>
+            <li>Open MakeChurchEazy and go to the Studio.</li>
+            <li>Open the Verse AI panel and click Start Listening.</li>
+            <li>Detected verses now appear live in the Dock's Bible tab.</li>
+          </ol>
+        </ModalPanel>
+      </ModalDialog>
+    </>
+  );
+}
 
 dockClient.init();
 
@@ -40,7 +102,7 @@ const el = document.getElementById("dock-root");
 if (el) {
   ReactDOM.createRoot(el).render(
     <DockAuthGate>
-      <DockLmTab />
+      <LmDockRoot />
     </DockAuthGate>,
   );
 }

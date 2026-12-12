@@ -1,0 +1,58 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; }
+  /* YouTube channel banner: 2560 x 1440. Everything important sits in the
+     1546 x 423 "all devices" safe area in the middle. */
+  .banner {
+    width: 2560px;
+    height: 1440px;
+    overflow: hidden;
+    position: relative;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background:
+      linear-gradient(112deg,
+        #02070f 0%, #061527 24%, #0d2a4a 38%, #0a4f92 47%, #0067C0 53%,
+        #2f7fc8 62%, #3a78ad 80%, #356e9f 100%);
+  }
+  .banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 16% 40% at 50% 74%, rgba(120, 190, 255, 0.45), transparent 70%);
+    pointer-events: none;
+  }
+  .safe {
+    position: absolute;
+    left: 507px; top: 508px;
+    width: 1546px; height: 423px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px;
+  }
+  .safe.debug { outline: 3px dashed rgba(255, 255, 255, 0.6); }
+  .title-row { display: flex; align-items: center; gap: 32px; }
+  .logo { width: 116px; height: 116px; border-radius: 26px; }
+  h1 { margin: 0; font-size: 104px; font-weight: 700; letter-spacing: -1px; line-height: 1.1; }
+  .sub { margin: 6px 0 0; font-size: 58px; font-weight: 400; line-height: 1.2; }
+  .url { margin: 0; font-size: 48px; font-weight: 400; opacity: 0.92; line-height: 1.2; }
+</style>
+</head>
+<body>
+  <div class="banner">
+    <div class="safe" id="safe">
+      <div class="title-row">
+        <img class="logo" src="logo_icon.png" alt="">
+        <h1>Make Church Eazy 4.3</h1>
+      </div>
+      <p class="sub">Now Available</p>
+      <p class="url">makechurcheazy.com/download</p>
+    </div>
+  </div>
+  <script>
+    if (location.search.includes('debug')) document.getElementById('safe').classList.add('debug');
+  </script>
+</body>
+</html>

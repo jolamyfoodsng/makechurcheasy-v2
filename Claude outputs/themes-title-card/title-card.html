@@ -1,0 +1,88 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MCE Title Card</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  .stage {
+    width: 1920px; height: 1080px; position: relative; overflow: hidden;
+    background: #000000;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
+  }
+  /* Big faded initials, bottom-right, like the large version number in the reference */
+  .initials {
+    position: absolute; right: -40px; bottom: -150px;
+    font-size: 520px; font-weight: 800; letter-spacing: -24px; line-height: 1;
+    color: #ffffff; opacity: 0.08; white-space: nowrap;
+    will-change: transform, opacity;
+  }
+  .title-wrap {
+    position: absolute; left: 0; right: 0; top: 50%;
+    transform: translateY(-50%);
+    display: flex; flex-direction: column; align-items: center; gap: 28px;
+  }
+  .title { margin: 0; font-size: 76px; font-weight: 700; letter-spacing: -0.5px; }
+  .bar { height: 6px; width: 180px; background: #0067C0; border-radius: 3px; transform-origin: center; }
+  .brand {
+    position: absolute; right: 200px; bottom: 150px;
+    display: flex; align-items: center; gap: 18px;
+  }
+  .brand img { width: 170px; height: 170px; margin: -55px -40px -55px -50px; }
+  .brand span { font-size: 44px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="initials" id="initials">MCE</div>
+    <div class="title-wrap">
+      <h1 class="title" id="title">How To Use App Themes</h1>
+      <div class="bar" id="bar"></div>
+    </div>
+    <div class="brand" id="brand">
+      <img src="logo_white.png" alt="">
+      <span>Make Church Eazy</span>
+    </div>
+  </div>
+<script>
+  const DURATION = 6; // seconds
+  const ease = x => 1 - Math.pow(1 - Math.min(Math.max(x, 0), 1), 3);
+  const seg = (t, a, b) => ease((t - a) / (b - a));
+
+  const initials = document.getElementById('initials');
+  const title = document.getElementById('title');
+  const bar = document.getElementById('bar');
+  const brand = document.getElementById('brand');
+
+  function render(t) {
+    const i = seg(t, 0, 1.0);
+    initials.style.opacity = (0.08 * i).toFixed(4);
+    initials.style.transform = `translateX(${(1 - i) * 260}px)`;
+
+    const ti = seg(t, 0.4, 1.4);
+    title.style.opacity = ti;
+    title.style.transform = `translateY(${(1 - ti) * 30}px)`;
+
+    const b = seg(t, 1.1, 1.9);
+    bar.style.transform = `scaleX(${b})`;
+
+    const br = seg(t, 1.7, 2.5);
+    brand.style.opacity = br;
+    brand.style.transform = `translateX(${(1 - br) * 40}px)`;
+  }
+
+  const param = new URLSearchParams(location.search).get('t');
+  if (param !== null) {
+    render(parseFloat(param));
+  } else {
+    // Live playback, looping
+    const start = performance.now();
+    (function loop(now) {
+      render(((now - start) / 1000) % (DURATION + 1));
+      requestAnimationFrame(loop);
+    })(start);
+  }
+</script>
+</body>
+</html>

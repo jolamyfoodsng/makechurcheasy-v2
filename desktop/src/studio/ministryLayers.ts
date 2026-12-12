@@ -12,7 +12,8 @@
 
 import { attachLayoutMode, isLayoutDesign } from "../countdowns/layoutMode";
 import type { CountdownConfig, CountdownOverlayPayload } from "../countdowns/types";
-import type { DockClockOverlayState, DockTimeDisplayMode, DockTimeOverlayData, DockTimePlacement } from "../dock/timeOverlay";
+import { CLOCK_TEMPLATE_IDS } from "../dock/clockFaces";
+import { isClockSize, sanitizeClockOffset, type DockClockOverlayState, type DockTimeDisplayMode, type DockTimeOverlayData, type DockTimePlacement } from "../dock/timeOverlay";
 import type { StudioMixLayer } from "./studioMix";
 
 export const MINISTRY_LAYER_IDS = {
@@ -142,7 +143,7 @@ export const DEFAULT_CLOCK: ClockSettings = {
 };
 
 const PLACEMENTS: DockTimePlacement[] = ["left", "right", "top-left", "top-right", "bottom-left", "bottom-right", "center"];
-const CLOCK_THEMES = ["digital-modern", "analog-wall", "broadcast-pill", "neon", "elegant"] as const;
+const CLOCK_THEMES: readonly string[] = ["digital-modern", "analog-wall", "broadcast-pill", "neon", "elegant", ...CLOCK_TEMPLATE_IDS];
 
 /** The clock part of the Dock's saved Time settings ("dock-time-tools-v1"), checked. */
 export function readClockSettings(raw: unknown): ClockSettings {
@@ -153,12 +154,15 @@ export function readClockSettings(raw: unknown): ClockSettings {
     label: typeof c.label === "string" ? c.label.slice(0, 80) : "",
     mode: c.mode === "fullscreen" ? "fullscreen" : "lower-third",
     placement: PLACEMENTS.includes(c.placement as DockTimePlacement) ? (c.placement as DockTimePlacement) : DEFAULT_CLOCK.placement,
-    theme: CLOCK_THEMES.includes(c.theme as (typeof CLOCK_THEMES)[number]) ? c.theme : DEFAULT_CLOCK.theme,
+    theme: c.theme && CLOCK_THEMES.includes(c.theme) ? c.theme : DEFAULT_CLOCK.theme,
     color: typeof c.color === "string" && /^#[0-9a-f]{3,8}$/i.test(c.color) ? c.color : DEFAULT_CLOCK.color,
     transparentBg: c.transparentBg !== false,
     hour12: c.hour12 !== false,
     showSeconds: c.showSeconds !== false,
     showDate: c.showDate === true,
+    offsetMs: sanitizeClockOffset(c.offsetMs),
+    ...(isClockSize(c.size) ? { size: c.size } : {}),
+    ...(typeof c.backgroundColor === "string" && /^#[0-9a-f]{3,8}$/i.test(c.backgroundColor) ? { backgroundColor: c.backgroundColor } : {}),
   };
 }
 

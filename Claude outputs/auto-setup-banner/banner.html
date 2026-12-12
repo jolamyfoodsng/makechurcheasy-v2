@@ -1,0 +1,109 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MCE Auto Setup Banner</title>
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; overflow: hidden; }
+  .stage { width: 1920px; height: 1080px; position: relative; }
+  .preview .stage { background: #3a3a3a; }
+
+  .banner {
+    position: absolute; left: 50%; bottom: 96px;
+    width: 1240px; box-sizing: border-box;
+    display: flex; align-items: center; gap: 28px;
+    padding: 28px 40px 28px 28px;
+    background: #18181B;
+    border: 2px solid #36363B;
+    border-left: 8px solid #0067C0;
+    border-radius: 8px;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
+    box-shadow: 0 18px 50px rgba(0, 0, 0, 0.55);
+    will-change: transform, opacity;
+  }
+  .logo { width: 104px; height: 104px; border-radius: 22px; flex: none; }
+  .text { display: flex; flex-direction: column; gap: 10px; flex: 1; min-width: 0; }
+  .eyebrow { font-size: 22px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #5aa9ff; }
+  .title { margin: 0; font-size: 46px; font-weight: 700; line-height: 1.1; letter-spacing: -0.3px; }
+  .sub { margin: 0; font-size: 28px; line-height: 1.3; color: #D1D1D6; }
+  .sub b { color: #ffffff; font-weight: 600; }
+
+  .chips { display: flex; flex-direction: column; gap: 12px; flex: none; }
+  .chip {
+    display: flex; align-items: center; gap: 12px;
+    padding: 12px 18px; border-radius: 6px;
+    background: #202023; border: 2px solid #36363B;
+    font-size: 24px; font-weight: 600; white-space: nowrap;
+  }
+  .tick {
+    width: 30px; height: 30px; border-radius: 50%; background: #1f9d55;
+    display: grid; place-items: center; flex: none;
+  }
+  .tick svg { width: 18px; height: 18px; }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="banner" id="banner">
+      <img class="logo" src="logo_icon.png" alt="">
+      <div class="text">
+        <div class="eyebrow" id="eyebrow">No setup needed</div>
+        <h2 class="title" id="title">You don't build scenes or sources</h2>
+        <p class="sub" id="sub">Make Church Eazy <b>creates them in OBS for you, automatically.</b></p>
+      </div>
+      <div class="chips">
+        <div class="chip" id="chip1"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Scenes</div>
+        <div class="chip" id="chip2"><span class="tick"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>Sources</div>
+      </div>
+    </div>
+  </div>
+<script>
+  const DURATION = 6;
+  const clamp = x => Math.min(Math.max(x, 0), 1);
+  const easeOut = x => 1 - Math.pow(1 - clamp(x), 3);
+  const easeIn = x => Math.pow(clamp(x), 3);
+  const seg = (t, a, b) => easeOut((t - a) / (b - a));
+  const $ = id => document.getElementById(id);
+
+  function render(t) {
+    // in
+    const a = seg(t, 0, 0.6);
+    // out
+    const o = easeIn((t - 5.4) / 0.6);
+    const shown = a * (1 - o);
+    $('banner').style.opacity = shown;
+    $('banner').style.transform = `translateX(-50%) translateY(${(1 - a) * 60 + o * 40}px)`;
+
+    const f = (el, start) => {
+      const v = seg(t, start, start + 0.5);
+      el.style.opacity = v;
+      el.style.transform = `translateY(${(1 - v) * 14}px)`;
+    };
+    f($('eyebrow'), 0.25);
+    f($('title'), 0.35);
+    f($('sub'), 0.5);
+
+    const c = (el, start) => {
+      const v = seg(t, start, start + 0.4);
+      el.style.opacity = v;
+      el.style.transform = `scale(${0.85 + 0.15 * v})`;
+    };
+    c($('chip1'), 0.9);
+    c($('chip2'), 1.15);
+  }
+
+  const q = new URLSearchParams(location.search);
+  if (q.has('preview')) document.body.classList.add('preview');
+  if (q.get('t') !== null) {
+    render(parseFloat(q.get('t')));
+  } else {
+    const start = performance.now();
+    (function loop(now) {
+      render(((now - start) / 1000) % (DURATION + 1));
+      requestAnimationFrame(loop);
+    })(start);
+  }
+</script>
+</body>
+</html>

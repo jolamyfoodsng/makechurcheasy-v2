@@ -1,0 +1,53 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; background: transparent; }
+  .banner {
+    width: 1338px;
+    height: 234px;
+    box-sizing: border-box;
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    /* Dark navy on the left sweeping into the MCE blue on the right */
+    background:
+      conic-gradient(from 200deg at 50% 112%,
+        #000000 0deg, #04101f 40deg, #0d2a4a 80deg, #0067C0 120deg,
+        #2f7fc8 150deg, #3a78ad 200deg, #000000 360deg),
+      #0a1a2e;
+  }
+  .banner::before {
+    /* soft highlight where dark meets blue, like the reference */
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 18% 80% at 51% 100%, rgba(120, 190, 255, 0.55), transparent 70%);
+    pointer-events: none;
+  }
+  .title-row { display: flex; align-items: center; gap: 16px; position: relative; }
+  .logo { width: 46px; height: 46px; border-radius: 10px; }
+  h1 { margin: 0; font-size: 42px; font-weight: 700; letter-spacing: -0.3px; }
+  .sub { margin: 0; font-size: 26px; font-weight: 400; position: relative; }
+  .url { margin: 0; font-size: 24px; font-weight: 400; opacity: 0.92; position: relative; }
+</style>
+</head>
+<body>
+  <div class="banner">
+    <div class="title-row">
+      <img class="logo" src="logo_icon.png" alt="">
+      <h1>Make Church Eazy 4.3</h1>
+    </div>
+    <p class="sub">Now Available</p>
+    <p class="url">makechurcheazy.com/download</p>
+  </div>
+</body>
+</html>

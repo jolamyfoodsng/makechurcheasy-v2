@@ -235,18 +235,13 @@ function PresetThumb({ preset }: { preset: (typeof COUNTDOWN_PRESETS)[number] })
  * gone from the sidebar, so without this the designs could not be reached at
  * all - the list only ever showed what was already saved.
  */
-function CountdownDesignPicker({ onPick, onClose }: { onPick: (presetId: string) => void; onClose: () => void }) {
-  const { t } = useTranslation();
+// Always visible — picking any design immediately adds it to "My Countdowns" below.
+// There is no separate "add new" button/step gating this list, and no section label
+// either — it's just a plain, scrollable list of designs, ready to tap.
+function CountdownDesignPicker({ onPick }: { onPick: (presetId: string) => void }) {
   return (
-    <div style={{ position: "absolute", inset: 0, zIndex: 40, background: "var(--dock-bg, var(--bg))", display: "flex", flexDirection: "column" }}>
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "8px 12px", borderBottom: "1px solid var(--dock-border, var(--border))", flexShrink: 0 }}>
-        <span style={{ fontSize: 12, fontWeight: 600, color: "var(--dock-text)" }}>{t("countdowns.chooseDesign", "Choose a design")}</span>
-        <button type="button" onClick={onClose} title={t("common.close", "Close")}
-          style={{ background: "none", border: "none", padding: 2, cursor: "pointer", color: "var(--dock-text-dim)", display: "flex", alignItems: "center", borderRadius: 4 }}>
-          <Icon name="dismiss" size={14} />
-        </button>
-      </div>
-      <div style={{ flex: 1, minHeight: 0, overflowY: "auto", overflowX: "hidden", padding: 8, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
+    <div style={{ display: "flex", flexDirection: "column", flexShrink: 0, borderTop: "1px solid var(--dock-border, var(--border))" }}>
+      <div style={{ padding: 8, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(150px, 1fr))", gap: 8 }}>
         {COUNTDOWN_PRESETS.map((preset) => (
           <button key={preset.id} type="button" onClick={() => onPick(preset.id)} title={preset.description}
             style={{ display: "flex", flexDirection: "column", gap: 4, padding: 4, background: "var(--dock-surface, var(--surface))", border: "1px solid var(--dock-border, var(--border))", borderRadius: 4, cursor: "pointer", textAlign: "left" }}>
@@ -754,9 +749,7 @@ export default function DockCountdownsTab({
 
   // Per-card timer state
   const [activeId, setActiveId] = useState<string | null>(null);
-  const [pickerOpen, setPickerOpen] = useState(false);
   const handlePickDesign = useCallback(async (presetId: string) => {
-    setPickerOpen(false);
     const id = (globalThis.crypto?.randomUUID?.() ?? `cd-${Date.now()}`);
     const cd = createLayoutCountdown(presetId, id);
     setCountdowns((prev) => [cd, ...prev]);
@@ -1288,22 +1281,12 @@ export default function DockCountdownsTab({
 
   return (
     <div className="dock-tab-content" style={{ display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
-      {pickerOpen && <CountdownDesignPicker onPick={handlePickDesign} onClose={() => setPickerOpen(false)} />}
       {/* Header */}
       <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: isUltraCompactHeight ? "4px 8px" : "8px 12px", borderBottom: "1px solid var(--dock-border, var(--border))", flexShrink: 0 }}>
         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
           <Icon name="hourglass" size={14} style={{ color: "var(--dock-accent, var(--primary))" }} />
           <span style={{ fontSize: isUltraCompactHeight ? 11 : 12, fontWeight: 600, color: "var(--dock-text)" }}>{t("countdowns.myCountdowns")}</span>
           <span style={{ fontSize: 10, color: "var(--dock-text-dim)" }}>({countdowns.length})</span>
-          <button
-            type="button"
-            onClick={() => setPickerOpen(true)}
-            title={t("countdowns.addCountdown", "Add a countdown")}
-            style={{ background: "var(--dock-surface, var(--surface))", border: "1px solid var(--dock-border, var(--border))", padding: "2px 8px", marginLeft: 4, cursor: "pointer", color: "var(--dock-text)", display: "flex", alignItems: "center", gap: 4, borderRadius: 4, fontSize: 11, fontWeight: 600 }}
-          >
-            <Icon name="add" size={12} />
-            {t("countdowns.newCountdown", "New countdown")}
-          </button>
           {emptyCountdowns.length > 0 && (
             <button
               type="button"
@@ -1412,6 +1395,7 @@ export default function DockCountdownsTab({
             );
           })}
         </div>
+        <CountdownDesignPicker onPick={handlePickDesign} />
       </div>
 
       {/* Edit Modal */}

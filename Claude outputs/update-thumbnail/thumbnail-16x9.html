@@ -1,0 +1,49 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<style>
+  html, body { margin: 0; padding: 0; }
+  .banner {
+    width: 1920px;
+    height: 1080px;
+    box-sizing: border-box;
+    overflow: hidden;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 24px;
+    color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, sans-serif;
+    background:
+      linear-gradient(118deg,
+        #02070f 0%, #061527 22%, #0d2a4a 38%, #0a4f92 48%, #0067C0 54%,
+        #2f7fc8 64%, #3a78ad 82%, #356e9f 100%);
+  }
+  .banner::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse 18% 60% at 51% 100%, rgba(120, 190, 255, 0.55), transparent 70%);
+    pointer-events: none;
+  }
+  .title-row { display: flex; align-items: center; gap: 36px; position: relative; }
+  .logo { width: 132px; height: 132px; border-radius: 28px; }
+  h1 { margin: 0; font-size: 116px; font-weight: 700; letter-spacing: -1px; }
+  .sub { margin: 8px 0 0; font-size: 64px; font-weight: 400; position: relative; }
+  .url { margin: 0; font-size: 54px; font-weight: 400; opacity: 0.92; position: relative; }
+</style>
+</head>
+<body>
+  <div class="banner">
+    <div class="title-row">
+      <img class="logo" src="logo_icon.png" alt="">
+      <h1>Make Church Eazy 4.3</h1>
+    </div>
+    <p class="sub">Now Available</p>
+    <p class="url">makechurcheazy.com/download</p>
+  </div>
+</body>
+</html>

@@ -244,7 +244,30 @@
       #time-card.mode-fullscreen { padding: 20px; }
     }
 
+    /* ── Lower-third sizes (XS / SM / MD / LG); MD is the default above ── */
+    #time-card.mode-lower-third.size-xs .time-value { font-size: clamp(20px, 2.4vw, 46px); }
+    #time-card.mode-lower-third.size-xs .eyebrow,
+    #time-card.mode-lower-third.size-xs .date-value { font-size: clamp(9px, 0.7vw, 13px); }
+    #time-card.mode-lower-third.size-sm .time-value { font-size: clamp(28px, 3.6vw, 70px); }
+    #time-card.mode-lower-third.size-sm .eyebrow,
+    #time-card.mode-lower-third.size-sm .date-value { font-size: clamp(10px, 0.85vw, 16px); }
+    #time-card.mode-lower-third.size-lg .time-value { font-size: clamp(48px, 7vw, 134px); }
+    #time-card.mode-lower-third.size-lg .eyebrow,
+    #time-card.mode-lower-third.size-lg .date-value { font-size: clamp(14px, 1.4vw, 26px); }
+
+    /* ── Clock templates (dock/clockFaces.ts via theme-renderer.js): one 1920×1080 SVG scene ── */
+    #clock-scene {
+      position: fixed;
+      inset: 0;
+      display: none;
+      opacity: 0;
+      transition: opacity 0.2s ease;
+    }
+    #clock-scene.is-ready { display: block; opacity: 1; }
+    #clock-scene svg { display: block; width: 100%; height: 100%; }
+
     @media (prefers-reduced-motion: reduce) {
+      #clock-scene { transition: none; }
       #time-card { transition: none; }
       #time-card.theme-broadcast-pill .pill-dot { animation: none; }
     }
@@ -300,9 +323,14 @@ video { outline: none; }
     </div>
   </section>
 
+  <div id="clock-scene" aria-hidden="true"></div>
+
+  <script src="/theme-renderer.js"></script>
   <script>
     (function () {
       var card = document.getElementById("time-card");
+      var scene = document.getElementById("clock-scene");
+      var sceneKey = "";
       var eyebrow = document.getElementById("eyebrow");
       var timeValue = document.getElementById("time-value");
       var dateValue = document.getElementById("date-value");
@@ -357,17 +385,54 @@ video { outline: none; }
         var theme = clock.theme || "digital-modern";
         var transparent = clock.transparentBg !== false;
         var label = (activePacket.label && typeof activePacket.label === "string") ? activePacket.label.trim() : "";
-        var now = new Date();
+        // "Set time" clocks carry an offset from the computer clock (0 = automatic).
+        var offset = Math.round(Number(clock.offsetMs) || 0);
+        if (!isFinite(offset) || Math.abs(offset) > 86400000) offset = 0;
+        var now = new Date(Date.now() + offset);
+
+        // Clock templates draw the whole scene as SVG; redraw only when the second changes.
+        var faces = window.MCEClockFaces;
+        if (faces && faces.isSvgClockTheme(theme)) {
+          card.className = "mode-" + mode + " theme-" + theme;
+          var key = [Math.floor(now.getTime() / 1000), mode, placement, theme, clock.color, transparent, clock.backgroundColor, clock.hour12, clock.showSeconds, clock.showDate, label].join("|");
+          if (key !== sceneKey) {
+            sceneKey = key;
+            scene.innerHTML = faces.renderClockScene({
+              theme: theme,
+              mode: mode,
+              placement: placement,
+              label: label,
+              color: clock.color,
+              transparent: transparent,
+              backgroundColor: clock.backgroundColor,
+              hour12: Boolean(clock.hour12),
+              showSeconds: Boolean(clock.showSeconds),
+              showDate: Boolean(clock.showDate),
+              now: now
+            });
+          }
+          scene.className = "is-ready";
+          return;
+        }
+        scene.className = "";
+        sceneKey = "";
 
         var classes = [
           "is-ready",
           "mode-" + mode,
           "placement-" + placement,
-          "theme-" + theme
+          "theme-" + theme,
+          "size-" + (clock.size === "xs" || clock.size === "sm" || clock.size === "lg" ? clock.size : "md")
         ];
         if (transparent) classes.push("is-transparent");
 
         card.className = classes.join(" ");
+
+        if (!transparent && clock.backgroundColor) {
+          card.style.background = clock.backgroundColor;
+        } else {
+          card.style.background = "";
+        }
 
         if (label) {
           eyebrow.textContent = label;

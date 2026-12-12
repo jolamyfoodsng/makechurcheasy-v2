@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
-  DOCK_TIME_LOWER_THIRD_SOURCE_NAME,
+  clockNow,
+  offsetForSetTime,
+  sanitizeClockOffset,
   DOCK_TIME_SOURCE_NAME,
   formatTimeDuration,
   getDockTimeSourceName,
@@ -9,9 +11,9 @@ import {
 import timeOverlaySource from "../../public/time-overlay.html?raw";
 
 describe("Dock Time overlay helpers", () => {
-  it("uses separate OBS sources for full-screen and lower-third output", () => {
+  it("uses one OBS source for both full-screen and lower-third output", () => {
     expect(getDockTimeSourceName("fullscreen")).toBe(DOCK_TIME_SOURCE_NAME);
-    expect(getDockTimeSourceName("lower-third")).toBe(DOCK_TIME_LOWER_THIRD_SOURCE_NAME);
+    expect(getDockTimeSourceName("lower-third")).toBe(DOCK_TIME_SOURCE_NAME);
   });
 
   it("keeps a running timer accurate without network updates", () => {
@@ -51,5 +53,23 @@ describe("Dock Time overlay helpers", () => {
   it("supports custom clock text color styling", () => {
     expect(timeOverlaySource).toContain("if (clock.color)");
     expect(timeOverlaySource).toContain("timeValue.style.color = clock.color");
+  });
+
+  it("runs a set-time clock from the chosen time and an automatic one from the computer clock", () => {
+    const now = new Date(2026, 0, 4, 10, 0, 0).getTime();
+    const offset = offsetForSetTime("10:30:15", now)!;
+    expect(offset).toBe(30 * 60_000 + 15_000);
+    expect(new Date(clockNow({ offsetMs: offset }, now + 5_000)).getMinutes()).toBe(30);
+    expect(clockNow({ offsetMs: 0 }, now)).toBe(now);
+    expect(clockNow(undefined, now)).toBe(now);
+  });
+
+  it("takes the nearest way round midnight and rejects bad times", () => {
+    const lateEvening = new Date(2026, 0, 4, 23, 50, 0).getTime();
+    expect(offsetForSetTime("00:10", lateEvening)).toBe(20 * 60_000);
+    expect(offsetForSetTime("25:00", lateEvening)).toBeNull();
+    expect(offsetForSetTime("soon", lateEvening)).toBeNull();
+    expect(sanitizeClockOffset(9e9)).toBe(0);
+    expect(sanitizeClockOffset("abc")).toBe(0);
   });
 });

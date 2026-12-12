@@ -1,0 +1,114 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>MCE Outro</title>
+<style>
+  html, body { margin: 0; padding: 0; background: #000; overflow: hidden; }
+  .stage {
+    width: 1920px; height: 1080px; position: relative; overflow: hidden;
+    background: #000000; color: #ffffff;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, Roboto, Arial, sans-serif;
+  }
+  .initials {
+    position: absolute; left: -60px; bottom: -230px;
+    font-size: 520px; font-weight: 800; letter-spacing: -24px; line-height: 1;
+    color: #ffffff; opacity: 0.08; white-space: nowrap;
+  }
+
+  /* Left column: the message */
+  .left { position: absolute; left: 140px; top: 170px; width: 800px; }
+  .brand { display: flex; align-items: center; gap: 4px; margin-bottom: 48px; }
+  .brand img { width: 110px; height: 110px; margin: -30px -18px -30px -30px; }
+  .brand span { font-size: 30px; font-weight: 800; letter-spacing: 1px; text-transform: uppercase; }
+  .thanks { margin: 0 0 20px; font-size: 80px; font-weight: 700; letter-spacing: -1px; line-height: 1.05; white-space: nowrap; }
+  .bar { height: 6px; width: 150px; background: #0067C0; border-radius: 3px; transform-origin: left; margin-bottom: 40px; }
+  .next-label { font-size: 24px; font-weight: 700; letter-spacing: 2px; text-transform: uppercase; color: #5aa9ff; margin-bottom: 12px; }
+  .next { margin: 0 0 44px; font-size: 42px; font-weight: 600; line-height: 1.2; color: #F4F4F5; }
+  .cta { display: flex; flex-direction: column; gap: 10px; }
+  .cta .label { font-size: 26px; color: #A1A1AA; }
+  .cta .url { font-size: 40px; font-weight: 600; }
+
+  /* Right column: space for YouTube end-screen elements */
+  .slot-video {
+    position: absolute; left: 1000px; top: 236px; width: 780px; height: 439px;
+    border: 3px solid #36363B; border-radius: 8px; box-sizing: border-box;
+    display: grid; place-items: center; color: #71717A; font-size: 30px; font-weight: 600;
+  }
+  .slot-sub {
+    position: absolute; left: 1000px; top: 730px; display: flex; align-items: center; gap: 28px;
+  }
+  .slot-sub .circle {
+    width: 150px; height: 150px; border-radius: 50%;
+    border: 3px solid #36363B; box-sizing: border-box;
+  }
+  .slot-sub .btn {
+    background: #0067C0; color: #fff; font-size: 34px; font-weight: 700;
+    padding: 18px 36px; border-radius: 6px;
+  }
+</style>
+</head>
+<body>
+  <div class="stage">
+    <div class="initials" id="initials">MCE</div>
+
+    <div class="left">
+      <div class="brand" id="brand"><img src="logo_white.png" alt=""><span>Make Church Eazy</span></div>
+      <h1 class="thanks" id="thanks">Thanks for watching</h1>
+      <div class="bar" id="bar"></div>
+      <div class="next-label" id="nextLabel">Keep watching</div>
+      <p class="next" id="next">More videos to make your Sunday easy</p>
+      <div class="cta" id="cta">
+        <span class="label">Download free</span>
+        <span class="url">makechurcheazy.com/download</span>
+      </div>
+    </div>
+
+    <div class="slot-video" id="slotVideo">Watch next</div>
+    <div class="slot-sub" id="slotSub">
+      <div class="circle"></div>
+      <div class="btn">Subscribe</div>
+    </div>
+  </div>
+<script>
+  const clamp = x => Math.min(Math.max(x, 0), 1);
+  const ease = x => 1 - Math.pow(1 - clamp(x), 3);
+  const seg = (t, a, b) => ease((t - a) / (b - a));
+  const $ = id => document.getElementById(id);
+
+  function rise(el, t, a, b, dist) {
+    const v = seg(t, a, b);
+    el.style.opacity = v;
+    el.style.transform = `translateY(${(1 - v) * dist}px)`;
+  }
+
+  function render(t) {
+    const i = seg(t, 0, 1.0);
+    $('initials').style.opacity = (0.08 * i).toFixed(4);
+    $('initials').style.transform = `translateX(${(i - 1) * 260}px)`;
+
+    rise($('brand'), t, 0.2, 0.9, 20);
+    rise($('thanks'), t, 0.4, 1.3, 30);
+    $('bar').style.transform = `scaleX(${seg(t, 1.0, 1.7)})`;
+    rise($('nextLabel'), t, 1.2, 1.8, 16);
+    rise($('next'), t, 1.35, 2.0, 16);
+    rise($('cta'), t, 1.6, 2.3, 16);
+
+    const s = seg(t, 1.0, 1.8);
+    $('slotVideo').style.opacity = s;
+    $('slotVideo').style.transform = `translateX(${(1 - s) * 40}px)`;
+    const s2 = seg(t, 1.3, 2.1);
+    $('slotSub').style.opacity = s2;
+    $('slotSub').style.transform = `translateX(${(1 - s2) * 40}px)`;
+  }
+
+  const q = new URLSearchParams(location.search);
+  if (q.get('t') !== null) {
+    render(parseFloat(q.get('t')));
+  } else {
+    const start = performance.now();
+    (function loop(now) { render(((now - start) / 1000) % 6); requestAnimationFrame(loop); })(start);
+  }
+</script>
+</body>
+</html>

@@ -12,6 +12,7 @@ import { ThemeRenderer } from "./renderer";
 import { isThemeLayout, type ThemeLayout } from "./types";
 import { applyLayoutAdjust } from "./adjust";
 import { buildCountdownContent } from "../../countdowns/countdownTime";
+import { isSvgClockTheme, renderClockScene } from "../../dock/clockFaces";
 import { applyCompareToLayout, bilingualText, compareColumnsOf, compareContent, compareLayoutOf, translationOf, type CompareSlide, type TranslatedSlide } from "./compare";
 
 interface OverlayPacket {
@@ -242,9 +243,12 @@ declare global {
     MCEThemeRenderer?: typeof ThemeRenderer;
     /** Timer reading -> layer-design content (tokens + warning level); see countdowns/countdownTime.ts. */
     MCECountdownContent?: typeof buildCountdownContent;
+    /** The Time tab's clock templates (dock/clockFaces.ts), drawn by time-overlay.html. */
+    MCEClockFaces?: { isSvgClockTheme: typeof isSvgClockTheme; renderClockScene: typeof renderClockScene };
   }
 }
 
 window.MCEThemeOverlay = api;
 window.MCEThemeRenderer = ThemeRenderer;
 window.MCECountdownContent = buildCountdownContent;
+window.MCEClockFaces = { isSvgClockTheme, renderClockScene };

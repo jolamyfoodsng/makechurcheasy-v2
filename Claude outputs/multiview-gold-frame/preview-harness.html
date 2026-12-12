@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Scripture Gold Frame — composite preview</title>
+<style>
+  /* Stands in for OBS: a solid "camera" rectangle behind the overlay page, so the still shows
+     what the look really composites to. The rect matches wx/wy/ww/wh in the iframe's query. */
+  html, body { margin: 0; background: #000; }
+  .wrap { position: relative; width: 1920px; height: 1080px; overflow: hidden; }
+  .cam { position: absolute; left: 90px; top: 220px; width: 540px; height: 640px;
+    background: linear-gradient(145deg, #35708F 0%, #1D4A60 55%, #0F3344 100%); }
+  iframe { position: absolute; inset: 0; width: 1920px; height: 1080px; border: 0; }
+</style>
+<div class="wrap">
+  <div class="cam"></div>
+  <iframe id="f"></iframe>
+</div>
+<script>
+  var verse = new URLSearchParams(location.search).get("verse") || "";
+  var q = new URLSearchParams(location.search);
+  var base = "http://localhost:1420/mce-multiview-scripture-gold-frame.html"
+    + "?tab=bible&preview=1&wx=90&wy=220&ww=540&wh=640&anim=none"
+    + "&accent=" + (q.get("accent") || "D4AF6A")
+    + "&bg=" + (q.get("bg") || "2A0A11")
+    + "&card=" + (q.get("card") || "3A0E18")
+    + "&text=" + (q.get("text") || "FFFFFF")
+    + "&live=" + (q.get("live") || "0");
+  if (verse) {
+    base += "#data=" + encodeURIComponent(JSON.stringify({ live: true, slide: JSON.parse(verse) }));
+  }
+  document.getElementById("f").src = base;
+</script>

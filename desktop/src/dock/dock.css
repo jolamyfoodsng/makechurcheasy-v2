@@ -33338,12 +33338,12 @@ body.dock-modal-open {
 
 .dock-btn--success {
   border-color: transparent;
-  background: var(--dock-green-button, #059669);
+  background: var(--dock-green-button);
   color: #fff;
 }
 
 .dock-btn--success:hover {
-  background: var(--dock-green, #10B981);
+  background: var(--dock-green);
 }
 
 .dock-btn--success:disabled {
@@ -47138,4 +47138,376 @@ textarea.dock-lt-field-input {
     overflow: visible;
     text-overflow: clip;
   }
+}
+
+/* ── Time › Clock: Full screen / Lower third tabs and drawn templates (dock/clockFaces.ts) ── */
+.dock-time-tabs--mode {
+  padding: 0;
+  border-bottom: 0;
+}
+
+.dock-time-scene {
+  aspect-ratio: 16 / 9;
+  max-height: 260px;
+  margin: 0 auto;
+  overflow: hidden;
+  border: 1px solid var(--dock-border, var(--border));
+  border-radius: var(--radius);
+  /* Stands in for the video feed, so it stays dark in light mode too (like .dock-time-preview):
+     white clocks must stay visible, as they will be over a dark stream. */
+  background: #0c0e17;
+}
+
+.dock-time-scene svg,
+.dock-time-template__thumb svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.dock-time-templates {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(96px, 1fr));
+  gap: 8px;
+}
+
+.dock-time-template {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  padding: 4px;
+  border: 1px solid var(--dock-border, var(--border));
+  border-radius: var(--radius);
+  background: var(--dock-surface, var(--surface));
+  color: var(--dock-text-dim, var(--text-muted));
+  font-family: inherit;
+  cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.dock-time-template:hover {
+  border-color: var(--border-strong);
+  color: var(--dock-text, var(--text-primary));
+}
+
+.dock-time-template:focus-visible,
+.dock-time-simple-style:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-time-template--active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--dock-text, var(--text-primary));
+}
+
+.dock-time-template__thumb {
+  display: block;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: #0c0e17; /* video stand-in, as .dock-time-scene */
+}
+
+.dock-time-template__name {
+  overflow: hidden;
+  font-size: 10px;
+  font-weight: 600;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-time-field__label--sub {
+  margin-top: 8px;
+}
+
+.dock-time-simple-styles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.dock-time-simple-style {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--dock-border, var(--border));
+  border-radius: var(--radius);
+  background: var(--dock-surface, var(--surface));
+  color: var(--dock-text-dim, var(--text-muted));
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: border-color var(--transition), background-color var(--transition);
+}
+
+.dock-time-simple-style:hover {
+  border-color: var(--border-strong);
+  color: var(--dock-text, var(--text-primary));
+}
+
+.dock-time-simple-style--active {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+  color: var(--dock-text, var(--text-primary));
+}
+
+/* ── Time › Clock cards (like the countdown cards: preview, time, Push) ── */
+.dock-clock-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 8px;
+}
+
+.dock-clock-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--dock-border, var(--border));
+  border-radius: var(--radius-lg);
+  background: var(--dock-surface, var(--surface));
+}
+
+.dock-clock-card--live {
+  border-color: var(--success-border);
+  background: color-mix(in srgb, var(--success) 6%, var(--dock-surface, var(--surface)));
+}
+
+.dock-clock-card__preview {
+  width: 100%;
+  max-height: none;
+}
+
+.dock-clock-card .dock-time-preview {
+  min-height: 0;
+  aspect-ratio: 16 / 9;
+}
+
+.dock-clock-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dock-clock-card__name {
+  overflow: hidden;
+  color: var(--dock-text, var(--text-primary));
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-clock-card__source {
+  flex-shrink: 0;
+  color: var(--dock-text-dim, var(--text-muted));
+  font-size: 10px;
+}
+
+.dock-clock-card__time {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dock-clock-card__time-value {
+  min-width: 0;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--dock-text, var(--text-primary));
+  font-family: inherit;
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dock-clock-card__icon-btn,
+.dock-clock-card__options-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--dock-surface-alt, var(--surface-raised));
+  color: var(--dock-text-dim, var(--text-muted));
+  font-family: inherit;
+  cursor: pointer;
+  transition: color var(--transition), background-color var(--transition);
+}
+
+.dock-clock-card__icon-btn {
+  flex-shrink: 0;
+  padding: 5px 6px;
+}
+
+.dock-clock-card__icon-btn:hover,
+.dock-clock-card__options-toggle:hover,
+.dock-clock-card__time-value:hover {
+  color: var(--dock-text, var(--text-primary));
+}
+
+.dock-clock-card__icon-btn:focus-visible,
+.dock-clock-card__options-toggle:focus-visible,
+.dock-clock-card__time-value:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-clock-card__edit {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.dock-clock-card__edit .dock-time-mode-switch {
+  grid-template-columns: 1fr;
+}
+
+.dock-clock-card__edit-row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.dock-clock-card__edit-row input[type="time"] {
+  flex: 1;
+  min-width: 112px;
+  font-variant-numeric: tabular-nums;
+}
+
+.dock-clock-card__edit-row .dock-btn {
+  flex: 0 0 auto;
+  width: auto;
+}
+
+.dock-clock-card__hint {
+  color: var(--dock-text-dim, var(--text-muted));
+  font-size: 10px;
+  line-height: 1.35;
+}
+
+.dock-clock-card__actions {
+  display: flex;
+  gap: 4px;
+}
+
+.dock-clock-card__actions .dock-btn:first-child {
+  flex: 1;
+}
+
+.dock-clock-card__options {
+  padding-top: 8px;
+  border-top: 1px solid var(--dock-border, var(--border));
+}
+
+.dock-clock-card__options-toggle {
+  padding: 0;
+  background: none;
+  font-size: 10px;
+}
+
+.dock-clock-card__options-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.dock-clock-card__options-body:first-child {
+  margin-top: 0;
+}
+
+/* Output (scene routing) gear in the Ministry tab row and in Time › Clock: outside the
+   Bible/Worship toolbars its button had no styles of its own. */
+.dock-ministry-tabs .dock-btm-toolbar__icon-btn,
+.dock-time-panel .dock-btm-toolbar__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--dock-border, var(--border));
+  border-radius: var(--radius);
+  background: var(--dock-surface-alt, var(--surface-raised));
+  color: var(--dock-text-dim, var(--text-muted));
+  cursor: pointer;
+  transition: color var(--transition), background-color var(--transition), border-color var(--transition);
+}
+
+.dock-ministry-tabs .dock-btm-toolbar__icon-btn:hover,
+.dock-time-panel .dock-btm-toolbar__icon-btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--dock-text, var(--text-primary));
+}
+
+.dock-ministry-tabs .dock-btm-toolbar__icon-btn:focus-visible,
+.dock-time-panel .dock-btm-toolbar__icon-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-ministry-tabs .dock-btm-toolbar__icon-btn--active,
+.dock-time-panel .dock-btm-toolbar__icon-btn--active {
+  border-color: var(--primary-soft-border);
+  background: var(--primary-soft);
+  color: var(--accent-blue);
+}
+
+.dock-ministry-tabs .dock-btm-toolbar__icon-btn:disabled,
+.dock-time-panel .dock-btm-toolbar__icon-btn:disabled {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+/* The single lower-third card spans the panel: keep its preview a sensible height. */
+.dock-clock-card--single .dock-clock-card__preview,
+.dock-clock-card--single .dock-time-preview {
+  width: auto;
+  max-height: 220px;
+  margin: 0 auto;
+}
+
+.dock-clock-card--single .dock-time-preview {
+  width: 100%;
+  max-width: 392px;
+}
+
+.dock-time-mode-switch--sizes {
+  grid-template-columns: repeat(4, 1fr);
+}
+
+/* Lower-third size in the preview (MD is the default .dock-time-preview__value size) */
+.dock-time-preview--lower-third.dock-time-preview--size-xs .dock-time-preview__value { font-size: 13px; }
+.dock-time-preview--lower-third.dock-time-preview--size-sm .dock-time-preview__value { font-size: 16px; }
+.dock-time-preview--lower-third.dock-time-preview--size-lg .dock-time-preview__value { font-size: 27px; }
+.dock-time-preview--lower-third.dock-time-preview--size-xs .dock-time-preview__label,
+.dock-time-preview--lower-third.dock-time-preview--size-xs .dock-time-preview__date { font-size: 8px; }
+.dock-time-preview--lower-third.dock-time-preview--size-lg .dock-time-preview__label,
+.dock-time-preview--lower-third.dock-time-preview--size-lg .dock-time-preview__date { font-size: 11px; }
+
+/* The single lower-third card ends with its buttons, after all the options */
+.dock-clock-card--single > .dock-clock-card__actions {
+  padding-top: 8px;
+  border-top: 1px solid var(--dock-border, var(--border));
+}
+
+.dock-clock-card input[type="text"] {
+  width: 100%;
+  box-sizing: border-box;
 }

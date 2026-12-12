@@ -8,12 +8,18 @@ import { useDockSceneRoute } from "../dockSceneRouting";
 import { ensureObsConnected } from "../obsConnectionGuard";
 import { readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
 import DockCountdownsTab from "./DockCountdownsTab";
+import { CLOCK_TEMPLATES, isSvgClockTheme, renderClockScene } from "../clockFaces";
 import {
   DOCK_TIME_LOWER_THIRD_SOURCE_NAME,
   DOCK_TIME_SOURCE_NAME,
+  clockNow,
   getDockTimeSourceName,
+  offsetForSetTime,
+  sanitizeClockOffset,
   type DockClockOverlayState,
+  type DockClockSize,
   type DockClockTheme,
+  isClockSize,
   type DockTimeDisplayMode,
   type DockTimeOverlayData,
   type DockTimePlacement,
@@ -38,7 +44,12 @@ interface ClockSettings extends DockClockOverlayState {
 
 interface TimeSettings {
   timer: TimerSettings;
+  /** The clock that was last pushed (also read by Studio). */
   clock: ClockSettings;
+  /** Each clock card's own settings, by theme id; the mode comes from the Full screen / Lower third tab. */
+  cards?: Record<string, ClockSettings>;
+  /** The single lower-third clock card (text only). */
+  lowerThird?: ClockSettings;
 }
 
 interface TimeOutputTarget {
@@ -105,7 +116,16 @@ const CLOCK_THEMES: ClockThemeOption[] = [
   { id: "broadcast-pill", name: "Stream Pill", icon: "radio_button_checked", desc: "Compact rounded capsule" },
   { id: "neon", name: "Neon LED", icon: "wb_incandescent", desc: "Glowing cyber display" },
   { id: "elegant", name: "Elegant Gold", icon: "auto_awesome", desc: "Liturgical serif layout" },
+  ...CLOCK_TEMPLATES.map((template) => ({
+    id: template.id,
+    name: template.name,
+    icon: template.kind === "analog" ? "watch_later" : "schedule",
+    desc: template.kind === "analog" ? "Analog clock template" : "Digital clock template",
+  })),
 ];
+
+/** The original five styles, offered as quick picks under the drawn templates. */
+const SIMPLE_CLOCK_THEMES = CLOCK_THEMES.filter((theme) => !isSvgClockTheme(theme.id));
 
 const CLOCK_COLOR_PRESETS = [
   { label: "White", value: "#ffffff" },
@@ -145,7 +165,8 @@ function isClockTheme(value: unknown): value is DockClockTheme {
     value === "analog-wall" ||
     value === "broadcast-pill" ||
     value === "neon" ||
-    value === "elegant"
+    value === "elegant" ||
+    isSvgClockTheme(value)
   );
 }
 
@@ -168,6 +189,7 @@ function getStoredClock(value: unknown): ClockSettings {
   const rawLabel = typeof raw.label === "string" ? raw.label.slice(0, 80) : "";
   const label = rawLabel.trim() === "Current time" ? "" : rawLabel;
   const color = sanitizeCssColor(raw.color) ?? DEFAULT_CLOCK_SETTINGS.color;
+  const backgroundColor = sanitizeCssColor(raw.backgroundColor);
   return {
     label,
     mode: isDisplayMode(raw.mode) ? raw.mode : DEFAULT_CLOCK_SETTINGS.mode,
@@ -178,7 +200,20 @@ function getStoredClock(value: unknown): ClockSettings {
     hour12: raw.hour12 !== false,
     showSeconds: raw.showSeconds !== false,
     showDate: raw.showDate === true,
+    offsetMs: sanitizeClockOffset(raw.offsetMs),
+    ...(isClockSize(raw.size) ? { size: raw.size } : {}),
+    ...(backgroundColor ? { backgroundColor } : {}),
   };
+}
+
+function getStoredCards(value: unknown): Record<string, ClockSettings> {
+  if (!value || typeof value !== "object") return {};
+  const out: Record<string, ClockSettings> = {};
+  for (const [id, raw] of Object.entries(value as Record<string, unknown>)) {
+    if (!isClockTheme(id)) continue;
+    out[id] = { ...getStoredClock(raw), theme: id };
+  }
+  return out;
 }
 
 function loadTimeSettings(): TimeSettings {
@@ -187,8 +222,14 @@ function loadTimeSettings(): TimeSettings {
     if (!raw || typeof raw !== "object") {
       return { timer: { ...DEFAULT_TIMER_SETTINGS }, clock: { ...DEFAULT_CLOCK_SETTINGS } };
     }
-    const value = raw as { timer?: unknown; clock?: unknown };
-    return { timer: getStoredTimer(value.timer), clock: getStoredClock(value.clock) };
+    const value = raw as { timer?: unknown; clock?: unknown; cards?: unknown; lowerThird?: unknown };
+    const lowerThird = value.lowerThird ? getStoredClock(value.lowerThird) : undefined;
+    return {
+      timer: getStoredTimer(value.timer),
+      clock: getStoredClock(value.clock),
+      cards: getStoredCards(value.cards),
+      ...(lowerThird ? { lowerThird } : {}),
+    };
   } catch {
     return { timer: { ...DEFAULT_TIMER_SETTINGS }, clock: { ...DEFAULT_CLOCK_SETTINGS } };
   }
@@ -252,20 +293,24 @@ function AnalogClockFace({ now }: { now: number }) {
 
 function TimePreview({
   mode,
+  size = "md",
   placement,
   theme = "digital-modern",
   color = "#ffffff",
   transparent = true,
+  backgroundColor,
   label,
   value,
   date,
   now,
 }: {
   mode: DockTimeDisplayMode;
+  size?: DockClockSize;
   placement: DockTimePlacement;
   theme?: DockClockTheme;
   color?: string;
   transparent?: boolean;
+  backgroundColor?: string;
   label: string;
   value: string;
   date?: string;
@@ -273,13 +318,16 @@ function TimePreview({
 }) {
   const normPlacement = placement === "left" ? "bottom-left" : placement === "right" ? "bottom-right" : placement;
   const cleanLabel = label.trim();
+  // Fullscreen simple-theme cards stay backdrop-free (see .dock-time-preview--fullscreen in dock.css);
+  // only the lower-third card gets a solid fill to override.
+  const cardStyle = mode === "lower-third" && !transparent && backgroundColor ? { background: backgroundColor } : undefined;
 
   return (
     <div
-      className={`dock-time-preview dock-time-preview--${mode} dock-time-preview--${normPlacement} dock-time-preview--theme-${theme}${transparent ? " dock-time-preview--transparent" : ""}`}
+      className={`dock-time-preview dock-time-preview--${mode} dock-time-preview--size-${size} dock-time-preview--${normPlacement} dock-time-preview--theme-${theme}${transparent ? " dock-time-preview--transparent" : ""}`}
       aria-label="Clock preview"
     >
-      <div className="dock-time-preview__card">
+      <div className="dock-time-preview__card" style={cardStyle}>
         {theme === "analog-wall" && <AnalogClockFace now={now} />}
         <div className="dock-time-preview__content">
           {cleanLabel ? <span className="dock-time-preview__label">{cleanLabel}</span> : null}
@@ -398,6 +446,321 @@ function ClockColorControl({
   );
 }
 
+function BackgroundColorControl({
+  value,
+  onChange,
+  fallback,
+}: {
+  value?: string;
+  onChange: (color: string | undefined) => void;
+  /** The theme's own built-in solid-background colour, shown until the operator picks one. */
+  fallback: string;
+}) {
+  const currentColor = sanitizeCssColor(value) ?? fallback;
+  const hexInput = colorInputValue(currentColor, fallback);
+
+  return (
+    <div className="dock-time-field">
+      <div className="dock-time-field__header">
+        <label htmlFor="dock-clock-bg-color-input" className="dock-time-field__label">
+          Background Color
+        </label>
+        <span className="dock-time-field__hint">{hexInput.toUpperCase()}</span>
+      </div>
+
+      <div className="dock-time-color-row">
+        <input
+          id="dock-clock-bg-color-input"
+          type="color"
+          className="dock-time-color-input"
+          value={hexInput}
+          onChange={(e) => onChange(e.target.value)}
+          title="Pick custom background color"
+          aria-label="Pick custom background color"
+        />
+
+        <button
+          type="button"
+          className="dock-time-color-swatch-btn"
+          onClick={() => {
+            const input = document.getElementById("dock-clock-bg-color-input") as HTMLInputElement | null;
+            input?.click();
+          }}
+          title="Click to customize background color"
+        >
+          <span className="dock-time-color-dot" style={{ backgroundColor: currentColor }} />
+          <span>{hexInput.toUpperCase()}</span>
+        </button>
+
+        {sanitizeCssColor(value) && (
+          <button
+            type="button"
+            className="dock-btn dock-btn--sm"
+            onClick={() => onChange(undefined)}
+            title="Reset to the theme's default background"
+            style={{ padding: "0 8px", fontSize: 10 }}
+          >
+            Reset
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
+/** The lower-third clock is plain text: no dial, no style choice. */
+const LOWER_THIRD_STYLE: ClockThemeOption = { ...CLOCK_THEMES.find((theme) => theme.id === "digital-modern")!, name: "Lower-third clock" };
+
+/** All clock designs as cards: the drawn templates first, then the original five styles. */
+const CLOCK_CARD_THEMES: ClockThemeOption[] = [
+  ...CLOCK_THEMES.filter((theme) => isSvgClockTheme(theme.id)),
+  ...SIMPLE_CLOCK_THEMES,
+];
+
+function toTimeInputValue(ms: number): string {
+  const d = new Date(ms);
+  return [d.getHours(), d.getMinutes(), d.getSeconds()].map((n) => String(n).padStart(2, "0")).join(":");
+}
+
+/** One clock design as a card, like the countdown cards: live preview, its time, Push. */
+function ClockCard({
+  option,
+  clock,
+  now,
+  isLive,
+  sending,
+  disabled,
+  expanded,
+  onToggleOptions,
+  onChange,
+  onPush,
+  onBlank,
+  singleCard,
+}: {
+  option: ClockThemeOption;
+  clock: ClockSettings;
+  now: number;
+  isLive: boolean;
+  sending: boolean;
+  disabled: boolean;
+  expanded: boolean;
+  onToggleOptions: () => void;
+  onChange: (patch: Partial<ClockSettings>) => void;
+  onPush: () => void;
+  onBlank: () => void;
+  /** The lower-third card: options always open and the buttons at the very bottom. */
+  singleCard?: boolean;
+}) {
+  const { t } = useTranslation();
+  const [editingTime, setEditingTime] = useState(false);
+  const [draftTime, setDraftTime] = useState("");
+  const shown = clockNow(clock, now);
+  const second = Math.floor(shown / 1000);
+  const timeText = formatClock(shown, clock);
+  const dateText = clock.showDate ? formatClockDate(shown) : "";
+  const isSetTime = sanitizeClockOffset(clock.offsetMs) !== 0;
+  const drawn = isSvgClockTheme(option.id);
+
+  const svg = useMemo(() => drawn ? renderClockScene({
+    theme: option.id as Parameters<typeof renderClockScene>[0]["theme"],
+    mode: clock.mode,
+    placement: clock.placement,
+    label: clock.label,
+    color: clock.color,
+    transparent: clock.transparentBg !== false,
+    backgroundColor: clock.backgroundColor,
+    hour12: clock.hour12,
+    showSeconds: clock.showSeconds,
+    showDate: clock.showDate,
+    now: second * 1000,
+    zoomToCard: true,
+  }) : "", [drawn, option.id, clock, second]);
+
+  const [prefilledTime, setPrefilledTime] = useState("");
+  const startEdit = () => {
+    const value = toTimeInputValue(shown);
+    setDraftTime(value);
+    setPrefilledTime(value);
+    setEditingTime(true);
+  };
+  const saveSetTime = () => {
+    // Saving the time exactly as it was filled in changes nothing (no tiny drift from the seconds that passed).
+    if (draftTime === prefilledTime) { setEditingTime(false); return; }
+    const offset = offsetForSetTime(draftTime);
+    if (offset == null) return;
+    onChange({ offsetMs: Math.abs(offset) < 1000 ? 0 : offset });
+    setEditingTime(false);
+  };
+
+  // The single lower-third card ends with its buttons, like the other Ministry panels.
+  const single = Boolean(singleCard);
+  const actions = (
+    <div className="dock-clock-card__actions">
+      <button
+        type="button"
+        className={`dock-btn dock-btn--small ${isLive ? "dock-btn--primary" : "dock-btn--success"}`}
+        onClick={onPush}
+        disabled={disabled || sending}
+      >
+        {sending ? t("common.sending", "Sending...") : isLive ? t("time.updateInObs", "Update in OBS") : t("time.pushToObs", "Push to OBS")}
+      </button>
+      {isLive ? (
+        <button type="button" className="dock-btn dock-btn--small" onClick={onBlank} disabled={disabled || sending} title={t("time.blankClock", "Blank / Hide Clock")}>
+          <Icon name="visibility_off" size={12} />
+          <span>{t("common.blank", "Blank")}</span>
+        </button>
+      ) : null}
+    </div>
+  );
+
+  return (
+    <div className={`dock-clock-card${isLive ? " dock-clock-card--live" : ""}${single ? " dock-clock-card--single" : ""}`}>
+      {drawn ? (
+        <div className="dock-time-scene dock-clock-card__preview" aria-label={`${option.name} preview`} dangerouslySetInnerHTML={{ __html: svg }} />
+      ) : (
+        <TimePreview
+          mode={clock.mode}
+          size={clock.size}
+          placement={clock.placement}
+          theme={option.id}
+          color={clock.color}
+          transparent={clock.transparentBg !== false}
+          backgroundColor={clock.backgroundColor}
+          label={clock.label}
+          value={timeText}
+          date={dateText}
+          now={shown}
+        />
+      )}
+
+      <div className="dock-clock-card__header">
+        <span className="dock-clock-card__name">{option.name}</span>
+        {isLive ? (
+          <span className="dock-time-live">{t("common.live", "Live")}</span>
+        ) : (
+          <span className="dock-clock-card__source">{isSetTime ? t("time.setTime", "Set time") : t("time.automatic", "Automatic")}</span>
+        )}
+      </div>
+
+      {editingTime ? (
+        <div className="dock-clock-card__edit">
+          <div className="dock-time-mode-switch" role="group" aria-label={t("time.clockTimeSource", "Clock time")}>
+            <button
+              type="button"
+              className="dock-time-mode-btn"
+              onClick={() => { onChange({ offsetMs: 0 }); setEditingTime(false); }}
+            >
+              <Icon name="schedule" size={12} />
+              <span>{t("time.useAutomatic", "Use automatic time")}</span>
+            </button>
+          </div>
+          <div className="dock-clock-card__edit-row">
+            <input
+              type="time"
+              step={1}
+              autoFocus
+              value={draftTime}
+              onChange={(e) => setDraftTime(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") { e.preventDefault(); saveSetTime(); }
+                else if (e.key === "Escape") { e.preventDefault(); setEditingTime(false); }
+              }}
+              aria-label={t("time.setTimeInput", "Set the clock time")}
+            />
+            <button type="button" className="dock-btn dock-btn--small dock-btn--success" onClick={saveSetTime}>
+              {t("time.setTimeSave", "Set time")}
+            </button>
+            <button type="button" className="dock-btn dock-btn--small" onClick={() => setEditingTime(false)} aria-label={t("common.cancel", "Cancel")} title={t("common.cancel", "Cancel")}>
+              <Icon name="close" size={12} />
+            </button>
+          </div>
+          <span className="dock-clock-card__hint">
+            {t("time.setTimeHint", "The clock keeps running from the time you set. Automatic follows this computer's clock.")}
+          </span>
+        </div>
+      ) : (
+        <div className="dock-clock-card__time">
+          <button type="button" className="dock-clock-card__time-value" onClick={startEdit} title={t("time.editClockTime", "Choose automatic time or set a time")}>
+            {timeText}
+          </button>
+          <button
+            type="button"
+            className="dock-clock-card__icon-btn"
+            onClick={startEdit}
+            title={t("time.editClockTime", "Choose automatic time or set a time")}
+            aria-label={t("time.editClockTime", "Choose automatic time or set a time")}
+          >
+            <Icon name="edit" size={13} />
+          </button>
+        </div>
+      )}
+
+      <div className="dock-clock-card__options">
+        {single ? null : (
+          <button type="button" className="dock-clock-card__options-toggle" onClick={onToggleOptions} aria-expanded={expanded}>
+            <Icon name={expanded ? "expand_less" : "expand_more"} size={12} />
+            <span>{t("time.clockOptionsShort", "Clock options")}</span>
+          </button>
+        )}
+        {expanded ? (
+          <div className="dock-clock-card__options-body">
+            <ClockColorControl value={clock.color} onChange={(color) => onChange({ color })} themeValue={option.id} />
+            {clock.transparentBg === false ? (
+              <BackgroundColorControl
+                value={clock.backgroundColor}
+                onChange={(backgroundColor) => onChange({ backgroundColor })}
+                fallback={drawn ? (clock.mode === "fullscreen" ? "#0c0c0e" : "#0e0e10") : "#0f172a"}
+              />
+            ) : null}
+            {clock.mode === "lower-third" ? (
+              <>
+                <SizeControl value={clock.size ?? "md"} onChange={(size) => onChange({ size })} />
+                <PlacementControl value={clock.placement} onChange={(placement) => onChange({ placement })} />
+              </>
+            ) : null}
+            <div className="dock-time-field">
+              <label htmlFor="dock-clock-label-input" className="dock-time-field__label">{t("time.labelOptional", "Label (optional)")}</label>
+              <input
+                id="dock-clock-label-input"
+                type="text"
+                maxLength={80}
+                value={clock.label}
+                onChange={(e) => onChange({ label: e.target.value })}
+                placeholder={t("time.labelPlaceholder", "Optional label (e.g. SERVICE TIME)")}
+              />
+            </div>
+            <div className="dock-time-field">
+              <label htmlFor="dock-clock-options-select" className="dock-time-field__label">{t("time.clockOptions", "Display & Time Options")}</label>
+              <select
+                id="dock-clock-options-select"
+                className="dock-time-select"
+                value={getOptionsPresetKey(clock)}
+                onChange={(e) => onChange(parseOptionsPresetKey(e.target.value))}
+                aria-label="Display and time format options"
+              >
+                <option value="transparent-12h-sec">No background • 12-hour with seconds</option>
+                <option value="transparent-12h-nosec">No background • 12-hour</option>
+                <option value="transparent-24h-sec">No background • 24-hour with seconds</option>
+                <option value="transparent-24h-nosec">No background • 24-hour</option>
+                <option value="card-12h-sec">Solid background • 12-hour with seconds</option>
+                <option value="card-12h-nosec">Solid background • 12-hour</option>
+                <option value="card-24h-sec">Solid background • 24-hour with seconds</option>
+                <option value="card-24h-nosec">Solid background • 24-hour</option>
+              </select>
+            </div>
+            <label className="dock-time-checkbox-row">
+              <input type="checkbox" checked={clock.showDate} onChange={(e) => onChange({ showDate: e.target.checked })} />
+              <span>{t("time.showDate", "Show Date beneath clock")}</span>
+            </label>
+          </div>
+        ) : null}
+      </div>
+
+      {actions}
+    </div>
+  );
+}
+
 function PlacementControl({
   value,
   onChange,
@@ -409,18 +772,43 @@ function PlacementControl({
 
   return (
     <div className="dock-time-field">
-      <span className="dock-time-field__label">Corner position</span>
-      <div className="dock-time-placement-grid" role="group" aria-label="Lower-third card corner position">
+      <label htmlFor="dock-clock-corner-select" className="dock-time-field__label">Corner position</label>
+      <select
+        id="dock-clock-corner-select"
+        className="dock-time-select"
+        value={norm}
+        onChange={(e) => onChange(e.target.value as DockTimePlacement)}
+      >
         {PLACEMENT_OPTIONS.map((opt) => (
+          <option key={opt.id} value={opt.id}>{opt.label}</option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
+const CLOCK_SIZES: Array<{ id: DockClockSize; label: string }> = [
+  { id: "xs", label: "XS" },
+  { id: "sm", label: "SM" },
+  { id: "md", label: "MD" },
+  { id: "lg", label: "LG" },
+];
+
+function SizeControl({ value, onChange }: { value: DockClockSize; onChange: (size: DockClockSize) => void }) {
+  return (
+    <div className="dock-time-field">
+      <span className="dock-time-field__label">Size</span>
+      <div className="dock-time-mode-switch dock-time-mode-switch--sizes" role="radiogroup" aria-label="Clock size">
+        {CLOCK_SIZES.map((size) => (
           <button
-            key={opt.id}
+            key={size.id}
             type="button"
-            className={`dock-time-placement-btn${norm === opt.id ? " dock-time-placement-btn--active" : ""}`}
-            onClick={() => onChange(opt.id)}
-            title={opt.label}
+            role="radio"
+            aria-checked={value === size.id}
+            className={`dock-time-mode-btn${value === size.id ? " dock-time-mode-btn--active" : ""}`}
+            onClick={() => onChange(size.id)}
           >
-            <Icon name={opt.icon} size={12} />
-            <span>{opt.label}</span>
+            {size.label}
           </button>
         ))}
       </div>
@@ -453,7 +841,8 @@ export default function DockTimeTab({
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const [activeTab, setActiveTab] = useState<TimeSubTab>("countdown");
   const [settings, setSettings] = useState<TimeSettings>(loadTimeSettings);
-  const [stagedClock, setStagedClock] = useState<ClockSettings>(() => settings.clock);
+  const [clockMode, setClockMode] = useState<DockTimeDisplayMode>(() => settings.clock.mode);
+  const [optionsOpenFor, setOptionsOpenFor] = useState<string | null>(null);
   const [now, setNow] = useState(() => Date.now());
   const [liveTool, setLiveTool] = useState<DockTimeTool | null>(null);
   const [sending, setSending] = useState(false);
@@ -462,26 +851,37 @@ export default function DockTimeTab({
   const [sceneRoute, updateSceneRoute] = useDockSceneRoute("time");
   const hasSceneRoute = sceneRoute.enabled && sceneRoute.targets.length > 0;
 
-  const clockValue = useMemo(() => formatClock(now, stagedClock), [now, stagedClock]);
-  const clockDate = useMemo(
-    () => stagedClock.showDate ? formatClockDate(now) : "",
-    [now, stagedClock.showDate],
-  );
-
+  // The clock cards only change once a second, and only tick while the Clock tab is open.
   useEffect(() => {
-    const interval = window.setInterval(() => setNow(Date.now()), 100);
-    return () => window.clearInterval(interval);
-  }, []);
+    if (activeTab !== "clock") return;
+    let interval = 0;
+    setNow(Date.now());
+    const align = window.setTimeout(() => {
+      setNow(Date.now());
+      interval = window.setInterval(() => setNow(Date.now()), 1000);
+    }, 1000 - (Date.now() % 1000) + 5);
+    return () => { window.clearTimeout(align); window.clearInterval(interval); };
+  }, [activeTab]);
 
   useEffect(() => {
     writeNativeDockSetting(TIME_SETTINGS_KEY, settings);
   }, [settings]);
 
-  const updateClock = useCallback((patch: Partial<ClockSettings>) => {
-    setStagedClock((current) => ({
-      ...current,
-      ...patch,
-    }));
+  /** A card's own settings; new cards start from the last pushed clock's look. */
+  const cardSettings = useCallback((theme: DockClockTheme): ClockSettings => ({
+    ...settings.clock,
+    label: "",
+    offsetMs: 0,
+    ...settings.cards?.[theme],
+    theme,
+    mode: clockMode,
+  }), [clockMode, settings.cards, settings.clock]);
+
+  const updateCard = useCallback((theme: DockClockTheme, patch: Partial<ClockSettings>) => {
+    setSettings((current) => {
+      const base: ClockSettings = { ...current.clock, label: "", offsetMs: 0, ...current.cards?.[theme], theme };
+      return { ...current, cards: { ...current.cards, [theme]: { ...base, ...patch, theme } } };
+    });
   }, []);
 
   const getOutputTargets = useCallback((mode: DockTimeDisplayMode): TimeOutputTarget[] => {
@@ -604,22 +1004,27 @@ export default function DockTimeTab({
     }
   }, [hasSceneRoute, presentationLinkMode, sceneRoute.targets, t]);
 
-  const handlePushClock = useCallback(async () => {
-    setSettings((current) => ({
-      ...current,
-      clock: stagedClock,
-    }));
-    await publish("clock", undefined, stagedClock);
-  }, [publish, stagedClock]);
+  /** The lower-third card: one text clock, starting from the last pushed clock's options. */
+  const lowerThirdClock: ClockSettings = useMemo(() => {
+    const base = settings.lowerThird ?? { ...settings.clock, label: "", offsetMs: 0 };
+    return { ...base, theme: "digital-modern", mode: "lower-third" };
+  }, [settings.clock, settings.lowerThird]);
+
+  const updateLowerThird = useCallback((patch: Partial<ClockSettings>) => {
+    setSettings((current) => {
+      const base = current.lowerThird ?? { ...current.clock, label: "", offsetMs: 0, theme: "digital-modern" as DockClockTheme };
+      return { ...current, lowerThird: { ...base, ...patch, mode: "lower-third" } };
+    });
+  }, []);
+
+  const handlePushClock = useCallback(async (clock: ClockSettings) => {
+    setSettings((current) => ({ ...current, clock }));
+    await publish("clock", undefined, clock);
+  }, [publish]);
 
   const renderToolPanel = () => {
     if (activeTab === "countdown") return null;
-
-    const currentMode = stagedClock.mode;
-    const currentPlacement = stagedClock.placement;
-    const currentLabel = stagedClock.label;
-    const currentTheme = stagedClock.theme ?? "digital-modern";
-    const currentTransparent = stagedClock.transparentBg !== false;
+    const liveTheme = liveTool === "clock" ? settings.clock.theme : null;
 
     return (
       <div className="dock-time-panel">
@@ -630,7 +1035,7 @@ export default function DockTimeTab({
               <span>Clock</span>
               {liveTool === "clock" ? <span className="dock-time-live">Live</span> : null}
             </div>
-            <p>Show a live clock on your screen.</p>
+            <p>Pick a clock design and push it. Each one can follow this computer's time or a time you set.</p>
           </div>
           <DockSceneRoutingControl
             module="time"
@@ -642,148 +1047,28 @@ export default function DockTimeTab({
           />
         </div>
 
-        <TimePreview
-          mode={currentMode}
-          placement={currentPlacement}
-          theme={currentTheme}
-          color={stagedClock.color}
-          transparent={currentTransparent}
-          label={currentLabel}
-          value={clockValue}
-          date={clockDate}
-          now={now}
-        />
-
-        <div className="dock-time-controls">
-          {/* Display Mode (Full Screen vs Corner Lower-Third) */}
-          <div className="dock-time-field">
-            <span className="dock-time-field__label">{t("time.displayMode", "Display Mode")}</span>
-            <div className="dock-time-mode-switch" role="group" aria-label="Clock display mode">
-              <button
-                type="button"
-                className={`dock-time-mode-btn${currentMode === "lower-third" ? " dock-time-mode-btn--active" : ""}`}
-                onClick={() => updateClock({ mode: "lower-third" })}
-              >
-                <Icon name="branding_watermark" size={13} />
-                <span>{t("time.cornerLowerThird", "Corner (Lower-Third)")}</span>
-              </button>
-              <button
-                type="button"
-                className={`dock-time-mode-btn${currentMode === "fullscreen" ? " dock-time-mode-btn--active" : ""}`}
-                onClick={() => updateClock({ mode: "fullscreen" })}
-              >
-                <Icon name="fullscreen" size={13} />
-                <span>{t("time.fullscreen", "Full Screen (Centered)")}</span>
-              </button>
-            </div>
-          </div>
-
-          <ClockColorControl
-            value={stagedClock.color}
-            onChange={(color) => updateClock({ color })}
-            themeValue={currentTheme}
-            onThemeChange={(theme) => updateClock({ theme })}
-          />
-
-          {currentMode === "lower-third" ? (
-            <PlacementControl
-              value={currentPlacement}
-              onChange={(placement) => updateClock({ placement })}
-            />
-          ) : null}
-
-          {/* Label (Optional) */}
-          <div className="dock-time-field">
-            <label htmlFor="dock-clock-label-input" className="dock-time-field__label">
-              {t("time.labelOptional", "Label (optional)")}
-            </label>
-            <input
-              id="dock-clock-label-input"
-              type="text"
-              maxLength={80}
-              value={currentLabel}
-              onChange={(e) => updateClock({ label: e.target.value })}
-              placeholder={t("time.labelPlaceholder", "Optional label (e.g. SERVICE TIME)")}
-            />
-          </div>
-
-          {/* Display & Time Options Dropdown (Native clean dropdown) */}
-          <div className="dock-time-field">
-            <div className="dock-time-field__header">
-              <label htmlFor="dock-clock-options-select" className="dock-time-field__label">
-                {t("time.clockOptions", "Display & Time Options")}
-              </label>
-              <span className="dock-time-field__hint">
-                {currentTransparent ? "Transparent" : "Card"} • {stagedClock.hour12 ? "12h (AM/PM)" : "24h"} • {stagedClock.showSeconds ? "Seconds" : "No sec"}
-              </span>
-            </div>
-            <select
-              id="dock-clock-options-select"
-              className="dock-time-select"
-              value={getOptionsPresetKey(stagedClock)}
-              onChange={(e) => {
-                const patch = parseOptionsPresetKey(e.target.value);
-                updateClock(patch);
-              }}
-              aria-label="Display and time format options"
-            >
-              <option value="transparent-12h-sec">No Background (Transparent) • 12-Hour (AM/PM) with Seconds</option>
-              <option value="transparent-12h-nosec">No Background (Transparent) • 12-Hour (AM/PM)</option>
-              <option value="transparent-24h-sec">No Background (Transparent) • 24-Hour with Seconds</option>
-              <option value="transparent-24h-nosec">No Background (Transparent) • 24-Hour</option>
-              <option value="card-12h-sec">Solid Background (Card) • 12-Hour (AM/PM) with Seconds</option>
-              <option value="card-12h-nosec">Solid Background (Card) • 12-Hour (AM/PM)</option>
-              <option value="card-24h-sec">Solid Background (Card) • 24-Hour with Seconds</option>
-              <option value="card-24h-nosec">Solid Background (Card) • 24-Hour</option>
-            </select>
-          </div>
-
-          {/* Quick Date Toggle */}
-          <div className="dock-time-field">
-            <label className="dock-time-checkbox-row">
-              <input
-                type="checkbox"
-                checked={stagedClock.showDate}
-                onChange={(e) => updateClock({ showDate: e.target.checked })}
-              />
-              <span>{t("time.showDate", "Show Date beneath clock")}</span>
-            </label>
-          </div>
-
-          {/* Primary Projection Action Bar */}
-          <div className="dock-time-action-bar">
-            <button
-              type="button"
-              className={`dock-btn dock-btn--sm ${sending ? "dock-btn--loading" : "dock-btn--primary"}`}
-              onClick={() => void handlePushClock()}
-              disabled={presentationLinkMode || sending}
-              style={{ flex: 1, whiteSpace: "nowrap" }}
-              title={liveTool === "clock" ? t("time.updateInObs", "Push Changes to OBS") : t("time.pushToObs", "Push to OBS")}
-            >
-              <Icon name="play_arrow" size={14} />
-              <span>
-                {sending
-                  ? t("common.sending", "Sending...")
-                  : liveTool === "clock"
-                  ? t("time.updateInObs", "Update in OBS")
-                  : t("time.pushToObs", "Push to OBS")}
-              </span>
-            </button>
-
-            {liveTool === "clock" && (
-              <button
-                type="button"
-                className={`dock-btn dock-btn--sm ${sending ? "dock-btn--loading" : ""}`}
-                onClick={() => void clearTime()}
-                disabled={presentationLinkMode || sending}
-                style={{ whiteSpace: "nowrap" }}
-                title={t("time.blankClock", "Blank / Hide Clock")}
-              >
-                <Icon name="visibility_off" size={14} />
-                <span>{t("common.blank", "Blank")}</span>
-              </button>
-            )}
-          </div>
+        {/* Full screen / Lower third: every card is shown laid out for that output */}
+        <div className="dock-time-tabs dock-time-tabs--mode" role="tablist" aria-label="Clock output">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={clockMode === "fullscreen"}
+            className={clockMode === "fullscreen" ? "dock-time-tabs__button dock-time-tabs__button--active" : "dock-time-tabs__button"}
+            onClick={() => setClockMode("fullscreen")}
+          >
+            <Icon name="fullscreen" size={12} />
+            <span>{t("time.fullscreenTab", "Full screen")}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={clockMode === "lower-third"}
+            className={clockMode === "lower-third" ? "dock-time-tabs__button dock-time-tabs__button--active" : "dock-time-tabs__button"}
+            onClick={() => setClockMode("lower-third")}
+          >
+            <Icon name="branding_watermark" size={12} />
+            <span>{t("time.lowerThirdTab", "Lower third")}</span>
+          </button>
         </div>
 
         {presentationLinkMode ? (
@@ -793,6 +1078,58 @@ export default function DockTimeTab({
         ) : null}
         {error ? <div className="dock-time-message dock-time-message--error">{error}</div> : null}
         {notice ? <div className="dock-time-message dock-time-message--success">{notice}</div> : null}
+
+        {clockMode === "lower-third" ? (
+          // Lower third: one text clock with all its options open, like the old panel.
+          <ClockCard
+            option={LOWER_THIRD_STYLE}
+            clock={lowerThirdClock}
+            now={now}
+            isLive={liveTool === "clock" && settings.clock.mode === "lower-third"}
+            sending={sending}
+            disabled={presentationLinkMode}
+            expanded
+            onToggleOptions={() => undefined}
+            onChange={updateLowerThird}
+            onPush={() => void handlePushClock(lowerThirdClock)}
+            onBlank={() => void clearTime()}
+            singleCard
+          />
+        ) : (
+          <div className="dock-clock-list">
+            {CLOCK_CARD_THEMES.map((option) => (
+              <ClockCard
+                key={option.id}
+                option={option}
+                clock={cardSettings(option.id)}
+                now={now}
+                isLive={liveTheme === option.id && settings.clock.mode === "fullscreen"}
+                sending={sending}
+                disabled={presentationLinkMode}
+                expanded={optionsOpenFor === option.id}
+                onToggleOptions={() => setOptionsOpenFor((current) => current === option.id ? null : option.id)}
+                onChange={(patch) => updateCard(option.id, patch)}
+                onPush={() => void handlePushClock(cardSettings(option.id))}
+                onBlank={() => void clearTime()}
+              />
+            ))}
+          </div>
+        )}
+
+        {/* Kept for older tests and tools that look the theme up by id */}
+        <select
+          id="dock-clock-theme-select"
+          className="dock-time-select"
+          value={settings.clock.theme ?? "digital-modern"}
+          onChange={() => undefined}
+          style={{ display: "none" }}
+          aria-hidden="true"
+          tabIndex={-1}
+        >
+          {CLOCK_THEMES.map((theme) => (
+            <option key={theme.id} value={theme.id}>{theme.name}</option>
+          ))}
+        </select>
       </div>
     );
   };

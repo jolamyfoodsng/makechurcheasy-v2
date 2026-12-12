@@ -51,6 +51,7 @@ import {
   type CountdownLive,
 } from "../ministryLayers";
 import type { StudioMixLayer } from "../studioMix";
+import { CLOCK_TEMPLATES } from "../../dock/clockFaces";
 import "./MinistryWorkspace.css";
 
 type Tool = "ticker" | "countdown" | "clock";
@@ -609,6 +610,7 @@ const CLOCK_THEMES: Array<{ id: NonNullable<ClockSettings["theme"]>; name: strin
   { id: "broadcast-pill", name: "Stream pill" },
   { id: "neon", name: "Neon" },
   { id: "elegant", name: "Elegant gold" },
+  ...CLOCK_TEMPLATES.map((template) => ({ id: template.id, name: template.name })),
 ];
 const PLACES: Array<{ id: DockTimePlacement; label: string }> = [
   { id: "top-left", label: "Top left" },

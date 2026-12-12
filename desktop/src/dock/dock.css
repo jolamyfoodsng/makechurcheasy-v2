@@ -40564,13 +40564,19 @@ textarea.dock-lt-field-input {
 
 .dock-animation-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(130px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
   gap: 8px;
+  min-width: 0;
   animation: dock-media-list-enter 0.18s ease-out both;
 }
 
 .dock-animation-tile {
   position: relative;
+  /* Stay inside the grid column. min-height + aspect-ratio used to make the tile wider than its
+     column (175px in a 131px column), so tiles overlapped with no gap in a 300px dock. */
+  width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   /* Keep the row height deterministic in Windows WebView2. The old layout
      put aspect-ratio on the child while its height was percentage-based,
      which could collapse remote video previews into thin strips. */

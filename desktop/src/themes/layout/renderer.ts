@@ -1067,16 +1067,107 @@ export class ThemeRenderer {
       else wrap(inner);
     }
 
+    const flipping = !!s.flip && previous !== "\u0000" && !this.opts.static;
+    // Grab the outgoing glyph before it is replaced: the fold shows the old value.
+    const outgoing = flipping ? (n.text.firstElementChild as HTMLElement | null) : null;
+    const outgoingFace = outgoing ? (outgoing.cloneNode(true) as HTMLElement) : null;
+    const outgoingFont = outgoing ? this.doc.defaultView?.getComputedStyle(n.text).font ?? "" : "";
     n.text.replaceChildren(inner);
     n.empty = isEmpty && n.layer.hideWhenEmpty !== false;
     n.pos.classList.toggle("mtl-hidden", n.empty);
     if (!n.empty) this.fitText(n);
-    if (s.flip && previous !== "\u0000" && !this.opts.static && !n.empty) {
-      n.text.animate(
-        [{ transform: "rotateX(-80deg)", opacity: 0.25 }, { transform: "rotateX(0deg)", opacity: 1 }],
-        { duration: 260, easing: "ease-out" },
-      );
-    }
+    if (flipping && outgoingFace && !n.empty) this.playFlip(n, inner, outgoingFace, outgoingFont);
+  }
+
+  /**
+   * Split-flap, the way a flip clock or an airport board reads: the top half of
+   * the old value folds down on its hinge, and the new value's bottom half
+   * falls in behind it. Four clipped copies of the glyph, two of them animated
+   * on transforms alone, so the browser composites the whole thing and a
+   * second-by-second countdown costs almost nothing.
+   *
+   * Each unit flips only when its own value changes, because applyContent
+   * returns early otherwise - so seconds flip every second, minutes only on
+   * the minute, and the cascade falls out for free.
+   */
+  private playFlip(n: LayerNode, incoming: HTMLElement, outgoingFace: HTMLElement, outgoingFont: string) {
+    const text = n.text;
+    if (!text) return;
+    const d = this.doc;
+    const view = d.defaultView;
+    // A flip a second is a loop in all but name, so sit it out when the viewer
+    // has asked for less motion; the value still changes, it just does not fold.
+    if (view?.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+
+    text.querySelectorAll(":scope > .mtl-flip").forEach((el) => el.remove());
+
+    const stage = d.createElement("div");
+    stage.className = "mtl-flip";
+    const ss = stage.style;
+    ss.position = "absolute";
+    ss.inset = "0";
+    ss.pointerEvents = "none";
+    ss.transformStyle = "preserve-3d";
+
+    const face = (source: HTMLElement, half: "top" | "bottom", font: string) => {
+      const holder = d.createElement("div");
+      const hs = holder.style;
+      hs.position = "absolute";
+      hs.inset = "0";
+      hs.display = "flex";
+      hs.alignItems = "center";
+      hs.justifyContent = "center";
+      hs.backfaceVisibility = "hidden";
+      // The holder is the full box; clipping to a half puts the hinge on the
+      // box's centre line, which is where the card's own split line sits.
+      hs.clipPath = half === "top" ? "inset(0 0 50% 0)" : "inset(50% 0 0 0)";
+      if (font) hs.font = font;
+      holder.appendChild(source.cloneNode(true));
+      return holder;
+    };
+
+    const baseTop = face(incoming, "top", "");
+    const baseBottom = face(outgoingFace, "bottom", outgoingFont);
+    const leafTop = face(outgoingFace, "top", outgoingFont);
+    const leafBottom = face(incoming, "bottom", "");
+    for (const leaf of [leafTop, leafBottom]) leaf.style.transformOrigin = "50% 50%";
+    leafBottom.style.transform = "rotateX(90deg)";
+
+    // Back to front: what is settled, then the two moving leaves.
+    stage.append(baseBottom, baseTop, leafBottom, leafTop);
+    incoming.style.visibility = "hidden";
+    text.appendChild(stage);
+
+    const half = 190;
+    const fold = leafTop.animate(
+      [
+        { transform: "rotateX(0deg)", filter: "brightness(1)" },
+        { transform: "rotateX(-90deg)", filter: "brightness(0.72)" },
+      ],
+      { duration: half, easing: "ease-in", fill: "forwards" },
+    );
+    const land = leafBottom.animate(
+      [
+        { transform: "rotateX(90deg)", filter: "brightness(0.72)" },
+        { transform: "rotateX(0deg)", filter: "brightness(1)" },
+      ],
+      { duration: half, delay: half, easing: "ease-out", fill: "forwards" },
+    );
+    let settled = false;
+    const done = () => {
+      if (settled) return;
+      settled = true;
+      view?.clearTimeout(guard);
+      stage.remove();
+      incoming.style.visibility = "";
+    };
+    // A browser source that is hidden, or a machine under load, can freeze the
+    // animation mid-fold; without this the old value would stay on the card for
+    // good. The clock is what matters on screen, so it always lands.
+    const guard = view?.setTimeout(done, half * 2 + 400) ?? 0;
+    land.addEventListener("finish", done);
+    land.addEventListener("cancel", done);
+    fold.addEventListener("cancel", done);
   }
 
   // ───────────────────────────── timer (countdown designs) ─────────────────────────────

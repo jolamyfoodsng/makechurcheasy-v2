@@ -10,7 +10,6 @@ import {
   CreditCard,
   Gift,
   Loader2,
-  ShieldCheck,
   Star,
 } from "lucide-react";
 import { useSubscription } from "@/lib/useSubscription";
@@ -19,11 +18,18 @@ import { Card, Badge } from "@/components/ui";
 import { trackProductEvent } from "@/lib/productTracking";
 import { requestCountrySelection } from "@/components/ProfileCompletionModal";
 import { PlansErrorBanner, PlansFloatingHelp, PlansHelpStrip, PlansPaymentHelp, PlansSupportSection } from "./PlansSupport";
+import { PaymentMethodChoice, resolvePaymentMethod, type PaymentMethod } from "./PaymentMethodChoice";
 
 type BillingCycle = "monthly" | "yearly";
 type PublicPlan = "free" | "basic" | "growth" | "pro";
 type PaidPlan = Exclude<PublicPlan, "free">;
-type PaymentMethod = "flutterwave" | "paystack" | "nowpayments";
+
+/** How each provider is named mid-sentence, e.g. "Pay ₦2,295 with Paystack". */
+const PAY_WITH_LABEL: Record<PaymentMethod, string> = {
+  flutterwave: "Cash / Card",
+  paystack: "Paystack",
+  nowpayments: "Crypto",
+};
 
 /** What changing plan / billing cycle costs now, with the unused time of the current plan credited. */
 type PlanChangeQuote = {
@@ -232,6 +238,25 @@ export default function ComparePlansPage() {
   const flutterwaveReady = flutterwaveConfigLoaded && flutterwaveEnabled;
   const paystackReady = paystackConfigLoaded && paystackEnabled;
   const nowPaymentsReady = nowPaymentsConfigLoaded && nowPaymentsEnabled;
+  const payCountry = pricing.pricing?.country;
+
+  // Which provider each plan card pays with. Null until the church picks one,
+  // so the country default applies and keeps up if the country is resolved late.
+  const [chosenPaymentMethod, setChosenPaymentMethod] = useState<PaymentMethod | null>(null);
+  const paymentMethodCopy: Record<PaymentMethod, { label: string; caption: string }> = {
+    flutterwave: {
+      label: "Pay with Cash / Card",
+      caption: `${isNigerian ? "Cards, Bank Transfer, USSD" : localMethods} · Flutterwave`,
+    },
+    paystack: {
+      label: "Pay with Paystack",
+      caption: "Cards, Bank Transfer, USSD · Paystack",
+    },
+    nowpayments: {
+      label: "Pay with Crypto",
+      caption: "BTC, ETH, USDT & more · NOWPayments",
+    },
+  };
   const isAnyUpgrading = Boolean(upgradingState || offerCheckout);
 
   useEffect(() => {
@@ -832,9 +857,15 @@ export default function ComparePlansPage() {
           const discountedMonthlyEquivalent = billing === "yearly" ? discountedPrice / 12 : discountedPrice;
 
           const planCopy = PLAN_COPY[planKey];
-          const isUpgradingThisPlanCash = upgradingState?.plan === planKey && upgradingState.method === "flutterwave";
-          const isUpgradingThisPlanPaystack = upgradingState?.plan === planKey && upgradingState.method === "paystack";
-          const isUpgradingThisPlanCrypto = upgradingState?.plan === planKey && upgradingState.method === "nowpayments";
+
+          // Crypto is not offered on a plan change that has unused days credited to it.
+          const availableMethods: PaymentMethod[] = [
+            ...(flutterwaveReady ? (["flutterwave"] as const) : []),
+            ...(paystackReady ? (["paystack"] as const) : []),
+            ...(!creditQuote && nowPaymentsReady ? (["nowpayments"] as const) : []),
+          ];
+          const payMethod = resolvePaymentMethod(chosenPaymentMethod, availableMethods, payCountry);
+          const isUpgradingThisPlan = upgradingState?.plan === planKey;
 
           return (
             <div
@@ -1002,89 +1033,28 @@ export default function ComparePlansPage() {
                     {quoteLoading && (
                       <p className="text-center text-[11px] font-medium text-slate-400">Working out your credit…</p>
                     )}
-                    {/* Primary Button: Pay with Cash / Card */}
-                    <div>
-                      <button
-                        type="button"
-                        disabled={isAnyUpgrading || !flutterwaveReady || quoteLoading}
-                        onClick={() => handleUpgrade(planKey, "flutterwave")}
-                        className="w-full flex items-center justify-center gap-2 rounded-xl py-3 px-4 text-sm font-bold text-white shadow-xs transition-all bg-[#0238E9] hover:bg-[#012CAE] active:bg-[#012596] active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        {isUpgradingThisPlanCash ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin text-white" />
-                            <span>Processing...</span>
-                          </>
-                        ) : (
-                          <>
-                            <CreditCard className="h-4 w-4 shrink-0" />
-                            <span>{creditQuote ? `Pay ${pricing.formatPrice(creditQuote.amountDue)} with Cash / Card` : "Pay with Cash / Card"}</span>
-                          </>
-                        )}
-                      </button>
-                      <p className="mt-1 text-center text-[11px] text-slate-400 font-medium">
-                        {isNigerian ? "Cards, Bank Transfer, USSD" : localMethods} · Flutterwave
-                      </p>
-                    </div>
-
-                    {/* Secondary Button: Pay with Paystack */}
-                    {paystackReady && (
-                    <div>
-                      <button
-                        type="button"
-                        disabled={isAnyUpgrading || quoteLoading}
-                        onClick={() => handleUpgrade(planKey, "paystack")}
-                        className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-all hover:bg-slate-50 hover:border-slate-300 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        {isUpgradingThisPlanPaystack ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin text-slate-600" />
-                            <span>Connecting Paystack...</span>
-                          </>
-                        ) : (
-                          <>
-                            <CreditCard className="h-4 w-4 shrink-0 text-sky-600" />
-                            <span>Pay with Paystack</span>
-                          </>
-                        )}
-                      </button>
-                      <p className="mt-1 text-center text-[11px] text-slate-400 font-medium">
-                        Cards, Bank Transfer, USSD · Paystack
-                      </p>
-                    </div>
-                    )}
-
-                    {/* Secondary Button: Pay with Crypto (not for plan changes with credit) */}
-                    {!creditQuote && (
-                    <div>
-                      <button
-                        type="button"
-                        disabled={isAnyUpgrading || !nowPaymentsReady || quoteLoading}
-                        onClick={() => handleUpgrade(planKey, "nowpayments")}
-                        className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white py-2.5 px-4 text-sm font-semibold text-slate-700 shadow-2xs transition-all hover:bg-slate-50 hover:border-slate-300 active:scale-[0.99] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
-                      >
-                        {isUpgradingThisPlanCrypto ? (
-                          <>
-                            <Loader2 className="h-4 w-4 animate-spin text-slate-600" />
-                            <span>Connecting Crypto...</span>
-                          </>
-                        ) : (
-                          <>
-                            <Coins className="h-4 w-4 shrink-0 text-amber-500" />
-                            <span>Pay with Crypto</span>
-                          </>
-                        )}
-                      </button>
-                      <p className="mt-1 text-center text-[11px] text-slate-400 font-medium">
-                        BTC, ETH, USDT & more · NOWPayments
-                      </p>
-                    </div>
-                    )}
-
-                    <div className="pt-1 flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
-                      <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" />
-                      <span>Instant activation · Secure checkout</span>
-                    </div>
+                    <PaymentMethodChoice
+                      groupName={`payment-method-${planKey}`}
+                      methods={availableMethods}
+                      copy={paymentMethodCopy}
+                      selected={payMethod}
+                      onSelect={setChosenPaymentMethod}
+                      onPay={(method) => handleUpgrade(planKey, method)}
+                      payLabel={(method) =>
+                        creditQuote
+                          ? `Pay ${pricing.formatPrice(creditQuote.amountDue)} with ${PAY_WITH_LABEL[method]}`
+                          : paymentMethodCopy[method].label
+                      }
+                      busy={isUpgradingThisPlan}
+                      busyLabel={
+                        upgradingState?.method === "flutterwave"
+                          ? "Processing..."
+                          : upgradingState?.method === "paystack"
+                            ? "Connecting Paystack..."
+                            : "Connecting Crypto..."
+                      }
+                      disabled={isAnyUpgrading || quoteLoading}
+                    />
                   </>
                 )}
 

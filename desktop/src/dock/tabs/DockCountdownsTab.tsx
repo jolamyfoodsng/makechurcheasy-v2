@@ -33,11 +33,22 @@ import { dockClient } from "../../services/dockBridge";
  * of the data. The saved list lives in the app, which rewrites the file the Dock reads - so the change
  * has to be sent there too, or the countdown comes back on the next refresh.
  */
-// Until the app has rewritten the file, a refresh could still read a deleted countdown back in.
-const deletedHere = new Set<string>();
+// What was deleted here is remembered across reloads: the app may be closed, restarting or older than
+// this Dock, and then it never hears about the delete and keeps listing the countdown in the file.
+const DELETED_KEY = "mce-dock-countdowns-deleted";
+const deletedHere = new Set<string>(((): string[] => {
+  try {
+    const raw = JSON.parse(localStorage.getItem(DELETED_KEY) || "[]");
+    return Array.isArray(raw) ? raw.filter((x): x is string => typeof x === "string") : [];
+  } catch { return []; }
+})());
+function rememberDeleted() {
+  try { localStorage.setItem(DELETED_KEY, JSON.stringify([...deletedHere].slice(-500))); } catch { /* ignore */ }
+}
 function removeSavedCountdowns(ids: string[]) {
   if (!ids.length) return;
   for (const id of ids) deletedHere.add(id);
+  rememberDeleted();
   for (const id of ids) void deleteCountdown(id).catch(() => { });
   dockClient.sendCommand({ type: "countdown:delete", payload: { ids }, timestamp: Date.now(), commandId: `dock-countdown-delete-${ids.join(",")}` });
 }
@@ -782,8 +793,6 @@ export default function DockCountdownsTab({
     const refresh = async () => {
       const fromFile = await loadSavedDesigns();
       if (cancelled || !fromFile) return;
-      const stillThere = new Set(fromFile.map((cd) => cd.id));
-      for (const id of [...deletedHere]) if (!stillThere.has(id)) deletedHere.delete(id);
       const loaded = fromFile.filter((cd) => !deletedHere.has(cd.id));
       // A design taken out of the app should take its saved countdowns with
       // it, or they sit in the list for good with no way back to the design.

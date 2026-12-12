@@ -659,13 +659,13 @@ export default function DockBroadcastTab() {
             gap: "8px",
             background:
               statusMessage.type === "success"
-                ? "rgba(16, 185, 129, 0.15)"
+                ? "var(--dock-green-soft)"
                 : statusMessage.type === "error"
-                ? "rgba(239, 68, 68, 0.15)"
-                : "var(--dock-accent-soft, rgba(99, 102, 241, 0.15))",
+                ? "var(--dock-red-soft)"
+                : "var(--dock-accent-soft)",
             border: `1px solid ${
               statusMessage.type === "success"
-                ? "var(--dock-green, #10B981)"
+                ? "var(--dock-green)"
                 : statusMessage.type === "error"
                 ? "var(--dock-red, #EF4444)"
                 : "var(--dock-accent, var(--primary))"
@@ -701,10 +701,10 @@ export default function DockBroadcastTab() {
                   padding: "2px 8px",
                   borderRadius: "var(--radius)",
                   background: usageInfo.isExhausted
-                    ? "rgba(239, 68, 68, 0.15)"
+                    ? "var(--dock-red-soft)"
                     : isStreaming && enabledChannels.length > 1
-                    ? "rgba(16, 185, 129, 0.15)"
-                    : "var(--dock-accent-soft, rgba(99, 102, 241, 0.15))",
+                    ? "var(--dock-green-soft)"
+                    : "var(--dock-accent-soft)",
                   border: `1px solid ${
                     usageInfo.isExhausted
                       ? "rgba(239, 68, 68, 0.35)"
@@ -739,7 +739,7 @@ export default function DockBroadcastTab() {
                   fontWeight: 600,
                   padding: "2px 7px",
                   borderRadius: "var(--radius)",
-                  background: "rgba(255, 255, 255, 0.08)",
+                  background: "var(--dock-surface-alt)",
                   border: "1px solid var(--border)",
                   color: "var(--dock-text-dim, var(--text-muted))",
                   display: "inline-flex",
@@ -896,7 +896,7 @@ export default function DockBroadcastTab() {
                 style={{
                   marginTop: "4px",
                   padding: "6px 14px",
-                  background: isStreaming ? "rgba(99, 102, 241, 0.4)" : "var(--dock-accent, var(--primary))",
+                  background: isStreaming ? "color-mix(in srgb, var(--dock-accent) 40%, transparent)" : "var(--dock-accent, var(--primary))",
                   color: "#ffffff",
                   border: "none",
                   borderRadius: "var(--radius)",
@@ -998,8 +998,8 @@ export default function DockBroadcastTab() {
                               width: "16px",
                               height: "16px",
                               borderRadius: "50%",
-                              background: "#ffffff",
-                              boxShadow: "0 1px 3px rgba(0,0,0,0.3)",
+                              background: "var(--dock-switch-knob)",
+                              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.3)",
                               transform: ch.enabled ? "translateX(16px)" : "translateX(0px)",
                               transition: "transform 0.2s ease",
                             }}
@@ -1056,7 +1056,7 @@ export default function DockBroadcastTab() {
                               ].map((item, i) => (
                                 <div key={item.key} style={{ display: "contents" }}>
                                   {item.danger && (
-                                    <div style={{ height: "1px", margin: "4px 4px", background: "rgba(255,255,255,0.08)" }} />
+                                    <div style={{ height: "1px", margin: "4px 4px", background: "var(--dock-border)" }} />
                                   )}
                                   <button
                                     type="button"
@@ -1103,7 +1103,7 @@ export default function DockBroadcastTab() {
                         justifyContent: "space-between",
                         fontSize: "11px",
                         paddingTop: "6px",
-                        borderTop: "1px solid rgba(255,255,255,0.05)",
+                        borderTop: "1px solid var(--dock-border)",
                       }}
                     >
                       {/* Key Status Left */}
@@ -1143,7 +1143,7 @@ export default function DockBroadcastTab() {
                             style={{
                               fontSize: "10px",
                               fontWeight: 600,
-                              color: "var(--dock-green, #10B981)",
+                              color: "var(--dock-green)",
                               display: "flex",
                               alignItems: "center",
                               gap: "3px",
@@ -1159,7 +1159,7 @@ export default function DockBroadcastTab() {
                         </div>
                       ) : (
                         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <span style={{ color: "var(--dock-yellow, #F59E0B)", display: "flex", alignItems: "center", gap: "4px" }}>
+                          <span style={{ color: "var(--dock-yellow)", display: "flex", alignItems: "center", gap: "4px" }}>
                             <Icon name="warning" size={13} />
                             <span>Stream key missing</span>
                           </span>
@@ -1169,9 +1169,9 @@ export default function DockBroadcastTab() {
                             onClick={() => !isStreaming && openEditChannelModal(activeProfile.id, ch, true)}
                             title={isStreaming ? "Cannot add key while streaming live" : "+ Add Key"}
                             style={{
-                              background: "rgba(245, 158, 11, 0.15)",
-                              border: "1px solid rgba(245, 158, 11, 0.3)",
-                              color: "var(--dock-yellow, #F59E0B)",
+                              background: "var(--dock-yellow-soft)",
+                              border: "1px solid var(--dock-yellow-soft-border)",
+                              color: "var(--dock-yellow)",
                               borderRadius: "4px",
                               padding: "2px 6px",
                               fontSize: "10px",
@@ -1263,7 +1263,7 @@ export default function DockBroadcastTab() {
                   width: "7px",
                   height: "7px",
                   borderRadius: "50%",
-                  background: obsConnected ? "var(--dock-green, #10B981)" : "var(--dock-red, #EF4444)",
+                  background: obsConnected ? "var(--dock-green)" : "var(--dock-red, #EF4444)",
                 }}
               />
               <span style={{ color: obsConnected ? "var(--dock-text, var(--text-primary))" : "var(--dock-text-dim, var(--text-muted))", fontWeight: 500 }}>
@@ -1293,7 +1293,7 @@ export default function DockBroadcastTab() {
                   ? (<><Icon name="refresh" size={18} className="dock-spin" /><span>Stopping…</span></>)
                   : (<><Icon name="stop_circle" size={18} /><span>Stop Live Stream</span></>)}
               </button>
-              <div style={{ textAlign: "center", fontSize: "11px", color: "var(--dock-green, #10B981)", fontWeight: 500 }}>
+              <div style={{ textAlign: "center", fontSize: "11px", color: "var(--dock-green)", fontWeight: 500 }}>
                 Broadcasting live in OBS
               </div>
             </div>
@@ -1461,8 +1461,7 @@ export default function DockBroadcastTab() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,0.75)",
-            backdropFilter: "blur(4px)",
+            background: "color-mix(in srgb, #000 62%, transparent)",
             zIndex: 9999,
             display: "flex",
             alignItems: "center",
@@ -1610,8 +1609,7 @@ export default function DockBroadcastTab() {
           style={{
             position: "fixed",
             inset: 0,
-            background: "rgba(0,0,0,0.75)",
-            backdropFilter: "blur(4px)",
+            background: "color-mix(in srgb, #000 62%, transparent)",
             zIndex: 9999,
             display: "flex",
             alignItems: "center",
@@ -1747,7 +1745,7 @@ export default function DockBroadcastTab() {
                   style={{
                     marginTop: "6px",
                     padding: "8px 10px",
-                    background: "rgba(255, 255, 255, 0.03)",
+                    background: "var(--dock-surface-alt)",
                     border: "1px solid var(--border)",
                     borderRadius: "var(--radius)",
                     display: "flex",
@@ -1768,8 +1766,8 @@ export default function DockBroadcastTab() {
                         display: "inline-flex",
                         alignItems: "center",
                         gap: "4px",
-                        background: "var(--dock-accent-soft, rgba(99, 102, 241, 0.15))",
-                        border: "1px solid var(--dock-accent-soft-border, rgba(99, 102, 241, 0.3))",
+                        background: "var(--dock-accent-soft)",
+                        border: "1px solid var(--dock-accent-soft-border)",
                         borderRadius: "5px",
                         color: "var(--dock-accent, var(--primary))",
                         fontSize: "10.5px",

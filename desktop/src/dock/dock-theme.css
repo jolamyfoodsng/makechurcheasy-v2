@@ -71,6 +71,8 @@ html.mv-theme-light #dock-root,
   --dock-red-text: #9B403A;
   --dock-yellow: #A6762F;
   --dock-yellow-soft: rgba(166, 118, 47, 0.1);
+  --dock-yellow-soft-border: rgba(166, 118, 47, 0.22);
+  --dock-switch-knob: #ffffff;
   --dock-input-bg: var(--surface);
   --dock-input-border: var(--border);
 }
@@ -1363,4 +1365,27 @@ html.mv-theme-light #dock-root,
 
 :root.light .dtb-studio__modal--picker .dtb-studio__footer-btn--reset:hover {
   background: var(--dock-surface-hover) !important;
+}
+
+/* ── Menus and dialogs stay opaque ────────────────────────────────────────
+   Glass surface is a look worth having on bars and cards, but these float over
+   the verse the operator is reading. Translucent, they put text behind text,
+   which is why the Dock menu became hard to read. Last rule in the file so it
+   wins over the glass and light-mode overrides above. */
+:root .dock-root :is(
+  .dock-sidebar,
+  .dock-settings-menu,
+  .dock-search-dropdown,
+  .dock-btm-display-mode-menu,
+  .dock-dialog,
+  .dock-modal,
+  .dtb-modal,
+  .dtb-studio__modal,
+  .dock-theme-quick__modal,
+  .dock-mv-content-picker,
+  .dock-media-document-modal,
+  .dock-bible-compare-modal,
+  .ssm-modal
+) {
+  background: var(--dock-surface-solid, var(--surface)) !important;
 }

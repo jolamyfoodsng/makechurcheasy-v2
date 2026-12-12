@@ -77,6 +77,8 @@
   --dock-red-text: #FCA5A5;
   --dock-yellow: #F59E0B;
   --dock-yellow-soft: rgba(245, 158, 11, 0.14);
+  --dock-yellow-soft-border: rgba(245, 158, 11, 0.28);
+  --dock-switch-knob: #ffffff;
   --dock-input-bg: var(--surface-raised);
   --dock-input-border: rgba(255, 255, 255, 0.12);
 
@@ -47073,5 +47075,19 @@ textarea.dock-lt-field-input {
   .dock-verse-ai-top--drawer,
   .dock-verse-ai-top--drawer.is-open {
     transition: none;
+  }
+}
+
+/* A 300px OBS dock: give the song title its own row so the action buttons do not cover it. */
+@media (max-width: 340px) {
+  .dock-worship-summary__header {
+    grid-template-columns: 28px minmax(0, 1fr);
+    row-gap: 6px;
+  }
+
+  .dock-worship-summary__actions {
+    grid-column: 1 / -1;
+    justify-content: flex-start;
+    flex-wrap: wrap;
   }
 }

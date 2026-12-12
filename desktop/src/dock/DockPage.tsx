@@ -1330,6 +1330,11 @@ function DockPageContent({
     // Dock component that consumes the shared surface tokens. This means cards,
     // panels, menus, and dialogs receive the same translucent treatment without
     // overriding their active, warning, or destructive state colors.
+    // The menu and dialogs sit on top of the verse the operator is reading. Keep an opaque
+    // copy of the surface for them: see-through is a look on a card, but on a menu it is
+    // just text behind text, which is what makes the Dock menu hard to read with Glass on.
+    dockVariables["--dock-surface-solid"] = dockVariables["--dock-surface"] || "var(--surface)";
+
     if (appearance.dockVisuals.glassSurface) {
       const makeTranslucent = (key: string, opacity: number) => {
         const base = dockVariables[key];

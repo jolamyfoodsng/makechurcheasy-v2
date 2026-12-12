@@ -130,7 +130,6 @@ export function onDockDisplayNotice(listener: (message: string, tone: DockDispla
 }
 
 const MODULE_STAGE_TYPE: Record<DockDisplayModule, DockStageType> = {
-  bible: "bible",
   worship: "worship",
   notes: "notes",
 };

@@ -10,7 +10,7 @@ import favoriteThemesSource from "../services/favoriteThemes.ts?raw";
 /** The slice of the picker's ThemeSection component. */
 function themeSection(): string {
   const start = pickerSource.indexOf("function ThemeSection({");
-  const end = pickerSource.indexOf("/* ── Theme Presets ── */", start);
+  const end = pickerSource.indexOf("/* ── Compare Settings (simplified) ── */", start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
   return pickerSource.slice(start, end);

@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Make Church Eazy – lower third banner</title>
+<!--
+  OBS: Sources > + > Browser > Local file > pick this file. Width 1920, Height 1080.
+  Leave "Custom CSS" empty (page background is already transparent).
+  Options (add to the URL as ?v=docs&hold=8):
+    v=download | docs | both   which banner (default: download)
+    hold=<seconds>             how long each stays on screen (default 7)
+    loop=1                     repeat forever (handy for testing)
+    bg=1                       dark preview background, to see it without OBS
+-->
+<style>
+  :root {
+    --bar: #18181B;
+    --bar-edge: #36363B;
+    --text: #F4F4F5;
+    --muted: #A1A1AA;
+    --accent: #0067C0;
+    --accent-light: #4CA3F0;
+    --radius: 4px;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; background: transparent; }
+  body.preview { background: #2b2f36; }
+  body { font-family: "Segoe UI", system-ui, -apple-system, "Helvetica Neue", Arial, sans-serif; }
+
+  .banner {
+    position: absolute;
+    left: 96px;
+    bottom: 96px;
+    display: flex;
+    align-items: stretch;
+    height: 148px;
+    visibility: hidden;
+  }
+  .banner.is-on { visibility: visible; }
+
+  .mark {
+    width: 148px;
+    border-radius: var(--radius) 0 0 var(--radius);
+    overflow: hidden;
+    flex: none;
+    transform: translateX(-200px);
+    opacity: 0;
+  }
+  .mark img { width: 148px; height: 148px; display: block; }
+
+  .panel {
+    background: var(--bar);
+    border: 1px solid var(--bar-edge);
+    border-left: 0;
+    padding-top: 0;
+    border-radius: 0 var(--radius) var(--radius) 0;
+    padding: 0 48px 0 40px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 8px;
+    clip-path: inset(0 100% 0 0);
+  }
+  .eyebrow {
+    font-size: 29px;
+    font-weight: 600;
+    letter-spacing: .09em;
+    text-transform: uppercase;
+    color: var(--muted);
+    white-space: nowrap;
+  }
+  .url {
+    font-size: 66px;
+    font-weight: 700;
+    letter-spacing: -.01em;
+    color: var(--text);
+    white-space: nowrap;
+    line-height: 1.05;
+  }
+  .url b { font-weight: 700; color: var(--accent-light); }
+
+  /* in */
+  .banner.is-in .mark  { transform: none; opacity: 1; transition: transform .45s cubic-bezier(.2,.8,.2,1), opacity .25s ease-out; }
+  .banner.is-in .panel { clip-path: inset(0 0 0 0); transition: clip-path .55s cubic-bezier(.2,.8,.2,1) .18s; }
+  /* out */
+  .banner.is-out .panel { clip-path: inset(0 100% 0 0); transition: clip-path .4s cubic-bezier(.5,0,.8,.4); }
+  .banner.is-out .mark  { transform: translateX(-200px); opacity: 0; transition: transform .35s cubic-bezier(.5,0,.8,.4) .2s, opacity .25s ease-in .25s; }
+
+  @media (prefers-reduced-motion: reduce) {
+    .banner .mark, .banner .panel { transition-duration: .01s !important; transition-delay: 0s !important; }
+  }
+</style>
+</head>
+<body>
+  <div class="banner" id="banner" aria-live="polite">
+    <div class="mark"><img src="logo.png" alt="Make Church Eazy"></div>
+    <div class="panel">
+      <div class="eyebrow" id="eyebrow"></div>
+      <div class="url" id="url"></div>
+    </div>
+  </div>
+
+<script>
+  const q = new URLSearchParams(location.search);
+  const HOLD = Math.max(2, Number(q.get("hold")) || 7) * 1000;
+  const LOOP = q.get("loop") === "1";
+  const WHICH = q.get("v") || "download";
+  if (q.get("bg") === "1") document.body.classList.add("preview");
+
+  const COPY = {
+    download: { eyebrow: "Try it free with your church", host: "makechurcheazy.com", path: "/download" },
+    docs:     { eyebrow: "See how it works",            host: "makechurcheazy.com", path: "/docs" },
+  };
+  const banner = document.getElementById("banner");
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+  async function show(key) {
+    const c = COPY[key];
+    document.getElementById("eyebrow").textContent = c.eyebrow;
+    document.getElementById("url").innerHTML = c.host + "<b>" + c.path + "</b>";
+    banner.className = "banner is-on";
+    void banner.offsetWidth;                 // restart the transition
+    banner.classList.add("is-in");
+    await sleep(HOLD);
+    banner.classList.remove("is-in");
+    banner.classList.add("is-out");
+    await sleep(900);
+    banner.className = "banner";
+  }
+
+  async function run() {
+    const order = WHICH === "both" ? ["download", "docs"] : [WHICH in COPY ? WHICH : "download"];
+    do {
+      for (const key of order) { await sleep(500); await show(key); }
+    } while (LOOP);
+  }
+  run();
+</script>
+</body>
+</html>

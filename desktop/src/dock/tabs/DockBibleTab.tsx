@@ -142,7 +142,6 @@ import {
 import { invoke } from "@tauri-apps/api/core";
 import { dockObsClient, type DockBiblePushData, type DockOverlayFitOptions } from "../dockObsClient";
 import { presentationOnlyRoutePatch, useDockSceneRoute } from "../dockSceneRouting";
-import { useDockDisplayOutput } from "../useDockDisplayOutput";
 import { isDockTabVisible } from "../dockTabVisibility";
 import { themeSupportsBibleOverlayMode } from "../../bible/themeVariantSupport";
 import {
@@ -1729,7 +1728,6 @@ function DockBibleTab({
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const fullscreenOnlyMode = Boolean(fullscreenOnly);
   const [sceneRoute, updateSceneRoute] = useDockSceneRoute("bible");
-  const { sendToDisplay, clearDisplay } = useDockDisplayOutput("bible", sceneRoute, updateSceneRoute);
   const hasSceneRoute = sceneRoute.enabled && sceneRoute.targets.length > 0;
   const bibleSceneRouteConfirmedRef = useRef(false);
   const [pendingVerseRouteConfirm, setPendingVerseRouteConfirm] = useState<{
@@ -1756,12 +1754,6 @@ function DockBibleTab({
     // boundary so a future action cannot accidentally touch the MCE Bible
     // source even if it forgets an earlier presentation-mode branch.
     if (presentationLinkMode) return null;
-    // "Send to a display" runs beside OBS (with or without scene targets) and never holds it up.
-    sendToDisplay(data, {
-      fullscreen: liveFullscreenThemeSettingsRef.current as Record<string, unknown> | null,
-      fullscreenOverrides: fullscreenLiveOverridesRef.current,
-      lowerThird: liveLowerThirdThemeSettingsRef.current as Record<string, unknown> | null,
-    });
     if (!hasSceneRoute || pushOptions?.bypassSceneRoute) {
       return dockObsClient.pushBible(data, options);
     }
@@ -1801,25 +1793,19 @@ function DockBibleTab({
     }));
     if (presentationError) throw presentationError.error;
     return presentationResult;
-  }, [hasSceneRoute, presentationLinkMode, sceneRoute.targets, sceneRoute.syncPresentation, sendToDisplay]);
+  }, [hasSceneRoute, presentationLinkMode, sceneRoute.targets, sceneRoute.syncPresentation]);
 
-  /** The lower-third fast path skips pushBibleToConfiguredOutput, so it feeds the display itself. */
+  /** The lower-third fast path skips pushBibleToConfiguredOutput. */
   const pushBibleLowerThirdFast = useCallback((
     payload: Parameters<typeof dockObsClient.pushBibleOverlayFast>[0],
-    displayData: object,
+    _displayData: object,
     fitOptions?: DockOverlayFitOptions,
   ) => {
-    sendToDisplay(displayData, {
-      fullscreen: liveFullscreenThemeSettingsRef.current as Record<string, unknown> | null,
-      fullscreenOverrides: fullscreenLiveOverridesRef.current,
-      lowerThird: liveLowerThirdThemeSettingsRef.current as Record<string, unknown> | null,
-    });
     return dockObsClient.pushBibleOverlayFast(payload, fitOptions);
-  }, [sendToDisplay]);
+  }, []);
 
   const clearBibleFromConfiguredOutput = useCallback(async () => {
     if (presentationLinkMode) return;
-    clearDisplay();
     if (!hasSceneRoute) {
       await dockObsClient.clearBible();
       return;
@@ -1828,7 +1814,7 @@ function DockBibleTab({
       dockObsClient.clearSceneRouteSource("bible", target.sceneName)
     )));
     if (sceneRoute.syncPresentation) await dockObsClient.clearBible();
-  }, [clearDisplay, hasSceneRoute, presentationLinkMode, sceneRoute.targets, sceneRoute.syncPresentation]);
+  }, [hasSceneRoute, presentationLinkMode, sceneRoute.targets, sceneRoute.syncPresentation]);
   const initialPrefsRef = useRef<DockBiblePreferences | null>(null);
   if (initialPrefsRef.current === null) {
     initialPrefsRef.current = loadDockBiblePreferences();
@@ -2153,7 +2139,15 @@ function DockBibleTab({
     }
   }, [showBibleHistory]);
   const [pickerTab, setPickerTab] = useState<"book" | "chapter">("book");
-  const [verseContextMenu, setVerseContextMenu] = useState<{ x: number; y: number; verse: number; text: string; selection: string } | null>(null);
+  const [verseContextMenu, setVerseContextMenu] = useState<{
+    x: number;
+    y: number;
+    verse: number;
+    text: string;
+    selection: string;
+    /** Set when the menu was opened on a Compare Passages card: the card's own reference and version. */
+    passage?: { reference: string; translation: string };
+  } | null>(null);
   const verseContextMenuRef = useRef<HTMLDivElement>(null);
   // The menu is inside the zoomed Dock (auto-fit / font size; on Windows often not 1), so its real
   // size differs from the guess it opened with. Measure it and pull it back inside the window.
@@ -9076,6 +9070,26 @@ function DockBibleTab({
                         key={preview.draft.id}
                         className={`dock-bible-passage-reader__card${activeComparePassageIndex === index ? " dock-bible-passage-reader__card--active" : ""}`}
                         onClick={() => activateComparePassage(index)}
+                        onContextMenu={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          activateComparePassage(index);
+                          // A first guess; once open, the menu measures itself and moves back inside the window.
+                          const viewportW = window.innerWidth || 800;
+                          const viewportH = window.innerHeight || 600;
+                          setWordPick({ open: false, from: null, to: null });
+                          setVerseContextMenu({
+                            x: Math.max(8, Math.min(e.clientX, viewportW - 190 - 8)),
+                            y: Math.max(8, Math.min(e.clientY, viewportH - 200 - 8)),
+                            verse: preview.parsed?.verse ?? selectedVerseRef.current ?? 1,
+                            text: preview.text,
+                            selection: "",
+                            passage: {
+                              reference: preview.referenceLabel || preview.draft.reference,
+                              translation: preview.draft.translation,
+                            },
+                          });
+                        }}
                       >
                         <div className="dock-bible-passage-reader__card-header">
                           <span className="dock-bible-passage-reader__card-number">
@@ -9289,6 +9303,7 @@ function DockBibleTab({
                   onClick={(e) => e.stopPropagation()}
                 >
                   <div className="dock-bible-context-menu__actions">
+                  {!verseContextMenu.passage && (<>
                   <button
                     type="button"
                     className="dock-bible-context-menu__action"
@@ -9358,15 +9373,21 @@ function DockBibleTab({
                         : t("bible.menuStar", "Star")}
                     </span>
                   </button>
+                  </>)}
                   <button
                     type="button"
                     className="dock-bible-context-menu__action"
                     title={t("bible.copyVerse", "Copy Verse")}
                     aria-label={t("bible.copyVerse", "Copy Verse")}
                     onClick={() => {
-                      const reference = `${selectedBook} ${selectedChapter}:${verseContextMenu.verse}`;
+                      const reference = verseContextMenu.passage?.reference
+                        ?? `${selectedBook} ${selectedChapter}:${verseContextMenu.verse}`;
                       void copyTextToClipboard(
-                        buildBibleVerseClipboardText([{ reference, translation: activeTranslation, text: verseContextMenu.text }]),
+                        buildBibleVerseClipboardText([{
+                          reference,
+                          translation: verseContextMenu.passage?.translation ?? activeTranslation,
+                          text: verseContextMenu.text,
+                        }]),
                       ).then((copied) => showCopyFeedback(copied ? "success" : "error"));
                       setVerseContextMenu(null);
                     }}
@@ -9386,7 +9407,11 @@ function DockBibleTab({
                         className="dock-bible-context-menu__select"
                         value={displayedBrowserVerseLineCount}
                         onChange={(e) => {
-                          handleBrowserVerseLineCountChange(Number(e.target.value), verseContextMenu.verse);
+                          // Compare Passages keeps each card's own start verse, so no anchor verse is passed.
+                          handleBrowserVerseLineCountChange(
+                            Number(e.target.value),
+                            verseContextMenu.passage ? undefined : verseContextMenu.verse,
+                          );
                           setVerseContextMenu(null);
                         }}
                       >
@@ -9420,6 +9445,7 @@ function DockBibleTab({
                       </select>
                     </label>
                   </div>
+                  {!verseContextMenu.passage && (<>
                   <div className="dock-bible-context-menu__divider" />
                   <div className="dock-bible-context-menu__section">
                     <div className="dock-bible-context-menu__section-header">
@@ -9524,6 +9550,7 @@ function DockBibleTab({
                       </button>
                     )}
                   </div>
+                  </>)}
                 </div>
               </>,
               document.body,

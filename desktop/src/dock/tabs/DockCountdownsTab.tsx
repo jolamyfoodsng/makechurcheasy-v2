@@ -353,8 +353,11 @@ function CountdownCard({
             </>
           ) : (
             <>
-              <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: "var(--dock-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {cd.title}
+              {/* Countdowns saved before titles were filled in have none, and an
+                  empty name drew as a blank line. Say so, so the row can be read
+                  and the pencil beside it is an obvious next move. */}
+              <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: cd.title ? "var(--dock-text)" : "var(--dock-text-secondary)", fontStyle: cd.title ? undefined : "italic", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                {cd.title || t("countdowns.untitled", "Untitled countdown")}
               </span>
               <button
                 type="button"

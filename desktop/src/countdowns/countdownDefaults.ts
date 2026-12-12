@@ -184,6 +184,21 @@ export function getDefaultAnimation(templateId: CountdownTemplateId): CountdownC
   return { ...base, ...TEMPLATE_OVERRIDES[templateId].animation };
 }
 
+/**
+ * A name for a countdown made from a built-in template. Countdowns used to be
+ * saved with an empty title, which drew as a blank line in the list - a dozen
+ * nameless cards telling you nothing apart from their time.
+ */
+const TEMPLATE_NAMES: Record<CountdownTemplateId, string> = {
+  circular: "Circular countdown",
+  minimal: "Minimal countdown",
+  modern: "Modern countdown",
+  conference: "Conference countdown",
+  "lower-third": "Lower third countdown",
+  "full-screen": "Full screen countdown",
+  custom: "Countdown",
+};
+
 export function createDefaultCountdown(
   templateId: CountdownTemplateId,
   id: string,
@@ -191,7 +206,7 @@ export function createDefaultCountdown(
   const now = new Date().toISOString();
   return {
     id,
-    title: "",
+    title: TEMPLATE_NAMES[templateId] ?? "Countdown",
     templateId,
     timer: getDefaultTimer(templateId),
     background: getDefaultBackground(templateId),

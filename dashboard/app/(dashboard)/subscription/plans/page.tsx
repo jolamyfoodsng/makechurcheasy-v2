@@ -6,8 +6,6 @@ import {
   AlertCircle,
   CheckCircle2,
   Clock3,
-  Coins,
-  CreditCard,
   Gift,
   Loader2,
   Star,
@@ -728,6 +726,13 @@ export default function ComparePlansPage() {
                 : offer.billingCycle === "yearly"
                   ? "first yearly payment"
                   : "first monthly payment";
+              const offerMethods: PaymentMethod[] = [
+                ...(flutterwaveReady ? (["flutterwave"] as const) : []),
+                ...(paystackReady ? (["paystack"] as const) : []),
+                ...(nowPaymentsReady ? (["nowpayments"] as const) : []),
+              ];
+              const offerMethod = resolvePaymentMethod(chosenPaymentMethod, offerMethods, payCountry);
+              const isCheckingOutThisOffer = offerCheckout?.offerId === offer.id;
               return (
                 <Card key={offer.id} padding="lg" className="border-blue-200 bg-blue-50/40">
                   <div className="flex flex-col gap-5 md:flex-row md:items-start md:justify-between">
@@ -772,52 +777,24 @@ export default function ComparePlansPage() {
                         <p className="mt-1 text-xs font-medium text-slate-500">{billingLabel}</p>
                       </div>
 
-                      {/* Flutterwave Option */}
-                      <button
-                        type="button"
-                        disabled={isAnyUpgrading || !flutterwaveReady}
-                        onClick={() => handleOfferCheckout(offer, "flutterwave")}
-                        className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#0238E9] hover:bg-[#012CAE] px-3 py-2.5 text-xs font-bold text-white shadow-2xs transition-colors disabled:opacity-50"
-                      >
-                        {offerCheckout?.offerId === offer.id && offerCheckout.method === "flutterwave" ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <CreditCard className="h-3.5 w-3.5 shrink-0" />
-                        )}
-                        <span>Pay with Flutterwave</span>
-                      </button>
-
-                      {/* Paystack Option */}
-                      {paystackReady && (
-                        <button
-                          type="button"
-                          disabled={isAnyUpgrading}
-                          onClick={() => handleOfferCheckout(offer, "paystack")}
-                          className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors disabled:opacity-50"
-                        >
-                          {offerCheckout?.offerId === offer.id && offerCheckout.method === "paystack" ? (
-                            <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-600" />
-                          ) : (
-                            <CreditCard className="h-3.5 w-3.5 shrink-0 text-sky-600" />
-                          )}
-                          <span>Pay with Paystack</span>
-                        </button>
-                      )}
-
-                      {/* Crypto Option */}
-                      <button
-                        type="button"
-                        disabled={isAnyUpgrading || !nowPaymentsReady}
-                        onClick={() => handleOfferCheckout(offer, "nowpayments")}
-                        className="w-full flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-2xs hover:bg-slate-50 transition-colors disabled:opacity-50"
-                      >
-                        {offerCheckout?.offerId === offer.id && offerCheckout.method === "nowpayments" ? (
-                          <Loader2 className="h-3.5 w-3.5 animate-spin text-slate-600" />
-                        ) : (
-                          <Coins className="h-3.5 w-3.5 shrink-0 text-amber-500" />
-                        )}
-                        <span>Pay with Crypto</span>
-                      </button>
+                      <PaymentMethodChoice
+                        groupName={`offer-payment-method-${offer.id}`}
+                        methods={offerMethods}
+                        copy={paymentMethodCopy}
+                        selected={offerMethod}
+                        onSelect={setChosenPaymentMethod}
+                        onPay={(method) => handleOfferCheckout(offer, method)}
+                        payLabel={(method) => paymentMethodCopy[method].label}
+                        busy={isCheckingOutThisOffer}
+                        busyLabel={
+                          offerCheckout?.method === "flutterwave"
+                            ? "Processing..."
+                            : offerCheckout?.method === "paystack"
+                              ? "Connecting Paystack..."
+                              : "Connecting Crypto..."
+                        }
+                        disabled={isAnyUpgrading}
+                      />
                     </div>
                   </div>
                 </Card>

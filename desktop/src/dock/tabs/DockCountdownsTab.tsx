@@ -695,6 +695,7 @@ export default function DockCountdownsTab({
   const [sceneRoute, updateSceneRoute] = useDockSceneRoute("countdown");
   const hasSceneRoute = sceneRoute.enabled && sceneRoute.targets.length > 0;
   const [countdowns, setCountdowns] = useState<CountdownConfig[]>(HARDCODED_COUNTDOWNS);
+  const [confirmClearEmpty, setConfirmClearEmpty] = useState(false);
   const [liveCountdownId, setLiveCountdownId] = useState<string | null>(() => readLivePersistState()?.id ?? null);
   const livePersistRef = useRef<LivePersistState | null>(readLivePersistState());
   const restoredRef = useRef(false);
@@ -1251,6 +1252,9 @@ export default function DockCountdownsTab({
 
   // ── Render ──────────────────────────────────────────────────────────────
 
+  // Cards with no title are leftovers: the built-ins always have one. Whatever is live or being edited stays.
+  const emptyCountdowns = countdowns.filter((c) => !c.title.trim() && !c.id.startsWith("hardcoded-") && c.id !== liveCountdownId && c.id !== editingCd?.id);
+
   return (
     <div className="dock-tab-content" style={{ display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
       {pickerOpen && <CountdownDesignPicker onPick={handlePickDesign} onClose={() => setPickerOpen(false)} />}
@@ -1264,10 +1268,31 @@ export default function DockCountdownsTab({
             type="button"
             onClick={() => setPickerOpen(true)}
             title={t("countdowns.addCountdown", "Add a countdown")}
-            style={{ background: "none", border: "none", padding: 2, marginLeft: 2, cursor: "pointer", color: "var(--dock-text-dim)", display: "flex", alignItems: "center", borderRadius: 4 }}
+            style={{ background: "var(--dock-surface, var(--surface))", border: "1px solid var(--dock-border, var(--border))", padding: "2px 8px", marginLeft: 4, cursor: "pointer", color: "var(--dock-text)", display: "flex", alignItems: "center", gap: 4, borderRadius: 4, fontSize: 11, fontWeight: 600 }}
           >
-            <Icon name="add" size={14} />
+            <Icon name="add" size={12} />
+            {t("countdowns.newCountdown", "New countdown")}
           </button>
+          {emptyCountdowns.length > 0 && (
+            <button
+              type="button"
+              onClick={() => {
+                if (!confirmClearEmpty) { setConfirmClearEmpty(true); return; }
+                for (const cd of emptyCountdowns) void deleteCountdown(cd.id).catch(() => { });
+                const gone = new Set(emptyCountdowns.map((c) => c.id));
+                setCountdowns((prev) => prev.filter((c) => !gone.has(c.id)));
+                if (activeId && gone.has(activeId)) setActiveId(null);
+                setConfirmClearEmpty(false);
+              }}
+              onBlur={() => setConfirmClearEmpty(false)}
+              title={t("countdowns.clearUntitledHint", "Delete every countdown that has no title. Ones that are live are kept.")}
+              style={{ background: confirmClearEmpty ? "var(--error)" : "none", border: "1px solid var(--dock-border, var(--border))", padding: "2px 8px", cursor: "pointer", color: confirmClearEmpty ? "#ffffff" : "var(--dock-text-dim)", borderRadius: 4, fontSize: 11 }}
+            >
+              {confirmClearEmpty
+                ? t("countdowns.clearUntitledConfirm", "Delete {{count}}? Click again", { count: emptyCountdowns.length })
+                : t("countdowns.clearUntitled", "Remove {{count}} untitled", { count: emptyCountdowns.length })}
+            </button>
+          )}
         </div>
         <DockSceneRoutingControl
           module="countdown"

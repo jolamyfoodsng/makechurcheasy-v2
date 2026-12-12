@@ -78,6 +78,8 @@ export class TranscriptionMeter {
   private sessionRequestId: string | null = null;
   /** Set once a session has been refused, so stopping it can't charge again. */
   private exhausted = false;
+  /** Set once an exempt session's zero-cost row is written, so it is written once. */
+  private exemptRecorded = false;
 
   constructor(deps: Partial<TranscriptionMeterDeps> = {}) {
     this.deps = { ...defaultDeps, ...deps };
@@ -105,7 +107,8 @@ export class TranscriptionMeter {
     this.exempt = null;
     this.exemptProbe = null;
     this.exhausted = false;
-    this.sessionRequestId = `vai-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+    this.exemptRecorded = false;
+    this.sessionRequestId =`vai-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
   }
 
   /**
@@ -125,7 +128,34 @@ export class TranscriptionMeter {
     options: { serviceFailed?: boolean } = {},
   ): Promise<MeterOutcome> {
     if (options.serviceFailed) return { status: "nothing_due" };
+    if (await this.isExempt()) return this.recordExemptSession(elapsedSeconds);
     return this.charge(elapsedSeconds, "final");
+  }
+
+  /**
+   * An admin or unlimited church is not charged, which used to mean nothing of
+   * theirs reached the ledger at all and their Credits page looked frozen. One
+   * zero-cost row per session puts the activity on the page without billing
+   * for it. Written on stop only, so a long service leaves one row, not dozens.
+   */
+  private async recordExemptSession(elapsedSeconds: number): Promise<MeterOutcome> {
+    if (this.deps.isDevBuild()) return { status: "exempt" };
+    if (elapsedSeconds <= 0 || this.exemptRecorded) return { status: "exempt" };
+
+    this.exemptRecorded = true;
+    const seconds = Math.round(elapsedSeconds);
+    try {
+      await this.deps.deduct(0, "transcription", `Verse AI session: ${seconds}s audio`, {
+        durationSec: seconds,
+        source: "speech_to_scripture",
+        chargeReason: "record_only",
+        requestId: this.sessionRequestId ?? undefined,
+      });
+    } catch (err) {
+      // Never let logging break a session that costs nothing anyway.
+      console.warn("[TranscriptionMeter] usage record failed:", err);
+    }
+    return { status: "exempt" };
   }
 
   private async isExempt(): Promise<boolean> {

@@ -40,12 +40,17 @@ export async function POST(req: NextRequest) {
     const body = await req.json();
     const { amount, source, description, metadata } = body;
 
-    if (typeof amount !== "number" || amount <= 0 || !source || !description) {
+    if (typeof amount !== "number" || amount < 0 || !source || !description) {
       return NextResponse.json(
-        { error: "amount (>0), source, and description are required" },
+        { error: "amount (>=0), source, and description are required" },
         { status: 400 }
       );
     }
+
+    // A zero amount records that a feature was used without taking credits for
+    // it — how admin and unlimited churches get their activity into the ledger.
+    // It takes nothing, so it skips the balance check and the seconds balance.
+    const isUsageRecordOnly = amount === 0;
 
     const client = await clientPromise;
     const db = client.db();
@@ -54,14 +59,14 @@ export async function POST(req: NextRequest) {
     try {
       // Check credits first (outside transaction — works on all MongoDB)
       const check = await checkCredits(userId, mongoUser, amount);
-      if (!check.allowed) {
+      if (!check.allowed && !isUsageRecordOnly) {
         return NextResponse.json(
           { error: "Insufficient credits", currentBalance: check.remaining, required: amount },
           { status: 402 }
         );
       }
 
-      if (mongoUser.role !== "admin" && getEffectivePlan(mongoUser) === "free" && ["transcription", "speech_to_scripture"].includes(String(source).toLowerCase())) {
+      if (!isUsageRecordOnly && mongoUser.role !== "admin" && getEffectivePlan(mongoUser) === "free" && ["transcription", "speech_to_scripture"].includes(String(source).toLowerCase())) {
         const planConfig = await getPlanConfig();
         const transcriptionCost = planConfig.creditCosts.find((cost) => cost.name === "Speech-to-Scripture")?.cost || 1;
         const usage = await getFreeSpeechToScriptureUsage(db, userId, transcriptionCost);
@@ -92,7 +97,8 @@ export async function POST(req: NextRequest) {
         userId,
         type: CreditTransactionType.USAGE,
         source,
-        amount: -amount,
+        // Not -amount: that stores -0 for a record-only row.
+        amount: isUsageRecordOnly ? 0 : -amount,
         description,
         metadata: metadata ?? {},
         createdAt: new Date().toISOString(),
@@ -117,7 +123,7 @@ export async function POST(req: NextRequest) {
       }
 
       // Sync transcription balance in seconds for transcription events
-      if (["transcription", "speech_to_scripture"].includes(String(source).toLowerCase()) && getEffectivePlan(mongoUser) !== "free") {
+      if (!isUsageRecordOnly && ["transcription", "speech_to_scripture"].includes(String(source).toLowerCase()) && getEffectivePlan(mongoUser) !== "free") {
         const seconds = typeof metadata?.durationSec === "number" && metadata.durationSec > 0
           ? metadata.durationSec
           : amount * 60;

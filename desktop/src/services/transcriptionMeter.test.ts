@@ -71,7 +71,9 @@ describe("TranscriptionMeter", () => {
     expect(await meter.recordElapsed(300)).toEqual({ status: "exempt" });
     await meter.endSession(300);
 
-    expect(deduct).not.toHaveBeenCalled();
+    // The one call is the zero-cost record below, never a charge.
+    expect(deduct.mock.calls.every((call) => call[0] === 0)).toBe(true);
+    expect(meter.getChargedCredits()).toBe(0);
   });
 
   it("charges nothing in a local development build", async () => {
@@ -185,5 +187,68 @@ describe("TranscriptionMeter", () => {
     await meter.recordElapsed(60);
 
     expect(deduct).toHaveBeenCalledTimes(1);
+  });
+
+  // An exempt church pays nothing, but their activity should still be visible
+  // on the Credits page — that silence is what made the ledger look frozen.
+  it("records an exempt session at zero cost so it appears in the ledger", async () => {
+    const { meter, deduct } = makeMeter({ resolveExempt: async () => true });
+    meter.beginSession();
+
+    await meter.recordElapsed(60);
+    expect(deduct).not.toHaveBeenCalled(); // nothing while it runs
+
+    const outcome = await meter.endSession(185);
+
+    expect(outcome).toEqual({ status: "exempt" });
+    expect(deduct).toHaveBeenCalledTimes(1);
+    expect(deduct.mock.calls[0][0]).toBe(0);
+    expect(deduct.mock.calls[0][3]).toMatchObject({ durationSec: 185, chargeReason: "record_only" });
+    expect(meter.getChargedCredits()).toBe(0);
+  });
+
+  it("records one row per exempt session, not one per stop", async () => {
+    const { meter, deduct } = makeMeter({ resolveExempt: async () => true });
+    meter.beginSession();
+
+    await meter.endSession(60);
+    await meter.endSession(60);
+
+    expect(deduct).toHaveBeenCalledTimes(1);
+
+    meter.beginSession();
+    await meter.endSession(60);
+
+    expect(deduct).toHaveBeenCalledTimes(2);
+  });
+
+  it("records nothing for an exempt session that died in the service", async () => {
+    const { meter, deduct } = makeMeter({ resolveExempt: async () => true });
+    meter.beginSession();
+
+    await meter.endSession(120, { serviceFailed: true });
+
+    expect(deduct).not.toHaveBeenCalled();
+  });
+
+  it("records nothing in a local development build", async () => {
+    const { meter, deduct } = makeMeter({ resolveExempt: async () => true, isDevBuild: () => true });
+    meter.beginSession();
+
+    await meter.endSession(120);
+
+    expect(deduct).not.toHaveBeenCalled();
+  });
+
+  it("still ends the session cleanly when recording the row fails", async () => {
+    const { meter } = makeMeter({
+      resolveExempt: async () => true,
+      deduct: vi.fn<TranscriptionMeterDeps["deduct"]>(async () => {
+        throw new Error("offline");
+      }),
+    });
+    meter.beginSession();
+
+    await expect(meter.endSession(120)).resolves.toEqual({ status: "exempt" });
   });
 });

@@ -9,9 +9,12 @@ import {
   Info,
   Mic,
   Monitor,
+  MonitorPlay,
   MonitorSmartphone,
   Music,
-  Play
+  Play,
+  Presentation,
+  Radio
 } from "../components/icons/NativeIcons";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -28,7 +31,7 @@ import { confirmStopVoiceBibleForPresentation } from "../services/voiceBiblePres
 import { getAllSongs } from "../worship/worshipDb";
 import { OnboardingResumeBanner } from "./OnboardingPage";
 import { openVmixDockWindow } from "../services/vmixDockWindow";
-import { getPreferredWorkspace } from "../services/workspacePreference";
+import { getPreferredWorkspace, type PreferredWorkspace } from "../services/workspacePreference";
 import MovePluginInstallModal from "../components/MovePluginInstallModal";
 import {
   ensureMoveTransition,
@@ -67,15 +70,59 @@ function getGreetingName(accountName: string | undefined | null): string {
 
 // ── 1. Greeting Section ────────────────────────────────────────────────────
 
+/**
+ * How this church sends to its screens. All three are shown, not just the one
+ * they picked, because a church that chose OBS at setup had no way of learning
+ * vMix was supported at all - and the one with no other software at all needs
+ * to see that Studio Mode exists.
+ */
+const WORKSPACE_CHOICES: ReadonlyArray<{
+  id: PreferredWorkspace;
+  icon: "broadcast" | "tv" | "present";
+  labelKey: string;
+  label: string;
+  noteKey: string;
+  note: string;
+}> = [
+  {
+    id: "obs",
+    icon: "broadcast",
+    labelKey: "dashboard.workspace.obs",
+    label: "OBS",
+    noteKey: "dashboard.workspace.obsNote",
+    note: "Broadcast tools",
+  },
+  {
+    id: "vmix",
+    icon: "tv",
+    labelKey: "dashboard.workspace.vmix",
+    label: "vMix",
+    noteKey: "dashboard.workspace.vmixNote",
+    note: "Titles and overlays",
+  },
+  {
+    id: "studio",
+    icon: "present",
+    labelKey: "dashboard.workspace.studio",
+    label: "Studio Mode",
+    noteKey: "dashboard.workspace.studioNote",
+    note: "No other software",
+  },
+];
+
 interface DashboardGreetingProps {
   userName: string;
   obsConnected: boolean;
+  workspace: PreferredWorkspace | null;
+  onChooseWorkspace: (workspace: PreferredWorkspace) => void;
   onWatchTutorials: () => void;
 }
 
 function DashboardGreeting({
   userName,
   obsConnected,
+  workspace,
+  onChooseWorkspace,
   onWatchTutorials,
 }: DashboardGreetingProps) {
   const { t } = useTranslation();
@@ -92,8 +139,31 @@ function DashboardGreeting({
           <p className="header-subtitle">
             {obsConnected
               ? t("dashboard.header.readyMessage", "Everything looks ready for your next service.")
-              : t("dashboard.header.connectMessage", "Connect OBS for broadcast tools, or open Studio Mode to project directly.")}
+              : t("dashboard.header.chooseMessage", "Pick how you send to your screens. You can change this any time.")}
           </p>
+          <div className="workspace-row" role="group" aria-label={t("dashboard.workspace.label", "How you send to your screens")}>
+            {WORKSPACE_CHOICES.map((choice) => {
+              const active = workspace === choice.id;
+              const note = choice.id === "obs" && obsConnected
+                ? t("dashboard.workspace.connected", "Connected")
+                : t(choice.noteKey, choice.note);
+              return (
+                <button
+                  key={choice.id}
+                  type="button"
+                  className={`workspace-chip${active ? " workspace-chip--active" : ""}`}
+                  aria-pressed={active}
+                  onClick={() => onChooseWorkspace(choice.id)}
+                >
+                  {choice.icon === "broadcast" && <Radio className="workspace-chip__icon" aria-hidden="true" />}
+                  {choice.icon === "tv" && <MonitorPlay className="workspace-chip__icon" aria-hidden="true" />}
+                  {choice.icon === "present" && <Presentation className="workspace-chip__icon" aria-hidden="true" />}
+                  <span className="workspace-chip__label">{t(choice.labelKey, choice.label)}</span>
+                  <span className="workspace-chip__note">{note}</span>
+                </button>
+              );
+            })}
+          </div>
         </div>
       </div>
       <div className="header-right">
@@ -621,6 +691,8 @@ function FeatureGrid({
 export default function ProductionHomePage() {
   const navigate = useNavigate();
   const { user } = useAuth();
+  // Re-read on mount: coming back from the setup page remounts this one.
+  const workspace = useMemo<PreferredWorkspace | null>(() => getPreferredWorkspace(), []);
   const [showMovePluginPrompt, setShowMovePluginPrompt] = useState(false);
   const [showHowItWorksModal, setShowHowItWorksModal] = useState(false);
   const moveTransitionEnsureAttempt = useRef(false);
@@ -807,6 +879,13 @@ export default function ProductionHomePage() {
     }
   }, [navigate]);
 
+  // A chip opens the place that can actually get you running, rather than flipping
+  // a preference under you: OBS and vMix need connecting and their setup page does
+  // that, and Studio Mode needs nothing, so it opens the Studio itself.
+  const handleChooseWorkspace = useCallback((next: PreferredWorkspace) => {
+    navigate(next === "studio" ? "/studio" : `/setup?software=${next}`);
+  }, [navigate]);
+
   return (
     <div className="app-page__inner app-page__inner--wide">
       <OnboardingResumeBanner />
@@ -814,6 +893,8 @@ export default function ProductionHomePage() {
       <DashboardGreeting
         userName={greetingName}
         obsConnected={obsStatus === "connected"}
+        workspace={workspace}
+        onChooseWorkspace={handleChooseWorkspace}
         onWatchTutorials={() => navigate("/tutorials")}
       />
 
@@ -826,7 +907,7 @@ export default function ProductionHomePage() {
         onHowItWorks={() => setShowHowItWorksModal(true)}
       />
 
-      {getPreferredWorkspace() === "vmix" ? (
+      {workspace === "vmix" ? (
         <DashboardVmixPanel />
       ) : (
         <DashboardObsDockStatus

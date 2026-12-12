@@ -5,7 +5,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Check, Copy, Monitor, Tv } from "../components/icons/NativeIcons";
 import { useAuth } from "../contexts/AuthContext";
 import { writeDockOutputSoftware } from "../dock/dockOutputSoftware";
@@ -282,7 +282,14 @@ function ObsSetup() {
 export default function ProductionSetupPage() {
   const { user } = useAuth();
   const isFreePlan = Boolean(user) && getEffectivePlan(user) === "free";
-  const [software, setSoftware] = useState<Software>(() => (getPreferredWorkspace() === "vmix" ? "vmix" : "obs"));
+  // ?software= lets the home page's chips open this page on the one they tapped,
+  // instead of whatever was set up last.
+  const [searchParams] = useSearchParams();
+  const requested = searchParams.get("software");
+  const [software, setSoftware] = useState<Software>(() => {
+    if (requested === "obs" || requested === "vmix") return requested;
+    return getPreferredWorkspace() === "vmix" ? "vmix" : "obs";
+  });
 
   const options: Array<{ id: Software; title: string; desc: string }> = [
     { id: "obs", title: "OBS Studio", desc: "The Dock goes inside OBS." },

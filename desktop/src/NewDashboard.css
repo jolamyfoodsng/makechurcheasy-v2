@@ -3417,3 +3417,72 @@ body.light .sidebar-nav-chevron-btn:hover {
 .sidebar-free-card__cta:hover { background: var(--primary-hover); }
 .app-content { animation: none; }
 
+
+/* ── How this church sends to its screens ─────────────────────────────────
+   All three are shown, not only the one they picked: a church set up on OBS
+   had no way of learning vMix was supported, and the one with no other
+   software needs to see Studio Mode exists. */
+.workspace-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+.workspace-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    padding: 7px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface-raised);
+    color: var(--text-secondary);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    transition: background var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.workspace-chip:hover {
+    border-color: var(--border-strong);
+    background: var(--surface-hover);
+    color: var(--text-primary);
+}
+
+.workspace-chip:focus-visible {
+    outline: 2px solid var(--focus-ring);
+    outline-offset: 2px;
+}
+
+.workspace-chip--active,
+.workspace-chip--active:hover {
+    border-color: var(--primary);
+    background: var(--primary);
+    color: #ffffff;
+}
+
+.workspace-chip__icon {
+    width: 15px;
+    height: 15px;
+    flex-shrink: 0;
+}
+
+.workspace-chip__label {
+    font-weight: 600;
+}
+
+.workspace-chip__note {
+    color: var(--text-muted);
+    font-size: 11px;
+}
+
+.workspace-chip:hover .workspace-chip__note {
+    color: var(--text-secondary);
+}
+
+/* On the filled chip the note has to lift off the accent, not sit in grey on it. */
+.workspace-chip--active .workspace-chip__note,
+.workspace-chip--active:hover .workspace-chip__note {
+    color: color-mix(in srgb, #ffffff 78%, transparent);
+}

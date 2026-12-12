@@ -252,14 +252,14 @@ export default function SpeechToScripturePage() {
     paidDailyLimitMinutes?: number;
   } | null>(null);
 
-  // Only local development skips the plan checks. A release build has the shared
-  // speech key compiled in, so treating "a key exists" as "bring your own key"
-  // would switch the plan gate off for everyone.
-  const hasCustomApiKey = Boolean((import.meta as any).env?.DEV);
+  // Local development runs Verse AI without the plan gate, the credit check or
+  // any charge, so a developer can work on it without buying credits. Only the
+  // dev build: a release build must gate and charge every church.
+  const isLocalDevBuild = Boolean((import.meta as any).env?.DEV);
 
   // ── Upfront plan gate — block immediately if plan doesn't include Verse AI ──
   useEffect(() => {
-    if (isAdmin || hasCustomApiKey) return; // Admins and local dev / custom API keys bypass all entitlement checks
+    if (isAdmin || isLocalDevBuild) return; // Admins and local dev builds bypass all entitlement checks
     const result = checkEntitlementSync("speechToScripture", effectivePlan);
     if (!result.allowed) {
       setAccessDenied({
@@ -268,7 +268,7 @@ export default function SpeechToScripturePage() {
       });
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectivePlan, isAdmin, hasCustomApiKey]);
+  }, [effectivePlan, isAdmin, isLocalDevBuild]);
 
   // ── Track credit balance for Start button gating ──
   const [creditBalance, setCreditBalance] = useState(() => getCreditsBalance());
@@ -276,7 +276,7 @@ export default function SpeechToScripturePage() {
   const hasUnlimitedPlan = effectivePlan === "ambassador" || effectivePlan === "unlimited";
 
   useEffect(() => {
-    if (hasUnlimitedPlan || hasCustomApiKey) return;
+    if (hasUnlimitedPlan || isLocalDevBuild) return;
     void syncCreditsWithBackend().then((bal) => {
       if (bal === null) {
         setIsUnlimited(false);
@@ -289,9 +289,9 @@ export default function SpeechToScripturePage() {
     });
     const unsub = onCreditChange((bal) => setCreditBalance(bal));
     return unsub;
-  }, [hasCustomApiKey, hasUnlimitedPlan]);
+  }, [isLocalDevBuild, hasUnlimitedPlan]);
 
-  const hasCredits = isAdmin || hasUnlimitedPlan || isUnlimited || hasCustomApiKey || creditBalance > 0;
+  const hasCredits = isAdmin || hasUnlimitedPlan || isUnlimited || isLocalDevBuild || creditBalance > 0;
   const stoppedForCreditFailureRef = useRef(false);
   const limitStopTriggeredRef = useRef(false);
 
@@ -438,8 +438,8 @@ export default function SpeechToScripturePage() {
     setSessionLimitSeconds(null);
 
     try {
-      if (hasCustomApiKey) {
-        console.log("[SpeechToScripture] 🚀 Using direct API key / Dev mode — starting lmDockService directly");
+      if (isLocalDevBuild) {
+        console.log("[SpeechToScripture] 🚀 Dev build — starting lmDockService directly");
         stoppedForCreditFailureRef.current = false;
         limitStopTriggeredRef.current = false;
         setSessionLimitSeconds(null);
@@ -518,7 +518,7 @@ export default function SpeechToScripturePage() {
     } finally {
       setCheckingAccess(false);
     }
-  }, [hasCustomApiKey, selectedMic]);
+  }, [isLocalDevBuild, selectedMic]);
 
   const confirmStop = useCallback(() => {
     track("sts_listening_stopped", { durationSec: elapsedRef.current });

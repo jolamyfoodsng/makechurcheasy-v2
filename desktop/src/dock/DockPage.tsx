@@ -38,6 +38,7 @@ import {
 } from "./dockOutputSoftware";
 import { useAppTheme } from "../hooks/useAppTheme";
 import { useLiveBroadcast } from "../hooks/useLiveBroadcast";
+import { nextVisitedDockTabs } from "./dockMountedTabs";
 import {
   APP_APPEARANCE_PALETTES,
   DEFAULT_DOCK_VISUALS,
@@ -756,19 +757,7 @@ function DockPageContent({
   // in-progress work is preserved and tab switching between Bible, Worship,
   // and Media is instant without re-initialization lag.
   useEffect(() => {
-    setVisitedTabs((current) => {
-      const maxTabs = lowMemoryMode ? 1 : 2;
-      if (current.has(activeTab) && current.size <= maxTabs) return current;
-      const next = new Set(current);
-      next.delete(activeTab);
-      next.add(activeTab);
-      while (next.size > maxTabs) {
-        const oldest = next.values().next().value;
-        if (!oldest || oldest === activeTab) break;
-        next.delete(oldest);
-      }
-      return next;
-    });
+    setVisitedTabs((current) => nextVisitedDockTabs(current, activeTab, lowMemoryMode) as Set<DockTab>);
   }, [activeTab, lowMemoryMode]);
 
   useEffect(() => {

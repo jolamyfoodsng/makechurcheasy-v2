@@ -2,9 +2,9 @@
 
 **Playlist title:** Make Church Eazy: The Bible Dock, Made Simple
 **Audience:** A volunteer or media operator who has never used the app. No tech words.
-**Style rules:** One job per video. 3–5 minutes. Say what we'll do, do it on screen, say what we just did. Every video ends with "Next up…".
-**Vocabulary:** Say "church screens", "live stream", "congregation". Never "sanctuary".
-**Out of scope:** Creating a theme from scratch. That is the next playlist (Video 6 only points to it).
+**Style rules:** One job per video. Say what we'll do, do it on screen, say what we just did. Every video ends with "Next up…". Add chapter markers (the timestamps below) in the YouTube description.
+**Vocabulary:** Use “church screens,” “live stream,” and “congregation.”
+**Out of scope:** Creating a theme from scratch. That is the next playlist.
 
 ---
 
@@ -12,208 +12,106 @@
 
 | # | Title | Length | The one thing the viewer can do afterwards |
 |---|-------|--------|---------------------------------------------|
-| 1 | Search, Download and Project | ~5 min | Find any verse and put it on the screen |
-| 2 | Full Screen vs Lower Third | ~4 min | Choose how the verse sits on screen |
-| 3 | Lines Per Verse: One Line, Two Lines and More | ~4 min | Decide how many lines of Scripture show at once |
-| 4 | Split a Long Verse Into Parts | ~4 min | Break a long verse into easy-to-read parts |
-| 5 | Quick Edits, Part 1: Text and Basics | ~5 min | Fix size, bold, italic, reference and version in seconds |
-| 6 | Quick Edits, Part 2: Look and Style | ~4 min | Change shadow, outline, background and colours, and know where themes come in |
-| 7 | Compare Translations and Passages | ~4 min | Show two versions, or 2–3 passages, together |
-| 8 | Sunday Speed: Shortcut Words, Favorites, History | ~4 min | Bring up verses in one second |
-| 9 | Send the Bible to Another OBS Scene | ~5 min | Put the verse on the live stream or the church screens |
-| 10 | Schedule Your Verses and Sunday Checklist | ~5 min | Prepare verses ahead and run the service with confidence |
+| 1 | The Basics: Find It, Show It, Shape It | ~8 min | Find any verse, put it on screen, control lines and long verses |
+| 2 | Download Bible Versions | ~3 min | Add any of the many available versions |
+| 3 | Compare Translations and Passages | ~4 min | Show two versions, or 2–3 passages, together |
+| 4 | Verse AI: Let the App Listen | ~4 min | Have verses appear as the pastor speaks |
+| 5 | Move Faster: Navigate, Hide, Highlight, Right-Click | ~5 min | Run the Bible tab smoothly while live |
+| 6 | Quick Edits, Part 1: Text | ~4 min | Fix text size, bold, shadow and outline in seconds |
+| 7 | Quick Edits, Part 2: Background | ~3 min | Change the background; know where themes come in |
+| 8 | Shortcut Words (Macros) | ~3 min | Type one word, get a full passage |
+| 9 | Schedule a Bible Verse | ~4 min | Prepare ahead and click to return to a verse |
+| 10 | History and Favorites | ~3 min | Bring back any verse you showed before |
+| 11 | Send the Bible to Another Scene or Screen | ~6 min | Choose where the verse appears: OBS scene or projector |
 
-**Core path:** 1 → 2 → 3 → 4 → 5. Everything after is "when you're ready".
+**Core path:** 1 → 2 → 3. Everything after is "when you're ready".
+
+*Changes in this version:* Video 1 now merges the old Video 1 and Video 3 (lines per verse and split). Added Verse AI (4), Move Faster (5), and display output inside Video 11.
 
 ---
 
-## Video 1 — Search, Download and Project
+## Video 1 — The Basics: Find It, Show It, Shape It
 
 **Cold open (0:00)**
-> "It's Sunday. The pastor says, 'Turn with me to John 3:16.' You have about five seconds. Let me show you how to do that without panic."
+> "It's Sunday. The pastor says, 'Turn with me to John 3:16.' You have about five seconds. In this video you'll learn everything you need for that moment."
 
-**Part 1 — Where the Bible lives (0:15)**
+**Chapter 1 — Where the Bible lives (0:20)**
 - Show: the dock inside OBS, the Bible tab.
 - VO: "This is the Bible tab. Everything you need to show Scripture is right here."
 
-**Part 2 — Download a Bible version (0:45)**
-- Show: translation picker → version library → download one.
-- VO: "Pick your Bible version. Open the version menu, choose Download, and pick the one your church reads from. When it finishes, it shows up in your list. You only do this once."
-- Tip card: "Downloaded versions work without internet."
+**Chapter 2 — Two ways to find a verse (0:50)**
+- VO: "There are two ways. Type it, or pick it from the menus. Use whichever feels easier."
 
-**Part 3 — Search the simple way (1:30)**
+**Chapter 3 — Method A: type it (1:00)**
 - Show: typing `jn3:16`, `g11`, `ps23`, `1cor13`, `rev22:21`.
-- VO: "You don't need the full book name. Type the short version. 'J-N-three-colon-sixteen' gives you John 3:16. 'P-S-twenty-three' gives you Psalm 23."
-- Cheat card on screen: `jn3:16 · g11 · ps23 · 1cor13`
-- Show: browsing book → chapter → verse for people who like clicking.
+- VO: "You don't need the full book name. 'J-N-three-colon-sixteen' gives you John 3:16. 'P-S-twenty-three' gives you Psalm 23."
+- Cheat card: `jn3:16 · g11 · ps23 · 1cor13`
 
-**Part 4 — Search by words (2:15)**
-- Show: typing a few words (3+ letters), matching verses appear.
-- VO: "Don't know the reference? Type a few words you remember, like 'love your enemies'. Matching verses show up. Click one."
+**Chapter 4 — Method B: pick from the menus (1:50)**
+- Show: Books tab → choose Old Testament or New Testament → pick a book → Chapters tab → pick a chapter → click the verse. Also the "Search book…" box to find a book fast, and "Go to chapter".
+- VO: "Don't want to type? Choose a book, then a chapter, then click your verse. Use the Old Testament and New Testament tabs to narrow the list."
 
-**Part 5 — Project it (3:00)**
+**Chapter 5 — Search by words (2:40)**
+- Show: typing a few words (3+ letters); matching verses appear.
+- VO: "Don't know the reference? Type words you remember, like 'love your enemies', and click the verse you want."
+
+**Chapter 6 — Project it (3:20)**
 - Show: select a verse, press Present, then Clear.
-- VO: "Click the verse, press Present, and it's on screen. Press Clear and it's gone. That's the whole routine: search, present, clear."
+- VO: "Click the verse, press Present, and it's on screen. Press Clear and it's gone. Find it, present, clear."
 
-**Next (3:45):** "Next: how to choose between Full Screen and Lower Third."
-
----
-
-## Video 2 — Full Screen vs Lower Third
-
-**Cold open**
-> "Sometimes you want the verse to fill the whole screen. Sometimes you only want a bar at the bottom so the pastor stays visible."
-
-**Part 1 — Full Screen (0:20)**
-- Show: switch to Full Screen, present John 3:16, cut to the church screen.
+**Chapter 7 — Full Screen (3:55)**
+- Show: switch to Full Screen, present, cut to the church screen.
 - VO: "Full Screen covers everything. Use it for the main Scripture reading, when everyone reads along."
 
-**Part 2 — Lower Third (1:15)**
+**Chapter 8 — Lower Third (4:35)**
 - Show: switch to Lower Third, present the same verse.
 - VO: "Lower Third is a bar at the bottom. Use it on the live stream, or when the speaker should stay on screen."
+- Card: Full Screen = main reading, church screens. Lower Third = live stream, speaker visible.
 
-**Part 3 — Quick size (2:15)**
-- Show: size presets for each mode.
-- VO: "Too small or too big? Pick a size preset. Full Screen and Lower Third each remember their own."
+**Chapter 9 — Lines per verse (5:20)**
+- Show: the "Lines per verse" dropdown.
+- VO: "This decides how many lines go to the screen each time you present. One line is clean and easy to read, great for the lower third. Two lines show more at once, good for full screen. Raise it for a longer passage."
+- Show: present, then step to the next lines.
+- Card: "Defaults: Full Screen = 2 lines, Lower Third = 1 line. Each remembers its own."
 
-**Part 4 — Which one when? (3:00)** (on-screen card)
-| Full Screen | Lower Third |
-|---|---|
-| Main reading | Live stream |
-| Church screens | Speaker stays visible |
-| Short verses | Quick references |
+**Chapter 10 — Split a long verse (6:30)**
+- Show: right-click a verse → **Split long verse**.
+- VO: "Some verses are too long, and the text becomes tiny. Right-click the verse and choose Split long verse. Pick 2, 3 or 4 parts, or 3 or 4 lines at a time."
+- VO: "The app cuts at a comma or full stop when it can. If a part stops mid-sentence, you'll see three dots at the end, and the next part starts with three dots. Choose Off to go back to the whole verse."
+- Note: "Split is not available while comparing versions."
 
-**Next:** "Next: how many lines of the verse to show."
+**Recap + Next (7:30):** "You can now find, show and shape a verse. Next: getting more Bible versions."
 
 ---
 
-## Video 3 — Lines Per Verse: One Line, Two Lines and More
-
-**Goal:** Control how much Scripture shows at once.
+## Video 2 — Download Bible Versions
 
 **Cold open**
-> "Do you want one line at a time, or two? Let's decide that in ten seconds."
+> "Your church reads one version. The pastor quotes another. Good news: you have access to a lot of Bible versions, and getting one takes seconds."
 
-**Part 1 — What "lines per verse" means (0:20)**
-- Show: the "Lines per verse" dropdown in the Bible controls.
-- VO: "This setting decides how many lines are sent to the screen when you present."
+**Part 1 — Open the version menu (0:25)**
+- Show: click the version picker. Two sections: **Installed** and **Available to Download**.
+- VO: "Installed versions are ready to use. Available to Download is the full catalog."
 
-**Part 2 — Send one line (0:55)**
-- Show: set to 1 line, present, press next to move to the next line.
-- VO: "One line is clean and easy to read. It is perfect for the lower third. Each press moves on to the next line."
+**Part 2 — Find a version (0:55)**
+- Show: type a name, short code or language in the search box.
 
-**Part 3 — Send two lines (1:45)**
-- Show: set to 2 lines, present, move on.
-- VO: "Two lines show more of the verse at once. Good for full screen, where there is room."
-- Note on screen: "Defaults: Full Screen = 2 lines, Lower Third = 1 line."
+**Part 3 — Download (1:35)**
+- Show: click the download button beside a version; it downloads, then shows Installed.
+- VO: "Click download and wait a moment. When it says installed, it's ready. You do this once."
+- Card: "Downloaded versions work without internet."
 
-**Part 4 — More than two (2:30)**
-- Show: raise the number for a longer passage, show the result.
-- VO: "Reading a whole passage? Raise the number and more lines appear together."
+**Part 4 — Use it (2:10)**
+- Show: select the new version, search John 3:16, present.
 
-**Part 5 — Each mode remembers its own (3:15)**
-- Show: switch Full Screen ↔ Lower Third and watch the number change.
-- VO: "Full Screen and Lower Third remember their own line count, so you set it once."
+**Part 5 — Your plan's limit (2:40)**
+- VO: "Your plan decides how many versions you can keep. If you reach the limit, the app tells you."
 
-**Next:** "What if one verse is just too long? Next video."
+**Next:** "Now show two versions at once."
 
 ---
 
-## Video 4 — Split a Long Verse Into Parts
-
-**Goal:** Make long verses readable.
-
-**Cold open**
-> "Some verses are long. Put them all on screen and the text becomes tiny. Split them instead."
-
-**Part 1 — Find the split option (0:25)**
-- Show: right-click a verse → "Split long verse".
-- VO: "Right-click the verse. Choose Split long verse."
-
-**Part 2 — Split by number of parts (1:00)**
-- Show: choose 2 parts, 3 parts, 4 parts; present and step through.
-- VO: "Choose how many parts. The app cuts at a comma or full stop when it can, so each part reads naturally."
-- Detail: "When a part stops mid-sentence, you will see three dots at the end, and the next part starts with three dots."
-
-**Part 3 — Split by number of lines (2:00)**
-- Show: choose 3 lines or 4 lines.
-- VO: "Or say how many lines you want per part, and the app makes as many parts as it needs."
-
-**Part 4 — Turn it off (2:45)**
-- Show: set back to Off.
-- VO: "To go back to the whole verse, choose Off."
-
-**Part 5 — Good to know (3:15)**
-- Split is not available while comparing versions (Video 7).
-- Splitting is remembered for that verse.
-
-**Next:** "Now let's polish how it looks, with Quick Edits."
-
----
-
-## Video 5 — Quick Edits, Part 1: Text and Basics
-
-**Goal:** Fix problems on the spot, without opening full settings.
-
-**Cold open**
-> "The text is too small. Or too bold. Or the reference is in the way. You don't need to stop the service. Use Quick Edits."
-
-**Part 1 — Open Quick Edits (0:20)**
-- Show: the quick edit controls near the verse.
-- VO: "Quick Edits are the fast changes. Everything here changes the live look right away."
-
-**Part 2 — Text size (0:50)**
-- Show: verse size and reference size; watch the preview.
-- VO: "Make the verse bigger or smaller. The reference has its own size, so you can keep it small."
-
-**Part 3 — Bold and italic (1:45)**
-- VO: "Bold makes words stand out on busy backgrounds. Italic is there if you like that style."
-
-**Part 4 — Show reference, show version (2:30)**
-- Show: tick/untick "Show reference" and "Show version".
-- VO: "Show or hide 'John 3:16' and the version name, like KJV, under the verse."
-
-**Part 5 — Lines per verse lives here too (3:15)**
-- VO: "This is also where the lines-per-verse setting sits, from Video 3."
-
-**Part 6 — Reset (4:00)**
-- VO: "Made a mess? Go back to the theme's normal look and start again."
-
-**Next:** "Next: Quick Edits Part 2, for the look and style."
-
----
-
-## Video 6 — Quick Edits, Part 2: Look and Style
-
-**Goal:** Style the verse, and know where to go for more.
-
-**Cold open**
-> "Now that the text is right, let's make it look good."
-
-**Part 1 — Shadow (0:20)**
-- Show: text shadow controls: distance, blur, opacity.
-- VO: "A soft shadow helps white text stay readable on bright pictures."
-
-**Part 2 — Outline (1:10)**
-- Show: text outline (stroke), outline width.
-- VO: "An outline works like a thin border around each letter. Great for videos behind the text."
-
-**Part 3 — Background and colours (2:00)**
-- Show: background picker; shade/opacity for full screen.
-- VO: "Pick a background, or darken it so the words are easy to read."
-
-**Part 4 — Compare settings (3:00)**
-- Show: the Compare tab: font sizes for each side, auto-fit. (Tease Video 7.)
-
-**Part 5 — Where themes come in (3:30)**
-- Show: theme picker; pick an existing theme.
-- VO: "A theme is a ready-made look. Choose one here. Want to build your own from scratch? That is in the next playlist, 'Creating Themes'."
-
-**Next:** "Now, show two Bible versions at once."
-
----
-
-## Video 7 — Compare Translations and Passages
+## Video 3 — Compare Translations and Passages
 
 **Cold open**
 > "The pastor reads one version, then says, 'In another translation it says…'. Don't switch back and forth. Show both."
@@ -228,90 +126,214 @@
 
 **Part 3 — Layout (2:30)**
 - Show: side-by-side vs line-by-line.
-- VO: "Side by side for short verses. Line by line for longer ones."
 
 **Part 4 — Adjust each side (3:15)**
-- VO: "If one side is too big or small, adjust it in the Compare settings from Video 6."
-- Note: "Splitting a verse is not available while comparing."
+- Show: Compare settings: font size per side, auto-fit.
 
-**Next:** "Next: how to be fast on a busy Sunday."
+**Next:** "Now let the app listen for you."
 
 ---
 
-## Video 8 — Sunday Speed: Shortcut Words, Favorites, History
+## Video 4 — Verse AI: Let the App Listen
+
+**Goal:** Verses appear as the pastor speaks.
 
 **Cold open**
-> "Fast beats perfect on Sunday. Three tools make you fast."
+> "What if you didn't have to type at all? The pastor says the verse, and it shows up."
 
-**Part 1 — Shortcut words / macros (0:20)**
-- Show: macros window. Built-in: `grace` → 2 Corinthians 13:14, `offering` → 2 Corinthians 9:7, `benediction` → Numbers 6:24–26.
-- Show: add your own keyword and reference.
-- VO: "Type one word, get the whole passage. Add your own for what your church uses every week."
-- Warning: "You can't use a Bible book name like 'mark' or 'acts' as a shortcut. The app will tell you."
+**Part 1 — What Verse AI is (0:20)**
+- VO: "Verse AI listens to the speaker and finds the Scripture being read or mentioned. It's built into the Bible tab."
 
-**Part 2 — Favorites (1:30)**
-- Show: save a verse, open Favorites, one click to present.
-- VO: "Star the verses you use all the time. One click and they're up."
+**Part 2 — Open it (0:55)**
+- Show: the **Verse AI** button at the right of the chapter bar; it opens at the top of the tab. Show enlarging it to fill the tab.
 
-**Part 3 — History (2:30)**
-- Show: open History, re-present a verse.
-- VO: "The pastor says 'read that last one again'? Open History."
+**Part 3 — Start listening (1:40)**
+- Show: in the main Make Church Eazy app, start listening.
+- VO: "Listening starts and stops in the main app, not in the dock. That keeps it simple and safe."
 
-**Part 4 — Recent searches (3:15)**
-- VO: "Your recent searches are kept too, so you can jump back."
+**Part 4 — Use the suggestions (2:25)**
+- Show: suggested verses appear as chips under the chapter bar; click one, check it, present.
+- VO: "You are still in charge. Check the verse, then present."
 
-**Next:** "Next: sending the verse to the right OBS scene."
+**Part 5 — Tips (3:20)**
+- "Use a good microphone. Verify before you present. Stop listening when not needed."
+- *(Verify: which microphone and any language limits.)*
+
+**Next:** "Now let's move around faster."
 
 ---
 
-## Video 9 — Send the Bible to Another OBS Scene
+## Video 5 — Move Faster: Navigate, Hide, Highlight, Right-Click
 
 **Cold open**
-> "You have a scene for the live stream and a scene for the church screens. The verse must show on the right one."
+> "You know how to find and show a verse. Now let's make it quick."
 
-**Part 1 — Why scenes matter (0:20)**
-- Diagram: Dock → Scene A (live stream) / Scene B (church screens).
+**Part 1 — Next and previous (0:20)**
+- Show: Next verse, Previous verse, Next chapter, Previous chapter.
+- VO: "The pastor moves on? So do you. One click."
 
-**Part 2 — Choose the scene (1:00)**
-- Show: scene routing control, choose a scene, present.
+**Part 2 — Hide without losing your place (1:00)**
+- Show: the hide/show button for the output.
+- VO: "Hide the verse on screen, and your place is kept. Show it again when you're ready."
 
-**Part 3 — Confirm before sending (2:00)**
-- Show: the confirmation prompt, so nothing goes to the wrong place.
+**Part 3 — Highlight words (1:45)**
+- Show: select words, right-click, choose a colour; "Clear highlights".
+- VO: "Want to point at a key word? Select it and pick a colour. The pastor's point stands out."
+- Hint on screen: "Tap the first word, then the last word."
 
-**Part 4 — Different looks per scene (2:45)**
-- VO: "Full Screen on the church screens, Lower Third on the live stream. Each scene can have its own look."
+**Part 4 — The right-click menu (2:45)**
+- Show each: **Copy verse**, **Star**, **Schedule**, **Compare**, **Split long verse**.
+- VO: "Right-click any verse for the shortcuts: copy it, star it, add it to the schedule, or compare it."
 
-**Part 5 — Troubleshooting (3:30)**
-- "Verse not showing? Check: OBS connected, correct scene, Clear wasn't pressed."
+**Part 5 — Keyboard shortcuts (3:45)**
+- Show: the shortcut list (Bible category).
+- *(Verify the exact keys before recording. The default modifier is Alt+Shift.)*
 
-**Next:** "Last: plan your verses ahead."
+**Next:** "Now some Quick Edits."
 
 ---
 
-## Video 10 — Schedule Your Verses and Sunday Checklist
+## Video 6 — Quick Edits, Part 1: Text
+
+**Cold open**
+> "The text is too small. Or too plain. Don't stop the service. Use Quick Edits."
+
+**Part 1 — Open Quick Edits (0:20)**
+- VO: "Quick Edits are the fast changes. They update the live look right away."
+
+**Part 2 — Text size (0:50)**
+- Show: verse size and reference size.
+
+**Part 3 — Bold and italic (1:30)**
+
+**Part 4 — Show reference and version (2:00)**
+- VO: "Show or hide 'John 3:16' and the version name, like KJV."
+
+**Part 5 — Shadow and outline (2:40)**
+- Show: text shadow (distance, blur, opacity) and outline (width).
+- VO: "A soft shadow or thin outline keeps white text readable over bright pictures."
+
+**Part 6 — Start over (3:30)**
+- VO: "Made a mess? Reset to the theme's normal look."
+
+**Next:** "Part 2: the background."
+
+---
+
+## Video 7 — Quick Edits, Part 2: Background
+
+**Cold open**
+> "Now the words are right. Let's fix what's behind them."
+
+**Part 1 — Background picker (0:20)**
+- Show: choose a colour, picture or video.
+
+**Part 2 — Make it readable (1:10)**
+- Show: darken/shade for Full Screen.
+
+**Part 3 — Check both styles (2:00)**
+- VO: "Full Screen and Lower Third keep their own settings."
+
+**Part 4 — A hint about themes (2:40)**
+- Show: theme picker; switch to another ready-made theme.
+- VO: "A theme is a complete look. Pick one anytime. We'll show you how to build your own in our next playlist, coming soon."
+
+**Next:** "Next: type one word, get a whole passage."
+
+---
+
+## Video 8 — Shortcut Words (Macros)
+
+**Cold open**
+> "Every church reads the same passages every week. Give each one a short word."
+
+**Part 1 — Built-in shortcuts (0:20)**
+- Show: `grace` → 2 Corinthians 13:14; `offering` → 2 Corinthians 9:7; `benediction` → Numbers 6:24–26.
+
+**Part 2 — Add your own (1:00)**
+- Show: Scripture Shortcodes (Macros) window → keyword, passage, label.
+
+**Part 3 — One rule (2:00)**
+- VO: "You can't use a Bible book name like 'mark' or 'acts'. The app warns you."
+
+**Part 4 — Use it live (2:30)**
+
+**Next:** "Plan your verses ahead."
+
+---
+
+## Video 9 — Schedule a Bible Verse
 
 **Cold open**
 > "The best Sunday is the one you prepared on Saturday."
 
 **Part 1 — What the schedule is (0:20)**
-- Show: the Service Schedule drawer (drag right to open, or the Schedule tab).
-- VO: "The schedule is your order of service. Verses, songs, notes and media in one list."
+- Show: the Service Schedule (drag right to open, or the Schedule tab).
+- VO: "Your order of service. Verses, songs, notes and media in one list."
 
 **Part 2 — Add a verse (1:00)**
-- Show: search a verse → add to schedule.
-- VO: "Find the verse, add it to the schedule. Do this for every Scripture reading."
+- Show: search a verse → right-click → **Schedule**.
 
-**Part 3 — Create a schedule per service (1:45)**
-- Show: new schedule, name it (e.g. "Sunday 9am").
-- VO: "Make one schedule for each service."
+**Part 3 — One schedule per service (1:45)**
+- Show: new schedule named "Sunday 9am".
 
-**Part 4 — Present from the schedule (2:30)**
-- Show: click an item, it goes live. Next item.
-- VO: "On Sunday, click the verse in the schedule. No searching."
+**Part 4 — Click to go back (2:30)**
+- VO: "Click any verse in the schedule, anytime, and it's on screen. No searching."
 
-**Part 5 — Sunday checklist (3:30)**
+**Part 5 — Reorder and edit (3:15)**
+
+**Next:** "Need a verse you already showed? History."
+
+---
+
+## Video 10 — History and Favorites
+
+**Cold open**
+> "The pastor says, 'Read that last one again.' Don't search. Open History."
+
+**Part 1 — Open History (0:20)**
+- Show: View Bible History; short previews of each verse.
+
+**Part 2 — Show it again (1:00)**
+- Show: click an item to present it.
+
+**Part 3 — Recent searches (1:45)**
+
+**Part 4 — Favorites and stars (2:15)**
+- Show: star a verse, open Favorite Passages, one click to present.
+- VO: "Verses you use every week? Star them."
+
+**Next:** "Last: choose where the verse appears."
+
+---
+
+## Video 11 — Send the Bible to Another Scene or Screen
+
+**Cold open**
+> "You have a scene for the live stream and a screen for the congregation. The verse must go to the right place."
+
+**Part 1 — Why outputs matter (0:20)**
+- Diagram: Dock → OBS Scene A (live stream) / OBS Scene B / a projector or second monitor.
+
+**Part 2 — Choose an OBS scene (1:00)**
+- Show: scene routing control, choose a scene, present.
+
+**Part 3 — Confirm before sending (2:00)**
+- Show: the confirmation prompt.
+
+**Part 4 — Send to a display (2:45)**
+- Show: choose a projector, TV or second monitor plugged into this computer.
+- VO: "This works alongside your scenes. One projector per display. Choose Full Screen for a projector, or Lower Third if you prefer."
+
+**Part 5 — Different looks per output (3:45)**
+- VO: "Full Screen on the church screens, Lower Third on the live stream."
+
+**Part 6 — Troubleshooting (4:30)**
+- "Verse not showing? Check: OBS connected, correct scene, display plugged in and chosen, Clear wasn't pressed."
+
+**Part 7 — Sunday checklist (5:15)**
 - Before: OBS connected · version downloaded · scenes chosen · schedule ready.
-- During: present → clear.
+- During: find → present → clear.
 - After: check History.
 
 **End card:** "Want to design your own look? Watch the next playlist: Creating Themes."
@@ -325,6 +347,4 @@
 - Pin the next-video link in the first comment.
 
 ## Verify on screen before recording
-Written from the code, not the running app. Check exact wording of: Present / Clear buttons, the Quick Edits entry point, the Quick Edits Part 1 vs Part 2 split (which controls sit where), Schedule "add verse" button, and the maximum lines-per-verse number.
-
-I assumed "Quick Edits Version 2" (you said "sim") means the look/style controls. Tell me if you meant something else.
+Written from the code, not the running app. Check: Present / Clear button names, where Quick Edits opens, the Verse AI start steps and microphone notes, keyboard shortcut keys, the Schedule "add verse" path, the display-output settings, the maximum lines-per-verse number, and each plan's Bible-version limit.

@@ -16760,7 +16760,10 @@ html.mv-theme-light .dash-v2-footer {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
-  overflow: hidden;
+  /* Scrolls rather than clips: this column holds the transcript and the Output
+     card, and on a short window the card's buttons fell below the cut. */
+  overflow-y: auto;
+  overflow-x: hidden;
   position: relative;
 }
 
@@ -16801,8 +16804,36 @@ html.mv-theme-light .dash-v2-footer {
 .sts3-sidebar {
   display: flex;
   flex-direction: column;
-  overflow: hidden;
+  /* Same as the rule above, for the sidebar wherever else it is used: scroll
+     rather than clip, so nothing at the bottom becomes unreachable. */
+  overflow-y: auto;
+  overflow-x: hidden;
   background: var(--surface);
+}
+
+/* The Output card keeps its natural height: squeezed by flex it collapses to a
+   sliver, which is worse than scrolling to it. The column above scrolls instead. */
+.sts3-sidebar > .vao {
+  flex: 0 0 auto;
+}
+
+/* On a laptop screen the transcript gives up room first, so in most windows the
+   Output card still fits without anyone having to scroll for it. */
+@media (max-height: 800px) {
+  .sts3-transcript-list {
+    min-height: 96px;
+    max-height: 240px;
+  }
+
+  .vao__body {
+    max-height: 34vh;
+  }
+
+  /* Let the row fit the window, so only the column scrolls and not the page
+     under it as well. Two scrollbars to reach one button is its own bug. */
+  .sts3-main-row1 {
+    min-height: 0;
+  }
 }
 
 .sts3-sidebar-header {

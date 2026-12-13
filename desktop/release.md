@@ -1,13 +1,9 @@
-# MakeChurchEazy Release Highlights (v4.3.21)
+# MakeChurchEazy Release Highlights (v4.3.22)
 
-## Studio, Dock, and broadcast
-- Added countdown clock designs and more controls for Studio, Dock tabs, and outputs.
-- Improved compact Dock layouts, countdown management, and live-stream controls.
+## Bible Dock
+- Compare Passages cards now support passage-specific actions, including copying the selected passage and adjusting its displayed lines.
+- Compare layouts can use Bible themes for a consistent look across passages.
+- Bible output now targets OBS scenes and MCE Presentation; the Bible tab no longer sends verses directly to a projector or other display.
 
-## Bible and Verse AI
-- Improved Bible search, translation voice commands, and Verse AI in the Dock.
-- Improved session usage tracking and verse navigation.
-
-## Plans and reliability
-- Added Paystack checkout and improved payment selection and localized pricing.
-- Improved credits and usage pages, sign-up routing, countdown persistence, and legacy theme layouts.
+## Countdown Dock
+- Browse countdown designs in the Dock and manage each design directly from the countdown list.

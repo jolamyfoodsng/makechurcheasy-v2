@@ -2,25 +2,37 @@
 
 .dashboard-feature-deck {
   display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-  grid-template-rows: repeat(3, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
+  grid-template-rows: minmax(min-content, 1fr) minmax(176px, 1fr);
   gap: 12px;
-  height: var(--deck-height, 520px);
+  /* A target height from the window; the rows grow past it rather than clip their content. */
+  min-height: var(--deck-height, 560px);
   margin-bottom: 24px;
 }
 
-/* ── Verse AI: the large card ── */
+/* ── Verse AI: the wide card ── */
 .deck-hero {
-  grid-row: 1 / -1;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.05fr);
+  align-items: center;
+  gap: 24px;
   min-height: 0;
-  padding: 24px;
+  padding: 24px 32px;
   overflow: hidden;
   border: 1px solid var(--primary-soft-border);
   border-radius: var(--radius-lg);
-  background: color-mix(in srgb, var(--primary) 7%, var(--surface));
+  background:
+    radial-gradient(ellipse 55% 110% at 78% 50%, rgba(var(--primary-rgb), 0.16), transparent 70%),
+    color-mix(in srgb, var(--primary) 5%, var(--surface));
+}
+
+.deck-hero__copy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
 }
 
 .deck-hero__head {
@@ -31,177 +43,294 @@
 
 .deck-hero__icon {
   flex-shrink: 0;
-  width: 48px;
-  height: 48px;
+  width: 36px;
+  height: 36px;
   display: flex;
   align-items: center;
   justify-content: center;
+  border: 1px solid var(--primary-soft-border);
   border-radius: var(--radius);
-  background: var(--primary);
-  color: #ffffff;
+  background: var(--primary-soft);
+  color: var(--accent-blue);
 }
 
 .deck-hero__title {
   margin: 0;
-  font-size: 22px;
+  padding-left: 12px;
+  border-left: 1px solid var(--border);
+  font-size: 18px;
   font-weight: 700;
   color: var(--text-primary);
-}
-
-/* Tagline, description and flow sit in the middle of the space between the title and the button. */
-.deck-hero__body {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  margin: auto 0;
 }
 
 .deck-hero__tagline {
   margin: 0;
-  font-size: 26px;
+  font-size: 34px;
   font-weight: 700;
-  line-height: 1.2;
-  letter-spacing: -0.01em;
+  line-height: 1.12;
+  letter-spacing: -0.015em;
   color: var(--text-primary);
-  text-wrap: balance;
+}
+
+.deck-hero__tagline > span {
+  display: block;
 }
 
 .deck-hero__description {
   margin: 0;
-  max-width: 56ch;
+  max-width: 46ch;
   font-size: 14px;
   line-height: 1.55;
   color: var(--text-secondary);
 }
 
-.deck-hero__flow {
+.deck-hero__actions {
   display: flex;
   flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+/* The sample: wave, detected-verse card, wave. It fades out toward the card's edges. */
+.deck-hero__visual {
+  display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 16px;
+  min-width: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(to right, transparent, currentColor 10%, currentColor 90%, transparent);
+  mask-image: linear-gradient(to right, transparent, currentColor 10%, currentColor 90%, transparent);
+}
+
+.deck-wave {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 132px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  overflow: hidden;
+}
+
+.deck-wave > span {
+  flex: 0 0 4px;
+  min-height: 6px;
+  border-radius: 2px;
+  background: var(--primary);
+  opacity: 0.8;
+}
+
+.deck-verse {
+  flex: 0 1 280px;
+  min-width: 220px;
+  padding: 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.deck-verse__badge {
+  display: inline-block;
+  padding: 2px 8px;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: var(--radius-sm);
+  background: var(--primary-soft);
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--accent-blue);
+}
+
+.deck-verse__ref {
+  margin: 12px 0 4px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.deck-verse__ref > span {
+  margin-left: 6px;
+  font-size: 12px;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
-.deck-hero__flow > span {
-  display: inline-flex;
+.deck-verse__text {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.deck-verse__send {
+  display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
+  gap: 8px;
+  margin: 12px 0 0;
+  padding-top: 12px;
+  border-top: 1px solid var(--border-subtle);
   font-size: 13px;
   font-weight: 600;
   color: var(--text-primary);
 }
 
-.deck-hero__action {
-  align-self: flex-start;
-}
-
-/* ── Studio Mode, Broadcast Graphics, Multi-Stream ── */
-.deck-card {
-  display: flex;
-  align-items: center;
-  gap: 16px;
+/* ── Broadcast Graphics ── */
+.deck-graphics {
+  display: grid;
+  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
   min-height: 0;
-  padding: 12px 16px;
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background: var(--surface);
-  transition: border-color var(--transition);
 }
 
-.deck-card:hover {
-  border-color: var(--border-strong);
-}
-
-.deck-card__icon {
-  flex-shrink: 0;
-  width: 40px;
-  height: 40px;
+.deck-graphics__copy {
   display: flex;
-  align-items: center;
+  flex-direction: column;
+  align-items: flex-start;
   justify-content: center;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface-raised);
+  gap: 8px;
+  min-width: 0;
+  padding: 24px;
+}
+
+.deck-graphics__icon {
+  display: flex;
   color: var(--accent-blue);
 }
 
-.deck-card__copy {
+.deck-graphics__title {
+  margin: 4px 0 0;
+  font-size: 22px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.deck-graphics__tagline {
+  margin: 0 0 8px;
+  max-width: 28ch;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+/* A still picture of real templates from the Template Library: dark and light versions follow the app theme. */
+.deck-stage {
+  min-width: 0;
+  min-height: 0;
+  background: var(--surface-raised) url("../assets/dashboard/graphics-templates-dark.jpg") left top / cover no-repeat;
+}
+
+html.light .deck-stage {
+  background-image: url("../assets/dashboard/graphics-templates-light.jpg");
+}
+
+/* ── Studio, Worship, Multi-Stream ── */
+.deck-links {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.deck-link {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  align-items: stretch;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.deck-link:first-child {
+  border-top: 0;
+}
+
+.deck-link__main {
   flex: 1;
   min-width: 0;
-}
-
-.deck-card__title-row {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 16px;
+  padding: 0 16px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition);
 }
 
-.deck-card__title {
-  margin: 0;
-  overflow: hidden;
-  font-size: 15px;
+.deck-link__main:hover {
+  background: var(--surface-hover);
+}
+
+.deck-link__main:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: -2px;
+}
+
+.deck-link__icon {
+  flex-shrink: 0;
+  display: flex;
+  color: var(--accent-blue);
+}
+
+.deck-link__copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.deck-link__title {
+  font-size: 16px;
   font-weight: 700;
   color: var(--text-primary);
+}
+
+.deck-link__note {
+  display: none;
+  overflow: hidden;
+  font-size: 12px;
+  color: var(--text-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.deck-card__tagline {
-  margin: 2px 0 0;
-  font-size: 13px;
-  line-height: 1.4;
-  color: var(--text-secondary);
-}
-
-.deck-card__meta {
-  display: none;
-  margin: 6px 0 0;
-  font-size: 12px;
-  color: var(--text-muted);
-}
-
-.dashboard-feature-deck[data-roomy="true"] .deck-card__meta {
+.dashboard-feature-deck[data-roomy="true"] .deck-link__note {
   display: block;
 }
 
-.deck-card__actions {
+.deck-link__chevron {
   flex-shrink: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
+  color: var(--text-muted);
 }
 
-.deck-badge {
-  flex-shrink: 0;
-  padding: 1px 6px;
-  border: 1px solid var(--primary-soft-border);
-  border-radius: var(--radius-sm);
-  background: var(--primary-soft);
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.04em;
-  color: var(--accent-blue);
+.deck-link .deck-icon-btn {
+  align-self: center;
+  margin-right: 8px;
 }
 
 /* ── Buttons ── */
 .deck-btn {
-  min-height: 34px;
-  padding: 0 12px;
+  min-height: 40px;
+  padding: 0 16px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--surface-raised);
   color: var(--text-primary);
   font-family: inherit;
-  font-size: 13px;
+  font-size: 14px;
   font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
@@ -214,12 +343,9 @@
 }
 
 .deck-btn--primary {
-  min-height: 40px;
-  padding: 0 16px;
   border-color: var(--primary);
   background: var(--primary);
   color: #ffffff;
-  font-size: 14px;
 }
 
 .deck-btn--primary:hover {
@@ -229,6 +355,22 @@
 
 .deck-btn--primary:active {
   background: var(--primary-pressed);
+}
+
+.deck-btn--outline {
+  background: transparent;
+  border-color: var(--border-strong);
+}
+
+.deck-btn--soft {
+  border-color: var(--primary-soft-border);
+  background: var(--primary-soft);
+  color: var(--accent-blue);
+}
+
+.deck-btn--soft:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .deck-icon-btn {
@@ -256,125 +398,60 @@
   outline-offset: 2px;
 }
 
-/* Short decks: tighten the large card so it still fits. */
+/* ── Short window: tighten so everything still fits ── */
 .dashboard-feature-deck[data-roomy="false"] .deck-hero {
+  padding: 16px 24px;
+  gap: 16px;
+}
+
+.dashboard-feature-deck[data-roomy="false"] .deck-hero__copy {
   gap: 8px;
-  padding: 20px;
 }
 
 .dashboard-feature-deck[data-roomy="false"] .deck-hero__tagline {
-  font-size: 22px;
+  font-size: 28px;
 }
 
 .dashboard-feature-deck[data-roomy="false"] .deck-hero__description {
   font-size: 13px;
 }
 
-/* ── Medium width: Verse AI across the top, the other three in a row below ── */
-.dashboard-feature-deck[data-layout="row"] {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  grid-template-rows: minmax(0, 1.35fr) minmax(0, 1fr);
+.dashboard-feature-deck[data-roomy="false"] .deck-wave {
+  height: 104px;
 }
 
-.dashboard-feature-deck[data-layout="row"] .deck-hero {
-  grid-row: auto;
-  grid-column: 1 / -1;
+.dashboard-feature-deck[data-roomy="false"] .deck-graphics__copy {
+  padding: 16px;
 }
 
-.dashboard-feature-deck[data-layout="row"] .deck-card,
-.dashboard-feature-deck[data-layout="stack"] .deck-card {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 8px;
+.dashboard-feature-deck[data-roomy="false"] .deck-graphics__icon {
+  display: none;
 }
 
-.dashboard-feature-deck[data-layout="row"] .deck-card__copy {
-  flex: 1;
-}
-
-.dashboard-feature-deck[data-layout="row"] .deck-card__actions,
-.dashboard-feature-deck[data-layout="stack"] .deck-card__actions {
-  width: 100%;
-  justify-content: space-between;
-  flex-direction: row-reverse;
-}
-
-/* ── Very narrow: one column, normal scrolling ── */
+/* ── Narrow page: one column that scrolls with the rest of the page ── */
 .dashboard-feature-deck[data-layout="stack"] {
   grid-template-columns: minmax(0, 1fr);
   grid-template-rows: none;
-  height: auto;
+  min-height: 0;
 }
 
 .dashboard-feature-deck[data-layout="stack"] .deck-hero {
-  grid-row: auto;
+  grid-template-columns: minmax(0, 1fr);
+  padding: 24px;
 }
 
-.dashboard-feature-deck[data-layout="stack"] .deck-hero__body {
-  margin: 0;
+.dashboard-feature-deck[data-layout="stack"] .deck-hero__tagline {
+  font-size: 28px;
 }
 
-/* The side cards are short in the row layout: the title carries them, the icon is dropped. */
-.dashboard-feature-deck[data-layout="row"] .deck-card__icon {
-  display: none;
+.dashboard-feature-deck[data-layout="stack"] .deck-graphics {
+  grid-template-columns: minmax(0, 1fr);
 }
 
-/* Verse AI across the top: text on the left, the button on the right, so it needs less height. */
-.dashboard-feature-deck[data-layout="row"] .deck-hero {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  grid-template-rows: auto minmax(0, 1fr);
-  column-gap: 24px;
-  row-gap: 12px;
+.dashboard-feature-deck[data-layout="stack"] .deck-stage {
+  min-height: 160px;
 }
 
-.dashboard-feature-deck[data-layout="row"] .deck-hero__head,
-.dashboard-feature-deck[data-layout="row"] .deck-hero__body {
-  grid-column: 1;
-}
-
-.dashboard-feature-deck[data-layout="row"] .deck-hero__body {
-  margin: 0;
-  align-self: center;
-}
-
-.dashboard-feature-deck[data-layout="row"] .deck-hero__action {
-  grid-column: 2;
-  grid-row: 1 / -1;
-  align-self: center;
-}
-
-/* Verse AI across the top on a short window: it was taller than its row, so the flow strip was cut
-   off and the title ran into the tagline. Keep it to the title, tagline and a short description. */
-.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero {
-  padding: 16px 20px;
-  row-gap: 8px;
-}
-
-.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__icon {
-  width: 36px;
-  height: 36px;
-}
-
-.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__title {
-  font-size: 18px;
-}
-
-.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__tagline {
-  font-size: 18px;
-}
-
-.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__body {
-  gap: 4px;
-}
-
-.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__description {
-  display: -webkit-box;
-  -webkit-line-clamp: 2;
-  -webkit-box-orient: vertical;
-  overflow: hidden;
-}
-
-.dashboard-feature-deck[data-layout="row"][data-roomy="false"] .deck-hero__flow {
-  display: none;
+.dashboard-feature-deck[data-layout="stack"] .deck-link {
+  min-height: 64px;
 }

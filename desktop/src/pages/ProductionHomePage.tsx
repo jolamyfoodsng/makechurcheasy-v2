@@ -898,10 +898,12 @@ export default function ProductionHomePage() {
         onWatchTutorials={() => navigate("/tutorials")}
       />
 
-      {/* The four main features, all visible without scrolling; Verse AI first and largest. */}
+      {/* The main features, all visible without scrolling; Verse AI first and largest. */}
       <DashboardFeatureDeck
         onOpenVerseAi={() => handleNavigate("/speech-to-scripture")}
+        onOpenTranscripts={() => navigate("/transcripts")}
         onOpenStudio={() => handleNavigate("/studio")}
+        onOpenWorship={() => navigate("/resources?tab=worship")}
         onOpenGraphics={() => navigate("/broadcast-graphics")}
         onOpenBroadcast={() => navigate("/broadcast")}
         onHowItWorks={() => setShowHowItWorksModal(true)}

@@ -42,8 +42,10 @@ function isCloudflareConfigured(env: NodeJS.ProcessEnv): boolean {
 
 export function getEmailProviderChain(env: NodeJS.ProcessEnv = process.env): EmailProviderName[] {
   const chain: EmailProviderName[] = [];
-  if (isSmtpConfigured(env)) chain.push("smtp");
+  // Cloudflare Email Service sends from the dedicated notifications domain, which keeps the main
+  // domain's reputation safe. The SMTP mailbox is the backup if Cloudflare fails.
   if (isCloudflareConfigured(env)) chain.push("cloudflare");
+  if (isSmtpConfigured(env)) chain.push("smtp");
   return chain.length ? chain : ["console"];
 }
 

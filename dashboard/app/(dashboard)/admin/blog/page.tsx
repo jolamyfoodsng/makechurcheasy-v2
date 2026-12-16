@@ -2,26 +2,16 @@
 
 import React, { useEffect, useState, useMemo } from "react";
 import Link from "next/link";
+import { PenTool, Search, Plus, ExternalLink, Edit, Trash2, Sparkles, BookOpen, RefreshCw, Loader2 } from "lucide-react";
 import {
-  PenTool,
-  Search,
-  Plus,
-  ExternalLink,
-  Edit,
-  Trash2,
-  Clock,
-  CheckCircle,
-  Eye,
-  Archive,
-  Sparkles,
-  BookOpen,
-  Filter,
-  RefreshCw,
-  Loader2,
-  AlertCircle,
-  TrendingUp,
-  Share2,
-} from "lucide-react";
+  AdminConfirm,
+  AdminLoadError,
+  AdminPage,
+  AdminSkeleton,
+  describeAdminError,
+  formatAdminDate,
+  useAdminToast,
+} from "@/components/admin/AdminUi";
 
 interface BlogPostItem {
   _id: string;
@@ -53,12 +43,19 @@ export default function AdminBlogPage() {
   const [activeTab, setActiveTab] = useState<"all" | "published" | "draft" | "archived">("all");
   const [actionLoadingId, setActionLoadingId] = useState<string | null>(null);
   const [deleteConfirmId, setDeleteConfirmId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const { toasts, notify } = useAdminToast();
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  const loadPosts = async (isManual = false) => {
-    if (isManual) setRefreshing(true);
+  const [serverCounts, setServerCounts] = useState<{ all: number; published: number; draft: number; archived: number } | null>(null);
+  const [truncated, setTruncated] = useState(false);
+
+  const loadPosts = async (isManual = false, silent = false) => {
+    if (silent) {
+      // keep the current list on screen while counts and posts refresh
+    } else if (isManual) setRefreshing(true);
     else setLoading(true);
 
+    setLoadError(null);
     try {
       const res = await fetch("/api/admin/blog", {
         credentials: "include",
@@ -69,11 +66,10 @@ export default function AdminBlogPage() {
         throw new Error(data.error || "Failed to fetch blog posts");
       }
       setPosts(data.posts || []);
+      setServerCounts(data.counts || null);
+      setTruncated(Boolean(data.truncated));
     } catch (err) {
-      setToast({
-        type: "error",
-        message: err instanceof Error ? err.message : "Failed to load posts",
-      });
+      setLoadError(describeAdminError(err, undefined, "Stories failed to load"));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -85,13 +81,14 @@ export default function AdminBlogPage() {
   }, []);
 
   const counts = useMemo(() => {
+    if (serverCounts) return serverCounts;
     return {
       all: posts.length,
       published: posts.filter((p) => p.status === "published").length,
       draft: posts.filter((p) => p.status === "draft").length,
       archived: posts.filter((p) => p.status === "archived").length,
     };
-  }, [posts]);
+  }, [posts, serverCounts]);
 
   const filteredPosts = useMemo(() => {
     return posts.filter((post) => {
@@ -110,6 +107,7 @@ export default function AdminBlogPage() {
   }, [posts, activeTab, searchQuery]);
 
   const handleToggleStatus = async (post: BlogPostItem) => {
+    // Published -> draft (unpublish); draft or archived -> published.
     const nextStatus = post.status === "published" ? "draft" : "published";
     setActionLoadingId(post._id);
 
@@ -128,16 +126,17 @@ export default function AdminBlogPage() {
       setPosts((prev) =>
         prev.map((p) => (p._id === post._id ? { ...p, status: nextStatus } : p))
       );
-      setToast({
-        type: "success",
-        message: nextStatus === "published" ? "Story published!" : "Story moved to drafts.",
-      });
-      setTimeout(() => setToast(null), 3000);
+      notify(
+        "success",
+        nextStatus === "published" ? `Published "${post.title}". It is now live on the public blog.` : `Moved "${post.title}" to drafts. It is no longer on the public blog.`,
+        {
+          label: "Undo",
+          onClick: () => void handleToggleStatus({ ...post, status: nextStatus }),
+        },
+      );
+      void loadPosts(false, true);
     } catch (err) {
-      setToast({
-        type: "error",
-        message: err instanceof Error ? err.message : "Failed to update status",
-      });
+      notify("error", describeAdminError(err, undefined, "The status could not be changed"));
     } finally {
       setActionLoadingId(null);
     }
@@ -157,262 +156,178 @@ export default function AdminBlogPage() {
 
       setPosts((prev) => prev.filter((p) => p._id !== id));
       setDeleteConfirmId(null);
-      setToast({ type: "success", message: "Story deleted successfully." });
-      setTimeout(() => setToast(null), 3000);
+      notify("success", "Story deleted.");
+      void loadPosts(false, true);
     } catch (err) {
-      setToast({
-        type: "error",
-        message: err instanceof Error ? err.message : "Failed to delete story",
-      });
+      notify("error", describeAdminError(err, undefined, "The story could not be deleted"));
     } finally {
       setActionLoadingId(null);
     }
   };
 
+  const deletingPost = posts.find((post) => post._id === deleteConfirmId);
+  const tabs: Array<{ key: typeof activeTab; label: string; count: number }> = [
+    { key: "all", label: "All", count: counts.all },
+    { key: "published", label: "Published", count: counts.published },
+    { key: "draft", label: "Drafts", count: counts.draft },
+    { key: "archived", label: "Archived", count: counts.archived },
+  ];
+
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 p-6 md:p-8 space-y-6">
-      {/* Top Header */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 border-b border-slate-800/80 pb-6">
-        <div>
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600/15 border border-indigo-500/30 text-indigo-400">
-              <BookOpen size={20} />
-            </div>
-            <div>
-              <h1 className="text-2xl font-bold tracking-tight text-slate-100">
-                Stories & Blog CMS
-              </h1>
-              <p className="text-xs text-slate-400 mt-0.5">
-                Write, publish, and manage Medium-style articles for MakeChurchEazy
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <div className="flex items-center gap-2.5">
-          <button
-            type="button"
-            onClick={() => loadPosts(true)}
-            disabled={refreshing}
-            className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 py-2 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-700 transition"
-          >
-            <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} />
-            <span>Refresh</span>
+    <AdminPage
+      title="Stories and Blog"
+      description="Write, publish and manage articles for MakeChurchEazy."
+      actions={
+        <>
+          <button type="button" onClick={() => loadPosts(true)} disabled={refreshing} className="adm-btn adm-btn--sm">
+            <RefreshCw size={14} className={refreshing ? "animate-spin" : ""} aria-hidden="true" />
+            Refresh
           </button>
-
-          <Link
-            href="/blog"
-            target="_blank"
-            className="flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-2 text-xs font-medium text-slate-300 hover:text-white hover:border-slate-700 transition"
-          >
-            <ExternalLink size={14} />
-            <span>View Public Blog</span>
+          <Link href="/blog" target="_blank" rel="noreferrer" className="adm-btn adm-btn--sm">
+            <ExternalLink size={14} aria-hidden="true" />
+            View public blog
+            <span className="sr-only"> (opens in a new tab)</span>
           </Link>
-
           <a
             href={`${process.env.NEXT_PUBLIC_API_URL || "https://api.makechurcheazy.com"}/cms`}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1.5 rounded-lg border border-indigo-500/30 bg-indigo-500/10 px-3.5 py-2 text-xs font-medium text-indigo-200 hover:border-indigo-400/50 hover:bg-indigo-500/15 transition"
+            className="adm-btn adm-btn--sm"
           >
-            <ExternalLink size={14} />
-            <span>Payload CMS</span>
+            <ExternalLink size={14} aria-hidden="true" />
+            Payload CMS
+            <span className="sr-only"> (opens in a new tab)</span>
           </a>
-
-          <Link
-            href="/admin/blog/new"
-            className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 transition"
-          >
-            <Plus size={15} />
-            <span>Write Story</span>
+          <Link href="/admin/blog/new" className="adm-btn adm-btn--primary adm-btn--sm">
+            <Plus size={15} aria-hidden="true" />
+            Write story
           </Link>
-        </div>
-      </div>
+        </>
+      }
+    >
+      {toasts}
 
-      {/* Toast notification */}
-      {toast && (
-        <div
-          className={`flex items-center justify-between rounded-xl px-4 py-3 text-sm shadow-lg ${
-            toast.type === "success"
-              ? "border border-emerald-500/30 bg-emerald-950/60 text-emerald-300"
-              : "border border-rose-500/30 bg-rose-950/60 text-rose-300"
-          }`}
-        >
-          <div className="flex items-center gap-2">
-            {toast.type === "success" ? <CheckCircle size={16} /> : <AlertCircle size={16} />}
-            <span>{toast.message}</span>
-          </div>
-          <button onClick={() => setToast(null)} className="text-slate-400 hover:text-white">
-            ×
-          </button>
-        </div>
-      )}
-
-      {/* Filter and Search Bar */}
-      <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
-        {/* Tabs */}
-        <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900/80 p-1 text-xs">
-          <button
-            onClick={() => setActiveTab("all")}
-            className={`rounded-lg px-3 py-1.5 font-medium transition ${
-              activeTab === "all"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            All ({counts.all})
-          </button>
-          <button
-            onClick={() => setActiveTab("published")}
-            className={`rounded-lg px-3 py-1.5 font-medium transition ${
-              activeTab === "published"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Published ({counts.published})
-          </button>
-          <button
-            onClick={() => setActiveTab("draft")}
-            className={`rounded-lg px-3 py-1.5 font-medium transition ${
-              activeTab === "draft"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Drafts ({counts.draft})
-          </button>
-          <button
-            onClick={() => setActiveTab("archived")}
-            className={`rounded-lg px-3 py-1.5 font-medium transition ${
-              activeTab === "archived"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            Archived ({counts.archived})
-          </button>
+      <div className="mb-4 flex flex-col items-stretch justify-between gap-3 sm:flex-row sm:items-center">
+        <div className="adm-seg" role="group" aria-label="Filter stories by status">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              type="button"
+              aria-pressed={activeTab === tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`adm-seg__item ${activeTab === tab.key ? "adm-seg__item--active" : ""}`}
+            >
+              {tab.label} ({tab.count})
+            </button>
+          ))}
         </div>
 
-        {/* Search */}
         <div className="relative min-w-[260px]">
-          <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" />
+          <Search size={14} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[var(--mce-admin-text-muted)]" />
           <input
-            type="text"
+            type="search"
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search stories, tags, authors..."
-            className="w-full rounded-xl border border-slate-800 bg-slate-900/80 pl-9 pr-3 py-1.5 text-xs text-slate-200 placeholder:text-slate-500 outline-none focus:border-indigo-500 transition"
+            placeholder="Search stories, tags, authors"
+            aria-label="Search stories"
+            className="adm-input !pl-9"
           />
         </div>
       </div>
 
-      {/* Stories List */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-24 text-slate-500">
-          <Loader2 size={32} className="animate-spin text-indigo-500 mb-3" />
-          <p className="text-sm">Loading stories...</p>
+        <div role="status" aria-label="Loading stories" className="space-y-3">
+          {[0, 1, 2, 3].map((row) => (
+            <AdminSkeleton key={row} height={104} />
+          ))}
         </div>
+      ) : loadError ? (
+        <AdminLoadError what="stories" message={loadError} onRetry={() => void loadPosts()} />
       ) : filteredPosts.length === 0 ? (
-        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-slate-800 bg-slate-900/30 py-20 px-4 text-center">
-          <PenTool size={36} className="text-slate-600 mb-3" />
-          <h3 className="text-base font-semibold text-slate-300">No stories found</h3>
-          <p className="text-xs text-slate-500 max-w-sm mt-1 mb-5">
+        <div className="adm-card adm-empty">
+          <PenTool size={28} className="mx-auto mb-3" aria-hidden="true" />
+          <div className="text-[var(--mce-admin-text)]">No stories found</div>
+          <p className="mx-auto mb-4 mt-1 max-w-sm">
             {searchQuery
-              ? `No articles matched "${searchQuery}". Try clearing your search query.`
+              ? `No stories matched "${searchQuery}". Try clearing your search.`
+              : activeTab !== "all"
+              ? "No stories have this status yet."
               : "Start sharing insights and guides with church media teams worldwide."}
           </p>
-          <Link
-            href="/admin/blog/new"
-            className="flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white shadow-sm hover:bg-indigo-500 transition"
-          >
-            <Plus size={14} />
-            <span>Write New Story</span>
+          <Link href="/admin/blog/new" className="adm-btn adm-btn--primary">
+            <Plus size={14} aria-hidden="true" />
+            Write new story
           </Link>
         </div>
       ) : (
         <div className="space-y-3">
+          {truncated && (
+            <p className="text-xs text-[var(--mce-admin-text-muted)]">
+              Showing the latest {posts.length} of {counts.all} stories. Tab counts are totals.
+            </p>
+          )}
           {filteredPosts.map((post) => (
-            <div
-              key={post._id}
-              className="group flex flex-col md:flex-row md:items-center justify-between gap-4 rounded-xl border border-slate-800/80 bg-slate-900/40 p-4 hover:border-slate-700 hover:bg-slate-900/70 transition"
-            >
-              {/* Left Details */}
-              <div className="flex items-start gap-4 flex-1 min-w-0">
+            <div key={post._id} className="adm-card flex flex-col justify-between gap-4 p-4 md:flex-row md:items-center">
+              <div className="flex min-w-0 flex-1 items-start gap-4">
                 {post.coverImage ? (
+                  // eslint-disable-next-line @next/next/no-img-element
                   <img
                     src={post.coverImage}
-                    alt={post.title}
-                    className="h-20 w-28 rounded-lg object-cover border border-slate-800 shrink-0"
+                    alt=""
+                    className="h-20 w-28 shrink-0 rounded-lg border border-[var(--mce-admin-border)] object-cover"
                   />
                 ) : (
-                  <div className="flex h-20 w-28 shrink-0 items-center justify-center rounded-lg border border-slate-800 bg-slate-950 text-slate-700">
-                    <BookOpen size={20} />
+                  <div className="flex h-20 w-28 shrink-0 items-center justify-center rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-bg)] text-[var(--mce-admin-text-muted)]">
+                    <BookOpen size={20} aria-hidden="true" />
                   </div>
                 )}
 
-                <div className="flex-1 min-w-0 space-y-1">
+                <div className="min-w-0 flex-1 space-y-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wider ${
-                        post.status === "published"
-                          ? "bg-emerald-950/80 text-emerald-400 border border-emerald-800/50"
-                          : post.status === "draft"
-                          ? "bg-amber-950/80 text-amber-400 border border-amber-800/50"
-                          : "bg-slate-800 text-slate-400 border border-slate-700"
+                      className={`adm-badge ${
+                        post.status === "published" ? "adm-badge--success" : post.status === "draft" ? "adm-badge--warning" : ""
                       }`}
                     >
-                      {post.status}
+                      <span className="adm-badge__dot" />
+                      {post.status === "published" ? "Published" : post.status === "draft" ? "Draft" : "Archived"}
                     </span>
 
                     {post.featured && (
-                      <span className="inline-flex items-center gap-1 rounded-full bg-indigo-950/80 px-2 py-0.5 text-[10px] font-semibold text-indigo-400 border border-indigo-800/50">
-                        <Sparkles size={10} />
+                      <span className="adm-badge adm-badge--info">
+                        <Sparkles size={12} aria-hidden="true" />
                         Featured
                       </span>
                     )}
 
-                    <span className="text-xs font-medium text-slate-400">
-                      {post.category}
-                    </span>
-
-                    <span className="text-xs text-slate-600">·</span>
-
-                    <span className="text-xs text-slate-500">
-                      {post.readingTimeMinutes} min read
-                    </span>
+                    <span className="text-xs font-medium text-[var(--mce-admin-text-secondary)]">{post.category}</span>
+                    <span className="text-xs text-[var(--mce-admin-text-muted)]" aria-hidden="true">·</span>
+                    <span className="text-xs text-[var(--mce-admin-text-muted)]">{post.readingTimeMinutes} min read</span>
                   </div>
 
                   <Link
                     href={`/admin/blog/${post._id}`}
-                    className="block text-base font-semibold text-slate-200 hover:text-indigo-400 transition truncate"
+                    className="block truncate text-base font-semibold text-[var(--mce-admin-text)] hover:underline"
                   >
                     {post.title}
                   </Link>
 
-                  {post.subtitle && (
-                    <p className="text-xs text-slate-400 truncate line-clamp-1">
-                      {post.subtitle}
-                    </p>
-                  )}
+                  {post.subtitle && <p className="line-clamp-1 truncate text-xs text-[var(--mce-admin-text-secondary)]">{post.subtitle}</p>}
 
-                  <div className="flex flex-wrap items-center gap-2 pt-1 text-[11px] text-slate-500">
+                  <div className="flex flex-wrap items-center gap-2 pt-1 text-xs text-[var(--mce-admin-text-muted)]">
                     <span>By {post.author.name}</span>
-                    <span>·</span>
+                    <span aria-hidden="true">·</span>
                     <span>
-                      {post.publishedAt
-                        ? `Published ${new Date(post.publishedAt).toLocaleDateString()}`
-                        : `Created ${new Date(post.createdAt).toLocaleDateString()}`}
+                      {post.status === "published" && post.publishedAt
+                        ? `Published ${formatAdminDate(post.publishedAt)}`
+                        : `Updated ${formatAdminDate(post.updatedAt || post.createdAt)}`}
                     </span>
                     {post.tags.length > 0 && (
                       <>
-                        <span>·</span>
+                        <span aria-hidden="true">·</span>
                         <div className="flex items-center gap-1">
                           {post.tags.slice(0, 3).map((tag, idx) => (
-                            <span
-                              key={idx}
-                              className="rounded bg-slate-800 px-1.5 py-0.2 text-[10px] text-slate-400"
-                            >
+                            <span key={idx} className="adm-badge">
                               #{tag}
                             </span>
                           ))}
@@ -423,18 +338,17 @@ export default function AdminBlogPage() {
                 </div>
               </div>
 
-              {/* Right Action Buttons */}
-              <div className="flex items-center gap-2 shrink-0 self-end md:self-center border-t md:border-t-0 pt-3 md:pt-0 border-slate-800/60 w-full md:w-auto justify-end">
+              <div className="flex w-full shrink-0 items-center justify-end gap-2 self-end border-t border-[var(--mce-admin-border)] pt-3 md:w-auto md:self-center md:border-t-0 md:pt-0">
                 {post.status === "published" && (
                   <a
                     href={`/blog/${post.slug}`}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs text-slate-300 hover:text-white hover:border-slate-700 transition"
-                    title="View live article"
+                    className="adm-btn adm-btn--sm"
+                    aria-label={`View live article: ${post.title} (opens in a new tab)`}
                   >
-                    <ExternalLink size={13} />
-                    <span className="hidden sm:inline">Live</span>
+                    <ExternalLink size={13} aria-hidden="true" />
+                    Live
                   </a>
                 )}
 
@@ -442,62 +356,50 @@ export default function AdminBlogPage() {
                   type="button"
                   disabled={actionLoadingId === post._id}
                   onClick={() => handleToggleStatus(post)}
-                  className={`rounded-lg border px-2.5 py-1.5 text-xs font-medium transition ${
-                    post.status === "published"
-                      ? "border-amber-900/60 bg-amber-950/20 text-amber-300 hover:bg-amber-900/40"
-                      : "border-emerald-900/60 bg-emerald-950/20 text-emerald-300 hover:bg-emerald-900/40"
-                  }`}
+                  className="adm-btn adm-btn--sm"
                 >
                   {actionLoadingId === post._id ? (
-                    <Loader2 size={13} className="animate-spin inline" />
+                    <Loader2 size={13} className="animate-spin" aria-label="Working" />
                   ) : post.status === "published" ? (
                     "Unpublish"
+                  ) : post.status === "archived" ? (
+                    "Restore and publish"
                   ) : (
                     "Publish"
                   )}
                 </button>
 
-                <Link
-                  href={`/admin/blog/${post._id}`}
-                  className="flex items-center gap-1 rounded-lg border border-slate-800 bg-slate-900 px-2.5 py-1.5 text-xs font-medium text-slate-300 hover:text-white hover:bg-slate-800 transition"
-                >
-                  <Edit size={13} />
-                  <span>Edit</span>
+                <Link href={`/admin/blog/${post._id}`} className="adm-btn adm-btn--sm">
+                  <Edit size={13} aria-hidden="true" />
+                  Edit
                 </Link>
 
-                {deleteConfirmId === post._id ? (
-                  <div className="flex items-center gap-1">
-                    <button
-                      type="button"
-                      disabled={actionLoadingId === post._id}
-                      onClick={() => handleDelete(post._id)}
-                      className="rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 transition"
-                    >
-                      Confirm
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setDeleteConfirmId(null)}
-                      className="rounded-lg border border-slate-800 bg-slate-900 px-2 py-1.5 text-xs text-slate-400 hover:text-white"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setDeleteConfirmId(post._id)}
-                    className="rounded-lg p-1.5 text-slate-500 hover:text-rose-400 hover:bg-rose-950/30 transition"
-                    title="Delete story"
-                  >
-                    <Trash2 size={14} />
-                  </button>
-                )}
+                <button
+                  type="button"
+                  onClick={() => setDeleteConfirmId(post._id)}
+                  className="adm-icon-btn"
+                  aria-label={`Delete story ${post.title}`}
+                  title="Delete story"
+                >
+                  <Trash2 size={14} aria-hidden="true" />
+                </button>
               </div>
             </div>
           ))}
         </div>
       )}
-    </div>
+
+      <AdminConfirm
+        open={deleteConfirmId !== null}
+        title="Delete story"
+        consequences={["The story is removed from the admin and, if it was published, from the public blog.", "This cannot be undone."]}
+        target={deletingPost?.title}
+        confirmLabel="Delete story"
+        tone="danger"
+        busy={actionLoadingId !== null && actionLoadingId === deleteConfirmId}
+        onCancel={() => setDeleteConfirmId(null)}
+        onConfirm={() => deleteConfirmId && void handleDelete(deleteConfirmId)}
+      />
+    </AdminPage>
   );
 }

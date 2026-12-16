@@ -1,7 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { Settings, Loader2, CheckCircle2, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslations } from "next-intl";
 import { AppUpdatesSection } from "./sections/AppUpdatesSection";
 import { TrialSection } from "./sections/TrialSection";
@@ -15,89 +14,222 @@ import { SecuritySection } from "./sections/SecuritySection";
 import { CountryPricingSection } from "./sections/CountryPricingSection";
 import { SystemControlsSection } from "./sections/SystemControlsSection";
 import { ControlsSection } from "./sections/ControlsSection";
-import { Skeleton } from "@/components/ui";
-import { cn } from "@/lib/utils";
+import {
+  AdminPage,
+  AdminTabs,
+  AdminConfirm,
+  AdminLoadError,
+  AdminBanner,
+  AdminSkeleton,
+  useAdminToast,
+  useQueryState,
+  describeAdminError,
+} from "@/components/admin/AdminUi";
 import { type PlatformSettings, DEFAULT_SETTINGS } from "./types";
 
 export type { PlatformSettings };
 
 const TABS = [
   { id: "app-updates", label: "App Updates" },
-  { id: "trial", label: "Trial", },
-  { id: "credits", label: "Credits", },
-  { id: "ambassador", label: "Ambassador", },
-  { id: "early-access", label: "Early Access", },
-  { id: "special-offers", label: "Special Offers", },
-  { id: "notifications", label: "Notifications", },
-  { id: "brand-email", label: "Brand & Email", },
-  { id: "security", label: "Security", },
-  { id: "system-controls", label: "System Controls", },
-  { id: "controls", label: "Controls", },
-  { id: "country-pricing", label: "Country Pricing", },
+  { id: "trial", label: "Trial" },
+  { id: "credits", label: "Credits" },
+  { id: "ambassador", label: "Ambassador" },
+  { id: "early-access", label: "Early Access" },
+  { id: "special-offers", label: "Special Offers" },
+  { id: "notifications", label: "Notifications" },
+  { id: "brand-email", label: "Brand & Email" },
+  { id: "security", label: "Security" },
+  { id: "controls", label: "Controls" },
+  { id: "country-pricing", label: "Country Pricing" },
 ] as const;
 
 export type TabId = (typeof TABS)[number]["id"];
 
 const STORAGE_KEY = "admin-settings-active-tab";
 
+/** Which saved settings sections each tab edits (tabs not listed manage their own data). */
+const TAB_SECTIONS: Partial<Record<TabId, Array<keyof PlatformSettings>>> = {
+  "app-updates": ["appUpdates"],
+  trial: ["trial"],
+  ambassador: ["ambassador"],
+  "early-access": ["earlyAccess"],
+  notifications: ["notifications"],
+  "brand-email": ["emailBranding"],
+  security: ["security"],
+  controls: ["system", "controls"],
+};
+
+const SECTION_LABELS: Record<string, string> = {
+  appUpdates: "App Updates",
+  trial: "Trial",
+  ambassador: "Ambassador",
+  earlyAccess: "Early Access",
+  notifications: "Notifications",
+  emailBranding: "Brand & Email",
+  security: "Security",
+  system: "Registrations and payments",
+  controls: "Controls",
+};
+
+const PROVIDER_NAMES: Record<string, string> = {
+  flutterwave: "Flutterwave",
+  paystack: "Paystack",
+  mtnMomo: "MTN Mobile Money",
+  nowpayments: "Crypto checkout",
+  bachs: "Bachs.io",
+};
+
+const FEATURE_NAMES: Record<string, string> = {
+  speechToScripture: "Speech to Scripture",
+  liveTranslation: "Live translation",
+  mobileRemote: "Mobile remote",
+  multistream: "Multistream",
+  presentationLink: "Presentation link",
+};
+
+interface RiskyChange {
+  lines: string[];
+  typedPhrase?: string;
+}
+
+/** Lists the consequences of saving a section when it switches something off (or on for everyone). */
+function describeRisk(section: keyof PlatformSettings, now: PlatformSettings, saved: PlatformSettings): RiskyChange | null {
+  const lines: string[] = [];
+  let typedPhrase: string | undefined;
+
+  if (section === "system") {
+    if (saved.system.allowPayments && !now.system.allowPayments) {
+      lines.push("All payments stop at once: no one can pay, renew or buy top-ups until this is turned back on.");
+      typedPhrase = "STOP PAYMENTS";
+    }
+    if (saved.system.allowRegistrations && !now.system.allowRegistrations) {
+      lines.push("New account creation is rejected for everyone until this is turned back on.");
+      typedPhrase = typedPhrase ? "STOP PAYMENTS" : "STOP REGISTRATIONS";
+    }
+  }
+
+  if (section === "controls") {
+    for (const key of Object.keys(now.controls.paymentProviders) as Array<keyof typeof now.controls.paymentProviders>) {
+      const was = saved.controls.paymentProviders[key] !== false;
+      const is = now.controls.paymentProviders[key] !== false;
+      if (was && !is) lines.push(`${PROVIDER_NAMES[key] || key} checkout is switched off for every user.`);
+    }
+    for (const key of Object.keys(now.controls.features) as Array<keyof typeof now.controls.features>) {
+      const was = saved.controls.features[key] !== false;
+      const is = now.controls.features[key] !== false;
+      if (was && !is) lines.push(`${FEATURE_NAMES[key] || key} is switched off for every user immediately.`);
+    }
+    if (saved.controls.signup.blockDisposableEmails !== false && now.controls.signup.blockDisposableEmails === false) {
+      lines.push("Sign-ups from temporary email addresses are allowed again, which makes trial abuse easier.");
+    }
+    if (lines.some((line) => line.includes("checkout"))) typedPhrase = "SWITCH OFF";
+  }
+
+  if (section === "appUpdates") {
+    if (!saved.appUpdates.emergencyLock && now.appUpdates.emergencyLock) {
+      lines.push("The emergency lock blocks every desktop app that is not on the latest version.");
+      typedPhrase = "LOCK APPS";
+    }
+    if (!saved.appUpdates.forceUpdatesEnabled && now.appUpdates.forceUpdatesEnabled) {
+      lines.push("Forced updates start for every user running an older version.");
+    }
+  }
+
+  return lines.length ? { lines, typedPhrase } : null;
+}
+
 export default function AdminSettingsPage() {
   const t = useTranslations();
+  const { toasts, notify } = useAdminToast();
   const [settings, setSettings] = useState<PlatformSettings>(DEFAULT_SETTINGS);
-  const [activeTab, setActiveTab] = useState<TabId>("app-updates");
+  const [savedSettings, setSavedSettings] = useState<PlatformSettings>(DEFAULT_SETTINGS);
+  const [rawTab, setTab] = useQueryState("tab", "app-updates");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [saving, setSaving] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const [pendingSave, setPendingSave] = useState<{ section: keyof PlatformSettings; risk: RiskyChange } | null>(null);
+  const [pendingTab, setPendingTab] = useState<TabId | null>(null);
 
-  const TAB_LABELS: Record<string, string> = {
-    "app-updates": String(t('admin.settings.tabs.appUpdates')),
-    "trial": String(t('admin.settings.tabs.trial')),
-    "credits": String(t('admin.settings.tabs.credits')),
-    "ambassador": String(t('admin.settings.tabs.ambassador')),
-    "early-access": "Early Access",
-    "earlyAccess": "Early Access",
-    "special-offers": "Special Offers",
-    "authentication": String(t('admin.settings.tabs.authentication')),
-    "notifications": "Notifications",
-    "brand-email": "Brand & Email",
-    "emailBranding": "Brand & Email",
-    "storage": String(t('admin.settings.tabs.storage')),
-    "security": String(t('admin.settings.tabs.security')),
-    "system-controls": "System Controls",
-    "system": "System Controls",
-    "featureFlags": "Feature Flags",
-    "controls": "Controls",
-  };
+  // Old links used ?tab=system-controls; it is now part of Controls.
+  const normalisedTab = rawTab === "system-controls" ? "controls" : rawTab;
+  const activeTab: TabId = TABS.some((tab) => tab.id === normalisedTab) ? (normalisedTab as TabId) : "app-updates";
 
-  useEffect(() => {
-    // A link like /admin/settings?tab=notifications opens that tab; otherwise reopen the last one.
-    const requested = new URLSearchParams(window.location.search).get("tab");
-    const saved = requested && TABS.some((t) => t.id === requested) ? requested : localStorage.getItem(STORAGE_KEY);
-    if (saved && TABS.some((t) => t.id === saved)) {
-      setActiveTab(saved as TabId);
-    }
-    loadSettings();
-  }, []);
-
-  const loadSettings = async () => {
+  const loadSettings = useCallback(async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch("/api/admin/platform-settings");
-      if (res.ok) {
-        const data = await res.json();
-        setSettings((prev) => ({ ...prev, ...data }));
-      }
-    } catch {
-      // Use defaults
+      if (!res.ok) throw new Error(`Failed to load settings (${res.status})`);
+      const data = await res.json();
+      const merged = { ...DEFAULT_SETTINGS, ...data } as PlatformSettings;
+      setSettings(merged);
+      setSavedSettings(merged);
+    } catch (err) {
+      setLoadError(describeAdminError(err, undefined, "Failed to load settings"));
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  const handleTabChange = (tabId: TabId) => {
-    setActiveTab(tabId);
+  useEffect(() => {
+    // With no ?tab= in the link, reopen the last tab used.
+    if (!new URLSearchParams(window.location.search).get("tab")) {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved && TABS.some((tab) => tab.id === saved) && saved !== "app-updates") setTab(saved);
+    }
+    loadSettings();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const isSectionDirty = useCallback(
+    (section: keyof PlatformSettings) => JSON.stringify(settings[section]) !== JSON.stringify(savedSettings[section]),
+    [settings, savedSettings],
+  );
+  const isTabDirty = useCallback(
+    (tab: TabId) => (TAB_SECTIONS[tab] || []).some((section) => isSectionDirty(section)),
+    [isSectionDirty],
+  );
+  const dirtyTabs = useMemo(() => TABS.filter((tab) => isTabDirty(tab.id)).map((tab) => tab.id), [isTabDirty]);
+
+  // Warn before closing the page with unsaved edits.
+  useEffect(() => {
+    if (dirtyTabs.length === 0) return;
+    const handler = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", handler);
+    return () => window.removeEventListener("beforeunload", handler);
+  }, [dirtyTabs.length]);
+
+  const switchTab = (tabId: TabId) => {
+    setTab(tabId);
     localStorage.setItem(STORAGE_KEY, tabId);
   };
 
+  const handleTabChange = (tabId: TabId) => {
+    if (tabId === activeTab) return;
+    if (isTabDirty(activeTab)) {
+      setPendingTab(tabId);
+      return;
+    }
+    switchTab(tabId);
+  };
+
+  const discardAndSwitch = () => {
+    if (!pendingTab) return;
+    const sections = TAB_SECTIONS[activeTab] || [];
+    setSettings((prev) => {
+      const next = { ...prev };
+      for (const section of sections) (next as Record<string, unknown>)[section] = savedSettings[section];
+      return next;
+    });
+    switchTab(pendingTab);
+    setPendingTab(null);
+  };
+
   const saveSection = async (section: keyof PlatformSettings) => {
+    if (loadError) return;
     setSaving(section);
     try {
       const res = await fetch("/api/admin/platform-settings", {
@@ -107,55 +239,61 @@ export default function AdminSettingsPage() {
       });
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
-        throw new Error(body.error || "Failed to save");
+        throw Object.assign(new Error(body.error || "Failed to save"), { status: res.status });
       }
-      setToast({ type: "success", message: `${TAB_LABELS[section] || section} settings saved successfully` });
-      setTimeout(() => setToast(null), 3000);
+      // Merge server-managed fields (e.g. enforcementStartedAt) back into state.
+      const saved = await res.json().catch(() => null);
+      const value = saved && saved[section] !== undefined ? saved[section] : settings[section];
+      setSettings((prev) => ({ ...prev, [section]: value }));
+      setSavedSettings((prev) => ({ ...prev, [section]: value }));
+      notify("success", `${SECTION_LABELS[section] || section} settings saved.`);
+      setPendingSave(null);
     } catch (err) {
-      const msg = err instanceof Error ? err.message : "Failed to save";
-      setToast({ type: "error", message: msg });
-      setTimeout(() => setToast(null), 5000);
+      notify("error", describeAdminError(err, (err as { status?: number }).status, "Failed to save"));
+      setPendingSave(null);
     } finally {
       setSaving(null);
     }
   };
 
-  const updateSection = <K extends keyof PlatformSettings>(
-    section: K,
-    data: PlatformSettings[K]
-  ) => {
+  /** Every Save button goes through here: risky changes need a confirmation first. */
+  const requestSave = async (section: keyof PlatformSettings) => {
+    const risk = describeRisk(section, settings, savedSettings);
+    if (risk) {
+      setPendingSave({ section, risk });
+      return;
+    }
+    await saveSection(section);
+  };
+
+  const updateSection = <K extends keyof PlatformSettings>(section: K, data: PlatformSettings[K]) => {
     setSettings((prev) => ({ ...prev, [section]: data }));
   };
 
+  const pageTitle = String(t("admin.settings.title"));
+  const pageDescription = String(t("admin.settings.description"));
+
   if (loading) {
     return (
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-        <div className="flex items-center gap-3 mb-8">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-            <Settings className="w-5 h-5" />
-          </div>
-          <div>
-            <h1 className="text-xl font-bold tracking-tight text-white">
-              {t('admin.settings.title')}
-            </h1>
-            <p className="text-sm text-slate-400 mt-0.5">
-              {t('admin.settings.description')}
-            </p>
-          </div>
+      <AdminPage title={pageTitle} description={pageDescription}>
+        <div role="status" aria-label="Loading settings" style={{ display: "grid", gap: 12 }}>
+          <AdminSkeleton height={36} />
+          <AdminSkeleton height={240} />
+          <AdminSkeleton height={160} />
         </div>
-        <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-8">
-          <div className="space-y-1 rounded-2xl border border-slate-800 bg-[#0B101E]/60 p-2">
-            {Array.from({ length: 7 }).map((_, i) => (
-              <div key={i} className="h-10 rounded-xl bg-slate-800/60 animate-pulse" />
-            ))}
-          </div>
-          <div className="space-y-6">
-            <div className="h-8 w-48 rounded-lg bg-slate-800/60 animate-pulse" />
-            <div className="h-64 rounded-2xl bg-slate-800/40 border border-slate-800 animate-pulse" />
-            <div className="h-48 rounded-2xl bg-slate-800/40 border border-slate-800 animate-pulse" />
-          </div>
-        </div>
-      </div>
+      </AdminPage>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <AdminPage title={pageTitle} description={pageDescription}>
+        <AdminLoadError
+          what="platform settings"
+          message={`${loadError} Saving is disabled so live settings are not overwritten.`}
+          onRetry={loadSettings}
+        />
+      </AdminPage>
     );
   }
 
@@ -166,7 +304,7 @@ export default function AdminSettingsPage() {
           <AppUpdatesSection
             data={settings.appUpdates}
             onChange={(d) => updateSection("appUpdates", d)}
-            onSave={() => saveSection("appUpdates")}
+            onSave={() => requestSave("appUpdates")}
             saving={saving === "appUpdates"}
           />
         );
@@ -175,7 +313,7 @@ export default function AdminSettingsPage() {
           <TrialSection
             data={settings.trial}
             onChange={(d) => updateSection("trial", d)}
-            onSave={() => saveSection("trial")}
+            onSave={() => requestSave("trial")}
             saving={saving === "trial"}
           />
         );
@@ -186,7 +324,7 @@ export default function AdminSettingsPage() {
           <AmbassadorSection
             data={settings.ambassador}
             onChange={(d) => updateSection("ambassador", d)}
-            onSave={() => saveSection("ambassador")}
+            onSave={() => requestSave("ambassador")}
             saving={saving === "ambassador"}
           />
         );
@@ -195,7 +333,7 @@ export default function AdminSettingsPage() {
           <EarlyAccessSection
             data={settings.earlyAccess}
             onChange={(d) => updateSection("earlyAccess", d)}
-            onSave={() => saveSection("earlyAccess")}
+            onSave={() => requestSave("earlyAccess")}
             saving={saving === "earlyAccess"}
           />
         );
@@ -206,7 +344,7 @@ export default function AdminSettingsPage() {
           <NotificationsSection
             data={settings.notifications}
             onChange={(d) => updateSection("notifications", d)}
-            onSave={() => saveSection("notifications")}
+            onSave={() => requestSave("notifications")}
             saving={saving === "notifications"}
           />
         );
@@ -215,7 +353,7 @@ export default function AdminSettingsPage() {
           <EmailBrandingSection
             data={settings.emailBranding}
             onChange={(d) => updateSection("emailBranding", d)}
-            onSave={() => saveSection("emailBranding")}
+            onSave={() => requestSave("emailBranding")}
             saving={saving === "emailBranding"}
           />
         );
@@ -224,27 +362,26 @@ export default function AdminSettingsPage() {
           <SecuritySection
             data={settings.security}
             onChange={(d) => updateSection("security", d)}
-            onSave={() => saveSection("security")}
+            onSave={() => requestSave("security")}
             saving={saving === "security"}
-          />
-        );
-      case "system-controls":
-        return (
-          <SystemControlsSection
-            system={settings.system}
-            onSystemChange={(d) => updateSection("system", d)}
-            onSaveSystem={() => saveSection("system")}
-            savingSystem={saving === "system"}
           />
         );
       case "controls":
         return (
-          <ControlsSection
-            data={settings.controls}
-            onChange={(d) => updateSection("controls", d)}
-            onSave={() => saveSection("controls")}
-            saving={saving === "controls"}
-          />
+          <div style={{ display: "grid", gap: 32 }}>
+            <SystemControlsSection
+              system={settings.system}
+              onSystemChange={(d) => updateSection("system", d)}
+              onSaveSystem={() => requestSave("system")}
+              savingSystem={saving === "system"}
+            />
+            <ControlsSection
+              data={settings.controls}
+              onChange={(d) => updateSection("controls", d)}
+              onSave={() => requestSave("controls")}
+              saving={saving === "controls"}
+            />
+          </div>
         );
       case "country-pricing":
         return <CountryPricingSection />;
@@ -253,73 +390,57 @@ export default function AdminSettingsPage() {
     }
   };
 
+  const tabItems = TABS.map((tab) => ({
+    id: tab.id,
+    label: tab.label,
+    badge: dirtyTabs.includes(tab.id) ? (
+      <span title="Unsaved changes">
+        <span aria-hidden="true">*</span>
+        <span className="sr-only"> (unsaved changes)</span>
+      </span>
+    ) : undefined,
+  }));
+
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 py-8">
-      <div className="flex items-center gap-3 mb-8">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-          <Settings className="w-5 h-5" />
+    <AdminPage title={pageTitle} description={pageDescription}>
+      {toasts}
+      <AdminTabs label="Settings sections" tabs={tabItems} value={activeTab} onChange={handleTabChange} />
+      <div style={{ height: 16 }} />
+
+      {isTabDirty(activeTab) ? (
+        <div style={{ marginBottom: 16 }}>
+          <AdminBanner tone="warning">
+            <strong>Unsaved changes.</strong> Use Save in this section to apply them. Switching tabs will ask before discarding them.
+          </AdminBanner>
         </div>
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-white">
-            {t('admin.settings.title')}
-          </h1>
-          <p className="text-sm text-slate-400 mt-0.5">
-            {t('admin.settings.description')}
-          </p>
-        </div>
+      ) : null}
+
+      <div role="tabpanel" id={`adm-tab-panel-${activeTab}`} aria-labelledby={`adm-tab-${activeTab}`}>
+        {renderSection()}
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-[240px_1fr] gap-8 min-h-[600px]">
-        {/* Sidebar */}
-        <nav className="space-y-1 bg-[#0B101E]/60 border border-slate-800 p-2 rounded-2xl h-fit">
-          {TABS.map((tab) => (
-            <button
-              key={tab.id}
-              onClick={() => handleTabChange(tab.id)}
-              className={cn(
-                "w-full flex items-center gap-2.5 px-3.5 h-10 rounded-xl text-sm font-medium transition-all text-left",
-                activeTab === tab.id
-                  ? "bg-indigo-600 text-white shadow-lg shadow-indigo-600/20 font-semibold"
-                  : "text-slate-400 hover:bg-slate-800/60 hover:text-slate-200"
-              )}
-            >
-              {/* <span className="text-base">{tab.icon}</span> */}
-              {TAB_LABELS[tab.id] || tab.label}
-              {saving === (
-                tab.id === "early-access"
-                  ? "earlyAccess"
-                  : tab.id === "brand-email"
-                    ? "emailBranding"
-                    : tab.id
-              ) && (
-                <Loader2 className="w-3.5 h-3.5 ml-auto animate-spin" />
-              )}
-            </button>
-          ))}
-        </nav>
+      <AdminConfirm
+        open={Boolean(pendingSave)}
+        title={`Save ${pendingSave ? SECTION_LABELS[pendingSave.section] || pendingSave.section : ""} changes`}
+        consequences={pendingSave?.risk.lines || []}
+        typedPhrase={pendingSave?.risk.typedPhrase}
+        tone="danger"
+        confirmLabel="Save changes"
+        busy={Boolean(saving)}
+        onConfirm={() => pendingSave && saveSection(pendingSave.section)}
+        onCancel={() => setPendingSave(null)}
+      />
 
-        {/* Content */}
-        <div>{renderSection()}</div>
-      </div>
-
-      {/* Save feedback toast */}
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
-          <div className={cn(
-            "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl border backdrop-blur-md",
-            toast.type === "success"
-              ? "bg-slate-900/95 border-emerald-500/40 text-emerald-300 shadow-emerald-950/30"
-              : "bg-slate-900/95 border-rose-500/40 text-rose-300 shadow-rose-950/30"
-          )}>
-            {toast.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-            ) : (
-              <XCircle className="w-4 h-4 shrink-0 text-rose-400" />
-            )}
-            <span>{toast.message}</span>
-          </div>
-        </div>
-      )}
-    </div>
+      <AdminConfirm
+        open={Boolean(pendingTab)}
+        title="Discard unsaved changes"
+        consequences={["You have edits in this tab that are not saved. Leaving the tab throws them away."]}
+        confirmLabel="Discard and switch"
+        cancelLabel="Keep editing"
+        tone="danger"
+        onConfirm={discardAndSwitch}
+        onCancel={() => setPendingTab(null)}
+      />
+    </AdminPage>
   );
 }

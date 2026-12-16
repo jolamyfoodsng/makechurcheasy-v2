@@ -12,10 +12,6 @@ dist/
 build/
 
 # Deployments & Cloud
-.netlify/
-**/.netlify/
-.vercel/
-**/.vercel/
 .wrangler/
 **/.wrangler/
 
@@ -25,7 +21,6 @@ build/
 .env*.local
 !.env.example
 !.env.local.example
-!.env.vercel.example
 
 # OS & Logs
 .DS_Store

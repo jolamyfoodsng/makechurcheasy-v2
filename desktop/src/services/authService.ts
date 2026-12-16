@@ -56,7 +56,7 @@ function isLocalApiBase(apiBase: string): boolean {
 
 function shouldTryNextApiBase(response?: Response): boolean {
   if (!response) return true;
-  // Vercel returns 402 when this legacy hostname points at a disabled deploy.
+  // The old hosting returns 402 when this legacy hostname points at a disabled deploy.
   // Treat it as an unavailable origin and retry the active Cloudflare API.
   return response.status === 402 || response.status === 404 || response.status >= 500;
 }

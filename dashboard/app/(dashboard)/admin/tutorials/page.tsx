@@ -18,6 +18,7 @@ import {
   Youtube,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AdminConfirm, AdminLoadError, AdminModal, AdminPage, describeAdminError, useAdminToast } from "@/components/admin/AdminUi";
 
 type Release = "current" | "legacy";
 
@@ -142,7 +143,10 @@ export default function AdminTutorialsPage() {
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const { toasts, notify } = useAdminToast();
+  const setToast = (item: { type: "success" | "error"; message: string }) => notify(item.type, item.message);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [deleteId, setDeleteId] = useState<string | null>(null);
 
   // YouTube Playlist Import State
   const [showImportModal, setShowImportModal] = useState(false);
@@ -152,16 +156,14 @@ export default function AdminTutorialsPage() {
 
   const load = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch("/api/admin/tutorial-playlists", { credentials: "include" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Failed to load tutorials");
       setPlaylists(Array.isArray(body.playlists) ? body.playlists : []);
     } catch (error) {
-      setToast({
-        type: "error",
-        message: error instanceof Error ? error.message : "Failed to load tutorials",
-      });
+      setLoadError(describeAdminError(error, undefined, "Tutorials failed to load"));
     } finally {
       setLoading(false);
     }
@@ -170,12 +172,6 @@ export default function AdminTutorialsPage() {
   useEffect(() => {
     void load();
   }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const update = <K extends keyof FormState>(key: K, value: FormState[K]) => {
     setForm((current) => ({ ...current, [key]: value }));
@@ -324,10 +320,6 @@ export default function AdminTutorialsPage() {
     const targetPlaylist = playlists.find((p) => p.playlistId === targetId);
     const title = targetPlaylist?.title || "this playlist";
 
-    if (!window.confirm(`Are you sure you want to delete "${title}"? This will remove it from the desktop app.`)) {
-      return;
-    }
-
     setSaving(true);
     try {
       const response = await fetch(
@@ -342,7 +334,8 @@ export default function AdminTutorialsPage() {
         setSelectedId(null);
         setForm(blankForm());
       }
-      setToast({ type: "success", message: `Playlist "${title}" deleted successfully.` });
+      setDeleteId(null);
+      setToast({ type: "success", message: `Playlist "${title}" deleted.` });
     } catch (error) {
       setToast({
         type: "error",
@@ -354,18 +347,16 @@ export default function AdminTutorialsPage() {
   };
 
   return (
-    <div className="mx-auto w-full max-w-7xl space-y-6 p-6 pb-16 md:p-8">
+    <AdminPage
+      title="Tutorials and training playlists"
+      description="Import YouTube playlists or publish step-by-step videos shown in the desktop app."
+      wide
+    >
+      {toasts}
+      <div className="space-y-6">
       {/* Header */}
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-violet-400">
-            Desktop Learning Centre
-          </p>
-          <h1 className="mt-1 text-2xl font-bold text-slate-50">Tutorials & Training Playlists</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Import YouTube playlists or publish step-by-step videos shown in the desktop app.
-          </p>
-        </div>
+        <div />
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
@@ -404,52 +395,59 @@ export default function AdminTutorialsPage() {
           </div>
 
           {loading ? (
-            <div className="flex min-h-28 items-center justify-center text-sm text-slate-400">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Loading playlists...
+            <div role="status" className="flex min-h-28 items-center justify-center text-sm text-slate-400">
+              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> Loading playlists
             </div>
+          ) : loadError ? (
+            <AdminLoadError what="playlists" message={loadError} onRetry={() => void load()} />
           ) : playlists.length ? (
             <div className="space-y-1.5 overflow-y-auto max-h-[700px] pr-1">
               {playlists.map((playlist) => (
                 <div
                   key={playlist.playlistId}
                   className={cn(
-                    "group relative flex items-center justify-between rounded-lg border px-3 py-2.5 transition text-left cursor-pointer",
+                    "group relative flex items-center justify-between rounded-lg border px-3 py-2.5 transition text-left",
                     selectedId === playlist.playlistId
                       ? "border-violet-500/60 bg-violet-500/10"
                       : "border-transparent bg-slate-950/40 hover:bg-slate-800/80"
                   )}
-                  onClick={() => selectPlaylist(playlist)}
                 >
-                  <div className="min-w-0 flex-1 pr-2">
+                  <button
+                    type="button"
+                    className="min-w-0 flex-1 pr-2 text-left"
+                    aria-pressed={selectedId === playlist.playlistId}
+                    onClick={() => selectPlaylist(playlist)}
+                  >
                     <div className="flex items-center gap-1.5">
                       <strong className="truncate text-sm text-slate-100">{playlist.title}</strong>
                     </div>
                     <span className="mt-1 block text-xs text-slate-400">
                       {playlist.videos.length} video{playlist.videos.length === 1 ? "" : "s"} · {playlist.category}
                     </span>
-                  </div>
+                  </button>
 
                   {/* Actions: Enabled indicator + Delete */}
                   <div className="flex items-center gap-1">
                     {playlist.enabled ? (
-                      <span title="Visible in app">
-                        <Eye className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+                      <span className="inline-flex items-center gap-1 text-xs text-emerald-400" title="Visible in app">
+                        <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Visible
                       </span>
                     ) : (
-                      <span title="Hidden">
-                        <EyeOff className="h-3.5 w-3.5 shrink-0 text-slate-500" />
+                      <span className="inline-flex items-center gap-1 text-xs text-slate-400" title="Hidden">
+                        <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Hidden
                       </span>
                     )}
                     <button
                       type="button"
                       onClick={(e) => {
                         e.stopPropagation();
-                        void deletePlaylist(playlist.playlistId);
+                        setDeleteId(playlist.playlistId);
                       }}
-                      className="opacity-0 group-hover:opacity-100 p-1 rounded hover:bg-rose-950/50 text-rose-400 transition"
+                      className="p-1 rounded opacity-60 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-rose-950/50 text-rose-400 transition"
                       title="Delete playlist"
+                      aria-label={`Delete playlist ${playlist.title}`}
                     >
-                      <Trash2 className="h-3.5 w-3.5" />
+                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
                     </button>
                   </div>
                 </div>
@@ -785,7 +783,7 @@ export default function AdminTutorialsPage() {
                         <div className="mt-3 flex items-center gap-3">
                           <img
                             src={video.thumbnailUrl}
-                            alt=""
+                            alt={`Thumbnail for ${video.title || "this video"}`}
                             className="h-12 w-20 rounded object-cover border border-slate-800 bg-slate-900 shrink-0"
                           />
                           <p className="text-xs text-slate-400 line-clamp-2">
@@ -833,111 +831,67 @@ export default function AdminTutorialsPage() {
         </section>
       </div>
 
-      {/* Import from YouTube Modal */}
-      {showImportModal && (
-        <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4 animate-in fade-in"
-          onClick={(e) => {
-            if (e.target === e.currentTarget && !importing) setShowImportModal(false);
-          }}
-        >
-          <div className="w-full max-w-lg rounded-2xl border border-slate-800 bg-slate-900 p-6 shadow-2xl space-y-5 text-slate-100">
-            <div className="flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3">
-                <div className="grid h-10 w-10 place-items-center rounded-xl bg-red-600/20 border border-red-500/30 text-red-400">
-                  <Youtube className="h-5 w-5" />
-                </div>
-                <div>
-                  <h3 className="text-base font-bold text-white">Import from YouTube Playlist</h3>
-                  <p className="text-xs text-slate-400">
-                    Extracts all videos, titles, descriptions, and thumbnails automatically.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowImportModal(false)}
-                disabled={importing}
-                className="rounded-lg p-1 text-slate-400 hover:text-slate-100 hover:bg-slate-800"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
+      </div>
 
-            <div className="space-y-4 text-xs">
-              <label className="block">
-                <span className="mb-1 block font-semibold text-slate-300">
-                  YouTube Playlist Link or ID <span className="text-red-400">*</span>
-                </span>
-                <input
-                  className={fieldClass}
-                  value={importUrl}
-                  onChange={(e) => setImportUrl(e.target.value)}
-                  placeholder="https://www.youtube.com/playlist?list=PL..."
-                  autoFocus
-                />
-                <span className="mt-1 block text-[11px] text-slate-500">
-                  Example: <code>https://www.youtube.com/playlist?list=PLRua6gJfgC0o</code>
-                </span>
-              </label>
-
-              <label className="block">
-                <span className="mb-1 block font-semibold text-slate-300">Category</span>
-                <input
-                  className={fieldClass}
-                  value={importCategory}
-                  onChange={(e) => setImportCategory(e.target.value)}
-                  placeholder="e.g. OBS & Presentation, Getting started"
-                />
-              </label>
-            </div>
-
-            <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800">
-              <button
-                type="button"
-                disabled={importing}
-                onClick={() => setShowImportModal(false)}
-                className="px-4 h-9 rounded-lg text-xs font-semibold text-slate-400 hover:text-slate-200"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={importing || !importUrl.trim()}
-                onClick={() => void importFromYouTube()}
-                className="inline-flex items-center gap-2 px-4 h-9 rounded-lg bg-red-600 hover:bg-red-500 text-xs font-semibold text-white transition disabled:opacity-50"
-              >
-                {importing ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" /> Fetching videos...
-                  </>
-                ) : (
-                  <>
-                    <Youtube className="h-3.5 w-3.5" /> Fetch & Load Videos
-                  </>
-                )}
-              </button>
-            </div>
-          </div>
+      <AdminModal
+        open={showImportModal}
+        title="Import from YouTube playlist"
+        description="Extracts all videos, titles, descriptions and thumbnails automatically."
+        onClose={() => {
+          if (!importing) setShowImportModal(false);
+        }}
+        dirty={Boolean(importUrl.trim())}
+        footer={
+          <>
+            <button type="button" className="adm-btn" disabled={importing} onClick={() => setShowImportModal(false)}>
+              Cancel
+            </button>
+            <button type="button" className="adm-btn adm-btn--primary" disabled={importing || !importUrl.trim()} onClick={() => void importFromYouTube()}>
+              {importing ? "Fetching videos…" : "Fetch and load videos"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          <label className="block">
+            <span className="adm-label">YouTube playlist link or ID</span>
+            <input
+              className="adm-input"
+              data-autofocus
+              value={importUrl}
+              onChange={(e) => setImportUrl(e.target.value)}
+              placeholder="https://www.youtube.com/playlist?list=PL..."
+            />
+            <span className="adm-hint">
+              Example: <code>https://www.youtube.com/playlist?list=PLRua6gJfgC0o</code>
+            </span>
+          </label>
+          <label className="block">
+            <span className="adm-label">Category</span>
+            <input
+              className="adm-input"
+              value={importCategory}
+              onChange={(e) => setImportCategory(e.target.value)}
+              placeholder="e.g. OBS & Presentation, Getting started"
+            />
+          </label>
         </div>
-      )}
+      </AdminModal>
 
-      {/* Toast */}
-      {toast && (
-        <div
-          className={cn(
-            "fixed bottom-6 right-6 z-50 max-w-sm rounded-xl border px-4 py-3 text-sm font-medium shadow-2xl animate-in slide-in-from-bottom-2",
-            toast.type === "success"
-              ? "border-emerald-700 bg-emerald-950/95 text-emerald-200"
-              : "border-rose-700 bg-rose-950/95 text-rose-200"
-          )}
-        >
-          <div className="flex items-center gap-2">
-            <Video className="h-4 w-4 shrink-0" />
-            <span>{toast.message}</span>
-          </div>
-        </div>
-      )}
-    </div>
+      <AdminConfirm
+        open={deleteId !== null}
+        title="Delete playlist"
+        consequences={[
+          "Deleting the playlist also removes it from the desktop app, so users no longer see it in Tutorials.",
+          "This is permanent. The videos on YouTube are not touched.",
+        ]}
+        target={playlists.find((p) => p.playlistId === deleteId)?.title}
+        confirmLabel="Delete playlist"
+        tone="danger"
+        busy={saving}
+        onCancel={() => setDeleteId(null)}
+        onConfirm={() => void deletePlaylist(deleteId || undefined)}
+      />
+    </AdminPage>
   );
 }

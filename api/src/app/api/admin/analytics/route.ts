@@ -16,6 +16,12 @@ import { requireAdmin } from "@/lib/adminAuth";
 import clientPromise from "@/lib/mongodb";
 import { COLLECTIONS, getPlanConfig } from "@/lib/db";
 import { getGatewayPaymentAnalytics } from "@/lib/paymentAnalytics";
+import {
+  buildCountryAliases,
+  churchKey,
+  getCustomerSegments,
+  normalizeCountryForCounting,
+} from "@/lib/adminSegments";
 
 export const dynamic = "force-dynamic";
 
@@ -103,28 +109,32 @@ export async function GET(req: NextRequest) {
 
     // ── Overview KPIs ───────────────────────────────────────────────────
 
-    const [totalUsers, activeUsersAgg, paidCount, ambassadorCount, totalChurches] = await Promise.all([
-      usersCol.countDocuments({}),
+    const liveUsers = { status: { $ne: "deleted" } };
+    const [totalUsers, activeUsersAgg, ambassadorCount, churchNames, segments] = await Promise.all([
+      usersCol.countDocuments(liveUsers),
       usersCol.aggregate([
+        { $match: liveUsers },
         { $addFields: { normalizedLastLogin: coerceDateExpression("lastLogin") } },
         { $match: { normalizedLastLogin: { $gte: thirtyDaysAgo } } },
         { $count: "count" },
       ]).toArray(),
-      usersCol.countDocuments({ plan: { $in: paidTiers } }),
-      usersCol.countDocuments({ "ambassador.active": true }),
-      usersCol.distinct("churchName").then((names) => names.filter(Boolean).length),
+      usersCol.countDocuments({ "ambassador.active": true, ...liveUsers }),
+      usersCol.distinct("churchName", liveUsers),
+      getCustomerSegments(db, paidTiers, now),
     ]);
     const activeUsers = activeUsersAgg[0]?.count || 0;
+    const paidCount = segments.paying;
+    const totalChurches = new Set(churchNames.map(churchKey).filter(Boolean)).size;
+    const countryAliases = await buildCountryAliases(db);
 
     // Countries and demographics from user/church profile documents.
-    const [userCountryAgg, genderAgg, profileChurchSizeAgg, userChurchSizeAgg, churchProfileCount] = await Promise.all([
+    const [rawCountryAgg, genderAgg, profileChurchSizeAgg, userChurchSizeAgg, churchProfileCount] = await Promise.all([
       usersCol.aggregate([
-        { $match: { country: { $exists: true, $nin: [null, ""] } } },
+        { $match: { country: { $exists: true, $nin: [null, ""] }, ...liveUsers } },
         { $group: { _id: "$country", count: { $sum: 1 } } },
-        { $sort: { count: -1 } },
       ]).toArray(),
       usersCol.aggregate([
-        { $match: { gender: { $exists: true, $nin: [null, ""] } } },
+        { $match: { gender: { $exists: true, $nin: [null, ""] }, ...liveUsers } },
         { $group: { _id: "$gender", count: { $sum: 1 } } },
         { $sort: { count: -1 } },
       ]).toArray(),
@@ -141,6 +151,15 @@ export async function GET(req: NextRequest) {
       db.collection(COLLECTIONS.CHURCH_PROFILES).countDocuments({}),
     ]);
 
+    // "Nigeria", "NG" and "nigeria " are one country.
+    const countryTotals = new Map<string, number>();
+    for (const row of rawCountryAgg) {
+      const key = normalizeCountryForCounting(row._id, countryAliases);
+      if (key) countryTotals.set(key, (countryTotals.get(key) || 0) + (row.count || 0));
+    }
+    const userCountryAgg = [...countryTotals.entries()]
+      .map(([country, count]) => ({ _id: country, count }))
+      .sort((a, b) => b.count - a.count);
     const usersWithCountry = userCountryAgg.reduce((sum, c) => sum + (c.count || 0), 0);
     const usersWithGender = genderAgg.reduce((sum, g) => sum + (g.count || 0), 0);
     const churchSizeSource = profileChurchSizeAgg.length > 0 ? profileChurchSizeAgg : userChurchSizeAgg;
@@ -198,7 +217,7 @@ export async function GET(req: NextRequest) {
     const userGrowthAgg = await usersCol
       .aggregate([
         { $addFields: { normalizedCreatedAt: coerceDateExpression("createdAt") } },
-        { $match: { normalizedCreatedAt: { $ne: null } } },
+        { $match: { normalizedCreatedAt: { $ne: null }, ...liveUsers } },
         {
           $group: {
             _id: {
@@ -214,59 +233,45 @@ export async function GET(req: NextRequest) {
     const userGrowthChart = buildMonthChart(userGrowthAgg);
 
     // ── Church Growth (monthly for last 12 months) ──────────────────────
+    // A church is counted once, in the month its first member signed up.
 
-    const churchGrowthAgg = await usersCol
+    const churchFirstSeen = await usersCol
       .aggregate([
         { $addFields: { normalizedCreatedAt: coerceDateExpression("createdAt") } },
         {
           $match: {
             churchName: { $exists: true, $nin: [null, ""] },
             normalizedCreatedAt: { $ne: null },
+            ...liveUsers,
           },
         },
         {
           $group: {
-            _id: {
-              year: { $year: "$normalizedCreatedAt" },
-              month: { $month: "$normalizedCreatedAt" },
-            },
-            count: { $sum: 1 },
+            _id: { $toLower: { $trim: { input: "$churchName" } } },
+            firstSignup: { $min: "$normalizedCreatedAt" },
           },
         },
-        { $sort: { "_id.year": 1, "_id.month": 1 } },
       ])
       .toArray();
-    const churchGrowthChart = buildMonthChart(churchGrowthAgg);
 
-    // ── Church Analytics ────────────────────────────────────────────────
+    const churchMonthCounts = new Map<string, number>();
+    for (const row of churchFirstSeen) {
+      const d = new Date(row.firstSignup);
+      const key = `${d.getFullYear()}-${d.getMonth() + 1}`;
+      churchMonthCounts.set(key, (churchMonthCounts.get(key) || 0) + 1);
+    }
+    const churchGrowthAgg = [...churchMonthCounts.entries()].map(([key, count]) => {
+      const [year, month] = key.split("-").map(Number);
+      return { _id: { year, month }, count };
+    });
+    const churchGrowthChart = buildMonthChart(churchGrowthAgg);
 
     const startOfMonth = new Date(now.getFullYear(), now.getMonth(), 1);
     const startOfLastMonth = new Date(now.getFullYear(), now.getMonth() - 1, 1);
-
-    const [churchesThisMonthAgg, churchesLastMonthAgg] = await Promise.all([
-      usersCol.aggregate([
-        { $addFields: { normalizedCreatedAt: coerceDateExpression("createdAt") } },
-        {
-          $match: {
-            churchName: { $exists: true, $nin: [null, ""] },
-            normalizedCreatedAt: { $gte: startOfMonth },
-          },
-        },
-        { $count: "count" },
-      ]).toArray(),
-      usersCol.aggregate([
-        { $addFields: { normalizedCreatedAt: coerceDateExpression("createdAt") } },
-        {
-          $match: {
-            churchName: { $exists: true, $nin: [null, ""] },
-            normalizedCreatedAt: { $gte: startOfLastMonth, $lt: startOfMonth },
-          },
-        },
-        { $count: "count" },
-      ]).toArray(),
-    ]);
-    const churchesThisMonth = churchesThisMonthAgg[0]?.count || 0;
-    const churchesLastMonth = churchesLastMonthAgg[0]?.count || 0;
+    const churchesThisMonth = churchFirstSeen.filter((r) => new Date(r.firstSignup) >= startOfMonth).length;
+    const churchesLastMonth = churchFirstSeen.filter(
+      (r) => new Date(r.firstSignup) >= startOfLastMonth && new Date(r.firstSignup) < startOfMonth,
+    ).length;
 
     const churchGrowth = churchesLastMonth > 0
       ? +(((churchesThisMonth - churchesLastMonth) / churchesLastMonth) * 100).toFixed(1)
@@ -298,30 +303,15 @@ export async function GET(req: NextRequest) {
 
     // ── Subscription Analytics ──────────────────────────────────────────
 
-    const planAgg = await usersCol
-      .aggregate([
-        { $group: { _id: { $ifNull: ["$plan", "free"] }, count: { $sum: 1 } } },
-      ])
-      .toArray();
-
-    const planCounts: Record<string, number> = {};
-    for (const doc of planAgg) {
-      planCounts[doc._id] = doc.count;
-    }
-
-    const planDistribution = Object.entries(config.plans).map(([tier, cfg]) => ({
-      plan: cfg.label || tier,
-      tier,
-      count: planCounts[tier] || 0,
-    }));
-
-    if (planCounts["free"]) {
-      planDistribution.unshift({
-        plan: "Free",
-        tier: "free",
-        count: planCounts["free"],
-      });
-    }
+    // Groups that add up to the total: customers by plan, then given, trial and free.
+    const planDistribution = [
+      { plan: "Free", tier: "free", count: segments.free },
+      { plan: "On a free trial", tier: "trial", count: segments.trial },
+      ...Object.entries(config.plans)
+        .filter(([tier]) => tier !== "free" && tier !== "trial")
+        .map(([tier, cfg]) => ({ plan: cfg.label || tier, tier, count: segments.payingByTier[tier] || 0 })),
+      { plan: "Plan given by us", tier: "granted", count: segments.granted },
+    ];
 
     // ── Credit Analytics ────────────────────────────────────────────────
 
@@ -412,14 +402,10 @@ export async function GET(req: NextRequest) {
         (eventCounts["bible_search"] || 0) + (eventCounts["bible_search_version"] || 0),
       worshipPresentations: eventCounts["worship_song_presented"] || 0,
       mediaPresentations: eventCounts["media_presented"] || 0,
-      voiceSessions:
-        (eventCounts["voice_session_started"] || 0) +
-        (eventCounts["voice_session_completed"] || 0),
-      transcriptViews:
-        (eventCounts["transcript_created"] || 0) +
-        (eventCounts["transcript_exported"] || 0),
-      themesCreated:
-        (eventCounts["theme_created"] || 0) + (eventCounts["theme_applied"] || 0),
+      // Each count is one kind of event, so the label says what it counts.
+      voiceSessions: eventCounts["voice_session_started"] || 0,
+      transcriptViews: eventCounts["transcript_created"] || 0,
+      themesCreated: eventCounts["theme_created"] || 0,
     };
 
     // ── Signup Chart ────────────────────────────────────────────────────
@@ -430,7 +416,6 @@ export async function GET(req: NextRequest) {
       .toArray();
 
     const signupChart: { date: string; signups: number }[] = [];
-    const revenueChartPlaceholder: { date: string; revenue: number }[] = [];
     for (let i = days - 1; i >= 0; i--) {
       const d = new Date(now);
       d.setDate(d.getDate() - i);
@@ -438,7 +423,6 @@ export async function GET(req: NextRequest) {
       const label = d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
       const doc = metricsDocs.find((m) => m.date === key);
       signupChart.push({ date: label, signups: doc?.signups || 0 });
-      revenueChartPlaceholder.push({ date: label, revenue: 0 });
     }
 
     // ── Bible Analytics ─────────────────────────────────────────────────
@@ -452,7 +436,10 @@ export async function GET(req: NextRequest) {
       ])
       .toArray();
 
-    const totalBibleSessions = bibleEvents.reduce((sum, e) => sum + e.count, 0);
+    const totalBibleSessions = await eventsCol.countDocuments({
+      event: { $in: ["bible_search", "bible_search_version"] },
+      timestamp: { $gte: since },
+    });
 
     // ── Worship Analytics ───────────────────────────────────────────────
 
@@ -496,32 +483,24 @@ export async function GET(req: NextRequest) {
       transcriptCounts[doc._id] = doc.count;
     }
 
-    // ── Retention ───────────────────────────────────────────────────────
+    // ── Weekly activity ─────────────────────────────────────────────────
+    // Average daily active users in each week. (This used to be shown as
+    // "retention", but it only measured how many days had any activity.)
 
-    const retentionData: { date: string; value: number }[] = [];
-    const weekMap = new Map<string, { active: Set<string>; total: number }>();
-
+    const weekMap = new Map<string, { sum: number; days: number }>();
     for (const doc of metricsDocs) {
       const d = new Date(doc.date);
       const weekStart = new Date(d);
       weekStart.setDate(d.getDate() - d.getDay());
       const weekKey = weekStart.toISOString().slice(0, 10);
-      if (!weekMap.has(weekKey)) {
-        weekMap.set(weekKey, { active: new Set(), total: 0 });
-      }
-      const bucket = weekMap.get(weekKey)!;
-      bucket.total++;
-      if ((doc.activeUsers || 0) > 0) {
-        bucket.active.add(doc.date);
-      }
+      const bucket = weekMap.get(weekKey) || { sum: 0, days: 0 };
+      bucket.sum += doc.activeUsers || 0;
+      bucket.days += 1;
+      weekMap.set(weekKey, bucket);
     }
-
-    for (const [week, data] of weekMap) {
-      retentionData.push({
-        date: week,
-        value: data.total > 0 ? Math.round((data.active.size / data.total) * 100) : 0,
-      });
-    }
+    const retentionData = [...weekMap.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([date, bucket]) => ({ date, value: bucket.days > 0 ? Math.round(bucket.sum / bucket.days) : 0 }));
 
     // ════════════════════════════════════════════════════════════════════════
     //  RESPONSE
@@ -565,7 +544,6 @@ export async function GET(req: NextRequest) {
       product: {
         featureUsage,
         signupChart,
-        revenueChart: revenueChartPlaceholder,
         retentionData,
         bibleAnalytics: {
           mostUsedVersions: bibleEvents.map((e) => ({ name: e._id, count: e.count })),

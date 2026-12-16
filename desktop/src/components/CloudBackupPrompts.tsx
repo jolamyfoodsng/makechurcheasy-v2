@@ -39,6 +39,8 @@ function NewDeviceRestorePrompt() {
   const [phase, setPhase] = useState<"ask" | "working" | "done" | "error">("ask");
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
   const [message, setMessage] = useState("");
+  // "Continue in background": the dialog steps aside and the download keeps going.
+  const [background, setBackground] = useState(false);
 
   const userId = user?.id;
   useEffect(() => {
@@ -75,14 +77,39 @@ function NewDeviceRestorePrompt() {
         includeFiles: true,
         onProgress: (done, total) => setProgress({ done, total }),
       });
+      setBackground(false);
       setPhase("done");
     } catch (err) {
       setMessage(err instanceof Error ? err.message : "Download failed.");
+      setBackground(false);
       setPhase("error");
     }
   }, []);
 
   if (!offer) return null;
+
+  if (phase === "working" && background) {
+    return (
+      <div
+        role="status"
+        style={{
+          position: "fixed",
+          right: 16,
+          bottom: 16,
+          zIndex: 9000,
+          padding: "8px 12px",
+          fontSize: 13,
+          color: "var(--text-primary)",
+          background: "var(--surface)",
+          border: "1px solid var(--border)",
+          borderRadius: "var(--radius-lg)",
+        }}
+      >
+        Downloading your content in the background
+        {progress && progress.total > 0 ? ` (${progress.done} of ${progress.total})` : "…"}
+      </div>
+    );
+  }
 
   const from = offer.fromDeviceName ? ` from ${offer.fromDeviceName}` : "";
   const when = offer.updatedAt ? new Date(offer.updatedAt).toLocaleString() : null;
@@ -123,7 +150,7 @@ function NewDeviceRestorePrompt() {
       tone="brand"
       icon={<CloudDownload size={26} />}
       title="Welcome to this computer"
-      onClose={phase === "working" ? undefined : skip}
+      onClose={phase === "working" ? () => setBackground(true) : skip}
       closeOnBackdrop={false}
       extra={
         phase === "working" && progress && progress.total > 0 ? (
@@ -132,7 +159,9 @@ function NewDeviceRestorePrompt() {
       }
       hint="You can do this later from Settings, under Cloud backup."
       actions={[
-        { label: "Not now", variant: "ghost", onClick: skip, disabled: phase === "working" },
+        phase === "working"
+          ? { label: "Continue in background", variant: "ghost" as const, onClick: () => setBackground(true) }
+          : { label: "Not now", variant: "ghost" as const, onClick: skip },
         {
           label: phase === "working" ? "Downloading…" : "Download my content",
           variant: "primary",

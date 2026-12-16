@@ -87,6 +87,8 @@ export default function SubscriptionPage() {
   } = useSubscription();
 
   const [cancellingChange, setCancellingChange] = useState(false);
+  const [autoRenewBusy, setAutoRenewBusy] = useState(false);
+  const [autoRenewMessage, setAutoRenewMessage] = useState<{ type: "error" | "ok"; text: string } | null>(null);
   const [connectedDevices, setConnectedDevices] = useState<number | null>(null);
 
   useEffect(() => {
@@ -271,7 +273,7 @@ export default function SubscriptionPage() {
             {isOnTrial && trialEndsAt ? (
               <p className="mt-1 text-sm text-amber-700">Trial ends {formatDate(trialEndsAt.toISOString())}</p>
             ) : renewalDate && !isFreePlan ? (
-              <p className="mt-1 text-sm text-slate-500">{isCancelling ? "Ends" : gift ? "Ends" : "Renews"} {formatDate(renewalDate)}</p>
+              <p className="mt-1 text-sm text-slate-500">{isCancelling || gift || !subscription?.autoRenew ? "Plan ends" : "Renews"} {formatDate(renewalDate)}</p>
             ) : null}
           </div>
         </div>
@@ -282,6 +284,85 @@ export default function SubscriptionPage() {
           <ArrowUp className="h-4 w-4" /> {isFreePlan || isOnTrial ? "Choose a plan" : "Change plan"}
         </Link>
       </section>
+
+      {/* Renewal: pay again, or opt in to automatic renewal. Turning it off is always one click. */}
+      {!isFreePlan && !isOnTrial && !gift && !isOneTimePurchase && !isCancelling && renewalDate && (
+        <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Renewal</p>
+              {subscription?.autoRenew ? (
+                <>
+                  <h3 className="mt-0.5 text-lg font-bold text-slate-900">Automatic renewal is on</h3>
+                  <p className="mt-1 max-w-xl text-sm text-slate-600">
+                    Your saved card is charged when your plan ends on {formatDate(renewalDate)}, so you never lose access.
+                    Cancel any time before then and you will not be charged.
+                  </p>
+                </>
+              ) : (
+                <>
+                  <h3 className="mt-0.5 text-lg font-bold text-slate-900">Your plan ends on {formatDate(renewalDate)}</h3>
+                  <p className="mt-1 max-w-xl text-sm text-slate-600">
+                    Nothing is charged automatically. Renew before then to keep your plan.
+                    {subscription?.hasSavedCard
+                      ? " You can also let us renew it for you with your saved card, and cancel any time."
+                      : " Pay with a card on Paystack and your card is saved, so you can choose automatic renewal next time."}
+                  </p>
+                </>
+              )}
+              {autoRenewMessage && (
+                <p className={`mt-2 text-sm font-medium ${autoRenewMessage.type === "error" ? "text-red-600" : "text-emerald-700"}`}>
+                  {autoRenewMessage.text}
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2">
+              {!subscription?.autoRenew && (
+                <Link
+                  href={`/subscription/plans?checkout=${encodeURIComponent((plan || "").toLowerCase())}&billingCycle=${cycle === "yearly" ? "yearly" : "monthly"}&renew=1`}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#0238E9] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#012CAE]"
+                >
+                  <RefreshCw className="h-4 w-4" /> Renew now
+                </Link>
+              )}
+              {(subscription?.autoRenew || subscription?.hasSavedCard) && (
+                <button
+                  disabled={autoRenewBusy}
+                  onClick={async () => {
+                    setAutoRenewBusy(true);
+                    setAutoRenewMessage(null);
+                    try {
+                      const res = await fetch("/api/subscriptions", {
+                        method: "POST",
+                        credentials: "include",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({ action: "setAutoRenew", enabled: !subscription?.autoRenew }),
+                      });
+                      const body = await res.json().catch(() => ({}));
+                      if (res.ok) {
+                        window.location.reload();
+                        return;
+                      }
+                      setAutoRenewMessage({ type: "error", text: body.error || "Could not change automatic renewal. Please try again." });
+                    } catch {
+                      setAutoRenewMessage({ type: "error", text: "Could not reach the server. Please try again." });
+                    }
+                    setAutoRenewBusy(false);
+                  }}
+                  className={`inline-flex items-center justify-center gap-2 rounded-lg border px-4 py-2.5 text-sm font-semibold disabled:opacity-50 ${
+                    subscription?.autoRenew
+                      ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                      : "border-emerald-300 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+                  }`}
+                >
+                  {autoRenewBusy && <Loader2 className="h-4 w-4 animate-spin" />}
+                  {subscription?.autoRenew ? "Cancel automatic renewal" : "Turn on automatic renewal"}
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Usage */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">

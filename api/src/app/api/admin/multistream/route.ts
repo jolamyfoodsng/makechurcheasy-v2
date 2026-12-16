@@ -27,6 +27,7 @@ export async function GET(req: NextRequest) {
     const errorsCol = db.collection("multistream_errors");
     const usersCol = db.collection("users");
 
+    const heartbeatCutoff = new Date(now.getTime() - SESSION_TIMEOUT_MS);
     const monthStart = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
     const [summaryRows, recentSessions, recentErrors, activeSessions, errorCount, perUserRows, perUserErrors, monthRows] = await Promise.all([
       sessionsCol.aggregate([
@@ -58,7 +59,26 @@ export async function GET(req: NextRequest) {
             usedSeconds: { $sum: { $ifNull: ["$usedSeconds", 0] } },
             longestSeconds: { $max: { $ifNull: ["$usedSeconds", 0] } },
             sessionErrors: { $sum: { $ifNull: ["$errorCount", 0] } },
-            interrupted: { $sum: { $cond: [{ $eq: ["$status", "interrupted"] }, 1, 0] } },
+            // Same definition as the session list: interrupted, or still "active" with a stale heartbeat.
+            interrupted: {
+              $sum: {
+                $cond: [
+                  {
+                    $or: [
+                      { $eq: ["$status", "interrupted"] },
+                      {
+                        $and: [
+                          { $eq: ["$status", "active"] },
+                          { $not: [{ $gte: ["$lastHeartbeat", heartbeatCutoff] }] },
+                        ],
+                      },
+                    ],
+                  },
+                  1,
+                  0,
+                ],
+              },
+            },
             firstAt: { $min: "$startedAt" },
             lastAt: { $max: "$startedAt" },
             platforms: { $addToSet: "$channels.platform" },
@@ -94,9 +114,18 @@ export async function GET(req: NextRequest) {
       : [];
     const userById = new Map(userDocs.map((user) => [String(user._id), user]));
     const activeIds = new Set(activeSessions.map((session) => String(session._id)));
+    // Seconds streamed since the last heartbeat for sessions that are live right now.
+    const liveTailByUser = new Map<string, number>();
+    const liveTailMonthByUser = new Map<string, number>();
     const liveTail = activeSessions.reduce((sum, session) => {
       const lastSeen = new Date(session.lastHeartbeat || session.startedAt).getTime();
-      return sum + Math.max(0, Math.min(MAX_LIVE_TAIL_SECONDS, Math.floor((now.getTime() - lastSeen) / 1000)));
+      const tail = Math.max(0, Math.min(MAX_LIVE_TAIL_SECONDS, Math.floor((now.getTime() - lastSeen) / 1000)));
+      const uid = String(session.userId || "");
+      liveTailByUser.set(uid, (liveTailByUser.get(uid) || 0) + tail);
+      if (new Date(session.startedAt).getTime() >= monthStart.getTime()) {
+        liveTailMonthByUser.set(uid, (liveTailMonthByUser.get(uid) || 0) + tail);
+      }
+      return sum + tail;
     }, 0);
 
     const sessions = recentSessions.map((session) => {
@@ -169,8 +198,8 @@ export async function GET(req: NextRequest) {
         country: String(user?.country || user?.signupCountry || user?.countryCode || "Unknown"),
         plan: String(user?.plan || "free"),
         sessions: Number(row?.sessions) || 0,
-        usedSeconds: Number(row?.usedSeconds) || 0,
-        monthSeconds: monthByUser.get(uid) || 0,
+        usedSeconds: (Number(row?.usedSeconds) || 0) + (liveTailByUser.get(uid) || 0),
+        monthSeconds: (monthByUser.get(uid) || 0) + (liveTailMonthByUser.get(uid) || 0),
         longestSeconds: Number(row?.longestSeconds) || 0,
         interrupted: Number(row?.interrupted) || 0,
         maxDestinations: Number(row?.maxDestinations) || 0,
@@ -186,6 +215,8 @@ export async function GET(req: NextRequest) {
 
     return NextResponse.json({
       days,
+      sessionListLimit: 250,
+      sessionListCapped: recentSessions.length >= 250,
       churches,
       updatedAt: now.toISOString(),
       summary: {

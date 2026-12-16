@@ -1,15 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Globe, Image as ImageIcon, Loader2, Monitor, MoreHorizontal } from "lucide-react";
+import { AdminMenu, formatAdminDate } from "@/components/admin/AdminUi";
 import type { Announcement, FilterStatus } from "../types";
 import {
   audienceLabel,
   clickRate,
   detectLegacyLayout,
   effectiveStatus,
-  formatDate,
   layoutLabel,
 } from "../types";
 
@@ -60,42 +59,12 @@ export function AnnouncementCard({
   isBusy = false,
 }: AnnouncementRowProps) {
   const router = useRouter();
-  const [menuOpen, setMenuOpen] = useState(false);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!menuOpen) return;
-    function onDown(event: MouseEvent) {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setMenuOpen(false);
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [menuOpen]);
-
   const status = effectiveStatus(announcement);
   const shown = announcement.metrics?.shown ?? 0;
   const clicked = announcement.metrics?.clicked ?? 0;
   const layout = detectLegacyLayout(announcement);
   const detailHref = `/admin/announcements/${announcement._id}`;
   const dateLabel = status === "scheduled" ? "Goes live" : "Published";
-
-  function menuItem(label: string, action: () => void, danger = false) {
-    return (
-      <button
-        type="button"
-        role="menuitem"
-        onClick={() => {
-          setMenuOpen(false);
-          action();
-        }}
-        className={`block w-full px-3 py-2 text-left text-[13px] hover:bg-[var(--mce-admin-surface-hover)] ${
-          danger ? "text-[var(--mce-admin-danger)]" : "text-[var(--mce-admin-text)]"
-        }`}
-      >
-        {label}
-      </button>
-    );
-  }
 
   return (
     <tr
@@ -131,8 +100,8 @@ export function AnnouncementCard({
       </td>
       <td>
         <span className="inline-flex items-center gap-1.5 text-[var(--mce-admin-text-muted)]">
-          {announcement.surfaces.includes("desktop") && <Monitor className="h-3.5 w-3.5" aria-label="Desktop app" />}
-          {announcement.surfaces.includes("dashboard") && <Globe className="h-3.5 w-3.5" aria-label="Web dashboard" />}
+          {announcement.surfaces.includes("desktop") && <Monitor className="h-3.5 w-3.5" role="img" aria-label="Desktop app" />}
+          {announcement.surfaces.includes("dashboard") && <Globe className="h-3.5 w-3.5" role="img" aria-label="Web dashboard" />}
         </span>
       </td>
       <td className="adm-num">{shown.toLocaleString()}</td>
@@ -141,11 +110,11 @@ export function AnnouncementCard({
         <span className="ml-1.5 text-[12px] text-[var(--mce-admin-text-muted)]">{clickRate(clicked, shown)}</span>
       </td>
       <td className="whitespace-nowrap text-[12px]">
-        <div>{formatDate(announcement.publishAt)}</div>
+        <div>{formatAdminDate(announcement.publishAt)}</div>
         <div className="text-[var(--mce-admin-text-muted)]">{dateLabel}</div>
       </td>
       <td onClick={(event) => event.stopPropagation()} className="w-[1%] whitespace-nowrap">
-        <div className="relative flex items-center justify-end gap-1" ref={menuRef}>
+        <div className="relative flex items-center justify-end gap-1">
           {status === "active" && (
             <button type="button" className="adm-btn adm-btn--sm" disabled={isBusy} onClick={() => onStop(announcement._id)}>
               {isBusy ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}Pause
@@ -171,36 +140,17 @@ export function AnnouncementCard({
               Edit
             </button>
           )}
-          <button
-            type="button"
-            className="adm-icon-btn"
-            aria-label="More actions"
-            aria-haspopup="menu"
-            aria-expanded={menuOpen}
-            disabled={isBusy}
-            onClick={() => setMenuOpen((open) => !open)}
-          >
-            <MoreHorizontal className="h-4 w-4" />
-          </button>
-          {menuOpen && (
-            <div
-              role="menu"
-              className="absolute right-0 top-full z-30 mt-1 w-44 overflow-hidden rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface-raised)] py-1 shadow-xl"
-            >
-              {menuItem("View analytics", () => router.push(detailHref))}
-              {status !== "draft" && menuItem("Edit", () => onEdit(announcement))}
-              {menuItem("Preview", () => onPreview(announcement))}
-              {menuItem("Duplicate as draft", () => onDuplicate(announcement))}
-              <div className="my-1 border-t border-[var(--mce-admin-border)]" />
-              {menuItem(
-                "Archive",
-                () => {
-                  if (window.confirm("Archive this announcement? It will stop showing to users.")) onArchive(announcement);
-                },
-                true,
-              )}
-            </div>
-          )}
+          <AdminMenu
+            label={`More actions for ${announcement.title}`}
+            trigger={<MoreHorizontal className="h-4 w-4" aria-hidden="true" />}
+            items={[
+              { label: "View analytics", onSelect: () => router.push(detailHref) },
+              ...(status !== "draft" ? [{ label: "Edit", onSelect: () => onEdit(announcement) }] : []),
+              { label: "Preview", onSelect: () => onPreview(announcement) },
+              { label: "Duplicate as draft", onSelect: () => onDuplicate(announcement) },
+              { label: "Archive", tone: "danger" as const, separator: true, onSelect: () => onArchive(announcement) },
+            ]}
+          />
         </div>
       </td>
     </tr>

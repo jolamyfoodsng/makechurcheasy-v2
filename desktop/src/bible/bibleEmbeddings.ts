@@ -1,16 +1,13 @@
 /**
  * bibleEmbeddings.ts — Pre-computed embedding search for Bible verses
  *
- * Uses HNSW (Hierarchical Navigable Small World) indexing for O(log n)
- * approximate nearest neighbor search. Replaces O(n) brute-force scan.
+ * The vectors live in one small binary file (8-bit numbers, ~12 MB for the whole KJV, made by
+ * scripts/compact-bible-embeddings.cjs). A search compares the spoken sentence with every verse
+ * (about 31,000 x 384 multiplications, a few milliseconds), so no index has to be built.
  *
  * Architecture:
- *   Query → Embed → HNSW ANN Search → Top-K Results
- *
- * Target latency: 1-5ms (search only), 10-50ms (including embedding)
+ *   Query → Embed → compare with every verse → Top-K Results
  */
-
-import { HnswIndex } from "./hnswIndex";
 import type { FeatureExtractionPipeline } from "@xenova/transformers";
 
 export interface EmbeddedVerse {
@@ -33,7 +30,10 @@ export interface EmbeddingSearchResult {
 
 // In-memory storage
 let verses: EmbeddedVerse[] = [];
-let hnswIndex: HnswIndex | null = null;
+let vectors: Int8Array | null = null;
+let scales: Float32Array | null = null;
+let dims = 0;
+let referenceIndex = new Map<string, number>();
 let embeddingsLoadPromise: Promise<void> | null = null;
 
 // Query embedding cache (LRU)
@@ -43,7 +43,25 @@ let extractorPromise: Promise<FeatureExtractionPipeline> | null = null;
 
 function getQueryExtractor(): Promise<FeatureExtractionPipeline> {
   extractorPromise ??= import("@xenova/transformers")
-    .then(({ pipeline }) => pipeline("feature-extraction", "Xenova/all-MiniLM-L6-v2"))
+    .then(({ env, pipeline }) => {
+      // The model (~23 MB, MiniLM fine-tuned on Bible versions) and the small program that runs it ship inside the app (public/mce-models,
+      // public/mce-wasm), so quote search works with no internet. They sit under their own folder names
+      // because the page server answers every unknown address with index.html, and the browser cache is
+      // also checked under the local path, so an old page saved under "/models/" would be read as the model.
+      if (env) {
+        const base = import.meta.env.BASE_URL;
+        env.allowLocalModels = true;
+        env.allowRemoteModels = false;
+        env.localModelPath = `${base}mce-models/`;
+        // One thread keeps the CPU low on low-end laptops and needs no special page headers.
+        const wasm = env.backends?.onnx?.wasm;
+        if (wasm) {
+          wasm.wasmPaths = `${base}mce-wasm/`;
+          wasm.numThreads = 1;
+        }
+      }
+      return pipeline("feature-extraction", "mce/bible-minilm");
+    })
     .catch((error) => {
       extractorPromise = null;
       throw error;
@@ -51,40 +69,16 @@ function getQueryExtractor(): Promise<FeatureExtractionPipeline> {
   return extractorPromise;
 }
 
-function isLowMemoryDevice(): boolean {
-  try {
-    if (typeof navigator !== "undefined" && typeof (navigator as any).deviceMemory === "number") {
-      if ((navigator as any).deviceMemory <= 8) return true;
-    }
-    const cached = localStorage.getItem("ocs-perf-profile-v1");
-    if (cached) {
-      const parsed = JSON.parse(cached);
-      const ram = parsed?.hardware?.totalRAMMB;
-      if (typeof ram === "number" && ram > 0) {
-        return ram <= 8192;
-      }
-    }
-  } catch {}
-  // Default to true when RAM is unconfirmed to prevent downloading/parsing 245MB asset
-  return true;
-}
-
 let embeddingsAttempted = false;
 
 /**
- * Load pre-computed embeddings and build HNSW index.
- * Call once on app init — subsequent searches use the in-memory index.
+ * Load the pre-computed embeddings (about 12 MB). Call once on app init — later searches use
+ * the in-memory copy. Safe on low-end laptops: no big JSON parse and nothing is built.
  */
 export function loadBibleEmbeddings(): Promise<void> {
-  if (hnswIndex || embeddingsAttempted) return Promise.resolve();
-  if (isLowMemoryDevice()) {
-    embeddingsAttempted = true;
-    console.info("[BibleEmbeddings] Skipping heavy 257MB embeddings loading on <8GB RAM device. Using enhanced fast keyword & fuzzy search.");
-    return Promise.resolve();
-  }
+  if (vectors || embeddingsAttempted) return Promise.resolve();
   // A transcript can produce several quote searches at the same time. Share
-  // one load/build operation so concurrent searches never parse the 245 MB
-  // JSON asset more than once.
+  // one load so concurrent searches never read the files more than once.
   if (embeddingsLoadPromise) return embeddingsLoadPromise;
 
   embeddingsLoadPromise = loadBibleEmbeddingsInternal().finally(() => {
@@ -94,53 +88,108 @@ export function loadBibleEmbeddings(): Promise<void> {
   return embeddingsLoadPromise;
 }
 
+type BibleText = Record<string, Record<string, Record<string, string>>>;
+
 async function loadBibleEmbeddingsInternal(): Promise<void> {
-
-  // Try loading pre-built HNSW index first (faster)
   try {
-    const indexUrl = `${import.meta.env.BASE_URL}bible-hnsw-index.json`;
-    const indexRes = await fetch(indexUrl, { signal: AbortSignal.timeout(1000) });
-    if (indexRes.ok) {
-      const indexData = await indexRes.json();
-      hnswIndex = HnswIndex.deserialize(indexData);
+    const base = import.meta.env.BASE_URL;
+    const [binRes, refsRes, textRes] = await Promise.all([
+      fetch(`${base}bible-embeddings-en.bin`),
+      fetch(`${base}bible-embeddings-en-refs.json`),
+      fetch(`${base}bible-kjv.json`),
+    ]);
+    if (!binRes.ok || !refsRes.ok || !textRes.ok) throw new Error("embedding files not found");
 
-      // Also load verse metadata
-      const versesUrl = `${import.meta.env.BASE_URL}bible-embeddings-kjv.json`;
-      const versesRes = await fetch(versesUrl);
-      if (versesRes.ok) {
-        const data = await versesRes.json() as Array<{
-          book: string;
-          chapter: number;
-          verse: number;
-          reference: string;
-          text: string;
-        }>;
-        verses = data.map((v) => ({
-          book: v.book,
-          chapter: v.chapter,
-          verse: v.verse,
-          reference: v.reference,
-          text: v.text,
-        }));
-      }
+    const buffer = await binRes.arrayBuffer();
+    const header = new Uint32Array(buffer, 0, 2);
+    const rows = header[0];
+    const width = header[1];
+    const rowScales = new Float32Array(buffer, 8, rows);
+    const rowVectors = new Int8Array(buffer, 8 + rows * 4, rows * width);
 
-      return;
+    const refs = (await refsRes.json()) as { books: string[]; verses: Array<[number, number, number]> };
+    const text = (await textRes.json()) as BibleText;
+    if (refs.verses.length !== rows) throw new Error("embedding files do not match");
+
+    const list: EmbeddedVerse[] = new Array(rows);
+    const lookup = new Map<string, number>();
+    for (let i = 0; i < rows; i++) {
+      const [bookIndex, chapter, verse] = refs.verses[i];
+      const book = refs.books[bookIndex];
+      const reference = `${book} ${chapter}:${verse}`;
+      list[i] = { book, chapter, verse, reference, text: String(text[book]?.[chapter]?.[verse] ?? "") };
+      lookup.set(reference, i);
     }
-  } catch {
-    // Fall through to building index from raw embeddings
-  }
 
-  // Do NOT build a 31,102-vector HNSW index dynamically from 245MB raw JSON
-  // inside the browser thread. It blocks the JavaScript event loop for 15-20 minutes.
-  // The system falls back cleanly to the sub-5ms lexical & fuzzy search pipeline.
-  console.info("[BibleEmbeddings] Pre-built HNSW index not found. Using high-speed lexical & fuzzy search pipeline.");
+    verses = list;
+    referenceIndex = lookup;
+    scales = rowScales;
+    dims = width;
+    vectors = rowVectors;
+  } catch (error) {
+    // Fall back cleanly to the lexical & fuzzy search pipeline.
+    console.info("[BibleEmbeddings] Embeddings not available, using lexical & fuzzy search:", error);
+  }
 }
 
 /**
  * Check if embeddings are loaded and ready.
  */
 export function hasEmbeddings(): boolean {
-  return hnswIndex !== null && hnswIndex.size > 0;
+  return vectors !== null && verses.length > 0;
+}
+
+/** Similarity (cosine, vectors are unit length) between a query and the verse at `index`. */
+function similarityAt(query: Float32Array, index: number): number {
+  const data = vectors!;
+  const offset = index * dims;
+  let dot = 0;
+  for (let i = 0; i < dims; i++) dot += query[i] * data[offset + i];
+  return dot * scales![index];
+}
+
+/**
+ * The `limit` verses closest to the query (exact, every verse is compared), best first.
+ * One pass over the 8-bit vectors, four sums at a time, keeping only a short sorted list: no
+ * array of all 31,000 scores is built or sorted, so it takes about 10 ms and allocates almost nothing.
+ */
+function closestVerses(query: Float32Array, limit: number, minScore: number): Array<{ id: number; similarity: number }> {
+  const data = vectors!;
+  const rowScales = scales!;
+  const width = dims;
+  const rows = verses.length;
+  const ids = new Int32Array(limit);
+  const sims = new Float32Array(limit);
+  let count = 0;
+  let floor = minScore;
+  const fullWidth = width - (width % 4);
+  for (let row = 0, offset = 0; row < rows; row++, offset += width) {
+    let s0 = 0, s1 = 0, s2 = 0, s3 = 0;
+    let i = 0;
+    for (; i < fullWidth; i += 4) {
+      s0 += query[i] * data[offset + i];
+      s1 += query[i + 1] * data[offset + i + 1];
+      s2 += query[i + 2] * data[offset + i + 2];
+      s3 += query[i + 3] * data[offset + i + 3];
+    }
+    for (; i < width; i++) s0 += query[i] * data[offset + i];
+    const similarity = (s0 + s1 + s2 + s3) * rowScales[row];
+    if (similarity < floor) continue;
+    // Insert into the sorted short list (best first).
+    let pos = count < limit ? count : limit - 1;
+    while (pos > 0 && sims[pos - 1] < similarity) {
+      sims[pos] = sims[pos - 1];
+      ids[pos] = ids[pos - 1];
+      pos--;
+    }
+    sims[pos] = similarity;
+    ids[pos] = row;
+    if (count < limit) count++;
+    if (count === limit) floor = Math.max(minScore, sims[limit - 1]);
+  }
+  const out: Array<{ id: number; similarity: number }> = new Array(count);
+  for (let k = 0; k < count; k++) out[k] = { id: ids[k], similarity: sims[k] };
+  return out;
 }
 
 /**
@@ -184,30 +233,29 @@ export async function searchByEmbedding(
   limit = 30,
   minScore = 0.25,
 ): Promise<EmbeddingSearchResult[]> {
-  if (!hnswIndex || hnswIndex.size === 0) return [];
+  if (!vectors || verses.length === 0) return [];
 
   const queryEmbedding = await embedQuery(query);
   if (!queryEmbedding) return [];
 
-  // HNSW search — get more candidates for reranking
-  const hnswResults = hnswIndex.search(queryEmbedding, limit, 128);
+  if (queryEmbedding.length !== dims) return [];
+
+  // Compare with every verse and keep the best `limit` (more candidates are kept for reranking).
+  const top = closestVerses(queryEmbedding, limit, minScore);
 
   // Build candidate map
   const candidateMap = new Map<string, EmbeddingSearchResult>();
-  for (const result of hnswResults) {
-    const similarity = 1 - result.distance;
-    if (similarity >= minScore && result.id < verses.length) {
-      const verse = verses[result.id];
-      candidateMap.set(verse.reference, {
-        book: verse.book,
-        chapter: verse.chapter,
-        verse: verse.verse,
-        reference: verse.reference,
-        text: verse.text,
-        score: similarity,
-        semanticScore: similarity,
-      });
-    }
+  for (const { id, similarity } of top) {
+    const verse = verses[id];
+    candidateMap.set(verse.reference, {
+      book: verse.book,
+      chapter: verse.chapter,
+      verse: verse.verse,
+      reference: verse.reference,
+      text: verse.text,
+      score: similarity,
+      semanticScore: similarity,
+    });
   }
 
   // Inject concept-related verses
@@ -219,14 +267,11 @@ export async function searchByEmbedding(
       if (candidateMap.has(ref)) continue;
 
       // Find verse in our list
-      const verseIdx = verses.findIndex((v) => v.reference === ref);
-      if (verseIdx < 0) continue;
+      const verseIdx = referenceIndex.get(ref);
+      if (verseIdx === undefined) continue;
 
       // Compute semantic similarity for this verse
-      const verseData = await getVerseEmbedding(verseIdx);
-      if (!verseData) continue;
-
-      const similarity = cosineSimilarity(queryEmbedding, verseData);
+      const similarity = similarityAt(queryEmbedding, verseIdx);
       if (similarity >= minScore) {
         const verse = verses[verseIdx];
         candidateMap.set(ref, {
@@ -245,29 +290,4 @@ export async function searchByEmbedding(
   }
 
   return Array.from(candidateMap.values());
-}
-
-/**
- * Get the embedding vector for a verse by index.
- */
-async function getVerseEmbedding(index: number): Promise<Float32Array | null> {
-  if (!hnswIndex) return null;
-  const node = (hnswIndex as any).nodes?.get(index);
-  return node?.vector ?? null;
-}
-
-/**
- * Compute cosine similarity between two vectors.
- */
-function cosineSimilarity(a: Float32Array, b: Float32Array): number {
-  let dot = 0;
-  let normA = 0;
-  let normB = 0;
-  for (let i = 0; i < a.length; i++) {
-    dot += a[i] * b[i];
-    normA += a[i] * a[i];
-    normB += b[i] * b[i];
-  }
-  const denom = Math.sqrt(normA) * Math.sqrt(normB);
-  return denom === 0 ? 0 : dot / denom;
 }

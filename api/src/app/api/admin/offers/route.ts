@@ -7,6 +7,7 @@
  */
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 import { countOpenOffers, getOfferResults, loadOfferConfig, saveOfferConfig } from "@/lib/offerJourneys";
 import { FREE_PERIOD_PLAN } from "@/lib/offerLadderLogic";
 
@@ -44,6 +45,13 @@ export async function PUT(req: NextRequest) {
       },
       auth.adminUserId,
     );
+    await logAuditEvent({
+      adminId: auth.adminUserId,
+      action: "offer_update",
+      target: { type: "offers", label: "Win-back offers" },
+      details: { settings: body.settings ?? null, ladders: Array.isArray(body.ladders) ? body.ladders.length : null },
+      timestamp: new Date(),
+    });
     const [results, openOffers] = await Promise.all([getOfferResults(config), countOpenOffers()]);
     return NextResponse.json({ ...config, results, openOffers, freePeriodPlan: FREE_PERIOD_PLAN });
   } catch (error) {

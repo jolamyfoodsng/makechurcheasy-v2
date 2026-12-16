@@ -26,11 +26,23 @@ import {
 import {
   getAdminTranscriptionPricing,
   updateAdminTranscriptionPricing,
+  previewAdminTranscriptionPricing,
   adminAdjustUserCredits,
   getAdminUserCredits,
   type AdminTranscriptionPricingResponse,
   type TranscriptionBalanceSummary,
 } from "@/lib/api";
+import {
+  AdminPage,
+  AdminConfirm,
+  AdminLoadError,
+  AdminTabs,
+  AdminBanner,
+  AdminTableSkeleton,
+  useAdminToast,
+  describeAdminError,
+  formatAdminDate,
+} from "@/components/admin/AdminUi";
 
 function formatCurrency(amount: number, currency: string) {
   try {
@@ -94,8 +106,16 @@ export default function AdminCreditsAndPricingPage() {
 
   const [loading, setLoading] = useState(true);
   const [savingPricing, setSavingPricing] = useState(false);
-  const [pricingSuccess, setPricingSuccess] = useState("");
+  const { toasts, notify } = useAdminToast();
+  const [loadError, setLoadError] = useState("");
+  const [loadAttempt, setLoadAttempt] = useState(0);
   const [pricingError, setPricingError] = useState("");
+  const [pricingConfirm, setPricingConfirm] = useState<{
+    wouldReset: number;
+    lines: string[];
+  } | null>(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [searchError, setSearchError] = useState("");
 
   // User Usage / Balance Adjustment tab state
   const [usersList, setUsersList] = useState<AdminUserItem[]>([]);
@@ -114,9 +134,12 @@ export default function AdminCreditsAndPricingPage() {
   const [adjusting, setAdjusting] = useState(false);
   const [adjustSuccess, setAdjustSuccess] = useState("");
   const [adjustError, setAdjustError] = useState("");
+  const [balanceError, setBalanceError] = useState("");
 
   // Load initial data
   useEffect(() => {
+    setLoading(true);
+    setLoadError("");
     Promise.all([
       getAdminTranscriptionPricing()
         .then((res) => {
@@ -149,32 +172,37 @@ export default function AdminCreditsAndPricingPage() {
           }
         })
         .catch((err) => {
-          setPricingError(err instanceof Error ? err.message : "Failed to load pricing config");
+          setLoadError(describeAdminError(err, undefined, "Failed to load pricing config"));
         }),
-      fetch("/api/admin/users")
-        .then((r) => (r.ok ? r.json() : { users: [] }))
-        .then((data) => {
-          if (Array.isArray(data.users)) {
-            setUsersList(data.users);
-          }
-        })
-        .catch(console.error),
     ]).finally(() => setLoading(false));
-  }, []);
+  }, [loadAttempt]);
 
-  // Filtered users for quick search
-  const filteredUsers = useMemo(() => {
-    if (!searchQuery.trim()) return usersList.slice(0, 8);
-    const q = searchQuery.toLowerCase();
-    return usersList
-      .filter(
-        (u) =>
-          u.name?.toLowerCase().includes(q) ||
-          u.email?.toLowerCase().includes(q) ||
-          u.id?.toLowerCase().includes(q)
-      )
-      .slice(0, 10);
-  }, [usersList, searchQuery]);
+  // Search users on the server (debounced); deleted users are never returned.
+  useEffect(() => {
+    const q = searchQuery.trim();
+    if (!q) {
+      setUsersList([]);
+      return;
+    }
+    const timer = setTimeout(() => {
+      setSearchError("");
+      fetch(`/api/admin/users/search?q=${encodeURIComponent(q)}`, { credentials: "include" })
+        .then((r) => {
+          if (!r.ok) throw new Error(`User search failed (HTTP ${r.status})`);
+          return r.json();
+        })
+        .then((data) => {
+          if (Array.isArray(data.users)) setUsersList(data.users);
+        })
+        .catch((err) => {
+          setUsersList([]);
+          setSearchError(describeAdminError(err, undefined, "User search failed"));
+        });
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [searchQuery]);
+
+  const filteredUsers = usersList;
 
   // Handle selecting a user
   const handleSelectUser = async (u: AdminUserItem) => {
@@ -182,12 +210,15 @@ export default function AdminCreditsAndPricingPage() {
     setLoadingUserBalance(true);
     setAdjustSuccess("");
     setAdjustError("");
+    setBalanceError("");
     try {
       const data = await getAdminUserCredits(u.id);
       setUserBalance(data.transcriptionBalance);
       setUserTxns(data.recentTransactions || []);
-    } catch {
+    } catch (err) {
       setUserBalance(null);
+      setUserTxns([]);
+      setBalanceError(describeAdminError(err, undefined, "Could not load this user's balance"));
     } finally {
       setLoadingUserBalance(false);
     }
@@ -200,29 +231,60 @@ export default function AdminCreditsAndPricingPage() {
   const liveSellingPricePerHourUSD =
     Math.round((providerCostUSD + profitNGN / liveUsdRate) * 100) / 100;
 
-  // Save Pricing Settings
+  // Save Pricing Settings: preview first, confirm, then save.
+  const pricingPayload = () => ({
+    providerCostPerHourUSD: providerCostUSD,
+    profitPerHourNGN: profitNGN,
+    freeDailyMinutes,
+    freeWeeklyMinutes,
+    planIncludedHours: planHours,
+    tierPackages,
+  });
+
+  const PLAN_LABELS: Record<string, string> = {
+    free: "Free",
+    trial: "Trial",
+    basic: "Basic",
+    growth: "Growth",
+    pro: "Pro",
+    ambassador: "Ambassador",
+  };
+
   const handleSavePricing = async () => {
-    setSavingPricing(true);
-    setPricingSuccess("");
+    setPreviewing(true);
     setPricingError("");
     try {
-      const res = await updateAdminTranscriptionPricing({
-        providerCostPerHourUSD: providerCostUSD,
-        profitPerHourNGN: profitNGN,
-        freeDailyMinutes,
-        freeWeeklyMinutes,
-        planIncludedHours: planHours,
-        tierPackages,
-      });
+      const preview = await previewAdminTranscriptionPricing(pricingPayload());
+      const changes = preview.changes?.planIncludedHours || {};
+      const lines = Object.entries(changes).map(
+        ([plan, change]) =>
+          `${PLAN_LABELS[plan] || plan} plan: ${change.from === null ? "not set" : `${change.from} hours`} to ${change.to} hours per month`,
+      );
+      if (lines.length === 0) lines.push("No plan allowances change. Pricing, free limits and packages are saved as shown.");
+      setPricingConfirm({ wouldReset: preview.wouldReset ?? 0, lines });
+    } catch (err) {
+      setPricingError(describeAdminError(err, undefined, "Could not preview the pricing change"));
+    } finally {
+      setPreviewing(false);
+    }
+  };
+
+  const confirmSavePricing = async () => {
+    setSavingPricing(true);
+    setPricingError("");
+    try {
+      const res = await updateAdminTranscriptionPricing(pricingPayload());
       setPricingData(res as any);
       const resetCount = res.balanceSync?.reset ?? 0;
-      setPricingSuccess(
+      notify(
+        "success",
         resetCount > 0
           ? `Settings saved. ${resetCount} existing transcription balances were reset from the current plan allowances.`
-          : "Pricing & plan allowance settings saved successfully!",
+          : "Pricing and plan allowance settings saved.",
       );
+      setPricingConfirm(null);
     } catch (err) {
-      setPricingError(err instanceof Error ? err.message : "Failed to save pricing");
+      setPricingError(describeAdminError(err, undefined, "Failed to save pricing"));
     } finally {
       setSavingPricing(false);
     }
@@ -275,7 +337,7 @@ export default function AdminCreditsAndPricingPage() {
         )
       );
     } catch (err) {
-      setAdjustError(err instanceof Error ? err.message : "Adjustment failed");
+      setAdjustError(describeAdminError(err, undefined, "Adjustment failed"));
     } finally {
       setAdjusting(false);
     }
@@ -283,83 +345,45 @@ export default function AdminCreditsAndPricingPage() {
 
   if (loading) {
     return (
-      <div className="flex min-h-[420px] items-center justify-center">
-        <Loader2 className="h-6 w-6 animate-spin text-slate-400" />
-      </div>
+      <AdminPage title="Credits and AI usage" description="Pricing, plan allowances and user transcription balances.">
+        <AdminTableSkeleton rows={6} columns={3} />
+      </AdminPage>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <AdminPage title="Credits and AI usage" description="Pricing, plan allowances and user transcription balances.">
+        <AdminLoadError what="pricing settings" message={loadError} onRetry={() => setLoadAttempt((n) => n + 1)} />
+      </AdminPage>
     );
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-6 lg:p-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
-        <div>
-          <div className="flex items-center gap-2 mb-1">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-amber-500/15 text-amber-400">
-              <Zap className="h-4 w-4" />
-            </div>
-            <h1 className="text-2xl font-bold text-slate-50">
-              Transcription & AI Usage Admin
-            </h1>
-          </div>
-          <p className="max-w-2xl text-sm leading-relaxed text-slate-400">
-            Increase or decrease provider costs, hourly profit margins, dynamic packages, plan allowances, and adjust user balances with full audit trails.
-          </p>
-        </div>
-
-        {/* Tab Switcher */}
-        <div className="flex items-center rounded-xl border border-slate-800 bg-slate-900 p-1">
-          <button
-            onClick={() => setActiveTab("pricing")}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-              activeTab === "pricing"
-                ? "bg-amber-500 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Sliders className="h-3.5 w-3.5" />
-            Pricing & Plan Settings
-          </button>
-          <button
-            onClick={() => setActiveTab("usage")}
-            className={`flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors ${
-              activeTab === "usage"
-                ? "bg-amber-500 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
-            }`}
-          >
-            <Users className="h-3.5 w-3.5" />
-            User Usage & Balance Adjuster
-          </button>
-        </div>
-      </div>
+    <AdminPage
+      title="Credits and AI usage"
+      description="Set provider costs, profit margins, top-up packages and plan allowances, and adjust user balances. Every change is recorded in the audit log."
+      wide
+    >
+      {toasts}
+      <AdminTabs
+        label="Credits sections"
+        value={activeTab}
+        onChange={setActiveTab}
+        idPrefix="adm-tab"
+        tabs={[
+          { id: "pricing", label: "Pricing and plan settings" },
+          { id: "usage", label: "User balances" },
+        ]}
+      />
+      <div style={{ height: 16 }} />
 
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {/* TAB 1: PRICING & PLAN CONFIGURATION */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === "pricing" && (
-        <div className="space-y-6">
-          {pricingSuccess && (
-            <div className="flex items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm font-semibold text-emerald-200 animate-fade-in">
-              <div className="flex items-center gap-2">
-                <CheckCircle2 className="h-4 w-4 text-emerald-400" />
-                <span>{pricingSuccess}</span>
-              </div>
-              <button
-                onClick={() => setPricingSuccess("")}
-                className="text-xs text-emerald-400 hover:text-emerald-200 font-bold"
-              >
-                Dismiss
-              </button>
-            </div>
-          )}
-
-          {pricingError && (
-            <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm font-medium text-red-200">
-              <AlertCircle className="h-4 w-4" />
-              {pricingError}
-            </div>
-          )}
+        <div className="space-y-6" role="tabpanel" id="adm-tab-panel-pricing" aria-labelledby="adm-tab-pricing">
+          {pricingError && <AdminBanner tone="danger">{pricingError}</AdminBanner>}
 
           {/* Real-time Pricing Controls */}
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
@@ -370,7 +394,7 @@ export default function AdminCreditsAndPricingPage() {
                   <span className="text-xs font-semibold uppercase text-slate-400">
                     Provider Cost / Hour
                   </span>
-                  <span className="rounded-full bg-slate-800 px-2 py-0.5 text-[10px] font-bold text-slate-300">
+                  <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-bold text-slate-300">
                     DeepInfra USD
                   </span>
                 </div>
@@ -396,6 +420,7 @@ export default function AdminCreditsAndPricingPage() {
                   }
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                   title="Decrease provider cost"
+                  aria-label="Decrease provider cost"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
@@ -416,6 +441,7 @@ export default function AdminCreditsAndPricingPage() {
                   }
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                   title="Increase provider cost"
+                  aria-label="Increase provider cost"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -429,7 +455,7 @@ export default function AdminCreditsAndPricingPage() {
                   <span className="text-xs font-semibold uppercase text-slate-400">
                     Platform Profit Margin
                   </span>
-                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-[10px] font-bold text-emerald-300">
+                  <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-bold text-emerald-300">
                     Target NGN
                   </span>
                 </div>
@@ -451,6 +477,7 @@ export default function AdminCreditsAndPricingPage() {
                   onClick={() => setProfitNGN((prev) => Math.max(0, prev - 10))}
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                   title="Decrease profit margin"
+                  aria-label="Decrease profit margin"
                 >
                   <Minus className="h-4 w-4" />
                 </button>
@@ -467,6 +494,7 @@ export default function AdminCreditsAndPricingPage() {
                   onClick={() => setProfitNGN((prev) => prev + 10)}
                   className="flex h-9 w-9 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                   title="Increase profit margin"
+                  aria-label="Increase profit margin"
                 >
                   <Plus className="h-4 w-4" />
                 </button>
@@ -510,11 +538,11 @@ export default function AdminCreditsAndPricingPage() {
                 <button
                   type="button"
                   onClick={handleSavePricing}
-                  disabled={savingPricing}
+                  disabled={savingPricing || previewing}
                   className="w-full inline-flex h-10 items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 text-xs font-bold text-slate-950 transition-colors hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50"
                 >
-                  {savingPricing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                  Save Pricing Parameters
+                  {savingPricing || previewing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                  Review and save pricing
                 </button>
               </div>
             </div>
@@ -537,11 +565,11 @@ export default function AdminCreditsAndPricingPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-sm font-bold text-slate-200">Basic Plan</span>
-                    <span className="text-[11px] text-slate-500 font-semibold">
+                    <span className="text-xs text-slate-500 font-semibold">
                       {planHours.basic * 60} credits
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-tight">
+                  <p className="text-xs text-slate-400 leading-tight">
                     Standard monthly subscription tier.
                   </p>
                 </div>
@@ -556,6 +584,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                     title="Decrease basic hours"
+                    aria-label="Decrease basic hours"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -584,6 +613,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                     title="Increase basic hours"
+                    aria-label="Increase basic hours"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -595,11 +625,11 @@ export default function AdminCreditsAndPricingPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-sm font-bold text-purple-300">Growth Plan</span>
-                    <span className="text-[11px] text-purple-400/80 font-semibold">
+                    <span className="text-xs text-purple-400/80 font-semibold">
                       {planHours.growth * 60} credits
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-tight">
+                  <p className="text-xs text-slate-400 leading-tight">
                     Higher allowance for growing ministries.
                   </p>
                 </div>
@@ -614,6 +644,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                     title="Decrease growth hours"
+                    aria-label="Decrease growth hours"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -642,6 +673,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                     title="Increase growth hours"
+                    aria-label="Increase growth hours"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -656,11 +688,11 @@ export default function AdminCreditsAndPricingPage() {
                       <Crown className="h-3.5 w-3.5 text-amber-400" />
                       <span className="text-sm font-bold text-purple-300">Ambassadors</span>
                     </div>
-                    <span className="text-[11px] text-purple-400 font-semibold">
+                    <span className="text-xs text-purple-400 font-semibold">
                       {planHours.ambassador * 60} credits
                     </span>
                   </div>
-                  <p className="text-[11px] text-purple-300/70 leading-tight">
+                  <p className="text-xs text-purple-300/70 leading-tight">
                     Monthly grant for approved platform ambassadors.
                   </p>
                 </div>
@@ -675,6 +707,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-purple-800/60 bg-purple-900/40 text-purple-200 hover:bg-purple-800 active:scale-95"
                     title="Decrease ambassador hours"
+                    aria-label="Decrease ambassador hours"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -703,6 +736,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-purple-800/60 bg-purple-900/40 text-purple-200 hover:bg-purple-800 active:scale-95"
                     title="Increase ambassador hours"
+                    aria-label="Increase ambassador hours"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -714,11 +748,11 @@ export default function AdminCreditsAndPricingPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-sm font-bold text-blue-300">Trial Period</span>
-                    <span className="text-[11px] text-blue-400/80 font-semibold">
+                    <span className="text-xs text-blue-400/80 font-semibold">
                       {planHours.trial * 60} credits
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-tight">
+                  <p className="text-xs text-slate-400 leading-tight">
                     Onboarding test allowance during free trial.
                   </p>
                 </div>
@@ -733,6 +767,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                     title="Decrease trial hours"
+                    aria-label="Decrease trial hours"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -761,6 +796,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                     title="Increase trial hours"
+                    aria-label="Increase trial hours"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -772,11 +808,11 @@ export default function AdminCreditsAndPricingPage() {
                 <div>
                   <div className="flex items-center justify-between mb-1">
                     <span className="text-sm font-bold text-slate-400">Free Tier</span>
-                    <span className="text-[11px] text-slate-500 font-semibold">
+                    <span className="text-xs text-slate-500 font-semibold">
                       {planHours.free * 60} credits
                     </span>
                   </div>
-                  <p className="text-[11px] text-slate-400 leading-tight">
+                  <p className="text-xs text-slate-400 leading-tight">
                     Free Verse AI uses the daily and weekly limits below.
                   </p>
                 </div>
@@ -791,6 +827,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                     title="Decrease free hours"
+                    aria-label="Decrease free hours"
                   >
                     <Minus className="h-3.5 w-3.5" />
                   </button>
@@ -819,6 +856,7 @@ export default function AdminCreditsAndPricingPage() {
                     }
                     className="flex h-8 w-8 items-center justify-center rounded-lg border border-slate-700 bg-slate-800 text-slate-200 hover:bg-slate-700 active:scale-95"
                     title="Increase free hours"
+                    aria-label="Increase free hours"
                   >
                     <Plus className="h-3.5 w-3.5" />
                   </button>
@@ -838,7 +876,7 @@ export default function AdminCreditsAndPricingPage() {
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <label className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
                 <span className="block text-sm font-bold text-slate-200">Daily limit</span>
-                <span className="mt-1 block text-[11px] text-slate-400">Minutes available each day</span>
+                <span className="mt-1 block text-xs text-slate-400">Minutes available each day</span>
                 <div className="mt-3 flex items-center gap-2">
                   <input
                     type="number"
@@ -852,7 +890,7 @@ export default function AdminCreditsAndPricingPage() {
               </label>
               <label className="rounded-xl border border-slate-800 bg-slate-950/60 p-4">
                 <span className="block text-sm font-bold text-slate-200">Weekly limit</span>
-                <span className="mt-1 block text-[11px] text-slate-400">Minutes available per seven-day window</span>
+                <span className="mt-1 block text-xs text-slate-400">Minutes available per seven-day window</span>
                 <div className="mt-3 flex items-center gap-2">
                   <input
                     type="number"
@@ -896,14 +934,14 @@ export default function AdminCreditsAndPricingPage() {
                           Package {idx + 1}
                         </span>
                         {pkg.badge && (
-                          <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-[9px] font-bold text-amber-300 uppercase tracking-wide">
+                          <span className="rounded-full bg-amber-500/15 border border-amber-500/30 px-2 py-0.5 text-xs font-bold text-amber-300 uppercase tracking-wide">
                             {pkg.badge}
                           </span>
                         )}
                       </div>
 
                       {/* Hours Stepper */}
-                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      <label className="block text-xs font-semibold text-slate-400 mb-1">
                         Hours:
                       </label>
                       <div className="flex items-center gap-1.5 mb-2">
@@ -915,8 +953,9 @@ export default function AdminCreditsAndPricingPage() {
                             setTierPackages(newTiers);
                           }}
                           className="h-7 w-7 rounded border border-slate-700 bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700"
+                          aria-label={`Decrease hours for package ${idx + 1}`}
                         >
-                          <Minus className="h-3 w-3" />
+                          <Minus className="h-3 w-3" aria-hidden="true" />
                         </button>
                         <span className="flex-1 text-center font-bold text-sm text-slate-100">
                           {pkg.hours}h ({pkg.hours * 60}m)
@@ -929,13 +968,14 @@ export default function AdminCreditsAndPricingPage() {
                             setTierPackages(newTiers);
                           }}
                           className="h-7 w-7 rounded border border-slate-700 bg-slate-800 flex items-center justify-center text-slate-200 hover:bg-slate-700"
+                          aria-label={`Increase hours for package ${idx + 1}`}
                         >
-                          <Plus className="h-3 w-3" />
+                          <Plus className="h-3 w-3" aria-hidden="true" />
                         </button>
                       </div>
 
                       {/* Custom Price Override NGN */}
-                      <label className="block text-[11px] font-semibold text-slate-400 mb-1">
+                      <label className="block text-xs font-semibold text-slate-400 mb-1">
                         Price (₦ override or 0 for auto):
                       </label>
                       <input
@@ -951,12 +991,12 @@ export default function AdminCreditsAndPricingPage() {
                         }}
                         className="h-8 w-full rounded border border-slate-700 bg-slate-900 px-2 text-xs font-semibold text-slate-100 outline-none focus:border-amber-400"
                       />
-                      <p className="text-[10px] text-amber-400 font-semibold mt-1">
+                      <p className="text-xs text-amber-400 font-semibold mt-1">
                         Effective: ₦{effectivePriceNGN.toLocaleString()}
                       </p>
 
                       {/* Badge */}
-                      <label className="block text-[11px] font-semibold text-slate-400 mt-2 mb-1">
+                      <label className="block text-xs font-semibold text-slate-400 mt-2 mb-1">
                         Badge (optional):
                       </label>
                       <input
@@ -980,11 +1020,11 @@ export default function AdminCreditsAndPricingPage() {
               <button
                 type="button"
                 onClick={handleSavePricing}
-                disabled={savingPricing}
+                disabled={savingPricing || previewing}
                 className="inline-flex h-11 items-center justify-center gap-2 rounded-xl bg-amber-500 px-6 text-sm font-bold text-slate-950 transition-colors hover:bg-amber-400 active:scale-[0.98] disabled:opacity-50"
               >
-                {savingPricing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
-                Save All Pricing Changes
+                {savingPricing || previewing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
+                Review and save all pricing changes
               </button>
             </div>
           </div>
@@ -995,7 +1035,7 @@ export default function AdminCreditsAndPricingPage() {
       {/* TAB 2: USER USAGE & BALANCE ADJUSTER */}
       {/* ────────────────────────────────────────────────────────────────────────── */}
       {activeTab === "usage" && (
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6" role="tabpanel" id="adm-tab-panel-usage" aria-labelledby="adm-tab-usage">
           {/* Left Column: User Selection (Search & List) */}
           <div className="lg:col-span-4 rounded-2xl border border-slate-800 bg-slate-900 p-5 space-y-4">
             <div>
@@ -1007,29 +1047,34 @@ export default function AdminCreditsAndPricingPage() {
 
             {/* Search Input */}
             <div className="relative">
-              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" />
+              <Search className="absolute left-3 top-2.5 h-4 w-4 text-slate-500" aria-hidden="true" />
               <input
                 type="text"
                 placeholder="Search user..."
+                aria-label="Search users by name, email or ID"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="h-9 w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 text-xs text-slate-100 placeholder:text-slate-500 outline-none focus:border-amber-400"
               />
             </div>
 
+            {searchError && <AdminBanner tone="danger">{searchError}</AdminBanner>}
+
             {/* Filtered User List */}
             <div className="space-y-1.5 max-h-[500px] overflow-y-auto pr-1">
               {filteredUsers.length === 0 ? (
-                <p className="text-center py-6 text-xs text-slate-500">No users found</p>
+                <p className="text-center py-6 text-xs text-slate-500">{searchQuery.trim() ? "No users found" : "Type a name or email to find a user"}</p>
               ) : (
                 filteredUsers.map((u) => {
                   const isSelected = selectedUser?.id === u.id;
+                  const hasBalance = u.credits !== undefined || Boolean(u.transcriptionBalance);
                   const totalHrs = u.transcriptionBalance?.totalAvailableHours ?? Math.round(((u.credits ?? 0) / 60) * 10) / 10;
 
                   return (
                     <button
                       key={u.id}
                       onClick={() => handleSelectUser(u)}
+                      aria-pressed={isSelected}
                       className={`w-full text-left p-3 rounded-xl border transition-all flex items-center justify-between ${
                         isSelected
                           ? "border-amber-500/60 bg-amber-500/10 text-slate-100"
@@ -1040,27 +1085,29 @@ export default function AdminCreditsAndPricingPage() {
                         <p className="text-xs font-bold truncate text-slate-100">
                           {u.name || "Unnamed User"}
                         </p>
-                        <p className="text-[11px] text-slate-400 truncate">{u.email}</p>
+                        <p className="text-xs text-slate-400 truncate">{u.email}</p>
                         <div className="flex items-center gap-1.5 mt-1">
-                          <span className="text-[10px] uppercase font-semibold text-slate-500">
+                          <span className="text-xs uppercase font-semibold text-slate-500">
                             {u.plan || "free"} plan
                           </span>
                           {u.ambassador?.active && (
-                            <span className="inline-flex items-center gap-0.5 rounded bg-purple-500/15 border border-purple-500/25 px-1.5 py-0.2 text-[9px] font-bold text-purple-300">
+                            <span className="inline-flex items-center gap-0.5 rounded bg-purple-500/15 border border-purple-500/25 px-1.5 py-0.2 text-xs font-bold text-purple-300">
                               <Crown className="h-2.5 w-2.5 text-amber-400" />
                               Ambassador
                             </span>
                           )}
                         </div>
                       </div>
-                      <div className="text-right shrink-0">
-                        <span className="text-xs font-black text-amber-400">
-                          {totalHrs}h
-                        </span>
-                        <p className="text-[10px] text-slate-500">
-                          {(u.credits ?? 0).toLocaleString()} cr
-                        </p>
-                      </div>
+                      {hasBalance && (
+                        <div className="text-right shrink-0">
+                          <span className="text-xs font-black text-amber-400">
+                            {totalHrs}h
+                          </span>
+                          <p className="text-xs text-slate-500">
+                            {(u.credits ?? 0).toLocaleString()} cr
+                          </p>
+                        </div>
+                      )}
                     </button>
                   );
                 })
@@ -1083,6 +1130,8 @@ export default function AdminCreditsAndPricingPage() {
                 <Loader2 className="h-6 w-6 animate-spin text-amber-400 mx-auto mb-2" />
                 <p className="text-xs text-slate-400">Loading user balance & transactions...</p>
               </div>
+            ) : balanceError ? (
+              <AdminLoadError what="this user's balance" message={balanceError} onRetry={() => handleSelectUser(selectedUser)} />
             ) : (
               <>
                 {/* User Summary Card */}
@@ -1112,12 +1161,12 @@ export default function AdminCreditsAndPricingPage() {
                     <div className="p-3.5 rounded-xl border border-slate-800 bg-slate-950">
                       <div className="flex items-center justify-between text-xs text-slate-400 mb-1">
                         <span>Included Plan</span>
-                        <span className="text-[10px] text-slate-500">Resets monthly</span>
+                        <span className="text-xs text-slate-500">Resets monthly</span>
                       </div>
                       <p className="text-xl font-bold text-slate-100">
                         {userBalance?.includedHours ?? 0} hrs
                       </p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         {(userBalance?.includedCredits ?? 0).toLocaleString()} credits
                       </p>
                     </div>
@@ -1125,12 +1174,12 @@ export default function AdminCreditsAndPricingPage() {
                     <div className="p-3.5 rounded-xl border border-amber-500/20 bg-amber-500/5">
                       <div className="flex items-center justify-between text-xs text-amber-300 mb-1">
                         <span>Purchased Top-Up</span>
-                        <span className="text-[10px] text-amber-400 font-bold">Never expires</span>
+                        <span className="text-xs text-amber-400 font-bold">Never expires</span>
                       </div>
                       <p className="text-xl font-bold text-amber-400">
                         {userBalance?.purchasedHours ?? 0} hrs
                       </p>
-                      <p className="text-[11px] text-amber-300/80">
+                      <p className="text-xs text-amber-300/80">
                         {(userBalance?.purchasedCredits ?? 0).toLocaleString()} credits
                       </p>
                     </div>
@@ -1142,7 +1191,7 @@ export default function AdminCreditsAndPricingPage() {
                       <p className="text-xl font-extrabold text-slate-50">
                         {userBalance?.totalAvailableHours ?? 0} hrs
                       </p>
-                      <p className="text-[11px] text-slate-500">
+                      <p className="text-xs text-slate-500">
                         {(userBalance?.totalAvailableCredits ?? 0).toLocaleString()} credits
                       </p>
                     </div>
@@ -1162,19 +1211,8 @@ export default function AdminCreditsAndPricingPage() {
                     </div>
                   </div>
 
-                  {adjustSuccess && (
-                    <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-xs font-semibold text-emerald-200">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-400 shrink-0" />
-                      <span>{adjustSuccess}</span>
-                    </div>
-                  )}
-
-                  {adjustError && (
-                    <div className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-xs font-medium text-red-200">
-                      <AlertCircle className="h-4 w-4 shrink-0" />
-                      <span>{adjustError}</span>
-                    </div>
-                  )}
+                  {adjustSuccess && <AdminBanner tone="success">{adjustSuccess}</AdminBanner>}
+                  {adjustError && <AdminBanner tone="danger">{adjustError}</AdminBanner>}
 
                   <div className="space-y-4">
                     {/* Action Selector: Increase vs Decrease */}
@@ -1185,6 +1223,7 @@ export default function AdminCreditsAndPricingPage() {
                       <div className="grid grid-cols-2 gap-2">
                         <button
                           type="button"
+                          aria-pressed={adjustAction === "increase"}
                           onClick={() => setAdjustAction("increase")}
                           className={`h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors ${
                             adjustAction === "increase"
@@ -1197,6 +1236,7 @@ export default function AdminCreditsAndPricingPage() {
                         </button>
                         <button
                           type="button"
+                          aria-pressed={adjustAction === "decrease"}
                           onClick={() => setAdjustAction("decrease")}
                           className={`h-10 rounded-xl font-bold text-xs flex items-center justify-center gap-1.5 transition-colors ${
                             adjustAction === "decrease"
@@ -1219,6 +1259,7 @@ export default function AdminCreditsAndPricingPage() {
                         <div className="grid grid-cols-2 gap-2">
                           <button
                             type="button"
+                            aria-pressed={adjustUnit === "hours"}
                             onClick={() => setAdjustUnit("hours")}
                             className={`h-9 rounded-lg text-xs font-semibold transition-colors ${
                               adjustUnit === "hours"
@@ -1230,6 +1271,7 @@ export default function AdminCreditsAndPricingPage() {
                           </button>
                           <button
                             type="button"
+                            aria-pressed={adjustUnit === "credits"}
                             onClick={() => setAdjustUnit("credits")}
                             className={`h-9 rounded-lg text-xs font-semibold transition-colors ${
                               adjustUnit === "credits"
@@ -1354,7 +1396,7 @@ export default function AdminCreditsAndPricingPage() {
                           Applying adjustment...
                         </>
                       ) : (
-                        `Confirm & ${adjustAction === "decrease" ? "Deduct" : "Grant"} ${adjustAmount} ${adjustUnit}`
+                        `${adjustAction === "decrease" ? "Deduct" : "Grant"} ${adjustAmount} ${adjustUnit}`
                       )}
                     </button>
                   </div>
@@ -1378,8 +1420,8 @@ export default function AdminCreditsAndPricingPage() {
                             <p className="font-semibold text-slate-200">
                               {t.description || "Balance Adjustment"}
                             </p>
-                            <span className="text-[10px] text-slate-500">
-                              {t.createdAt ? new Date(t.createdAt).toLocaleString() : ""}
+                            <span className="text-xs text-slate-500">
+                              {formatAdminDate(t.createdAt)}
                             </span>
                           </div>
                           <span
@@ -1401,6 +1443,27 @@ export default function AdminCreditsAndPricingPage() {
           </div>
         </div>
       )}
-    </div>
+
+      <AdminConfirm
+        open={Boolean(pricingConfirm)}
+        title="Save pricing and plan allowances"
+        consequences={[
+          ...(pricingConfirm?.lines || []),
+          pricingConfirm && pricingConfirm.wouldReset > 0
+            ? `This resets ${pricingConfirm.wouldReset} existing balances; purchased time is kept.`
+            : "No existing balances are reset.",
+        ]}
+        tone={pricingConfirm && pricingConfirm.wouldReset > 0 ? "danger" : "default"}
+        typedPhrase={pricingConfirm && pricingConfirm.wouldReset > 0 ? `RESET ${pricingConfirm.wouldReset}` : undefined}
+        confirmLabel="Save changes"
+        busy={savingPricing}
+        error={pricingError || null}
+        onConfirm={confirmSavePricing}
+        onCancel={() => {
+          setPricingConfirm(null);
+          setPricingError("");
+        }}
+      />
+    </AdminPage>
   );
 }

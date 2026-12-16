@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { CheckCircle2, Loader2, RefreshCw, Search, X } from "lucide-react";
+import { Loader2, RefreshCw, Search, X } from "lucide-react";
+import { AdminLoadError, AdminPage, AdminSkeleton, AdminTabs, describeAdminError, formatAdminDate, useAdminToast } from "@/components/admin/AdminUi";
 import { LadderEditor } from "./LadderEditor";
 import {
   type LadderResults,
@@ -17,7 +18,7 @@ import {
 type Tab = "ladders" | "results" | "people" | "limits";
 type Toast = { type: "success" | "error"; message: string };
 
-const fmt = (iso?: string | null) => (iso ? new Date(iso).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "—");
+const fmt = (iso?: string | null) => formatAdminDate(iso);
 const pct = (n: number, d: number) => (d > 0 ? `${Math.round((n / d) * 1000) / 10}%` : "—");
 
 async function api<T>(url: string, init?: RequestInit): Promise<T> {
@@ -27,7 +28,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
     ...init,
   });
   const payload = await response.json().catch(() => ({}));
-  if (!response.ok) throw new Error((payload as { error?: string }).error || `Request failed (${response.status})`);
+  if (!response.ok) throw new Error(describeAdminError((payload as { error?: string }).error, response.status, "The request failed"));
   return payload as T;
 }
 
@@ -38,7 +39,9 @@ export default function AdminOffersPage() {
   const [tab, setTab] = useState<Tab>("ladders");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const { toasts, notify } = useAdminToast();
+  const setToast = useCallback((toast: Toast) => notify(toast.type, toast.message), [notify]);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [confirmingSwitch, setConfirmingSwitch] = useState(false);
   const [previewing, setPreviewing] = useState(false);
   const [preview, setPreview] = useState<RunReport | null>(null);
@@ -52,9 +55,10 @@ export default function AdminOffersPage() {
   const load = useCallback(async () => {
     try {
       setLoading(true);
+      setLoadError(null);
       apply(await api<OffersPayload>("/api/admin/offers"));
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Could not load offers" });
+      setLoadError(describeAdminError(error, undefined, "Could not load offers"));
     } finally {
       setLoading(false);
     }
@@ -63,12 +67,6 @@ export default function AdminOffersPage() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(timer);
-  }, [toast]);
 
   const dirty = useMemo(
     () => Boolean(data) && (JSON.stringify(data?.settings) !== JSON.stringify(settings) || JSON.stringify(data?.ladders) !== JSON.stringify(ladders)),
@@ -82,9 +80,9 @@ export default function AdminOffersPage() {
       const body = { settings: { ...settings, ...(override?.settings || {}) }, ladders };
       apply(await api<OffersPayload>("/api/admin/offers", { method: "PUT", body: JSON.stringify(body) }));
       setPreview(null);
-      setToast({ type: "success", message: "Saved" });
+      setToast({ type: "success", message: "Offer settings saved." });
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Could not save" });
+      setToast({ type: "error", message: describeAdminError(error, undefined, "Could not save") });
     } finally {
       setSaving(false);
       setConfirmingSwitch(false);
@@ -97,7 +95,7 @@ export default function AdminOffersPage() {
       const { report } = await api<{ report: RunReport }>("/api/admin/offers/dry-run", { method: "POST", body: "{}" });
       setPreview(report);
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Preview failed" });
+      setToast({ type: "error", message: describeAdminError(error, undefined, "Preview failed") });
     } finally {
       setPreviewing(false);
     }
@@ -105,16 +103,22 @@ export default function AdminOffersPage() {
 
   if (loading && !data) {
     return (
-      <div className="adm-page">
-        <div className="adm-empty"><Loader2 className="mx-auto mb-2 h-5 w-5 animate-spin" />Loading offers…</div>
-      </div>
+      <AdminPage title="Win-back offers" description="Loading offer settings.">
+        <div className="adm-card" style={{ padding: 20, display: "grid", gap: 12 }} role="status" aria-label="Loading">
+          <AdminSkeleton height={20} width="40%" />
+          <AdminSkeleton height={90} />
+          <AdminSkeleton height={160} />
+        </div>
+        {toasts}
+      </AdminPage>
     );
   }
   if (!data || !settings) {
     return (
-      <div className="adm-page">
-        <div className="adm-empty">Offers could not be loaded.</div>
-      </div>
+      <AdminPage title="Win-back offers">
+        <AdminLoadError what="offers" message={loadError} onRetry={() => void load()} />
+        {toasts}
+      </AdminPage>
     );
   }
 
@@ -122,35 +126,26 @@ export default function AdminOffersPage() {
   const savedOn = data.settings.enabled;
 
   return (
-    <div className="adm-page">
-      {toast && (
-        <div
-          role="status"
-          className="adm-card fixed right-5 top-5 z-50 flex items-center gap-2 px-4 py-3 text-[13px] shadow-lg"
-        >
-          {toast.type === "success" ? <CheckCircle2 className="h-4 w-4 text-[var(--mce-admin-success)]" /> : <X className="h-4 w-4 text-[var(--mce-admin-danger)]" />}
-          <span className="text-[var(--mce-admin-text)]">{toast.message}</span>
-        </div>
-      )}
-
-      <header className="adm-header">
-        <div>
-          <h1 className="adm-title">Win-back offers</h1>
-          <p className="adm-subtitle">
-            Offers that get better each time someone ignores one. They show as a pop-up when the person comes back, and by
-            email if they don&apos;t. Free time is always the Basic plan.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <button type="button" className="adm-icon-btn" onClick={() => void load()} disabled={loading} aria-label="Refresh" title="Refresh">
-            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} />
+    <AdminPage
+      title="Win-back offers"
+      description="Offers that get better each time someone ignores one. They show as a pop-up when the person comes back, and by email if they don't. Free time is always the Basic plan."
+      actions={
+        <>
+          <button type="button" className="adm-icon-btn" onClick={() => void load()} disabled={loading} aria-label="Refresh offers" title="Refresh">
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
           </button>
           <button type="button" className="adm-btn adm-btn--primary" onClick={() => void save()} disabled={!dirty || saving}>
-            {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+            {saving ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
             Save changes
           </button>
+        </>
+      }
+    >
+      {loadError ? (
+        <div className="mb-6">
+          <AdminLoadError what="the latest offers" message={`${loadError} The numbers below may be out of date.`} onRetry={() => void load()} />
         </div>
-      </header>
+      ) : null}
 
       {/* Master switch */}
       <section className="adm-card mb-6 px-5 py-4">
@@ -207,19 +202,19 @@ export default function AdminOffersPage() {
 
       {preview && <PreviewPanel report={preview} ladders={ladders} onClose={() => setPreview(null)} />}
 
-      <div className="adm-tabs mb-5" role="tablist">
-        {(
-          [
-            ["ladders", "Ladders"],
-            ["results", "Results"],
-            ["people", "People"],
-            ["limits", "Safety limits"],
-          ] as Array<[Tab, string]>
-        ).map(([key, label]) => (
-          <button key={key} type="button" role="tab" aria-selected={tab === key} className={`adm-tab ${tab === key ? "adm-tab--active" : ""}`} onClick={() => setTab(key)}>
-            {label}
-          </button>
-        ))}
+      <div className="mb-5">
+        <AdminTabs
+          label="Offers sections"
+          idPrefix="offers-tab"
+          value={tab}
+          onChange={setTab}
+          tabs={[
+            { id: "ladders", label: "Ladders" },
+            { id: "results", label: "Results" },
+            { id: "people", label: "People" },
+            { id: "limits", label: "Safety limits" },
+          ]}
+        />
       </div>
 
       {tab === "ladders" && (
@@ -269,8 +264,9 @@ export default function AdminOffersPage() {
               ] as Array<[keyof OfferSettings, string, string, number, number]>
             ).map(([key, label, hint, min, max]) => (
               <div key={key}>
-                <label className="adm-label">{label}</label>
+                <label className="adm-label" htmlFor={`offer-limit-${key}`}>{label}</label>
                 <input
+                  id={`offer-limit-${key}`}
                   type="number"
                   className="adm-input"
                   min={min}
@@ -284,7 +280,8 @@ export default function AdminOffersPage() {
           </div>
         </section>
       )}
-    </div>
+      {toasts}
+    </AdminPage>
   );
 }
 
@@ -300,7 +297,7 @@ function PreviewPanel({ report, ladders, onClose }: { report: RunReport; ladders
       <div className="adm-card__head">
         <div className="adm-card__title">Preview of the next run (nothing was sent or changed)</div>
         <button type="button" className="adm-icon-btn" onClick={onClose} aria-label="Close preview">
-          <X className="h-4 w-4" />
+          <X className="h-4 w-4" aria-hidden="true" />
         </button>
       </div>
       <div className="grid grid-cols-2 gap-3 p-4 lg:grid-cols-4">
@@ -337,8 +334,8 @@ function PreviewPanel({ report, ladders, onClose }: { report: RunReport; ladders
           <table className="adm-table">
             <thead>
               <tr>
-                <th>Example recipients</th>
-                <th>Offer</th>
+                <th scope="col">Example recipients</th>
+                <th scope="col">Offer</th>
               </tr>
             </thead>
             <tbody>
@@ -371,21 +368,21 @@ function ResultsTab({ results, ladders, holdoutPercent }: { results: LadderResul
             <div className="adm-card__head">
               <div className="adm-card__title">{ladder?.name ?? result.ladderId}</div>
               <div className="text-[12px] text-[var(--mce-admin-text-muted)]">
-                {result.open.toLocaleString()} in progress, {result.waiting.toLocaleString()} waiting for a first offer, {result.sunset.toLocaleString()} finished
+                {Math.max(0, result.open - result.waiting).toLocaleString()} in progress, {result.waiting.toLocaleString()} waiting for a first offer, {(result.sunset + (result.closed ?? 0)).toLocaleString()} finished
               </div>
             </div>
             <div className="overflow-x-auto">
               <table className="adm-table">
                 <thead>
                   <tr>
-                    <th>Step</th>
-                    <th className="adm-num">Sent</th>
-                    <th className="adm-num">Emailed</th>
-                    <th className="adm-num">Seen</th>
-                    <th className="adm-num">Clicked</th>
-                    <th className="adm-num">Claimed</th>
-                    <th className="adm-num">Paid with offer</th>
-                    <th className="adm-num">Ended unused</th>
+                    <th scope="col">Step</th>
+                    <th scope="col" className="adm-num">Sent</th>
+                    <th scope="col" className="adm-num">Emailed</th>
+                    <th scope="col" className="adm-num">Seen</th>
+                    <th scope="col" className="adm-num">Clicked</th>
+                    <th scope="col" className="adm-num">Claimed</th>
+                    <th scope="col" className="adm-num">Paid with offer</th>
+                    <th scope="col" className="adm-num">Ended unused</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -467,7 +464,7 @@ function PeopleTab({ ladders, onToast }: { ladders: OfferLadder[]; onToast: (toa
       const { users } = await api<{ users: FoundUser[] }>(`/api/admin/offers/lookup?q=${encodeURIComponent(query.trim())}`);
       setFound(users);
     } catch (error) {
-      onToast({ type: "error", message: error instanceof Error ? error.message : "Search failed" });
+      onToast({ type: "error", message: describeAdminError(error, undefined, "Search failed") });
     } finally {
       setSearching(false);
     }
@@ -478,7 +475,7 @@ function PeopleTab({ ladders, onToast }: { ladders: OfferLadder[]; onToast: (toa
     try {
       setHistory(await api(`/api/admin/offers/users/${user.id}`));
     } catch (error) {
-      onToast({ type: "error", message: error instanceof Error ? error.message : "Could not load history" });
+      onToast({ type: "error", message: describeAdminError(error, undefined, "Could not load history") });
     }
   };
 
@@ -487,10 +484,10 @@ function PeopleTab({ ladders, onToast }: { ladders: OfferLadder[]; onToast: (toa
     setBusy(`${action}:${ladderId}`);
     try {
       await api(`/api/admin/offers/users/${selected.id}`, { method: "POST", body: JSON.stringify({ action, ladderId }) });
-      onToast({ type: "success", message: action === "issue" ? "Offer issued" : "Offers stopped for this person" });
+      onToast({ type: "success", message: action === "issue" ? "Offer issued." : "Offers stopped for this person." });
       await open(selected);
     } catch (error) {
-      onToast({ type: "error", message: error instanceof Error ? error.message : "Could not do that" });
+      onToast({ type: "error", message: describeAdminError(error, undefined, "Could not complete that action") });
     } finally {
       setBusy("");
     }
@@ -575,14 +572,14 @@ function PeopleTab({ ladders, onToast }: { ladders: OfferLadder[]; onToast: (toa
                       <table className="adm-table">
                         <thead>
                           <tr>
-                            <th>Step</th>
-                            <th>Status</th>
-                            <th>Sent</th>
-                            <th>Closes</th>
-                            <th>Email</th>
-                            <th>Seen</th>
-                            <th>Claimed</th>
-                            <th>Paid</th>
+                            <th scope="col">Step</th>
+                            <th scope="col">Status</th>
+                            <th scope="col">Sent</th>
+                            <th scope="col">Closes</th>
+                            <th scope="col">Email</th>
+                            <th scope="col">Seen</th>
+                            <th scope="col">Claimed</th>
+                            <th scope="col">Paid</th>
                           </tr>
                         </thead>
                         <tbody>

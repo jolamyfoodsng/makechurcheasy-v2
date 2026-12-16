@@ -420,10 +420,12 @@ export default function DockLmTab({
     });
   }, []);
 
-  const [obsStatus, setObsStatus] = useState<DockObsStatus>("disconnected");
+  const [obsStatus, setObsStatus] = useState<DockObsStatus>(() => dockObsClient.status);
 
   useEffect(() => {
     if (presentationLinkMode) return () => { };
+    // OBS may already be connected when this tab opens: read it now, not only on the next change.
+    setObsStatus(dockObsClient.status);
     const unsub = dockObsClient.onStatusChange((status) => setObsStatus(status));
     void dockObsClient.connect();
     return unsub;
@@ -1072,18 +1074,18 @@ export default function DockLmTab({
 
   // ── Show/push detected scripture ──
   const handlePushVerse = useCallback(async (candidate: VoiceBibleCandidate, source?: "queue" | "suggestion") => {
-    if (!presentationLinkMode && obsStatus !== "connected") {
-      setPushError(t("lm.notConnected"));
-      return false;
-    }
-
-    // Showing an AI match should also move the Bible dock to the exact
-    // reference, so the operator can continue from the neighboring verses.
-    // Defer non-critical navigation so it doesn't block or race with the live OBS push!
+    // Choosing an AI match always moves the Bible dock to the exact reference, so the operator
+    // can continue from the neighboring verses, even when nothing can be sent to the screen.
+    // Deferred so it doesn't block or race with the live OBS push.
     setTimeout(() => {
       onNavigateToBible?.();
       navigateBibleDock(candidate);
     }, 0);
+
+    if (!presentationLinkMode && obsStatus !== "connected") {
+      setPushError(t("lm.notConnected"));
+      return false;
+    }
 
     setPushing(true);
     setPushError(null);

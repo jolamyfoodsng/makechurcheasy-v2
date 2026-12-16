@@ -8,7 +8,6 @@ import { getPlanConfig } from "@/lib/db";
 import { claimTrialForUserIfEligible } from "@/lib/trialAbuse";
 import { getPlatformSettings } from "@/lib/platformSettings";
 import { sendEmail, welcomeEmail } from "@/lib/emailTemplates";
-import { processVerifiedSignupZohoSync, type ProcessZohoSignupResult } from "@/lib/zohoSignupSync";
 import { nanoid } from "nanoid";
 import { isKnownCountryCode, normalizeCountryCode } from "@/lib/countryNormalization";
 import { detectRequestCountry, resolveSignupLanguage } from "@/lib/signupDefaults";
@@ -200,7 +199,6 @@ export async function GET(req: NextRequest) {
     );
 
     const now = new Date().toISOString();
-    let shouldSyncExistingGoogleVerification = false;
 
     if (user) {
       if (user.isActive === false) {
@@ -217,18 +215,6 @@ export async function GET(req: NextRequest) {
         emailVerified: true,
         googleAccount: { sub: googleUser.id, email: normalizedEmail, connectedAt: user.googleAccount?.connectedAt || now },
       };
-      if (!user.emailVerified) {
-        const platformSettings = await getPlatformSettings();
-        if (platformSettings.notifications.welcomeEmail) {
-          shouldSyncExistingGoogleVerification = true;
-          updateFields.zohoSignupSync = {
-            status: "pending",
-            requestedAt: new Date(now),
-            attempts: 0,
-            nextAttemptAt: new Date(now),
-          };
-        }
-      }
       if (!user.emailVerifiedAt) {
         updateFields.emailVerifiedAt = now;
       }
@@ -256,18 +242,6 @@ export async function GET(req: NextRequest) {
         updateDoc
       );
       user = { ...user, ...updateFields };
-      if (shouldSyncExistingGoogleVerification) {
-        try {
-          const zohoResult = await processVerifiedSignupZohoSync(user._id);
-          if (zohoResult.status === "confirmation-required") {
-            console.error("[google/callback] Zoho signup list requires another confirmation.");
-          }
-        } catch (zohoError) {
-          console.error("[google/callback] Zoho enrollment will be retried:", {
-            error: zohoError instanceof Error ? zohoError.name : "unknown_error",
-          });
-        }
-      }
     } else {
       const platformSettings = await getPlatformSettings();
       if (!platformSettings.system.allowRegistrations) {
@@ -325,16 +299,6 @@ export async function GET(req: NextRequest) {
         trialId: null as string | null,
         onboardingCompleted: true,
         lifecycleEmails: {},
-        ...(platformSettings.notifications.welcomeEmail
-          ? {
-              zohoSignupSync: {
-                status: "pending",
-                requestedAt: new Date(now),
-                attempts: 0,
-                nextAttemptAt: new Date(now),
-              },
-            }
-          : {}),
         // Where they came from (ChatGPT, TikTok, a friend...), from the website's first-visit cookie.
         signupSource: signupSourceFromRequest(req, referralCodeFromState || null),
         createdAt: now,
@@ -344,20 +308,6 @@ export async function GET(req: NextRequest) {
       const result = await db.collection("users").insertOne(newUser);
       user = { ...newUser, _id: result.insertedId };
       createdNewAccount = true;
-
-      let zohoWelcomeResult: ProcessZohoSignupResult | null = null;
-      if (platformSettings.notifications.welcomeEmail) {
-        try {
-          zohoWelcomeResult = await processVerifiedSignupZohoSync(result.insertedId);
-        } catch (zohoError) {
-          console.error("[google/callback] Zoho enrollment will be retried:", {
-            error: zohoError instanceof Error ? zohoError.name : "unknown_error",
-          });
-        }
-        if (zohoWelcomeResult?.status === "confirmation-required") {
-          console.error("[google/callback] Zoho signup list requires another confirmation; welcome email was not duplicated.");
-        }
-      }
 
       await notifyTelegramNewSignup({
         name: newUser.name,
@@ -401,10 +351,7 @@ export async function GET(req: NextRequest) {
           );
           user.credits = planConfig.plans.trial.credits;
           user.trialId = record._id?.toString() || null;
-          if (
-            platformSettings.notifications.welcomeEmail &&
-            zohoWelcomeResult?.status === "disabled"
-          ) {
+          if (platformSettings.notifications.welcomeEmail) {
             sendEmail(
               welcomeEmail({
                 userName: user.name || "there",

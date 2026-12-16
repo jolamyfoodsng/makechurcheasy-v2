@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 import { updateAnnouncement, type AnnouncementInput } from "@/lib/announcements";
 
 function serializeAnnouncement(announcement: Record<string, any>) {
@@ -23,6 +24,13 @@ export async function PATCH(
     if (!announcement) {
       return NextResponse.json({ error: "Announcement not found" }, { status: 404 });
     }
+    await logAuditEvent({
+      adminId: auth.adminUserId,
+      action: "announcement_update",
+      target: { type: "announcement", label: String(announcement.title || "Announcement"), id },
+      details: { fields: Object.keys(body || {}).slice(0, 30), status: announcement.status ?? null },
+      timestamp: new Date(),
+    });
     return NextResponse.json({ announcement: serializeAnnouncement(announcement) });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to update announcement";

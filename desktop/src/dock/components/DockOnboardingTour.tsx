@@ -224,13 +224,15 @@ export const DockOnboardingTour: React.FC = () => {
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <span
               style={{
-                fontSize: 11,
+                fontSize: 9,
                 fontWeight: 600,
                 textTransform: "uppercase",
-                letterSpacing: "0.05em",
+                letterSpacing: "0.04em",
+                whiteSpace: "nowrap",
+                flexShrink: 0,
                 backgroundColor: "var(--primary)",
                 color: "#fff",
-                padding: "2px 8px",
+                padding: "2px 7px",
                 borderRadius: 9999,
               }}
             >

@@ -126,7 +126,7 @@ export interface PublicAnnouncement {
   personalOffer?: { ladderId: string; rungId: string; kind: string; closesAt: string } | null;
 }
 
-export type AnnouncementInsightRange = "daily" | "weekly" | "monthly";
+export type AnnouncementInsightRange = "daily" | "weekly" | "monthly" | "quarterly";
 
 export interface AnnouncementUserEvent {
   id: string;
@@ -267,6 +267,7 @@ function cleanBillingCycles(value: DiscountBillingCycle[] | string | undefined):
 function rangeToDays(range: AnnouncementInsightRange): number {
   if (range === "daily") return 1;
   if (range === "weekly") return 7;
+  if (range === "quarterly") return 90;
   return 30;
 }
 

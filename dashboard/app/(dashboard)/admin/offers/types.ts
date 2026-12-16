@@ -24,10 +24,18 @@ export interface OfferLadder {
   name: string;
   description: string;
   enabled: boolean;
-  trigger: "light_use_trial" | "trial_expired";
+  trigger: "light_use_trial" | "trial_expired" | "downgraded_to_free" | "ladder_restart";
   codePrefix: string;
   lightUseMaxDays: number;
   idleDays: number;
+  /** Wait while the person has used the app in this many days. 0 never pauses. */
+  pauseIfActiveDays: number;
+  /** Rungs with free time are skipped for people with more use days than this. 0 turns the check off. */
+  freeMaxUseDays: number;
+  /** Restart ladders only: the ladder whose finished journeys start this one. */
+  sourceLadderId: string | null;
+  /** Restart ladders only: days after the source ladder finished before this one may start. */
+  cooldownDays: number;
   rungs: OfferRung[];
 }
 

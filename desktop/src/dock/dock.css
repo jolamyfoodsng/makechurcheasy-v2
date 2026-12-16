@@ -46187,6 +46187,18 @@ textarea.dock-lt-field-input {
   min-width: 0;
 }
 
+.dock-verse-ai-chips__label {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding-right: 2px;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
 .dock-verse-ai-chips__list {
   flex: 1;
   min-width: 0;

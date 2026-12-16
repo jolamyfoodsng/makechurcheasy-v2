@@ -58,14 +58,21 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
   // ── Device limits live in Plan Config (entitlements.devices) ──
   const [planConfig, setPlanConfig] = useState<PlanConfigLike | null>(null);
   const [planLoading, setPlanLoading] = useState(true);
+  const [planLoadFailed, setPlanLoadFailed] = useState(false);
   const [planSaving, setPlanSaving] = useState(false);
   const [planSaved, setPlanSaved] = useState<"ok" | "error" | null>(null);
 
   useEffect(() => {
     fetch("/api/admin/plan-config")
-      .then((res) => (res.ok ? res.json() : null))
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
+        return res.json();
+      })
       .then((cfg) => setPlanConfig(cfg))
-      .catch(() => setPlanConfig(null))
+      .catch(() => {
+        setPlanConfig(null);
+        setPlanLoadFailed(true);
+      })
       .finally(() => setPlanLoading(false));
   }, []);
 
@@ -111,7 +118,7 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
   return (
     <div className="space-y-6">
       <div>
-        <h2 className="text-lg font-semibold text-white">Controls</h2>
+        <h2 className="text-lg font-semibold text-white">Feature, provider and signup controls</h2>
         <p className="text-sm text-slate-400 mt-0.5">
           Switches that take effect without a release. Desktop apps pick up changes within a few minutes.
         </p>
@@ -131,7 +138,7 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
           {planLoading ? (
             <Loader2 className="w-4 h-4 animate-spin text-slate-400" />
           ) : !planConfig ? (
-            <p className="text-sm text-rose-400">Couldn't load Plan Config.</p>
+            <p className="text-sm text-rose-400" role="alert">Could not load device limits{planLoadFailed ? " (the request failed)" : ""}. Reload the page to try again; saving is disabled so nothing is overwritten.</p>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
               {planTiers.map((tier) => (
@@ -147,8 +154,8 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
             </div>
           )}
           {planSaved && (
-            <p className={`text-xs mt-2 ${planSaved === "ok" ? "text-emerald-400" : "text-rose-400"}`}>
-              {planSaved === "ok" ? "Device limits saved." : "Couldn't save device limits."}
+            <p role="status" className={`text-xs mt-2 ${planSaved === "ok" ? "text-emerald-400" : "text-rose-400"}`}>
+              {planSaved === "ok" ? "Device limits saved." : "Could not save device limits. Try again."}
             </p>
           )}
         </div>
@@ -159,7 +166,7 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
         <div className="px-6 py-4 border-b border-slate-100">
           <CardHeader
             title="Payment providers"
-            description={'Turn a checkout method off (e.g. during an outage). "Allow payments" in System Controls still turns all of them off.'}
+            description={'Turn a checkout method off (e.g. during an outage). "Allow payments" under Registrations and payments above still turns all of them off.'}
             icon={<CreditCard className="w-4 h-4" />}
             action={<SaveButton saving={saving} onClick={onSave} />}
           />

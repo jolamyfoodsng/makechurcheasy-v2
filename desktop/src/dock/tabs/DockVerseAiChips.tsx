@@ -18,6 +18,10 @@ export function DockVerseAiChips({ verses, shownKeys, onShow, onClear }: DockVer
   const newestPendingKey = verses.find((verse) => !shownKeys.has(verse.key))?.key ?? "";
   return (
     <div className="dock-verse-ai-chips" role="group" aria-label="Verses Verse AI heard" data-testid="dock-verse-ai-chips">
+      <span className="dock-verse-ai-chips__label">
+        <Icon name="auto_awesome" size={12} />
+        AI suggestions
+      </span>
       <div className="dock-verse-ai-chips__list">
         {verses.map((verse) => {
           const shown = shownKeys.has(verse.key);

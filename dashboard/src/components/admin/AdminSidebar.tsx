@@ -3,7 +3,6 @@
 import {
   LayoutDashboard,
   Users,
-  Contact,
   Landmark,
   CreditCard,
   Zap,
@@ -13,8 +12,8 @@ import {
   Headset,
   FileText,
   Settings,
-  Mail,
   MailOpen,
+  Mail,
   Megaphone,
   UploadCloud,
   X,
@@ -33,161 +32,172 @@ import {
   LayoutGrid,
 } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
-import { cn } from "../../lib/utils";
+import { AdminUserSearchButton } from "./AdminUserSearch";
 
 interface NavItem {
   path: string;
   labelKey?: string;
   label?: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; "aria-hidden"?: boolean }>;
   exact?: boolean;
+  /** Only active when this query value is present, e.g. ?tab=notifications. */
+  query?: { key: string; value: string };
 }
 
-const corePlatformItems: NavItem[] = [
-  { path: "/admin", labelKey: "admin.sidebar.dashboard", icon: LayoutDashboard, exact: true },
-  { path: "/admin/users", labelKey: "admin.sidebar.users", icon: Users },
-  { path: "/admin/contacts", label: "Contacts", icon: Contact },
-  { path: "/admin/churches", labelKey: "admin.sidebar.churches", icon: Landmark },
-  { path: "/admin/subscriptions", labelKey: "admin.sidebar.subscriptions", icon: CreditCard },
+interface NavGroup {
+  title: string;
+  items: NavItem[];
+}
+
+/** Grouped by the job someone is doing, not by feature type. */
+const NAV_GROUPS: NavGroup[] = [
+  {
+    title: "People and plans",
+    items: [
+      { path: "/admin", labelKey: "admin.sidebar.dashboard", icon: LayoutDashboard, exact: true },
+      { path: "/admin/users", labelKey: "admin.sidebar.users", icon: Users },
+      { path: "/admin/churches", labelKey: "admin.sidebar.churches", icon: Landmark },
+      { path: "/admin/subscriptions", labelKey: "admin.sidebar.subscriptions", icon: CreditCard },
+      { path: "/admin/ambassadors", labelKey: "admin.sidebar.ambassadors", icon: Crown },
+      { path: "/admin/devices", labelKey: "admin.sidebar.devices", icon: Monitor },
+    ],
+  },
+  {
+    title: "Billing and offers",
+    items: [
+      { path: "/admin/credits", label: "Credits and AI usage", icon: Zap },
+      { path: "/admin/discounts", label: "Discounts", icon: Percent },
+      { path: "/admin/offers", label: "Win-back offers", icon: Repeat2 },
+      { path: "/admin/referrals", label: "Referrals", icon: Gift },
+      { path: "/admin/analytics", labelKey: "admin.sidebar.analytics", icon: BarChart3 },
+    ],
+  },
+  {
+    title: "Messages",
+    items: [
+      { path: "/admin/announcements", label: "Announcements", icon: Megaphone },
+      { path: "/admin/broadcast-email", label: "Broadcast email", icon: Send },
+      { path: "/admin/email-previews", label: "Email previews", icon: MailOpen },
+      { path: "/admin/settings", query: { key: "tab", value: "notifications" }, label: "Welcome email", icon: Mail },
+    ],
+  },
+  {
+    title: "Content",
+    items: [
+      { path: "/admin/blog", label: "Blog and stories", icon: Newspaper },
+      { path: "/admin/tutorials", label: "Tutorials", icon: GraduationCap },
+      { path: "/admin/broadcast-graphics", label: "Broadcast graphics", icon: MonitorPlay },
+      { path: "/admin/multiview-looks", label: "Multi-view looks", icon: LayoutGrid },
+      { path: "/admin/release-mirror", label: "Release mirror", icon: UploadCloud },
+    ],
+  },
+  {
+    title: "Health and logs",
+    items: [
+      { path: "/admin/error-logs", label: "Error logs", icon: AlertTriangle },
+      { path: "/admin/security-events", label: "Security events", icon: ShieldAlert },
+      { path: "/admin/audit-logs", labelKey: "admin.sidebar.auditLogs", icon: FileText },
+      { path: "/admin/multistream", label: "Multi-stream usage", icon: Radio },
+      { path: "/admin/activation", label: "Activation", icon: FlaskConical },
+      { path: "/admin/support", labelKey: "admin.sidebar.support", icon: Headset },
+    ],
+  },
+  {
+    title: "System",
+    items: [{ path: "/admin/settings", labelKey: "admin.sidebar.settings", icon: Settings }],
+  },
 ];
 
-const broadcastReachItems: NavItem[] = [
-  { path: "/admin/blog", label: "Blog & Stories", icon: Newspaper },
-  { path: "/admin/communications", label: "Communications", icon: Mail },
-  { path: "/admin/email-previews", label: "Email Previews", icon: MailOpen },
-  { path: "/admin/announcements", label: "Announcements", icon: Megaphone },
-  { path: "/admin/broadcast-email", label: "Broadcast Email", icon: Send },
-  { path: "/admin/settings?tab=notifications", label: "Welcome Email", icon: MailOpen },
-  { path: "/admin/multistream", label: "Multi-Stream Usage", icon: Radio },
-  { path: "/admin/broadcast-graphics", label: "Broadcast Graphics", icon: MonitorPlay },
-  { path: "/admin/multiview-looks", label: "Multi-View Looks", icon: LayoutGrid },
-  { path: "/admin/tutorials", label: "Tutorials", icon: GraduationCap },
-  { path: "/admin/release-mirror", label: "Release Mirror", icon: UploadCloud },
-];
-
-const growthSystemItems: NavItem[] = [
-  { path: "/admin/discounts", label: "Discounts", icon: Percent },
-  { path: "/admin/offers", label: "Win-back Offers", icon: Repeat2 },
-  { path: "/admin/referrals", label: "Referrals", icon: Gift },
-  { path: "/admin/credits", labelKey: "admin.sidebar.credits", icon: Zap },
-  { path: "/admin/analytics", labelKey: "admin.sidebar.analytics", icon: BarChart3 },
-  { path: "/admin/devices", labelKey: "admin.sidebar.devices", icon: Monitor },
-  { path: "/admin/ambassadors", labelKey: "admin.sidebar.ambassadors", icon: Crown },
-  { path: "/admin/activation", label: "Activation", icon: FlaskConical },
-  { path: "/admin/support", labelKey: "admin.sidebar.support", icon: Headset },
-  { path: "/admin/audit-logs", labelKey: "admin.sidebar.auditLogs", icon: FileText },
-  { path: "/admin/error-logs", label: "Error Logs", icon: AlertTriangle },
-  { path: "/admin/security-events", label: "Security Events", icon: ShieldAlert },
-  { path: "/admin/settings", labelKey: "admin.sidebar.settings", icon: Settings },
-];
-
-export function AdminSidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; setIsOpen?: (v: boolean) => void; collapsed?: boolean }) {
+export function AdminSidebar({ isOpen, setIsOpen, collapsed, header }: { isOpen?: boolean; setIsOpen?: (v: boolean) => void; collapsed?: boolean; header?: React.ReactNode }) {
   const t = useTranslations();
   const pathname = usePathname();
+  const [search, setSearch] = useState("");
 
-  const renderNavGroup = (title: string, items: NavItem[]) => (
-    <div>
-      <div className="mce-admin-nav-group-label px-3 mb-2 text-[11px] font-semibold tracking-wider text-slate-400 uppercase">
-        {title}
-      </div>
-      <div className="space-y-0.5">
-        {items.map((item) => {
-          const Icon = item.icon;
-          const isActive = item.exact ? pathname === item.path : pathname.startsWith(item.path);
-          const label = item.labelKey ? t(item.labelKey) : item.label;
+  // The query string is only needed to tell "Welcome email" apart from "Settings".
+  useEffect(() => {
+    setSearch(window.location.search);
+  }, [pathname]);
+  useEffect(() => {
+    const onPop = () => setSearch(window.location.search);
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, []);
 
-          return (
-            <Link
-              key={item.path}
-              href={item.path}
-              onClick={() => setIsOpen?.(false)}
-              className={cn(
-                "mce-admin-nav-link transition text-xs",
-                isActive
-                  ? "mce-admin-nav-link--active flex items-center justify-between px-3 py-2 rounded-lg bg-indigo-600/15 text-indigo-300 border border-indigo-500/30 font-semibold shadow-sm shadow-indigo-950"
-                  : "flex items-center gap-3 px-3 py-2 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800/50 font-medium"
-              )}
-            >
-              <span className="flex items-center gap-3">
-                <Icon className={cn("w-4 h-4", isActive ? "text-indigo-400" : "text-slate-500")} />
-                {label}
-              </span>
-              {isActive && <span className="w-2 h-2 rounded-full bg-indigo-400 animate-pulse" />}
-            </Link>
-          );
-        })}
-      </div>
-    </div>
-  );
+  const params = new URLSearchParams(search);
+  const hasQueryItemHere = NAV_GROUPS.some((g) => g.items.some((i) => i.query && pathname.startsWith(i.path) && params.get(i.query.key) === i.query.value));
+
+  const isItemActive = (item: NavItem): boolean => {
+    if (item.query) return pathname.startsWith(item.path) && params.get(item.query.key) === item.query.value;
+    if (item.exact) return pathname === item.path;
+    // Settings stays inactive while the "Welcome email" shortcut owns the highlight.
+    if (item.path === "/admin/settings" && hasQueryItemHere) return false;
+    return pathname.startsWith(item.path);
+  };
+
+  const href = (item: NavItem) => (item.query ? `${item.path}?${item.query.key}=${item.query.value}` : item.path);
 
   return (
     <>
-      {isOpen && (
-        <div
-          className="fixed inset-0 bg-black/60 backdrop-blur-sm z-40 md:hidden"
-          onClick={() => setIsOpen?.(false)}
-        />
-      )}
+      {isOpen && <div className="adm-nav__scrim md:hidden" onClick={() => setIsOpen?.(false)} aria-hidden="true" />}
 
       <aside
-        className={cn(
-          "mce-admin-sidebar fixed left-0 top-0 h-full w-[260px] flex flex-col border-r border-slate-800/80 bg-[#0B101E] z-50 select-none transition-transform duration-300",
-          isOpen ? "translate-x-0" : "-translate-x-full",
-          collapsed ? "md:-translate-x-full" : "md:translate-x-0"
-        )}
+        aria-label="Admin navigation"
+        className={`mce-admin-sidebar adm-nav fixed left-0 top-0 h-full w-[260px] flex flex-col z-50 select-none transition-transform duration-300 ${isOpen ? "translate-x-0" : "-translate-x-full"} ${collapsed ? "md:-translate-x-full" : "md:translate-x-0"}`}
       >
-        {/* Top Branding */}
-        <div className="mce-admin-sidebar__brand h-16 flex items-center justify-between px-5 border-b border-slate-800/80 shrink-0">
-          <Link href="/admin" className="flex items-center space-x-3">
-            <div className="mce-admin-brand-mark w-8 h-8 rounded-lg bg-gradient-to-tr from-indigo-600 via-indigo-500 to-sky-400 flex items-center justify-center shadow-lg shadow-indigo-500/20 text-white font-bold text-base">
-              ☩
-            </div>
-            <div className="flex flex-col leading-tight">
-              <span className="text-sm font-semibold tracking-tight text-white flex items-center gap-1.5">
-                MakeChurchEazy
-                <span className="text-[10px] uppercase font-mono px-1.5 py-0.5 rounded bg-indigo-950/80 text-indigo-400 border border-indigo-800/60 font-bold">
-                  Admin
-                </span>
+        <div className="mce-admin-sidebar__brand adm-nav__brand">
+          <Link href="/admin" className="adm-nav__brandlink">
+            <span className="adm-nav__mark" aria-hidden="true">
+              M
+            </span>
+            <span className="adm-nav__brandtext">
+              <span className="adm-nav__name">
+                MakeChurchEazy <span className="adm-nav__tag">Admin</span>
               </span>
-              <span className="text-xs text-slate-400">Church Operations</span>
-            </div>
+              <span className="adm-nav__sub">Church operations</span>
+            </span>
           </Link>
-          <button
-            className="md:hidden p-1.5 text-slate-400 hover:text-slate-200 rounded-lg hover:bg-slate-800/60 transition"
-            onClick={() => setIsOpen?.(false)}
-          >
-            <X className="w-4 h-4" />
+          <button type="button" className="adm-icon-btn md:hidden" aria-label="Close navigation" onClick={() => setIsOpen?.(false)}>
+            <X className="w-4 h-4" aria-hidden={true} />
           </button>
         </div>
 
-        {/* Scrollable Navigation */}
-        <nav className="mce-admin-sidebar__nav flex-1 overflow-y-auto px-3 py-4 space-y-6 text-xs">
-          {renderNavGroup("Core Platform", corePlatformItems)}
-          {renderNavGroup("Broadcast & Reach", broadcastReachItems)}
-          {renderNavGroup("Growth & System", growthSystemItems)}
+        <div className="adm-nav__header">{header || <AdminUserSearchButton />}</div>
+
+        <nav className="adm-nav__scroll" aria-label="Admin sections">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="adm-nav__group">
+              <div className="adm-nav__grouplabel">{group.title}</div>
+              <ul className="adm-nav__list">
+                {group.items.map((item) => {
+                  const Icon = item.icon;
+                  const active = isItemActive(item);
+                  const label = item.labelKey ? t(item.labelKey) : item.label;
+                  return (
+                    <li key={`${item.path}-${item.query?.value || ""}`}>
+                      <Link
+                        href={href(item)}
+                        onClick={() => setIsOpen?.(false)}
+                        aria-current={active ? "page" : undefined}
+                        className={`adm-nav__link ${active ? "adm-nav__link--active" : ""}`}
+                      >
+                        <Icon className="w-4 h-4" aria-hidden={true} />
+                        {label}
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
         </nav>
 
-        {/* Bottom User Profile / Back Link */}
-        <div className="mce-admin-sidebar__footer p-3 border-t border-slate-800/80 bg-[#0A0E1A] shrink-0 mt-auto">
-          <Link
-            href="/dashboard"
-            onClick={() => setIsOpen?.(false)}
-            className="flex items-center gap-3 p-2 rounded-lg hover:bg-slate-800/60 transition group"
-          >
-            <div className="w-8 h-8 rounded-full bg-slate-800 border border-slate-700 flex items-center justify-center text-xs font-bold text-slate-300 group-hover:border-indigo-500 transition">
-              A
-            </div>
-            <div className="flex flex-col min-w-0 flex-1">
-              <span className="text-xs font-medium text-slate-200 truncate group-hover:text-white">
-                Admin Workspace
-              </span>
-              <span className="text-[11px] text-slate-400 flex items-center gap-1">
-                <ArrowLeft className="w-3 h-3 text-slate-400" />
-                Back to User App
-              </span>
-            </div>
+        <div className="mce-admin-sidebar__footer adm-nav__footer">
+          <Link href="/dashboard" onClick={() => setIsOpen?.(false)} className="adm-nav__link">
+            <ArrowLeft className="w-4 h-4" aria-hidden={true} />
+            Back to user app
           </Link>
         </div>
       </aside>

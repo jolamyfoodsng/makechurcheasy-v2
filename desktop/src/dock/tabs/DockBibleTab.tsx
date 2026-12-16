@@ -16,6 +16,7 @@ import {
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { resolveLineCountAnchorVerse, selectLineCountVerses } from "../dockBibleVerseLines";
+import { orderTypedSearchMatches } from "./typedSearchOrder";
 import { preloadBibleSearch, searchBible, type SearchResult as BibleKeywordResult } from "../../bible/bibleData";
 import { addFavorite, getFavorites, removeFavorite } from "../../bible/bibleDb";
 import { BUILTIN_THEMES } from "../../bible/themes/builtinThemes";
@@ -368,6 +369,12 @@ const MIN_COMPARE_PASSAGES = 2;
 const MAX_COMPARE_PASSAGES = 3;
 const MIN_DOCK_KEYWORD_SEARCH_LENGTH = 3;
 const DOCK_KEYWORD_SEARCH_LIMIT = 24;
+/** A typed phrase needs at least this many words before the meaning search runs. */
+const MIN_MEANING_SEARCH_WORDS = 3;
+const MEANING_SEARCH_LIMIT = 3;
+const MEANING_SEARCH_MIN_SCORE = 0.4;
+/** When the best meaning match is at least this similar, weak word-only matches are hidden. */
+const MEANING_SEARCH_CONFIDENT_SCORE = 0.6;
 const DOCK_SEARCH_DEBOUNCE_MS = 600;
 const BIBLE_RECENT_SEARCHES_KEY = "ocs-dock-bible-recent-searches-v1";
 const BIBLE_RECENT_SEARCH_LIMIT = 10;
@@ -1601,6 +1608,8 @@ type DockBibleSearchOption =
   | ({ kind: "translation-directive" } & TranslationDirectiveSuggestion & Partial<BibleSearchResult>)
   | {
     kind: "keyword";
+    /** Found by meaning (embeddings), not by the typed words, so the words are not highlighted. */
+    semantic?: boolean;
     book: string;
     chapter: number;
     verse: number;
@@ -1979,6 +1988,10 @@ function DockBibleTab({
   const [recentSearches, setRecentSearches] = useState<string[]>(() => readRecentBibleSearches());
   const [activeIdx, setActiveIdx] = useState(-1);
   const [keywordResults, setKeywordResults] = useState<BibleKeywordResult[]>([]);
+  // Verses that match what was typed by meaning (a quote in modern words), found with the local embeddings.
+  const [meaningResults, setMeaningResults] = useState<BibleKeywordResult[]>([]);
+  const [meaningResultsQuery, setMeaningResultsQuery] = useState("");
+  const [meaningConfident, setMeaningConfident] = useState(false);
   const [keywordResultsQuery, setKeywordResultsQuery] = useState("");
   const [isKeywordSearching, setIsKeywordSearching] = useState(false);
   const [, setVerseText] = useState<string | null>(null);
@@ -6168,6 +6181,47 @@ function DockBibleTab({
     };
   }, [activeBibleSearchTranslation, debouncedSearchQuery, referenceResults.length]);
 
+  // Meaning search: a typed phrase in modern words ("don't be afraid") also finds the KJV verse that
+  // says it ("fear thou not"). Runs on the local embeddings, in the background, after the keyword search.
+  useEffect(() => {
+    const trimmed = debouncedSearchQuery.trim();
+    setMeaningResults([]);
+    setMeaningResultsQuery("");
+    if (
+      trimmed.split(/\s+/).length < MIN_MEANING_SEARCH_WORDS ||
+      isReferenceLikeBibleQuery(trimmed) ||
+      isNumericOnlyBibleQuery(trimmed)
+    ) {
+      return;
+    }
+    let cancelled = false;
+    void (async () => {
+      try {
+        const { hasEmbeddings, loadBibleEmbeddings, searchByEmbedding } = await import("../../bible/bibleEmbeddings");
+        if (!hasEmbeddings()) await loadBibleEmbeddings();
+        if (cancelled || !hasEmbeddings()) return;
+        const matches = await searchByEmbedding(trimmed, MEANING_SEARCH_LIMIT, MEANING_SEARCH_MIN_SCORE);
+        if (cancelled) return;
+        // Concept verses are added after the closest matches, so rank everything before cutting.
+        const best = [...matches].sort((a, b) => b.score - a.score).slice(0, MEANING_SEARCH_LIMIT);
+        setMeaningResults(best.map((match) => ({
+          book: match.book,
+          chapter: match.chapter,
+          verse: match.verse,
+          text: match.text,
+          snippet: match.text,
+        })));
+        setMeaningConfident((best[0]?.score ?? 0) >= MEANING_SEARCH_CONFIDENT_SCORE);
+        setMeaningResultsQuery(trimmed);
+      } catch (err) {
+        if (!cancelled) console.warn("[DockBibleTab] Meaning search failed:", err);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [debouncedSearchQuery]);
+
   const searchResults = useMemo<DockBibleSearchOption[]>(() => {
     // ── Translation Directive Prompt Suggestions (@, ~, /, //) ──
     if (translationDirectiveSuggestions.length > 0) {
@@ -6194,16 +6248,33 @@ function DockBibleTab({
       }))
       : [];
 
-    // Priority: reference > keyword > concept
+    // Verses found by meaning come first (KJV text, as the embeddings are KJV), then the word matches
+    // that are not already in that list.
+    const meaningMatches = meaningResultsQuery === currentQuery && referenceResults.length === 0
+      ? meaningResults.map((result) => ({
+        kind: "keyword" as const,
+        semantic: true,
+        book: result.book,
+        chapter: result.chapter,
+        verse: result.verse,
+        label: `${result.book} ${result.chapter}:${result.verse} — KJV`,
+        snippet: result.snippet,
+        text: result.text,
+        query: currentQuery,
+      }))
+      : [];
+    const orderedKeywordMatches = orderTypedSearchMatches(currentQuery, keywordMatches, meaningMatches, meaningConfident);
+
+    // Priority: reference > meaning > keyword > concept
     let combinedResults: DockBibleSearchOption[] = [];
     if (referenceResults.length > 0) {
       combinedResults = keywordMatches.length > 0
         ? [...referenceResults, ...keywordMatches]
         : referenceResults;
-    } else if (keywordMatches.length > 0) {
+    } else if (orderedKeywordMatches.length > 0) {
       combinedResults = conceptResults.length > 0
-        ? [...keywordMatches, ...conceptResults]
-        : keywordMatches;
+        ? [...orderedKeywordMatches, ...conceptResults]
+        : orderedKeywordMatches;
     } else {
       combinedResults = conceptResults;
     }
@@ -6230,6 +6301,9 @@ function DockBibleTab({
     searchQuery,
     keywordResults,
     keywordResultsQuery,
+    meaningResults,
+    meaningResultsQuery,
+    meaningConfident,
     referenceResults,
     conceptResults,
     favoriteRefs,
@@ -8744,7 +8818,7 @@ function DockBibleTab({
                         ) : null}
                         {result.kind === "keyword" && result.snippet ? (
                           <span className="dock-search-dropdown__snippet">
-                            {renderHighlightedKeywordText(result.text, result.query)}
+                            {result.semantic ? result.text : renderHighlightedKeywordText(result.text, result.query)}
                           </span>
                         ) : null}
                       </span>

@@ -15,6 +15,7 @@ import nodemailer from "nodemailer";
 import { renderEmailHtml } from "./emailBranding";
 import { resolveTransactionalSender, sendTransactionalEmail } from "./emailProvider";
 import { logEmailEvent } from "./emailLog";
+import type { OfferHero } from "./offerLadderLogic";
 
 // ─── Config ─────────────────────────────────────────────────────────────────
 
@@ -74,6 +75,12 @@ export interface SendEmailOptions {
   to: string;
   subject: string;
   html: string;
+  /** Extra mail headers (List-Unsubscribe for marketing). */
+  headers?: Record<string, string>;
+  /** Saved with the email log entry, e.g. which campaign it belongs to. */
+  metadata?: Record<string, unknown>;
+  /** Called with the provider's error when delivery fails. */
+  onFailure?: (error: string) => void;
 }
 
 export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
@@ -133,14 +140,17 @@ export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
     subject,
     html: renderedHtml,
     category: "transactional",
+    ...(options.headers ? { headers: options.headers } : {}),
   });
 
   if (!result.sent) {
     console.error(`[email] Delivery failed for ${to} via ${result.provider}:`, result.error);
+    options.onFailure?.(result.error || "");
     logEmailEvent({
       to,
       subject,
       html: renderedHtml,
+      metadata: options.metadata,
       status: "failed",
       provider: result.provider || "transactional",
       error: result.error || "Provider failed to send email",
@@ -153,6 +163,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
     to,
     subject,
     html: renderedHtml,
+    metadata: options.metadata,
     status: "sent",
     provider: result.provider || "transactional",
   }).catch(() => {});
@@ -227,6 +238,7 @@ const FONT =
   "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 const C = {
+  offerGold: "#FDE047",
   page: "#FFFFFF",
   panel: "#F8FAFC",
   surface: "#FFFFFF",
@@ -261,7 +273,7 @@ function wordmark(markVar: string, color: string, size: number): string {
     </a>`;
 }
 
-function wrap(title: string, body: string): string {
+function wrap(title: string, body: string, hero?: string, options?: { preheader: string; unsubscribeUrl: string; styles: string }): string {
   return `
     <!doctype html>
     <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -273,6 +285,7 @@ function wrap(title: string, body: string): string {
         <meta name="supported-color-schemes" content="light">
         <title>${title}</title>
         <style>
+          ${options?.styles ?? ""}
           @media only screen and (max-width:620px) {
             .mce-pad { padding-left:24px !important; padding-right:24px !important; }
             .mce-btn a { display:block !important; text-align:center !important; }
@@ -281,27 +294,29 @@ function wrap(title: string, body: string): string {
       </head>
       <body style="margin:0;padding:0;background:${C.page};font-family:${FONT};-webkit-font-smoothing:antialiased;">
         <div style="display:none;max-height:0;overflow:hidden;color:transparent;opacity:0;">
-          {{brand.appName}} - ${title}
+          ${options ? escapeEmailText(options.preheader) : `{{brand.appName}} - ${title}`}
         </div>
 
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};border-collapse:collapse;">
           <tr>
-            <td align="center" style="padding:24px 0;">
+            <td${options ? ' class="offer-shell"' : ""} align="center" style="padding:24px 0;">
               <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-collapse:collapse;">
 
+                ${hero ? `<tr><td>${hero}</td></tr>` : ""}
                 <!-- Content panel -->
                 <tr>
-                  <td class="mce-pad" style="background:${C.panel};padding:36px 40px 44px;">
-                    ${wordmark("markUrl", C.text, 22)}
-                    <div style="height:40px;line-height:40px;font-size:0;">&nbsp;</div>
+                  <td class="mce-pad" style="background:${C.panel};padding:${options ? "26px 40px" : "36px 40px 44px"};">
+                    ${hero ? "" : `${wordmark("markUrl", C.text, 22)}
+                    <div style="height:40px;line-height:40px;font-size:0;">&nbsp;</div>`}
                     <div style="font-family:${FONT};font-size:16px;line-height:1.75;color:${C.body};">
                       ${body}
-                      <p style="margin:28px 0 0;font-size:16px;line-height:1.75;color:${C.text};">&mdash; The {{brand.appName}} Team</p>
+                      <p style="margin:${options ? "8px" : "28px"} 0 0;font-size:${options ? 14 : 16}px;line-height:1.75;color:${C.text};">&mdash; The {{brand.appName}} Team</p>
                     </div>
                   </td>
                 </tr>
 
                 <!-- Footer band -->
+                ${options ? offerFooter(options.unsubscribeUrl) : `
                 <tr>
                   <td class="mce-pad" style="background:${C.footerBg};padding:36px 44px 40px;">
                     ${wordmark("markLightUrl", "#FFFFFF", 24)}
@@ -328,7 +343,7 @@ function wrap(title: string, body: string): string {
                     {{#if recipient}}<p style="margin:0 0 12px;font-family:${FONT};font-size:12px;line-height:1.7;color:${C.footerText};">This email was sent to <span style="color:${C.footerText};text-decoration:none;">{{recipient}}</span>.</p>{{/if}}
                     <p style="margin:0;font-family:${FONT};font-size:12px;line-height:1.7;color:${C.footerText};">&copy; {{year}} {{brand.appName}}. All rights reserved.</p>
                   </td>
-                </tr>
+                </tr>`}
 
               </table>
             </td>
@@ -861,15 +876,30 @@ export function subscriptionCancelledEmail(
   };
 }
 
+/**
+ * Link that opens checkout for the plan the person already has. `renew=1` tells
+ * the plans page to start the payment even though the subscription is still active.
+ * They sign in first if they are not already.
+ */
+export function renewCheckoutUrl(plan?: string | null, billingCycle?: string | null): string {
+  const p = String(plan || "").toLowerCase();
+  const c = String(billingCycle || "").toLowerCase();
+  if (!["basic", "growth", "pro"].includes(p)) return `${APP_URL}/subscription/plans`;
+  const cycle = c === "yearly" ? "yearly" : "monthly";
+  return `${APP_URL}/subscription/plans?checkout=${p}&billingCycle=${cycle}&renew=1`;
+}
+
 export function subscriptionExpiredEmail(
   params: {
     userName: string;
     userEmail: string;
     planName: string;
     expiredAt: string;
+    plan?: string | null;
+    billingCycle?: string | null;
   }
 ): SendEmailOptions {
-  const { userName, userEmail, planName, expiredAt } = params;
+  const { userName, userEmail, planName, expiredAt, plan, billingCycle } = params;
   const expiryDate = new Date(expiredAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -885,7 +915,8 @@ export function subscriptionExpiredEmail(
         ${heading("Your subscription has expired")}
         ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription expired on <strong style="color:#0f172a;">${expiryDate}</strong>.`)}
         ${paragraph("Your account has been returned to the Free plan. You can upgrade again at any time to restore your paid features and credits.")}
-        ${button(`${APP_URL}/dashboard`, "View Plans")}
+        ${button(renewCheckoutUrl(plan, billingCycle), "Renew now")}
+        ${paragraph("Your songs, themes and settings are kept, so you can pick up where you left off.", { color: "#94a3b8" })}
       `
     ),
   };
@@ -1308,9 +1339,12 @@ export function subscriptionExpiringSoonEmail(
     planName: string;
     expiresAt: string;
     daysLeft: number;
+    /** Plan id (basic, growth...) and cycle, so the button opens checkout for that plan. */
+    plan?: string | null;
+    billingCycle?: string | null;
   }
 ): SendEmailOptions {
-  const { userName, userEmail, planName, expiresAt, daysLeft } = params;
+  const { userName, userEmail, planName, expiresAt, daysLeft, plan, billingCycle } = params;
   const expiryDate = new Date(expiresAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -1325,8 +1359,8 @@ export function subscriptionExpiringSoonEmail(
       `
         ${heading("Subscription expiring soon")}
         ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription expires in <strong style="color:#0f172a;">${daysLeft} day${daysLeft === 1 ? "" : "s"}</strong> on ${expiryDate}.`)}
-        ${paragraph("To keep your access to all features without interruption, renew your subscription before it expires.")}
-        ${button(`${APP_URL}/dashboard`, "Renew Subscription")}
+        ${paragraph("To keep your access to all features without interruption, renew your subscription before it expires. It takes about a minute, and your new period starts when this one ends.")}
+        ${button(renewCheckoutUrl(plan, billingCycle), "Renew now")}
         ${paragraph("After expiry, your account will return to the Free plan with limited access.", { color: "#94a3b8" })}
   `
     ),
@@ -1686,6 +1720,80 @@ export interface OfferJourneyEmailParams {
   /** When the offer closes (ISO). */
   closesAt: string;
   unsubscribeUrl: string;
+  /** Big banner at the top; without it the email is plain text. */
+  hero?: OfferHero;
+}
+
+const offerStyles = `
+  .offer-action:hover {text-decoration:underline !important;}
+  .offer-action:focus-visible {outline:3px solid ${C.surface};outline-offset:3px;}
+  @media only screen and (max-width:560px) {
+    .offer-title {font-size:36px !important;}
+    .offer-copy {padding:20px 0 24px 24px !important;}
+    .offer-ticket {padding:20px !important;}
+    .offer-value {font-size:24px !important;}
+    .offer-head {padding:24px 24px 8px !important;}
+    .offer-shell {padding:0 !important;}
+    .offer-separator {display:none !important;}
+    .offer-end {display:block !important;}
+  }
+  @media only screen and (max-width:445px) {
+    .offer-title {font-size:30px !important;}
+    .offer-copy {padding:16px 0 20px 24px !important;}
+  }
+  @media only screen and (max-width:375px) {
+    .offer-title {font-size:26px !important;}
+    .offer-ticket {padding:16px !important;}
+  }`;
+
+function offerBanner(hero: OfferHero): string {
+  const art = hero.isTrial ? "timi-trial-low-cut" : "timi-unlocked";
+  return `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;background:{{brand.primaryColor}};border-collapse:collapse;">
+      <tr><td class="offer-head" colspan="2" style="padding:28px 40px 0;">${wordmark("markLightUrl", C.surface, 21)}</td></tr>
+      <tr>
+        <td width="51%" valign="middle" class="offer-copy" style="width:51%;padding:24px 0 32px 40px;">
+          <h1 class="offer-title" style="margin:0;font-family:${FONT};font-size:48px;line-height:1.05;letter-spacing:-0.045em;font-weight:800;color:${C.surface};">${escapeEmailText(hero.headline)}<br><span style="color:${C.offerGold};">${escapeEmailText(hero.highlight)}</span></h1>
+        </td>
+        <td width="49%" valign="bottom" style="width:49%;padding:${hero.isTrial ? "12px 12px 20px 0" : "12px 0 0"};line-height:0;font-size:0;">
+          <img src="${EMAIL_ASSET_BASE}/${art}.png" alt="" width="${hero.isTrial ? 260 : 294}" style="display:block;width:100%;max-width:${hero.isTrial ? 260 : 294}px;height:auto;border:0;">
+        </td>
+      </tr>
+    </table>`;
+}
+
+function offerTicket(hero: OfferHero, params: OfferJourneyEmailParams, until: string): string {
+  const { primary, promoCode, secondary } = params;
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background:${C.text};border-radius:6px;">
+      <tr><td class="offer-ticket" style="padding:24px 28px;font-family:${FONT};color:${C.surface};">
+        <h2 class="offer-value" style="margin:0 0 6px;font-size:28px;line-height:1.2;letter-spacing:-0.025em;color:${C.surface};">${escapeEmailText(hero.offer)}</h2>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:${C.border};">${escapeEmailText(hero.terms)}</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+          <tr><td align="center" style="background:${C.offerGold};border-radius:4px;">
+            <a class="offer-action" href="${escapeEmailText(primary.url)}" target="_blank" style="display:block;padding:15px 10px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.35;color:${C.text};text-decoration:none;">${escapeEmailText(hero.action)}&nbsp; &rarr;</a>
+          </td></tr>
+        </table>
+        ${secondary ? `<p style="margin:12px 0 0;text-align:center;font-size:14px;"><a href="${escapeEmailText(secondary.url)}" style="color:${C.surface};">${escapeEmailText(secondary.label)}</a></p>` : ""}
+        ${until || (secondary && promoCode) ? `<p style="margin:16px 0 0;padding-top:14px;border-top:1px dashed ${C.muted};font-size:13px;line-height:1.6;text-align:center;color:${C.border};">
+          ${secondary && promoCode ? `<span style="display:inline-block;">Discount code&nbsp; <strong style="letter-spacing:0.04em;color:${C.surface};">${escapeEmailText(promoCode)}</strong></span>` : ""}
+          ${until && secondary && promoCode ? '<span class="offer-separator">&nbsp;&nbsp;&middot;&nbsp;&nbsp;</span>' : ""}
+          ${until ? `<span class="offer-end" style="display:inline-block;">Offer ends ${until}</span>` : ""}
+        </p>` : ""}
+      </td></tr>
+    </table>`;
+}
+
+function offerFooter(url: string): string {
+  const link = `color:${C.body};text-decoration:underline;`;
+  return `
+    <tr><td class="mce-pad" style="padding:22px 40px 26px;border-top:1px solid ${C.border};font-family:${FONT};background:${C.panel};font-size:12px;line-height:1.6;color:${C.body};">
+      <p style="margin:0 0 8px;"><a href="{{brand.websiteUrl}}" style="${link}">{{brand.appName}}</a>
+        &nbsp;&middot;&nbsp; <a href="{{brand.preferencesUrl}}" style="${link}">Preferences</a>
+        &nbsp;&middot;&nbsp; <a href="${escapeEmailText(url)}" style="${link}">Unsubscribe</a></p>
+      <p style="margin:0 0 8px;">{{#if recipient}}Sent to {{recipient}}. {{/if}}Unsubscribing won’t affect account, security or billing emails.</p>
+      <p style="margin:0;">&copy; {{year}} {{brand.appName}}. All rights reserved.</p>
+    </td></tr>`;
 }
 
 function formatEmailDate(iso: string): string {
@@ -1698,11 +1806,27 @@ export function offerJourneyEmail(params: OfferJourneyEmailParams): SendEmailOpt
   const { toEmail, name, subject, title, message, offerSummary, primary, secondary, promoCode, closesAt, unsubscribeUrl } = params;
   const greeting = name ? `Hi ${escapeEmailText(name)},` : "Hi there,";
   const until = formatEmailDate(closesAt);
-  const rows: [string, string][] = [["Your offer", escapeEmailText(offerSummary)]];
-  if (until) rows.push(["Open until", until]);
   const promoBox = promoCode
     ? `<p style="margin:0 0 18px;font-size:13px;color:#64748b;">Your code, applied automatically when you use the button: <strong style="font-family:monospace;letter-spacing:0.06em;color:#0f172a;">${escapeEmailText(promoCode)}</strong></p>`
     : "";
+  if (params.hero) {
+    const hero = params.hero;
+    return {
+      to: toEmail,
+      subject: hero.subject,
+      html: wrap(
+        escapeEmailText(hero.subject),
+        `<p style="margin:0 0 10px;font-size:17px;font-weight:600;color:${C.text};">${greeting}</p>
+         ${hero.intro.split(/\r?\n\s*\r?\n/).map((part) => paragraph(escapeEmailText(part))).join("")}
+         ${offerTicket(hero, params, until)}
+         <p style="margin:22px 0 0;font-size:14px;line-height:1.6;">${hero.isTrial ? 'Have a question? <a href="mailto:{{brand.supportEmail}}" style="color:{{brand.primaryColor}};font-weight:600;">Email our team</a>.' : 'Even if you’re not ready to come back, <a href="mailto:{{brand.supportEmail}}" style="color:{{brand.primaryColor}};font-weight:600;">we’d love to hear from you</a>.'}</p>`,
+        offerBanner(hero),
+        { preheader: hero.preheader, unsubscribeUrl, styles: offerStyles },
+      ),
+    };
+  }
+  const rows: [string, string][] = [["Your offer", escapeEmailText(offerSummary)]];
+  if (until) rows.push(["Open until", until]);
   return {
     to: toEmail,
     subject,
@@ -1808,6 +1932,39 @@ export function adminBroadcastEmail(params: AdminBroadcastEmailParams): SendEmai
         ${ctaLabel && ctaUrl ? button(ctaUrl, ctaLabel) : ""}
         ${discount ? paragraph("The code is applied for you when you open the link. You can also enter it on the Plans page of your dashboard.", { color: "#94a3b8" }) : ""}
         ${unsubscribeFooter(unsubscribeUrl)}
+      `
+    ),
+  };
+}
+
+export interface AdminAccountActionEmailParams {
+  toEmail: string;
+  subject: string;
+  intro: string;
+  details?: string[];
+  summaryRows?: [label: string, value: string][];
+  /** A dashboard path such as "/support"; it is turned into a full link. */
+  ctaPath?: string;
+  ctaLabel?: string;
+}
+
+/** Tells a user that an administrator changed their account (Admin > Users actions). */
+export function adminAccountActionEmail(params: AdminAccountActionEmailParams): SendEmailOptions {
+  const { toEmail, subject, intro, details = [], summaryRows, ctaPath, ctaLabel } = params;
+  const ctaUrl = ctaPath ? `${APP_URL.replace(/\/+$/, "")}${ctaPath}` : undefined;
+  return {
+    to: toEmail,
+    subject,
+    html: wrap(
+      subject,
+      `
+        ${heading(escapeEmailText(subject))}
+        ${paragraph(escapeEmailText(intro))}
+        ${summaryRows && summaryRows.length > 0
+          ? card(summaryRows.map(([label, value]) => [escapeEmailText(label), escapeEmailText(value)]))
+          : ""}
+        ${details.map((line) => paragraph(escapeEmailText(line))).join("")}
+        ${ctaLabel && ctaUrl ? button(ctaUrl, ctaLabel) : ""}
       `
     ),
   };

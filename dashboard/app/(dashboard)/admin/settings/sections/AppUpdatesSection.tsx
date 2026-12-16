@@ -253,7 +253,7 @@ export function AppUpdatesSection({ data, onChange, onSave, saving }: Props) {
           {(warnings.length > 0 || data.forceUpdatesEnabled) && (
             <div className="space-y-2 px-6 py-4">
               {data.forceUpdatesEnabled && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#2f2f33] bg-[#18181b] px-4 py-3 text-xs leading-relaxed text-[#d4d4d8]">
+                <div className="flex items-start gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs leading-relaxed text-slate-300">
                   <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
                   <div>
                     <p>{summary}</p>
@@ -305,7 +305,7 @@ export function AppUpdatesSection({ data, onChange, onSave, saving }: Props) {
           {(reach || saveError) && (
             <div className="space-y-2 px-6 py-4">
               {reach && (
-                <div className="flex items-start gap-2 rounded-xl border border-[#2f2f33] bg-[#18181b] px-4 py-3 text-xs leading-relaxed text-[#d4d4d8]">
+                <div className="flex items-start gap-2 rounded-xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs leading-relaxed text-slate-300">
                   <Users className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#a1a1aa]" />
                   <div className="min-w-0">
                     <p>

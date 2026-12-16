@@ -1,18 +1,18 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import {
-  ChevronLeft,
-  ChevronRight,
-  Shield,
-  CreditCard,
-  Crown,
-  UserX,
-  Trash2,
-  Settings,
-  Clock,
-} from "lucide-react";
+import { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import { useTranslations } from "next-intl";
+import {
+  AdminLoadError,
+  AdminPage,
+  AdminPagination,
+  AdminTableSkeleton,
+  describeAdminError,
+  formatAdminDate,
+  useAdminToast,
+  useQueryState,
+} from "@/components/admin/AdminUi";
 
 interface AuditLog {
   id: string;
@@ -21,163 +21,181 @@ interface AuditLog {
   action: string;
   targetUserId: string;
   targetUserName?: string;
+  targetLabel?: string;
+  targetType?: string;
   details: Record<string, unknown>;
   timestamp: string;
 }
 
+/** Plain labels so the log reads as a sentence: "<admin> <label> <target>". */
 const ACTION_LABELS: Record<string, string> = {
-  plan_change: "Plan Change",
-  admin_subscription_start: "Admin Subscription Start",
-  admin_subscription_renew: "Admin Subscription Renew",
-  temporary_plan_grant: "Temporary Plan Grant",
-  temporary_plan_revoke: "Temporary Plan Revoke",
-  temporary_plan_expired: "Temporary Plan Expired",
-  credit_grant: "Credit Grant",
-  ambassador_grant: "Ambassador Grant",
-  ambassador_revoke: "Ambassador Revoke",
-  ambassador_expired: "Ambassador Expired",
-  account_suspend: "Account Suspend",
-  account_unsuspend: "Account Unsuspend",
-  account_delete: "Account Delete",
-  role_change: "Role Change",
-  trial_action: "Trial Action",
-  device_remove: "Device Remove",
-  device_rename: "Device Rename",
-  force_logout: "Force Logout",
-  credits_reset: "Credits Reset",
-  settings_update: "Settings Update",
+  plan_change: "Changed plan",
+  admin_subscription_start: "Started a subscription",
+  admin_subscription_renew: "Renewed a subscription",
+  temporary_plan_grant: "Granted a temporary plan",
+  temporary_plan_revoke: "Ended a temporary plan",
+  temporary_plan_expired: "Temporary plan expired",
+  credit_grant: "Granted credits",
+  credit_deduct: "Deducted credits",
+  credit_adjustment: "Adjusted credits",
+  credits_reset: "Reset credits",
+  ambassador_grant: "Granted ambassador access",
+  ambassador_revoke: "Revoked ambassador access",
+  ambassador_expired: "Ambassador access expired",
+  account_suspend: "Suspended an account",
+  account_unsuspend: "Unsuspended an account",
+  account_delete: "Deleted an account",
+  role_change: "Changed a role",
+  trial_action: "Changed a trial",
+  device_remove: "Removed a device",
+  device_rename: "Renamed a device",
+  force_logout: "Forced a sign-out",
+  referral_payout: "Paid a referral",
+  settings_update: "Updated settings",
+  pricing_update: "Updated pricing",
+  broadcast_send: "Sent a broadcast email",
+  broadcast_cancel: "Cancelled a broadcast email",
+  announcement_publish: "Published an announcement",
+  announcement_update: "Updated an announcement",
+  discount_create: "Created a discount",
+  discount_revoke: "Revoked a discount",
+  offer_update: "Updated an offer",
 };
 
-const ACTION_COLORS: Record<string, string> = {
-  plan_change:
-    "bg-violet-900/50 text-violet-300 border border-violet-700/50",
-  admin_subscription_start:
-    "bg-emerald-900/50 text-emerald-300 border border-emerald-700/50",
-  admin_subscription_renew:
-    "bg-sky-900/50 text-sky-300 border border-sky-700/50",
-  temporary_plan_grant:
-    "bg-indigo-900/50 text-indigo-300 border border-indigo-700/50",
-  temporary_plan_revoke:
-    "bg-red-900/50 text-red-300 border border-red-700/50",
-  temporary_plan_expired:
-    "bg-gray-800 text-slate-400 border border-slate-700",
-  credit_grant:
-    "bg-emerald-900/50 text-emerald-300 border border-emerald-700/50",
-  ambassador_grant:
-    "bg-amber-900/50 text-amber-300 border border-amber-700/50",
-  ambassador_revoke: "bg-red-900/50 text-red-300 border border-red-700/50",
-  ambassador_expired: "bg-gray-800 text-slate-400 border border-slate-700",
-  account_suspend: "bg-red-900/50 text-red-300 border border-red-700/50",
-  account_unsuspend:
-    "bg-emerald-900/50 text-emerald-300 border border-emerald-700/50",
-  account_delete: "bg-red-900/50 text-red-300 border border-red-700/50",
-  role_change: "bg-sky-900/50 text-sky-300 border border-sky-700/50",
-  trial_action:
-    "bg-amber-900/50 text-amber-300 border border-amber-700/50",
-  device_remove: "bg-red-900/50 text-red-300 border border-red-700/50",
-  device_rename: "bg-sky-900/50 text-sky-300 border border-sky-700/50",
-  force_logout: "bg-orange-900/50 text-orange-300 border border-orange-700/50",
-  credits_reset: "bg-orange-900/50 text-orange-300 border border-orange-700/50",
-  settings_update: "bg-indigo-900/50 text-indigo-300 border border-indigo-700/50",
-};
+type Tone = "success" | "warning" | "info" | "danger" | "";
+const DANGER = new Set(["account_suspend", "account_delete", "device_remove", "temporary_plan_revoke", "ambassador_revoke", "discount_revoke", "broadcast_cancel", "force_logout"]);
+const SUCCESS = new Set(["credit_grant", "account_unsuspend", "referral_payout", "admin_subscription_start", "discount_create", "announcement_publish", "broadcast_send"]);
+const WARNING = new Set(["credits_reset", "credit_deduct", "trial_action", "temporary_plan_expired", "ambassador_expired"]);
+function toneFor(action: string): Tone {
+  if (DANGER.has(action)) return "danger";
+  if (SUCCESS.has(action)) return "success";
+  if (WARNING.has(action)) return "warning";
+  return "info";
+}
 
-const ACTION_ICONS: Record<string, React.ReactNode> = {
-  plan_change: <Settings className="w-3.5 h-3.5" />,
-  admin_subscription_start: <CreditCard className="w-3.5 h-3.5" />,
-  admin_subscription_renew: <CreditCard className="w-3.5 h-3.5" />,
-  temporary_plan_grant: <Clock className="w-3.5 h-3.5" />,
-  temporary_plan_revoke: <Clock className="w-3.5 h-3.5" />,
-  temporary_plan_expired: <Clock className="w-3.5 h-3.5" />,
-  credit_grant: <CreditCard className="w-3.5 h-3.5" />,
-  ambassador_grant: <Crown className="w-3.5 h-3.5" />,
-  ambassador_revoke: <Crown className="w-3.5 h-3.5" />,
-  ambassador_expired: <Clock className="w-3.5 h-3.5" />,
-  account_suspend: <UserX className="w-3.5 h-3.5" />,
-  account_unsuspend: <Shield className="w-3.5 h-3.5" />,
-  account_delete: <Trash2 className="w-3.5 h-3.5" />,
-  role_change: <Shield className="w-3.5 h-3.5" />,
-  trial_action: <Clock className="w-3.5 h-3.5" />,
-  device_remove: <Trash2 className="w-3.5 h-3.5" />,
-  device_rename: <Settings className="w-3.5 h-3.5" />,
-  force_logout: <UserX className="w-3.5 h-3.5" />,
-  credits_reset: <CreditCard className="w-3.5 h-3.5" />,
-  settings_update: <Settings className="w-3.5 h-3.5" />,
-};
+const ACTION_OPTIONS = Object.keys(ACTION_LABELS).sort((a, b) => ACTION_LABELS[a].localeCompare(ACTION_LABELS[b]));
+const PER_PAGE = 25;
 
-const ALL_ACTIONS = ["all", ...Object.keys(ACTION_LABELS)];
-
-function SkeletonBlock({ className }: { className?: string }) {
-  return (
-    <div
-      className={`animate-pulse rounded-2xl bg-gray-800 ${className ?? ""}`}
-    />
-  );
+function dayStartIso(day: string): string | undefined {
+  if (!day) return undefined;
+  const date = new Date(`${day}T00:00:00`);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
+}
+function dayEndIso(day: string): string | undefined {
+  if (!day) return undefined;
+  const date = new Date(`${day}T23:59:59.999`);
+  return Number.isNaN(date.getTime()) ? undefined : date.toISOString();
 }
 
 export default function AdminAuditLogsPage() {
   const t = useTranslations();
+  const { toasts, notify } = useAdminToast();
   const [logs, setLogs] = useState<AuditLog[]>([]);
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(true);
-  const [page, setPage] = useState(1);
-  const [actionFilter, setActionFilter] = useState("all");
-  const [totalPages, setTotalPages] = useState(1);
-  const perPage = 25;
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [exporting, setExporting] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
+
+  const [pageValue, setPageValue] = useQueryState("page", "1");
+  const [actionFilter, setActionFilter] = useQueryState("action", "all");
+  const [q, setQ] = useQueryState("q", "");
+  const [from, setFrom] = useQueryState("from", "");
+  const [to, setTo] = useQueryState("to", "");
+  const [qInput, setQInput] = useState("");
+  const page = Math.max(1, parseInt(pageValue, 10) || 1);
+
+  // Keep the search box in step with the URL (first load, Back button).
+  useEffect(() => setQInput(q), [q]);
+  useEffect(() => {
+    if (qInput === q) return;
+    const timer = window.setTimeout(() => {
+      setQ(qInput.trim());
+      setPageValue("1");
+    }, 400);
+    return () => window.clearTimeout(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [qInput]);
+
+  const buildParams = useCallback(
+    (extra: Record<string, string>) => {
+      const params = new URLSearchParams(extra);
+      if (actionFilter !== "all") params.set("action", actionFilter);
+      if (q) params.set("q", q);
+      const fromIso = dayStartIso(from);
+      const toIso = dayEndIso(to);
+      if (fromIso) params.set("from", fromIso);
+      if (toIso) params.set("to", toIso);
+      return params;
+    },
+    [actionFilter, q, from, to],
+  );
 
   useEffect(() => {
+    let cancelled = false;
     setLoading(true);
-    const params = new URLSearchParams({
-      page: String(page),
-      limit: String(perPage),
-    });
-    if (actionFilter !== "all") params.set("action", actionFilter);
-
-    fetch(`/api/admin/audit-logs?${params}`, { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+    setLoadError(null);
+    fetch(`/api/admin/audit-logs?${buildParams({ page: String(page), limit: String(PER_PAGE) })}`, { credentials: "include" })
+      .then(async (r) => {
+        if (!r.ok) {
+          const body = await r.json().catch(() => ({}));
+          throw new Error(describeAdminError(body?.error, r.status));
+        }
+        return r.json();
+      })
       .then((data) => {
+        if (cancelled) return;
         setLogs(data.logs || []);
         setTotal(data.total || 0);
-        setTotalPages(data.totalPages || 1);
       })
-      .catch(() => { })
-      .finally(() => setLoading(false));
-  }, [page, actionFilter]);
+      .catch((err) => {
+        if (!cancelled) setLoadError(describeAdminError(err));
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [page, buildParams, reloadKey]);
 
-  useEffect(() => {
-    setPage(1);
-  }, [actionFilter]);
+  const exportCsv = async () => {
+    setExporting(true);
+    try {
+      const response = await fetch(`/api/admin/audit-logs?${buildParams({ page: String(page), limit: "100", format: "csv" })}`, { credentials: "include" });
+      if (!response.ok) {
+        const body = await response.json().catch(() => ({}));
+        throw new Error(describeAdminError(body?.error, response.status));
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "audit-log.csv";
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(url);
+      notify("success", "Exported this page of the filtered audit log (up to 100 rows).");
+    } catch (err) {
+      notify("error", describeAdminError(err, undefined, "Could not export the audit log"));
+    } finally {
+      setExporting(false);
+    }
+  };
 
-  const ACTION_LABEL_MAP: Record<string, string> = {
-    plan_change: String(t("admin.auditLogs.actionLabels.planChange")),
-    admin_subscription_start: String(t("admin.auditLogs.actionLabels.adminSubscriptionStart")),
-    admin_subscription_renew: String(t("admin.auditLogs.actionLabels.adminSubscriptionRenew")),
-    temporary_plan_grant: String(t("admin.auditLogs.actionLabels.temporaryPlanGrant")),
-    temporary_plan_revoke: String(t("admin.auditLogs.actionLabels.temporaryPlanRevoke")),
-    temporary_plan_expired: String(t("admin.auditLogs.actionLabels.temporaryPlanExpired")),
-    credit_grant: String(t("admin.auditLogs.actionLabels.creditGrant")),
-    ambassador_grant: String(t("admin.auditLogs.actionLabels.ambassadorGrant")),
-    ambassador_revoke: String(
-      t("admin.auditLogs.actionLabels.ambassadorRevoke")
-    ),
-    ambassador_expired: String(
-      t("admin.auditLogs.actionLabels.ambassadorExpired")
-    ),
-    account_suspend: String(
-      t("admin.auditLogs.actionLabels.accountSuspend")
-    ),
-    account_unsuspend: "Account Unsuspend",
-    account_delete: String(t("admin.auditLogs.actionLabels.accountDelete")),
-    role_change: String(t("admin.auditLogs.actionLabels.roleChange")),
-    trial_action: String(t("admin.auditLogs.actionLabels.trialAction")),
-    device_remove: "Device Remove",
-    device_rename: "Device Rename",
-    force_logout: "Force Logout",
-    credits_reset: "Credits Reset",
-    settings_update: "Settings Update",
+  const hasFilters = actionFilter !== "all" || Boolean(q) || Boolean(from) || Boolean(to);
+  const clearFilters = () => {
+    setActionFilter("all");
+    setQ("");
+    setQInput("");
+    setFrom("");
+    setTo("");
+    setPageValue("1");
   };
 
   function getActionLabel(action: string): string {
-    return ACTION_LABEL_MAP[action] || action;
+    return ACTION_LABELS[action] || action.replace(/_/g, " ");
   }
 
   function detailSummary(log: AuditLog): string {
@@ -186,13 +204,13 @@ export default function AdminAuditLogsPage() {
       case "plan_change":
         return `${d.previousPlan} → ${d.newPlan}`;
       case "admin_subscription_start":
-        return `${d.previousPlan} → ${d.newPlan}, ${d.billingCycle}, expires ${d.expiresAt ? new Date(String(d.expiresAt)).toLocaleDateString() : "?"
+        return `${d.previousPlan} → ${d.newPlan}, ${d.billingCycle}, expires ${d.expiresAt ? formatAdminDate(String(d.expiresAt), { time: false }) : "?"
           }`;
       case "admin_subscription_renew":
-        return `${d.newPlan} renewed, ${d.billingCycle}, expires ${d.expiresAt ? new Date(String(d.expiresAt)).toLocaleDateString() : "?"
+        return `${d.newPlan} renewed, ${d.billingCycle}, expires ${d.expiresAt ? formatAdminDate(String(d.expiresAt), { time: false }) : "?"
           }`;
       case "temporary_plan_grant":
-        return `${d.previousPlan} → ${d.newPlan}, returns to ${d.returnPlan}, expires ${d.expiresAt ? new Date(String(d.expiresAt)).toLocaleDateString() : "?"
+        return `${d.previousPlan} → ${d.newPlan}, returns to ${d.returnPlan}, expires ${d.expiresAt ? formatAdminDate(String(d.expiresAt), { time: false }) : "?"
           }`;
       case "temporary_plan_revoke":
         return `${d.temporaryPlan} ended, restored to ${d.restoredPlan}`;
@@ -201,7 +219,7 @@ export default function AdminAuditLogsPage() {
       case "credit_grant":
         return `+${d.amount} credits (balance: ${d.newCredits})`;
       case "ambassador_grant":
-        return `${d.durationMonths}mo, ${d.credits} credits, expires ${d.expiresAt ? new Date(String(d.expiresAt)).toLocaleDateString() : "?"
+        return `${d.durationMonths}mo, ${d.credits} credits, expires ${d.expiresAt ? formatAdminDate(String(d.expiresAt), { time: false }) : "?"
           }`;
       case "ambassador_revoke":
         return `Reverted to ${d.revertedPlan}`;
@@ -227,153 +245,134 @@ export default function AdminAuditLogsPage() {
     }
   }
 
+  function renderTarget(log: AuditLog) {
+    if (log.targetUserId && (log.targetUserName || !log.targetLabel)) {
+      return (
+        <Link href={`/admin/users/${log.targetUserId}`} style={{ color: "var(--mce-admin-accent-bright)" }}>
+          {log.targetUserName || log.targetUserId.slice(0, 8)}
+        </Link>
+      );
+    }
+    if (log.targetLabel) return <span>{log.targetLabel}</span>;
+    return <span>—</span>;
+  }
+
   return (
-    <div className="p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-50">
-          {t("admin.auditLogs.title")}
-        </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          {t("admin.auditLogs.description")}
-        </p>
-      </div>
-
-      {/* Action Filters */}
-      <div className="flex items-center gap-2 flex-wrap">
-        {ALL_ACTIONS.map((a) => (
-          <button
-            key={a}
-            onClick={() => setActionFilter(a)}
-            className={`px-4 py-2 rounded-xl text-xs font-medium transition-colors ${actionFilter === a
-                ? "bg-indigo-600 text-white"
-                : "bg-gray-800 border border-slate-700 text-slate-400 hover:text-slate-200 hover:border-slate-600"
-              }`}
+    <AdminPage
+      title={t("admin.auditLogs.title")}
+      description={t("admin.auditLogs.description")}
+      actions={
+        <button type="button" className="adm-btn" onClick={exportCsv} disabled={exporting || loading || Boolean(loadError) || logs.length === 0}>
+          {exporting ? "Exporting…" : "Export CSV"}
+        </button>
+      }
+    >
+      <div className="adm-card" style={{ padding: 12, marginBottom: 16, display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end" }}>
+        <label style={{ flex: "1 1 220px" }}>
+          <span className="adm-label">Search</span>
+          <input
+            type="search"
+            className="adm-input"
+            placeholder="Admin or target name"
+            value={qInput}
+            onChange={(event) => setQInput(event.target.value)}
+          />
+        </label>
+        <label style={{ flex: "0 1 220px" }}>
+          <span className="adm-label">Action</span>
+          <select
+            className="adm-input"
+            value={actionFilter}
+            onChange={(event) => {
+              setActionFilter(event.target.value);
+              setPageValue("1");
+            }}
           >
-            {a === "all" ? t("admin.auditLogs.all") : getActionLabel(a)}
+            <option value="all">{t("admin.auditLogs.all")}</option>
+            {ACTION_OPTIONS.map((action) => (
+              <option key={action} value={action}>
+                {getActionLabel(action)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label style={{ flex: "0 1 150px" }}>
+          <span className="adm-label">From</span>
+          <input
+            type="date"
+            className="adm-input"
+            value={from}
+            max={to || undefined}
+            onChange={(event) => {
+              setFrom(event.target.value);
+              setPageValue("1");
+            }}
+          />
+        </label>
+        <label style={{ flex: "0 1 150px" }}>
+          <span className="adm-label">To</span>
+          <input
+            type="date"
+            className="adm-input"
+            value={to}
+            min={from || undefined}
+            onChange={(event) => {
+              setTo(event.target.value);
+              setPageValue("1");
+            }}
+          />
+        </label>
+        {hasFilters ? (
+          <button type="button" className="adm-btn adm-btn--ghost" onClick={clearFilters}>
+            Clear filters
           </button>
-        ))}
+        ) : null}
       </div>
 
-      {/* Logs Table */}
-      <div className="rounded-2xl bg-gray-900 border border-slate-700 overflow-hidden">
-        {loading ? (
-          <div className="p-6 space-y-3">
-            <SkeletonBlock className="h-12" />
-            <SkeletonBlock className="h-12" />
-            <SkeletonBlock className="h-12" />
-            <SkeletonBlock className="h-12" />
-            <SkeletonBlock className="h-12" />
-          </div>
-        ) : logs.length === 0 ? (
-          <div className="py-16 text-center">
-            <Clock className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-            <p className="text-sm text-slate-400">
-              {t("admin.auditLogs.noLogsFound")}
-            </p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-700">
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider">
-                    {t("admin.auditLogs.columns.action")}
-                  </th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden md:table-cell">
-                    {t("admin.auditLogs.columns.admin")}
-                  </th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden md:table-cell">
-                    {t("admin.auditLogs.columns.targetUser")}
-                  </th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden lg:table-cell">
-                    {t("admin.auditLogs.columns.details")}
-                  </th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider">
-                    {t("admin.auditLogs.columns.time")}
-                  </th>
-                </tr>
-              </thead>
-              <tbody>
-                {logs.map((log) => (
-                  <tr
-                    key={log.id}
-                    className="border-b border-slate-700/50 last:border-0 hover:bg-gray-800/50 transition-colors"
-                  >
-                    <td className="px-5 py-3.5">
-                      <span
-                        className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${ACTION_COLORS[log.action] ||
-                          "bg-gray-800 text-slate-400"
-                          }`}
-                      >
-                        {ACTION_ICONS[log.action] || null}
-                        {getActionLabel(log.action)}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 hidden md:table-cell">
-                      <span className="text-slate-300">
-                        {log.adminName ||
-                          (log.adminId === "system"
-                            ? t("admin.auditLogs.system")
-                            : log.adminId.slice(0, 8))}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 hidden md:table-cell">
-                      <span className="text-slate-300">
-                        {log.targetUserName ||
-                          log.targetUserId?.slice(0, 8) ||
-                          "—"}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5 hidden lg:table-cell">
-                      <span className="text-xs text-slate-400 max-w-xs truncate block">
-                        {detailSummary(log)}
-                      </span>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <span className="text-xs text-slate-500 whitespace-nowrap">
-                        {new Date(log.timestamp).toLocaleString()}
-                      </span>
-                    </td>
+      {loadError ? (
+        <AdminLoadError what="the audit log" message={loadError} onRetry={() => setReloadKey((k) => k + 1)} />
+      ) : (
+        <div className="adm-card" style={{ overflow: "hidden" }}>
+          {loading ? (
+            <AdminTableSkeleton rows={8} columns={5} />
+          ) : logs.length === 0 ? (
+            <div className="adm-empty">{hasFilters ? "No audit entries match these filters." : t("admin.auditLogs.noLogsFound")}</div>
+          ) : (
+            <div className="adm-tablewrap">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th scope="col">{t("admin.auditLogs.columns.action")}</th>
+                    <th scope="col">{t("admin.auditLogs.columns.admin")}</th>
+                    <th scope="col">Target</th>
+                    <th scope="col">{t("admin.auditLogs.columns.details")}</th>
+                    <th scope="col">{t("admin.auditLogs.columns.time")}</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between px-5 py-3.5 border-t border-slate-700">
-            <p className="text-xs text-slate-500">
-              {t("admin.auditLogs.pagination", {
-                page,
-                totalPages,
-                total,
-              })}
-            </p>
-            <div className="flex items-center gap-1">
-              <button
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                disabled={page === 1}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <span className="text-xs text-slate-400 px-2">
-                {page} / {totalPages}
-              </span>
-              <button
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                disabled={page === totalPages}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-200 hover:bg-gray-800 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+                </thead>
+                <tbody>
+                  {logs.map((log) => (
+                    <tr key={log.id}>
+                      <td>
+                        <span className={`adm-badge ${toneFor(log.action) ? `adm-badge--${toneFor(log.action)}` : ""}`}>{getActionLabel(log.action)}</span>
+                      </td>
+                      <td>{log.adminName || (log.adminId === "system" ? t("admin.auditLogs.system") : log.adminId.slice(0, 8))}</td>
+                      <td>{renderTarget(log)}</td>
+                      <td>
+                        <span title={detailSummary(log)} style={{ display: "block", maxWidth: 360, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                          {detailSummary(log)}
+                        </span>
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }}>{formatAdminDate(log.timestamp)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </div>
-        )}
-      </div>
-    </div>
+          )}
+          {!loading && total > PER_PAGE ? <AdminPagination page={page} pageSize={PER_PAGE} total={total} onPage={(p) => setPageValue(String(p))} noun="entries" /> : null}
+        </div>
+      )}
+      {toasts}
+    </AdminPage>
   );
 }

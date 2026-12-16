@@ -1,8 +1,18 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { LogOut, Monitor, Pencil, Search, ShieldCheck, Trash2 } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { LogOut, Pencil, Search, Trash2 } from "lucide-react";
 import Link from "next/link";
+import {
+  AdminConfirm,
+  AdminLoadError,
+  AdminModal,
+  AdminPage,
+  AdminTableSkeleton,
+  describeAdminError,
+  formatAdminDate,
+  useAdminToast,
+} from "@/components/admin/AdminUi";
 
 interface AdminDevice {
   id: string;
@@ -12,17 +22,10 @@ interface AdminDevice {
   appPlatform: string;
   status: string;
   lastSeen: string | null;
-  firstSeen: string | null;
   createdAt: string | null;
   forceDisconnectAt: string | null;
-  installationId: string;
-  fingerprintHash: string;
   trialUsed: boolean;
   trialUsedAt: string | null;
-  trialDecisionReason: string;
-  trialWhitelist: boolean;
-  trialAttempts: number;
-  blockedAttempts: number;
   userId: string;
   userName: string;
   email: string;
@@ -31,65 +34,48 @@ interface AdminDevice {
   plan: string;
 }
 
-function SkeletonBlock({ className }: { className?: string }) {
-  return <div className={`animate-pulse rounded-2xl bg-gray-800 ${className ?? ""}`} />;
-}
+type DeviceAction = "rename" | "force_disconnect" | "delete";
 
 export default function AdminDevicesPage() {
+  const { toasts, notify } = useAdminToast();
   const [devices, setDevices] = useState<AdminDevice[]>([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
-  const [actionMessage, setActionMessage] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [running, setRunning] = useState<string | null>(null);
+  const [pending, setPending] = useState<{ device: AdminDevice; action: "force_disconnect" | "delete" } | null>(null);
+  const [renaming, setRenaming] = useState<AdminDevice | null>(null);
+  const [renameValue, setRenameValue] = useState("");
+  const [dialogError, setDialogError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const load = useCallback(() => {
+    setLoading(true);
+    setLoadError(null);
     fetch("/api/admin/devices", { credentials: "include" })
-      .then((r) => (r.ok ? r.json() : Promise.reject(r)))
+      .then(async (r) => {
+        if (!r.ok) throw new Error(describeAdminError((await r.json().catch(() => ({})))?.error, r.status));
+        return r.json();
+      })
       .then((data) => setDevices(data.devices || []))
-      .catch(() => setActionMessage({ type: "error", text: "Failed to load devices" }))
+      .catch((err) => setLoadError(describeAdminError(err)))
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => load(), [load]);
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return devices;
     return devices.filter((device) =>
-      [
-        device.deviceName,
-        device.deviceId,
-        device.userName,
-        device.email,
-        device.churchName,
-        device.country,
-        device.plan,
-        device.appVersion,
-        device.appPlatform,
-        device.fingerprintHash,
-        device.installationId,
-        device.trialDecisionReason,
-      ].some((value) => String(value || "").toLowerCase().includes(q)),
+      [device.deviceName, device.deviceId, device.userName, device.email, device.churchName, device.country, device.plan, device.appVersion, device.appPlatform].some((value) =>
+        String(value || "").toLowerCase().includes(q),
+      ),
     );
   }, [devices, search]);
 
-  function flash(type: "success" | "error", text: string) {
-    setActionMessage({ type, text });
-    setTimeout(() => setActionMessage(null), 3500);
-  }
-
-  async function runDeviceAction(device: AdminDevice, action: "rename" | "force_disconnect" | "delete" | "trial_whitelist") {
-    let deviceName = "";
-    if (action === "rename") {
-      deviceName = window.prompt("Device name", device.deviceName)?.trim() || "";
-      if (!deviceName) return;
-    } else if (action === "trial_whitelist") {
-      const label = device.trialWhitelist ? "Remove trial whitelist" : "Whitelist device for trial override";
-      if (!window.confirm(`${label}: ${device.deviceName || device.deviceId || device.id}?`)) return;
-    } else {
-      const label = action === "delete" ? "Remove device" : "Force disconnect";
-      if (!window.confirm(`${label}: ${device.deviceName || device.deviceId}?`)) return;
-    }
-
+  async function runDeviceAction(device: AdminDevice, action: DeviceAction, deviceName = "") {
     setRunning(`${device.deviceId || device.id}:${action}`);
+    setDialogError(null);
     try {
       const deviceKey = device.deviceId || device.id;
       const url = `/api/admin/users/${device.userId}/devices/${encodeURIComponent(deviceKey)}`;
@@ -97,183 +83,203 @@ export default function AdminDevicesPage() {
         method: action === "delete" ? "DELETE" : "PATCH",
         credentials: "include",
         headers: { "Content-Type": "application/json" },
-        body: action === "delete"
-          ? undefined
-          : JSON.stringify({
-            action,
-            deviceName,
-            enabled: action === "trial_whitelist" ? !device.trialWhitelist : undefined,
-          }),
+        body: action === "delete" ? undefined : JSON.stringify({ action, deviceName }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Device action failed");
+      if (!res.ok) throw new Error(describeAdminError(data.error, res.status, "The device action failed"));
 
       setDevices((prev) => {
-        const targetKey = device.deviceId || device.id;
-        if (action === "delete") return prev.filter((d) => (d.deviceId || d.id) !== targetKey);
+        if (action === "delete") return prev.filter((d) => (d.deviceId || d.id) !== deviceKey);
         return prev.map((d) => {
-          if ((d.deviceId || d.id) !== targetKey) return d;
+          if ((d.deviceId || d.id) !== deviceKey) return d;
           if (action === "rename") return { ...d, deviceName };
-          if (action === "trial_whitelist") return { ...d, trialWhitelist: !d.trialWhitelist };
           return { ...d, forceDisconnectAt: data.forceDisconnectAt || new Date().toISOString() };
         });
       });
-      flash("success", "Device updated");
-    } catch (err: any) {
-      flash("error", err?.message || "Device action failed");
+      notify("success", action === "delete" ? "Device removed." : action === "rename" ? "Device renamed." : "Disconnect requested. The device signs out the next time it contacts the server.");
+      setPending(null);
+      setRenaming(null);
+    } catch (err) {
+      const message = describeAdminError(err);
+      setDialogError(message);
+      if (!pending && !renaming) notify("error", message);
     } finally {
       setRunning(null);
     }
   }
 
-  return (
-    <div className="p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-50">Devices</h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Active desktop, mobile, receiver, and companion devices across users.
-        </p>
-      </div>
+  const label = (device: AdminDevice) => `${device.deviceName || device.deviceId} (${device.email || device.userName || "unknown user"})`;
 
-      {actionMessage && (
-        <div className={`px-4 py-2.5 rounded-xl text-sm ${actionMessage.type === "success" ? "bg-emerald-900/40 text-emerald-300 border border-emerald-700/50" : "bg-red-900/40 text-red-300 border border-red-700/50"}`}>
-          {actionMessage.text}
-        </div>
+  return (
+    <AdminPage title="Devices" description="Active desktop, mobile, receiver, and companion devices across users.">
+      {loadError ? (
+        <AdminLoadError what="devices" message={loadError} onRetry={load} />
+      ) : (
+        <>
+          <div style={{ position: "relative", marginBottom: 16 }}>
+            <Search className="h-4 w-4" aria-hidden="true" style={{ position: "absolute", left: 12, top: 10, color: "var(--mce-admin-text-muted)" }} />
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search device, user, church, country, plan, version"
+              aria-label="Search devices"
+              className="adm-input"
+              style={{ paddingLeft: 36 }}
+            />
+          </div>
+
+          <div className="adm-card" style={{ overflow: "hidden" }}>
+            {loading ? (
+              <AdminTableSkeleton rows={6} columns={6} />
+            ) : filtered.length === 0 ? (
+              <p className="adm-empty">{search ? "No devices match this search." : "No devices found."}</p>
+            ) : (
+              <div className="adm-tablewrap">
+                <table className="adm-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Device</th>
+                      <th scope="col">User</th>
+                      <th scope="col">Trial</th>
+                      <th scope="col">Version</th>
+                      <th scope="col">Last seen</th>
+                      <th scope="col" style={{ textAlign: "right" }}>
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filtered.map((device) => (
+                      <tr key={`${device.userId}:${device.deviceId || device.id}`}>
+                        <td>
+                          <p style={{ color: "var(--mce-admin-text)", fontWeight: 500 }}>{device.deviceName}</p>
+                          <p className="adm-hint">{device.deviceId || device.id}</p>
+                          {device.forceDisconnectAt ? <span className="adm-badge adm-badge--warning">Disconnect requested</span> : null}
+                        </td>
+                        <td>
+                          <Link href={`/admin/users/${device.userId}`} style={{ color: "var(--mce-admin-accent-bright)", fontWeight: 500 }}>
+                            {device.userName || "Unknown"}
+                          </Link>
+                          <p className="adm-hint">{device.email}</p>
+                          {device.churchName || device.country ? <p className="adm-hint">{[device.churchName, device.country].filter(Boolean).join(" · ")}</p> : null}
+                        </td>
+                        <td>
+                          <span className={`adm-badge ${device.trialUsed ? "adm-badge--warning" : ""}`}>{device.trialUsed ? "Used" : "Not used"}</span>
+                          {device.trialUsedAt ? <p className="adm-hint">{formatAdminDate(device.trialUsedAt, { time: false })}</p> : null}
+                        </td>
+                        <td>
+                          <p>{device.appVersion || "—"}</p>
+                          <p className="adm-hint">{device.appPlatform || "—"}</p>
+                        </td>
+                        <td>
+                          {formatAdminDate(device.lastSeen)}
+                          <p className="adm-hint">First: {formatAdminDate(device.createdAt, { time: false })}</p>
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", justifyContent: "flex-end", gap: 4 }}>
+                            <button
+                              type="button"
+                              className="adm-icon-btn"
+                              aria-label={`Rename device ${device.deviceName || device.deviceId}`}
+                              title="Rename device"
+                              disabled={running !== null}
+                              onClick={() => {
+                                setRenameValue(device.deviceName || "");
+                                setDialogError(null);
+                                setRenaming(device);
+                              }}
+                            >
+                              <Pencil className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              className="adm-icon-btn"
+                              aria-label={`Force disconnect ${device.deviceName || device.deviceId}`}
+                              title="Force disconnect"
+                              disabled={running !== null}
+                              onClick={() => {
+                                setDialogError(null);
+                                setPending({ device, action: "force_disconnect" });
+                              }}
+                            >
+                              <LogOut className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              className="adm-icon-btn"
+                              aria-label={`Remove device ${device.deviceName || device.deviceId}`}
+                              title="Remove device"
+                              disabled={running !== null}
+                              onClick={() => {
+                                setDialogError(null);
+                                setPending({ device, action: "delete" });
+                              }}
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        </>
       )}
 
-      <div className="relative">
-        <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-500" />
-        <input
-          value={search}
-          onChange={(e) => setSearch(e.target.value)}
-          placeholder="Search device, user, church, country, plan, version"
-          className="w-full h-11 pl-9 pr-3 rounded-xl border border-slate-700 text-sm bg-gray-900 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
-        />
-      </div>
+      <AdminConfirm
+        open={Boolean(pending)}
+        title={pending?.action === "delete" ? "Remove this device?" : "Force disconnect this device?"}
+        consequences={
+          pending?.action === "delete"
+            ? ["The device is removed from the account and frees up a device slot.", "The person must sign in again on it to use the app."]
+            : ["The device is signed out the next time it contacts the server.", "Nothing is deleted. The person can sign in again."]
+        }
+        target={pending ? label(pending.device) : undefined}
+        confirmLabel={pending?.action === "delete" ? "Remove device" : "Force disconnect"}
+        tone="danger"
+        busy={running !== null}
+        error={dialogError}
+        onConfirm={() => pending && void runDeviceAction(pending.device, pending.action)}
+        onCancel={() => setPending(null)}
+      />
 
-      <div className="rounded-2xl bg-gray-900 border border-slate-700 overflow-hidden">
-        {loading ? (
-          <div className="p-6 space-y-3">
-            <SkeletonBlock className="h-12" />
-            <SkeletonBlock className="h-12" />
-            <SkeletonBlock className="h-12" />
-            <SkeletonBlock className="h-12" />
+      <AdminModal
+        open={Boolean(renaming)}
+        title="Rename device"
+        dirty={Boolean(renaming && renameValue.trim() !== (renaming.deviceName || ""))}
+        onClose={() => setRenaming(null)}
+        footer={
+          <>
+            <button type="button" className="adm-btn" onClick={() => setRenaming(null)} disabled={running !== null}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="adm-btn adm-btn--primary"
+              disabled={running !== null || !renameValue.trim()}
+              onClick={() => renaming && void runDeviceAction(renaming, "rename", renameValue.trim())}
+            >
+              {running ? "Saving…" : "Save name"}
+            </button>
+          </>
+        }
+      >
+        {renaming ? <div className="adm-target">{label(renaming)}</div> : null}
+        <label style={{ display: "block", marginTop: 12 }}>
+          <span className="adm-label">Device name</span>
+          <input className="adm-input" value={renameValue} onChange={(e) => setRenameValue(e.target.value)} data-autofocus maxLength={80} />
+        </label>
+        {dialogError ? (
+          <div className="adm-banner adm-banner--danger" role="alert" style={{ marginTop: 12 }}>
+            {dialogError}
           </div>
-        ) : filtered.length === 0 ? (
-          <div className="py-16 text-center">
-            <Monitor className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-            <p className="text-sm text-slate-400">No devices found.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-slate-700">
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider">Device</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider">User</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden lg:table-cell">Trial</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden xl:table-cell">Fingerprint</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden lg:table-cell">Church</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden lg:table-cell">Version</th>
-                  <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden xl:table-cell">Last Seen</th>
-                  <th className="text-right px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filtered.map((device) => (
-                  <tr key={`${device.userId}:${device.deviceId || device.id}`} className="border-b border-slate-700/50 last:border-0 hover:bg-gray-800/50 transition-colors">
-                    <td className="px-5 py-3.5">
-                      <p className="font-medium text-slate-100">{device.deviceName}</p>
-                      <p className="text-xs text-slate-500">{device.deviceId || device.id}</p>
-                      {device.forceDisconnectAt && (
-                        <p className="text-[11px] text-amber-300 mt-1">Disconnect requested</p>
-                      )}
-                      {device.trialWhitelist && (
-                        <p className="text-[11px] text-emerald-300 mt-1">Trial override whitelisted</p>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <Link href={`/admin/users/${device.userId}`} className="font-medium text-indigo-300 hover:text-indigo-200">
-                        {device.userName || "Unknown"}
-                      </Link>
-                      <p className="text-xs text-slate-500">{device.email}</p>
-                    </td>
-                    <td className="px-5 py-3.5 hidden lg:table-cell">
-                      <span className={`inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] border ${device.trialUsed ? "bg-amber-900/40 text-amber-300 border-amber-700/50" : "bg-gray-800 text-slate-400 border-slate-700"}`}>
-                        {device.trialUsed ? "Used" : "Not used"}
-                      </span>
-                      <p className="text-xs text-slate-500 mt-1">
-                        {device.blockedAttempts} blocked / {device.trialAttempts} events
-                      </p>
-                      {device.trialUsedAt && (
-                        <p className="text-[11px] text-slate-600 mt-0.5">{new Date(device.trialUsedAt).toLocaleDateString()}</p>
-                      )}
-                    </td>
-                    <td className="px-5 py-3.5 hidden xl:table-cell">
-                      <p className="font-mono text-xs text-slate-400 max-w-[180px] truncate" title={device.fingerprintHash}>
-                        {device.fingerprintHash || "-"}
-                      </p>
-                      <p className="font-mono text-[11px] text-slate-600 max-w-[180px] truncate" title={device.installationId}>
-                        {device.installationId || "-"}
-                      </p>
-                    </td>
-                    <td className="px-5 py-3.5 hidden lg:table-cell">
-                      <p className="text-slate-300">{device.churchName || "-"}</p>
-                      <p className="text-xs text-slate-500">{device.country || "-"}</p>
-                    </td>
-                    <td className="px-5 py-3.5 hidden lg:table-cell">
-                      <p className="text-slate-300">{device.appVersion || "-"}</p>
-                      <p className="text-xs text-slate-500">{device.appPlatform || "-"}</p>
-                    </td>
-                    <td className="px-5 py-3.5 hidden xl:table-cell text-slate-400">
-                      {device.lastSeen ? new Date(device.lastSeen).toLocaleString() : "-"}
-                      <p className="text-[11px] text-slate-600 mt-0.5">
-                        First: {device.firstSeen ? new Date(device.firstSeen).toLocaleDateString() : "-"}
-                      </p>
-                    </td>
-                    <td className="px-5 py-3.5">
-                      <div className="flex items-center justify-end gap-1">
-                        <button
-                          onClick={() => runDeviceAction(device, "rename")}
-                          disabled={running === `${device.deviceId || device.id}:rename`}
-                          className="p-1.5 rounded-xl text-slate-500 hover:text-indigo-400 hover:bg-indigo-500/10 transition-colors"
-                          title="Rename device"
-                        >
-                          <Pencil className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => runDeviceAction(device, "trial_whitelist")}
-                          disabled={running === `${device.deviceId || device.id}:trial_whitelist`}
-                          className={`p-1.5 rounded-xl transition-colors ${device.trialWhitelist ? "text-emerald-300 hover:text-emerald-200 hover:bg-emerald-500/10" : "text-slate-500 hover:text-emerald-400 hover:bg-emerald-500/10"} disabled:opacity-40 disabled:cursor-not-allowed`}
-                          title={device.trialWhitelist ? "Remove trial whitelist" : "Whitelist trial override"}
-                        >
-                          <ShieldCheck className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => runDeviceAction(device, "force_disconnect")}
-                          disabled={running === `${device.deviceId || device.id}:force_disconnect`}
-                          className="p-1.5 rounded-xl text-slate-500 hover:text-amber-400 hover:bg-amber-500/10 transition-colors"
-                          title="Force disconnect"
-                        >
-                          <LogOut className="w-4 h-4" />
-                        </button>
-                        <button
-                          onClick={() => runDeviceAction(device, "delete")}
-                          disabled={running === `${device.deviceId || device.id}:delete`}
-                          className="p-1.5 rounded-xl text-slate-500 hover:text-red-400 hover:bg-red-500/10 transition-colors"
-                          title="Remove device"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-    </div>
+        ) : null}
+      </AdminModal>
+      {toasts}
+    </AdminPage>
   );
 }

@@ -2066,7 +2066,9 @@ export class LmDockService {
     this.refreshObsLive(now);
     const liveSilenceMs = LmDockService.LIVE_SILENCE_MIN * 60 * 1000;
     const audioHeard = this.lastLoudAudioAt > 0 && now - this.lastLoudAudioAt < liveSilenceMs;
-    if (this.obsLive && audioHeard) {
+    // Sound reaching the mic means someone is there (worship, prayer, a video), live or not, so it
+    // never counts as "inactive"; the prompt only comes after minutes of silent or flat audio.
+    if (audioHeard) {
       if (this.inactivityPromptActive) this.confirmStillUsing();
       this.lastSpeechReceivedAt = now;
       this.snapshot = { ...this.snapshot, lastSpeechAt: now };

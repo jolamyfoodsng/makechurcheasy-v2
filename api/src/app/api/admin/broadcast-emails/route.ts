@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 import { normalizeDiscountCode } from "@/lib/discounts";
 import {
   BroadcastTargetError,
@@ -119,10 +120,17 @@ export async function POST(req: NextRequest) {
   });
 
   const isScheduled = Boolean(scheduledFor && scheduledFor > new Date().toISOString());
+  await logAuditEvent({
+    adminId: auth.adminUserId,
+    action: "broadcast_send",
+    target: { type: "broadcast_email", label: subject, id: campaignId },
+    details: { audience, recipients: preview.recipientCount, scheduledFor: isScheduled ? scheduledFor : null, discountCode: discountCode || null },
+    timestamp: new Date(),
+  });
   if (!isScheduled) {
     // Fire-and-forget: the response returns immediately, the admin page polls the
     // campaign by id (GET /api/admin/broadcast-emails/{id}) for live sent/failed counts.
-    void runBroadcastCampaign(campaignId).catch((err) => {
+    void runBroadcastCampaign(campaignId, { claimed: true }).catch((err) => {
       console.error(`[BroadcastEmail] Campaign ${campaignId} failed:`, err);
     });
   }

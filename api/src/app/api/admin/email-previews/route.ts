@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import { renderEmailHtml } from "@/lib/emailBranding";
 import { getPlatformSettings } from "@/lib/platformSettings";
+import { DEFAULT_LADDERS, buildRungButtons, describeRung, heroForRung, offerCodeFor } from "@/lib/offerLadderLogic";
 import {
   adminManagedSubscriptionEmail,
   adminTemporaryPlanEndedEmail,
@@ -13,6 +14,8 @@ import {
   loginCodeEmail,
   migrationEmail,
   newDeviceLoginEmail,
+  offerFreePeriodEndingEmail,
+  offerJourneyEmail,
   passwordChangedEmail,
   passwordResetEmail,
   paymentFailedEmail,
@@ -72,6 +75,31 @@ function preview(
 
 function withRecipient(email: { to: string; subject: string; html: string }, to = SAMPLE_USER.userEmail) {
   return { ...email, to: email.to || to };
+}
+
+const PREVIEW_APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://makechurcheazy.com").replace(/\/$/, "");
+
+/** An offer email built from a rung of a built-in ladder, so the preview shows the wording users actually get. */
+function offerPreview(ladderId: string, rungIndex: number, previewId: string, description: string, trigger: string): EmailPreview {
+  const ladder = DEFAULT_LADDERS.find((item) => item.id === ladderId);
+  const rung = ladder?.rungs[rungIndex];
+  if (!ladder || !rung) throw new Error(`Unknown offer rung ${ladderId}/${rungIndex}`);
+  const [primary, secondary] = buildRungButtons(ladder, rungIndex);
+  const email = offerJourneyEmail({
+    toEmail: SAMPLE_USER.userEmail,
+    name: "Sample",
+    subject: rung.emailSubject,
+    title: rung.title,
+    message: rung.message,
+    offerSummary: describeRung(rung),
+    primary: { label: primary.label, url: `${PREVIEW_APP_URL}${primary.url}` },
+    secondary: secondary ? { label: secondary.label, url: `${PREVIEW_APP_URL}${secondary.url}` } : null,
+    promoCode: rung.percentOff > 0 ? offerCodeFor(ladder, rungIndex) : null,
+    closesAt: new Date(Date.now() + rung.openDays * 24 * 60 * 60 * 1000).toISOString(),
+    unsubscribeUrl: `${PREVIEW_APP_URL}/unsubscribe?preview=1`,
+    hero: heroForRung(ladder, rung),
+  });
+  return preview(previewId, `Offer: ${ladder.name}, step ${rungIndex + 1} (${rung.label})`, "Win-back offers", description, trigger, email);
 }
 
 async function buildEmailPreviews(): Promise<EmailPreview[]> {
@@ -382,6 +410,51 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Lifecycle cron",
       reEngagementEmail(SAMPLE_USER),
     ),
+    offerPreview(
+      "post_trial_winback",
+      0,
+      "offer-price-cut",
+      "A price-cut offer: pay for 1 month, get 2. Steps 1 and 2 of the win-back ladders use this layout.",
+      "Free trial ended and the church is still on Free, after a quiet week",
+    ),
+    offerPreview(
+      "post_trial_winback",
+      2,
+      "offer-free-month",
+      "The last step of the win-back ladder: a free month, only for people who barely used the app.",
+      "About 60 days after the trial, if they stayed quiet and used the app on at most 2 days",
+    ),
+    offerPreview(
+      "light_use_rescue",
+      0,
+      "offer-trial-extension",
+      "Extra trial days for someone who tried the app once, then went quiet.",
+      "Trial still running, one day of use, quiet for 5+ days",
+    ),
+    offerPreview(
+      "post_trial_restart",
+      0,
+      "offer-second-chance",
+      "The one-time second chance, sent months after the first ladder ended without a sale.",
+      "120 days after the win-back ladder finished, still on Free",
+    ),
+    preview(
+      "offer-free-period-ending",
+      "Offer: free period ending soon",
+      "Win-back offers",
+      "Sent 2 days before a free Basic period ends, for offers that also carry a discount.",
+      "Free period claimed, ends in 2 days",
+      offerFreePeriodEndingEmail({
+        toEmail: SAMPLE_USER.userEmail,
+        name: "Sample",
+        freeUntil: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
+        percentOff: 50,
+        discountMonths: 2,
+        ctaUrl: `${PREVIEW_APP_URL}/subscription/plans?promo=COMEBACK-R2&plan=basic&billing=monthly`,
+        promoCode: "COMEBACK-R2",
+        unsubscribeUrl: `${PREVIEW_APP_URL}/unsubscribe?preview=1`,
+      }),
+    ),
   ];
 
   return Promise.all(
@@ -409,10 +482,10 @@ export async function POST(req: NextRequest) {
   if (!auth.ok) return auth.response;
 
   try {
-    const body = await req.json();
+    const body = (await req.json()) as { previewId?: string; toEmail?: string };
     const { previewId, toEmail } = body;
 
-    if (!toEmail || typeof toEmail !== "string") {
+    if (!toEmail || typeof toEmail !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(toEmail.trim())) {
       return NextResponse.json({ error: "A valid recipient email is required" }, { status: 400 });
     }
 

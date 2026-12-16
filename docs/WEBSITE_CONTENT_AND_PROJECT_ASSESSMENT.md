@@ -102,7 +102,7 @@ During our technical audit of the live web properties, we uncovered a critical d
    - **Risk:** High loss of organic traffic. Users, pastors, and church media operators naturally spell "easy" with an **s**. Anyone typing the URL directly sees a generic domain parking page rather than the product.
 2. **`https://makechurcheazy.com` (spelled with a `z`):**
    - **Status:** **Live production website** running the Next.js app.
-   - **Action Required:** Point the DNS records (A / CNAME) of `makechurcheasy.com` directly to the production Vercel/server IP, or configure a permanent 301 redirect from `makechurcheasy.com` to `makechurcheazy.com`.
+   - **Action Required:** Point the DNS records (A / CNAME) of `makechurcheasy.com` directly to the production server IP, or configure a permanent 301 redirect from `makechurcheasy.com` to `makechurcheazy.com`.
 
 #### Critique of Current Landing Page Copy (`dashboard/app/page.tsx`)
 While the current landing page is clean and functional, it underperforms in several key conversion dimensions:

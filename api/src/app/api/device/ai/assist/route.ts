@@ -9,6 +9,7 @@ import {
   cleanAiAssistText,
   isAiAssistTask,
 } from "@/lib/aiAssist";
+import { isAiAssistConfigured, runAiAssist } from "@/lib/aiAssistModel";
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -25,7 +26,8 @@ export async function OPTIONS() {
  * Summaries for Worship and Notes. Paid for with the Verse AI time balance, taken only after
  * the answer is ready, so a failed request costs nothing.
  *
- * Needs AI_ASSIST_API_KEY on the server (AI_ASSIST_BASE_URL and AI_ASSIST_MODEL are optional).
+ * Runs on Amazon Bedrock (AI_ASSIST_PROVIDER=bedrock + BEDROCK_API_KEY) or any OpenAI-compatible
+ * API (AI_ASSIST_API_KEY). See src/lib/aiAssistModel.ts.
  */
 export async function POST(req: NextRequest) {
   try {
@@ -51,8 +53,7 @@ export async function POST(req: NextRequest) {
     }
     const title = typeof body.title === "string" ? body.title : "";
 
-    const apiKey = process.env.AI_ASSIST_API_KEY;
-    if (!apiKey) {
+    if (!isAiAssistConfigured()) {
       return NextResponse.json({ error: "AI summaries are not switched on yet." }, { status: 503, headers: CORS_HEADERS });
     }
 
@@ -64,24 +65,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    const baseUrl = (process.env.AI_ASSIST_BASE_URL || "https://api.openai.com/v1").replace(/\/+$/, "");
-    const response = await fetch(`${baseUrl}/chat/completions`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${apiKey}` },
-      body: JSON.stringify({
-        model: process.env.AI_ASSIST_MODEL || "gpt-4o-mini",
-        messages: buildAiAssistMessages(body.task, title, text),
-        temperature: 0.3,
-        max_tokens: 500,
-      }),
-      signal: AbortSignal.timeout(30_000),
-    });
-    if (!response.ok) {
-      console.error("[device/ai/assist] model error:", response.status);
+    let answer = "";
+    try {
+      answer = await runAiAssist(buildAiAssistMessages(body.task, title, text));
+    } catch (error) {
+      console.error("[device/ai/assist] model error:", error instanceof Error ? error.message : error);
       return NextResponse.json({ error: "The AI could not answer right now. Nothing was charged." }, { status: 502, headers: CORS_HEADERS });
     }
-    const data = (await response.json()) as { choices?: Array<{ message?: { content?: string } }> };
-    const answer = String(data?.choices?.[0]?.message?.content ?? "").trim();
     if (!answer) {
       return NextResponse.json({ error: "The AI gave no answer. Nothing was charged." }, { status: 502, headers: CORS_HEADERS });
     }

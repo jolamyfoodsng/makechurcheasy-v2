@@ -11,6 +11,7 @@
  *  • Choose who may use each graphic: Free users, Paid plans, Ambassadors.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { AdminConfirm, AdminLoadError, AdminModal, AdminPage, AdminTableSkeleton, describeAdminError, useAdminToast } from "@/components/admin/AdminUi";
 import {
   CheckCircle2,
   Download,
@@ -155,9 +156,9 @@ const CATEGORIES = [
 const CATEGORY_LABEL: Record<string, string> = Object.fromEntries(CATEGORIES);
 
 const STATUS_META: Record<GraphicStatus, { label: string; hint: string; className: string }> = {
-  active: { label: "Active", hint: "Listed and usable", className: "bg-emerald-100 text-emerald-700" },
-  paused: { label: "Paused", hint: "Listed, but no one can use it", className: "bg-amber-100 text-amber-700" },
-  hidden: { label: "Unavailable", hint: "Not listed in the app", className: "bg-slate-200 text-slate-600" },
+  active: { label: "Active", hint: "Listed and usable", className: "bg-[color-mix(in_srgb,var(--mce-admin-success)_16%,transparent)] text-[var(--mce-admin-success)]" },
+  paused: { label: "Paused", hint: "Listed, but no one can use it", className: "bg-[color-mix(in_srgb,var(--mce-admin-warning)_16%,transparent)] text-[var(--mce-admin-warning)]" },
+  hidden: { label: "Unavailable", hint: "Not listed in the app", className: "bg-[var(--mce-admin-border-strong)] text-[var(--mce-admin-text-secondary)]" },
 };
 
 const TIER_LABELS: Array<[keyof Tiers, string]> = [["free", "Free"], ["paid", "Paid"], ["ambassador", "Ambassador"]];
@@ -324,7 +325,9 @@ export default function AdminBroadcastGraphicsPage() {
   const [graphics, setGraphics] = useState<Graphic[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const { toasts, notify: pushToast } = useAdminToast();
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [removeTarget, setRemoveTarget] = useState<Graphic | null>(null);
   const [search, setSearch] = useState("");
   const [tab, setTab] = useState<GraphicKind>("graphic");
   const [sourceFilter, setSourceFilter] = useState<"all" | "package" | "builtin">("all");
@@ -341,16 +344,11 @@ export default function AdminBroadcastGraphicsPage() {
   const replaceTarget = useRef<string | null>(null);
   const builtinTickerPreviews = useRef<Record<string, string> | null>(null);
 
-  const notify = useCallback((type: "success" | "error", message: string) => setToast({ type, message }), []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+  const notify = useCallback((type: "success" | "error", message: string) => pushToast(type, message), [pushToast]);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch("/api/admin/broadcast-graphics", { credentials: "include" });
       const body = await res.json().catch(() => ({}));
@@ -364,10 +362,10 @@ export default function AdminBroadcastGraphicsPage() {
           setUsage(Object.fromEntries((usageBody.graphics as GraphicUsage[]).map((u) => [u.graphicId, u])));
         }
       } catch {
-        // ignore
+        notify("error", "Usage numbers could not be loaded. The list is still correct, but Shown and Added counts may be missing.");
       }
     } catch (error) {
-      notify("error", error instanceof Error ? error.message : "Failed to load broadcast graphics");
+      setLoadError(describeAdminError(error, undefined, "Broadcast graphics failed to load"));
     } finally {
       setLoading(false);
     }
@@ -397,17 +395,14 @@ export default function AdminBroadcastGraphicsPage() {
   }, [load, notify]);
 
   const remove = useCallback(async (g: Graphic) => {
-    const question = g.source === "package"
-      ? `Delete "${g.name}"? It disappears from every desktop app the next time it goes online. Graphics people already saved from it stop working.`
-      : `Reset "${g.name}" to its defaults (active, everyone)?`;
     const noun = kindOf(g) === "ticker" ? "Ticker" : "Graphic";
-    if (!window.confirm(question)) return;
     setBusyId(g.graphicId);
     try {
       const res = await fetch(`/api/admin/broadcast-graphics/${encodeURIComponent(g.graphicId)}`, { method: "DELETE", credentials: "include" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Failed");
       notify("success", g.source === "package" ? `${noun} deleted.` : `${noun} reset.`);
+      setRemoveTarget(null);
       await load();
     } catch (error) {
       notify("error", error instanceof Error ? error.message : "Failed");
@@ -576,67 +571,51 @@ export default function AdminBroadcastGraphicsPage() {
   const noun = isTickers ? "ticker" : "graphic";
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-8">
-      {toast && (
-        <div className={cn(
-          "fixed right-6 top-6 z-50 flex max-w-md items-start gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg",
-          toast.type === "success" ? "bg-emerald-600 text-white" : "bg-red-600 text-white",
-        )}>
-          {toast.type === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0" />}
-          <span>{toast.message}</span>
-        </div>
-      )}
+    <AdminPage
+      title="Broadcast Graphics"
+      wide
+      description="Every graphic and ticker in the app's Broadcast Graphics library. Upload new ones, pause or hide any of them, and choose who can use it. Apps pick up changes the next time they are online and keep working offline."
+      actions={
+        <>
+          <button type="button" onClick={() => setShowGuide((v) => !v)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]">
+            <BookOpen className="h-4 w-4" /> Format guide
+          </button>
+          <a href={isTickers ? "/broadcast-graphics/starter-ticker.html" : "/broadcast-graphics/starter-graphic.html"} download className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]">
+            <Download className="h-4 w-4" /> Starter file
+          </a>
+          <button type="button" onClick={() => void (isTickers ? previewStarterTicker() : previewStarter())} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]">
+            <Eye className="h-4 w-4" /> Preview starter
+          </button>
+          <button type="button" onClick={() => void load()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]">
+            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /> Refresh
+          </button>
+          <button type="button" onClick={() => { replaceTarget.current = null; fileRef.current?.click(); }} className="inline-flex h-10 items-center gap-2 rounded-lg bg-[var(--mce-admin-accent)] px-4 text-sm font-semibold text-white hover:bg-[var(--mce-admin-accent-hover)]">
+            <Upload className="h-4 w-4" /> Upload {noun}
+          </button>
+        </>
+      }
+    >
+      {toasts}
 
       <input
         ref={fileRef}
         type="file"
         accept=".html,.htm,.json,application/json,text/html"
         className="hidden"
+        aria-label="Choose a graphic or ticker file to upload"
         onChange={(e) => void onFile(e.target.files?.[0])}
       />
 
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700">
-            <MonitorPlay className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-indigo-700">Desktop app</p>
-            <h1 className="text-2xl font-semibold text-slate-900">Broadcast Graphics</h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              Every graphic and ticker in the app&apos;s Broadcast Graphics library. Upload new ones, pause or hide any of them,
-              and choose who can use it. Apps pick up changes the next time they&apos;re online and keep working offline.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" onClick={() => setShowGuide((v) => !v)} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-            <BookOpen className="h-4 w-4" /> Format guide
-          </button>
-          <a href={isTickers ? "/broadcast-graphics/starter-ticker.html" : "/broadcast-graphics/starter-graphic.html"} download className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-            <Download className="h-4 w-4" /> Starter file
-          </a>
-          <button type="button" onClick={() => void (isTickers ? previewStarterTicker() : previewStarter())} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-            <Eye className="h-4 w-4" /> Preview starter
-          </button>
-          <button type="button" onClick={() => void load()} className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50">
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /> Refresh
-          </button>
-          <button type="button" onClick={() => { replaceTarget.current = null; fileRef.current?.click(); }} className="inline-flex h-10 items-center gap-2 rounded-lg bg-indigo-600 px-4 text-sm font-semibold text-white hover:bg-indigo-700">
-            <Upload className="h-4 w-4" /> Upload {noun}
-          </button>
-        </div>
-      </div>
-
-      <div className="mb-5 inline-flex rounded-lg border border-slate-200 bg-slate-100 p-1">
+      <div className="mb-5 inline-flex rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface-raised)] p-1">
         {([["graphic", "Graphics", counts.graphics], ["ticker", "Tickers", counts.tickers]] as const).map(([key, label, n]) => (
           <button
             key={key}
             type="button"
+            aria-pressed={tab === key}
             onClick={() => { setTab(key); setCategoryFilter("all"); }}
-            className={cn("h-9 rounded-md px-4 text-sm font-semibold transition", tab === key ? "bg-white text-slate-900 shadow-sm" : "text-slate-500 hover:text-slate-800")}
+            className={cn("h-9 rounded-md px-4 text-sm font-semibold transition", tab === key ? "bg-[var(--mce-admin-surface)] text-[var(--mce-admin-text)] shadow-sm" : "text-[var(--mce-admin-text-muted)] hover:text-[var(--mce-admin-text)]")}
           >
-            {label} <span className="ml-1 text-xs font-medium text-slate-400">{n}</span>
+            {label} <span className="ml-1 text-xs font-medium text-[var(--mce-admin-text-muted)]">{n}</span>
           </button>
         ))}
       </div>
@@ -645,70 +624,72 @@ export default function AdminBroadcastGraphicsPage() {
 
       <div className="mb-5 grid grid-cols-2 gap-3 sm:grid-cols-5">
         {[[isTickers ? "Tickers" : "Graphics", counts.total], ["Uploaded", counts.uploaded], ["Paused", counts.paused], ["Unavailable", counts.hidden], ["Plan-limited", counts.limited]].map(([label, n]) => (
-          <div key={label} className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-            <div className="text-xs font-medium text-slate-500">{label}</div>
-            <div className="text-xl font-semibold text-slate-900">{n}</div>
+          <div key={label} className="rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] px-4 py-3">
+            <div className="text-xs font-medium text-[var(--mce-admin-text-muted)]">{label}</div>
+            <div className="text-xl font-semibold text-[var(--mce-admin-text)]">{n}</div>
           </div>
         ))}
       </div>
 
       <div className="mb-4 flex flex-wrap items-center gap-2">
-        <label className="flex h-10 min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-600">
+        <label className="flex h-10 min-w-[220px] flex-1 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm text-[var(--mce-admin-text-secondary)]">
           <Search className="h-4 w-4" />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={isTickers ? "Search tickers" : "Search graphics"} className="min-w-0 flex-1 bg-transparent text-slate-900 outline-none placeholder:text-slate-400" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder={isTickers ? "Search tickers" : "Search graphics"} className="min-w-0 flex-1 bg-transparent text-[var(--mce-admin-text)] outline-none placeholder:text-[var(--mce-admin-text-muted)]" />
         </label>
-        <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value as typeof sourceFilter)} className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
+        <select value={sourceFilter} onChange={(e) => setSourceFilter(e.target.value as typeof sourceFilter)} className="h-10 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm text-[var(--mce-admin-text-secondary)]">
           <option value="all">All sources</option>
           <option value="package">Uploaded</option>
           <option value="builtin">Bundled with the app</option>
         </select>
-        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
+        <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value as typeof statusFilter)} className="h-10 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm text-[var(--mce-admin-text-secondary)]">
           <option value="all">Any status</option>
           <option value="active">Active</option>
           <option value="paused">Paused</option>
           <option value="hidden">Unavailable</option>
         </select>
         {!isTickers && (
-          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
+          <select value={categoryFilter} onChange={(e) => setCategoryFilter(e.target.value)} className="h-10 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm text-[var(--mce-admin-text-secondary)]">
             <option value="all">All categories</option>
             {CATEGORIES.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
         )}
-        {!isTickers && <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="h-10 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-700">
+        {!isTickers && <select value={sortBy} onChange={(e) => setSortBy(e.target.value as typeof sortBy)} className="h-10 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm text-[var(--mce-admin-text-secondary)]">
           <option value="default">Default order</option>
           <option value="shown">Most shown on air</option>
           <option value="added">Most added to OBS</option>
         </select>}
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-slate-200 bg-white">
-        <div className="hidden grid-cols-[minmax(0,1fr)_150px_250px_170px] gap-4 border-b border-slate-200 bg-slate-50 px-4 py-2 text-xs font-semibold uppercase tracking-wide text-slate-500 lg:grid">
+      <div className="overflow-hidden rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)]">
+        <div className="hidden grid-cols-[minmax(0,1fr)_150px_250px_170px] gap-4 border-b border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface-raised)] px-4 py-2 text-xs font-semibold uppercase tracking-wide text-[var(--mce-admin-text-muted)] lg:grid">
           <span>{isTickers ? "Ticker" : "Graphic"}</span><span>Status</span><span>Who can use it</span><span className="text-right">Actions</span>
         </div>
         {loading ? (
-          <div className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading {noun}s</div>
+          <AdminTableSkeleton rows={6} columns={4} />
+        ) : loadError ? (
+          <div className="p-4"><AdminLoadError what="broadcast graphics" message={loadError} onRetry={() => void load()} /></div>
         ) : filtered.length === 0 ? (
-          <div className="p-10 text-center text-sm text-slate-500">No {noun}s match these filters.</div>
+          <div className="p-10 text-center text-sm text-[var(--mce-admin-text-muted)]">No {noun}s match these filters.</div>
         ) : (isTickers ? filtered : sorted).map((g) => (
-          <div key={g.graphicId} className={cn("grid gap-3 border-b border-slate-100 px-4 py-3 last:border-0 lg:grid-cols-[minmax(0,1fr)_150px_250px_170px] lg:items-center lg:gap-4", busyId === g.graphicId && "opacity-60")}>
+          <div key={g.graphicId} className={cn("grid gap-3 border-b border-[var(--mce-admin-border)] px-4 py-3 last:border-0 lg:grid-cols-[minmax(0,1fr)_150px_250px_170px] lg:items-center lg:gap-4", busyId === g.graphicId && "opacity-60")}>
             <div className="flex min-w-0 items-center gap-3">
-              <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: g.accentColor || "#6366f1" }} />
+              <span className="h-9 w-1.5 shrink-0 rounded-full" style={{ background: g.accentColor || "var(--mce-admin-accent)" }} />
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
-                  <strong className="truncate text-sm font-semibold text-slate-900">{g.name}</strong>
-                  <span className={cn("rounded-full px-2 py-0.5 text-[11px] font-bold", g.source === "package" ? "bg-indigo-100 text-indigo-700" : "bg-slate-100 text-slate-600")}>
+                  <strong className="truncate text-sm font-semibold text-[var(--mce-admin-text)]">{g.name}</strong>
+                  <span className={cn("rounded-full px-2 py-0.5 text-xs font-bold", g.source === "package" ? "bg-[var(--mce-admin-accent-soft)] text-[var(--mce-admin-accent-bright)]" : "bg-[var(--mce-admin-surface-raised)] text-[var(--mce-admin-text-secondary)]")}>
                     {g.source === "package" ? `Uploaded · v${g.version}` : "Bundled"}
                   </span>
-                  {!isTickers && <span className="rounded-full bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600">{CATEGORY_LABEL[g.category] || g.category}</span>}
+                  {!isTickers && <span className="rounded-full bg-[var(--mce-admin-surface-raised)] px-2 py-0.5 text-xs font-semibold text-[var(--mce-admin-text-secondary)]">{CATEGORY_LABEL[g.category] || g.category}</span>}
                 </div>
-                <p className="mt-0.5 truncate text-xs text-slate-500">{g.graphicId}</p>
-                {isTickers ? (g.description ? <p className="mt-1 truncate text-xs text-slate-500">{g.description}</p> : null) : (() => {
+                <p className="mt-0.5 truncate text-xs text-[var(--mce-admin-text-muted)]">{g.graphicId}</p>
+                {isTickers ? (g.description ? <p className="mt-1 truncate text-xs text-[var(--mce-admin-text-muted)]">{g.description}</p> : null) : (() => {
                   const u = usage[g.graphicId];
                   return (
                     <button
                       type="button"
                       onClick={() => void openUsage(g)}
-                      className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 hover:underline"
+                      className="mt-1 inline-flex items-center gap-1.5 text-xs font-medium text-[var(--mce-admin-accent-bright)] hover:underline"
                       title="See who uses this graphic"
                     >
                       <BarChart3 className="h-3.5 w-3.5" />
@@ -744,7 +725,7 @@ export default function AdminBroadcastGraphicsPage() {
                     onClick={() => void patch(g, { tiers: { ...g.tiers, [tier]: !on } })}
                     className={cn(
                       "h-8 rounded-full border px-3 text-xs font-semibold transition",
-                      on ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 bg-white text-slate-400 line-through",
+                      on ? "border-[var(--mce-admin-accent)] bg-[var(--mce-admin-accent-soft)] text-[var(--mce-admin-accent-bright)]" : "border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] text-[var(--mce-admin-text-muted)] line-through",
                     )}
                     title={tier === "free" ? "Free: everyone can use it" : `${label} users can use it`}
                   >
@@ -767,8 +748,8 @@ export default function AdminBroadcastGraphicsPage() {
                 : <IconButton title="Make active" onClick={() => void patch(g, { status: "active" })}><PlayCircle className="h-4 w-4" /></IconButton>}
               {g.status !== "hidden" && <IconButton title="Make unavailable" onClick={() => void patch(g, { status: "hidden" })}><EyeOff className="h-4 w-4" /></IconButton>}
               {g.source === "package"
-                ? <IconButton title="Delete" danger onClick={() => void remove(g)}><Trash2 className="h-4 w-4" /></IconButton>
-                : <IconButton title="Reset to defaults" onClick={() => void remove(g)}><RotateCcw className="h-4 w-4" /></IconButton>}
+                ? <IconButton title="Delete" danger onClick={() => setRemoveTarget(g)}><Trash2 className="h-4 w-4" /></IconButton>
+                : <IconButton title="Reset to defaults" onClick={() => setRemoveTarget(g)}><RotateCcw className="h-4 w-4" /></IconButton>}
             </div>
           </div>
         ))}
@@ -779,35 +760,35 @@ export default function AdminBroadcastGraphicsPage() {
           <div className="grid gap-5 lg:grid-cols-[1fr_280px]">
             <div>
               {isTickerPackage(draft.pkg) ? <TickerPreviewFrame pkg={draft.pkg} /> : <PreviewFrame pkg={draft.pkg} />}
-              <p className="mt-2 text-xs text-slate-500">
+              <p className="mt-2 text-xs text-[var(--mce-admin-text-muted)]">
                 {draft.fileName} · {isTickerPackage(draft.pkg) ? `${draft.pkg.variables?.length ?? 0} variables` : `${draft.pkg.fields?.length ?? 0} fields`} · id <code>{draft.replaceId || draft.pkg.id}</code>
               </p>
             </div>
             <div className="space-y-4">
               <div>
-                <div className="text-sm font-semibold text-slate-900">{draft.pkg.name}</div>
-                <div className="text-xs text-slate-500">{isTickerPackage(draft.pkg) ? "Ticker" : CATEGORY_LABEL[String(draft.pkg.category)] || "Others"}</div>
-                {draft.pkg.description && <p className="mt-1 text-xs text-slate-600">{draft.pkg.description}</p>}
+                <div className="text-sm font-semibold text-[var(--mce-admin-text)]">{draft.pkg.name}</div>
+                <div className="text-xs text-[var(--mce-admin-text-muted)]">{isTickerPackage(draft.pkg) ? "Ticker" : CATEGORY_LABEL[String(draft.pkg.category)] || "Others"}</div>
+                {draft.pkg.description && <p className="mt-1 text-xs text-[var(--mce-admin-text-secondary)]">{draft.pkg.description}</p>}
               </div>
-              <label className="block text-xs font-semibold text-slate-600">
+              <label className="block text-xs font-semibold text-[var(--mce-admin-text-secondary)]">
                 Status
-                <select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as GraphicStatus })} className="mt-1 h-10 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800">
+                <select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as GraphicStatus })} className="mt-1 h-10 w-full rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm text-[var(--mce-admin-text)]">
                   {(Object.keys(STATUS_META) as GraphicStatus[]).map((s) => <option key={s} value={s}>{STATUS_META[s].label} — {STATUS_META[s].hint}</option>)}
                 </select>
               </label>
               <div>
-                <div className="text-xs font-semibold text-slate-600">Who can use it</div>
+                <div className="text-xs font-semibold text-[var(--mce-admin-text-secondary)]">Who can use it</div>
                 <div className="mt-1 flex flex-wrap gap-1.5">
                   {TIER_LABELS.map(([tier, label]) => (
                     <button key={tier} type="button" onClick={() => setDraft({ ...draft, tiers: { ...draft.tiers, [tier]: !draft.tiers[tier] } })}
-                      className={cn("h-8 rounded-full border px-3 text-xs font-semibold", draft.tiers[tier] ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-slate-200 text-slate-400 line-through")}>
+                      className={cn("h-8 rounded-full border px-3 text-xs font-semibold", draft.tiers[tier] ? "border-[var(--mce-admin-accent)] bg-[var(--mce-admin-accent-soft)] text-[var(--mce-admin-accent-bright)]" : "border-[var(--mce-admin-border)] text-[var(--mce-admin-text-muted)] line-through")}>
                       {label}
                     </button>
                   ))}
                 </div>
-                <p className="mt-1 text-[11px] leading-4 text-slate-500">Free means everyone. Turn Free off to keep it for paid plans and/or ambassadors.</p>
+                <p className="mt-1 text-xs leading-4 text-[var(--mce-admin-text-muted)]">Free means everyone. Turn Free off to keep it for paid plans and/or ambassadors.</p>
               </div>
-              <button type="button" disabled={busyId === "__publish"} onClick={() => void publish()} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-indigo-600 text-sm font-semibold text-white hover:bg-indigo-700 disabled:opacity-60">
+              <button type="button" disabled={busyId === "__publish"} onClick={() => void publish()} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--mce-admin-accent)] text-sm font-semibold text-white hover:bg-[var(--mce-admin-accent-hover)] disabled:opacity-60">
                 {busyId === "__publish" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                 Publish to desktop apps
               </button>
@@ -830,7 +811,27 @@ export default function AdminBroadcastGraphicsPage() {
           {preview.builtin && builtinPreviewCatalog.current && <BuiltinPreviewFrame theme={preview.builtin} css={builtinPreviewCatalog.current.css} />}
         </Modal>
       )}
-    </div>
+
+      <AdminConfirm
+        open={removeTarget !== null}
+        title={removeTarget?.source === "package" ? `Delete ${removeTarget && kindOf(removeTarget) === "ticker" ? "ticker" : "graphic"}` : "Reset to defaults"}
+        consequences={
+          removeTarget?.source === "package"
+            ? [
+                "It disappears from every desktop app the next time that app goes online.",
+                "Graphics people already saved from it stop working.",
+                "This cannot be undone. Upload the file again to bring it back.",
+              ]
+            : "It returns to its defaults: active and available to everyone."
+        }
+        target={removeTarget?.name}
+        confirmLabel={removeTarget?.source === "package" ? "Delete" : "Reset"}
+        tone={removeTarget?.source === "package" ? "danger" : "default"}
+        busy={removeTarget ? busyId === removeTarget.graphicId : false}
+        onCancel={() => setRemoveTarget(null)}
+        onConfirm={() => removeTarget && void remove(removeTarget)}
+      />
+    </AdminPage>
   );
 }
 
@@ -842,7 +843,7 @@ function UsagePanel({ graphic, users, error, summary, onCopied }: {
   onCopied: (count: number) => void;
 }) {
   if (users === null) {
-    return <div className="flex items-center justify-center gap-2 p-10 text-sm text-slate-500"><Loader2 className="h-4 w-4 animate-spin" /> Loading usage</div>;
+    return <div className="flex items-center justify-center gap-2 p-10 text-sm text-[var(--mce-admin-text-muted)]"><Loader2 className="h-4 w-4 animate-spin" /> Loading usage</div>;
   }
   const emails = Array.from(new Set(users.map((u) => u.email).filter(Boolean)));
   const exportCsv = () => {
@@ -854,33 +855,33 @@ function UsagePanel({ graphic, users, error, summary, onCopied }: {
     <div>
       <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[["Churches that added it", summary?.usersAdded ?? 0], ["Times added to OBS", summary?.addsTotal ?? 0], ["Churches that showed it", summary?.usersShown ?? 0], ["Times shown on air", summary?.shownTotal ?? 0]].map(([label, n]) => (
-          <div key={String(label)} className="rounded-lg border border-slate-200 bg-white px-4 py-3">
-            <div className="text-xs font-medium text-slate-500">{label}</div>
-            <div className="text-xl font-semibold text-slate-900">{n}</div>
+          <div key={String(label)} className="rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] px-4 py-3">
+            <div className="text-xs font-medium text-[var(--mce-admin-text-muted)]">{label}</div>
+            <div className="text-xl font-semibold text-[var(--mce-admin-text)]">{n}</div>
           </div>
         ))}
       </div>
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-        <p className="text-xs text-slate-500">Counts start from the desktop app version that reports graphic usage.</p>
+        <p className="text-xs text-[var(--mce-admin-text-muted)]">Counts start from the desktop app version that reports graphic usage.</p>
         <div className="flex gap-2">
           <button type="button" disabled={!emails.length} onClick={() => { void navigator.clipboard?.writeText(emails.join(", ")).then(() => onCopied(emails.length)); }}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)] disabled:opacity-50">
             <Copy className="h-4 w-4" /> Copy emails
           </button>
           <button type="button" disabled={!users.length} onClick={exportCsv}
-            className="inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50">
+            className="inline-flex h-9 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)] disabled:opacity-50">
             <Download className="h-4 w-4" /> Download CSV
           </button>
         </div>
       </div>
       {error ? (
-        <div className="rounded-lg border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>
+        <div className="rounded-lg border border-[var(--mce-admin-danger)] bg-[var(--mce-admin-danger-soft)] p-4 text-sm text-[var(--mce-admin-danger)]">{error}</div>
       ) : users.length === 0 ? (
-        <div className="rounded-lg border border-slate-200 p-8 text-center text-sm text-slate-500">Nobody has added or shown this graphic yet.</div>
+        <div className="rounded-lg border border-[var(--mce-admin-border)] p-8 text-center text-sm text-[var(--mce-admin-text-muted)]">Nobody has added or shown this graphic yet.</div>
       ) : (
-        <div className="overflow-x-auto rounded-lg border border-slate-200">
+        <div className="overflow-x-auto rounded-lg border border-[var(--mce-admin-border)]">
           <table className="w-full min-w-[720px] text-left text-sm">
-            <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <thead className="bg-[var(--mce-admin-surface-raised)] text-xs font-semibold uppercase tracking-wide text-[var(--mce-admin-text-muted)]">
               <tr>
                 <th className="px-3 py-2">Church / user</th>
                 <th className="px-3 py-2">Email</th>
@@ -893,17 +894,17 @@ function UsagePanel({ graphic, users, error, summary, onCopied }: {
             </thead>
             <tbody>
               {users.map((u) => (
-                <tr key={u.userId} className="border-t border-slate-100">
+                <tr key={u.userId} className="border-t border-[var(--mce-admin-border)]">
                   <td className="px-3 py-2">
-                    <div className="font-semibold text-slate-900">{u.churchName || u.name || "—"}</div>
-                    {u.churchName && u.name && <div className="text-xs text-slate-500">{u.name}</div>}
+                    <div className="font-semibold text-[var(--mce-admin-text)]">{u.churchName || u.name || "—"}</div>
+                    {u.churchName && u.name && <div className="text-xs text-[var(--mce-admin-text-muted)]">{u.name}</div>}
                   </td>
-                  <td className="px-3 py-2">{u.email ? <a className="text-indigo-600 hover:underline" href={`mailto:${u.email}`}>{u.email}</a> : "—"}</td>
-                  <td className="px-3 py-2 capitalize text-slate-700">{u.plan}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-slate-900">{u.addedCount}</td>
-                  <td className="px-3 py-2 text-slate-700">{shortDate(u.firstAddedAt)}</td>
-                  <td className="px-3 py-2 text-right tabular-nums text-slate-900">{u.shownCount}</td>
-                  <td className="px-3 py-2 text-slate-700">{shortDate(u.lastShownAt)}</td>
+                  <td className="px-3 py-2">{u.email ? <a className="text-[var(--mce-admin-accent-bright)] hover:underline" href={`mailto:${u.email}`}>{u.email}</a> : "—"}</td>
+                  <td className="px-3 py-2 capitalize text-[var(--mce-admin-text-secondary)]">{u.plan}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[var(--mce-admin-text)]">{u.addedCount}</td>
+                  <td className="px-3 py-2 text-[var(--mce-admin-text-secondary)]">{shortDate(u.firstAddedAt)}</td>
+                  <td className="px-3 py-2 text-right tabular-nums text-[var(--mce-admin-text)]">{u.shownCount}</td>
+                  <td className="px-3 py-2 text-[var(--mce-admin-text-secondary)]">{shortDate(u.lastShownAt)}</td>
                 </tr>
               ))}
             </tbody>
@@ -917,30 +918,17 @@ function UsagePanel({ graphic, users, error, summary, onCopied }: {
 function IconButton({ title, onClick, children, danger }: { title: string; onClick: () => void; children: React.ReactNode; danger?: boolean }) {
   return (
     <button type="button" title={title} aria-label={title} onClick={onClick}
-      className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-500 hover:bg-slate-100", danger ? "hover:text-red-600" : "hover:text-slate-900")}>
+      className={cn("inline-flex h-8 w-8 items-center justify-center rounded-lg text-[var(--mce-admin-text-muted)] hover:bg-[var(--mce-admin-surface-hover)]", danger ? "hover:text-[var(--mce-admin-danger)]" : "hover:text-[var(--mce-admin-text)]")}>
       {children}
     </button>
   );
 }
 
 function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: React.ReactNode }) {
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    const prev = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    return () => { window.removeEventListener("keydown", onKey); document.body.style.overflow = prev; };
-  }, [onClose]);
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-4" onClick={onClose}>
-      <div className="max-h-full w-full max-w-5xl overflow-y-auto rounded-xl bg-white shadow-2xl" onClick={(e) => e.stopPropagation()}>
-        <div className="flex items-center justify-between border-b border-slate-200 px-5 py-3">
-          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-slate-500 hover:bg-slate-100" aria-label="Close"><X className="h-4 w-4" /></button>
-        </div>
-        <div className="p-5">{children}</div>
-      </div>
-    </div>
+    <AdminModal open title={title} onClose={onClose} size="xl">
+      {children}
+    </AdminModal>
   );
 }
 
@@ -951,16 +939,16 @@ function PreviewFrame({ pkg }: { pkg: GraphicPackage }) {
   const send = (msg: string) => ref.current?.contentWindow?.postMessage(msg, "*");
   return (
     <div>
-      <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-800">
+      <div className="aspect-video w-full overflow-hidden rounded-lg border border-[var(--mce-admin-border)] bg-slate-800">
         <iframe ref={ref} title="Graphic preview" srcDoc={doc} sandbox="allow-scripts" className="h-full w-full border-0" />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => send("in")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><PlayCircle className="h-3.5 w-3.5" /> Animate in</button>
-        <button type="button" onClick={() => send("out")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" /> Animate out</button>
-        <span className="ml-auto text-xs text-slate-500">Backdrop</span>
+        <button type="button" onClick={() => send("in")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-xs font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]"><PlayCircle className="h-3.5 w-3.5" /> Animate in</button>
+        <button type="button" onClick={() => send("out")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-xs font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]"><RotateCcw className="h-3.5 w-3.5" /> Animate out</button>
+        <span className="ml-auto text-xs text-[var(--mce-admin-text-muted)]">Backdrop</span>
         {["#4a5260", "#f4f5f7", "#00b140", "#111111"].map((c) => (
           <button key={c} type="button" onClick={() => setBackdrop(c)} aria-label={`Backdrop ${c}`}
-            className={cn("h-6 w-8 rounded border", backdrop === c ? "border-indigo-500 ring-2 ring-indigo-200" : "border-slate-300")} style={{ background: c }} />
+            className={cn("h-6 w-8 rounded border", backdrop === c ? "border-[var(--mce-admin-accent)] ring-2 ring-[var(--mce-admin-accent-soft)]" : "border-[var(--mce-admin-border-strong)]")} style={{ background: c }} />
         ))}
       </div>
     </div>
@@ -976,14 +964,14 @@ function TickerPreviewFrame({ pkg, doc }: { pkg?: TickerPackage; doc?: string })
   }, [pkg, doc, backdrop]);
   return (
     <div>
-      <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-800">
+      <div className="aspect-video w-full overflow-hidden rounded-lg border border-[var(--mce-admin-border)] bg-slate-800">
         <iframe title="Ticker preview" srcDoc={srcDoc} sandbox="allow-scripts" className="h-full w-full border-0" />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <span className="text-xs text-slate-500">Shown with sample messages, as it appears across the bottom of the screen.</span>
-        <span className="ml-auto text-xs text-slate-500">Backdrop</span>
+        <span className="text-xs text-[var(--mce-admin-text-muted)]">Shown with sample messages, as it appears across the bottom of the screen.</span>
+        <span className="ml-auto text-xs text-[var(--mce-admin-text-muted)]">Backdrop</span>
         {["#4a5260", "#f4f5f7", "#00b140", "#111111"].map((color) => (
-          <button key={color} type="button" onClick={() => setBackdrop(color)} aria-label={`Backdrop ${color}`} className={cn("h-6 w-8 rounded border", backdrop === color ? "border-indigo-500 ring-2 ring-indigo-200" : "border-slate-300")} style={{ background: color }} />
+          <button key={color} type="button" onClick={() => setBackdrop(color)} aria-label={`Backdrop ${color}`} className={cn("h-6 w-8 rounded border", backdrop === color ? "border-[var(--mce-admin-accent)] ring-2 ring-[var(--mce-admin-accent-soft)]" : "border-[var(--mce-admin-border-strong)]")} style={{ background: color }} />
         ))}
       </div>
     </div>
@@ -992,10 +980,10 @@ function TickerPreviewFrame({ pkg, doc }: { pkg?: TickerPackage; doc?: string })
 
 function TickerFormatGuide() {
   return (
-    <div className="mb-6 rounded-lg border border-indigo-100 bg-indigo-50/50 p-5 text-sm leading-6 text-slate-700">
-      <h2 className="text-base font-semibold text-slate-900">Ticker file format (mce-ticker@1)</h2>
+    <div className="mb-6 rounded-lg border border-[var(--mce-admin-accent)] bg-[var(--mce-admin-accent-soft)] p-5 text-sm leading-6 text-[var(--mce-admin-text-secondary)]">
+      <h2 className="text-base font-semibold text-[var(--mce-admin-text)]">Ticker file format (mce-ticker@1)</h2>
       <p className="mt-1">
-        One file per ticker. Use the <a className="font-semibold text-indigo-700 underline" href="/broadcast-graphics/starter-ticker.html" download>starter ticker</a>,
+        One file per ticker. Use the <a className="font-semibold text-[var(--mce-admin-accent-bright)] underline" href="/broadcast-graphics/starter-ticker.html" download>starter ticker</a>,
         edit it, and upload it here (or upload the same thing as a <code>.json</code> file). Tickers contain no code — only markup and styles.
       </p>
       <ul className="mt-3 list-disc space-y-1 pl-5">
@@ -1016,15 +1004,15 @@ function BuiltinPreviewFrame({ theme, css }: { theme: BuiltinPreviewTheme; css: 
   const send = (msg: string) => ref.current?.contentWindow?.postMessage(msg, "*");
   return (
     <div>
-      <div className="aspect-video w-full overflow-hidden rounded-lg border border-slate-200 bg-slate-800">
+      <div className="aspect-video w-full overflow-hidden rounded-lg border border-[var(--mce-admin-border)] bg-slate-800">
         <iframe ref={ref} title={`${theme.name} preview`} srcDoc={doc} sandbox="allow-scripts allow-same-origin" className="h-full w-full border-0" />
       </div>
       <div className="mt-2 flex flex-wrap items-center gap-2">
-        <button type="button" onClick={() => send("in")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><PlayCircle className="h-3.5 w-3.5" /> Animate in</button>
-        <button type="button" onClick={() => send("out")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-slate-300 px-3 text-xs font-semibold text-slate-700 hover:bg-slate-50"><RotateCcw className="h-3.5 w-3.5" /> Animate out</button>
-        <span className="ml-auto text-xs text-slate-500">Backdrop</span>
+        <button type="button" onClick={() => send("in")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-xs font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]"><PlayCircle className="h-3.5 w-3.5" /> Animate in</button>
+        <button type="button" onClick={() => send("out")} className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-xs font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]"><RotateCcw className="h-3.5 w-3.5" /> Animate out</button>
+        <span className="ml-auto text-xs text-[var(--mce-admin-text-muted)]">Backdrop</span>
         {["#4a5260", "#f4f5f7", "#00b140", "#111111"].map((color) => (
-          <button key={color} type="button" onClick={() => setBackdrop(color)} aria-label={`Backdrop ${color}`} className={cn("h-6 w-8 rounded border", backdrop === color ? "border-indigo-500 ring-2 ring-indigo-200" : "border-slate-300")} style={{ background: color }} />
+          <button key={color} type="button" onClick={() => setBackdrop(color)} aria-label={`Backdrop ${color}`} className={cn("h-6 w-8 rounded border", backdrop === color ? "border-[var(--mce-admin-accent)] ring-2 ring-[var(--mce-admin-accent-soft)]" : "border-[var(--mce-admin-border-strong)]")} style={{ background: color }} />
         ))}
       </div>
     </div>
@@ -1033,10 +1021,10 @@ function BuiltinPreviewFrame({ theme, css }: { theme: BuiltinPreviewTheme; css: 
 
 function FormatGuide() {
   return (
-    <div className="mb-6 rounded-lg border border-indigo-100 bg-indigo-50/50 p-5 text-sm leading-6 text-slate-700">
-      <h2 className="text-base font-semibold text-slate-900">Graphic file format (mce-graphic@1)</h2>
+    <div className="mb-6 rounded-lg border border-[var(--mce-admin-accent)] bg-[var(--mce-admin-accent-soft)] p-5 text-sm leading-6 text-[var(--mce-admin-text-secondary)]">
+      <h2 className="text-base font-semibold text-[var(--mce-admin-text)]">Graphic file format (mce-graphic@1)</h2>
       <p className="mt-1">
-        One file per graphic. Use the <a className="font-semibold text-indigo-700 underline" href="/broadcast-graphics/starter-graphic.html" download>starter file</a>,
+        One file per graphic. Use the <a className="font-semibold text-[var(--mce-admin-accent-bright)] underline" href="/broadcast-graphics/starter-graphic.html" download>starter file</a>,
         edit it, and upload it here. You can also upload the same thing as a single <code>.json</code> file.
         Files contain no code — only markup, styles, fields and an animation list — so they are safe to run in every church&apos;s OBS.
       </p>

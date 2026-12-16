@@ -15,6 +15,8 @@ export interface EmailPreferences {
   billing: boolean;
   security: boolean;      // always true, cannot be disabled
   productUpdates: boolean;
+  /** Set when the address hard-bounced or is suppressed: no marketing or product email until it is fixed. */
+  emailBounced?: boolean;
 }
 
 const DEFAULT_PREFERENCES: EmailPreferences = {
@@ -78,6 +80,8 @@ export async function shouldSendEmail(
     ...user.emailPreferences,
     security: true, // Always true
   };
+
+  if (prefs.emailBounced && (category === "marketing" || category === "product_updates")) return false;
 
   switch (category) {
     case "billing":

@@ -3,7 +3,7 @@ const mocks = vi.hoisted(() => ({
   extractor: vi.fn(async () => ({ data: new Float32Array([1, 0, 0]) })),
   pipeline: vi.fn(),
 }));
-vi.mock("@xenova/transformers", () => ({ pipeline: mocks.pipeline }));
+vi.mock("@xenova/transformers", () => ({ env: {}, pipeline: mocks.pipeline }));
 
 describe("speech quote embedding model", () => {
   it("reuses one model across consecutive and concurrent transcript queries", async () => {

@@ -245,7 +245,7 @@ export async function notifyTelegramApiError(
       userAgent: safeText(getHeader(requestHeaders, "user-agent"), "", 180),
       category: context.category || "exception",
       repeatedCount,
-      environment: safeText(env.APP_ENV || env.VERCEL_ENV || env.NODE_ENV, "unknown", 80),
+      environment: safeText(env.APP_ENV || env.NODE_ENV, "unknown", 80),
       occurredAt: new Date(now).toISOString(),
     }),
     env,

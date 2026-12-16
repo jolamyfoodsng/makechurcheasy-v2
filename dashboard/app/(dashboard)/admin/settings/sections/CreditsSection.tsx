@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { Coins, Save, Loader2 } from "lucide-react";
 import { Card, CardHeader, Button, Input } from "@/components/ui";
 import { useTranslations } from "next-intl";
+import { AdminLoadError, AdminBanner, describeAdminError } from "@/components/admin/AdminUi";
 
 interface PlanConfig {
   plans: Record<string, { credits: number }>;
@@ -22,6 +23,8 @@ export function CreditsSection() {
   const [planConfig, setPlanConfig] = useState<PlanConfig | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveStatus, setSaveStatus] = useState<{ ok: boolean; message: string } | null>(null);
 
   useEffect(() => {
     fetchPlanConfig();
@@ -30,12 +33,12 @@ export function CreditsSection() {
   const fetchPlanConfig = async () => {
     try {
       const res = await fetch("/api/admin/plan-config");
-      if (res.ok) {
-        const data = await res.json();
-        setPlanConfig(data);
-      }
-    } catch {
-      // Use defaults
+      if (!res.ok) throw new Error(`Failed to load plan config (HTTP ${res.status})`);
+      const data = await res.json();
+      setPlanConfig(data);
+      setLoadError(null);
+    } catch (err) {
+      setLoadError(describeAdminError(err, undefined, "Failed to load plan config"));
     } finally {
       setLoading(false);
     }
@@ -73,6 +76,7 @@ export function CreditsSection() {
   const handleSave = async () => {
     if (!planConfig) return;
     setSaving(true);
+    setSaveStatus(null);
     try {
       const res = await fetch("/api/admin/plan-config", {
         method: "PUT",
@@ -82,9 +86,10 @@ export function CreditsSection() {
           creditCosts: planConfig.creditCosts,
         }),
       });
-      if (!res.ok) throw new Error("Failed to save");
-    } catch {
-      // Show error toast in future
+      if (!res.ok) throw Object.assign(new Error("Failed to save"), { status: res.status });
+      setSaveStatus({ ok: true, message: "Credit settings saved." });
+    } catch (err) {
+      setSaveStatus({ ok: false, message: describeAdminError(err, (err as { status?: number }).status, "Failed to save credit settings") });
     } finally {
       setSaving(false);
     }
@@ -98,7 +103,20 @@ export function CreditsSection() {
     );
   }
 
-  const plans = planConfig?.plans || {};
+  if (loadError || !planConfig) {
+    return (
+      <AdminLoadError
+        what="credit settings"
+        message={loadError || undefined}
+        onRetry={() => {
+          setLoading(true);
+          fetchPlanConfig();
+        }}
+      />
+    );
+  }
+
+  const plans = planConfig.plans || {};
 
   return (
     <div className="space-y-6">
@@ -108,6 +126,8 @@ export function CreditsSection() {
           {t("description")}
         </p>
       </div>
+
+      {saveStatus ? <AdminBanner tone={saveStatus.ok ? "success" : "danger"}>{saveStatus.message}</AdminBanner> : null}
 
       <Card padding="none">
         <div className="px-6 py-4 border-b border-slate-100">

@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><title>Flyer: Join our live sessions (weekly Google Meet Q&amp;A)</title>
+<!-- Colours are the desktop app's dark theme with the default System Blue accent:
+     bg #18181B, border #36363B, text #F4F4F5 / #A1A1AA, light bg #F3F3F3,
+     accent #0067C0 (#60A9EB for text on dark). Render at 1080x1080 (x2 for sharp output).
+     Time-zone strip uses December offsets: WAT = UTC+1, UK/Ghana GMT, US Eastern EST.
+     When the UK and US move to summer time (March), UK becomes 6 PM / 8 PM and US Eastern 1 PM / 3 PM. -->
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{width:1080px;height:1080px;overflow:hidden}
+body{font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-serif;background:#F3F3F3;color:#18181B;position:relative}
+
+.top{position:absolute;left:0;top:0;width:1080px;height:640px;background:#18181B}
+
+.brand{position:absolute;left:64px;top:56px;display:flex;align-items:center;gap:14px;color:#F4F4F5;font-size:16px;font-weight:600;letter-spacing:3px}
+.brand svg{width:40px;height:40px}
+
+.script{position:absolute;left:58px;top:112px;font-family:"Brush Script MT","Snell Roundhand",cursive;font-size:124px;line-height:1;color:#60A9EB;transform:rotate(-3deg);transform-origin:left center;white-space:nowrap}
+
+.h1{position:absolute;left:60px;top:238px;font-size:112px;font-weight:800;letter-spacing:-4px;line-height:.98;color:#F4F4F5}
+.h1 span{color:#60A9EB}
+
+.shot{position:absolute;left:600px;top:372px;width:640px;border:1px solid #36363B;border-radius:6px;overflow:hidden;box-shadow:0 30px 60px rgba(0,0,0,.45)}
+.shot img{display:block;width:100%;filter:hue-rotate(178deg) saturate(1.1)}
+
+.with{position:absolute;left:64px;top:478px;display:flex;align-items:baseline;gap:10px;color:#F4F4F5;font-size:23px;font-weight:600}
+.with i{font-family:"Brush Script MT","Snell Roundhand",cursive;font-style:normal;font-weight:400;font-size:44px;color:#60A9EB}
+.for{position:absolute;left:64px;top:534px;color:#A1A1AA;font-size:20px;font-weight:500}
+
+.panel{position:absolute;left:64px;top:588px;width:500px;padding:26px 32px 28px;background:#0067C0;border-radius:0 56px 0 0}
+.chip{display:inline-block;background:#18181B;color:#F4F4F5;font-size:16px;font-weight:700;letter-spacing:2px;padding:8px 14px;border-radius:4px}
+.topics{margin-top:14px;font-size:27px;font-weight:800;line-height:1.3;color:#ffffff;letter-spacing:-.3px}
+.topics b{font-weight:400;opacity:.5;padding:0 6px}
+
+.days{position:absolute;right:64px;top:800px;width:316px}
+.days .lbl{font-size:15px;font-weight:700;letter-spacing:2px;color:#48484A}
+.days .row{display:flex;gap:8px;margin-top:10px}
+.day{flex:1;height:92px;background:#18181B;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
+.day strong{font-size:36px;font-weight:800;color:#F4F4F5;letter-spacing:-1px}
+.day span{font-size:13px;font-weight:700;letter-spacing:1px;color:#60A9EB}
+.days .note{margin-top:10px;font-size:18px;font-weight:700;color:#18181B}
+.days .sub{margin-top:2px;font-size:15px;font-weight:500;color:#48484A}
+
+.join{position:absolute;left:64px;top:862px}
+.join .k{font-size:21px;font-weight:600;color:#48484A}
+.join .meet{display:flex;align-items:center;gap:14px;margin-top:4px}
+.join .meet svg{width:46px;height:46px}
+.join .meet span{font-size:54px;font-weight:800;letter-spacing:-2px;color:#18181B;line-height:1;border-bottom:5px solid #0067C0;padding-bottom:5px}
+.join .mail{margin-top:12px;font-size:20px;font-weight:500;color:#48484A}
+.join .mail strong{color:#18181B}
+
+.zones{position:absolute;left:0;bottom:0;width:1080px;height:76px;background:#18181B;display:flex;align-items:center;padding:0 64px;gap:28px}
+.zones .lead{font-size:13px;font-weight:700;letter-spacing:2px;color:#60A9EB;line-height:1.35}
+.zones .z{display:flex;flex-direction:column;gap:3px;padding-left:28px;border-left:1px solid #36363B}
+.zones .z small{font-size:13px;font-weight:600;color:#A1A1AA}
+.zones .z strong{font-size:18px;font-weight:700;color:#F4F4F5;white-space:nowrap}
+
+.doodles{position:absolute;left:0;top:0;width:1080px;height:1080px;opacity:.09}
+</style></head><body>
+
+<div class="top"></div>
+
+<!-- faint line icons in the free space of the light half -->
+<svg class="doodles" viewBox="0 0 1080 1080" fill="none" stroke="#18181B" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
+  <g transform="translate(612 820)"><rect x="12" y="0" width="22" height="40" rx="11"/><path d="M0 26a23 23 0 0 0 46 0M23 49v12"/></g>
+  <g transform="translate(596 914)"><path d="M0 8h30a10 10 0 0 1 10 10v40a8 8 0 0 0-8-8H0zM80 8H50a10 10 0 0 0-10 10v40a8 8 0 0 1 8-8h32z"/></g>
+</svg>
+
+<div class="brand">
+  <svg viewBox="0 0 48 48" fill="none" stroke="#60A9EB" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M24 3v12M19 8h10M9 44V24l15-11 15 11v20M18 30a6 6 0 0 0 12 0"/>
+  </svg>
+  MAKECHURCHEAZY
+</div>
+
+<div class="script">Got questions?</div>
+<div class="h1">Join our <span>live</span><br>sessions</div>
+
+<div class="shot"><img src="app-dashboard.png" alt="Make Church Eazy dashboard"></div>
+
+<div class="with"><i>With</i> the Make Church Eazy team</div>
+<div class="for">Stuck on something? Ask us anything, live.</div>
+
+<div class="panel">
+  <div class="chip">BRING QUESTIONS ON</div>
+  <div class="topics">Verse AI <b>|</b> Studio Mode<br>OBS &amp; vMix <b>|</b> Multi-Stream<br>Broadcast Graphics<br>Or anything in the app</div>
+</div>
+
+<div class="days">
+  <div class="lbl">EVERY WEEK</div>
+  <div class="row">
+    <div class="day"><strong>THU</strong><span>6PM · 8PM</span></div>
+    <div class="day"><strong>FRI</strong><span>6PM · 8PM</span></div>
+    <div class="day"><strong>SAT</strong><span>6PM · 8PM</span></div>
+  </div>
+  <div class="note">Nigerian time (WAT, UTC+1)</div>
+  <div class="sub">Two sessions each day. Pick either one.</div>
+</div>
+
+<div class="join">
+  <div class="k">Join us live on</div>
+  <div class="meet">
+    <svg viewBox="0 0 52 52" fill="none" stroke="#0067C0" stroke-width="4" stroke-linejoin="round"><rect x="3" y="12" width="32" height="28" rx="4"/><path d="M35 22l14-8v24l-14-8z"/></svg>
+    <span>Google Meet</span>
+  </div>
+  <div class="mail">The link will be sent to <strong>your email</strong>.</div>
+</div>
+
+<div class="zones">
+  <div class="lead">IN YOUR<br>TIME ZONE</div>
+  <div class="z"><small>UK &amp; Ghana</small><strong>5 PM · 7 PM</strong></div>
+  <div class="z"><small>South Africa</small><strong>7 PM · 9 PM</strong></div>
+  <div class="z"><small>Kenya &amp; Uganda</small><strong>8 PM · 10 PM</strong></div>
+  <div class="z"><small>US &amp; Canada (Eastern)</small><strong>12 PM · 2 PM</strong></div>
+</div>
+
+</body></html>

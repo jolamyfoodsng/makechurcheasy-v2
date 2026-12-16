@@ -1,23 +1,17 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
+import { Plus, Copy, Check, Mail } from "lucide-react";
 import {
-  Percent,
-  Plus,
-  Copy,
-  Check,
-  Tag,
-  Users,
-  Calendar,
-  Sparkles,
-  ExternalLink,
-  Loader2,
-  X,
-  AlertCircle,
-  Clock,
-  ArrowRight,
-  Mail,
-} from "lucide-react";
+  AdminPage,
+  AdminModal,
+  AdminConfirm,
+  AdminLoadError,
+  AdminTableSkeleton,
+  useAdminToast,
+  describeAdminError,
+  formatAdminDate,
+} from "@/components/admin/AdminUi";
 
 interface DiscountItem {
   _id: string;
@@ -56,6 +50,10 @@ export default function AdminDiscountsPage() {
   const [stats, setStats] = useState({ totalDiscounts: 0, activeDiscounts: 0, totalRedemptions: 0 });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const { toasts, notify } = useAdminToast();
+  const [revokeTarget, setRevokeTarget] = useState<{ item: DiscountItem; action: "revoke" | "restore" } | null>(null);
+  const [revoking, setRevoking] = useState(false);
+  const [revokeError, setRevokeError] = useState("");
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Create Modal State
@@ -78,6 +76,7 @@ export default function AdminDiscountsPage() {
   const fetchDiscounts = useCallback(async () => {
     try {
       setLoading(true);
+      setError("");
       const res = await fetch("/api/admin/discounts", { credentials: "include" });
       if (!res.ok) throw new Error(`HTTP ${res.status}`);
       const data = await res.json();
@@ -85,7 +84,7 @@ export default function AdminDiscountsPage() {
       setRedemptions(data.redemptions || []);
       setStats(data.stats || { totalDiscounts: 0, activeDiscounts: 0, totalRedemptions: 0 });
     } catch (err: any) {
-      setError(err?.message || "Failed to load discounts");
+      setError(describeAdminError(err, undefined, "Failed to load discounts"));
     } finally {
       setLoading(false);
     }
@@ -96,9 +95,13 @@ export default function AdminDiscountsPage() {
   }, [fetchDiscounts]);
 
   const handleCopyLink = (url: string, id: string) => {
-    navigator.clipboard.writeText(url);
-    setCopiedId(id);
-    setTimeout(() => setCopiedId(null), 2000);
+    navigator.clipboard
+      .writeText(url)
+      .then(() => {
+        setCopiedId(id);
+        setTimeout(() => setCopiedId(null), 2000);
+      })
+      .catch(() => notify("error", "Could not copy the link. Select it and copy it by hand."));
   };
 
   const handlePresetSelect = (selectedPreset: string) => {
@@ -160,451 +163,399 @@ export default function AdminDiscountsPage() {
       setCreatedClaimUrl(data.discount?.claimUrl || "");
       fetchDiscounts();
     } catch (err: any) {
-      setCreateError(err?.message || "Failed to create discount");
+      setCreateError(describeAdminError(err, undefined, "Failed to create discount"));
     } finally {
       setSubmitting(false);
     }
   };
 
-  return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-white flex items-center gap-2.5">
-            <Percent className="w-6 h-6 text-indigo-400" />
-            Discounts & Promotions
-          </h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Create SaaS discount campaigns, Apple-style half-price promos, and generate direct claim links.
-          </p>
-        </div>
+  const statusOf = (d: DiscountItem): { label: string; badge: string; note?: string } => {
+    if (d.status === "archived") return { label: "Revoked", badge: "adm-badge--danger" };
+    if (d.status === "draft") return { label: "Draft", badge: "" };
+    if (d.expiresAt && new Date(d.expiresAt).getTime() < Date.now()) return { label: "Expired", badge: "adm-badge--warning" };
+    if (d.offerMaxRedemptions && (d.offerRedemptionCount || 0) >= d.offerMaxRedemptions) return { label: "Used up", badge: "adm-badge--warning" };
+    return { label: "Active", badge: "adm-badge--success" };
+  };
 
+  const confirmRevoke = async () => {
+    if (!revokeTarget) return;
+    setRevoking(true);
+    setRevokeError("");
+    try {
+      const res = await fetch("/api/admin/discounts", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        credentials: "include",
+        body: JSON.stringify({ id: revokeTarget.item._id, action: revokeTarget.action }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw Object.assign(new Error(data.error || "Request failed"), { status: res.status });
+      notify("success", `${revokeTarget.item.offerCode} ${revokeTarget.action === "revoke" ? "revoked" : "restored"}.`);
+      setRevokeTarget(null);
+      await fetchDiscounts();
+    } catch (err) {
+      setRevokeError(describeAdminError(err, (err as { status?: number }).status, "Could not update the code"));
+    } finally {
+      setRevoking(false);
+    }
+  };
+
+  const closeModal = () => setShowModal(false);
+  const fieldClass = "adm-input";
+  const labelClass = "adm-label";
+
+  return (
+    <AdminPage
+      title="Discounts and promotions"
+      description="Create discount campaigns, generate direct claim links, and revoke a code that should stop working."
+      actions={
         <button
+          type="button"
+          className="adm-btn adm-btn--primary"
           onClick={() => {
             setShowModal(true);
             setCreatedClaimUrl(null);
             setCreateError("");
           }}
-          className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-medium text-sm transition shadow-lg shadow-indigo-600/20"
         >
-          <Plus className="w-4 h-4" />
-          Create Discount
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Create discount
         </button>
-      </div>
+      }
+    >
+      {toasts}
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-        <div className="rounded-2xl border border-slate-800 bg-[#0B101E] p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20">
-              <Tag className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Campaigns</p>
-              <p className="text-2xl font-bold text-white mt-0.5">{stats.totalDiscounts}</p>
-            </div>
+      {error ? (
+        <AdminLoadError what="discounts" message={error} onRetry={fetchDiscounts} />
+      ) : (
+        <>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 16 }}>
+            {[
+              ["Total campaigns", stats.totalDiscounts],
+              ["Active discounts", stats.activeDiscounts],
+              ["Total redemptions", stats.totalRedemptions],
+            ].map(([label, value]) => (
+              <div key={label as string} className="adm-card" style={{ padding: 16 }}>
+                <span className="adm-stat__label">{label}</span>
+                <p className="adm-stat__value">{value}</p>
+              </div>
+            ))}
           </div>
-        </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-[#0B101E] p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-400 border border-emerald-500/20">
-              <Sparkles className="h-5 w-5" />
+          <section className="adm-card" aria-labelledby="discounts-campaigns">
+            <div className="adm-card__head">
+              <h2 id="discounts-campaigns" className="adm-card__title">
+                Promotional campaigns
+              </h2>
+              <span className="adm-stat__label">{discounts.length} campaigns</span>
             </div>
-            <div>
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Active Discounts</p>
-              <p className="text-2xl font-bold text-emerald-400 mt-0.5">{stats.activeDiscounts}</p>
-            </div>
-          </div>
-        </div>
 
-        <div className="rounded-2xl border border-slate-800 bg-[#0B101E] p-5">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-purple-500/10 text-purple-400 border border-purple-500/20">
-              <Users className="h-5 w-5" />
-            </div>
-            <div>
-              <p className="text-xs font-medium text-slate-400 uppercase tracking-wider">Total Redemptions</p>
-              <p className="text-2xl font-bold text-purple-300 mt-0.5">{stats.totalRedemptions}</p>
-            </div>
-          </div>
-        </div>
-      </div>
+            {loading ? (
+              <AdminTableSkeleton rows={5} columns={6} />
+            ) : discounts.length === 0 ? (
+              <div className="adm-empty">No discount campaigns yet. Use Create discount to add the first one.</div>
+            ) : (
+              <div className="adm-tablewrap">
+                <table className="adm-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Code</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Offer</th>
+                      <th scope="col">Plans and billing</th>
+                      <th scope="col">Audience</th>
+                      <th scope="col">Redemptions</th>
+                      <th scope="col">Expires</th>
+                      <th scope="col" style={{ textAlign: "right" }}>
+                        Actions
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {discounts.map((d) => {
+                      const status = statusOf(d);
+                      const revoked = d.status === "archived";
+                      return (
+                        <tr key={d._id}>
+                          <td style={{ fontFamily: "monospace", fontWeight: 600 }}>{d.offerCode}</td>
+                          <td>
+                            <span className={`adm-badge ${status.badge}`}>{status.label}</span>
+                          </td>
+                          <td>
+                            <strong>{d.offerDiscountPercent}% off</strong> for {d.offerDurationMonths} mo
+                          </td>
+                          <td style={{ textTransform: "capitalize" }}>
+                            {(d.offerApplicablePlans || ["all"]).join(", ")} &middot; {(d.offerApplicableBillingCycles || ["monthly"]).join(", ")}
+                          </td>
+                          <td>
+                            {d.targetEmails && d.targetEmails.length > 0
+                              ? `${d.targetEmails.length} user(s)`
+                              : d.audience?.replace(/_/g, " ") || "All users"}
+                          </td>
+                          <td className="adm-num">
+                            {d.offerRedemptionCount || 0}
+                            {d.offerMaxRedemptions ? ` / ${d.offerMaxRedemptions}` : ""}
+                          </td>
+                          <td>
+                            {d.expiresAt ? (
+                              <>
+                                {formatAdminDate(d.expiresAt, { time: false })}
+                                {status.label === "Expired" ? <span className="adm-badge adm-badge--warning" style={{ marginLeft: 6 }}>Expired</span> : null}
+                              </>
+                            ) : (
+                              "Never"
+                            )}
+                          </td>
+                          <td style={{ textAlign: "right" }}>
+                            <div style={{ display: "inline-flex", gap: 6 }}>
+                              <button
+                                type="button"
+                                className="adm-btn adm-btn--sm"
+                                onClick={() => handleCopyLink(d.claimUrl, d._id)}
+                                aria-label={`Copy claim link for ${d.offerCode}`}
+                              >
+                                {copiedId === d._id ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                                {copiedId === d._id ? "Copied" : "Copy link"}
+                              </button>
+                              <button
+                                type="button"
+                                className={`adm-btn adm-btn--sm ${revoked ? "" : "adm-btn--danger"}`}
+                                onClick={() => {
+                                  setRevokeError("");
+                                  setRevokeTarget({ item: d, action: revoked ? "restore" : "revoke" });
+                                }}
+                                aria-label={`${revoked ? "Restore" : "Revoke"} code ${d.offerCode}`}
+                              >
+                                {revoked ? "Restore" : "Revoke"}
+                              </button>
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </section>
 
-      {error && (
-        <div className="flex items-center gap-2 p-4 rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm">
-          <AlertCircle className="w-4 h-4 shrink-0" />
-          {error}
-        </div>
+          {redemptions.length > 0 && (
+            <section className="adm-card" aria-labelledby="discounts-redemptions" style={{ marginTop: 16 }}>
+              <div className="adm-card__head">
+                <h2 id="discounts-redemptions" className="adm-card__title">
+                  Recent discount redemptions
+                </h2>
+              </div>
+              <div className="adm-tablewrap">
+                <table className="adm-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">Code</th>
+                      <th scope="col">Plan</th>
+                      <th scope="col">Savings</th>
+                      <th scope="col">Final paid</th>
+                      <th scope="col">Date</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {redemptions.map((r) => (
+                      <tr key={r._id}>
+                        <td style={{ fontFamily: "monospace", fontWeight: 600 }}>{r.code}</td>
+                        <td style={{ textTransform: "capitalize" }}>
+                          {r.plan} ({r.billingCycle})
+                        </td>
+                        <td>
+                          {r.percentOff}% off (-{r.discountAmount})
+                        </td>
+                        <td>
+                          <strong>{r.finalAmount}</strong>
+                        </td>
+                        <td>{formatAdminDate(r.createdAt, { time: false })}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          )}
+        </>
       )}
 
-      {/* Discounts Table */}
-      <div className="rounded-2xl border border-slate-800 bg-[#0B101E] overflow-hidden">
-        <div className="p-5 border-b border-slate-800/80 flex items-center justify-between">
-          <h2 className="text-base font-semibold text-white">Promotional Campaigns</h2>
-          <span className="text-xs text-slate-400">{discounts.length} campaign(s)</span>
-        </div>
+      <AdminConfirm
+        open={Boolean(revokeTarget)}
+        title={revokeTarget?.action === "restore" ? "Restore discount code" : "Revoke discount code"}
+        consequences={
+          revokeTarget?.action === "restore"
+            ? ["The code works again at checkout, subject to its expiry date and redemption limit."]
+            : ["The code stops working at once. Nobody can redeem it, including people who already have the claim link.", "Redemptions already made are not affected. You can restore the code later."]
+        }
+        target={revokeTarget?.item.offerCode}
+        tone={revokeTarget?.action === "restore" ? "default" : "danger"}
+        confirmLabel={revokeTarget?.action === "restore" ? "Restore code" : "Revoke code"}
+        busy={revoking}
+        error={revokeError || null}
+        onConfirm={confirmRevoke}
+        onCancel={() => setRevokeTarget(null)}
+      />
 
-        {loading ? (
-          <div className="p-12 flex justify-center items-center">
-            <Loader2 className="w-6 h-6 animate-spin text-indigo-500" />
-          </div>
-        ) : discounts.length === 0 ? (
-          <div className="p-12 text-center text-slate-500 text-sm">
-            No discount campaigns created yet. Click "Create Discount" to launch your first offer!
+      <AdminModal
+        open={showModal}
+        title="Create discount campaign"
+        size="wide"
+        dirty={!createdClaimUrl}
+        onClose={closeModal}
+        footer={
+          createdClaimUrl ? (
+            <button type="button" className="adm-btn adm-btn--primary" onClick={closeModal}>
+              Done
+            </button>
+          ) : (
+            <>
+              <button type="button" className="adm-btn" onClick={closeModal}>
+                Cancel
+              </button>
+              <button type="submit" form="create-discount-form" className="adm-btn adm-btn--primary" disabled={submitting}>
+                {submitting ? "Creating…" : "Create campaign"}
+              </button>
+            </>
+          )
+        }
+      >
+        {createdClaimUrl ? (
+          <div style={{ display: "grid", gap: 16 }}>
+            <div className="adm-banner adm-banner--success" role="status">
+              <div>
+                <strong>Discount campaign created.</strong> The code <strong>{code}</strong> is active and ready to use.
+              </div>
+            </div>
+            <div>
+              <label className={labelClass} htmlFor="created-claim-url">
+                Direct claim link
+              </label>
+              <div style={{ display: "flex", gap: 8 }}>
+                <input id="created-claim-url" readOnly value={createdClaimUrl} className={fieldClass} style={{ fontFamily: "monospace" }} />
+                <button type="button" className="adm-btn adm-btn--primary" onClick={() => handleCopyLink(createdClaimUrl, "created")}>
+                  {copiedId === "created" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
+                  {copiedId === "created" ? "Copied" : "Copy"}
+                </button>
+              </div>
+            </div>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800/80 bg-slate-900/40 text-slate-400 uppercase tracking-wider font-semibold">
-                <tr>
-                  <th className="px-5 py-3.5">Code</th>
-                  <th className="px-5 py-3.5">Offer</th>
-                  <th className="px-5 py-3.5">Plans & Billing</th>
-                  <th className="px-5 py-3.5">Audience</th>
-                  <th className="px-5 py-3.5">Redemptions</th>
-                  <th className="px-5 py-3.5">Expires</th>
-                  <th className="px-5 py-3.5 text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                {discounts.map((d) => {
-                  const isExpired = d.expiresAt && new Date(d.expiresAt).getTime() < Date.now();
-                  return (
-                    <tr key={d._id} className="hover:bg-slate-800/30 transition">
-                      <td className="px-5 py-4 font-mono font-bold text-sm text-indigo-300">
-                        {d.offerCode}
-                      </td>
-                      <td className="px-5 py-4 font-medium text-white">
-                        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-400 border border-emerald-500/20 font-semibold">
-                          {d.offerDiscountPercent}% off
-                        </span>
-                        <span className="ml-2 text-slate-400">
-                          for {d.offerDurationMonths} mo
-                        </span>
-                      </td>
-                      <td className="px-5 py-4 text-slate-400 capitalize">
-                        {(d.offerApplicablePlans || ["all"]).join(", ")} &middot; {(d.offerApplicableBillingCycles || ["monthly"]).join(", ")}
-                      </td>
-                      <td className="px-5 py-4 text-slate-400">
-                        {d.targetEmails && d.targetEmails.length > 0
-                          ? `${d.targetEmails.length} user(s)`
-                          : d.audience?.replace("_", " ") || "All users"}
-                      </td>
-                      <td className="px-5 py-4 text-slate-300 font-semibold">
-                        {d.offerRedemptionCount || 0}
-                        {d.offerMaxRedemptions ? ` / ${d.offerMaxRedemptions}` : ""}
-                      </td>
-                      <td className="px-5 py-4 text-slate-400">
-                        {d.expiresAt ? (
-                          <span className={isExpired ? "text-red-400" : ""}>
-                            {new Date(d.expiresAt).toLocaleDateString()}
-                          </span>
-                        ) : (
-                          "Never"
-                        )}
-                      </td>
-                      <td className="px-5 py-4 text-right">
-                        <button
-                          onClick={() => handleCopyLink(d.claimUrl, d._id)}
-                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-200 transition font-medium"
-                          title="Copy direct claim link"
-                        >
-                          {copiedId === d._id ? (
-                            <>
-                              <Check className="w-3.5 h-3.5 text-emerald-400" />
-                              <span className="text-emerald-400">Copied!</span>
-                            </>
-                          ) : (
-                            <>
-                              <Copy className="w-3.5 h-3.5 text-slate-400" />
-                              <span>Copy Link</span>
-                            </>
-                          )}
-                        </button>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Redemptions Table */}
-      {redemptions.length > 0 && (
-        <div className="rounded-2xl border border-slate-800 bg-[#0B101E] overflow-hidden">
-          <div className="p-5 border-b border-slate-800/80">
-            <h2 className="text-base font-semibold text-white">Recent Discount Redemptions</h2>
-          </div>
-          <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-800/80 bg-slate-900/40 text-slate-400 uppercase tracking-wider font-semibold">
-                <tr>
-                  <th className="px-5 py-3">Code</th>
-                  <th className="px-5 py-3">Plan</th>
-                  <th className="px-5 py-3">Savings</th>
-                  <th className="px-5 py-3">Final Paid</th>
-                  <th className="px-5 py-3">Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-800/60 text-slate-300">
-                {redemptions.map((r) => (
-                  <tr key={r._id} className="hover:bg-slate-800/30 transition">
-                    <td className="px-5 py-3.5 font-mono font-bold text-indigo-300">{r.code}</td>
-                    <td className="px-5 py-3.5 capitalize">{r.plan} ({r.billingCycle})</td>
-                    <td className="px-5 py-3.5 text-emerald-400 font-semibold">{r.percentOff}% off (-{r.discountAmount})</td>
-                    <td className="px-5 py-3.5 text-white font-bold">{r.finalAmount}</td>
-                    <td className="px-5 py-3.5 text-slate-400">{new Date(r.createdAt).toLocaleDateString()}</td>
-                  </tr>
+          <form id="create-discount-form" onSubmit={handleCreate} style={{ display: "grid", gap: 14 }}>
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend className={labelClass}>Popular presets</legend>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8 }}>
+                {[
+                  ["half_off_2m", "50% off for 2 months", "Standard save offer"],
+                  ["half_off_1m", "50% off for 1 month", "Half price first month"],
+                  ["intro_90_off_15d", "10% of price for 15 days", "90% off introductory price"],
+                  ["annual_20_off", "20% off annual plan", "Yearly billing incentive"],
+                ].map(([id, title, desc]) => (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => handlePresetSelect(id)}
+                    aria-pressed={preset === id}
+                    className="adm-btn"
+                    style={{
+                      height: "auto",
+                      padding: 10,
+                      flexDirection: "column",
+                      alignItems: "flex-start",
+                      whiteSpace: "normal",
+                      textAlign: "left",
+                      borderColor: preset === id ? "var(--mce-admin-accent)" : undefined,
+                    }}
+                  >
+                    <strong>
+                      {preset === id ? "Selected: " : ""}
+                      {title}
+                    </strong>
+                    <span style={{ fontSize: 12, color: "var(--mce-admin-text-muted)" }}>{desc}</span>
+                  </button>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* Create Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4 z-50">
-          <div className="bg-[#0f172a] border border-slate-700 rounded-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto p-6 text-slate-200">
-            <div className="flex items-center justify-between pb-4 border-b border-slate-800">
-              <div className="flex items-center gap-2">
-                <Percent className="w-5 h-5 text-indigo-400" />
-                <h3 className="text-lg font-bold text-white">Create Discount Campaign</h3>
               </div>
-              <button
-                onClick={() => setShowModal(false)}
-                className="p-1 rounded-lg text-slate-400 hover:text-white hover:bg-slate-800 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
+            </fieldset>
+
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <label>
+                <span className={labelClass}>Promo code</span>
+                <input
+                  required
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+                  className={fieldClass}
+                  style={{ fontFamily: "monospace", textTransform: "uppercase" }}
+                />
+              </label>
+              <label>
+                <span className={labelClass}>Discount %</span>
+                <input type="number" min={1} max={95} required value={discountPercent} onChange={(e) => setDiscountPercent(Number(e.target.value))} className={fieldClass} />
+              </label>
+              <label>
+                <span className={labelClass}>Duration (months)</span>
+                <input type="number" min={1} max={60} required value={durationMonths} onChange={(e) => setDurationMonths(Number(e.target.value))} className={fieldClass} />
+              </label>
+              <label>
+                <span className={labelClass}>Expires in (days)</span>
+                <input type="number" min={1} max={365} value={expiresInDays} onChange={(e) => setExpiresInDays(Number(e.target.value))} className={fieldClass} />
+              </label>
+              <label>
+                <span className={labelClass}>Applicable plan</span>
+                <select value={plan} onChange={(e) => setPlan(e.target.value)} className={fieldClass}>
+                  <option value="growth">Growth plan</option>
+                  <option value="basic">Basic plan</option>
+                </select>
+              </label>
+              <label>
+                <span className={labelClass}>Billing cycle</span>
+                <select value={billingCycle} onChange={(e) => setBillingCycle(e.target.value)} className={fieldClass}>
+                  <option value="monthly">Monthly</option>
+                  <option value="yearly">Yearly (annual)</option>
+                </select>
+              </label>
             </div>
 
-            {createdClaimUrl ? (
-              <div className="py-6 space-y-4">
-                <div className="p-4 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-emerald-300">
-                  <p className="font-semibold text-base">Discount Campaign Created Successfully!</p>
-                  <p className="text-xs mt-1 text-emerald-400/80">
-                    Your code <strong>{code}</strong> is active and ready to be used.
-                  </p>
-                </div>
+            <label>
+              <span className={labelClass}>Target audience</span>
+              <select value={audience} onChange={(e) => setAudience(e.target.value)} className={fieldClass}>
+                <option value="all_users">All users</option>
+                <option value="free_users">Free plan users only</option>
+                <option value="expired_trials">Expired trial users only</option>
+                <option value="cancelled_users">Cancelled subscribers only</option>
+                <option value="inactive_7d">Inactive for 7+ days</option>
+                <option value="inactive_30d">Inactive for 30+ days</option>
+                <option value="never_opened_app">Never opened desktop app</option>
+              </select>
+            </label>
 
-                <div>
-                  <label className="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-2">
-                    Direct Claim Link
-                  </label>
-                  <div className="flex items-center gap-2 p-2 bg-slate-900 border border-slate-700 rounded-xl">
-                    <input
-                      readOnly
-                      value={createdClaimUrl}
-                      className="bg-transparent text-xs text-indigo-300 font-mono flex-1 outline-none px-2"
-                    />
-                    <button
-                      type="button"
-                      onClick={() => handleCopyLink(createdClaimUrl, "created")}
-                      className="px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
-                    >
-                      {copiedId === "created" ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5" />}
-                      {copiedId === "created" ? "Copied" : "Copy"}
-                    </button>
-                  </div>
-                </div>
+            <label>
+              <span className={labelClass}>Target emails (optional, comma-separated)</span>
+              <input value={targetEmails} onChange={(e) => setTargetEmails(e.target.value)} placeholder="pastor@church.org, media@church.org" className={fieldClass} />
+            </label>
 
-                <div className="pt-4 flex justify-end">
-                  <button
-                    onClick={() => setShowModal(false)}
-                    className="px-4 py-2 rounded-xl bg-indigo-600 text-white font-medium text-sm"
-                  >
-                    Done
-                  </button>
-                </div>
+            <label className="adm-card" style={{ display: "flex", gap: 10, alignItems: "flex-start", padding: 12, cursor: "pointer" }}>
+              <input type="checkbox" checked={sendEmail} onChange={(e) => setSendEmail(e.target.checked)} style={{ marginTop: 3 }} />
+              <span>
+                <span style={{ display: "flex", alignItems: "center", gap: 6, fontWeight: 600 }}>
+                  <Mail className="h-3.5 w-3.5" aria-hidden="true" />
+                  Send promotional email to targeted users
+                </span>
+                <span className="adm-stat__label" style={{ display: "block", marginTop: 2 }}>
+                  Every user matching the selected audience receives an email with the promo code and claim link.
+                </span>
+              </span>
+            </label>
+
+            {createError ? (
+              <div className="adm-banner adm-banner--danger" role="alert">
+                {createError}
               </div>
-            ) : (
-              <form onSubmit={handleCreate} className="space-y-4 pt-4 text-xs">
-                {/* Popular SaaS Presets */}
-                <div>
-                  <label className="font-semibold text-slate-400 uppercase tracking-wider block mb-2">
-                    Select Popular Preset
-                  </label>
-                  <div className="grid grid-cols-2 gap-2">
-                    {[
-                      ["half_off_2m", "50% Off for 2 Months", "Apple/SaaS standard save offer"],
-                      ["half_off_1m", "50% Off for 1 Month", "Half price first month"],
-                      ["intro_90_off_15d", "10% of Price for 15 Days", "90% off introductory price"],
-                      ["annual_20_off", "20% Off Annual Plan", "Yearly billing incentive"],
-                    ].map(([id, title, desc]) => (
-                      <button
-                        key={id}
-                        type="button"
-                        onClick={() => handlePresetSelect(id)}
-                        className={`p-3 rounded-xl border text-left transition ${
-                          preset === id
-                            ? "border-indigo-500 bg-indigo-600/15 text-white ring-1 ring-indigo-500/50"
-                            : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700"
-                        }`}
-                      >
-                        <p className="font-bold text-white text-xs">{title}</p>
-                        <p className="text-[10px] text-slate-400 mt-0.5">{desc}</p>
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Form Fields */}
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-400 font-medium mb-1">Promo Code</label>
-                    <input
-                      required
-                      value={code}
-                      onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white font-mono uppercase font-bold outline-none focus:border-indigo-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-medium mb-1">Discount %</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={95}
-                      required
-                      value={discountPercent}
-                      onChange={(e) => setDiscountPercent(Number(e.target.value))}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-400 font-medium mb-1">Duration (Months)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={60}
-                      required
-                      value={durationMonths}
-                      onChange={(e) => setDurationMonths(Number(e.target.value))}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-medium mb-1">Expires in (Days)</label>
-                    <input
-                      type="number"
-                      min={1}
-                      max={365}
-                      value={expiresInDays}
-                      onChange={(e) => setExpiresInDays(Number(e.target.value))}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white outline-none focus:border-indigo-500"
-                    />
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-2 gap-3">
-                  <div>
-                    <label className="block text-slate-400 font-medium mb-1">Applicable Plan</label>
-                    <select
-                      value={plan}
-                      onChange={(e) => setPlan(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white outline-none focus:border-indigo-500"
-                    >
-                      <option value="growth">Growth Plan</option>
-                      <option value="basic">Basic Plan</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-slate-400 font-medium mb-1">Billing Cycle</label>
-                    <select
-                      value={billingCycle}
-                      onChange={(e) => setBillingCycle(e.target.value)}
-                      className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white outline-none focus:border-indigo-500"
-                    >
-                      <option value="monthly">Monthly</option>
-                      <option value="yearly">Yearly (Annual)</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-medium mb-1">Target Audience</label>
-                  <select
-                    value={audience}
-                    onChange={(e) => setAudience(e.target.value)}
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white outline-none focus:border-indigo-500"
-                  >
-                    <option value="all_users">All Users</option>
-                    <option value="free_users">Free Plan Users Only</option>
-                    <option value="expired_trials">Expired Trial Users Only</option>
-                    <option value="cancelled_users">Cancelled Subscribers Only</option>
-                    <option value="inactive_7d">Inactive for 7+ Days</option>
-                    <option value="inactive_30d">Inactive for 30+ Days</option>
-                    <option value="never_opened_app">Never Opened Desktop App</option>
-                  </select>
-                </div>
-
-                <div>
-                  <label className="block text-slate-400 font-medium mb-1">Target Email(s) (Optional, comma-separated)</label>
-                  <input
-                    value={targetEmails}
-                    onChange={(e) => setTargetEmails(e.target.value)}
-                    placeholder="pastor@church.org, media@church.org"
-                    className="w-full bg-slate-900 border border-slate-700 rounded-lg px-3 py-2 text-white outline-none focus:border-indigo-500"
-                  />
-                </div>
-
-                <div className="p-3 rounded-xl bg-slate-900/50 border border-slate-800">
-                  <label className="flex items-start gap-3 cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={sendEmail}
-                      onChange={(e) => setSendEmail(e.target.checked)}
-                      className="mt-0.5 w-4 h-4 rounded border-slate-600 bg-slate-800 text-indigo-500 focus:ring-indigo-500"
-                    />
-                    <div>
-                      <div className="flex items-center gap-1.5 text-sm font-medium text-white">
-                        <Mail className="w-3.5 h-3.5 text-indigo-400" />
-                        Send promotional email to targeted users
-                      </div>
-                      <p className="text-xs text-slate-400 mt-0.5">
-                        All users matching the selected audience will receive an email with the promo code and claim link.
-                      </p>
-                    </div>
-                  </label>
-                </div>
-
-                {createError && (
-                  <p className="text-red-400 text-xs">{createError}</p>
-                )}
-
-                <div className="pt-4 border-t border-slate-800 flex items-center justify-end gap-3">
-                  <button
-                    type="button"
-                    onClick={() => setShowModal(false)}
-                    className="px-4 py-2 rounded-xl border border-slate-700 hover:bg-slate-800 text-slate-300 font-medium"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold flex items-center gap-2 disabled:opacity-50"
-                  >
-                    {submitting && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
-                    Create Campaign
-                  </button>
-                </div>
-              </form>
-            )}
-          </div>
-        </div>
-      )}
-    </div>
+            ) : null}
+          </form>
+        )}
+      </AdminModal>
+    </AdminPage>
   );
 }

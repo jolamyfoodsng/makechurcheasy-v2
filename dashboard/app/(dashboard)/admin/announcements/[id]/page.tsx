@@ -3,9 +3,10 @@
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { ArrowLeft, Download, Loader2, Pencil, Search } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Search } from "lucide-react";
+import { AdminLoadError, AdminPage, AdminTableSkeleton, formatAdminDate } from "@/components/admin/AdminUi";
 import type { AnnouncementDetailAnalytics, AnnouncementPersonRow } from "../types";
-import { audienceLabel, clickRate, formatDate, formatDateTime, layoutLabel } from "../types";
+import { audienceLabel, clickRate, layoutLabel } from "../types";
 import { ViewsClicksChart } from "../components/ViewsClicksChart";
 
 type PeopleTab = "clicked" | "not_clicked" | "all";
@@ -60,6 +61,7 @@ export default function AnnouncementDetailPage() {
   const [tab, setTab] = useState<PeopleTab>("clicked");
   const [country, setCountry] = useState("all");
   const [query, setQuery] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     if (!id) return;
@@ -85,7 +87,7 @@ export default function AnnouncementDetailPage() {
     return () => {
       cancelled = true;
     };
-  }, [id]);
+  }, [id, reloadKey]);
 
   const people = useMemo(() => data?.people ?? [], [data]);
   const countryOptions = useMemo(
@@ -106,26 +108,23 @@ export default function AnnouncementDetailPage() {
 
   if (loading) {
     return (
-      <div className="adm-page">
-        <div className="flex items-center justify-center gap-2 py-24 text-[13px] text-[var(--mce-admin-text-muted)]">
-          <Loader2 className="h-4 w-4 animate-spin" />
-          Loading analytics
+      <AdminPage title="Announcement analytics">
+        <div className="adm-card">
+          <AdminTableSkeleton rows={6} columns={4} />
         </div>
-      </div>
+      </AdminPage>
     );
   }
 
   if (error || !data) {
     return (
-      <div className="adm-page">
+      <AdminPage title="Announcement analytics">
         <Link href="/admin/announcements" className="adm-btn adm-btn--ghost adm-btn--sm mb-4">
-          <ArrowLeft className="h-4 w-4" />
+          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
           Announcements
         </Link>
-        <div className="adm-card adm-empty">
-          <div className="text-[var(--mce-admin-text)]">{error || "Announcement not found"}</div>
-        </div>
-      </div>
+        <AdminLoadError what="this announcement" message={error ?? "It may have been deleted."} onRetry={() => setReloadKey((key) => key + 1)} />
+      </AdminPage>
     );
   }
 
@@ -137,32 +136,30 @@ export default function AnnouncementDetailPage() {
   const knownCountries = data.countries.filter((item) => item.country !== "Unknown");
 
   return (
-    <div className="adm-page">
-      <Link href="/admin/announcements" className="adm-btn adm-btn--ghost adm-btn--sm mb-4 -ml-2">
-        <ArrowLeft className="h-4 w-4" />
-        Announcements
-      </Link>
-
-      <header className="adm-header">
-        <div className="min-w-0">
-          <div className="flex flex-wrap items-center gap-2.5">
-            <h1 className="adm-title">{announcement.title}</h1>
-            <span className={`adm-badge ${status.className}`}>
-              <span className="adm-badge__dot" />
-              {status.label}
-            </span>
-          </div>
-          <p className="adm-subtitle">
-            {layoutLabel(announcement.layout ?? "standard")} · {audienceLabel(announcement.audience)} ·{" "}
-            {announcement.surfaces.map((s) => (s === "desktop" ? "Desktop app" : "Web dashboard")).join(" and ")} · Published{" "}
-            {formatDate(announcement.publishAt)}
-          </p>
-        </div>
+    <AdminPage
+      title={announcement.title}
+      description={
+        <>
+          <span className={`adm-badge ${status.className}`}>
+            <span className="adm-badge__dot" />
+            {status.label}
+          </span>{" "}
+          {layoutLabel(announcement.layout ?? "standard")} · {audienceLabel(announcement.audience)} ·{" "}
+          {announcement.surfaces.map((s) => (s === "desktop" ? "Desktop app" : "Web dashboard")).join(" and ")} · Published{" "}
+          {formatAdminDate(announcement.publishAt)}
+        </>
+      }
+      actions={
         <Link href={`/admin/announcements?edit=${announcement.id}`} className="adm-btn">
-          <Pencil className="h-3.5 w-3.5" />
+          <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
           Edit
         </Link>
-      </header>
+      }
+    >
+      <Link href="/admin/announcements" className="adm-btn adm-btn--ghost adm-btn--sm mb-4 -ml-2">
+        <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+        Announcements
+      </Link>
 
       <section className="mb-5 grid grid-cols-2 gap-3 lg:grid-cols-5">
         {[
@@ -180,7 +177,7 @@ export default function AnnouncementDetailPage() {
       </section>
 
       <div className="adm-card mb-5 p-4">
-        <div className="mb-2 text-[13px] font-semibold text-[var(--mce-admin-text)]">Last 30 days</div>
+        <h2 className="mb-2 text-[13px] font-semibold text-[var(--mce-admin-text)]">Last 30 days</h2>
         <ViewsClicksChart data={chartData} height={220} />
       </div>
 
@@ -193,14 +190,14 @@ export default function AnnouncementDetailPage() {
           {data.countries.length === 0 ? (
             <div className="adm-empty">Nobody has seen this yet.</div>
           ) : (
-            <div className="max-h-[320px] overflow-y-auto">
+            <div className="adm-tablewrap" style={{ maxHeight: 320, overflowY: "auto" }}>
               <table className="adm-table">
                 <thead>
                   <tr>
-                    <th>Country</th>
-                    <th className="adm-num">Reached</th>
-                    <th className="adm-num">Clicked</th>
-                    <th className="adm-num">Rate</th>
+                    <th scope="col">Country</th>
+                    <th scope="col" className="adm-num">Reached</th>
+                    <th scope="col" className="adm-num">Clicked</th>
+                    <th scope="col" className="adm-num">Rate</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -241,9 +238,9 @@ export default function AnnouncementDetailPage() {
               <table className="adm-table">
                 <thead>
                   <tr>
-                    <th>Button</th>
-                    <th>Opens</th>
-                    <th className="adm-num">Clicks</th>
+                    <th scope="col">Button</th>
+                    <th scope="col">Opens</th>
+                    <th scope="col" className="adm-num">Clicks</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -266,9 +263,9 @@ export default function AnnouncementDetailPage() {
             <table className="adm-table">
               <thead>
                 <tr>
-                  <th>Place</th>
-                  <th className="adm-num">Reached</th>
-                  <th className="adm-num">Clicked</th>
+                  <th scope="col">Place</th>
+                  <th scope="col" className="adm-num">Reached</th>
+                  <th scope="col" className="adm-num">Clicked</th>
                 </tr>
               </thead>
               <tbody>
@@ -304,6 +301,7 @@ export default function AnnouncementDetailPage() {
               <button
                 key={item.key}
                 type="button"
+                aria-pressed={tab === item.key}
                 className={`adm-seg__item ${tab === item.key ? "adm-seg__item--active" : ""}`}
                 onClick={() => setTab(item.key)}
               >
@@ -326,7 +324,7 @@ export default function AnnouncementDetailPage() {
               ))}
             </select>
             <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--mce-admin-text-muted)]" />
+              <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--mce-admin-text-muted)]" />
               <input
                 type="search"
                 value={query}
@@ -342,23 +340,23 @@ export default function AnnouncementDetailPage() {
               disabled={filtered.length === 0}
               onClick={() => exportCsv(filtered, announcement.title)}
             >
-              <Download className="h-3.5 w-3.5" />
+              <Download className="h-3.5 w-3.5" aria-hidden="true" />
               Export CSV
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto">
+        <div className="adm-tablewrap">
           <table className="adm-table">
             <thead>
               <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Country</th>
-                <th>Plan</th>
-                <th>Where</th>
-                <th>Result</th>
-                <th>When</th>
+                <th scope="col">Name</th>
+                <th scope="col">Email</th>
+                <th scope="col">Country</th>
+                <th scope="col">Plan</th>
+                <th scope="col">Where</th>
+                <th scope="col">Result</th>
+                <th scope="col">When</th>
               </tr>
             </thead>
             <tbody>
@@ -387,7 +385,7 @@ export default function AnnouncementDetailPage() {
                         <span className="adm-badge">Seen</span>
                       )}
                     </td>
-                    <td className="whitespace-nowrap text-[12px]">{formatDateTime(person.clickedAt || person.shownAt)}</td>
+                    <td className="whitespace-nowrap text-[12px]">{formatAdminDate(person.clickedAt || person.shownAt)}</td>
                   </tr>
                 ))
               )}
@@ -400,6 +398,6 @@ export default function AnnouncementDetailPage() {
           </div>
         )}
       </div>
-    </div>
+    </AdminPage>
   );
 }

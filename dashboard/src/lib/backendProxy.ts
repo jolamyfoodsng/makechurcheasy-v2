@@ -19,8 +19,7 @@ export async function proxyToBackend(
 
   const edgeCountry =
     request.headers.get("cf-ipcountry") ||
-    request.headers.get("x-mce-geo-country") ||
-    request.headers.get("x-vercel-ip-country");
+    request.headers.get("x-mce-geo-country");
   if (edgeCountry && !headers.has("x-mce-geo-country")) {
     headers.set("x-mce-geo-country", edgeCountry.trim().toUpperCase());
   }
@@ -33,12 +32,12 @@ export async function proxyToBackend(
     headers.set("x-mce-client-ip", clientIp.trim());
   }
 
-  const edgeCity = request.headers.get("x-mce-geo-city") || request.headers.get("x-vercel-ip-city");
+  const edgeCity = request.headers.get("x-mce-geo-city");
   if (edgeCity && !headers.has("x-mce-geo-city")) {
     headers.set("x-mce-geo-city", edgeCity.trim());
   }
 
-  const edgeTimezone = request.headers.get("x-mce-geo-timezone") || request.headers.get("x-vercel-ip-timezone");
+  const edgeTimezone = request.headers.get("x-mce-geo-timezone");
   if (edgeTimezone && !headers.has("x-mce-geo-timezone")) {
     headers.set("x-mce-geo-timezone", edgeTimezone.trim());
   }

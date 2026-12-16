@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 import {
   getPlatformSettings,
   updatePlatformSection,
@@ -89,6 +90,26 @@ export async function PUT(req: NextRequest) {
         })
       : [];
 
+    // Preview: say how many people the save would touch, change nothing.
+    if (body.dryRun === true) {
+      const wouldReset = changedPlans.length > 0
+        ? await syncTranscriptionBalancesForPlans(changedPlans, "preview", { dryRun: true })
+        : { matched: 0, reset: 0, failed: 0 };
+      return NextResponse.json({
+        dryRun: true,
+        changedPlans,
+        wouldReset: wouldReset.reset,
+        changes: {
+          planIncludedHours: Object.fromEntries(
+            changedPlans.map((plan) => [plan, {
+              from: current.planIncludedHours?.[plan as keyof typeof current.planIncludedHours] ?? null,
+              to: (planIncludedHours as Record<string, unknown>)[plan],
+            }]),
+          ),
+        },
+      });
+    }
+
     await updatePlatformSection("transcriptionPricing", updatedPricing);
     invalidatePlatformSettingsCache();
 
@@ -100,6 +121,14 @@ export async function PUT(req: NextRequest) {
           `Admin applied updated transcription allowances: ${changedPlans.join(", ")}`,
         )
       : { matched: 0, reset: 0, failed: 0 };
+
+    await logAuditEvent({
+      adminId: auth.adminUserId,
+      action: "pricing_update",
+      target: { type: "pricing", label: "Transcription pricing and plan allowances" },
+      details: { changedPlans, balancesReset: balanceSync.reset, balancesFailed: balanceSync.failed },
+      timestamp: new Date(),
+    });
 
     const [pricingPreviewNGN, pricingPreviewUSD] = await Promise.all([
       calculateTopupPricing("NGN"),

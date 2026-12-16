@@ -20,6 +20,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runAllUserTrialAndPaymentChecks } from "@/lib/userTrialPaymentCheck";
 import { checkAllExpiredAmbassadors } from "@/lib/ambassadorExpiration";
 import { checkAllExpiredAdminTemporaryPlans } from "@/lib/adminTemporaryPlan";
+import { runCronStep, sendCronHealthDigest, sendCronRunReport, type CronStepOutcome } from "@/lib/cronMonitor";
 
 const CRON_SECRET = process.env.CRON_SECRET || "";
 
@@ -59,188 +60,96 @@ async function handleDispatch(req: NextRequest) {
     matchedCron: cronParam || (runAll ? "all" : "default"),
   };
 
+  const cronLabel = cronParam || (runAll ? "all" : "default");
+  const every15 = runAll || cronParam.includes("*/15") || !cronParam;
+
+  /** Calls another cron route in-process and returns its JSON body (or its HTTP status). */
+  const callRoute = (path: string, load: () => Promise<{ GET: (r: NextRequest) => Promise<Response> }>) => async () => {
+    const { GET: handler } = await load();
+    const res = await handler(
+      new NextRequest(new URL(path, req.url), { headers: { authorization: `Bearer ${CRON_SECRET}` } }),
+    );
+    const body = await res.json().catch(() => ({ status: res.status }));
+    if (!res.ok && body && typeof body === "object" && !("error" in body)) {
+      return { ...(body as object), error: `HTTP ${res.status}` };
+    }
+    return body;
+  };
+
+  // Every job is run through runCronStep: it records ok/failed, how long it took and the error,
+  // and sends a Telegram alert on failure. A failing job never stops the ones after it.
+  const outcomes: CronStepOutcome[] = [];
+  const runStartedAt = Date.now();
+  const step = async (key: string, job: () => Promise<unknown>) => {
+    results[key] = await runCronStep(key, cronLabel, job, outcomes);
+  };
+
   try {
-    // 1. High frequency checks (trials, near payment, low credits):
-    // Runs on */15 * * * *, or on full dispatch
-    if (runAll || cronParam.includes("*/15") || !cronParam) {
-      results.userTrialAndPayments = await runAllUserTrialAndPaymentChecks();
+    // 1. High frequency checks (trials, near payment, low credits): */15 * * * *
+    if (every15) {
+      await step("userTrialAndPayments", () => runAllUserTrialAndPaymentChecks());
+      // 1b. Scheduled Admin > Broadcast Email sends that are now due.
+      await step("broadcastDispatch", callRoute("/api/cron/broadcast-dispatch", () => import("@/app/api/cron/broadcast-dispatch/route")));
     }
 
-    // 1b. Scheduled Admin > Broadcast Email sends that are now due (*/15 * * * *):
-    if (runAll || cronParam.includes("*/15") || !cronParam) {
-      try {
-        const { GET: runBroadcastDispatch } = await import("@/app/api/cron/broadcast-dispatch/route");
-        const broadcastReq = new NextRequest(new URL("/api/cron/broadcast-dispatch", req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const broadcastRes = await runBroadcastDispatch(broadcastReq);
-        results.broadcastDispatch = await broadcastRes.json().catch(() => ({ status: broadcastRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Broadcast dispatch failed:", err);
-        results.broadcastDispatch = { error: err instanceof Error ? err.message : "Failed" };
-      }
-    }
-
-    // 2. Subscription lifecycle (0 2 * * *):
+    // 2. Subscription lifecycle (0 2 * * *)
     if (runAll || cronParam.includes("0 2 *")) {
-      try {
-        const { GET: runSubscriptionLifecycle } = await import("@/app/api/cron/subscription-lifecycle/route");
-        const subReq = new NextRequest(new URL("/api/cron/subscription-lifecycle", req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const subRes = await runSubscriptionLifecycle(subReq);
-        results.subscriptionLifecycle = await subRes.json().catch(() => ({ status: subRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Subscription lifecycle failed:", err);
-        results.subscriptionLifecycle = { error: err instanceof Error ? err.message : "Failed" };
-      }
+      await step("subscriptionLifecycle", callRoute("/api/cron/subscription-lifecycle", () => import("@/app/api/cron/subscription-lifecycle/route")));
     }
 
-    // 3. Ambassador expiry (30 3 * * *):
+    // 3. Ambassador expiry (30 3 * * *)
     if (runAll || cronParam.includes("30 3 *")) {
-      try {
-        results.ambassadorExpiry = await checkAllExpiredAmbassadors();
-      } catch (err) {
-        console.error("[Cron Dispatcher] Ambassador expiry failed:", err);
-        results.ambassadorExpiry = { error: err instanceof Error ? err.message : "Failed" };
-      }
+      await step("ambassadorExpiry", () => checkAllExpiredAmbassadors());
     }
 
-    // 4. Temporary plan expiry (45 3 * * *):
+    // 4. Temporary plan expiry (45 3 * * *)
     if (runAll || cronParam.includes("45 3 *")) {
-      try {
-        results.temporaryPlanExpiry = await checkAllExpiredAdminTemporaryPlans();
-      } catch (err) {
-        console.error("[Cron Dispatcher] Temporary plan expiry failed:", err);
-        results.temporaryPlanExpiry = { error: err instanceof Error ? err.message : "Failed" };
-      }
+      await step("temporaryPlanExpiry", () => checkAllExpiredAdminTemporaryPlans());
     }
 
-    // 5. Trial check daily routine (0 3 * * *):
+    // 5. Trial check daily routine (0 3 * * *)
     if (runAll || cronParam.includes("0 3 *")) {
-      try {
-        const { GET: runTrialCheck } = await import("@/app/api/cron/trial-check/route");
-        const trialReq = new NextRequest(new URL("/api/cron/trial-check", req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const trialRes = await runTrialCheck(trialReq);
-        results.trialCheck = await trialRes.json().catch(() => ({ status: trialRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Trial check daily failed:", err);
-        results.trialCheck = { error: err instanceof Error ? err.message : "Failed" };
-      }
+      await step("trialCheck", callRoute("/api/cron/trial-check", () => import("@/app/api/cron/trial-check/route")));
     }
 
     // 6. Internal reactivation audience refresh (04:15 UTC). This stores
     // eligibility/suppression only and must never send or export email data.
     if (runAll || cronParam.includes("15 4 *")) {
-      try {
-        const { GET: refreshAudience } = await import("@/app/api/cron/reactivation-audience/route");
-        const audienceReq = new NextRequest(new URL("/api/cron/reactivation-audience", req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const audienceRes = await refreshAudience(audienceReq);
-        results.reactivationAudience = await audienceRes.json().catch(() => ({ status: audienceRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Reactivation audience refresh failed:", err);
-        results.reactivationAudience = { error: err instanceof Error ? err.message : "Failed" };
-      }
+      await step("reactivationAudience", callRoute("/api/cron/reactivation-audience", () => import("@/app/api/cron/reactivation-audience/route")));
+      // 6b. Win-back offer ladders (after trials and temporary plans have expired for the day).
+      // Does nothing unless switched on in Admin > Offers.
+      await step("offerJourneys", callRoute("/api/cron/offer-journeys", () => import("@/app/api/cron/offer-journeys/route")));
     }
 
-    // 6b. Win-back offer ladders (04:15 UTC, after trials and temporary plans
-    // have expired for the day). Does nothing unless switched on in Admin > Offers.
-    if (runAll || cronParam.includes("15 4 *")) {
-      try {
-        const { GET: runOfferJourneys } = await import("@/app/api/cron/offer-journeys/route");
-        const offerReq = new NextRequest(new URL("/api/cron/offer-journeys", req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const offerRes = await runOfferJourneys(offerReq);
-        results.offerJourneys = await offerRes.json().catch(() => ({ status: offerRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Offer journeys failed:", err);
-        results.offerJourneys = { error: err instanceof Error ? err.message : "Failed" };
-      }
-    }
-
-    // 7. Daily Telegram signup report (0 22 * * *):
+    // 7. Daily Telegram reports (0 22 * * *)
     if (runAll || cronParam.includes("0 22 *")) {
-      try {
-        const { GET: runSignupReport } = await import("@/app/api/cron/signup-report/route");
-        const reportReq = new NextRequest(new URL("/api/cron/signup-report", req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const reportRes = await runSignupReport(reportReq);
-        results.signupReport = await reportRes.json().catch(() => ({ status: reportRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Signup report failed:", err);
-        results.signupReport = { error: err instanceof Error ? err.message : "Failed" };
-      }
+      await step("signupReport", callRoute("/api/cron/signup-report", () => import("@/app/api/cron/signup-report/route")));
+      await step("referralPayoutDigest", callRoute("/api/cron/referral-payout-digest", () => import("@/app/api/cron/referral-payout-digest/route")));
     }
 
-    // 7b. Daily Telegram list of referrers still owed a payout (0 22 * * *):
-    if (runAll || cronParam.includes("0 22 *")) {
-      try {
-        const { GET: runPayoutDigest } = await import("@/app/api/cron/referral-payout-digest/route");
-        const digestReq = new NextRequest(new URL("/api/cron/referral-payout-digest", req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const digestRes = await runPayoutDigest(digestReq);
-        results.referralPayoutDigest = await digestRes.json().catch(() => ({ status: digestRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Referral payout digest failed:", err);
-        results.referralPayoutDigest = { error: err instanceof Error ? err.message : "Failed" };
-      }
-    }
-
-    // 8. Lifecycle emails (15 3 * * *, or explicitly requested):
+    // 8. Lifecycle emails (15 3 * * *)
     if (runAll || cronParam.includes("15 3 *")) {
-      try {
-        const { GET: runLifecycleEmails } = await import("@/app/api/cron/lifecycle-emails/route");
-        const lifeReq = new NextRequest(new URL("/api/cron/lifecycle-emails", req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const lifeRes = await runLifecycleEmails(lifeReq);
-        results.lifecycleEmails = await lifeRes.json().catch(() => ({ status: lifeRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Lifecycle emails failed:", err);
-        results.lifecycleEmails = { error: err instanceof Error ? err.message : "Failed" };
-      }
+      await step("lifecycleEmails", callRoute("/api/cron/lifecycle-emails", () => import("@/app/api/cron/lifecycle-emails/route")));
     }
 
-    // 9. Update campaign list cleanup (0 14 * * *, 15:00 Lagos, before the 17:00
-    // sends). A manual full run only reports counts; only the real cron removes.
-    if (runAll || cronParam.includes("0 14 *")) {
-      try {
-        const { GET: runUpdateCampaignPrune } = await import("@/app/api/cron/update-campaign-prune/route");
-        const apply = cronParam.includes("0 14 *");
-        const pruneReq = new NextRequest(new URL(`/api/cron/update-campaign-prune?apply=${apply}`, req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const pruneRes = await runUpdateCampaignPrune(pruneReq);
-        results.updateCampaignPrune = await pruneRes.json().catch(() => ({ status: pruneRes.status }));
-      } catch (err) {
-        console.error("[Cron Dispatcher] Update campaign prune failed:", err);
-        results.updateCampaignPrune = { error: err instanceof Error ? err.message : "Failed" };
-      }
-    }
-
-    // 10. Stale data cleanup — old error logs and audit events (0 3 * * *). A manual
-    // full run only reports counts; only the real daily cron deletes.
+    // 10. Stale data cleanup (0 3 * * *). A manual full run only reports counts; only the real daily cron deletes.
     if (runAll || cronParam.includes("0 3 *")) {
+      const apply = cronParam.includes("0 3 *");
+      await step("staleDataCleanup", callRoute(`/api/cron/stale-data-cleanup?apply=${apply}`, () => import("@/app/api/cron/stale-data-cleanup/route")));
+    }
+
+    // 11. Daily cron health summary to Telegram, after the other 22:00 jobs have been recorded.
+    if (cronParam.includes("0 22 *")) {
       try {
-        const apply = cronParam.includes("0 3 *");
-        const { GET: runStaleDataCleanup } = await import("@/app/api/cron/stale-data-cleanup/route");
-        const cleanupReq = new NextRequest(new URL(`/api/cron/stale-data-cleanup?apply=${apply}`, req.url), {
-          headers: { authorization: `Bearer ${CRON_SECRET}` },
-        });
-        const cleanupRes = await runStaleDataCleanup(cleanupReq);
-        results.staleDataCleanup = await cleanupRes.json().catch(() => ({ status: cleanupRes.status }));
+        results.cronHealthDigest = await sendCronHealthDigest();
       } catch (err) {
-        console.error("[Cron Dispatcher] Stale data cleanup failed:", err);
-        results.staleDataCleanup = { error: err instanceof Error ? err.message : "Failed" };
+        console.error("[Cron Dispatcher] Cron health digest failed:", err);
+        results.cronHealthDigest = { error: err instanceof Error ? err.message : "Failed" };
       }
     }
+
+    // One Telegram message per run, right after the jobs finish: what ran, what it did, what failed.
+    results.telegramRunReport = await sendCronRunReport(cronLabel, outcomes, Date.now() - runStartedAt);
 
     return NextResponse.json({ success: true, ...results });
   } catch (error) {

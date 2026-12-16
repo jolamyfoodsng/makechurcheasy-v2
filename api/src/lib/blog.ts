@@ -198,7 +198,7 @@ async function seedIfEmpty(): Promise<void> {
   }
 }
 
-export async function listBlogPostsAdmin(limit = 100): Promise<BlogPost[]> {
+export async function listBlogPostsAdmin(limit = 500): Promise<BlogPost[]> {
   await ensureIndexes();
   await seedIfEmpty();
   const payload = await getBlogPayload();
@@ -210,6 +210,32 @@ export async function listBlogPostsAdmin(limit = 100): Promise<BlogPost[]> {
     overrideAccess: true,
   });
   return docs.map(fromPayloadDocument);
+}
+
+/** True per-status totals (independent of the list limit) for the admin tabs. */
+export async function countBlogPostsByStatus(): Promise<{
+  all: number;
+  published: number;
+  draft: number;
+  archived: number;
+}> {
+  await ensureIndexes();
+  const payload = await getBlogPayload();
+  const countFor = async (status?: BlogPostStatus) =>
+    (
+      await payload.count({
+        collection: "blog-posts",
+        ...(status ? { where: { status: { equals: status } } } : {}),
+        overrideAccess: true,
+      })
+    ).totalDocs;
+  const [all, published, draft, archived] = await Promise.all([
+    countFor(),
+    countFor("published"),
+    countFor("draft"),
+    countFor("archived"),
+  ]);
+  return { all, published, draft, archived };
 }
 
 export async function listPublishedBlogPosts(options?: {

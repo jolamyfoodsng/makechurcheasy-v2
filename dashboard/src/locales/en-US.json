@@ -2565,7 +2565,9 @@
       "liveChatDescription": "Chat with support when live assistance is available.",
       "liveChat": "Live Chat",
       "emailDescription": "Contact the MakeChurchEazy support team by email.",
-      "emailSupport": "Email Support"
+      "emailSupport": "Email Support",
+      "telegram": "Telegram Support",
+      "telegramDescription": "Reach out directly via Telegram for real-time support."
     }
   },
   "unsavedChanges": {

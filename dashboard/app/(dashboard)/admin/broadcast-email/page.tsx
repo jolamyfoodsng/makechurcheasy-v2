@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { CheckCircle2, Clock4, Code2, Eye, FileText, Loader2, Mail, MousePointerClick, RefreshCw, Save, Send, Trash2, TriangleAlert, Users, X } from "lucide-react";
+import { Clock4, Code2, Eye, FileText, Loader2, Mail, MousePointerClick, RefreshCw, Save, Send, Trash2, Users } from "lucide-react";
+import {
+  AdminConfirm,
+  AdminLoadError,
+  AdminModal,
+  AdminPage,
+  AdminSkeleton,
+  describeAdminError,
+  formatAdminDate,
+  useAdminToast,
+} from "@/components/admin/AdminUi";
 
 type Audience =
   | "all_users"
@@ -85,7 +95,7 @@ interface SavedTemplate {
   ctaUrl: string | null;
 }
 
-type CampaignStatus = "scheduled" | "sending" | "sent" | "failed";
+type CampaignStatus = "scheduled" | "sending" | "sent" | "failed" | "cancelled";
 
 interface Campaign {
   _id: string;
@@ -99,6 +109,8 @@ interface Campaign {
   stats: { recipients: number; sent: number; failed: number; skippedOptOut: number; capped: boolean };
   engagement?: { delivered: number; opened: number; clicked: number };
   recipientEmails?: string[] | null;
+  /** Not returned by the API yet; shown when it is. */
+  createdBy?: string | null;
 }
 
 type RecipientFilter = "all" | "opened" | "clicked" | "not_opened" | "failed";
@@ -128,8 +140,6 @@ function percent(part: number, whole: number) {
   return whole > 0 ? `${Math.round((part / whole) * 100)}%` : "—";
 }
 
-type Toast = { type: "success" | "error"; message: string };
-
 const defaultForm = {
   subject: "",
   bodyText: "",
@@ -154,16 +164,7 @@ type Preview = {
 };
 
 function formatDate(value?: string | null) {
-  if (!value) return "—";
-  const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return value;
-  return new Intl.DateTimeFormat("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "numeric",
-    minute: "2-digit",
-  }).format(date);
+  return formatAdminDate(value);
 }
 
 const STATUS_LABEL: Record<CampaignStatus, string> = {
@@ -171,6 +172,7 @@ const STATUS_LABEL: Record<CampaignStatus, string> = {
   sending: "Sending",
   sent: "Sent",
   failed: "Failed",
+  cancelled: "Cancelled",
 };
 
 const STATUS_BADGE_CLASS: Record<CampaignStatus, string> = {
@@ -178,6 +180,7 @@ const STATUS_BADGE_CLASS: Record<CampaignStatus, string> = {
   sending: "adm-badge adm-badge--warning",
   sent: "adm-badge adm-badge--success",
   failed: "adm-badge adm-badge--danger",
+  cancelled: "adm-badge",
 };
 
 export default function AdminBroadcastEmailPage() {
@@ -189,7 +192,16 @@ export default function AdminBroadcastEmailPage() {
   const [campaigns, setCampaigns] = useState<Campaign[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const { toasts, notify } = useAdminToast();
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [recipientsError, setRecipientsError] = useState<string | null>(null);
+  const [recipientsReload, setRecipientsReload] = useState(0);
+  const [cancelTarget, setCancelTarget] = useState<Campaign | null>(null);
+  const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState<string | null>(null);
+  const [deleteTemplateOpen, setDeleteTemplateOpen] = useState(false);
+  const [nameTemplateOpen, setNameTemplateOpen] = useState(false);
+  const [templateName, setTemplateName] = useState("");
   const [templates, setTemplates] = useState<SavedTemplate[]>([]);
   const [selectedTemplateId, setSelectedTemplateId] = useState("");
   const [savingTemplate, setSavingTemplate] = useState(false);
@@ -207,6 +219,7 @@ export default function AdminBroadcastEmailPage() {
     if (!openCampaign) return;
     let cancelled = false;
     setLoadingRecipients(true);
+    setRecipientsError(null);
     fetch(`/api/admin/broadcast-emails/${openCampaign._id}/recipients?filter=${recipientFilter}`, { credentials: "include" })
       .then((res) => res.json().then((body) => ({ ok: res.ok, body })))
       .then(({ ok, body }) => {
@@ -215,7 +228,7 @@ export default function AdminBroadcastEmailPage() {
         setRecipients(body.recipients || []);
       })
       .catch((error) => {
-        if (!cancelled) setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to load recipients" });
+        if (!cancelled) setRecipientsError(describeAdminError(error, undefined, "Recipients failed to load"));
       })
       .finally(() => {
         if (!cancelled) setLoadingRecipients(false);
@@ -223,7 +236,7 @@ export default function AdminBroadcastEmailPage() {
     return () => {
       cancelled = true;
     };
-  }, [openCampaign, recipientFilter]);
+  }, [openCampaign, recipientFilter, recipientsReload]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   function updateForm(patch: Partial<typeof form>) {
@@ -231,23 +244,18 @@ export default function AdminBroadcastEmailPage() {
     setPreview(null);
   }
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 5000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
   async function load(manual = false) {
     if (manual) setRefreshing(true);
     else setLoading(true);
     try {
       const res = await fetch("/api/admin/broadcast-emails", { credentials: "include" });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || "Failed to load campaigns");
+      if (!res.ok) throw new Error(describeAdminError(body.error, res.status, "Campaigns failed to load"));
       setCampaigns(body.campaigns || []);
       setAppVersionsInUse(body.appVersions || []);
+      setLoadError(null);
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to load campaigns" });
+      setLoadError(describeAdminError(error, undefined, "Campaigns failed to load"));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -264,7 +272,7 @@ export default function AdminBroadcastEmailPage() {
     try {
       const res = await fetch("/api/admin/discounts", { credentials: "include" });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) return;
+      if (!res.ok) throw new Error("Discounts failed to load");
       const now = new Date().toISOString();
       setDiscounts(
         ((body.discounts || []) as ActiveDiscount[]).filter(
@@ -272,7 +280,7 @@ export default function AdminBroadcastEmailPage() {
         )
       );
     } catch {
-      // Discounts are optional; the composer still works without them.
+      notify("error", "Active discounts could not be loaded, so none can be attached right now. Reload to try again.");
     }
   }
 
@@ -283,7 +291,7 @@ export default function AdminBroadcastEmailPage() {
       if (!res.ok) throw new Error(body.error || "Failed to load templates");
       setTemplates(body.templates || []);
     } catch {
-      // Templates are a convenience; silently skip if they fail to load.
+      notify("error", "Saved templates could not be loaded. You can still write a message by hand; reload to try again.");
     }
   }
 
@@ -298,12 +306,17 @@ export default function AdminBroadcastEmailPage() {
     });
   }
 
-  async function handleSaveTemplate() {
+  function openSaveTemplate() {
     if (!form.subject.trim() || !body) {
-      setToast({ type: "error", message: "Add a subject and message body before saving a template." });
+      notify("error", "Add a subject and message body before saving a template.");
       return;
     }
-    const name = window.prompt("Name this template", form.subject.trim())?.trim();
+    setTemplateName(form.subject.trim());
+    setNameTemplateOpen(true);
+  }
+
+  async function handleSaveTemplate() {
+    const name = templateName.trim();
     if (!name) return;
     setSavingTemplate(true);
     try {
@@ -323,11 +336,12 @@ export default function AdminBroadcastEmailPage() {
       });
       const resBody = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(resBody.error || "Failed to save template");
-      setToast({ type: "success", message: "Template saved." });
+      notify("success", "Template saved.");
+      setNameTemplateOpen(false);
       await loadTemplates();
       setSelectedTemplateId(resBody.template?._id || "");
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to save template" });
+      notify("error", describeAdminError(error, undefined, "Failed to save template"));
     } finally {
       setSavingTemplate(false);
     }
@@ -336,7 +350,6 @@ export default function AdminBroadcastEmailPage() {
   async function handleDeleteTemplate() {
     const template = templates.find((t) => t._id === selectedTemplateId);
     if (!template) return;
-    if (!window.confirm(`Delete the template "${template.name}"?`)) return;
     setDeletingTemplate(true);
     try {
       const res = await fetch(`/api/admin/broadcast-email-templates/${template._id}`, {
@@ -345,11 +358,12 @@ export default function AdminBroadcastEmailPage() {
       });
       const resBody = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(resBody.error || "Failed to delete template");
-      setToast({ type: "success", message: "Template deleted." });
+      notify("success", "Template deleted.");
+      setDeleteTemplateOpen(false);
       setSelectedTemplateId("");
       await loadTemplates();
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to delete template" });
+      notify("error", describeAdminError(error, undefined, "Failed to delete template"));
     } finally {
       setDeletingTemplate(false);
     }
@@ -357,7 +371,7 @@ export default function AdminBroadcastEmailPage() {
 
   async function handlePreviewEmail() {
     if (!form.subject.trim() || !body) {
-      setToast({ type: "error", message: "Add a subject and message body first." });
+      notify("error", "Add a subject and message body first.");
       return;
     }
     setPreviewingEmail(true);
@@ -379,7 +393,7 @@ export default function AdminBroadcastEmailPage() {
       if (!res.ok) throw new Error(resBody.error || "Failed to render preview");
       setPreviewHtml(resBody.html);
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to render preview" });
+      notify("error", describeAdminError(error, undefined, "Failed to render preview"));
     } finally {
       setPreviewingEmail(false);
     }
@@ -421,7 +435,7 @@ export default function AdminBroadcastEmailPage() {
 
   async function handlePreview() {
     if (!form.subject.trim() || !body) {
-      setToast({ type: "error", message: "Add a subject and message body first." });
+      notify("error", "Add a subject and message body first.");
       return;
     }
     setPreviewing(true);
@@ -441,9 +455,14 @@ export default function AdminBroadcastEmailPage() {
         notFound: body.notFound,
         skippedIneligible: body.skippedIneligible,
       });
-      setConfirming(true);
+      if (!body.recipientCount) {
+        notify("error", "No one matches this audience right now, so there is nothing to send. Change the audience or filters and try again.");
+        setPreview(null);
+      } else {
+        setConfirming(true);
+      }
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to preview audience" });
+      notify("error", describeAdminError(error, undefined, "Failed to preview audience"));
     } finally {
       setPreviewing(false);
     }
@@ -461,19 +480,35 @@ export default function AdminBroadcastEmailPage() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Failed to send");
-      setToast({
-        type: "success",
-        message: body.status === "scheduled" ? "Broadcast scheduled." : "Broadcast is sending now.",
-      });
+      notify("success", body.status === "scheduled" ? "Broadcast scheduled." : "Broadcast is sending now.");
       setConfirming(false);
       setPreview(null);
       setForm(defaultForm);
       await load();
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to send broadcast" });
+      notify("error", describeAdminError(error, undefined, "Failed to send broadcast"));
       setConfirming(false);
     } finally {
       setSending(false);
+    }
+  }
+
+  async function handleCancelScheduled() {
+    if (!cancelTarget) return;
+    setCancelling(true);
+    setCancelError(null);
+    try {
+      const res = await fetch(`/api/admin/broadcast-emails/${cancelTarget._id}`, { method: "DELETE", credentials: "include" });
+      const resBody = await res.json().catch(() => ({}));
+      if (res.status === 409) throw new Error("This campaign has already started sending, so it can no longer be cancelled.");
+      if (!res.ok) throw new Error(describeAdminError(resBody.error, res.status, "The campaign could not be cancelled"));
+      notify("success", `Cancelled the scheduled send of "${cancelTarget.subject}". Nothing was emailed.`);
+      setCancelTarget(null);
+      await load();
+    } catch (error) {
+      setCancelError(describeAdminError(error, undefined, "The campaign could not be cancelled"));
+    } finally {
+      setCancelling(false);
     }
   }
 
@@ -483,6 +518,9 @@ export default function AdminBroadcastEmailPage() {
   const selectedEmails = parseEmailList(form.recipientEmails);
   const selectedDiscount = discounts.find((d) => d.offerCode === form.discountCode);
   const versionFamilies = majorVersions(appVersionsInUse);
+  // Large or whole-user sends must be confirmed by typing the recipient count.
+  const needsTypedCount = Boolean(preview && (form.audience === "all_users" || preview.recipientCount > 500));
+
 
   function toggleVersion(version: string) {
     const next = selectedVersions.includes(version)
@@ -492,36 +530,21 @@ export default function AdminBroadcastEmailPage() {
   }
 
   return (
-    <div className="adm-page">
-      {toast && (
-        <div
-          role="status"
-          className="fixed right-5 top-5 z-[80] flex items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface-raised)] px-3.5 py-2.5 text-[13px] shadow-xl"
-        >
-          {toast.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 text-[var(--mce-admin-success)]" />
-          ) : (
-            <TriangleAlert className="h-4 w-4 text-[var(--mce-admin-danger)]" />
-          )}
-          <span className="text-[var(--mce-admin-text)]">{toast.message}</span>
-          <button type="button" className="adm-icon-btn !h-6 !w-6" onClick={() => setToast(null)} aria-label="Dismiss message">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
-
-      <header className="adm-header">
-        <div>
-          <h1 className="adm-title">Broadcast Email</h1>
-          <p className="adm-subtitle">
-            Compose one email and send it to all users or a chosen segment. The automatic email new users get is set in{" "}
-            <a href="/admin/settings?tab=notifications" className="underline">Welcome email settings</a>.
-          </p>
-        </div>
-        <button type="button" className="adm-icon-btn" onClick={() => void load(true)} disabled={refreshing || loading} aria-label="Refresh" title="Refresh">
-          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+    <AdminPage
+      title="Broadcast Email"
+      description={
+        <>
+          Compose one email and send it to all users or a chosen segment. The automatic email new users get is set in{" "}
+          <a href="/admin/settings?tab=notifications" className="underline">Welcome email settings</a>.
+        </>
+      }
+      actions={
+        <button type="button" className="adm-icon-btn" onClick={() => void load(true)} disabled={refreshing || loading} aria-label="Refresh broadcasts" title="Refresh">
+          <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
         </button>
-      </header>
+      }
+    >
+      {toasts}
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1.1fr)_minmax(320px,0.9fr)]">
         <div className="adm-card p-5 space-y-4">
@@ -546,7 +569,7 @@ export default function AdminBroadcastEmailPage() {
               <button
                 type="button"
                 className="adm-icon-btn"
-                onClick={() => void handleSaveTemplate()}
+                onClick={openSaveTemplate}
                 disabled={savingTemplate || !form.subject.trim() || !body}
                 title="Save current message as a template"
                 aria-label="Save as template"
@@ -556,7 +579,7 @@ export default function AdminBroadcastEmailPage() {
               <button
                 type="button"
                 className="adm-icon-btn"
-                onClick={() => void handleDeleteTemplate()}
+                onClick={() => setDeleteTemplateOpen(true)}
                 disabled={deletingTemplate || !selectedTemplateId}
                 title="Delete selected template"
                 aria-label="Delete template"
@@ -585,6 +608,7 @@ export default function AdminBroadcastEmailPage() {
               <div className="adm-seg" role="group" aria-label="Body format">
                 <button
                   type="button"
+                  aria-pressed={form.bodyMode === "text"}
                   className={`adm-seg__item inline-flex items-center gap-1.5 ${form.bodyMode === "text" ? "adm-seg__item--active" : ""}`}
                   onClick={() => updateForm({ bodyMode: "text" })}
                 >
@@ -592,6 +616,7 @@ export default function AdminBroadcastEmailPage() {
                 </button>
                 <button
                   type="button"
+                  aria-pressed={form.bodyMode === "html"}
                   className={`adm-seg__item inline-flex items-center gap-1.5 ${form.bodyMode === "html" ? "adm-seg__item--active" : ""}`}
                   onClick={() => updateForm({ bodyMode: "html" })}
                 >
@@ -685,6 +710,15 @@ export default function AdminBroadcastEmailPage() {
               ))}
             </select>
             {audienceEntry ? <p className="adm-hint">{audienceEntry.hint}</p> : null}
+            {!isSelectedUsers ? (
+              <p className="adm-hint">
+                Not sure yet?{" "}
+                <button type="button" className="underline" onClick={() => updateForm({ audience: "selected_users" })}>
+                  Switch to a test send
+                </button>{" "}
+                to email only your own address first and check the layout, links and tracking.
+              </p>
+            ) : null}
           </div>
 
           {isSelectedUsers ? (
@@ -738,10 +772,11 @@ export default function AdminBroadcastEmailPage() {
           </div>
           )}
 
-          <div className="adm-card p-4 space-y-3" style={{ background: "var(--mce-admin-bg)" }}>
+          <div className="adm-card p-4 space-y-3 !bg-[var(--mce-admin-bg)]">
             <div className="adm-seg flex-wrap" role="group" aria-label="When to send">
               <button
                 type="button"
+                aria-pressed={form.scheduleMode === "send_now"}
                 className={`adm-seg__item ${form.scheduleMode === "send_now" ? "adm-seg__item--active" : ""}`}
                 onClick={() => updateForm({ scheduleMode: "send_now" })}
               >
@@ -749,6 +784,7 @@ export default function AdminBroadcastEmailPage() {
               </button>
               <button
                 type="button"
+                aria-pressed={form.scheduleMode === "schedule_later"}
                 className={`adm-seg__item ${form.scheduleMode === "schedule_later" ? "adm-seg__item--active" : ""}`}
                 onClick={() => updateForm({ scheduleMode: "schedule_later" })}
               >
@@ -771,7 +807,7 @@ export default function AdminBroadcastEmailPage() {
 
           <div className="flex items-center justify-between gap-3 pt-1">
             <p className="adm-hint max-w-sm">
-              This sends a real email to every matching user and can't be undone. You'll review the recipient count before anything goes out.
+              This sends a real email to every matching user and cannot be undone. You will review the recipient count before anything goes out.
             </p>
             <div className="flex items-center gap-2">
               <button
@@ -780,7 +816,7 @@ export default function AdminBroadcastEmailPage() {
                 onClick={() => void handlePreviewEmail()}
                 disabled={previewingEmail || !form.subject.trim() || !body}
               >
-                {previewingEmail ? <Loader2 className="h-4 w-4 animate-spin" /> : <Eye className="h-4 w-4" />}
+                {previewingEmail ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
                 Preview email
               </button>
               <button
@@ -799,30 +835,34 @@ export default function AdminBroadcastEmailPage() {
         <div className="adm-card p-5">
           <div className="adm-card__head !border-0 !p-0 !mb-4">
             <div className="adm-card__title">
-              <Mail className="inline h-4 w-4 mr-2" />
+              <Mail className="inline h-4 w-4 mr-2" aria-hidden="true" />
               Recent broadcasts
             </div>
           </div>
           {loading ? (
-            <div className="adm-empty">
-              <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2" />
-              Loading…
+            <div role="status" aria-label="Loading broadcasts" className="space-y-3">
+              {[0, 1, 2].map((row) => (
+                <AdminSkeleton key={row} height={96} />
+              ))}
             </div>
+          ) : loadError ? (
+            <AdminLoadError what="recent broadcasts" message={loadError} onRetry={() => void load()} />
           ) : campaigns.length === 0 ? (
             <div className="adm-empty">No broadcasts sent yet.</div>
           ) : (
             <div className="space-y-3 max-h-[640px] overflow-y-auto pr-1">
               {campaigns.map((c) => (
-                <div key={c._id} className="rounded-lg border p-3.5" style={{ borderColor: "var(--mce-admin-border)" }}>
+                <div key={c._id} className="rounded-lg border border-[var(--mce-admin-border)] p-3.5">
                   <div className="flex items-start justify-between gap-2">
                     <p className="text-[13px] font-semibold text-[var(--mce-admin-text)]">{c.subject}</p>
                     <span className={STATUS_BADGE_CLASS[c.status]}>{STATUS_LABEL[c.status]}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--mce-admin-text-muted)]">
                     <span className="inline-flex items-center gap-1">
-                      <Clock4 className="h-3 w-3" />
-                      {c.status === "scheduled" ? formatDate(c.scheduledFor) : formatDate(c.sendCompletedAt || c.createdAt)}
+                      <Clock4 className="h-3 w-3" aria-hidden="true" />
+                      {c.status === "scheduled" ? `Sends ${formatDate(c.scheduledFor)}` : formatDate(c.sendCompletedAt || c.createdAt)}
                     </span>
+                    {c.createdBy ? <span>Created by {c.createdBy}</span> : null}
                     <span>
                       {c.audience === "selected_users"
                         ? (c.recipientEmails || []).slice(0, 2).join(", ") + ((c.recipientEmails?.length || 0) > 2 ? ` +${(c.recipientEmails?.length || 0) - 2}` : "")
@@ -830,47 +870,62 @@ export default function AdminBroadcastEmailPage() {
                     </span>
                   </div>
                   <div className="mt-2.5 grid grid-cols-3 gap-2">
-                    <div className="rounded-md px-2.5 py-1.5" style={{ background: "var(--mce-admin-surface-raised)" }}>
-                      <div className="adm-stat__label !text-[10px]">Recipients</div>
+                    <div className="rounded-md bg-[var(--mce-admin-surface-raised)] px-2.5 py-1.5">
+                      <div className="adm-stat__label">Recipients</div>
                       <div className="text-[13px] font-semibold text-[var(--mce-admin-text)]">{c.stats.recipients}</div>
                     </div>
-                    <div className="rounded-md px-2.5 py-1.5" style={{ background: "var(--mce-admin-surface-raised)" }}>
-                      <div className="adm-stat__label !text-[10px]">Sent</div>
+                    <div className="rounded-md bg-[var(--mce-admin-surface-raised)] px-2.5 py-1.5">
+                      <div className="adm-stat__label">Sent</div>
                       <div className="text-[13px] font-semibold text-[var(--mce-admin-success)]">{c.stats.sent}</div>
                     </div>
-                    <div className="rounded-md px-2.5 py-1.5" style={{ background: "var(--mce-admin-surface-raised)" }}>
-                      <div className="adm-stat__label !text-[10px]">Failed</div>
+                    <div className="rounded-md bg-[var(--mce-admin-surface-raised)] px-2.5 py-1.5">
+                      <div className="adm-stat__label">Failed</div>
                       <div className="text-[13px] font-semibold text-[var(--mce-admin-danger)]">{c.stats.failed}</div>
                     </div>
                   </div>
                   {c.stats.skippedOptOut > 0 ? (
                     <p className="adm-hint mt-1.5">{c.stats.skippedOptOut} skipped (unsubscribed from marketing email)</p>
                   ) : null}
-                  {c.status !== "scheduled" ? (
+                  {c.status === "scheduled" ? (
+                    <div className="mt-2.5">
+                      <button
+                        type="button"
+                        className="adm-btn adm-btn--danger adm-btn--sm"
+                        onClick={() => {
+                          setCancelError(null);
+                          setCancelTarget(c);
+                        }}
+                      >
+                        Cancel scheduled send
+                      </button>
+                    </div>
+                  ) : c.status === "cancelled" ? (
+                    <p className="adm-hint mt-1.5">Cancelled before it started. Nothing was sent.</p>
+                  ) : (
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--mce-admin-text-muted)]">
                         <span className="inline-flex items-center gap-1">
-                          <Eye className="h-3 w-3" />
+                          <Eye className="h-3 w-3" aria-hidden="true" />
                           Opened <strong className="text-[var(--mce-admin-text)]">{c.engagement?.opened ?? 0}</strong> ({percent(c.engagement?.opened ?? 0, c.engagement?.delivered ?? c.stats.sent)})
                         </span>
                         <span className="inline-flex items-center gap-1">
-                          <MousePointerClick className="h-3 w-3" />
+                          <MousePointerClick className="h-3 w-3" aria-hidden="true" />
                           Clicked <strong className="text-[var(--mce-admin-text)]">{c.engagement?.clicked ?? 0}</strong> ({percent(c.engagement?.clicked ?? 0, c.engagement?.delivered ?? c.stats.sent)})
                         </span>
                       </div>
                       <button
                         type="button"
-                        className="adm-btn adm-btn--ghost !h-7 !px-2.5 !text-[12px]"
+                        className="adm-btn adm-btn--ghost adm-btn--sm"
                         onClick={() => {
                           setRecipientFilter("all");
                           setRecipients([]);
                           setOpenCampaign(c);
                         }}
                       >
-                        <Users className="h-3.5 w-3.5" /> Who opened / clicked
+                        <Users className="h-3.5 w-3.5" aria-hidden="true" /> Who opened / clicked
                       </button>
                     </div>
-                  ) : null}
+                  )}
                 </div>
               ))}
             </div>
@@ -878,163 +933,203 @@ export default function AdminBroadcastEmailPage() {
         </div>
       </div>
 
-      {confirming && preview ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-4" role="dialog" aria-modal="true">
-          <div className="adm-card w-full max-w-md p-6 space-y-4">
-            <div className="flex items-center gap-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-full" style={{ background: "var(--mce-admin-accent-soft)" }}>
-                <Send className="h-5 w-5 text-[var(--mce-admin-accent-bright)]" />
-              </div>
-              <div>
-                <h2 className="text-[15px] font-semibold text-[var(--mce-admin-text)]">
-                  {form.scheduleMode === "schedule_later" ? "Confirm scheduled broadcast" : "Confirm broadcast send"}
-                </h2>
-                <p className="adm-hint">This can't be undone once it goes out.</p>
-              </div>
-            </div>
+      <AdminConfirm
+        open={Boolean(confirming && preview)}
+        title={form.scheduleMode === "schedule_later" ? "Confirm scheduled broadcast" : "Confirm broadcast send"}
+        consequences={
+          preview
+            ? [
+                form.scheduleMode === "schedule_later"
+                  ? `A real email will be sent to ${preview.recipientCount.toLocaleString()} ${preview.recipientCount === 1 ? "person" : "people"} at the scheduled time. You can cancel it until it starts.`
+                  : `A real email goes out now to ${preview.recipientCount.toLocaleString()} ${preview.recipientCount === 1 ? "person" : "people"}. It cannot be recalled once sending starts.`,
+                ...(preview.capped ? ["This audience is larger than the per-campaign cap, so only the first batch will be sent."] : []),
+              ]
+            : ""
+        }
+        target={form.subject}
+        confirmLabel={
+          !preview
+            ? "Confirm"
+            : form.scheduleMode === "schedule_later"
+              ? "Confirm schedule"
+              : `Send to ${preview.recipientCount.toLocaleString()} ${preview.recipientCount === 1 ? "person" : "people"}`
+        }
+        typedPhrase={needsTypedCount && preview ? String(preview.recipientCount) : undefined}
+        busy={sending}
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => void handleConfirmSend()}
+      >
+        {preview ? (
+          <div className="mt-3 space-y-1.5 rounded-lg border border-[var(--mce-admin-border)] p-3.5 text-[13px]">
+            <p>
+              <span className="text-[var(--mce-admin-text-muted)]">Audience:</span>{" "}
+              <span className="font-medium text-[var(--mce-admin-text)]">{isSelectedUsers ? selectedEmails.join(", ") : audienceEntry?.label}</span>
+            </p>
+            {selectedVersions.length ? (
+              <p><span className="text-[var(--mce-admin-text-muted)]">App versions:</span> <span className="font-medium text-[var(--mce-admin-text)]">{selectedVersions.join(", ")}</span></p>
+            ) : null}
+            {selectedDiscount ? (
+              <p><span className="text-[var(--mce-admin-text-muted)]">Discount:</span> <span className="font-medium text-[var(--mce-admin-text)]">{selectedDiscount.offerCode}: {selectedDiscount.offerDiscountPercent}% off</span></p>
+            ) : null}
+            <p><span className="text-[var(--mce-admin-text-muted)]">Recipients right now:</span> <span className="font-semibold text-[var(--mce-admin-text)]">{preview.recipientCount.toLocaleString()}</span></p>
+            {preview.skippedOptOut > 0 ? (
+              <p className="text-[var(--mce-admin-text-muted)]">{preview.skippedOptOut.toLocaleString()} more opted out of marketing email and will be skipped.</p>
+            ) : null}
+            {preview.notFound?.length ? (
+              <p className="text-[var(--mce-admin-warning)]">No account found for: {preview.notFound.join(", ")}</p>
+            ) : null}
+            {preview.skippedIneligible ? (
+              <p className="text-[var(--mce-admin-warning)]">{preview.skippedIneligible} skipped because the discount is not available to them.</p>
+            ) : null}
+            {form.scheduleMode === "schedule_later" ? (
+              <p><span className="text-[var(--mce-admin-text-muted)]">Sends at:</span> <span className="font-medium text-[var(--mce-admin-text)]">{formatDate(new Date(form.scheduledFor).toISOString())}</span></p>
+            ) : null}
+          </div>
+        ) : null}
+      </AdminConfirm>
 
-            <div className="rounded-lg border p-3.5 space-y-1.5 text-[13px]" style={{ borderColor: "var(--mce-admin-border)" }}>
-              <p><span className="text-[var(--mce-admin-text-muted)]">Subject:</span> <span className="text-[var(--mce-admin-text)] font-medium">{form.subject}</span></p>
-              <p>
-                <span className="text-[var(--mce-admin-text-muted)]">Audience:</span>{" "}
-                <span className="text-[var(--mce-admin-text)] font-medium">{isSelectedUsers ? selectedEmails.join(", ") : audienceEntry?.label}</span>
-              </p>
-              {selectedVersions.length ? (
-                <p><span className="text-[var(--mce-admin-text-muted)]">App versions:</span> <span className="text-[var(--mce-admin-text)] font-medium">{selectedVersions.join(", ")}</span></p>
-              ) : null}
-              {selectedDiscount ? (
-                <p><span className="text-[var(--mce-admin-text-muted)]">Discount:</span> <span className="text-[var(--mce-admin-text)] font-medium">{selectedDiscount.offerCode} — {selectedDiscount.offerDiscountPercent}% off</span></p>
-              ) : null}
-              <p><span className="text-[var(--mce-admin-text-muted)]">Recipients right now:</span> <span className="text-[var(--mce-admin-text)] font-semibold">{preview.recipientCount.toLocaleString()}</span></p>
-              {preview.skippedOptOut > 0 ? (
-                <p className="text-[var(--mce-admin-text-muted)]">{preview.skippedOptOut.toLocaleString()} more opted out of marketing email and will be skipped.</p>
-              ) : null}
-              {preview.notFound?.length ? (
-                <p className="text-[var(--mce-admin-warning)]">No account found for: {preview.notFound.join(", ")}</p>
-              ) : null}
-              {preview.skippedIneligible ? (
-                <p className="text-[var(--mce-admin-warning)]">{preview.skippedIneligible} skipped because the discount isn&apos;t available to them.</p>
-              ) : null}
-              {preview.capped ? (
-                <p className="text-[var(--mce-admin-warning)]">This audience is larger than the per-campaign cap — only the first batch will be sent.</p>
-              ) : null}
-              {form.scheduleMode === "schedule_later" ? (
-                <p><span className="text-[var(--mce-admin-text-muted)]">Sends at:</span> <span className="text-[var(--mce-admin-text)] font-medium">{formatDate(new Date(form.scheduledFor).toISOString())}</span></p>
-              ) : null}
-            </div>
+      <AdminConfirm
+        open={cancelTarget !== null}
+        title="Cancel scheduled send"
+        consequences={[
+          `The email will not be sent${cancelTarget?.scheduledFor ? ` at ${formatDate(cancelTarget.scheduledFor)}` : ""}.`,
+          "The campaign stays in the list as Cancelled. It cannot be rescheduled; compose a new one to send it later.",
+        ]}
+        target={cancelTarget?.subject}
+        confirmLabel="Cancel scheduled send"
+        cancelLabel="Keep it scheduled"
+        tone="danger"
+        busy={cancelling}
+        error={cancelError}
+        onCancel={() => setCancelTarget(null)}
+        onConfirm={() => void handleCancelScheduled()}
+      />
 
-            <div className="flex justify-end gap-2 pt-1">
-              <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setConfirming(false)} disabled={sending}>
-                Cancel
+      <AdminConfirm
+        open={deleteTemplateOpen}
+        title="Delete saved template"
+        consequences="The template is removed for every admin. Campaigns already sent are not affected."
+        target={templates.find((t) => t._id === selectedTemplateId)?.name}
+        confirmLabel="Delete template"
+        tone="danger"
+        busy={deletingTemplate}
+        onCancel={() => setDeleteTemplateOpen(false)}
+        onConfirm={() => void handleDeleteTemplate()}
+      />
+
+      <AdminModal
+        open={nameTemplateOpen}
+        title="Save as template"
+        onClose={() => setNameTemplateOpen(false)}
+        footer={
+          <>
+            <button type="button" className="adm-btn" onClick={() => setNameTemplateOpen(false)} disabled={savingTemplate}>
+              Cancel
+            </button>
+            <button type="button" className="adm-btn adm-btn--primary" onClick={() => void handleSaveTemplate()} disabled={savingTemplate || !templateName.trim()}>
+              {savingTemplate ? "Saving…" : "Save template"}
+            </button>
+          </>
+        }
+      >
+        <label className="adm-label" htmlFor="broadcast-template-name">Template name</label>
+        <input
+          id="broadcast-template-name"
+          className="adm-input w-full"
+          data-autofocus
+          value={templateName}
+          onChange={(e) => setTemplateName(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void handleSaveTemplate();
+          }}
+        />
+      </AdminModal>
+
+      <AdminModal
+        open={openCampaign !== null}
+        size="wide"
+        title={openCampaign ? `Recipients: ${openCampaign.subject}` : "Recipients"}
+        onClose={() => setOpenCampaign(null)}
+        description={
+          openCampaign ? (
+            <p className="adm-hint">
+              Opened {openCampaign.engagement?.opened ?? 0} · Clicked {openCampaign.engagement?.clicked ?? 0} · Delivered {openCampaign.engagement?.delivered ?? openCampaign.stats.sent}.
+              Opens are approximate: some mail apps load or block images on their own. Clicks are exact.
+            </p>
+          ) : undefined
+        }
+      >
+        <div className="mb-3">
+          <div className="adm-seg flex-wrap" role="group" aria-label="Filter recipients">
+            {RECIPIENT_FILTERS.map((f) => (
+              <button
+                key={f.value}
+                type="button"
+                aria-pressed={recipientFilter === f.value}
+                className={`adm-seg__item ${recipientFilter === f.value ? "adm-seg__item--active" : ""}`}
+                onClick={() => setRecipientFilter(f.value)}
+              >
+                {f.label}
               </button>
-              <button type="button" className="adm-btn adm-btn--primary" onClick={() => void handleConfirmSend()} disabled={sending || preview.recipientCount === 0}>
-                {sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
-                {form.scheduleMode === "schedule_later" ? "Confirm schedule" : `Send to ${preview.recipientCount.toLocaleString()} ${preview.recipientCount === 1 ? "person" : "people"}`}
-              </button>
-            </div>
+            ))}
           </div>
         </div>
-      ) : null}
-
-      {openCampaign ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-4 py-8" role="dialog" aria-modal="true">
-          <div className="adm-card flex w-full max-w-3xl flex-col overflow-hidden" style={{ maxHeight: "90vh" }}>
-            <div className="flex items-start justify-between gap-3 border-b p-4" style={{ borderColor: "var(--mce-admin-border)" }}>
-              <div className="min-w-0">
-                <h2 className="truncate text-[15px] font-semibold text-[var(--mce-admin-text)]">{openCampaign.subject}</h2>
-                <p className="adm-hint">
-                  Opened {openCampaign.engagement?.opened ?? 0} · Clicked {openCampaign.engagement?.clicked ?? 0} · Delivered {openCampaign.engagement?.delivered ?? openCampaign.stats.sent}.
-                  Opens are approximate — some mail apps load or block images on their own; clicks are exact.
-                </p>
-              </div>
-              <button type="button" className="adm-icon-btn" onClick={() => setOpenCampaign(null)} aria-label="Close recipients">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="border-b px-4 py-2.5" style={{ borderColor: "var(--mce-admin-border)" }}>
-              <div className="adm-seg flex-wrap" role="group" aria-label="Filter recipients">
-                {RECIPIENT_FILTERS.map((f) => (
-                  <button
-                    key={f.value}
-                    type="button"
-                    className={`adm-seg__item ${recipientFilter === f.value ? "adm-seg__item--active" : ""}`}
-                    onClick={() => setRecipientFilter(f.value)}
-                  >
-                    {f.label}
-                  </button>
+        {loadingRecipients ? (
+          <div role="status" aria-label="Loading recipients" className="space-y-2">
+            {[0, 1, 2, 3].map((row) => (
+              <AdminSkeleton key={row} height={20} />
+            ))}
+          </div>
+        ) : recipientsError ? (
+          <AdminLoadError what="recipients" message={recipientsError} onRetry={() => setRecipientsReload((n) => n + 1)} />
+        ) : recipients.length === 0 ? (
+          <div className="adm-empty">No one here yet.</div>
+        ) : (
+          <div className="adm-tablewrap">
+            <table className="adm-table">
+              <thead>
+                <tr>
+                  <th scope="col">Email</th>
+                  <th scope="col">Opened</th>
+                  <th scope="col">Clicked</th>
+                </tr>
+              </thead>
+              <tbody>
+                {recipients.map((r) => (
+                  <tr key={r._id}>
+                    <td className="text-[var(--mce-admin-text)]">
+                      {r.email}
+                      {r.status === "failed" ? (
+                        <div className="text-[var(--mce-admin-danger)]">Not delivered{r.error ? `: ${r.error}` : ""}</div>
+                      ) : null}
+                    </td>
+                    <td>{r.openedAt ? `${formatDate(r.openedAt)}${r.openCount > 1 ? ` · ${r.openCount}×` : ""}` : "—"}</td>
+                    <td>
+                      {r.clickedAt ? (
+                        <>
+                          {formatDate(r.clickedAt)}
+                          {r.clickCount > 1 ? ` · ${r.clickCount}×` : ""}
+                          {[...new Set(r.clicks.map((k) => k.url))].map((url) => (
+                            <div key={url} className="max-w-[260px] truncate text-[var(--mce-admin-text)]" title={url}>{url}</div>
+                          ))}
+                        </>
+                      ) : (
+                        "—"
+                      )}
+                    </td>
+                  </tr>
                 ))}
-              </div>
-            </div>
-            <div className="flex-1 overflow-y-auto">
-              {loadingRecipients ? (
-                <div className="adm-empty">
-                  <Loader2 className="w-5 h-5 animate-spin mx-auto mb-2" />
-                  Loading…
-                </div>
-              ) : recipients.length === 0 ? (
-                <div className="adm-empty">No one here yet.</div>
-              ) : (
-                <table className="w-full text-left text-[12px]">
-                  <thead className="text-[var(--mce-admin-text-muted)]">
-                    <tr>
-                      <th className="px-4 py-2 font-medium">Email</th>
-                      <th className="px-4 py-2 font-medium">Opened</th>
-                      <th className="px-4 py-2 font-medium">Clicked</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {recipients.map((r) => (
-                      <tr key={r._id} className="border-t align-top" style={{ borderColor: "var(--mce-admin-border)" }}>
-                        <td className="px-4 py-2 text-[var(--mce-admin-text)]">
-                          {r.email}
-                          {r.status === "failed" ? (
-                            <div className="text-[var(--mce-admin-danger)]">Not delivered{r.error ? ` — ${r.error}` : ""}</div>
-                          ) : null}
-                        </td>
-                        <td className="px-4 py-2 text-[var(--mce-admin-text-muted)]">
-                          {r.openedAt ? `${formatDate(r.openedAt)}${r.openCount > 1 ? ` · ${r.openCount}×` : ""}` : "—"}
-                        </td>
-                        <td className="px-4 py-2 text-[var(--mce-admin-text-muted)]">
-                          {r.clickedAt ? (
-                            <>
-                              {formatDate(r.clickedAt)}
-                              {r.clickCount > 1 ? ` · ${r.clickCount}×` : ""}
-                              {[...new Set(r.clicks.map((k) => k.url))].map((url) => (
-                                <div key={url} className="max-w-[260px] truncate text-[var(--mce-admin-text)]" title={url}>{url}</div>
-                              ))}
-                            </>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-            </div>
+              </tbody>
+            </table>
           </div>
-        </div>
-      ) : null}
+        )}
+      </AdminModal>
 
-      {previewHtml !== null ? (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-4 py-8" role="dialog" aria-modal="true">
-          <div className="adm-card flex w-full max-w-2xl flex-col overflow-hidden" style={{ maxHeight: "90vh" }}>
-            <div className="flex items-center justify-between border-b p-4" style={{ borderColor: "var(--mce-admin-border)" }}>
-              <div className="flex items-center gap-2">
-                <Eye className="h-4 w-4 text-[var(--mce-admin-text-muted)]" />
-                <h2 className="text-[15px] font-semibold text-[var(--mce-admin-text)]">Email preview</h2>
-              </div>
-              <button type="button" className="adm-icon-btn" onClick={() => setPreviewHtml(null)} aria-label="Close preview">
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-            <div className="flex-1 overflow-hidden bg-white">
-              <iframe title="Broadcast email preview" srcDoc={previewHtml} sandbox="" className="h-[70vh] w-full" />
-            </div>
-          </div>
+      <AdminModal open={previewHtml !== null} size="wide" title="Email preview" onClose={() => setPreviewHtml(null)}>
+        <div className="overflow-hidden rounded-lg bg-white">
+          <iframe title="Broadcast email preview" srcDoc={previewHtml ?? ""} sandbox="" className="h-[70vh] w-full" />
         </div>
-      ) : null}
-    </div>
+      </AdminModal>
+    </AdminPage>
   );
 }

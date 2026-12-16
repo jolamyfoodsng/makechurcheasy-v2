@@ -100,7 +100,8 @@ export function Topbar({
             {sidebarCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
           </button>
         )}
-        <h1 className={`text-base font-bold hidden md:block ${isAdmin ? "text-slate-50" : "text-slate-900"}`}>{getPageTitle()}</h1>
+        {/* Admin pages carry their own h1; a second, generic "Dashboard" heading was wrong on every page. */}
+        {!isAdmin && <h1 className="text-base font-bold hidden md:block text-slate-900">{getPageTitle()}</h1>}
       </div>
 
       {/* Right: Notifications + user menu */}

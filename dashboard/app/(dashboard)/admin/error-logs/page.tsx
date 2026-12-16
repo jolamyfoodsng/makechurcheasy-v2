@@ -1,27 +1,18 @@
 "use client";
 
-import { useEffect, useState, useCallback } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { Check, Copy, RefreshCw, Search, X } from "lucide-react";
 import {
-  AlertTriangle,
-  RefreshCw,
-  Search,
-  ChevronLeft,
-  ChevronRight,
-  User,
-  ExternalLink,
-  Copy,
-  Check,
-  X,
-  Clock,
-  Users,
-  Activity,
-  Layers,
-  Monitor,
-  MousePointerClick,
-  Footprints,
-  FileCode,
-} from "lucide-react";
+  AdminLoadError,
+  AdminModal,
+  AdminPage,
+  AdminPagination,
+  AdminSkeleton,
+  AdminTableSkeleton,
+  formatAdminDate,
+  useQueryState,
+} from "@/components/admin/AdminUi";
 
 interface BreadcrumbItem {
   type: string;
@@ -51,30 +42,52 @@ interface ErrorLogItem {
   createdAt: string;
 }
 
+const REFRESH_MS = 30_000;
+const PAGE_SIZE = 25;
+
 function formatRelativeTime(dateString?: string | null): string {
   if (!dateString) return "—";
   const date = new Date(dateString);
-  const now = new Date();
-  const diffSec = Math.floor((now.getTime() - date.getTime()) / 1000);
-
+  const diffSec = Math.floor((Date.now() - date.getTime()) / 1000);
   if (diffSec < 60) return "Just now";
   if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
   if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
   if (diffSec < 604800) return `${Math.floor(diffSec / 86400)}d ago`;
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return formatAdminDate(dateString, { time: false });
 }
 
-function formatDateTime(dateString?: string | null): string {
-  if (!dateString) return "—";
-  const date = new Date(dateString);
-  return date.toLocaleString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  });
+function platformOf(log: ErrorLogItem): string {
+  const meta = log.metadata || {};
+  const fromMeta = typeof meta.platform === "string" ? meta.platform : typeof meta.os === "string" ? meta.os : "";
+  if (fromMeta) return fromMeta;
+  const ua = log.userAgent || "";
+  if (!ua) return "";
+  if (/android/i.test(ua)) return "Android";
+  if (/iphone|ipad|ios/i.test(ua)) return "iOS";
+  if (/windows/i.test(ua)) return "Windows";
+  if (/mac os|macintosh/i.test(ua)) return "macOS";
+  if (/linux/i.test(ua)) return "Linux";
+  return "";
+}
+
+function versionOf(log: ErrorLogItem): string {
+  const meta = log.metadata || {};
+  const value = meta.appVersion ?? meta.version ?? meta.release;
+  return typeof value === "string" || typeof value === "number" ? String(value) : "";
+}
+
+/** Identical errors share a fingerprint: same message on the same route or screen. */
+function fingerprint(log: ErrorLogItem): string {
+  return `${log.message.trim().slice(0, 300)}::${log.pathname || log.url || ""}`;
+}
+
+interface ErrorGroup {
+  key: string;
+  latest: ErrorLogItem;
+  count: number;
+  firstSeen: string;
+  lastSeen: string;
+  users: number;
 }
 
 export default function AdminErrorLogsPage() {
@@ -82,426 +95,434 @@ export default function AdminErrorLogsPage() {
   const [total, setTotal] = useState(0);
   const [todayCount, setTodayCount] = useState(0);
   const [uniqueUsersCount, setUniqueUsersCount] = useState(0);
-  const [totalPages, setTotalPages] = useState(1);
-  const [page, setPage] = useState(1);
-  const [search, setSearch] = useState("");
-  const [debouncedSearch, setDebouncedSearch] = useState("");
+  const [pageValue, setPageValue] = useQueryState("page", "1");
+  const [search, setSearch] = useQueryState("q", "");
+  const [view, setView] = useQueryState("view", "grouped");
+  const [versionFilter, setVersionFilter] = useQueryState("version", "all");
+  const [platformFilter, setPlatformFilter] = useQueryState("platform", "all");
+  const [searchInput, setSearchInput] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [selectedError, setSelectedError] = useState<ErrorLogItem | null>(null);
   const [copied, setCopied] = useState(false);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  const [reloadKey, setReloadKey] = useState(0);
+  const page = Math.max(1, parseInt(pageValue, 10) || 1);
 
-  // Search debounce
+  useEffect(() => setSearchInput(search), [search]);
   useEffect(() => {
+    if (searchInput === search) return;
     const handler = setTimeout(() => {
-      setDebouncedSearch(search);
-      setPage(1);
+      setSearch(searchInput.trim());
+      setPageValue("1");
     }, 400);
     return () => clearTimeout(handler);
-  }, [search]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [searchInput]);
 
   const fetchLogs = useCallback(async () => {
-    setLoading(true);
     try {
-      const params = new URLSearchParams({
-        page: String(page),
-        limit: "25",
-      });
-      if (debouncedSearch.trim()) {
-        params.set("search", debouncedSearch.trim());
-      }
-
-      const res = await fetch(`/api/admin/error-logs?${params.toString()}`, {
-        credentials: "include",
-      });
-      if (!res.ok) throw new Error("Failed to load error logs");
+      const params = new URLSearchParams({ page: String(page), limit: String(PAGE_SIZE) });
+      if (search.trim()) params.set("search", search.trim());
+      const res = await fetch(`/api/admin/error-logs?${params.toString()}`, { credentials: "include" });
+      if (!res.ok) throw new Error(`The server answered ${res.status}.`);
       const data = await res.json();
-
+      setLoadError(null);
       setLogs(data.logs || []);
       setTotal(data.total || 0);
       setTodayCount(data.todayCount || 0);
       setUniqueUsersCount(data.uniqueUsersCount || 0);
-      setTotalPages(data.totalPages || 1);
-    } catch {
-      // Fallback
+      setUpdatedAt(Date.now());
+    } catch (err) {
+      setLoadError(err instanceof Error ? err.message : "The request failed.");
     } finally {
       setLoading(false);
     }
-  }, [page, debouncedSearch]);
+  }, [page, search]);
 
   useEffect(() => {
-    fetchLogs();
+    setLoading(true);
+    void fetchLogs();
+  }, [fetchLogs, reloadKey]);
+
+  // Refresh every 30s, but only while the tab is visible.
+  useEffect(() => {
+    const tick = window.setInterval(() => {
+      if (document.visibilityState === "visible") void fetchLogs();
+    }, REFRESH_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void fetchLogs();
+    };
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.clearInterval(tick);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [fetchLogs]);
 
-  const handleCopyStack = (text?: string) => {
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const versions = useMemo(() => Array.from(new Set(logs.map(versionOf).filter(Boolean))).sort(), [logs]);
+  const platforms = useMemo(() => Array.from(new Set(logs.map(platformOf).filter(Boolean))).sort(), [logs]);
+
+  const filtered = useMemo(
+    () =>
+      logs.filter(
+        (log) => (versionFilter === "all" || versionOf(log) === versionFilter) && (platformFilter === "all" || platformOf(log) === platformFilter),
+      ),
+    [logs, versionFilter, platformFilter],
+  );
+
+  const groups = useMemo<ErrorGroup[]>(() => {
+    const map = new Map<string, { items: ErrorLogItem[]; users: Set<string> }>();
+    for (const log of filtered) {
+      const key = fingerprint(log);
+      const entry = map.get(key) || { items: [], users: new Set<string>() };
+      entry.items.push(log);
+      if (log.userId) entry.users.add(log.userId);
+      map.set(key, entry);
+    }
+    return Array.from(map.entries())
+      .map(([key, { items, users }]) => {
+        const sorted = [...items].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+        return { key, latest: sorted[0], count: items.length, firstSeen: sorted[sorted.length - 1].createdAt, lastSeen: sorted[0].createdAt, users: users.size };
+      })
+      .sort((a, b) => new Date(b.lastSeen).getTime() - new Date(a.lastSeen).getTime());
+  }, [filtered]);
+
+  const handleCopyStack = async (text?: string) => {
     if (!text) return;
-    navigator.clipboard.writeText(text);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      setCopied(false);
+    }
   };
 
+  const updatedLabel = (() => {
+    if (!updatedAt) return "Not loaded yet";
+    const secs = Math.max(0, Math.round((now - updatedAt) / 1000));
+    return secs < 5 ? "Updated just now" : secs < 60 ? `Updated ${secs}s ago` : `Updated ${Math.floor(secs / 60)}m ago`;
+  })();
+
+  const hasData = logs.length > 0 || updatedAt !== null;
+  const stats = [
+    { label: "Total errors", value: total, hint: "Across all users and visitors" },
+    { label: "Errors today", value: todayCount, hint: "Recorded since midnight" },
+    { label: "Affected users", value: uniqueUsersCount, hint: "Unique registered accounts" },
+  ];
+
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2.5">
-            <div className="w-10 h-10 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400">
-              <AlertTriangle className="w-5 h-5" />
-            </div>
-            <div>
-              <h1 className="text-xl font-bold text-slate-100 flex items-center gap-2">
-                Error Logs
-                <span className="text-xs px-2.5 py-0.5 rounded-full font-semibold bg-rose-950/80 text-rose-300 border border-rose-800/60">
-                  {total} recorded
-                </span>
-              </h1>
-              <p className="text-xs text-slate-400">
-                Real-time user crashes, unhandled errors, click breadcrumbs, and Telegram alerts
-              </p>
-            </div>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          onClick={() => fetchLogs()}
-          disabled={loading}
-          className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-medium text-slate-200 bg-slate-800/80 hover:bg-slate-700/80 border border-slate-700 transition"
-        >
-          <RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin text-indigo-400" : ""}`} />
-          Refresh
-        </button>
-      </div>
-
-      {/* Metrics Row */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="rounded-2xl border border-slate-700/80 bg-gray-900/90 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Total Errors
-            </span>
-            <Activity className="w-4 h-4 text-rose-400" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-slate-100 font-mono">{total}</p>
-          <p className="text-[11px] text-slate-400 mt-1">Across all users and visitors</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-700/80 bg-gray-900/90 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Errors Today
-            </span>
-            <Clock className="w-4 h-4 text-amber-400" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-amber-300 font-mono">{todayCount}</p>
-          <p className="text-[11px] text-slate-400 mt-1">Recorded since midnight</p>
-        </div>
-
-        <div className="rounded-2xl border border-slate-700/80 bg-gray-900/90 p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">
-              Affected Users
-            </span>
-            <Users className="w-4 h-4 text-indigo-400" />
-          </div>
-          <p className="mt-2 text-2xl font-bold text-indigo-300 font-mono">{uniqueUsersCount}</p>
-          <p className="text-[11px] text-slate-400 mt-1">Unique registered user accounts</p>
-        </div>
-      </div>
-
-      {/* Search Bar */}
-      <div className="flex flex-col sm:flex-row gap-3">
-        <div className="relative flex-1">
-          <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" />
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by error message, email, user name, URL, or action..."
-            className="w-full pl-10 pr-4 py-2.5 rounded-xl text-xs bg-gray-900 border border-slate-700 text-slate-100 placeholder:text-slate-500 focus:outline-none focus:border-indigo-500 transition"
+    <AdminPage
+      title="Error logs"
+      description="User crashes and unhandled errors with click breadcrumbs. The list refreshes every 30 seconds while this tab is open."
+      actions={
+        <>
+          <span className="adm-hint" aria-live="polite">
+            {updatedLabel}
+          </span>
+          <button type="button" className="adm-btn" onClick={() => setReloadKey((k) => k + 1)} disabled={loading}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Refresh
+          </button>
+        </>
+      }
+    >
+      {loadError ? (
+        <div style={{ marginBottom: 16 }}>
+          <AdminLoadError
+            what="error logs"
+            message={hasData ? `${loadError} The list below may be out of date.` : loadError}
+            onRetry={() => setReloadKey((k) => k + 1)}
           />
-          {search && (
+        </div>
+      ) : null}
+
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 12, marginBottom: 16 }}>
+        {stats.map((stat) => (
+          <div key={stat.label} className="adm-card" style={{ padding: 16 }}>
+            <div className="adm-stat__label">{stat.label}</div>
+            <div className="adm-stat__value">{loading && !updatedAt ? <AdminSkeleton width={60} height={24} /> : updatedAt ? stat.value : "—"}</div>
+            <div className="adm-hint">{stat.hint}</div>
+          </div>
+        ))}
+      </div>
+
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, alignItems: "flex-end", marginBottom: 16 }}>
+        <div style={{ position: "relative", flex: "1 1 280px" }}>
+          <Search className="h-4 w-4" aria-hidden="true" style={{ position: "absolute", left: 12, top: 10, color: "var(--mce-admin-text-muted)" }} />
+          <input
+            type="search"
+            className="adm-input"
+            style={{ paddingLeft: 36, paddingRight: 36 }}
+            value={searchInput}
+            onChange={(e) => setSearchInput(e.target.value)}
+            placeholder="Search message, email, name, URL or action"
+            aria-label="Search error logs"
+          />
+          {searchInput ? (
             <button
               type="button"
-              onClick={() => setSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-200"
+              className="adm-icon-btn"
+              aria-label="Clear search"
+              onClick={() => {
+                setSearchInput("");
+                setSearch("");
+                setPageValue("1");
+              }}
+              style={{ position: "absolute", right: 4, top: 4 }}
             >
-              <X className="w-3.5 h-3.5" />
+              <X className="h-3.5 w-3.5" aria-hidden="true" />
             </button>
-          )}
+          ) : null}
+        </div>
+        {versions.length > 0 ? (
+          <label>
+            <span className="adm-label">App version</span>
+            <select className="adm-input" value={versionFilter} onChange={(e) => setVersionFilter(e.target.value)}>
+              <option value="all">All versions</option>
+              {versions.map((v) => (
+                <option key={v} value={v}>
+                  {v}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        {platforms.length > 0 ? (
+          <label>
+            <span className="adm-label">Platform</span>
+            <select className="adm-input" value={platformFilter} onChange={(e) => setPlatformFilter(e.target.value)}>
+              <option value="all">All platforms</option>
+              {platforms.map((p) => (
+                <option key={p} value={p}>
+                  {p}
+                </option>
+              ))}
+            </select>
+          </label>
+        ) : null}
+        <div className="adm-seg" role="group" aria-label="View">
+          <button type="button" className={`adm-seg__item ${view !== "list" ? "adm-seg__item--active" : ""}`} aria-pressed={view !== "list"} onClick={() => setView("grouped")}>
+            Grouped
+          </button>
+          <button type="button" className={`adm-seg__item ${view === "list" ? "adm-seg__item--active" : ""}`} aria-pressed={view === "list"} onClick={() => setView("list")}>
+            List
+          </button>
         </div>
       </div>
 
-      {/* Error Logs List / Table */}
-      <div className="rounded-2xl border border-slate-700 bg-gray-900 overflow-hidden">
-        {loading && logs.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
-            <RefreshCw className="w-6 h-6 animate-spin mx-auto text-indigo-400 mb-2" />
-            <p className="text-xs">Loading error logs...</p>
-          </div>
-        ) : logs.length === 0 ? (
-          <div className="p-12 text-center text-slate-400">
-            <AlertTriangle className="w-8 h-8 mx-auto text-slate-600 mb-2" />
-            <p className="text-sm font-semibold text-slate-200">No error logs found</p>
-            <p className="text-xs text-slate-400 mt-1">
-              {debouncedSearch ? "Try adjusting your search criteria" : "All systems running smoothly!"}
-            </p>
-          </div>
-        ) : (
-          <div className="divide-y divide-slate-800">
-            {logs.map((log) => (
-              <div
-                key={log.id}
-                className="p-4 hover:bg-slate-800/40 transition flex flex-col md:flex-row md:items-center justify-between gap-4"
-              >
-                <div className="space-y-1.5 flex-1 min-w-0">
-                  {/* Top line: time + user info + route */}
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[11px] font-mono text-slate-400 flex items-center gap-1">
-                      <Clock className="w-3 h-3 text-slate-500" />
-                      {formatRelativeTime(log.createdAt)}
-                    </span>
-
-                    {log.userEmail ? (
-                      <Link
-                        href={log.userId ? `/admin/users/${log.userId}` : "#"}
-                        className="inline-flex items-center gap-1 text-[11px] font-semibold text-indigo-300 hover:text-indigo-200 bg-indigo-950/60 border border-indigo-800/60 px-2 py-0.5 rounded-md"
-                      >
-                        <User className="w-3 h-3 text-indigo-400" />
-                        {log.userName || log.userEmail}
-                      </Link>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-[10px] text-slate-400 bg-slate-800 px-2 py-0.5 rounded-md">
-                        Guest / Anonymous
-                      </span>
-                    )}
-
-                    {log.pathname && (
-                      <span className="inline-flex items-center gap-1 text-[11px] font-mono text-slate-300 bg-slate-800/80 border border-slate-700 px-2 py-0.5 rounded-md truncate max-w-[200px]">
-                        {log.pathname}
-                      </span>
-                    )}
-
-                    {log.action && (
-                      <span className="inline-flex items-center gap-1 text-[11px] text-amber-300 bg-amber-950/60 border border-amber-800/50 px-2 py-0.5 rounded-md max-w-[280px] truncate">
-                        <MousePointerClick className="w-3 h-3 text-amber-400 shrink-0" />
-                        {log.action}
-                      </span>
-                    )}
-                  </div>
-
-                  {/* Error Message */}
-                  <div className="text-sm font-semibold text-rose-300 break-words flex items-start gap-2">
-                    <span className="shrink-0 mt-0.5 w-2 h-2 rounded-full bg-rose-500" />
-                    <span>{log.message}</span>
-                  </div>
-
-                  {/* Second line: Stack preview snippet */}
-                  {log.stack && (
-                    <div className="text-[11px] font-mono text-slate-500 truncate max-w-3xl">
-                      {log.stack.split("\n")[0]}
-                    </div>
-                  )}
-                </div>
-
-                {/* Inspect Button */}
-                <div className="shrink-0">
-                  <button
-                    type="button"
-                    onClick={() => setSelectedError(log)}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-slate-200 bg-slate-800 hover:bg-slate-700 border border-slate-700 transition"
-                  >
-                    <FileCode className="w-3.5 h-3.5 text-indigo-400" />
-                    Inspect
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="p-4 border-t border-slate-800 flex items-center justify-between">
-            <span className="text-xs text-slate-400">
-              Page {page} of {totalPages} ({total} errors)
-            </span>
-            <div className="flex items-center gap-2">
-              <button
-                type="button"
-                disabled={page <= 1}
-                onClick={() => setPage((p) => Math.max(1, p - 1))}
-                className="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700"
-              >
-                <ChevronLeft className="w-4 h-4" />
-              </button>
-              <button
-                type="button"
-                disabled={page >= totalPages}
-                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                className="p-1.5 rounded-lg bg-slate-800 border border-slate-700 text-slate-300 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-slate-700"
-              >
-                <ChevronRight className="w-4 h-4" />
-              </button>
+      {loading && !updatedAt ? (
+        <div className="adm-card">
+          <AdminTableSkeleton rows={6} columns={4} />
+        </div>
+      ) : loadError && !hasData ? null : (
+        <div className="adm-card" style={{ overflow: "hidden" }}>
+          {filtered.length === 0 ? (
+            <div className="adm-empty">
+              {search || versionFilter !== "all" || platformFilter !== "all" ? "No errors match these filters." : "No errors have been recorded."}
             </div>
-          </div>
-        )}
-      </div>
-
-      {/* Error Inspection Modal */}
-      {selectedError && (
-        <div className="fixed inset-0 z-50 bg-black/75 backdrop-blur-xs flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-gray-900 border border-slate-700 rounded-2xl w-full max-w-3xl max-h-[90vh] flex flex-col shadow-2xl overflow-hidden my-auto">
-            {/* Modal Header */}
-            <div className="p-5 border-b border-slate-800 flex items-center justify-between gap-4 bg-slate-950/60">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="w-8 h-8 rounded-lg bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 shrink-0">
-                  <AlertTriangle className="w-4 h-4" />
-                </div>
-                <div className="min-w-0">
-                  <h3 className="text-sm font-bold text-slate-100 truncate">
-                    Error Inspection: {selectedError.name || "Runtime Error"}
-                  </h3>
-                  <p className="text-[11px] text-slate-400">
-                    Recorded {formatDateTime(selectedError.createdAt)} ({formatRelativeTime(selectedError.createdAt)})
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setSelectedError(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
-              >
-                <X className="w-5 h-5" />
-              </button>
+          ) : view === "list" ? (
+            <div className="adm-tablewrap">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Time</th>
+                    <th scope="col">Error</th>
+                    <th scope="col">User</th>
+                    <th scope="col">Route</th>
+                    <th scope="col">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filtered.map((log) => (
+                    <tr key={log.id}>
+                      <td style={{ whiteSpace: "nowrap" }} title={formatAdminDate(log.createdAt)}>
+                        {formatRelativeTime(log.createdAt)}
+                      </td>
+                      <td style={{ maxWidth: 420, wordBreak: "break-word", color: "var(--mce-admin-text)" }}>
+                        {log.message}
+                        {log.action ? <div className="adm-hint">Action: {log.action}</div> : null}
+                      </td>
+                      <td>
+                        {log.userEmail ? (
+                          log.userId ? (
+                            <Link href={`/admin/users/${log.userId}`} style={{ color: "var(--mce-admin-accent-bright)" }}>
+                              {log.userName || log.userEmail}
+                            </Link>
+                          ) : (
+                            log.userName || log.userEmail
+                          )
+                        ) : (
+                          "Guest"
+                        )}
+                      </td>
+                      <td className="adm-code">{log.pathname || "—"}</td>
+                      <td>
+                        <button type="button" className="adm-btn adm-btn--sm" onClick={() => setSelectedError(log)}>
+                          Inspect
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-
-            {/* Modal Body */}
-            <div className="p-6 overflow-y-auto space-y-5">
-              {/* Error Message */}
-              <div className="rounded-xl border border-rose-800/60 bg-rose-950/40 p-4">
-                <p className="text-[11px] font-semibold uppercase tracking-wider text-rose-400">Error Message</p>
-                <p className="mt-1 text-sm font-semibold text-rose-200 break-words">{selectedError.message}</p>
-              </div>
-
-              {/* User Context */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3.5 space-y-1">
-                  <span className="text-[10px] font-semibold uppercase text-slate-400">User</span>
-                  <div className="text-slate-200 font-medium">
-                    {selectedError.userName || "Unknown"}
-                  </div>
-                  <div className="text-slate-400 text-[11px]">{selectedError.userEmail || "Unauthenticated"}</div>
-                  {selectedError.userId && (
-                    <Link
-                      href={`/admin/users/${selectedError.userId}`}
-                      target="_blank"
-                      className="inline-flex items-center gap-1 text-[11px] text-indigo-400 hover:underline pt-1"
-                    >
-                      View user profile <ExternalLink className="w-3 h-3" />
-                    </Link>
-                  )}
-                </div>
-
-                <div className="rounded-xl border border-slate-800 bg-slate-950/50 p-3.5 space-y-1">
-                  <span className="text-[10px] font-semibold uppercase text-slate-400">Location</span>
-                  <div className="text-slate-200 font-mono text-[11px] truncate">
-                    {selectedError.pathname || "/"}
-                  </div>
-                  <div className="text-slate-400 text-[11px] truncate">{selectedError.url}</div>
-                  {selectedError.churchName && (
-                    <div className="text-slate-300 text-[11px] pt-1">Church: {selectedError.churchName}</div>
-                  )}
-                </div>
-              </div>
-
-              {/* Immediate Action */}
-              {selectedError.action && (
-                <div className="rounded-xl border border-amber-800/50 bg-amber-950/30 p-3.5">
-                  <div className="flex items-center gap-2 text-amber-400 font-semibold text-xs mb-1">
-                    <MousePointerClick className="w-3.5 h-3.5" />
-                    Immediate User Action
-                  </div>
-                  <p className="text-xs text-amber-200 font-mono">{selectedError.action}</p>
-                </div>
-              )}
-
-              {/* Action Breadcrumbs Trail */}
-              {selectedError.breadcrumbs && selectedError.breadcrumbs.length > 0 && (
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-slate-400">
-                    <Footprints className="w-3.5 h-3.5 text-indigo-400" />
-                    User Action Breadcrumb History
-                  </div>
-                  <div className="rounded-xl border border-slate-800 bg-slate-950/80 p-3 space-y-2 max-h-44 overflow-y-auto">
-                    {selectedError.breadcrumbs.map((b, idx) => (
-                      <div key={idx} className="flex items-start gap-2.5 text-[11px]">
-                        <span className="text-slate-500 font-mono text-[10px] pt-0.5">
-                          #{idx + 1}
-                        </span>
-                        <span className="px-1.5 py-0.5 rounded text-[10px] uppercase font-bold bg-slate-800 text-slate-300">
-                          {b.type}
-                        </span>
-                        <span className="text-slate-300 font-mono truncate flex-1">
-                          {b.target || b.url || "Action"}
-                          {b.text ? ` — "${b.text}"` : ""}
-                        </span>
-                        <span className="text-slate-500 text-[10px] shrink-0">
-                          {formatRelativeTime(b.timestamp)}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {/* Stack Trace */}
-              {selectedError.stack && (
-                <div className="space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-400 flex items-center gap-2">
-                      <Layers className="w-3.5 h-3.5 text-indigo-400" />
-                      Stack Trace
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => handleCopyStack(selectedError.stack)}
-                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-[11px] text-slate-300 bg-slate-800 hover:bg-slate-700 transition"
-                    >
-                      {copied ? <Check className="w-3 h-3 text-emerald-400" /> : <Copy className="w-3 h-3" />}
-                      {copied ? "Copied" : "Copy Stack"}
-                    </button>
-                  </div>
-                  <pre className="p-4 rounded-xl border border-slate-800 bg-slate-950 text-rose-300/90 text-xs font-mono overflow-x-auto whitespace-pre leading-relaxed max-h-60">
-                    {selectedError.stack}
-                  </pre>
-                </div>
-              )}
-
-              {/* Device & Client Details */}
-              {selectedError.userAgent && (
-                <div className="rounded-xl border border-slate-800 bg-slate-950/40 p-3 text-[11px] space-y-1">
-                  <span className="text-[10px] font-semibold uppercase text-slate-500 flex items-center gap-1.5">
-                    <Monitor className="w-3 h-3" /> Client User Agent
-                  </span>
-                  <p className="text-slate-400 break-words font-mono text-[10px]">{selectedError.userAgent}</p>
-                </div>
-              )}
+          ) : (
+            <div className="adm-tablewrap">
+              <table className="adm-table">
+                <thead>
+                  <tr>
+                    <th scope="col">Error</th>
+                    <th scope="col" className="adm-num">
+                      Count
+                    </th>
+                    <th scope="col">Users</th>
+                    <th scope="col">First seen</th>
+                    <th scope="col">Last seen</th>
+                    <th scope="col">
+                      <span className="sr-only">Actions</span>
+                    </th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {groups.map((group) => (
+                    <tr key={group.key}>
+                      <td style={{ maxWidth: 440, wordBreak: "break-word", color: "var(--mce-admin-text)" }}>
+                        {group.latest.message}
+                        <div className="adm-hint adm-code">{group.latest.pathname || group.latest.url || "—"}</div>
+                      </td>
+                      <td className="adm-num">
+                        <span className={`adm-badge ${group.count > 1 ? "adm-badge--warning" : ""}`}>{group.count}x</span>
+                      </td>
+                      <td>{group.users || "Guest"}</td>
+                      <td style={{ whiteSpace: "nowrap" }} title={formatAdminDate(group.firstSeen)}>
+                        {formatRelativeTime(group.firstSeen)}
+                      </td>
+                      <td style={{ whiteSpace: "nowrap" }} title={formatAdminDate(group.lastSeen)}>
+                        {formatRelativeTime(group.lastSeen)}
+                      </td>
+                      <td>
+                        <button type="button" className="adm-btn adm-btn--sm" onClick={() => setSelectedError(group.latest)}>
+                          Inspect
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
             </div>
-
-            {/* Modal Footer */}
-            <div className="p-4 border-t border-slate-800 bg-slate-950/60 flex justify-end">
-              <button
-                type="button"
-                onClick={() => setSelectedError(null)}
-                className="px-4 py-2 rounded-xl text-xs font-medium text-slate-300 bg-slate-800 hover:bg-slate-700 transition"
-              >
-                Close
-              </button>
-            </div>
-          </div>
+          )}
+          {total > PAGE_SIZE ? <AdminPagination page={page} pageSize={PAGE_SIZE} total={total} onPage={(p) => setPageValue(String(p))} noun="errors" /> : null}
+          {view !== "list" && filtered.length > 0 ? (
+            <div className="adm-pager">Errors are grouped within the page shown, by message and route. Switch to List to see every occurrence.</div>
+          ) : null}
         </div>
       )}
-    </div>
+
+      <AdminModal
+        open={Boolean(selectedError)}
+        title={`Error: ${selectedError?.name || "Runtime error"}`}
+        description={selectedError ? `Recorded ${formatAdminDate(selectedError.createdAt)} (${formatRelativeTime(selectedError.createdAt)})` : undefined}
+        size="wide"
+        onClose={() => setSelectedError(null)}
+        footer={
+          <button type="button" className="adm-btn" onClick={() => setSelectedError(null)}>
+            Close
+          </button>
+        }
+      >
+        {selectedError ? (
+          <div style={{ display: "grid", gap: 16 }}>
+            <div className="adm-banner adm-banner--danger">
+              <div>
+                <div className="adm-label">Error message</div>
+                <div style={{ wordBreak: "break-word", color: "var(--mce-admin-text)" }}>{selectedError.message}</div>
+              </div>
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
+              <div className="adm-card" style={{ padding: 12 }}>
+                <div className="adm-label">User</div>
+                <div style={{ color: "var(--mce-admin-text)" }}>{selectedError.userName || "Unknown"}</div>
+                <div className="adm-hint">{selectedError.userEmail || "Not signed in"}</div>
+                {selectedError.userId ? (
+                  <Link href={`/admin/users/${selectedError.userId}`} target="_blank" style={{ color: "var(--mce-admin-accent-bright)", fontSize: 12 }}>
+                    View user profile
+                  </Link>
+                ) : null}
+              </div>
+              <div className="adm-card" style={{ padding: 12 }}>
+                <div className="adm-label">Location</div>
+                <div className="adm-code" style={{ color: "var(--mce-admin-text)", wordBreak: "break-all" }}>
+                  {selectedError.pathname || "/"}
+                </div>
+                <div className="adm-hint" style={{ wordBreak: "break-all" }}>
+                  {selectedError.url}
+                </div>
+                {selectedError.churchName ? <div className="adm-hint">Church: {selectedError.churchName}</div> : null}
+                {versionOf(selectedError) ? <div className="adm-hint">App version: {versionOf(selectedError)}</div> : null}
+                {platformOf(selectedError) ? <div className="adm-hint">Platform: {platformOf(selectedError)}</div> : null}
+              </div>
+            </div>
+            {selectedError.action ? (
+              <div>
+                <div className="adm-label">Immediate user action</div>
+                <div className="adm-code">{selectedError.action}</div>
+              </div>
+            ) : null}
+            {selectedError.breadcrumbs && selectedError.breadcrumbs.length > 0 ? (
+              <div>
+                <div className="adm-label">Breadcrumb history</div>
+                <ol className="adm-card" style={{ padding: 12, margin: 0, listStyle: "none", maxHeight: 180, overflowY: "auto", display: "grid", gap: 6 }}>
+                  {selectedError.breadcrumbs.map((b, idx) => (
+                    <li key={idx} style={{ display: "flex", gap: 10, fontSize: 12, alignItems: "baseline" }}>
+                      <span style={{ color: "var(--mce-admin-text-muted)" }}>#{idx + 1}</span>
+                      <span className="adm-badge">{b.type}</span>
+                      <span className="adm-code" style={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                        {b.target || b.url || "Action"}
+                        {b.text ? ` — "${b.text}"` : ""}
+                      </span>
+                      <span style={{ color: "var(--mce-admin-text-muted)" }}>{formatRelativeTime(b.timestamp)}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
+            ) : null}
+            {selectedError.stack ? (
+              <div>
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: 6 }}>
+                  <span className="adm-label" style={{ margin: 0 }}>
+                    Stack trace
+                  </span>
+                  <button type="button" className="adm-btn adm-btn--sm" onClick={() => handleCopyStack(selectedError.stack)}>
+                    {copied ? <Check className="h-3 w-3" aria-hidden="true" /> : <Copy className="h-3 w-3" aria-hidden="true" />}
+                    {copied ? "Copied" : "Copy stack"}
+                  </button>
+                </div>
+                <pre className="adm-card adm-code" style={{ padding: 12, margin: 0, overflow: "auto", maxHeight: 240, whiteSpace: "pre" }}>
+                  {selectedError.stack}
+                </pre>
+              </div>
+            ) : null}
+            {selectedError.userAgent ? (
+              <div>
+                <div className="adm-label">Client user agent</div>
+                <div className="adm-code" style={{ wordBreak: "break-word", color: "var(--mce-admin-text-secondary)" }}>
+                  {selectedError.userAgent}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+      </AdminModal>
+    </AdminPage>
   );
 }

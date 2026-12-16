@@ -1,0 +1,361 @@
+MAKE CHURCH EAZY - ALL TRANSCRIPTS, WEEK ONE + WEEK TWO (AssemblyAI, 2026-12-14)
+
+######## WEEK ONE ########
+
+W1 VIDEO 1 - WHAT MAKE CHURCH EAZY DOES (full, 4:26)
+====================================================
+[0:00] Hello and welcome to Make Church Easy, a platform designed to simplify church media and empower ministries through technology. Make Church Easy brings Bible presentations, worship lyrics, media management, live streaming, and AI-powered tools into one seamless experience. Whether you are a church media personnel, a professional, a volunteer, or you have little technical experience, Mm, this is designed to make your work simpler, faster, and more efficient. Now in this tutorial, we'll walk you through what the Make Church Easy does. Let's get into it.
+
+[0:44] Projecting Bible scriptures made very easy. Just hit on your click or probably search for a Bible verse. James 3:1, press Enter, and then, um, easy, easy, easy, too easy. All right, so it creates that for you in full screen, and then you can also have the Bible in lower third. That works, right?
+
+[1:14] Okay, let's go to worship or lyrics. So there are two parts. Worship, all right, just Worship.
+
+[1:22] So under Worship, you just have to put in your lyrics, hit on the button, and then you are showing. It has full screen and lower third, so it can feature on your camera feed. You get what I'm trying to say? Yeah. And then in the Worship, you have notes as well.
+
+[1:45] Okay, so you can keep notes. That too, it also works the same way. Hit on the button, you get your full screen, and then you get it in what, lower third. You get it, right? Okay, now moving on to lower third.
+
+[2:04] Moving on to lower third, you just have to pick the one you want to use. Then just hit on Send to, Send to OBS. Then you see that really easy, you can get to change the name, change the title at your discretion. That's what I'm trying to say, at your discretion. All right, there's timer as well, timer.
+
+[2:36] Okay, this is all done in the OBS Studio software, mind you. Okay, this is my OBS software. There's a timer, just hit on the one you want. There are 3 options here, just click on push and start, and then your timer is showing everything inside the OBS. Make Church Easy does this for you.
+
+[3:02] The last thing, all right, is your, um, Verse AI. Verse AI. Just hit on Start Listening. That's easy. Start listening.
+
+[3:17] So as I speak, you see that it transcribes. So go over to the OBS and then let's see we want to show Philippians chapter 4, verse 13.
+
+[3:35] Hmm, did you see that? Did you see that? Oh my, do you see? That's it, that's it. You have it in what?
+
+[3:49] Full screen. You have it in full screen. Okay, so now let's say we want to push Genesis 25:7.
+
+[4:03] Oh my God, this is easy! I mean, this is Make Church Easy, E-A-Z-Y, don't forget. Now in our next video, we are going to show you how to set up the Make Church Easy software. You want to consider subscribing. I see you.
+
+W1 VIDEO 1 - SHORT, ZOOM (1:40)
+===============================
+[0:02] So this is how Make Church Easy actually makes your church easy with just a single click in your OBS stream. For Bible, just click on the scripture and then it shows in either full screen or lower third. Do you see that? You can have lyrics, okay?
+
+[0:25] Just click on the button and you either get it in full screen or lower third.
+
+[0:34] That is your lower third. Hmm, you can also have lower thirds itself. So in just a click, and then they are showing. Just a click, right? Just a click.
+
+[0:50] Do you see how that looks beautiful? And you also have Verse AI. So just click on the Start Listening, make sure your microphone is connected, and then read out your scriptures. All right, so we can see Genesis chapter 1, verse 1.
+
+[1:12] And when you go over into your OBS stream, it is there. All right, so if I say Hebrews chapter 4, verse 6 Mm, how easy does that look? Now, this is Make Church Easy. It actually makes your Sunday easy. In the next video, we are going to show you how to set Make Church Easy up for your Sunday service.
+
+[1:36] Subscribe.
+
+W1 VIDEO 1 - SHORT, NO ZOOM (1:40, same script as zoom)
+=======================================================
+[0:02] So this is how Make Church Easy actually makes your church easy with just a single click in your OBS stream. For Bible, just click on the scripture and then it shows in either full screen or lower third. Do you see that? You can have lyrics, okay?
+
+[0:25] Just click on the button and you either get it in full screen or lower third.
+
+[0:34] That is your lower third. Hmm, you can also have lower thirds itself. So in just a click, and then they are showing. Just a click, right? Just a click.
+
+[0:50] Do you see how that looks beautiful? And you also have Verse AI. So just click on the Start Listening, make sure your microphone is connected, and then read out your scriptures. All right, so we can see Genesis chapter 1 verse 1, and when you go over into your OBS stream, it is there. All right, so if I say Hebrews chapter 4 verse 6 Mm, how easy does that look?
+
+[1:25] Now, this is Make Church Easy. It actually makes your Sunday easy. In the next video, we are going to show you how to set Make Church Easy up for your Sunday service. Subscribe.
+
+W1 VIDEO 2 - INSTALLATION (6:03)
+================================
+[0:01] Hello and welcome to Make Church Easy. In our previous video, we looked at how the Make Church Easy software is able to create scenes for you automatically with just one click. If you have not watched the video, kindly do so. This is Make Church Easy software. Now in this video, I'm going to show you how you can get the Make Church Easy software how to install it, how to set up your church account, and look at the free plans it has, you know, and how to go about it, right?
+
+[0:38] So come with me, let me show you. So head over to any browser, any browser at all, and then type in the URL of the site, which is Make Church Easy. Easy is spelled E-A-Z-Y.
+
+[0:54] Eazy.com, and then just hit on enter. Then you are going to land on this page. Now just click on the download button at the top here. So this, this, um, software works for both iOS or macOS and Windows PCs. All right, so download by clicking on the download button and then hit on Start Download.
+
+[1:34] Alright, so now when your downloading is done, you just have to go back to your File Explorer and let's install it. So right-click right-click on the file and choose Run as Administrator, then click Yes.
+
+[1:54] Click on Yes.
+
+[2:01] Over here, we are going to choose Next. Click on Next, then you wait for the installation to complete.
+
+[2:17] So after the installation is completed, just click on Next, then tick the two and click on Finish.
+
+[2:34] Then onto this page, what we are going to do is start creating our accounts. So just click on Continue in Browser. Click on Continue in Browser, and it's going to take you to this page. This is where you are going to create your account. So come over to the bottom here and click on Create an Account, then fill in the details.
+
+[3:11] Then if you have a referral code, just input that here and then click on Start 1 Month Free Trial. Then you just wait for your account to be created, right? Then you're going to get an email, so just type in your email here. sorry, your verification code, 95, and then click on Verify and Continue.
+
+[3:53] So from this page, just click on this Refresh button.
+
+[3:59] And it's going to take you to your page. This is your page you created for either your church or for personal use. Okay, all right, so let's go over to billing. Let's go over to billing.
+
+[4:18] So over here at billing, you see your current balance. Right? You see your current balance. Then when you go over to subscription, when you go over to subscriptions, you're going to see the various plans we have here, right? We have the basic plan, we have the growth plan, and we have the pro.
+
+[4:39] All of these plans have their majors, okay? They have the features they are going to give you. They have their features they are going to give you. So just go through them carefully, read, make sure you read the outline and subscribe to any of them you want to go with. All right, then go back to your dashboard.
+
+[5:05] Then this is your dashboard, okay? This is your dashboard for you and you are done. You have installed the Make Church Easy software, you have created an account and You probably subscribed already. I'm sure you did that. Okay, so in our next video, I'm going to show you how we are going to connect the Make Church Easy software to our OBS Studio software.
+
+[5:34] All right, we are going to show you how you can connect the Make Church Easy software to our OBS Studio software to be able to use everything in there. OBS software, you know, push the Bible, push the lyrics, the countdowns, and then the lower thirds and all that. So make sure you subscribe to this channel. I'll see you in the next video.
+
+W1 VIDEO 3 - CONNECT MCE TO OBS (5:59)
+======================================
+[0:01] Hello and welcome to Make Church Easy, or MCE for short. Now, in our previous video, I taught you how you can get the MCE software from its website, how you can install it on your Windows PC, and how to set up your church account with MCE. If you haven't watched that video, kindly do so. Now, in this video, I'm going to walk you through a step-by-step process on how you can connect the MCE to your OBS Studio. Let's get started.
+
+[0:35] So just open your MCE, then what you are going to do is just go straight to Enter Parent Code and click on it. Now it says you have to enter your parent code. Okay, so just go to your browser and type in Make Church Easy eazy.com. Click on enter and then just log in into your account. Log in into your account, the account you created with Make Church Easy.
+
+[1:10] Yes, just log in into your account. Then go over to devices here, click on generate pairing code, and just copy this code here. Click on copy code, come back to your MCE and paste it here. Then click on authorize.
+
+[1:30] Right now, onto this page over here, we are going to connect it to the OBS. So launch your OBS Studio, go over to tools, click on WebSocket server settings. And then check Enable Web, the first option, and check the second option as well. Click on Apply and click on OK. Go back to your MCE software and click on Setup OBS. Over here, you are just going to click on Test Connection.
+
+[2:14] Boom! And we are connected. All right, we are just connected. So click on continue. Then we are going to copy the Bible control dock.
+
+[2:25] Click on copy, go to OBS, come over to docks, click on control browser docks, then put in the name MCE, Make Church Easy, and paste the URL. And click on Apply, then click on Close. Then great, you have your MCE doc already ready for you. Yes, so just position it there, you know, anywhere is fine. You can put it here or, you know, here, right?
+
+[3:01] Anywhere is fine. So I just like my here. Now, if you notice something, Make Church Easy created a scene for you automatically.
+
+[3:13] You are wondering how did they do it? Yes, that is the beauty about Make Church Easy. That's the beauty about Make Church Easy. It creates your scenes and your sources for you automatically. You just relax, I'll walk you through how it works, alright?
+
+[3:27] So explaining these features here, there's Bible, there's Worship and Notes, there's Media, there's Ministry and Multi-View. Bible will project your Bible for you. Worship and Notes will give you song lyrics and then notes, right? Media would, um, help you import pictures and videos, video patterns and all that. Over here at Ministries, you can push your timer, your lower third, and your ticker.
+
+[3:55] And then under Multi View, you can get your PIP and then your side-by-side stuff. You get, you Yes, so just go over to Bible and let's just do a test run, okay? So supposing we just want to push a Bible, we don't have any Bible in here, right? So just watch closely. So I'm just going to type Matthew 27:5, then you click on Enter.
+
+[4:24] When you click on Enter, did you see that? Automatically it just happened. I didn't even have to click on the verse. That is Make Church Easy for you. This is Make Church Easy.
+
+[4:35] Make Church Easy, right? Make Church Easy. So when you are done with your, you know, setup, just go over to your Make Church Easy and then just let's complete the setup. Click on Continue and click on Go to Dashboard, and that's it. All right, that's it.
+
+[4:55] Here you have your Make Church Easy dashboard here for you. You don't really have to do much here because everything you need is over here. Like, do you understand? Everything you need is over here. So just change your verse, change your verse, and then it changes.
+
+[5:16] Change your verse and then it changes. And you see how prompt that is.
+
+[5:25] Like, I mean, this is Make Church Easy. Can you— you want to get this software, like, you really have to get it. There are lots more features in this for you. So we have successfully connected the Make Church Easy dock to our OBS Studio. Make sure you subscribe to this channel and press on the notification bell for our next video.
+
+[5:55] I'll see you.
+
+W1 VIDEO 4 - MEET THE DOCK (6:16)
+=================================
+[0:00] Hello and welcome to Make Church Easy. In our previous video, I showed you a step-by-step process on how you can connect the MCE software to your OBS Studio for it to become a dock inside the OBS Studio where you are going to be using the OBS Studio and the MCE dock together, right? If you haven't watched that video, kindly do so. Kindly do so. In this video, I'm going to take you through a quick tour on the Make Church Easy dock inside the OBS.
+
+[0:35] So if you open your OBS Studio after connecting and you see this, um, couldn't load page here, don't panic. One thing you have to know is you can't use the dock without opening the MCE application. Okay, you have to open the application and then open your OBS Studio and be using it side by side, right? That's how it works. It doesn't necessarily mean that you have to be using the application alongside.
+
+[1:16] So now I have my Make Church Easy opened. So if I click on this link here, it's going to just reload and I'm going to get my dock here, right? So let me take you through a quick tour. So Bible, all right, Bible here is going to enable you to project your Bible verses both in full screen and lower third, right, to your program scene. To your program scene.
+
+[1:45] Then onto Worship and Notes, you can project your song lyrics and then your notes as well.
+
+[1:57] So the preacher is preaching and he wants you to put out some notes to the screen different from scriptures or different from lyrics. You can use the Notes window here, right? Then for Media, you can import your pictures and your videos. And if you have already made animated pictures and videos, you can import them under Media. Then under Ministry, you have your ticker, your lower third, and your timer.
+
+[2:25] You can push all of that from this window. Then Multi View, you can project your side by side Speaker plus scripture scene into your OBS from this window, multi-view, right? Then we have broadcast. Then we have broadcast. So for broadcast, you can put, um, you can go live to multiple social media platforms, either all at once or you want to just single them out.
+
+[3:00] Just enter your streaming key, click on Start, and then you start streaming all inside the Make Church Easy together with your OBS, right? All inside the dock, all inside the dock. So that is the features you, you need to know for now, right? Then if I should take you through the menu, through the menu of the MCE dock you have your search placement, right? So let's say your dog, you want to— you don't want your search, your search and placement here, but you want it at the bottom.
+
+[3:36] Just change it to bottom only, right? And then you have it here, you have it there. Do you see that, right? Then for Dog Family, you can change your, your font style, you can change your font size over here, and then you can even either send the outputs to OBS or vMix. So MCE works for both OBS and vMix, right?
+
+[3:59] In our subsequent videos, we'll go deeper into that. Then you can change your appearance, right? You can either change it to light or you can change it to dark. You can change your color theme to whichever color you want, all right? Then you can give it a glass surface, a glass look, transparent, You know, all these options are here for you to just play around with.
+
+[4:21] Then if you don't speak English, you can go French or Spanish. Then for Bible search, you can auto-send your keyword and verses to OBS, right? We'll go really, really good to that in our next videos. Then under Advanced OBS Output over here, there's program background, so you can either turn it on or off. Then you can either choose to make all your sources display, you know, all turned on, or you can only show the active MCE content.
+
+[4:57] All right, then there's a playback for you. Then there's also hide slides versus while the lower third is showing. All right, that is also there. Then you get to see history, history of all the scriptures you have pushed, you know, so far throughout the whole service, can get to see them. Then there's also broadcast, like I already said.
+
+[5:24] Then supposing you are using and your OBS disconnect, just come here, click on reconnect to OBS, and then it will connect back to your OBS. Then onto this, um, Reset button here, it says Clear All MCE Scenes. So if you want to clear all your MCE scenes and you don't want to have— you don't want to be using the MCE scenes, or you have probably messed the whole thing up and you want to start all over again, just come here, click on Clear, and then Clear All, right? Then it clears all. So let's now project a Bible verse like service is going on and you want to push a Bible verse to your external screen.
+
+[6:09] Can we start? All right, let me show you how to do it.
+
+W1 VIDEO 5 - PROJECT BIBLE VERSES (3:31)
+========================================
+[0:00] Say we want to project John 316, then you press on the verse, right? The moment you press on your verse and then it goes live, right? So this is in lower third. So when you come over to the bottom here, you're going to see full and LT. The LT means lower third.
+
+[0:28] So the one you are seeing here now is the lower third. Then if I switch it to full, it's going to cover the entire screen, right? The lower third will work with your camera, um, feed. So as the person is showing, or the person reading the scripture is showing, the scripture is also showing, right? So If you want to also push your Bible verse manually, you just come over to this Books and Chapters, um, option here.
+
+[1:04] I just pick your chapter. So we shot, um, John, uh, John, right? 3, and then what, 16, and then you select it and then it goes live for you, right? So if you want to change your translation, just come over to the top here. There's option— there are multiple Bible translations here already for you.
+
+[1:34] So just get any of them you want, click on it, and then, right, if you click on your next verse, you see how quick that was. You click on your next verse, it's going to quickly show for you, right? Now let's say you want to clear this whole, um, Bible presentation here, right? So you come over the way to the bottom here, you're going to see this, um, eye icon there. You see it has a slash through it, just click on it and then it's going to Turn off the Bible scripture.
+
+[2:12] It's going to turn it off, right? Then you probably want to find all the list of Bible, um, scriptures you have shown during the service, okay? Just come over to the top here and click on it, and then click on this next button here. Right now, these are the list of scriptures I have shot while I even open the OBS right now. So you remember I shot John 3:16, then I pushed it to verse 17, right?
+
+[2:45] So if you click on it, it's quickly going to go into your, your life. Did you see that? Yes, quickly goes into your life.
+
+[2:58] So in our next video, I'm going to show you how The preacher can just be preaching, he will just mention a scripture, says Philippians chapter 4:3, you just have to sit, watch, and then Make Church Easy will just push the scripture to the program scene for you. You want to watch that one, you really want to get that tutorial video. I'll see you in the next video. Subscribe.
+
+######## WEEK TWO ########
+
+W2 VIDEO 1 - VERSE AI (12:47)
+=============================
+[0:00] Hello and welcome to Make Church Easy, or MCE. If you have been following our playlist, good job, good job. You are finally on to the 6th video. Now in this video, we are going to show you how you can get your VSEI connected with your OBS. Let the scripture just come from the mouth of the speaker and it pushes to your OBS.
+
+[0:26] Can we do that? Yes. So let's start, right? So you have to make sure all the time that your Make Church Easy software is opened together with the OBS so that— you remember I told you in the first video— so that they can both be talking, right? So you first go over to the dashboard and you're going to see Verse AI very big here.
+
+[0:55] Just click on Open Verse AI here. Just click on it and then it brings you to the page here. All right, or you can just go back to the dashboard, click on Transcripts here, and then select Verse AI, right? And then it brings you to the Verse AI page. Okay, then Before you start or click on Start Listening, you have to make sure you do two things, all right?
+
+[1:30] The first one is you have to make sure that your microphone coming from the preacher is selected here, all right? So in this case, or in this video, I am going to be using this microphone setting here, right? So I'll check my microphone, and then I'm also going to make sure that my Scripture Assistant, um, dock is inside my OBS. Okay, so that's it, that's it here. If it is not, right, just click on this button here, it says OBS Setup Guide.
+
+[2:16] Click on it, and then this is the, the URL. All right, just click on Copy URL, click on Got It, and then go over to your OBS. Go over to Docs, come to Custom Browser Docs here, click on it, then give it a name, and then just paste it here. Right, so paste it here. Click on Apply and then click on Cancel.
+
+[2:44] Then you are going to get this dock like this, right? This dock here. So you just find a place to put it, then you get your dock like this, right? So it's going to see Connected here, Connected that is up here. Yeah, then in your Make Church Easy software as well, it's also going to see, um, Broadcast Connected.
+
+[3:08] Broadcast connected. All right, so now let's start. So if I click on Start Listening, make sure you are connected to the internet, right? To make sure your system is connected to the internet, and then you, you, you start moving. So do you see that it's reading over here?
+
+[3:35] Right, it says what? Live transcript. So everything I'm saying right now is reading— I mean, it's actually showing itself here. If I go over to the dock here, if I go over to the dock here and I click on this button here, so there are 3 buttons here, right? The first one is for the queue and then the transitions.
+
+[4:01] Sorry, the suggestions. The second one is for the live trans— transition or transcription. Yes, that's the word, the live transcription. Then the last button here is for your verse history, right? So any verse that comes up is going to save in the history here.
+
+[4:23] So where we are going to be working most often is here and then here. So here is your queue space and then here is your suggestion space. So explaining queues— queue, um, queue means that when I push a suggestion, it comes to my queue.
+
+[4:50] Do you understand? Yeah, when I push or when I click on a suggestion it comes to my cue. Did you see that? Yes, that's the cue. And for the suggestion, it works in a way that when you are speaking or when the, the scripture is being projected, if I say John 3:16, do you see that?
+
+[5:17] It comes straight to my It comes straight to my queue, right? There's a way, or there's a setting, you can just make it come to your suggestion, or you can just make it come to your queue, right? That is the two options we have here. Okay, so when you go over to settings here, when you go over to settings in the Scripture Assistant You have the option to push the Verse AI in its full or its lower third. Did you see lower third?
+
+[6:00] So that's lower third, yeah. Or it just comes in full, okay.
+
+[6:06] Then for the auto push button here, and we have auto push queue to broadcast. Meaning that when the preacher man is preaching and he or she quotes a scripture, that particular scripture will go straight to the queue. It says auto-push Bible references to broadcast preview. Okay, so the queue will move straight to the preview. This place, this queue, everything that comes into this queue will go straight to the preview.
+
+[6:53] Then for the next setting, it says auto push suggestion to broadcast, meaning that every suggestion that comes here will push straight to the preview. So let's test it, let's test it. So let's test the first one, um, so, um, the window, 15 seconds. So I want it very fast, okay? So you should set it to maybe 3 seconds.
+
+[7:25] The moment it comes to the push— sorry, the moment it comes to the queue, within 3 seconds it should go to my preview. Right, I think you understand better.
+
+[7:38] Yeah, so 3 seconds is set and then it sets the queue, right? So if I go to my Verse AI window here and I say John 3:16, do you see that they come straight into your queue? It comes straight into your queue.
+
+[8:02] Genesis verse 1. Genesis chapter 1, verse 1.
+
+[8:08] You see that it comes straight into my queue. Hebrews 3, verse 4.
+
+[8:17] Then it changes into my preview as well. Do you see that? Yeah. Exodus chapter 4, verse 5.
+
+[8:29] Matthew 6:4, verse 5, verse 6, verse 7.
+
+[8:43] Okay, now this is the best AI going straight into my queue. Okay, how about every suggestion I see go straight into the preview? So you go over to Settings and then you turn on this Auto-Push Suggestion to Broadcast. Just turn it on and then— okay, so suggestion means that when the preacher is preaching and He's not too sure about the verse. Maybe he's talking about, seek ye first the kingdom of God and all other things shall be added unto you.
+
+[9:29] Okay, so do you see that? My— that was my suggestion, right? So I didn't quote— note, I didn't quote a scripture, but I was rather saying a suggestion. And then that suggestion came automatically to the preview.
+
+[9:48] So if I want to try again and I say, in the beginning God created the heavens and the earth, you see, that was my suggestion and the suggestion has come into the preview. I hope you get it. Yes, that, that's how it works. That is how it works. So you can go on and on and on and on.
+
+[10:11] With your, your test. And then you also have the other translations here, okay? You have other translations here. So if I want it in NKJV, I just click on it, right? And then it's going to change to NKJV.
+
+[10:33] So if I say Mark 4:11 Do you see that? It changed to NKJV and then Mark 4:11 came. Note that Make Church Easy doesn't push your live scripture AI or your live scripture as you speak. It doesn't push it automatically to your program. Note, it doesn't push it to your program but rather to your preview.
+
+[11:11] That's the difference, right? That is Make Church Easy. That's what makes it easy— sorry, makes it different from the other, um, softwares, right? So it pushes it to your preview alone, not to your program. For the program you are to push it to your program, right?
+
+[11:34] You are to push it to your program. It doesn't push to your program itself. Yeah, that's it. So you have, um, coins or you have credits as you go, right? Comes with your subscription.
+
+[11:51] So don't worry about that. It can take you throughout your whole service, right? It can take you throughout your whole service.
+
+[12:02] So this is about the LifeEI or the VerseEI or Scripture Assistant, right? This is just about it, right?
+
+[12:19] Let me stop it here, then stop listening.
+
+[12:25] So this is just about it. This is how it works. It's quite easy and simple to navigate around. Okay, so make sure you like, make sure you subscribe, and I'll see you in the next video.
+
+W2 VIDEO 4 - NOTES, ANNOUNCEMENT & COUNTDOWN (6:49)
+===================================================
+[0:01] So aside Make Church Easy giving you Bible versions, I mean multiple Bible versions, giving you worship lyrics, and you know all the amazing stuff you know Make Church Easy does or gives you, it also goes beyond by giving you countdown. It gives you lower third, it gives you sermon notes, and it gives you a timer as well, okay. So in this video, I'm going to show you how to do all of that. So kindly watch the video to the end. All right, so if you want to project the sermon notes, come to Worship and Notes, right?
+
+[0:40] Then select User's Notes, then click on Add here, then give it a title. So you say Sermon, Sermon. Okay, then you type the content of the sermon. Or the notes you want to give to the congregation. So you say, God loves us.
+
+[1:04] Oosh, yeah, God loves us, right? Then maybe you see John 3:16.
+
+[1:13] That'll be, um, scripture reference, okay? Then you click on Save. Then you just click on the same one. So when you click on the same one, it's going to show like this. So this is showing over your camera, okay?
+
+[1:29] It's showing over your camera. So this is in lower third, and then you can also have it in what? Full screen. You can also have it in full screen. Yeah, so that's it, that's it there, right?
+
+[1:44] And then moving forward, if you want to Add, um, announcements. Okay, come over to Ministries, click on Lower Third. Then before you, you, um, select your lower third theme, go back to your Make Church Easy software and click on Templates and Graphics and click on Broadcast Graphics. Okay, then you Go all the way and select the Announcement tab. Okay, select the Announcement tab and then choose, um, whichever, um, tab that suits you.
+
+[2:27] Okay, so I want to go with this, so click on Add to OBS Dock. Then come back to your OBS, um, and then Click on the refresh button at the top here. It's going to refresh the whole thing. Okay, then this is your lower third here. So click on theme and click on the drop arrow.
+
+[2:52] Then you're going to look for the, the theme we added. So the name is what, Moment Plus Timer. So that is this. So click on it. Click on it and then just click on Send to OBS.
+
+[3:12] It gives you the option to also, um, change the name, the heading, and then the tagline as well. Okay, so do you see that it's projected already? Yes. So this is for announcement. Okay, you can use this for a quick announcement.
+
+[3:32] All right, during service, during service. Then let's say you want to add a ticker, you want to add a ticker, click on ticker here. And then if you want to find multiple tickers, okay, go back to the MCE software and then click on tickers. When you click on tickers, you have about 8 tickers here. Okay, choose the one you, you, you get obsessed with.
+
+[4:04] So just click on Add to OBS. The name is what? Emerald Green. So come back to your dock here and refresh it. Okay, refresh it.
+
+[4:19] Then click on this drop arrow and then click on Emerald Green. Okay, click on Emerald Green. Then you have to add a content. What do you want to show inside the ticker? So you're going to type it in the message box.
+
+[4:36] So you can see Make Church Easy, MCE, and click on Add Message. Okay, when you add message, it's going to, um, list here. Then just click on Send to obs. Did you see that when I send the ticker, the lower third pushed up? Yeah, so that is what MakeShadesEasy does for you.
+
+[5:05] So you see how beautiful this is looking? Your ticker at the top, your ticker below, and then your timer, your announcement showing on top as well. All right, then the last one you're going to look at is countdown. So go to time here. Everything is in the Ministries, um, page or in the Ministries doc, right?
+
+[5:29] So, um, I want to go with this timer here. Okay, so let's see, 5 minutes is too much. I want to do it 1 minute. Click on this pencil icon. Close the time and then just change, change your time.
+
+[5:46] So you see 1 minute and then click on the correct sign. Then when you are satisfied, click on push and start. Then it goes to your OBS. Okay, then it's showing inside your OBS.
+
+[6:05] So make sure, and because it's service All right, make sure you have everything set and ready before service starts. All right, before service starts. Then now in our next video, how about we put everything together, right, from our first video, all the knowledge we have acquired so far. We put all of that together and we Work it out like it's a Sunday service. Can we do that?
+
+[6:39] Okay, so kindly subscribe to this channel and don't miss our next video. I'll see you. Bye.
+
+
+===== W2 V2 — Worship =====
+
+[0:00] Hello and welcome to Make Church Easy, or MCE for short. Now in this video, I am going to show you how you can, you know, send your lyrics slides from the worship and notes doc, how you can manually add lyrics, and then how you can also import lyrics from your Easy Worship and Songbird file. Did you understand that? Yeah, how's you— simply how you can just import your songs, all your songs in your Easy Worship into the MCE doc. Do you understand?
+
+[0:36] Yes. So let's start. So of course, open your OBS and then open your MCE software as well. Then go over to Resources and then click on Worship. I said go over to Resources and click on Worship.
+
+[0:56] Then you get this window here for you. Then what you are going to do is we first want to manually type the lyrics, okay? Let's first manually type the lyrics. So come over to this button here which says Add Song and click on it. Then over here, this window, it says the song title, put it here.
+
+[1:22] Right? And then the artist, the writer of the song, and then you put the actual song— I mean, the lyrics of the song— in this box here, right? So let me type my lyrics here.
+
+[2:14] Okay, and then one trick I want you to know is that when you are typing in your lyrics and you want to separate your chorus, all you have to do is to just leave a space in between your verse and the chorus. Okay, and then it will create another slide over here for you. So this one becomes my chorus. Then this one become my verse 1, right? So when you are done, hit on Save Song, right?
+
+[2:50] When you click on Save Song and you go over to the WorshipDoc, just click on the Refresh button here, and then you see that, um, the song I typed is over here. Okay, the song I typed in the MCE software has appeared in the, the dock inside the OBS, right? So that is the song there, all right? That is the song there. So this is how you can manually add lyrics.
+
+[3:24] So if you want to just push it, just click on it and then it opens the slides in the song for you. Right, so on the first look, this is how it looks when you click on it. One single click, it opens the slides of the song for you, and then you can just push it verse by verse or whichever way you want it. So this is in lower third, I want it in full, and then it goes in full. Right, so when you click on the next and then it goes like that, right?
+
+[4:05] If you want to clear it, then you just click on this eye icon here and then it hides it. All right, and then it hides it. If you want to bring it back on, just click on the verse again. Did you get that? Yeah, click on the verse again and then it brings it back on.
+
+[4:24] Yeah, so that's how to manually add or manually type a song. All right, so now let's look at how you can import your songs from your Easy Worship database. So come over to the plus add song button here, click on it— sorry, sorry, go to more tools, and then all the way down you're going to see import Easy Worship.
+
+[4:54] So click on that, and the amazing part of this is it searches through your system and then it automatically finds the Easy Worship song database.
+
+[5:09] So I want to show you where my Easy Worship song database is. Right, so on my system, look at the, the path: Documents, um, SoftTouch Easy Worship, Default, and Database. All right, then if you look at this closely, do you see that? Documents, SoftTouch Easy Worship, Default. So the moment you come to More Tools and you click on Import Easy Worship, it looks for where the, the Easy Worship database is, the song database is, finds it, and then it just puts it there for you.
+
+[5:55] So all you have to do is click on Import and then it does its thing. It imports all the song into the MCE software and the dock inside the OBS as well.
+
+[6:11] So this can take some few minutes.
+
+[7:14] Then hooray, all your songs get imported. So I have 471 songs, right? I have some pictures, 17, and I think when you're done, click on it and then That's all your songs from Easy Worship. Everything is here. Every of your songs is here, right?
+
+[7:36] So when you go back to your MC, your OBS, and then you click on this refresh button at the top here, right, it will refresh and give you all the songs from Easy Worship. Isn't this beautiful? So easy, so easy. Make Church Easy, the one-click software, the one-click software, right? Another interesting feature you can get or you can use is getting or setting your songs in a list.
+
+[8:15] So supposing the choir wants to sing a particular hymn this Sunday, you can set it aside so that when they start singing, you just— you can just go over there, click on it, and then the, the, the lyrics are just showing, right? So if you want to do that, um, let's see, this is a song, My Jesus I Love Thee, right? So all you have to do is just right-click on the song, okay? Right-click on the song and click on Add to Schedule. Right, add to schedule.
+
+[8:49] Now, where do you find your scheduled songs? Where do you find your scheduled songs? Go over to this icon here, this one, click on it. All right, when you click on it, you see that all the songs you added are going to appear here. So this is the one I, I selected, right?
+
+[9:08] So if I click on it, you're going to see that it's going to go into my preview And then it will just like start easy for you. So it has all the slides here, and so from slide 1 to slide 17. So as they are singing, you can be pushing them slowly and be pushing them slowly, right? I'll be pushing them slowly and then it follows it like that for you. All right, then now you can also search for, for songs, right?
+
+[9:48] You can search for a particular song. You can search for a particular song. You can search for a particular song. So, um, let's say I want to search for— we're in Christmas, so let me search for Jingle Bells. Oh, it's already here, right?
+
+[10:05] So that's Jingle Bells. Click on it, it opens all the slides for you together with its chords and verses. Then that's a song, just click on it and then that's it. That is it showing for you and it's prompt, like prompt on a click. This prompt on a click, prompt on a click.
+
+[10:30] Yeah, okay, so I'm I hope that you would be able to manually add your lyrics to the MCU doc inside the OBS, and you can also import your songs from Easy Worship into the MCU doc inside the OBS. All right, in our next video, we are going to make it look like your church.
+
+[11:01] I'll leave you in suspense. I'll see you in the next video.
+
+
+
+===== W2 V3 — Themes =====
+
+[0:00] So you can have your theme looking exactly like this, um, with this, um, frame where you have your Bible scripture at the top, the reference below, your logo there, same one, you have the date, and then, you know, your social media handle there. You can actually have it in full screen and then have it in lower third as well. Okay, so the moment you change your scripture and then it pushes for you like that, right? You can actually do this if you watch this video to the end. So let me show you how it's done.
+
+[0:41] All right, so when you open your Make Church Easy software, right, you're going to land on the dashboard. So go all the way to templates and graphics. And then select Themes. When you select Themes, um, you have some themes here already, right? These are the ones imported from Easy Worship.
+
+[1:07] So just toggle it to preview in full screen. Then we are going to look for this particular theme, okay, called Red Ember Frame. Right? Just click on Add to My Themes, scroll to the top, and then click on Customize. When you click on Customize over here, you get the advantage to change maybe the text, change the logo, change the date, and whatever.
+
+[1:43] Okay, so follow me, let's do the changes. So I want to change— I want to first of all change the background. Okay, I don't like the red, so I'm going to come over here and then I'm going to scroll down. Then I'll click on Add a Picture from This Computer. Then, um, I'm going to choose any picture.
+
+[2:14] All right, okay. So supposing you are not finding any picture on your machine, you can just, um, use these pictures imported from Easy Worship. That is after you imported your songs into the, so the application. So I'll go with the Blue Paint, click on it, and then it changes the whole background for you. All right, then I want to change this logo, so scroll all the way down and then you're going to see all the layers here.
+
+[2:48] So this is the left logo and that's the right logo. So come over here and click on Choose File, then select your logo, okay? Then click on the right And then click on Choose File and then select your logo as well. It's not compulsory that you have to use two logos, right? To your discretion.
+
+[3:15] Okay, then I want to change this, um, text here to Simon. Okay, and change same one. Then I want to change the color to white, white. Then I want to change the date to 1st December, um, 10th December, right, 2026. Good.
+
+[3:42] Then let's change this social media handle here to Make Church Easy. Make— sorry, Make Church Easy. The easy is spelled E-E-Z-Y. Okay, and then I want to change the color or the background of this to black.
+
+[4:16] Black. All right, so I have black. Then I want to change the, the reference to black as well. So click on the text and— no, that's not text color. So scroll down and then click on and then push it to black.
+
+[4:35] Okay, you can choose to increase the size of the text, so just click on it, click on the whole text, and then Yeah, this is size. So just push this button up. So 70 is fine. And then when you're done, hit on Save, right? Hit on Save.
+
+[5:03] When it's done saving, go over to your OBS, come all the way to Quick Edit, make sure you select Background. Then make sure it's on theme. Then what you are going to do is search for the theme you edited. So do you remember, it was Red Ember, right? So this is it, this is what I edited, right?
+
+[5:30] So click on it and then click on save changes. Then that's it there, that's it there. Very beautiful. So the moment you change your scripture it picks that frame. It doesn't change it, just picks that frame, and then it's projecting for you.
+
+[5:50] Can have it in lower third as well. You can have it in lower third as well.
+
+[5:57] Okay, then now supposing I want to, um, compare two scriptures, right? I want to have New King James and then um, NLT projecting at once on the screen. What I'm going to do is come all the way to the top here, this three dots, um, that are vertically drafted there, click on it, and then the first option there is Compare Translations and Passages. Just click on it once. Then you want to leave it at Translations, okay, leave it there, and then This is the button to turn on the compare translation, so turn it on.
+
+[6:39] Then you have the option to either choose it, um, to either show the scriptures side by side, okay, or you can show it top and down. So you see that side by side or up and down, so that is, um, line by line, okay. So I want one scripture to show, um, New King James, and I want the other one to show New Living Translation. So click on Save, click on your scripture, right? Click on your scripture and you are going to have the two translations there.
+
+[7:20] So do you see it? Do you see your two translations here? So you have what he has. So this is the first translation, and then this is the second translation. Yeah, so that's it for you.
+
+[7:35] Okay, or you can, um, if you want it, um, side by side, come to the dot here, click on Compare, and then change the line by line towards side by side, and click on Save. Then just change your scriptures. Right, just change your scriptures. So, um, supposing you want to increase the size of the, of the, um, um, of the, the reference of the verse. Yeah, supposing you want to change the, the size of the Bible verse, come over to, um, Quick Edit.
+
+[8:20] When you click on Quick Edit, scroll down, scroll down, and you're going to see Style. You're going to see Font Size. So just increase this, okay? Increase this a bit and then click on Save Changes, okay? So you see that it will affect the preview there.
+
+[8:45] Okay, so that is how to set up your theme, make it look like your church, and then how to compare scriptures with a theme. Okay, now in our next video, I'm going to show you a step-by-step process on how you can, um, push your buttons from the notes and announcements or how the note and announcements and the countdown, how they all, um, work, right? How they actually work. So subscribe to this channel.
+

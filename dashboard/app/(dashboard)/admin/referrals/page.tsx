@@ -2,7 +2,6 @@
 
 import { useEffect, useMemo, useState, useCallback } from "react";
 import {
-  AlertTriangle,
   CheckCircle2,
   Gift,
   Loader2,
@@ -11,8 +10,18 @@ import {
   TrendingUp,
   Users,
   Wallet,
-  X,
 } from "lucide-react";
+import {
+  AdminPage,
+  AdminModal,
+  AdminConfirm,
+  AdminBanner,
+  AdminLoadError,
+  AdminSkeleton,
+  useAdminToast,
+  describeAdminError,
+  formatAdminDate,
+} from "@/components/admin/AdminUi";
 import {
   getAdminReferrals,
   setAdminReferralPayoutSent,
@@ -35,29 +44,21 @@ const STATUS_FILTER_LABELS: Record<StatusFilter, string> = {
 
 function formatDate(value: string | null): string {
   if (!value) return "Not yet";
-  try {
-    return new Date(value).toLocaleDateString("en-US", {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-    });
-  } catch {
-    return value;
-  }
+  return formatAdminDate(value, { time: false });
 }
 
 function userLabel(user: ReferralListItem["referredUser"]): string {
   return user?.name || user?.email || "Unknown user";
 }
 
-function SkeletonBlock({ className = "" }: { className?: string }) {
-  return <div className={`animate-pulse rounded-2xl bg-gray-800 ${className}`} />;
-}
-
 export default function AdminReferralsPage() {
   const [data, setData] = useState<AdminReferralOverview | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [loadError, setLoadError] = useState("");
+  const { toasts, notify } = useAdminToast();
+  const [payoutTarget, setPayoutTarget] = useState<{ row: ReferralListItem; markSent: boolean } | null>(null);
+  const [searchError, setSearchError] = useState("");
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>("all");
 
@@ -80,10 +81,11 @@ export default function AdminReferralsPage() {
 
   const load = useCallback(async () => {
     try {
+      setLoadError("");
       const result = await getAdminReferrals();
       setData(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load referrals");
+      setLoadError(describeAdminError(err, undefined, "Failed to load referrals"));
     } finally {
       setLoading(false);
     }
@@ -111,20 +113,20 @@ export default function AdminReferralsPage() {
     }
 
     try {
+      setSearchError("");
       const res = await fetch(`/api/admin/users/search?q=${encodeURIComponent(query.trim())}`, {
         credentials: "include",
       });
-      if (res.ok) {
-        const json = await res.json();
-        const users = json.users || [];
-        if (type === "referrer") {
-          setReferrerResults(users.filter((u: any) => u.id !== selectedReferred?.id));
-        } else {
-          setReferredResults(users.filter((u: any) => u.id !== selectedReferrer?.id));
-        }
+      if (!res.ok) throw new Error(`User search failed (HTTP ${res.status})`);
+      const json = await res.json();
+      const users = json.users || [];
+      if (type === "referrer") {
+        setReferrerResults(users.filter((u: any) => u.id !== selectedReferred?.id));
+      } else {
+        setReferredResults(users.filter((u: any) => u.id !== selectedReferrer?.id));
       }
     } catch (err) {
-      console.error("Search error:", err);
+      setSearchError(describeAdminError(err, undefined, "User search failed"));
     } finally {
       if (type === "referrer") setSearchingReferrer(false);
       else setSearchingReferred(false);
@@ -153,7 +155,7 @@ export default function AdminReferralsPage() {
         throw new Error(json.error || "Failed to assign referral");
       }
 
-      setAssignSuccess("Referral linked in database! No email was sent.");
+      setAssignSuccess("Referral linked in the database. No email was sent.");
       setTimeout(() => {
         setShowAssignModal(false);
         setSelectedReferrer(null);
@@ -167,19 +169,24 @@ export default function AdminReferralsPage() {
 
       await load();
     } catch (err: any) {
-      setAssignError(err.message || "Failed to assign referral");
+      setAssignError(describeAdminError(err, undefined, "Failed to assign referral"));
     } finally {
       setAssigning(false);
     }
   };
 
-  const togglePayout = async (row: ReferralListItem) => {
-    const sent = isPayoutOwed(row);
-    if (!sent && !window.confirm("Mark this payout as not sent? It will show as owed again.")) return;
+  const askPayout = (row: ReferralListItem) => {
+    setError("");
+    setPayoutTarget({ row, markSent: isPayoutOwed(row) });
+  };
+
+  const confirmPayout = async () => {
+    if (!payoutTarget) return;
+    const { row, markSent } = payoutTarget;
     setPayoutSavingId(row.id);
     setError("");
     try {
-      const result = await setAdminReferralPayoutSent(row.id, sent);
+      const result = await setAdminReferralPayoutSent(row.id, markSent);
       setData((current) => {
         if (!current) return current;
         const referrals = current.referrals.map((item) =>
@@ -191,8 +198,10 @@ export default function AdminReferralsPage() {
           referrals,
         };
       });
+      notify("success", markSent ? `Payout to ${userLabel(row.referrerUser || null)} marked as sent.` : "Payout marked as not sent. It shows as owed again.");
+      setPayoutTarget(null);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not update the payout");
+      setError(describeAdminError(err, undefined, "Could not update the payout"));
     } finally {
       setPayoutSavingId(null);
     }
@@ -220,37 +229,36 @@ export default function AdminReferralsPage() {
     });
   }, [data?.referrals, search, statusFilter]);
 
+  const pageTitle = "Referrals";
+  const pageDescription = "Track referral signups, which became paid subscriptions, and which referrers you still owe.";
+
   if (loading) {
     return (
-      <div className="mx-auto max-w-[1400px] space-y-6 p-6 lg:p-8">
-        <div>
-          <SkeletonBlock className="mb-2 h-8 w-48" />
-          <SkeletonBlock className="h-4 w-72" />
+      <AdminPage title={pageTitle} description={pageDescription}>
+        <div role="status" aria-label="Loading referrals" style={{ display: "grid", gap: 12 }}>
+          <AdminSkeleton height={96} />
+          <AdminSkeleton height={420} />
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-4">
-          <SkeletonBlock className="h-[118px]" />
-          <SkeletonBlock className="h-[118px]" />
-          <SkeletonBlock className="h-[118px]" />
-          <SkeletonBlock className="h-[118px]" />
-        </div>
-        <SkeletonBlock className="h-[520px]" />
-      </div>
+      </AdminPage>
+    );
+  }
+
+  if (loadError) {
+    return (
+      <AdminPage title={pageTitle} description={pageDescription}>
+        <AdminLoadError what="referrals" message={loadError} onRetry={() => { setLoading(true); void load(); }} />
+      </AdminPage>
     );
   }
 
   return (
-    <div className="mx-auto max-w-[1400px] space-y-6 p-6 lg:p-8">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-50">Referrals</h1>
-          <p className="mt-1 text-sm text-slate-400">
-            Track referral signups, which became paid subscriptions, and which referrers you still owe.
-          </p>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            type="button"
-            onClick={() => {
+    <AdminPage
+      title={pageTitle}
+      description={pageDescription}
+      actions={
+        <button
+          type="button"
+          onClick={() => {
               setShowAssignModal(true);
               setReferrerQuery("");
               setReferredQuery("");
@@ -261,19 +269,15 @@ export default function AdminReferralsPage() {
               setAssignError("");
               setAssignSuccess("");
             }}
-            className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-violet-500 transition cursor-pointer"
-          >
-            <Plus className="h-4 w-4" />
-            Assign / Link Referral
-          </button>
-        </div>
-      </div>
-
-      {error ? (
-        <div className="rounded-2xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-200">
-          {error}
-        </div>
-      ) : null}
+          className="adm-btn adm-btn--primary"
+        >
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Assign or link referral
+        </button>
+      }
+    >
+      {toasts}
+      {error ? <div style={{ marginBottom: 16 }}><AdminBanner tone="danger">{error}</AdminBanner></div> : null}
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-5">
         <div className="rounded-2xl border border-slate-700 bg-gray-900 p-5">
@@ -314,7 +318,7 @@ export default function AdminReferralsPage() {
             <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
               Conversion
             </span>
-            <TrendingUp className="h-5 w-5 text-violet-400" />
+            <TrendingUp className="h-5 w-5 text-slate-400" />
           </div>
           <p className="mt-3 text-3xl font-bold text-slate-50">
             {data?.stats.conversionRate ?? 0}%
@@ -336,11 +340,12 @@ export default function AdminReferralsPage() {
       <div className="rounded-2xl border border-slate-700 bg-gray-900">
         <div className="flex flex-col gap-3 border-b border-slate-700 p-4 lg:flex-row lg:items-center lg:justify-between">
           <div className="relative w-full lg:max-w-md">
-            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" aria-hidden="true" />
             <input
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search referrer, referred user, church, or code..."
+              aria-label="Search referrals"
               className="h-[44px] w-full rounded-xl border border-slate-700 bg-slate-950 pl-10 pr-3 text-sm text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
             />
           </div>
@@ -351,6 +356,7 @@ export default function AdminReferralsPage() {
                 key={status}
                 type="button"
                 onClick={() => setStatusFilter(status)}
+                aria-pressed={statusFilter === status}
                 className={`h-9 rounded-lg px-3 text-xs font-semibold transition ${
                   statusFilter === status
                     ? "bg-violet-500 text-white"
@@ -367,14 +373,14 @@ export default function AdminReferralsPage() {
           <table className="w-full min-w-[1100px] text-left text-sm">
             <thead className="border-b border-slate-700 text-xs font-bold uppercase tracking-wider text-slate-500">
               <tr>
-                <th className="px-5 py-3">Referrer</th>
-                <th className="px-5 py-3">Referred User</th>
-                <th className="px-5 py-3">Code</th>
-                <th className="px-5 py-3">Status</th>
-                <th className="px-5 py-3">Signed Up</th>
-                <th className="px-5 py-3">Paid</th>
-                <th className="px-5 py-3">Plan</th>
-                <th className="px-5 py-3 text-right">Payout</th>
+                <th scope="col" className="px-5 py-3">Referrer</th>
+                <th scope="col" className="px-5 py-3">Referred User</th>
+                <th scope="col" className="px-5 py-3">Code</th>
+                <th scope="col" className="px-5 py-3">Status</th>
+                <th scope="col" className="px-5 py-3">Signed Up</th>
+                <th scope="col" className="px-5 py-3">Paid</th>
+                <th scope="col" className="px-5 py-3">Plan</th>
+                <th scope="col" className="px-5 py-3 text-right">Payout</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
@@ -433,7 +439,8 @@ export default function AdminReferralsPage() {
                         </span>
                         <button
                           type="button"
-                          onClick={() => void togglePayout(row)}
+                          onClick={() => askPayout(row)}
+                          aria-label={`${row.payoutPaidAt ? "Undo payout for" : "Mark payout sent to"} ${userLabel(row.referrerUser || null)}`}
                           disabled={payoutSavingId === row.id}
                           className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:opacity-50 ${
                             row.payoutPaidAt
@@ -464,41 +471,35 @@ export default function AdminReferralsPage() {
         ) : null}
       </div>
 
-      {/* Assign Referral Modal */}
-      {showAssignModal && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div
-            className="absolute inset-0 bg-black/70 backdrop-blur-sm"
-            onClick={() => setShowAssignModal(false)}
-          />
-          <div className="relative w-full max-w-2xl rounded-2xl border border-slate-700 bg-gray-900 shadow-2xl overflow-hidden">
-            <div className="flex items-center justify-between border-b border-slate-800 px-6 py-4">
-              <div className="flex items-center gap-2.5">
-                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-violet-500/15 text-violet-400">
-                  <Gift className="h-4 w-4" />
-                </div>
-                <div>
-                  <h3 className="text-base font-semibold text-slate-100">
-                    Assign / Link Referral
-                  </h3>
-                  <p className="text-xs text-slate-400">
-                    Search the database to link a referrer and a referee (referred user)
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAssignModal(false)}
-                className="rounded-lg p-1 text-slate-400 hover:bg-slate-800 hover:text-slate-100"
-              >
-                <X className="h-5 w-5" />
-              </button>
-            </div>
 
-            <div className="p-6 space-y-6 max-h-[75vh] overflow-y-auto">
-              <div className="rounded-xl border border-violet-500/30 bg-violet-950/20 p-3.5 text-xs text-violet-200">
-                <span className="font-semibold">Database-only assignment:</span> This will directly record the referral attribution and update both users&apos; dashboards immediately. <strong>Zero emails will be sent.</strong>
-              </div>
+      <AdminModal
+        open={showAssignModal}
+        title="Assign or link referral"
+        description="Search the database to link a referrer and the referred user."
+        size="wide"
+        dirty={Boolean(selectedReferrer || selectedReferred)}
+        onClose={() => setShowAssignModal(false)}
+        footer={
+          <>
+            <button type="button" className="adm-btn" onClick={() => setShowAssignModal(false)}>
+              Cancel
+            </button>
+            <button
+              type="button"
+              className="adm-btn adm-btn--primary"
+              onClick={handleAssignSubmit}
+              disabled={!selectedReferrer || !selectedReferred || assigning}
+            >
+              {assigning ? "Linking…" : "Confirm link (no email)"}
+            </button>
+          </>
+        }
+      >
+        <div className="space-y-6">
+              <AdminBanner tone="info">
+                <strong>Database-only assignment.</strong> This records the referral attribution and updates both users&apos; dashboards immediately. No emails are sent.
+              </AdminBanner>
+              {searchError ? <AdminBanner tone="danger">{searchError}</AdminBanner> : null}
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
                 {/* 1. Referrer Selection */}
@@ -512,15 +513,15 @@ export default function AdminReferralsPage() {
                         <p className="text-xs font-bold text-slate-100 truncate">
                           {selectedReferrer.name || "Unnamed user"}
                         </p>
-                        <p className="text-[11px] text-slate-300 truncate">
+                        <p className="text-xs text-slate-300 truncate">
                           {selectedReferrer.email}
                         </p>
                         {selectedReferrer.churchName && (
-                          <p className="text-[10px] text-slate-400 truncate">
+                          <p className="text-xs text-slate-400 truncate">
                             {selectedReferrer.churchName}
                           </p>
                         )}
-                        <span className="mt-1 inline-block text-[10px] font-mono uppercase font-bold text-violet-300 bg-violet-900/60 px-1.5 py-0.5 rounded">
+                        <span className="mt-1 inline-block text-xs font-mono uppercase font-bold text-violet-300 bg-violet-900/60 px-1.5 py-0.5 rounded">
                           Plan: {selectedReferrer.plan}
                         </span>
                       </div>
@@ -535,12 +536,13 @@ export default function AdminReferralsPage() {
                   ) : (
                     <div>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
+                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                         <input
                           type="text"
                           value={referrerQuery}
                           onChange={(e) => searchUsers(e.target.value, "referrer")}
                           placeholder="Search name, email, church..."
+                          aria-label="Search users"
                           className="h-10 w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 text-xs text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-violet-500 focus:ring-2 focus:ring-violet-500/20"
                         />
                         {searchingReferrer && (
@@ -553,24 +555,25 @@ export default function AdminReferralsPage() {
                       {referrerResults.length > 0 && (
                         <div className="mt-1.5 max-h-40 overflow-y-auto divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950 p-1">
                           {referrerResults.map((u) => (
-                            <div
+                            <button
+                              type="button"
                               key={u.id}
                               onClick={() => {
                                 setSelectedReferrer(u);
                                 setReferrerResults([]);
                               }}
-                              className="p-2 rounded-lg hover:bg-slate-800/60 flex items-center justify-between gap-2 cursor-pointer transition"
-                            >
+                              className="p-2 rounded-lg hover:bg-slate-800/60 flex w-full items-center justify-between gap-2 cursor-pointer text-left transition"
+                              >
                               <div className="min-w-0">
                                 <p className="text-xs font-semibold text-slate-200 truncate">
                                   {u.name || "Unnamed user"}
                                 </p>
-                                <p className="text-[11px] text-slate-400 truncate">{u.email}</p>
+                                <p className="text-xs text-slate-400 truncate">{u.email}</p>
                               </div>
-                              <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                              <span className="text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
                                 {u.plan}
                               </span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -589,15 +592,15 @@ export default function AdminReferralsPage() {
                         <p className="text-xs font-bold text-slate-100 truncate">
                           {selectedReferred.name || "Unnamed user"}
                         </p>
-                        <p className="text-[11px] text-slate-300 truncate">
+                        <p className="text-xs text-slate-300 truncate">
                           {selectedReferred.email}
                         </p>
                         {selectedReferred.churchName && (
-                          <p className="text-[10px] text-slate-400 truncate">
+                          <p className="text-xs text-slate-400 truncate">
                             {selectedReferred.churchName}
                           </p>
                         )}
-                        <span className="mt-1 inline-block text-[10px] font-mono uppercase font-bold text-green-300 bg-green-900/60 px-1.5 py-0.5 rounded">
+                        <span className="mt-1 inline-block text-xs font-mono uppercase font-bold text-green-300 bg-green-900/60 px-1.5 py-0.5 rounded">
                           Plan: {selectedReferred.plan}
                         </span>
                       </div>
@@ -612,12 +615,13 @@ export default function AdminReferralsPage() {
                   ) : (
                     <div>
                       <div className="relative">
-                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" />
+                        <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-slate-500" aria-hidden="true" />
                         <input
                           type="text"
                           value={referredQuery}
                           onChange={(e) => searchUsers(e.target.value, "referred")}
                           placeholder="Search name, email, church..."
+                          aria-label="Search users"
                           className="h-10 w-full rounded-xl border border-slate-700 bg-slate-950 pl-9 pr-3 text-xs text-slate-100 outline-none transition placeholder:text-slate-500 focus:border-green-500 focus:ring-2 focus:ring-green-500/20"
                         />
                         {searchingReferred && (
@@ -630,24 +634,25 @@ export default function AdminReferralsPage() {
                       {referredResults.length > 0 && (
                         <div className="mt-1.5 max-h-40 overflow-y-auto divide-y divide-slate-800 rounded-xl border border-slate-800 bg-slate-950 p-1">
                           {referredResults.map((u) => (
-                            <div
+                            <button
+                              type="button"
                               key={u.id}
                               onClick={() => {
                                 setSelectedReferred(u);
                                 setReferredResults([]);
                               }}
-                              className="p-2 rounded-lg hover:bg-slate-800/60 flex items-center justify-between gap-2 cursor-pointer transition"
-                            >
+                              className="p-2 rounded-lg hover:bg-slate-800/60 flex w-full items-center justify-between gap-2 cursor-pointer text-left transition"
+                              >
                               <div className="min-w-0">
                                 <p className="text-xs font-semibold text-slate-200 truncate">
                                   {u.name || "Unnamed user"}
                                 </p>
-                                <p className="text-[11px] text-slate-400 truncate">{u.email}</p>
+                                <p className="text-xs text-slate-400 truncate">{u.email}</p>
                               </div>
-                              <span className="text-[10px] uppercase font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
+                              <span className="text-xs uppercase font-bold px-1.5 py-0.5 rounded bg-slate-800 text-slate-300 shrink-0">
                                 {u.plan}
                               </span>
-                            </div>
+                            </button>
                           ))}
                         </div>
                       )}
@@ -657,47 +662,40 @@ export default function AdminReferralsPage() {
               </div>
 
               {assignError && (
-                <div className="p-3 rounded-xl bg-rose-950/40 border border-rose-800/60 text-xs text-rose-300 flex items-center gap-2">
-                  <AlertTriangle className="h-4 w-4 shrink-0" />
-                  <span>{assignError}</span>
-                </div>
+                <AdminBanner tone="danger">{assignError}</AdminBanner>
               )}
 
               {assignSuccess && (
-                <div className="p-3 rounded-xl bg-emerald-950/40 border border-emerald-800/60 text-xs text-emerald-300 flex items-center gap-2">
-                  <CheckCircle2 className="h-4 w-4 shrink-0" />
-                  <span>{assignSuccess}</span>
-                </div>
+                <AdminBanner tone="success">{assignSuccess}</AdminBanner>
               )}
-            </div>
-
-            <div className="flex items-center justify-end gap-3 border-t border-slate-800 bg-slate-950/40 px-6 py-4">
-              <button
-                type="button"
-                onClick={() => setShowAssignModal(false)}
-                className="rounded-xl border border-slate-700 px-4 py-2 text-xs font-medium text-slate-300 hover:bg-slate-800"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleAssignSubmit}
-                disabled={!selectedReferrer || !selectedReferred || assigning}
-                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-5 py-2 text-xs font-bold text-white shadow-sm hover:bg-violet-500 disabled:opacity-50 transition"
-              >
-                {assigning ? (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    Linking...
-                  </>
-                ) : (
-                  "Confirm Link (No Email)"
-                )}
-              </button>
-            </div>
-          </div>
         </div>
-      )}
-    </div>
+      </AdminModal>
+
+      <AdminConfirm
+        open={Boolean(payoutTarget)}
+        title={payoutTarget?.markSent ? "Mark payout as sent" : "Mark payout as not sent"}
+        consequences={
+          payoutTarget?.markSent
+            ? [
+                `Records that the referral reward was paid to ${userLabel(payoutTarget.row.referrerUser || null)}${payoutTarget.row.referrerUser?.email ? ` (${payoutTarget.row.referrerUser.email})` : ""}.`,
+                payoutTarget.row.paidAmount != null
+                  ? `The referred user paid ${payoutTarget.row.paidCurrency || ""} ${payoutTarget.row.paidAmount.toLocaleString()} for the ${payoutTarget.row.paidPlan || "paid"} plan.`.replace("  ", " ")
+                  : "The amount the referred user paid was not recorded.",
+                "This page only records the date it was sent. It does not move money. Keep the transfer reference in your payment provider.",
+              ]
+            : ["The payout shows as owed again for this referrer."]
+        }
+        target={payoutTarget ? `${userLabel(payoutTarget.row.referrerUser || null)} - code ${payoutTarget.row.code}` : undefined}
+        confirmLabel={payoutTarget?.markSent ? "Mark as sent" : "Mark as not sent"}
+        tone={payoutTarget?.markSent ? "default" : "danger"}
+        busy={Boolean(payoutSavingId)}
+        error={payoutTarget ? error || null : null}
+        onConfirm={confirmPayout}
+        onCancel={() => {
+          setPayoutTarget(null);
+          setError("");
+        }}
+      />
+    </AdminPage>
   );
 }

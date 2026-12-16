@@ -1,0 +1,7 @@
+# Timi in black
+
+Created with the built-in image editor using timi-trial-master.png as the edit target. The master is timi-low-cut-master.png. The transparent email export is timi-low-cut-email.png, displayed at 240 × 218 px.
+
+## Edit prompt
+
+Edit the supplied Timi illustration for the MakeChurchEazy trial email. Make only two changes to this exact mascot. 1. Give him a fresh Nigerian low cut: very short, evenly cropped, tightly coiled black hair close to the scalp, a clean crisp natural hairline and a low taper fade at the temples. Completely remove the twists and hair ring. 2. Make his shirt black. Keep the very same collared overshirt cut, cuffs, fine seam details, pocket and white embroidered “MCE” lettering on the chest, now in rich true-black fabric with subtly lighter charcoal highlights and tonal stitching. The visible crew-neck undershirt should be black as well. Keep the face and everything else exactly as in the reference. Preserve his beautiful warm brown skin, tilted head, bright gap-toothed smile, little chin beard and moustache, round vivid blue glasses, clear in-ear production monitor, same arm and index finger pointing toward the viewer’s left, same polished 3D cartoon style. Keep the solid bright yellow circle, two little sparkle shapes, the same circular lower crop and proportions. Single isolated transparent PNG with real alpha outside the artwork. Keep every fingertip, hair and sparkle inside the frame with a small clear margin. No new lettering or scenery.

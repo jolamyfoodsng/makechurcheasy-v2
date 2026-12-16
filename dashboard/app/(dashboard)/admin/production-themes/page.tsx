@@ -3,19 +3,17 @@
 import { useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import {
-  CheckCircle2,
   Eye,
   Loader2,
-  Palette,
   Plus,
   RefreshCw,
   Save,
   Search,
   SlidersHorizontal,
   Trash2,
-  XCircle,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { AdminConfirm, AdminLoadError, AdminPage, describeAdminError, useAdminToast } from "@/components/admin/AdminUi";
 
 type ProductionThemeKind = "lower-third" | "ticker";
 
@@ -192,17 +190,21 @@ export default function AdminProductionThemesPage() {
   const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const { toasts, notify } = useAdminToast();
+  const setToast = (item: { type: "success" | "error"; message: string }) => notify(item.type, item.message);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [disableOpen, setDisableOpen] = useState(false);
 
   const loadThemes = async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch("/api/admin/production-themes", { credentials: "include" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Failed to load production themes");
       setThemes(Array.isArray(body.themes) ? body.themes : []);
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to load production themes" });
+      setLoadError(describeAdminError(error, undefined, "Production themes failed to load"));
     } finally {
       setLoading(false);
     }
@@ -211,12 +213,6 @@ export default function AdminProductionThemesPage() {
   useEffect(() => {
     void loadThemes();
   }, []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 3500);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
 
   const filteredThemes = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -339,37 +335,16 @@ export default function AdminProductionThemesPage() {
   };
 
   return (
-    <div className="max-w-7xl mx-auto px-6 py-8">
-      {toast && (
-        <div className={cn(
-          "fixed right-5 top-5 z-50 flex items-center gap-2 rounded-lg border px-4 py-3 text-sm shadow-lg",
-          toast.type === "success"
-            ? "border-emerald-200 bg-emerald-50 text-emerald-800"
-            : "border-red-200 bg-red-50 text-red-800",
-        )}>
-          {toast.type === "success" ? <CheckCircle2 className="h-4 w-4" /> : <XCircle className="h-4 w-4" />}
-          <span>{toast.message}</span>
-        </div>
-      )}
-
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
-            <Palette className="h-5 w-5" />
-          </div>
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-blue-700">Admin Catalog</p>
-            <h1 className="text-2xl font-semibold text-slate-950">Production Themes</h1>
-            <p className="mt-1 max-w-2xl text-sm text-slate-600">
-              Add or edit lower-third and ticker themes that deployed desktop apps fetch from the live API.
-            </p>
-          </div>
-        </div>
-        <div className="flex gap-2">
+    <AdminPage
+      title="Production Themes"
+      wide
+      description="Add or edit lower-third and ticker themes that deployed desktop apps fetch from the live API."
+      actions={
+        <>
           <button
             type="button"
             onClick={() => void loadThemes()}
-            className="inline-flex h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+            className="inline-flex h-11 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-4 text-sm font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]"
           >
             <RefreshCw className="h-4 w-4" />
             Refresh
@@ -377,51 +352,56 @@ export default function AdminProductionThemesPage() {
           <button
             type="button"
             onClick={() => handleNew(activeKind)}
-            className="inline-flex h-11 items-center gap-2 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800"
+            className="inline-flex h-11 items-center gap-2 rounded-lg bg-[var(--mce-admin-accent)] px-4 text-sm font-semibold text-white hover:bg-blue-800"
           >
             <Plus className="h-4 w-4" />
             New Theme
           </button>
-        </div>
-      </div>
+        </>
+      }
+    >
+      {toasts}
 
       <div className="grid gap-6 lg:grid-cols-[360px_1fr]">
-        <aside className="rounded-lg border border-slate-200 bg-white">
-          <div className="border-b border-slate-200 p-4">
-            <div className="grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+        <aside className="rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)]">
+          <div className="border-b border-[var(--mce-admin-border)] p-4">
+            <div className="grid grid-cols-2 rounded-lg bg-[var(--mce-admin-surface-raised)] p-1">
               {(["lower-third", "ticker"] as const).map((kind) => (
                 <button
                   key={kind}
                   type="button"
+                  aria-pressed={activeKind === kind}
                   onClick={() => handleKindChange(kind)}
                   className={cn(
                     "h-9 rounded-md text-sm font-semibold transition",
-                    activeKind === kind ? "bg-white text-slate-950 shadow-sm" : "text-slate-600 hover:text-slate-950",
+                    activeKind === kind ? "bg-[var(--mce-admin-surface)] text-[var(--mce-admin-text)] shadow-sm" : "text-[var(--mce-admin-text-secondary)] hover:text-[var(--mce-admin-text)]",
                   )}
                 >
                   {kind === "lower-third" ? "Lower Thirds" : "Tickers"}
                 </button>
               ))}
             </div>
-            <label className="mt-4 flex h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-600">
+            <label className="mt-4 flex h-11 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm text-[var(--mce-admin-text-secondary)]">
               <Search className="h-4 w-4" />
               <input
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 placeholder="Search themes"
-                className="min-w-0 flex-1 bg-transparent text-slate-900 outline-none placeholder:text-slate-400"
+                className="min-w-0 flex-1 bg-transparent text-[var(--mce-admin-text)] outline-none placeholder:text-[var(--mce-admin-text-muted)]"
               />
             </label>
           </div>
 
           <div className="max-h-[680px] overflow-y-auto p-2">
-            {loading ? (
-              <div className="flex items-center justify-center gap-2 p-8 text-sm text-slate-500">
+            {loadError ? (
+              <AdminLoadError what="production themes" message={loadError} onRetry={() => void loadThemes()} />
+            ) : loading ? (
+              <div role="status" className="flex items-center justify-center gap-2 p-8 text-sm text-[var(--mce-admin-text-muted)]">
                 <Loader2 className="h-4 w-4 animate-spin" />
                 Loading themes
               </div>
             ) : filteredThemes.length === 0 ? (
-              <div className="p-8 text-center text-sm text-slate-500">
+              <div className="p-8 text-center text-sm text-[var(--mce-admin-text-muted)]">
                 No {activeKind === "ticker" ? "ticker" : "lower-third"} themes yet.
               </div>
             ) : (
@@ -433,22 +413,22 @@ export default function AdminProductionThemesPage() {
                   className={cn(
                     "mb-2 w-full rounded-lg border p-3 text-left transition",
                     selectedId === theme.themeId
-                      ? "border-blue-300 bg-blue-50"
-                      : "border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50",
+                      ? "border-[var(--mce-admin-accent)] bg-[var(--mce-admin-accent-soft)]"
+                      : "border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] hover:border-[var(--mce-admin-border-strong)] hover:bg-[var(--mce-admin-surface-hover)]",
                   )}
                 >
                   <div className="flex items-center justify-between gap-3">
-                    <strong className="truncate text-sm font-semibold text-slate-950">{theme.name}</strong>
+                    <strong className="truncate text-sm font-semibold text-[var(--mce-admin-text)]">{theme.name}</strong>
                     <span className={cn(
-                      "shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold",
-                      theme.enabled ? "bg-emerald-100 text-emerald-700" : "bg-slate-100 text-slate-500",
+                      "shrink-0 rounded-full px-2 py-0.5 text-xs font-bold",
+                      theme.enabled ? "bg-[color-mix(in_srgb,var(--mce-admin-success)_16%,transparent)] text-[var(--mce-admin-success)]" : "bg-[var(--mce-admin-surface-raised)] text-[var(--mce-admin-text-muted)]",
                     )}>
                       {theme.enabled ? "Live" : "Disabled"}
                     </span>
                   </div>
-                  <p className="mt-1 truncate text-xs text-slate-500">{theme.themeId}</p>
+                  <p className="mt-1 truncate text-xs text-[var(--mce-admin-text-muted)]">{theme.themeId}</p>
                   {theme.description && (
-                    <p className="mt-2 line-clamp-2 text-xs leading-5 text-slate-600">{theme.description}</p>
+                    <p className="mt-2 line-clamp-2 text-xs leading-5 text-[var(--mce-admin-text-secondary)]">{theme.description}</p>
                   )}
                 </button>
               ))
@@ -457,19 +437,19 @@ export default function AdminProductionThemesPage() {
         </aside>
 
         <section className="grid gap-6 xl:grid-cols-[1fr_360px]">
-          <div className="rounded-lg border border-slate-200 bg-white">
-            <div className="flex items-center justify-between border-b border-slate-200 p-5">
+          <div className="rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)]">
+            <div className="flex items-center justify-between border-b border-[var(--mce-admin-border)] p-5">
               <div>
-                <h2 className="text-lg font-semibold text-slate-950">
+                <h2 className="text-lg font-semibold text-[var(--mce-admin-text)]">
                   {selectedId ? "Edit Theme" : "New Theme"}
                 </h2>
-                <p className="text-sm text-slate-600">Changes are served from the API after saving.</p>
+                <p className="text-sm text-[var(--mce-admin-text-secondary)]">Changes are served from the API after saving.</p>
               </div>
               <button
                 type="button"
                 onClick={handleSave}
                 disabled={saving}
-                className="inline-flex h-11 items-center gap-2 rounded-lg bg-blue-700 px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
+                className="inline-flex h-11 items-center gap-2 rounded-lg bg-[var(--mce-admin-accent)] px-4 text-sm font-semibold text-white hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-60"
               >
                 {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
                 Save
@@ -486,7 +466,7 @@ export default function AdminProductionThemesPage() {
                       setActiveKind(nextKind);
                       setForm((current) => ({ ...blankForm(nextKind), name: current.name, description: current.description }));
                     }}
-                    className="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-11 w-full rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-3 text-sm text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)]"
                   >
                     <option value="lower-third">Lower Third</option>
                     <option value="ticker">Ticker</option>
@@ -497,7 +477,7 @@ export default function AdminProductionThemesPage() {
                     value={form.themeId}
                     onChange={(event) => updateForm("themeId", event.target.value)}
                     placeholder="Leave blank to generate"
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-11 w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-sm text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
               </div>
@@ -508,11 +488,11 @@ export default function AdminProductionThemesPage() {
                     value={form.name}
                     onChange={(event) => updateForm("name", event.target.value)}
                     placeholder="Scripture Lower Third"
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-11 w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-sm text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
                 <Field label="Accent Color">
-                  <div className="flex h-11 rounded-lg border border-slate-300 focus-within:border-blue-500 focus-within:ring-2 focus-within:ring-blue-100">
+                  <div className="flex h-11 rounded-lg border border-[var(--mce-admin-border-strong)] focus-within:border-[var(--mce-admin-accent)] focus-within:ring-2 focus-within:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]">
                     <input
                       type="color"
                       value={form.accentColor || "#1D4ED8"}
@@ -522,7 +502,7 @@ export default function AdminProductionThemesPage() {
                     <input
                       value={form.accentColor}
                       onChange={(event) => updateForm("accentColor", event.target.value)}
-                      className="min-w-0 flex-1 rounded-r-lg border-0 px-3 text-sm text-slate-900 outline-none"
+                      className="min-w-0 flex-1 rounded-r-lg border-0 px-3 text-sm text-[var(--mce-admin-text)] outline-none"
                     />
                   </div>
                 </Field>
@@ -533,7 +513,7 @@ export default function AdminProductionThemesPage() {
                   value={form.description}
                   onChange={(event) => updateForm("description", event.target.value)}
                   placeholder="Short note shown in the desktop theme picker"
-                  className="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="h-11 w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-sm text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                 />
               </Field>
 
@@ -542,7 +522,7 @@ export default function AdminProductionThemesPage() {
                   <input
                     value={form.category}
                     onChange={(event) => updateForm("category", event.target.value)}
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-11 w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-sm text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
                 <Field label="Icon">
@@ -550,16 +530,16 @@ export default function AdminProductionThemesPage() {
                     value={form.icon}
                     onChange={(event) => updateForm("icon", event.target.value)}
                     placeholder="Material icon name"
-                    className="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="h-11 w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-sm text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
                 <Field label="Status">
-                  <label className="flex h-11 items-center gap-3 rounded-lg border border-slate-300 px-3 text-sm font-semibold text-slate-700">
+                  <label className="flex h-11 items-center gap-3 rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-sm font-semibold text-[var(--mce-admin-text-secondary)] bg-[var(--mce-admin-surface)]">
                     <input
                       type="checkbox"
                       checked={form.enabled}
                       onChange={(event) => updateForm("enabled", event.target.checked)}
-                      className="h-4 w-4 rounded border-slate-300 text-blue-700"
+                      className="h-4 w-4 rounded border-[var(--mce-admin-border-strong)] text-[var(--mce-admin-accent-bright)] bg-[var(--mce-admin-surface)]"
                     />
                     Enabled in production
                   </label>
@@ -571,7 +551,7 @@ export default function AdminProductionThemesPage() {
                   value={form.tags}
                   onChange={(event) => updateForm("tags", event.target.value)}
                   placeholder="modern, worship, lower-third"
-                  className="h-11 w-full rounded-lg border border-slate-300 px-3 text-sm text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                  className="h-11 w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 text-sm text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                 />
               </Field>
 
@@ -582,7 +562,7 @@ export default function AdminProductionThemesPage() {
                     onChange={(event) => updateForm("html", event.target.value)}
                     rows={12}
                     placeholder={form.kind === "ticker" ? "Optional custom ticker HTML template" : "Lower-third HTML template"}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-3 font-mono text-xs leading-5 text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 py-3 font-mono text-xs leading-5 text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
                 <Field label="CSS">
@@ -591,7 +571,7 @@ export default function AdminProductionThemesPage() {
                     onChange={(event) => updateForm("css", event.target.value)}
                     rows={12}
                     placeholder="Theme CSS"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-3 font-mono text-xs leading-5 text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 py-3 font-mono text-xs leading-5 text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
               </div>
@@ -602,7 +582,7 @@ export default function AdminProductionThemesPage() {
                     value={form.variablesJson}
                     onChange={(event) => updateForm("variablesJson", event.target.value)}
                     rows={8}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-3 font-mono text-xs leading-5 text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 py-3 font-mono text-xs leading-5 text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
                 <Field label="Colors JSON">
@@ -610,7 +590,7 @@ export default function AdminProductionThemesPage() {
                     value={form.colorsJson}
                     onChange={(event) => updateForm("colorsJson", event.target.value)}
                     rows={8}
-                    className="w-full rounded-lg border border-slate-300 px-3 py-3 font-mono text-xs leading-5 text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 py-3 font-mono text-xs leading-5 text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
               </div>
@@ -622,7 +602,7 @@ export default function AdminProductionThemesPage() {
                     onChange={(event) => updateForm("fontImports", event.target.value)}
                     rows={4}
                     placeholder="One stylesheet URL per line"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-3 font-mono text-xs leading-5 text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 py-3 font-mono text-xs leading-5 text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
                 <Field label="Preview JSON">
@@ -631,16 +611,16 @@ export default function AdminProductionThemesPage() {
                     onChange={(event) => updateForm("previewJson", event.target.value)}
                     rows={4}
                     placeholder="Optional metadata"
-                    className="w-full rounded-lg border border-slate-300 px-3 py-3 font-mono text-xs leading-5 text-slate-900 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-100"
+                    className="w-full rounded-lg border border-[var(--mce-admin-border-strong)] px-3 py-3 font-mono text-xs leading-5 text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)] focus:ring-2 focus:ring-[var(--mce-admin-accent-soft)] bg-[var(--mce-admin-surface)]"
                   />
                 </Field>
               </div>
 
-              <div className="flex flex-wrap justify-between gap-3 border-t border-slate-200 pt-5">
+              <div className="flex flex-wrap justify-between gap-3 border-t border-[var(--mce-admin-border)] pt-5">
                 <button
                   type="button"
                   onClick={() => handleNew(form.kind)}
-                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
+                  className="inline-flex h-11 items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-4 text-sm font-semibold text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)]"
                 >
                   <Plus className="h-4 w-4" />
                   Start New
@@ -648,9 +628,9 @@ export default function AdminProductionThemesPage() {
                 {selectedId && (
                   <button
                     type="button"
-                    onClick={() => void handleDisable()}
+                    onClick={() => setDisableOpen(true)}
                     disabled={saving || !form.enabled}
-                    className="inline-flex h-11 items-center gap-2 rounded-lg border border-red-200 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+                    className="inline-flex h-11 items-center gap-2 rounded-lg border border-[var(--mce-admin-danger)] bg-[var(--mce-admin-surface)] px-4 text-sm font-semibold text-[var(--mce-admin-danger)] hover:bg-[var(--mce-admin-danger-soft)] disabled:cursor-not-allowed disabled:opacity-50"
                   >
                     <Trash2 className="h-4 w-4" />
                     Disable
@@ -660,13 +640,13 @@ export default function AdminProductionThemesPage() {
             </div>
           </div>
 
-          <aside className="rounded-lg border border-slate-200 bg-white">
-            <div className="flex items-center gap-2 border-b border-slate-200 p-4">
-              <Eye className="h-4 w-4 text-slate-500" />
-              <h2 className="text-sm font-semibold text-slate-950">Preview</h2>
+          <aside className="rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)]">
+            <div className="flex items-center gap-2 border-b border-[var(--mce-admin-border)] p-4">
+              <Eye className="h-4 w-4 text-[var(--mce-admin-text-muted)]" />
+              <h2 className="text-sm font-semibold text-[var(--mce-admin-text)]">Preview</h2>
             </div>
             <div className="p-4">
-              <div className="aspect-video overflow-hidden rounded-lg border border-slate-200 bg-slate-950">
+              <div className="aspect-video overflow-hidden rounded-lg border border-[var(--mce-admin-border)] bg-slate-950">
                 {previewHtml ? (
                   <iframe
                     srcDoc={previewHtml}
@@ -675,16 +655,16 @@ export default function AdminProductionThemesPage() {
                     className="h-full w-full"
                   />
                 ) : (
-                  <div className="flex h-full items-center justify-center text-sm text-slate-400">No preview</div>
+                  <div className="flex h-full items-center justify-center text-sm text-[var(--mce-admin-text-muted)]">No preview</div>
                 )}
               </div>
 
-              <div className="mt-5 rounded-lg border border-slate-200 bg-slate-50 p-4">
+              <div className="mt-5 rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface-raised)] p-4">
                 <div className="mb-3 flex items-center gap-2">
-                  <SlidersHorizontal className="h-4 w-4 text-slate-500" />
-                  <h3 className="text-sm font-semibold text-slate-950">Production behavior</h3>
+                  <SlidersHorizontal className="h-4 w-4 text-[var(--mce-admin-text-muted)]" />
+                  <h3 className="text-sm font-semibold text-[var(--mce-admin-text)]">Production behavior</h3>
                 </div>
-                <p className="text-sm leading-6 text-slate-600">
+                <p className="text-sm leading-6 text-[var(--mce-admin-text-secondary)]">
                   Enabled themes are returned by the public production catalog endpoint. Desktop apps cache the catalog briefly and then refresh it from production.
                 </p>
               </div>
@@ -692,14 +672,29 @@ export default function AdminProductionThemesPage() {
           </aside>
         </section>
       </div>
-    </div>
+
+      <AdminConfirm
+        open={disableOpen}
+        title="Disable production theme"
+        consequences="Desktop apps stop receiving this theme from the live catalog the next time they refresh it. Churches that already use it may lose the theme."
+        target={form.name}
+        confirmLabel="Disable theme"
+        tone="danger"
+        busy={saving}
+        onCancel={() => setDisableOpen(false)}
+        onConfirm={() => {
+          setDisableOpen(false);
+          void handleDisable();
+        }}
+      />
+    </AdminPage>
   );
 }
 
 function Field({ label, children }: { label: string; children: ReactNode }) {
   return (
     <label className="block">
-      <span className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{label}</span>
+      <span className="mb-2 block text-xs font-bold uppercase tracking-[0.12em] text-[var(--mce-admin-text-muted)]">{label}</span>
       {children}
     </label>
   );

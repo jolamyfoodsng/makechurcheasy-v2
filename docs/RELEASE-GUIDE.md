@@ -59,12 +59,12 @@ Secrets go only in GitHub Environments — never in committed files.
 
 ### `api/` — Next.js (backend)
 - Env: `NEXT_PUBLIC_APP_ENV=development` / `production`
-- Deployed via Vercel (primary) + Netlify (failover)
+- Deployed to Cloudflare (`npx wrangler deploy`, see `.github/workflows/deploy-main.yml`)
 - Build with: `npm run build` (requires all `NEXT_PUBLIC_*` plus server env vars)
 
 ### `dashboard/` — Next.js (frontend)
 - Env: `NEXT_PUBLIC_APP_ENV=development` / `production`
-- Deployed via Vercel
+- Deployed to Cloudflare (`npm run deploy:cloudflare`)
 - Build with: `npm run build`
 
 ### `bible_backend/` — Fastify + Hono

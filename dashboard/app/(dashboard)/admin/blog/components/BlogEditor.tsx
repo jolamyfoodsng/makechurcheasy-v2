@@ -31,6 +31,7 @@ import {
   Minus,
 } from "lucide-react";
 import { MarkdownRenderer } from "@/components/blog/MarkdownRenderer";
+import { AdminPage } from "@/components/admin/AdminUi";
 
 export interface BlogPostData {
   _id?: string;
@@ -156,7 +157,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
       }
 
       setCoverImage(data.url);
-      setSuccessMessage("Cover image uploaded successfully!");
+      setSuccessMessage("Cover image uploaded.");
       setTimeout(() => setSuccessMessage(null), 3000);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Failed to upload image");
@@ -234,7 +235,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
       setStatus(effectiveStatus);
       setSuccessMessage(
         effectiveStatus === "published"
-          ? "Story published to MakeChurchEazy Blog!"
+          ? "Story published to the MakeChurchEazy blog."
           : "Story saved as draft."
       );
 
@@ -253,37 +254,39 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
   };
 
   return (
-    <div className="min-h-screen bg-slate-950 text-slate-100 flex flex-col">
+    <AdminPage title={isNew ? "New story" : "Edit story"} wide>
+    <div className="flex flex-col text-[var(--mce-admin-text)]">
       {/* Top action navbar */}
-      <header className="sticky top-0 z-30 flex items-center justify-between border-b border-slate-800 bg-slate-950/90 px-4 py-3 backdrop-blur-md md:px-8">
+      <header className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--mce-admin-border)] pb-3">
         <div className="flex items-center gap-4">
           <Link
             href="/admin/blog"
-            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-400 hover:text-slate-100 hover:bg-slate-900 transition"
+            className="flex items-center gap-2 rounded-lg px-2.5 py-1.5 text-xs font-medium text-[var(--mce-admin-text-secondary)] hover:text-[var(--mce-admin-text)] hover:bg-[var(--mce-admin-surface-hover)] transition"
           >
             <ArrowLeft size={16} />
             <span>Stories</span>
           </Link>
-          <div className="hidden sm:flex items-center gap-2 text-xs text-slate-500">
+          <div className="hidden sm:flex items-center gap-2 text-xs text-[var(--mce-admin-text-muted)]">
             <span>/</span>
-            <span className="font-semibold text-slate-300">
+            <span className="font-semibold text-[var(--mce-admin-text-secondary)]">
               {isNew ? "Drafting new story" : "Editing story"}
             </span>
-            <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-medium border border-slate-700 bg-slate-900 text-slate-400">
+            <span className="inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-xs font-medium border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] text-[var(--mce-admin-text-secondary)]">
               <Clock size={11} /> {readingTime} min read · {wordCount} words
             </span>
           </div>
         </div>
 
         {/* Center mode switcher */}
-        <div className="flex items-center rounded-lg border border-slate-800 bg-slate-900/80 p-0.5 text-xs">
+        <div className="flex items-center rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] p-0.5 text-xs">
           <button
             type="button"
+            aria-pressed={activeTab === "write"}
             onClick={() => setActiveTab("write")}
             className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
               activeTab === "write"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
+                ? "bg-[var(--mce-admin-accent)] text-white shadow-sm"
+                : "text-[var(--mce-admin-text-secondary)] hover:text-[var(--mce-admin-text)]"
             }`}
           >
             <Edit3 size={13} />
@@ -291,11 +294,12 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
           </button>
           <button
             type="button"
+            aria-pressed={activeTab === "preview"}
             onClick={() => setActiveTab("preview")}
             className={`flex items-center gap-1.5 rounded-md px-3 py-1.5 font-medium transition ${
               activeTab === "preview"
-                ? "bg-indigo-600 text-white shadow-sm"
-                : "text-slate-400 hover:text-slate-200"
+                ? "bg-[var(--mce-admin-accent)] text-white shadow-sm"
+                : "text-[var(--mce-admin-text-secondary)] hover:text-[var(--mce-admin-text)]"
             }`}
           >
             <Eye size={13} />
@@ -307,11 +311,12 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
         <div className="flex items-center gap-2.5">
           <button
             type="button"
+            aria-expanded={showSettings}
             onClick={() => setShowSettings(!showSettings)}
             className={`flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-medium transition ${
               showSettings
-                ? "border-indigo-500 bg-indigo-950/40 text-indigo-300"
-                : "border-slate-800 bg-slate-900 text-slate-300 hover:border-slate-700"
+                ? "border-[var(--mce-admin-accent)] bg-[var(--mce-admin-accent-soft)] text-[var(--mce-admin-accent-bright)]"
+                : "border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] text-[var(--mce-admin-text-secondary)] hover:border-[var(--mce-admin-border-strong)]"
             }`}
           >
             <Settings2 size={14} />
@@ -323,7 +328,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
               href={`/blog/${slug}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="hidden md:flex items-center gap-1.5 rounded-lg border border-slate-800 bg-slate-900 px-3 py-1.5 text-xs font-medium text-slate-300 hover:text-slate-100 hover:border-slate-700 transition"
+              className="hidden md:flex items-center gap-1.5 rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] px-3 py-1.5 text-xs font-medium text-[var(--mce-admin-text-secondary)] hover:text-[var(--mce-admin-text)] hover:border-[var(--mce-admin-border-strong)] transition"
               title="Open public page"
             >
               <ExternalLink size={13} />
@@ -335,7 +340,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
             type="button"
             disabled={saving}
             onClick={() => handleSave("draft")}
-            className="rounded-lg border border-slate-800 bg-slate-900 px-3.5 py-1.5 text-xs font-medium text-slate-300 hover:bg-slate-800 hover:text-white transition disabled:opacity-50"
+            className="rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] px-3.5 py-1.5 text-xs font-medium text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-hover)] hover:text-white transition disabled:opacity-50"
           >
             {saving ? <Loader2 size={13} className="animate-spin inline mr-1" /> : null}
             Save Draft
@@ -355,26 +360,28 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
 
       {/* Alert toast banners */}
       {error && (
-        <div className="mx-auto mt-4 flex max-w-4xl items-center justify-between rounded-xl border border-rose-500/30 bg-rose-950/40 px-4 py-3 text-sm text-rose-300 shadow-md">
+        <div role="alert" className="mx-auto mt-4 flex max-w-4xl items-center justify-between rounded-xl border border-[var(--mce-admin-danger)] bg-[var(--mce-admin-danger-soft)] px-4 py-3 text-sm text-[var(--mce-admin-danger)] shadow-md">
           <div className="flex items-center gap-2">
-            <AlertCircle size={16} className="text-rose-400" />
+            <AlertCircle size={16} className="text-[var(--mce-admin-danger)]" />
             <span>{error}</span>
           </div>
-          <button onClick={() => setError(null)} className="text-rose-400 hover:text-rose-200">
+          <button type="button" aria-label="Dismiss error" onClick={() => setError(null)} className="text-[var(--mce-admin-danger)] hover:text-rose-200">
             ×
           </button>
         </div>
       )}
 
       {successMessage && (
-        <div className="mx-auto mt-4 flex max-w-4xl items-center justify-between rounded-xl border border-emerald-500/30 bg-emerald-950/40 px-4 py-3 text-sm text-emerald-300 shadow-md">
+        <div role="status" className="mx-auto mt-4 flex max-w-4xl items-center justify-between rounded-xl border border-[var(--mce-admin-success)] bg-[color-mix(in_srgb,var(--mce-admin-success)_16%,transparent)] px-4 py-3 text-sm text-[var(--mce-admin-success)] shadow-md">
           <div className="flex items-center gap-2">
-            <CheckCircle2 size={16} className="text-emerald-400" />
+            <CheckCircle2 size={16} className="text-[var(--mce-admin-success)]" />
             <span>{successMessage}</span>
           </div>
           <button
+            type="button"
+            aria-label="Dismiss message"
             onClick={() => setSuccessMessage(null)}
-            className="text-emerald-400 hover:text-emerald-200"
+            className="text-[var(--mce-admin-success)] hover:text-emerald-200"
           >
             ×
           </button>
@@ -383,16 +390,16 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
 
       {/* Collapsible Story Settings drawer */}
       {showSettings && (
-        <div className="border-b border-slate-800 bg-slate-900/90 px-6 py-6 transition">
+        <div className="border-b border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] px-6 py-6 transition">
           <div className="mx-auto max-w-4xl grid grid-cols-1 md:grid-cols-2 gap-6 text-sm">
             {/* Left settings column */}
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-[var(--mce-admin-text-secondary)] mb-1">
                   Story URL Slug
                 </label>
-                <div className="flex items-center rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs">
-                  <span className="text-slate-500">/blog/</span>
+                <div className="flex items-center rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-bg)] px-3 py-2 text-xs">
+                  <span className="text-[var(--mce-admin-text-muted)]">/blog/</span>
                   <input
                     type="text"
                     value={slug}
@@ -401,13 +408,13 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                       setSlug(slugify(e.target.value));
                     }}
                     placeholder="custom-slug"
-                    className="ml-1 flex-1 bg-transparent text-slate-200 outline-none"
+                    className="ml-1 flex-1 bg-transparent text-[var(--mce-admin-text)] outline-none"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-[var(--mce-admin-text-secondary)] mb-1">
                   Category
                 </label>
                 <input
@@ -415,12 +422,12 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                   value={category}
                   onChange={(e) => setCategory(e.target.value)}
                   placeholder="e.g. Bible Presentation, Live Streaming"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
+                  className="w-full rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-bg)] px-3 py-2 text-xs text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)]"
                 />
               </div>
 
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-[var(--mce-admin-text-secondary)] mb-1">
                   Tags (comma separated)
                 </label>
                 <input
@@ -428,27 +435,27 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                   value={tagsInput}
                   onChange={(e) => setTagsInput(e.target.value)}
                   placeholder="e.g. obs, worship, live stream, slides"
-                  className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
+                  className="w-full rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-bg)] px-3 py-2 text-xs text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)]"
                 />
               </div>
 
               <div className="flex items-center gap-4 pt-2">
-                <label className="flex items-center gap-2 cursor-pointer text-xs text-slate-300">
+                <label className="flex items-center gap-2 cursor-pointer text-xs text-[var(--mce-admin-text-secondary)]">
                   <input
                     type="checkbox"
                     checked={featured}
                     onChange={(e) => setFeatured(e.target.checked)}
-                    className="h-4 w-4 rounded border-slate-700 bg-slate-900 text-indigo-600 focus:ring-indigo-500"
+                    className="h-4 w-4 rounded border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] text-indigo-600 focus:ring-indigo-500"
                   />
                   <span>Featured Hero Story</span>
                 </label>
 
                 <div className="flex items-center gap-2 text-xs">
-                  <span className="text-slate-400">Status:</span>
+                  <span className="text-[var(--mce-admin-text-secondary)]">Status:</span>
                   <select
                     value={status}
                     onChange={(e) => setStatus(e.target.value as any)}
-                    className="rounded-md border border-slate-800 bg-slate-950 px-2 py-1 text-xs text-slate-300 outline-none"
+                    className="rounded-md border border-[var(--mce-admin-border)] bg-[var(--mce-admin-bg)] px-2 py-1 text-xs text-[var(--mce-admin-text-secondary)] outline-none"
                   >
                     <option value="draft">Draft</option>
                     <option value="published">Published</option>
@@ -461,7 +468,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
             {/* Right settings column */}
             <div className="space-y-4">
               <div>
-                <label className="block text-xs font-semibold text-slate-400 mb-1">
+                <label className="block text-xs font-semibold text-[var(--mce-admin-text-secondary)] mb-1">
                   Cover Image URL or Upload
                 </label>
                 <div className="flex items-center gap-2">
@@ -470,7 +477,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                     value={coverImage}
                     onChange={(e) => setCoverImage(e.target.value)}
                     placeholder="https://... or /assets/blog/..."
-                    className="flex-1 rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
+                    className="flex-1 rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-bg)] px-3 py-2 text-xs text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)]"
                   />
                   <input
                     type="file"
@@ -483,7 +490,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                     type="button"
                     disabled={uploadingImage}
                     onClick={() => fileInputRef.current?.click()}
-                    className="flex items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-3 py-2 text-xs font-medium text-slate-200 hover:bg-slate-700 transition"
+                    className="flex items-center gap-1.5 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface-raised)] px-3 py-2 text-xs font-medium text-[var(--mce-admin-text)] hover:bg-slate-700 transition"
                   >
                     {uploadingImage ? (
                       <Loader2 size={13} className="animate-spin" />
@@ -494,7 +501,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                   </button>
                 </div>
                 {coverImage && (
-                  <div className="relative mt-2.5 w-full h-28 rounded-lg overflow-hidden border border-slate-800">
+                  <div className="relative mt-2.5 w-full h-28 rounded-lg overflow-hidden border border-[var(--mce-admin-border)]">
                     <img
                       src={coverImage}
                       alt="Cover preview"
@@ -503,8 +510,8 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                     <button
                       type="button"
                       onClick={() => setCoverImage("")}
-                      className="absolute top-2 right-2 rounded bg-black/70 p-1 text-slate-300 hover:text-white"
-                      title="Remove cover"
+                      className="absolute top-2 right-2 rounded bg-black/70 p-1 text-[var(--mce-admin-text-secondary)] hover:text-white"
+                      title="Remove cover" aria-label="Remove cover"
                     >
                       <Trash2 size={13} />
                     </button>
@@ -514,7 +521,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold text-[var(--mce-admin-text-secondary)] mb-1">
                     Author Name
                   </label>
                   <input
@@ -522,11 +529,11 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                     value={authorName}
                     onChange={(e) => setAuthorName(e.target.value)}
                     placeholder="e.g. John Doe"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-bg)] px-3 py-2 text-xs text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)]"
                   />
                 </div>
                 <div>
-                  <label className="block text-xs font-semibold text-slate-400 mb-1">
+                  <label className="block text-xs font-semibold text-[var(--mce-admin-text-secondary)] mb-1">
                     Author Role
                   </label>
                   <input
@@ -534,7 +541,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                     value={authorRole}
                     onChange={(e) => setAuthorRole(e.target.value)}
                     placeholder="e.g. Media Director"
-                    className="w-full rounded-lg border border-slate-800 bg-slate-950 px-3 py-2 text-xs text-slate-200 outline-none focus:border-indigo-500"
+                    className="w-full rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-bg)] px-3 py-2 text-xs text-[var(--mce-admin-text)] outline-none focus:border-[var(--mce-admin-accent)]"
                   />
                 </div>
               </div>
@@ -550,7 +557,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
             <div className="space-y-6">
               {/* Cover image quick banner if set */}
               {coverImage && (
-                <div className="relative mb-6 overflow-hidden rounded-2xl border border-slate-800 shadow-2xl">
+                <div className="relative mb-6 overflow-hidden rounded-2xl border border-[var(--mce-admin-border)] shadow-2xl">
                   <img
                     src={coverImage}
                     alt="Cover banner"
@@ -560,7 +567,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                     <button
                       type="button"
                       onClick={() => fileInputRef.current?.click()}
-                      className="rounded-lg bg-black/70 backdrop-blur-md px-2.5 py-1 text-xs text-slate-200 hover:text-white"
+                      className="rounded-lg bg-black/70 px-2.5 py-1 text-xs text-[var(--mce-admin-text)] hover:text-white"
                     >
                       Change Cover
                     </button>
@@ -572,7 +579,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                 <button
                   type="button"
                   onClick={() => setShowSettings(true)}
-                  className="flex items-center gap-2 rounded-xl border border-dashed border-slate-800 px-4 py-3 text-xs text-slate-500 hover:border-slate-700 hover:text-slate-400 transition w-full justify-center"
+                  className="flex items-center gap-2 rounded-xl border border-dashed border-[var(--mce-admin-border)] px-4 py-3 text-xs text-[var(--mce-admin-text-muted)] hover:border-[var(--mce-admin-border-strong)] hover:text-[var(--mce-admin-text-secondary)] transition w-full justify-center"
                 >
                   <ImageIcon size={15} />
                   <span>Add cover image (recommended for Medium feed layout)</span>
@@ -586,7 +593,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                   value={title}
                   onChange={(e) => setTitle(e.target.value)}
                   placeholder="Title..."
-                  className="w-full resize-none bg-transparent font-serif text-3xl md:text-5xl font-bold tracking-tight text-slate-100 placeholder:text-slate-700 outline-none leading-tight"
+                  className="w-full resize-none bg-transparent font-serif text-3xl md:text-5xl font-bold tracking-tight text-[var(--mce-admin-text)] placeholder:text-[var(--mce-admin-text-muted)] outline-none leading-tight"
                 />
               </div>
 
@@ -597,91 +604,91 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                   value={subtitle}
                   onChange={(e) => setSubtitle(e.target.value)}
                   placeholder="Tell your story or add a subtitle..."
-                  className="w-full resize-none bg-transparent font-sans text-lg md:text-xl text-slate-400 placeholder:text-slate-700 outline-none leading-relaxed"
+                  className="w-full resize-none bg-transparent font-sans text-lg md:text-xl text-[var(--mce-admin-text-secondary)] placeholder:text-[var(--mce-admin-text-muted)] outline-none leading-relaxed"
                 />
               </div>
 
               {/* Markdown Quick Toolbar */}
-              <div className="sticky top-16 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-slate-800 bg-slate-900/90 p-1.5 backdrop-blur-md text-xs text-slate-300 shadow-md">
+              <div className="sticky top-0 z-20 flex flex-wrap items-center gap-1 rounded-xl border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] p-1.5 text-xs text-[var(--mce-admin-text-secondary)] shadow-md">
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("## ", "", "Heading")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Heading 2"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Heading 2" aria-label="Heading 2"
                 >
                   <Heading2 size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("### ", "", "Subheading")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Heading 3"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Heading 3" aria-label="Heading 3"
                 >
                   <Heading3 size={14} />
                 </button>
-                <div className="h-4 w-px bg-slate-800 mx-1" />
+                <div className="h-4 w-px bg-[var(--mce-admin-surface-raised)] mx-1" />
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("**", "**", "bold text")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Bold"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Bold" aria-label="Bold"
                 >
                   <Bold size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("*", "*", "italic text")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Italic"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Italic" aria-label="Italic"
                 >
                   <Italic size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("> ", "", "Quote text")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Blockquote"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Blockquote" aria-label="Blockquote"
                 >
                   <Quote size={14} />
                 </button>
-                <div className="h-4 w-px bg-slate-800 mx-1" />
+                <div className="h-4 w-px bg-[var(--mce-admin-surface-raised)] mx-1" />
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("- ", "", "List item")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Bullet List"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Bullet List" aria-label="Bullet List"
                 >
                   <List size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("1. ", "", "Ordered item")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Numbered List"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Numbered List" aria-label="Numbered List"
                 >
                   <ListOrdered size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("```\n", "\n```", "console.log('code');")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Code Block"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Code Block" aria-label="Code Block"
                 >
                   <Code size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("[", "](https://example.com)", "link title")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Hyperlink"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Hyperlink" aria-label="Hyperlink"
                 >
                   <Link2 size={14} />
                 </button>
                 <button
                   type="button"
                   onClick={() => handleInsertMarkdown("\n---\n", "", "")}
-                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-slate-800 hover:text-white"
-                  title="Divider"
+                  className="flex items-center gap-1 rounded px-2 py-1 hover:bg-[var(--mce-admin-surface-hover)] hover:text-white"
+                  title="Divider" aria-label="Divider"
                 >
                   <Minus size={14} />
                 </button>
@@ -695,7 +702,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
                   value={content}
                   onChange={(e) => setContent(e.target.value)}
                   placeholder="Write your story here using Markdown..."
-                  className="w-full resize-y rounded-xl border border-slate-800/80 bg-slate-900/50 p-6 font-mono text-sm leading-relaxed text-slate-200 placeholder:text-slate-700 outline-none focus:border-indigo-500/80 focus:bg-slate-900/90 transition shadow-inner"
+                  className="w-full resize-y rounded-xl border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] p-6 font-mono text-sm leading-relaxed text-[var(--mce-admin-text)] placeholder:text-[var(--mce-admin-text-muted)] outline-none focus:border-[var(--mce-admin-accent)] focus:bg-[var(--mce-admin-surface)] transition shadow-inner"
                 />
               </div>
             </div>
@@ -703,7 +710,7 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
             /* Live Medium Article Preview */
             <div className="py-6">
               {coverImage && (
-                <div className="mb-8 overflow-hidden rounded-2xl border border-slate-800 shadow-2xl">
+                <div className="mb-8 overflow-hidden rounded-2xl border border-[var(--mce-admin-border)] shadow-2xl">
                   <img
                     src={coverImage}
                     alt={title || "Article cover"}
@@ -713,36 +720,36 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
               )}
 
               <div className="mb-4">
-                <span className="rounded-full bg-indigo-950/80 px-3 py-1 text-xs font-semibold uppercase tracking-wider text-indigo-400 border border-indigo-800/50">
+                <span className="rounded-full bg-[var(--mce-admin-accent-soft)] px-3 py-1 text-xs font-semibold uppercase tracking-wider text-[var(--mce-admin-accent-bright)] border border-indigo-800/50">
                   {category || "Church Tech"}
                 </span>
               </div>
 
-              <h1 className="font-serif text-3xl md:text-5xl font-bold tracking-tight text-slate-100 leading-tight">
+              <h2 className="font-serif text-3xl md:text-5xl font-bold tracking-tight text-[var(--mce-admin-text)] leading-tight">
                 {title || "Untitled Story"}
-              </h1>
+              </h2>
 
               {subtitle && (
-                <p className="mt-3 text-lg md:text-xl text-slate-400 leading-relaxed font-sans">
+                <p className="mt-3 text-lg md:text-xl text-[var(--mce-admin-text-secondary)] leading-relaxed font-sans">
                   {subtitle}
                 </p>
               )}
 
               {/* Author & meta row */}
-              <div className="my-8 flex items-center gap-4 border-y border-slate-800/80 py-4">
+              <div className="my-8 flex items-center gap-4 border-y border-[var(--mce-admin-border)] py-4">
                 <img
                   src={authorAvatar || "/assets/blog/authors/mce.svg"}
                   alt={authorName}
-                  className="h-11 w-11 rounded-full border border-slate-700 object-cover bg-slate-800"
+                  className="h-11 w-11 rounded-full border border-[var(--mce-admin-border-strong)] object-cover bg-[var(--mce-admin-surface-raised)]"
                 />
                 <div>
-                  <div className="text-sm font-semibold text-slate-200">{authorName}</div>
-                  <div className="text-xs text-slate-500 flex items-center gap-2">
+                  <div className="text-sm font-semibold text-[var(--mce-admin-text)]">{authorName}</div>
+                  <div className="text-xs text-[var(--mce-admin-text-muted)] flex items-center gap-2">
                     <span>{authorRole}</span>
                     <span>·</span>
                     <span>{readingTime} min read</span>
                     <span>·</span>
-                    <span className="text-emerald-400 capitalize">{status}</span>
+                    <span className="text-[var(--mce-admin-success)] capitalize">{status}</span>
                   </div>
                 </div>
               </div>
@@ -754,5 +761,6 @@ export function BlogEditor({ initialData, isNew = false }: BlogEditorProps) {
         </div>
       </main>
     </div>
+    </AdminPage>
   );
 }

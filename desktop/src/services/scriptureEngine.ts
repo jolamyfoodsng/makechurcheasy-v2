@@ -227,10 +227,21 @@ const MIN_CLOSEST_QUOTE_SCORE = 0.08;
 const MIN_UNSCOPED_CLOSEST_QUOTE_SCORE = 0.08;
 
 /**
- * Semantic (embedding) quote search is switched off: it needs a very large model file, is slow, and
- * the plain keyword index (`bible/quoteIndex.ts`) finds paraphrases faster. Flip to true to restore it.
+ * Semantic (embedding) quote search finds quotes said in modern words. It reads a small (~12 MB)
+ * vector file, so it is safe on low-end laptops. The keyword index (`bible/quoteIndex.ts`) still runs too.
  */
-const ENABLE_SEMANTIC_QUOTE_SEARCH = false;
+const ENABLE_SEMANTIC_QUOTE_SEARCH = true;
+
+/** A word search at or above this score is a near word-for-word match and keeps priority over the meaning search. */
+const LEXICAL_EXACT_SCORE = 0.95;
+/** The meaning search answers first when its best verse is at least this similar and clearly ahead of the next. */
+const SEMANTIC_CONFIDENT_SCORE = 0.62;
+const SEMANTIC_CONFIDENT_GAP = 0.03;
+const SEMANTIC_CERTAIN_SCORE = 0.85;
+/** Below a clear lead, a verse this similar is still shown (with its close neighbours) as a suggestion. */
+const SEMANTIC_SUGGEST_SCORE = 0.66;
+/** The meaning search only suggests: its confidence stays under the 0.90 that queues a verse for auto-push. */
+const SEMANTIC_MAX_CONFIDENCE = 0.89;
 
 /** Lowest index score a live (strict) search will show. */
 const STRICT_INDEX_MIN_SCORE = 0.7;
@@ -1077,6 +1088,58 @@ export class ScriptureDetectionEngine {
    * Exact-quote search: fast keyword → lexical corpus search → verse alias → fuzzy.
    * Slower than the index (hundreds of ms) but it is the one that recognises verses read out in full.
    */
+  /**
+   * The verses the meaning search is sure about, or null. "Sure" means the best verse is clearly
+   * similar to what was said and clearly ahead of the next one, so unclear speech still falls through
+   * to the other stages instead of showing a guess.
+   */
+  private async confidentSemanticMatches(
+    searchInput: string,
+    searchScope: { book: string; chapter?: number } | undefined,
+    signal: AbortSignal,
+    quoteProfile: QuoteQueryProfile,
+  ): Promise<ScriptureMatch[] | null> {
+    if (!ENABLE_SEMANTIC_QUOTE_SEARCH || quoteProfile.contentTokens.length < 3) return null;
+    try {
+      const { hasEmbeddings, loadBibleEmbeddings, searchByEmbedding } = await loadBibleEmbeddingsModule();
+      if (signal.aborted) return null;
+      if (!hasEmbeddings()) await loadBibleEmbeddings();
+      if (signal.aborted || !hasEmbeddings()) return null;
+
+      const found = await searchByEmbedding(searchInput, 12, 0.3);
+      if (signal.aborted) return null;
+      const ranked = (searchScope
+        ? found.filter((result) => matchesQuoteSearchScope(result.book, result.chapter, searchScope))
+        : found
+      ).sort((a, b) => b.semanticScore - a.semanticScore);
+      const best = ranked[0];
+      if (!best || best.semanticScore < SEMANTIC_CONFIDENT_SCORE) return null;
+      const runnerUp = ranked[1];
+      const clearlyAhead = !runnerUp ||
+        best.semanticScore >= SEMANTIC_CERTAIN_SCORE ||
+        best.semanticScore - runnerUp.semanticScore >= SEMANTIC_CONFIDENT_GAP;
+      if (!clearlyAhead && best.semanticScore < SEMANTIC_SUGGEST_SCORE) return null;
+
+      return await Promise.all(ranked.slice(0, 5).map(async (result) => ({
+        candidate: await resolveScriptureProjection({
+          book: result.book,
+          chapter: result.chapter,
+          verse: result.verse,
+          translation: this.translation,
+          label: result.reference,
+          snippet: result.text,
+          confidence: Math.min(result.semanticScore, SEMANTIC_MAX_CONFIDENCE),
+          source: "embedding",
+        }),
+        source: "quote" as const,
+        confidence: Math.min(result.semanticScore, SEMANTIC_MAX_CONFIDENCE),
+      })));
+    } catch (err) {
+      console.warn("[ScriptureEngine] Semantic quote match failed:", err);
+      return null;
+    }
+  }
+
   private async runExactQuoteSearchPipeline(
     searchInput: string,
     searchScope: { book: string; chapter?: number } | undefined,
@@ -1137,6 +1200,14 @@ export class ScriptureDetectionEngine {
         );
         rankedSearchResults = globalRankedResults;
         if (signal.aborted) return [];
+
+        // Said in modern words, the word search finds only loose or wrong verses. When the meaning
+        // search is confident, it answers first; a near word-for-word match keeps priority.
+        if ((globalRankedResults[0]?.score ?? 0) < LEXICAL_EXACT_SCORE) {
+          const semantic = await this.confidentSemanticMatches(searchInput, searchScope, signal, quoteProfile);
+          if (signal.aborted) return [];
+          if (semantic) return semantic;
+        }
 
         if (hasStrongRankedSearchWinner(globalRankedResults, quoteThresholds)) {
           const best = globalRankedResults[0];

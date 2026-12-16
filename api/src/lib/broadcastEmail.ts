@@ -18,6 +18,7 @@ import { discountClaimUrl, findActiveDiscount } from "./discounts";
 import { getBroadcastEngagement, instrumentBroadcastHtml, recordBroadcastDelivery } from "./broadcastTracking";
 import { renderEmailHtml } from "./emailBranding";
 import { buildUnsubscribeUrl } from "./emailUnsubscribe";
+import { listSentBroadcastUserIds } from "./broadcastTracking";
 import { shouldSendEmail } from "./emailPreferences";
 
 /** Stops a single request from walking the entire user base when the audience needs a lookup per person. */
@@ -114,7 +115,7 @@ export async function resolveBroadcastDiscount(code: string): Promise<{ announce
   };
 }
 
-export type BroadcastStatus = "scheduled" | "sending" | "sent" | "failed";
+export type BroadcastStatus = "scheduled" | "sending" | "sent" | "failed" | "cancelled";
 
 export interface BroadcastCampaignStats {
   recipients: number;
@@ -358,20 +359,74 @@ function campaignTarget(campaign: BroadcastCampaign): BroadcastTarget {
   };
 }
 
+/** Provider errors that mean the address itself is bad (not a temporary outage). */
+const PERMANENT_FAILURE = /\bBounced:|\bSuppressed:|user unknown|no such user|mailbox (?:not found|unavailable|does not exist)|does not exist|invalid (?:recipient|mailbox)/i;
+
 /**
- * Sends a campaign that is due now: re-scans the audience (membership may have shifted
- * since it was created/previewed), sends in small batches, and persists running totals
- * after every batch so the admin page can poll progress while it's in flight.
+ * Stops marketing and product email to an address that hard-bounced or is suppressed, so
+ * later campaigns do not keep hitting it. Security and billing email still go out.
  */
-export async function runBroadcastCampaign(campaignId: string): Promise<void> {
+async function markBouncedIfPermanent(userId: string, error: string): Promise<void> {
+  if (!PERMANENT_FAILURE.test(error) || !ObjectId.isValid(userId)) return;
+  try {
+    const client = await clientPromise;
+    await client
+      .db()
+      .collection("users")
+      .updateOne(
+        { _id: new ObjectId(userId) },
+        { $set: { "emailPreferences.emailBounced": true, "emailPreferences.emailBouncedAt": new Date().toISOString() } },
+      );
+  } catch (err) {
+    console.error("[BroadcastEmail] Could not flag bounced address:", err);
+  }
+}
+
+/** A "sending" campaign untouched for this long lost its worker (restart, crash) and is resumed. */
+const STALE_SENDING_MS = 10 * 60 * 1000;
+
+/**
+ * Takes ownership of a due campaign in one atomic step, so two overlapping scheduler
+ * runs can never both send it. Covers a scheduled campaign that is due and a "sending"
+ * one whose worker stopped updating it.
+ */
+async function claimCampaign(id: ObjectId): Promise<boolean> {
+  const col = await campaignsCollection();
+  const now = new Date();
+  const nowIso = now.toISOString();
+  const staleIso = new Date(now.getTime() - STALE_SENDING_MS).toISOString();
+  const claimed = await col.findOneAndUpdate(
+    {
+      _id: id,
+      $or: [
+        { status: "scheduled", scheduledFor: { $lte: nowIso } },
+        { status: "sending", updatedAt: { $lt: staleIso } },
+      ],
+    },
+    { $set: { status: "sending", updatedAt: nowIso } },
+  );
+  return Boolean(claimed);
+}
+
+/**
+ * Sends a campaign: re-scans the audience (membership may have shifted since it was
+ * created/previewed), sends in small batches, and persists running totals after every
+ * batch so the admin page can poll progress while it's in flight.
+ *
+ * `claimed` is for the request that just created the campaign as "sending". Anything
+ * else (the scheduler) claims it first. People already recorded as sent are skipped, so
+ * resuming an interrupted campaign never emails anyone twice.
+ */
+export async function runBroadcastCampaign(campaignId: string, opts: { claimed?: boolean } = {}): Promise<void> {
   const col = await campaignsCollection();
   const _id = new ObjectId(campaignId);
+  if (!opts.claimed && !(await claimCampaign(_id))) return;
   const campaign = await col.findOne({ _id });
   if (!campaign) return;
 
   await col.updateOne(
     { _id },
-    { $set: { status: "sending", sendStartedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } }
+    { $set: { status: "sending", sendStartedAt: campaign.sendStartedAt || new Date().toISOString(), updatedAt: new Date().toISOString() } }
   );
 
   let discount: BroadcastDiscount | undefined;
@@ -394,7 +449,9 @@ export async function runBroadcastCampaign(campaignId: string): Promise<void> {
     recipients.push({ id: String(user._id), email: user.email });
   });
 
-  let sent = 0;
+  const alreadySent = await listSentBroadcastUserIds(campaignId);
+  const pending = recipients.filter((r) => !alreadySent.has(r.id));
+  let sent = alreadySent.size;
   let failed = 0;
 
   const sendOne = async (recipient: { id: string; email: string }) => {
@@ -411,7 +468,13 @@ export async function runBroadcastCampaign(campaignId: string): Promise<void> {
         discount,
       });
       message.html = instrumentBroadcastHtml(message.html, campaignId, recipient.id, [unsubscribeUrl]);
-      const ok = await sendEmail(message);
+      const ok = await sendEmail({
+        ...message,
+        // Lets Gmail, Yahoo and Apple Mail show their own one-click unsubscribe button.
+        headers: { "List-Unsubscribe": `<${unsubscribeUrl}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+        metadata: { campaignId, kind: "admin_broadcast" },
+        onFailure: (error) => void markBouncedIfPermanent(recipient.id, error),
+      });
       if (ok) sent += 1;
       else failed += 1;
       await recordBroadcastDelivery({ campaignId, userId: recipient.id, email: recipient.email, sent: ok }).catch((err) =>
@@ -430,8 +493,8 @@ export async function runBroadcastCampaign(campaignId: string): Promise<void> {
     }
   };
 
-  for (let i = 0; i < recipients.length; i += EMAIL_BATCH_SIZE) {
-    await Promise.allSettled(recipients.slice(i, i + EMAIL_BATCH_SIZE).map(sendOne));
+  for (let i = 0; i < pending.length; i += EMAIL_BATCH_SIZE) {
+    await Promise.allSettled(pending.slice(i, i + EMAIL_BATCH_SIZE).map(sendOne));
     await col.updateOne(
       { _id },
       {
@@ -451,7 +514,8 @@ export async function runBroadcastCampaign(campaignId: string): Promise<void> {
     { _id },
     {
       $set: {
-        status: "sent",
+        // Nothing got through: say so instead of showing "Sent" next to "Sent 0".
+        status: sent === 0 && failed > 0 ? "failed" : "sent",
         sendCompletedAt: new Date().toISOString(),
         updatedAt: new Date().toISOString(),
         "stats.recipients": recipients.length,
@@ -464,12 +528,31 @@ export async function runBroadcastCampaign(campaignId: string): Promise<void> {
   );
 }
 
-/** Used by the cron dispatcher: campaigns scheduled for a time that has now passed. */
+/** Cancels a campaign that has not started sending. Returns false when it already started or finished. */
+export async function cancelScheduledBroadcast(id: string): Promise<{ ok: boolean; subject?: string }> {
+  if (!ObjectId.isValid(id)) return { ok: false };
+  const col = await campaignsCollection();
+  const doc = await col.findOneAndUpdate(
+    { _id: new ObjectId(id), status: "scheduled" },
+    { $set: { status: "cancelled", updatedAt: new Date().toISOString() } },
+  );
+  return doc ? { ok: true, subject: doc.subject } : { ok: false };
+}
+
+/** Used by the cron dispatcher: campaigns due now, plus "sending" ones whose worker stopped. */
 export async function getDueBroadcastCampaignIds(): Promise<string[]> {
   const col = await campaignsCollection();
-  const now = new Date().toISOString();
+  const now = new Date();
   const due = await col
-    .find({ status: "scheduled", scheduledFor: { $lte: now } }, { projection: { _id: 1 } })
+    .find(
+      {
+        $or: [
+          { status: "scheduled", scheduledFor: { $lte: now.toISOString() } },
+          { status: "sending", updatedAt: { $lt: new Date(now.getTime() - STALE_SENDING_MS).toISOString() } },
+        ],
+      },
+      { projection: { _id: 1 } },
+    )
     .limit(20)
     .toArray();
   return due.map((d) => d._id!.toString());

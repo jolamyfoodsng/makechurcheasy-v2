@@ -39,7 +39,6 @@ makechurcheasy-session.json
 # Generated embedding files (too large for git)
 public/bible-embeddings-kjv.json
 public/bible-hnsw-index.json
-.vercel
 
 # Release artifacts (Tauri builds)
 uploads/*.dmg

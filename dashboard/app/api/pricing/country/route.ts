@@ -77,7 +77,6 @@ function getRequestCountry(req: NextRequest): string | null {
   const rawCountry =
     req.headers.get("cf-ipcountry") ||
     req.headers.get("x-mce-geo-country") ||
-    req.headers.get("x-vercel-ip-country") ||
     (req as any).geo?.country ||
     "";
   const normalized = rawCountry.trim().toUpperCase();

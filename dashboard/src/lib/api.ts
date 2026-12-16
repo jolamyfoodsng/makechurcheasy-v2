@@ -327,6 +327,8 @@ export interface Subscription {
   currentPeriodEnd: string;
   nextBillingDate: string;
   autoRenew: boolean;
+  /** True when a reusable card is saved; the card details themselves never reach the browser. */
+  hasSavedCard?: boolean;
   cancelledAt?: string;
   cancelAtPeriodEnd?: boolean;
   pendingPlan?: string;
@@ -927,6 +929,21 @@ export interface AdminTranscriptionPricingResponse {
 
 export async function getAdminTranscriptionPricing(): Promise<AdminTranscriptionPricingResponse> {
   return request<AdminTranscriptionPricingResponse>("/api/admin/transcription-pricing");
+}
+
+/** Preview of a pricing save: which plans change and how many existing balances would be reset. Changes nothing. */
+export async function previewAdminTranscriptionPricing(
+  data: Partial<AdminTranscriptionPricingResponse["transcriptionPricing"]>
+): Promise<{
+  dryRun: true;
+  changedPlans: string[];
+  wouldReset: number;
+  changes: { planIncludedHours: Record<string, { from: number | null; to: number }> };
+}> {
+  return request("/api/admin/transcription-pricing", {
+    method: "PUT",
+    body: JSON.stringify({ ...data, dryRun: true }),
+  });
 }
 
 export async function updateAdminTranscriptionPricing(

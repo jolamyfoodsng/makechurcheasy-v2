@@ -208,7 +208,7 @@ export function EmailBrandingSection({ data, onChange, onSave, saving }: Props) 
         </div>
       </Card>
 
-      <div className="rounded-2xl border border-slate-800 bg-[#0B101E] p-5 shadow-xl">
+      <div className="rounded-2xl border border-slate-800 bg-slate-900/60 p-5">
         <div className="flex items-start gap-3.5">
           <div className="w-9 h-9 rounded-xl bg-indigo-500/10 border border-indigo-500/20 text-indigo-400 flex items-center justify-center shrink-0">
             <Globe2 className="w-4 h-4" />

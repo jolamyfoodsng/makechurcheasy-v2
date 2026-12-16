@@ -53,7 +53,7 @@ export function SupportWindowEditor({ value, onChange, saveButton }: Props) {
   const emergencyProblem = !value.emergency.enabled
     ? ""
     : supportValueProblem("phone", value.emergency.phone) ||
-      (whatsappChatLink(value.emergency.phone) ? "" : "Add the country code (e.g. +234 906 945 5406) so it opens a WhatsApp chat.");
+      (whatsappChatLink(value.emergency.phone) ? "" : "Add the country code (e.g. +234 905 454 5286) so it opens a WhatsApp chat.");
 
   return (
     <Card padding="none">
@@ -159,7 +159,7 @@ export function SupportWindowEditor({ value, onChange, saveButton }: Props) {
           />
           <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
             <Input label="Title" value={value.emergency.title} maxLength={60} onChange={(e) => set({ emergency: { ...value.emergency, title: e.target.value } })} placeholder="Sunday emergency hotline" />
-            <Input label="Phone number" value={value.emergency.phone} maxLength={25} onChange={(e) => set({ emergency: { ...value.emergency, phone: e.target.value } })} placeholder="+234 906 945 5406" error={emergencyProblem || undefined} />
+            <Input label="Phone number" value={value.emergency.phone} maxLength={25} onChange={(e) => set({ emergency: { ...value.emergency, phone: e.target.value } })} placeholder="+234 905 454 5286" error={emergencyProblem || undefined} />
             <Input label="Description" value={value.emergency.description} maxLength={140} onChange={(e) => set({ emergency: { ...value.emergency, description: e.target.value } })} placeholder="Something stopped working during the service? Message us on WhatsApp." />
           </div>
         </div>

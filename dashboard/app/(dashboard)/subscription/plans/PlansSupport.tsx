@@ -5,8 +5,8 @@ import { ChevronDown, LifeBuoy, Mail, MessageCircle, MessageSquare, Phone, Users
 
 const SUPPORT_EMAIL = "support@makechurcheazy.com";
 const COMMUNITY_URL = "https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?mode=gi_t";
-/** Direct WhatsApp line, digits only with country code. 08072538919 is 2348072538919; the env value can override it. */
-const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "2348072538919").replace(/\D/g, "");
+/** Direct WhatsApp line, digits only with country code. 09054545286 is 2349054545286; the env value can override it. */
+const SUPPORT_WHATSAPP = (process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "2349054545286").replace(/\D/g, "");
 
 const whatsappHref = (message: string) =>
   SUPPORT_WHATSAPP ? `https://wa.me/${SUPPORT_WHATSAPP}?text=${encodeURIComponent(message)}` : COMMUNITY_URL;

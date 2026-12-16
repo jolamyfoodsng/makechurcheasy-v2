@@ -149,7 +149,7 @@ export async function runCronStep<T>(
     status: failure ? "failed" : "ok",
     durationMs: Date.now() - started,
     error: failure || undefined,
-    did: failure ? undefined : describeResult(result),
+    did: failure ? undefined : describeStepResult(step, result),
   });
   await record({
     step,
@@ -181,6 +181,70 @@ export function describeResult(result: unknown): string | undefined {
   return parts.length ? parts.join(", ") : "nothing to do this time";
 }
 
+const count = (value: unknown): number => (typeof value === "number" && Number.isFinite(value) ? value : 0);
+
+/** "1 person was..." / "4 people were..." — one line per thing that actually happened. */
+function plural(n: number, one: string, many: string): string {
+  return n === 1 ? `1 ${one}` : `${n} ${many}`;
+}
+
+/** What each job did, in sentences a non-technical person can read. Empty list = it had nothing to do. */
+const PLAIN_SUMMARIES: Record<string, (r: any) => string[]> = {
+  userTrialAndPayments: (r) => {
+    const lines: string[] = [];
+    const add = (n: number, one: string, many: string) => n > 0 && lines.push(plural(n, one, many));
+    add(count(r?.trials?.reminder3Sent), "person was told their free trial ends in 3 days", "people were told their free trial ends in 3 days");
+    add(count(r?.trials?.reminder1Sent), "person was told their free trial ends tomorrow", "people were told their free trial ends tomorrow");
+    add(count(r?.trials?.expired), "free trial ended; that church moved to the Free plan", "free trials ended; those churches moved to the Free plan");
+    add(count(r?.nearPayment?.remindersSent), "person was reminded a payment is coming up", "people were reminded a payment is coming up");
+    add(count(r?.nearPayment?.warningsSent), "person got a payment warning", "people got a payment warning");
+    add(count(r?.lowCredit?.alertsSent), "person saw an in-app 'credits running low' notice (no email)", "people saw an in-app 'credits running low' notice (no email)");
+    const errors = count(r?.trials?.errors) + count(r?.nearPayment?.errors) + count(r?.lowCredit?.errors);
+    if (errors > 0) lines.push(`⚠️ ${plural(errors, "person could not be checked", "people could not be checked")}. Everyone else was checked fine.`);
+    return lines;
+  },
+};
+
+/** Words for the fields the generic summary can meet, so it never prints raw field names. */
+const FIELD_WORDS: Record<string, string> = {
+  sent: "emails sent",
+  failed: "failed",
+  skipped: "skipped",
+  processed: "checked",
+  expired: "expired",
+  errors: "problems",
+};
+
+/** Plain-words summary of a job's result, one "• line" per thing it did. */
+export function describeStepResult(step: string, result: unknown): string {
+  const custom = PLAIN_SUMMARIES[step] as ((r: unknown) => string[]) | undefined;
+  const lines = custom ? custom(result) : [];
+  if (custom) return lines.length ? lines.map((l) => `• ${l}`).join("\n") : "Nothing needed doing this time.";
+  const generic = describeResult(result);
+  if (!generic || generic === "nothing to do this time") return "Nothing needed doing this time.";
+  const words = generic
+    .split(", ")
+    .map((part) => {
+      const [name, n] = part.split(": ");
+      const last = name.split(" ").pop() || name;
+      return `• ${n} ${FIELD_WORDS[last] ? name.replace(new RegExp(`${last}$`), FIELD_WORDS[last]) : name}`;
+    });
+  return words.join("\n");
+}
+
+// Turns a schedule like every-15-minutes or a daily time into words.
+export function describeSchedule(cron: string): string {
+  const every = cron.match(/^\*\/(\d+) \* \* \* \*$/);
+  if (every) return `Every ${every[1]} minutes`;
+  const daily = cron.match(/^(\d+) (\d+) \* \* \*$/);
+  if (daily) return `Daily at ${daily[2].padStart(2, "0")}:${daily[1].padStart(2, "0")} UTC`;
+  return cron;
+}
+
+function takenText(ms: number): string {
+  return ms >= 60_000 ? `${(ms / 60_000).toFixed(1)} min` : `${Math.max(1, Math.round(ms / 1000))} sec`;
+}
+
 /**
  * Sends one Telegram message per scheduled run, as soon as it finishes: which schedule fired,
  * what each job did, and for a failed job the exact error.
@@ -190,19 +254,21 @@ export async function sendCronRunReport(cron: string, outcomes: CronStepOutcome[
     if (outcomes.length === 0) return false;
     const failed = outcomes.filter((o) => o.status === "failed");
     const header = failed.length
-      ? `🔴 <b>Cron run: ${failed.length} of ${outcomes.length} failed</b>`
-      : `🟢 <b>Cron run ok: ${outcomes.length} job${outcomes.length === 1 ? "" : "s"}</b>`;
+      ? `🔴 <b>Something went wrong: ${failed.length} of ${outcomes.length} automatic task${outcomes.length === 1 ? "" : "s"} failed</b>`
+      : `🟢 <b>All good: ${outcomes.length === 1 ? "the automatic task" : `all ${outcomes.length} automatic tasks`} finished fine</b>`;
     const lines = outcomes.map((o) => {
-      const label = escapeTelegramHtml(STEP_LABELS[o.step] || o.step);
-      const secs = `${(o.durationMs / 1000).toFixed(1)}s`;
+      const label = escapeTelegramHtml((STEP_LABELS[o.step] || o.step).replace(/\s*\([^)]*\)\s*$/, ""));
+      const took = takenText(o.durationMs);
       if (o.status === "failed") {
-        return `🔴 <b>${label}</b> (${secs})\n    Failed: <code>${escapeTelegramHtml(o.error || "Unknown")}</code>`;
+        return `🔴 <b>${label}</b> (took ${took})\n    It failed. Technical detail for the developer: <code>${escapeTelegramHtml(o.error || "Unknown")}</code>`;
       }
-      return `🟢 <b>${label}</b> (${secs})\n    Did: ${escapeTelegramHtml(o.did || "nothing to do this time")}`;
+      return `🟢 <b>${label}</b> (took ${took})\n${escapeTelegramHtml(o.did || "Nothing needed doing this time.")}`;
     });
+    const now = new Date();
+    const lagos = now.toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", timeZone: "Africa/Lagos" });
     const text = [
       header,
-      `<b>Schedule:</b> <code>${escapeTelegramHtml(cron)}</code>  ·  ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC  ·  ${(totalMs / 1000).toFixed(1)}s total`,
+      `${escapeTelegramHtml(describeSchedule(cron))} · ${now.toISOString().slice(11, 16)} UTC (${lagos} Lagos) · ${takenText(totalMs)} in total`,
       "",
       ...lines,
     ].join("\n");

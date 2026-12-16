@@ -40,7 +40,7 @@ export interface SupportContent {
 export const SUPPORT_CHANNEL_KINDS: SupportChannelKind[] = ["whatsapp", "telegram", "email", "phone", "youtube", "website"];
 export const MAX_SUPPORT_CHANNELS = 12;
 
-const SUPPORT_PHONE = "+234 906 945 5406";
+const SUPPORT_PHONE = "+234 905 454 5286";
 /** A WhatsApp chat with the support number. */
 const DEFAULT_WHATSAPP = "https://wa.me/2349054545286";
 /** The community group link that was the WhatsApp default before; treated as "not changed". */
@@ -90,7 +90,7 @@ function isPhone(value: string): boolean {
 
 /**
  * A wa.me link that opens a WhatsApp chat with this number, or "" when it isn't a full
- * international number (country code first, e.g. +234 906 945 5406).
+ * international number (country code first, e.g. +234 905 454 5286).
  */
 export function whatsappChatLink(phone: string): string {
   const digits = phone.replace(/[^\d]/g, "");

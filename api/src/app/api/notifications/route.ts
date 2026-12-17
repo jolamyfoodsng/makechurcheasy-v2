@@ -37,7 +37,10 @@ export async function GET(req: NextRequest) {
       .collection("notifications")
       .countDocuments({ userId, read: false });
 
-    return NextResponse.json({ notifications, unreadCount });
+    // The list is read by pages that use `id`; the database gives `_id`, so send both as plain text.
+    const items = notifications.map((n) => ({ ...n, id: String(n._id), _id: String(n._id) }));
+
+    return NextResponse.json({ notifications: items, unreadCount });
   } catch (error) {
     console.error("[Notifications] GET error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });

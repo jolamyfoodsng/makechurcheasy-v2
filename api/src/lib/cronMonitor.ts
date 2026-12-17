@@ -32,6 +32,7 @@ export interface CronRunRecord {
 const EXPECTED_PER_DAY: Record<string, number> = {
   userTrialAndPayments: 96,
   broadcastDispatch: 96,
+  liveSessionReminders: 96,
   subscriptionLifecycle: 1,
   trialCheck: 1,
   staleDataCleanup: 1,
@@ -47,6 +48,7 @@ const EXPECTED_PER_DAY: Record<string, number> = {
 const STEP_LABELS: Record<string, string> = {
   userTrialAndPayments: "Trial and payment reminders (every 15 min)",
   broadcastDispatch: "Scheduled broadcast emails (every 15 min)",
+  liveSessionReminders: "Live help reminders (every 15 min)",
   subscriptionLifecycle: "Renewals, auto-charges and expiry (02:00)",
   trialCheck: "Trial check (03:00)",
   staleDataCleanup: "Old data cleanup (03:00)",
@@ -182,6 +184,19 @@ export function describeResult(result: unknown): string | undefined {
 }
 
 /**
+ * Cron run reports and the daily health digest go only to their own bot (TELEGRAM_CRON_BOT_TOKEN
+ * and TELEGRAM_CRON_CHAT_ID). They never fall back to the main alerts bot: if the cron bot is not
+ * configured, nothing is sent.
+ */
+export function cronTelegramEnv(env: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv {
+  return {
+    ...env,
+    TELEGRAM_BOT_TOKEN: env.TELEGRAM_CRON_BOT_TOKEN?.trim() || "",
+    TELEGRAM_CHAT_ID: env.TELEGRAM_CRON_CHAT_ID?.trim() || "",
+  };
+}
+
+/**
  * Sends one Telegram message per scheduled run, as soon as it finishes: which schedule fired,
  * what each job did, and for a failed job the exact error.
  */
@@ -189,24 +204,33 @@ export async function sendCronRunReport(cron: string, outcomes: CronStepOutcome[
   try {
     if (outcomes.length === 0) return false;
     const failed = outcomes.filter((o) => o.status === "failed");
+    // Every run is announced, successful or not, so the team can see the schedule is alive.
     const header = failed.length
-      ? `🔴 <b>Cron run: ${failed.length} of ${outcomes.length} failed</b>`
-      : `🟢 <b>Cron run ok: ${outcomes.length} job${outcomes.length === 1 ? "" : "s"}</b>`;
-    const lines = outcomes.map((o) => {
-      const label = escapeTelegramHtml(STEP_LABELS[o.step] || o.step);
-      const secs = `${(o.durationMs / 1000).toFixed(1)}s`;
+      ? `🔴 <b>${failed.length} of ${outcomes.length} automatic task${outcomes.length === 1 ? "" : "s"} failed</b>`
+      : `🟢 <b>All good: all ${outcomes.length} automatic task${outcomes.length === 1 ? "" : "s"} finished fine</b>`;
+    const dur = (ms: number) => `${Math.max(1, Math.round(ms / 1000))} sec`;
+    const now = new Date();
+    const utc = now.toISOString().slice(11, 16);
+    let lagos = utc;
+    try {
+      lagos = new Intl.DateTimeFormat("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Africa/Lagos" }).format(now);
+    } catch { /* keep UTC */ }
+    const every = /^\*\/(\d+) \* \* \* \*$/.exec(cron.trim());
+    const schedule = every ? `Every ${every[1]} minutes` : cron;
+    const lines = outcomes.flatMap((o) => {
+      const label = escapeTelegramHtml((STEP_LABELS[o.step] || o.step).replace(/\s*\([^)]*\)\s*$/, ""));
       if (o.status === "failed") {
-        return `🔴 <b>${label}</b> (${secs})\n    Failed: <code>${escapeTelegramHtml(o.error || "Unknown")}</code>`;
+        return ["", `🔴 <b>${label}</b> (took ${dur(o.durationMs)})`, `Failed: <code>${escapeTelegramHtml(o.error || "Unknown")}</code>`];
       }
-      return `🟢 <b>${label}</b> (${secs})\n    Did: ${escapeTelegramHtml(o.did || "nothing to do this time")}`;
+      const did = o.did && o.did !== "nothing to do this time" ? escapeTelegramHtml(o.did) : "Nothing needed doing this time.";
+      return ["", `🟢 <b>${label}</b> (took ${dur(o.durationMs)})`, did];
     });
     const text = [
       header,
-      `<b>Schedule:</b> <code>${escapeTelegramHtml(cron)}</code>  ·  ${new Date().toISOString().slice(0, 16).replace("T", " ")} UTC  ·  ${(totalMs / 1000).toFixed(1)}s total`,
-      "",
+      `${escapeTelegramHtml(schedule)} · ${utc} UTC (${lagos} Lagos) · ${dur(totalMs)} in total`,
       ...lines,
     ].join("\n");
-    return await sendTelegramMessage(text.slice(0, 3900), process.env, { ignoreNotificationsToggle: true });
+    return await sendTelegramMessage(text.slice(0, 3900), cronTelegramEnv(), { ignoreNotificationsToggle: true });
   } catch (err) {
     console.warn("[cronMonitor] run report failed:", err instanceof Error ? err.message : err);
     return false;
@@ -271,6 +295,6 @@ export async function sendCronHealthDigest(): Promise<{ sent: boolean; steps: nu
     ...(problems.length ? ["", "<b>Where the issues are</b>", ...problems] : []),
   ].join("\n");
 
-  const sent = await sendTelegramMessage(text, process.env, { ignoreNotificationsToggle: true });
+  const sent = await sendTelegramMessage(text, cronTelegramEnv(), { ignoreNotificationsToggle: true });
   return { sent, steps: Object.keys(EXPECTED_PER_DAY).length, failed: totalFailed };
 }

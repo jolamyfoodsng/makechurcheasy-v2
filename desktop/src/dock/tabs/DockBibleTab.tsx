@@ -8818,7 +8818,7 @@ function DockBibleTab({
                         ) : null}
                         {result.kind === "keyword" && result.snippet ? (
                           <span className="dock-search-dropdown__snippet">
-                            {result.semantic ? result.text : renderHighlightedKeywordText(result.text, result.query)}
+                            {renderHighlightedKeywordText(result.text, result.query)}
                           </span>
                         ) : null}
                       </span>

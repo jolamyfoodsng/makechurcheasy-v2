@@ -54,6 +54,8 @@ export async function POST(req: NextRequest) {
   const recipientEmails = audience === SELECTED_USERS_AUDIENCE ? normalizeRecipientEmails(body.recipientEmails) : [];
   const scheduledFor = typeof body.scheduledFor === "string" && body.scheduledFor ? body.scheduledFor : null;
   const dryRun = body.dryRun !== false;
+  const dripRaw = Number(body.dripBatchSize);
+  const dripBatchSize = Number.isFinite(dripRaw) && dripRaw >= 10 ? Math.min(Math.floor(dripRaw), 1000) : null;
 
   if (!subject || subject.length > MAX_SUBJECT_LENGTH) {
     return NextResponse.json({ error: "Subject is required (max 200 characters)." }, { status: 400 });
@@ -108,6 +110,7 @@ export async function POST(req: NextRequest) {
     appVersions,
     discountCode: discountCode || null,
     recipientEmails,
+    dripBatchSize,
     scheduledFor,
   };
 

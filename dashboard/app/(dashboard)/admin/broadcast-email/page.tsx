@@ -153,6 +153,8 @@ const defaultForm = {
   recipientEmails: "",
   scheduleMode: "send_now" as "send_now" | "schedule_later",
   scheduledFor: "",
+  spread: false,
+  spreadBatch: "100",
 };
 
 type Preview = {
@@ -182,6 +184,8 @@ const STATUS_BADGE_CLASS: Record<CampaignStatus, string> = {
   failed: "adm-badge adm-badge--danger",
   cancelled: "adm-badge",
 };
+
+const FLYER_URL = "https://makechurcheazy.com/live-sessions-flyer.png";
 
 export default function AdminBroadcastEmailPage() {
   const [form, setForm] = useState(defaultForm);
@@ -238,6 +242,28 @@ export default function AdminBroadcastEmailPage() {
     };
   }, [openCampaign, recipientFilter, recipientsReload]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const [imageUrl, setImageUrl] = useState("");
+
+  // Puts a picture at the top of the message. Plain text is turned into paragraphs first,
+  // because a picture needs the HTML body.
+  function insertImage(url: string) {
+    const src = url.trim();
+    if (!/^https:\/\//i.test(src)) return;
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const img = `<p style="margin:0 0 16px;"><img src="${esc(src)}" alt="" width="520" style="display:block;width:100%;max-width:520px;height:auto;border:0;" /></p>`;
+    const existing =
+      form.bodyMode === "html"
+        ? form.bodyHtml.trim()
+        : form.bodyText
+            .trim()
+            .split(/\n\s*\n/)
+            .filter(Boolean)
+            .map((para) => `<p>${esc(para).replace(/\n/g, "<br />")}</p>`)
+            .join("\n");
+    updateForm({ bodyMode: "html", bodyHtml: `${img}\n${existing}`.trim() });
+    setImageUrl("");
+  }
 
   function updateForm(patch: Partial<typeof form>) {
     setForm((current) => ({ ...current, ...patch }));
@@ -428,6 +454,7 @@ export default function AdminBroadcastEmailPage() {
       recipientEmails: form.audience === "selected_users" ? parseEmailList(form.recipientEmails) : undefined,
       discountCode: form.discountCode || undefined,
       scheduledFor: form.scheduleMode === "schedule_later" && form.scheduledFor ? new Date(form.scheduledFor).toISOString() : null,
+      dripBatchSize: form.spread ? Number(form.spreadBatch) || 100 : undefined,
     };
   }
 
@@ -652,6 +679,27 @@ export default function AdminBroadcastEmailPage() {
           </div>
 
           <div>
+            <label className="adm-label" htmlFor="broadcast-image">Add a picture (optional)</label>
+            <div className="flex gap-2">
+              <input
+                id="broadcast-image"
+                className="adm-input w-full"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://makechurcheazy.com/live-sessions-flyer.png"
+                inputMode="url"
+              />
+              <button type="button" className="adm-btn" onClick={() => insertImage(imageUrl)} disabled={!/^https:\/\//i.test(imageUrl.trim())}>
+                Add to top
+              </button>
+            </div>
+            <p className="adm-hint">
+              Puts the picture at the top of your message. Use a public https link.{" "}
+              <button type="button" className="underline" onClick={() => insertImage(FLYER_URL)}>Use the live sessions flyer</button>
+            </p>
+          </div>
+
+          <div>
             <label className="adm-label" htmlFor="broadcast-discount">Attach a discount (optional)</label>
             <select
               id="broadcast-discount"
@@ -803,6 +851,33 @@ export default function AdminBroadcastEmailPage() {
                 />
               </div>
             ) : null}
+            <div className="border-t border-[var(--mce-admin-border)] pt-3">
+              <label className="flex items-center gap-2 text-[13px] font-medium text-[var(--mce-admin-text)]">
+                <input
+                  type="checkbox"
+                  checked={form.spread}
+                  onChange={(e) => updateForm({ spread: e.target.checked })}
+                />
+                Send in batches (helps avoid spam filters)
+              </label>
+              {form.spread ? (
+                <div className="mt-2 flex items-center gap-2">
+                  <select
+                    className="adm-input"
+                    value={form.spreadBatch}
+                    onChange={(e) => updateForm({ spreadBatch: e.target.value })}
+                    aria-label="Emails per batch"
+                  >
+                    {["25", "50", "100", "200", "300"].map((n) => (
+                      <option key={n} value={n}>{n} emails</option>
+                    ))}
+                  </select>
+                  <span className="adm-hint !m-0">every 15 minutes until everyone has it. The first batch goes out right away.</span>
+                </div>
+              ) : (
+                <p className="adm-hint">Off: everyone gets the email at once.</p>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-1">
@@ -980,6 +1055,14 @@ export default function AdminBroadcastEmailPage() {
             ) : null}
             {preview.skippedIneligible ? (
               <p className="text-[var(--mce-admin-warning)]">{preview.skippedIneligible} skipped because the discount is not available to them.</p>
+            ) : null}
+            {form.spread ? (
+              <p>
+                <span className="text-[var(--mce-admin-text-muted)]">Batches:</span>{" "}
+                <span className="font-medium text-[var(--mce-admin-text)]">
+                  {form.spreadBatch} every 15 minutes, about {Math.max(1, Math.ceil(preview.recipientCount / Number(form.spreadBatch))) * 15 - 15} minutes in total
+                </span>
+              </p>
             ) : null}
             {form.scheduleMode === "schedule_later" ? (
               <p><span className="text-[var(--mce-admin-text-muted)]">Sends at:</span> <span className="font-medium text-[var(--mce-admin-text)]">{formatDate(new Date(form.scheduledFor).toISOString())}</span></p>

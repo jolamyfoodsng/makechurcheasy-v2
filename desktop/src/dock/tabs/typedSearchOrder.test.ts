@@ -38,4 +38,28 @@ describe("orderTypedSearchMatches", () => {
     const out = orderTypedSearchMatches("I can do everything through Christ who gives me strength", [other], [phil], true);
     expect(refs(out)[0]).toBe("Philippians 4:13");
   });
+
+  describe("when several verses hold all the typed content words", () => {
+    const judges = v("Judges", 2, 10, "And also all that generation were gathered unto their fathers: and there arose another generation after them, which knew not the LORD, nor yet the works which he had done for Israel. And the children of Israel did evil in the sight of the LORD, and served Baalim: And they forsook the LORD God of their fathers, which brought them out of the land of Egypt, and followed other gods, of the gods of the people that were round about them, and bowed themselves unto them, and provoked the LORD to anger.");
+    const acts = v("Acts", 13, 36, "For David, after he had served his own generation by the will of God, fell on sleep, and was laid unto his fathers, and saw corruption:");
+    const joshua = v("Joshua", 24, 15, "And if it seem evil unto you to serve the LORD, choose you this day whom ye will serve; whether the gods which your fathers served that were on the other side of the flood.");
+
+    it("puts the verse that shares the typed word pairs first (served the will of God in his generation)", () => {
+      const query = "served the will of god in his generation";
+      // The search hands back Judges first; both verses contain served, God and generation.
+      expect(refs(orderTypedSearchMatches(query, [judges, acts, joshua], []))[0]).toBe("Acts 13:36");
+      // The answer does not depend on which order the word search returned them in.
+      expect(refs(orderTypedSearchMatches(query, [acts, judges, joshua], []))[0]).toBe("Acts 13:36");
+    });
+
+    it("still ranks it first when the typed phrase is cut short", () => {
+      expect(refs(orderTypedSearchMatches("served the will of god in his gen", [judges, acts], []))[0]).toBe("Acts 13:36");
+    });
+
+    it("keeps the original order when the verses share no word pairs at all", () => {
+      const a = v("Genesis", 1, 1, "In the beginning God created the heaven and the earth.");
+      const b = v("John", 1, 1, "In the beginning was the Word, and the Word was with God, and the Word was God.");
+      expect(refs(orderTypedSearchMatches("beginning god", [a, b], []))).toEqual(["Genesis 1:1", "John 1:1"]);
+    });
+  });
 });

@@ -6,20 +6,16 @@ import type { ReactNode } from "react";
 import { useMemo, useState } from "react";
 import type { LucideIcon } from "lucide-react";
 import {
-  ArrowRight,
   BookOpen,
   ChevronDown,
   CreditCard,
   Download,
-  ExternalLink,
   HelpCircle,
   Image,
-  LifeBuoy,
+  KeyRound,
   Mail,
   MessageCircle,
-  Mic,
   Monitor,
-  Search,
   Send,
   Shield,
   UploadCloud,
@@ -36,15 +32,8 @@ interface FAQ {
   answerKey: string;
   categoryKey: string;
   categoryIcon: LucideIcon;
-}
-
-interface HelpResource {
-  titleKey: string;
-  descriptionKey: string;
-  categoryKey: string;
-  icon: LucideIcon;
-  href?: string;
-  guideKey?: GuideKey;
+  /** Classes for the small icon tile in front of the question. */
+  tile: string;
 }
 
 interface QuickStep {
@@ -58,51 +47,6 @@ interface QuickStep {
 const SUPPORT_EMAIL = "support@makechurcheazy.com";
 const COMMUNITY_URL = "https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?mode=gi_t";
 const TELEGRAM_URL = "https://t.me/makechurcheasy";
-
-const HELP_RESOURCES: HelpResource[] = [
-  {
-    titleKey: "resourcePresentationTitle",
-    descriptionKey: "resourcePresentationDesc",
-    categoryKey: "cat_Integration",
-    icon: Monitor,
-    guideKey: "presentation",
-  },
-  {
-    titleKey: "resourceDesktopTitle",
-    descriptionKey: "resourceDesktopDesc",
-    categoryKey: "cat_Devices",
-    icon: Download,
-    href: "/downloads",
-  },
-  {
-    titleKey: "resourceSongsTitle",
-    descriptionKey: "resourceSongsDesc",
-    categoryKey: "cat_General",
-    icon: UploadCloud,
-    guideKey: "songs",
-  },
-  {
-    titleKey: "resourceMediaTitle",
-    descriptionKey: "resourceMediaDesc",
-    categoryKey: "cat_General",
-    icon: Image,
-    guideKey: "media",
-  },
-  {
-    titleKey: "resourceVerseAiTitle",
-    descriptionKey: "resourceVerseAiDesc",
-    categoryKey: "cat_Credits",
-    icon: Mic,
-    href: "/credits",
-  },
-  {
-    titleKey: "resourceBillingTitle",
-    descriptionKey: "resourceBillingDesc",
-    categoryKey: "cat_Billing",
-    icon: CreditCard,
-    href: "/subscription/plans",
-  },
-];
 
 const QUICK_STEPS: QuickStep[] = [
   {
@@ -175,15 +119,25 @@ const GUIDE_CONTENT: Record<GuideKey, {
 };
 
 const FAQS: FAQ[] = [
-  { questionKey: "faqQ1", answerKey: "faqA1", categoryKey: "Devices", categoryIcon: Monitor },
-  { questionKey: "faqQ2", answerKey: "faqA2", categoryKey: "Credits", categoryIcon: Zap },
-  { questionKey: "faqQ3", answerKey: "faqA3", categoryKey: "Integration", categoryIcon: Wifi },
-  { questionKey: "faqQ4", answerKey: "faqA4", categoryKey: "Billing", categoryIcon: CreditCard },
-  { questionKey: "faqQ5", answerKey: "faqA5", categoryKey: "Security", categoryIcon: Shield },
-  { questionKey: "faqQ6", answerKey: "faqA6", categoryKey: "Devices", categoryIcon: Monitor },
-  { questionKey: "faqQ7", answerKey: "faqA7", categoryKey: "General", categoryIcon: HelpCircle },
-  { questionKey: "faqQ8", answerKey: "faqA8", categoryKey: "Account", categoryIcon: Wrench },
+  { questionKey: "faqQ1", answerKey: "faqA1", categoryKey: "Devices", categoryIcon: Monitor, tile: "bg-brand-blue-tint text-brand-blue" },
+  { questionKey: "faqQ2", answerKey: "faqA2", categoryKey: "Credits", categoryIcon: Zap, tile: "bg-brand-purple/10 text-brand-purple" },
+  { questionKey: "faqQ3", answerKey: "faqA3", categoryKey: "Integration", categoryIcon: Wifi, tile: "bg-emerald-50 text-emerald-600" },
+  { questionKey: "faqQ4", answerKey: "faqA4", categoryKey: "Billing", categoryIcon: CreditCard, tile: "bg-orange-50 text-orange-500" },
+  { questionKey: "faqQ5", answerKey: "faqA5", categoryKey: "Security", categoryIcon: Shield, tile: "bg-brand-blue-tint text-brand-blue" },
+  { questionKey: "faqQ6", answerKey: "faqA6", categoryKey: "Devices", categoryIcon: Monitor, tile: "bg-pink-50 text-pink-500" },
+  { questionKey: "faqQ7", answerKey: "faqA7", categoryKey: "General", categoryIcon: HelpCircle, tile: "bg-brand-purple/10 text-brand-purple" },
+  { questionKey: "faqQ8", answerKey: "faqA8", categoryKey: "Account", categoryIcon: KeyRound, tile: "bg-teal-50 text-teal-600" },
 ];
+
+/** Colour of the icon tile on each setup step, in step order. */
+const STEP_TILES = [
+  "bg-brand-blue-tint text-brand-blue",
+  "bg-emerald-50 text-emerald-600",
+  "bg-brand-purple/10 text-brand-purple",
+  "bg-orange-50 text-orange-500",
+];
+
+const CARD = "rounded-xl border border-border-subtle bg-surface shadow-xs";
 
 function SupportAction({
   href,
@@ -210,23 +164,10 @@ function SupportAction({
 export default function SupportPage() {
   const t = useTranslations("support");
   const [openFAQ, setOpenFAQ] = useState<string | null>(FAQS[0]?.questionKey ?? null);
-  const [searchQuery, setSearchQuery] = useState("");
   const [activeGuide, setActiveGuide] = useState<GuideKey | null>(null);
 
-  const query = searchQuery.trim().toLowerCase();
   const activeGuideContent = activeGuide ? GUIDE_CONTENT[activeGuide] : null;
   const ActiveGuideIcon = activeGuideContent?.icon;
-
-  const resources = useMemo(
-    () =>
-      HELP_RESOURCES.map((resource) => ({
-        ...resource,
-        title: t(resource.titleKey),
-        description: t(resource.descriptionKey),
-        category: t(resource.categoryKey),
-      })),
-    [t],
-  );
 
   const faqs = useMemo(
     () =>
@@ -234,343 +175,95 @@ export default function SupportPage() {
         ...faq,
         question: t(faq.questionKey),
         answer: t(faq.answerKey),
-        category: t(`cat_${faq.categoryKey}`),
       })),
     [t],
   );
 
-  const filteredResources = query
-    ? resources.filter(
-        (resource) =>
-          resource.title.toLowerCase().includes(query) ||
-          resource.description.toLowerCase().includes(query) ||
-          resource.category.toLowerCase().includes(query),
-      )
-    : resources;
-
-  const filteredFAQs = query
-    ? faqs.filter(
-        (faq) =>
-          faq.question.toLowerCase().includes(query) ||
-          faq.answer.toLowerCase().includes(query) ||
-          faq.category.toLowerCase().includes(query),
-      )
-    : faqs;
-
-  const hasSearchResults = filteredResources.length > 0 || filteredFAQs.length > 0;
-
-  const contactOptions = [
-    {
-      icon: Mail,
-      iconBg: "bg-blue-50",
-      iconColor: "text-blue-700",
-      title: t("emailSupportTitle"),
-      description: t("emailSupportDesc"),
-      href: `mailto:${SUPPORT_EMAIL}`,
-      label: SUPPORT_EMAIL,
-      external: false,
-    },
-    {
-      icon: MessageCircle,
-      iconBg: "bg-emerald-50",
-      iconColor: "text-emerald-700",
-      title: t("whatsappTitle"),
-      description: t("whatsappDesc"),
-      href: COMMUNITY_URL,
-      label: t("joinCommunity"),
-      external: true,
-    },
-    {
-      icon: Send,
-      iconBg: "bg-sky-50",
-      iconColor: "text-sky-600",
-      title: t("telegramTitle"),
-      description: t("telegramDesc"),
-      href: TELEGRAM_URL,
-      label: t("joinTelegram"),
-      external: true,
-    },
-    {
-      icon: BookOpen,
-      iconBg: "bg-violet-50",
-      iconColor: "text-violet-700",
-      title: t("docsTitle"),
-      description: t("docsDesc"),
-      guideKey: "general" as GuideKey,
-      label: t("viewDocs"),
-      external: false,
-    },
-  ];
+  const stripLink =
+    "inline-flex items-center gap-2 py-2 text-lg font-semibold text-brand-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
 
   return (
-    <div className="w-full max-w-7xl mx-auto p-4 md:p-8 pb-16 space-y-8">
-      <header className="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
-        <div className="max-w-3xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.16em] text-blue-700 mb-3">
-            {t("eyebrow")}
-          </p>
-          <h1 className="text-3xl md:text-4xl font-bold text-slate-950">
-            {t("title")}
-          </h1>
-          <p className="text-sm md:text-base text-slate-600 mt-3 leading-7">
-            {t("subtitle")}
-          </p>
-        </div>
-        <a
-          href={`mailto:${SUPPORT_EMAIL}`}
-          className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-800"
-        >
-          <Mail className="h-4 w-4" />
-          {t("contactSupport")}
-        </a>
-      </header>
-
-      <section className="grid grid-cols-1 gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
-        <div className="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
-          <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
-            <div>
-              <h2 className="text-xl font-semibold text-slate-950">
-                {t("resourcesHeading")}
-              </h2>
-              <p className="mt-1 text-sm leading-6 text-slate-600">
-                {t("resourcesDesc")}
-              </p>
-            </div>
-            <div className="relative w-full md:w-80">
-              <Search className="absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
-              <input
-                type="search"
-                placeholder={t("searchPlaceholder")}
-                value={searchQuery}
-                onChange={(event) => setSearchQuery(event.target.value)}
-                className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm text-slate-950 placeholder:text-slate-400 outline-none transition-colors focus:border-blue-700 focus:ring-2 focus:ring-blue-700/20"
-              />
-            </div>
-          </div>
-
-          <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2">
-            {filteredResources.length === 0 ? (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 p-6 text-sm text-slate-500 md:col-span-2">
-                {t("noResourceResults")}
-              </div>
-            ) : (
-              filteredResources.map((resource) => {
-                const Icon = resource.icon;
-
-                return (
-                  <SupportAction
-                    key={resource.titleKey}
-                    href={resource.href}
-                    onClick={resource.guideKey ? () => setActiveGuide(resource.guideKey ?? null) : undefined}
-                    className="group flex min-h-[172px] flex-col rounded-xl border border-slate-200 bg-slate-50 p-5 transition-colors hover:border-blue-200 hover:bg-white"
-                  >
-                    <div className="flex items-start justify-between gap-4">
-                      <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-white text-blue-700 ring-1 ring-slate-200">
-                        <Icon className="h-5 w-5" />
-                      </div>
-                      <span className="rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-slate-600 ring-1 ring-slate-200">
-                        {resource.category}
-                      </span>
-                    </div>
-                    <h3 className="mt-4 text-base font-semibold text-slate-950">
-                      {resource.title}
-                    </h3>
-                    <p className="mt-2 flex-1 text-sm leading-6 text-slate-600">
-                      {resource.description}
-                    </p>
-                    <span className="mt-4 inline-flex items-center gap-1.5 text-sm font-semibold text-blue-700">
-                      {t("openResource")}
-                      <ArrowRight className="h-4 w-4" />
-                    </span>
-                  </SupportAction>
-                );
-              })
-            )}
-          </div>
-
-          {!hasSearchResults && (
-            <div className="mt-6 rounded-xl border border-dashed border-slate-300 bg-slate-50 p-8 text-center">
-              <HelpCircle className="mx-auto h-8 w-8 text-slate-400" />
-              <p className="mt-3 text-sm font-semibold text-slate-800">{t("noResults")}</p>
-              <p className="mt-1 text-sm text-slate-500">{t("noResultsDesc")}</p>
-            </div>
-          )}
-        </div>
-
-        <aside className="space-y-6">
-          <div className="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
-            <div className="flex items-start gap-3">
-              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-orange-50 text-orange-700">
-                <LifeBuoy className="h-5 w-5" />
-              </div>
-              <div>
-                <h2 className="text-lg font-semibold text-slate-950">
-                  {t("serviceHelpHeading")}
-                </h2>
-                <p className="mt-1 text-sm leading-6 text-slate-600">
-                  {t("serviceHelpDesc")}
-                </p>
-              </div>
-            </div>
-            <ul className="mt-5 space-y-3">
-              {["serviceHelpOne", "serviceHelpTwo", "serviceHelpThree", "serviceHelpFour"].map((key) => (
-                <li key={key} className="flex gap-3 text-sm leading-6 text-slate-700">
-                  <span className="mt-2 h-1.5 w-1.5 shrink-0 rounded-full bg-orange-500" />
-                  <span>{t(key)}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-
-          <div className="rounded-xl border border-slate-200 bg-slate-950 p-5 text-white md:p-6">
-            <h2 className="text-lg font-semibold">{t("contactHeading")}</h2>
-            <p className="mt-1 text-sm leading-6 text-slate-300">
-              {t("contactDesc")}
-            </p>
-            <div className="mt-5 space-y-3">
-              {contactOptions.map((option) => {
-                const Icon = option.icon;
-
-                if ("guideKey" in option) {
-                  return (
-                    <button
-                      key={option.title}
-                      type="button"
-                      onClick={() => setActiveGuide(option.guideKey ?? null)}
-                      className="group flex w-full items-center gap-3 rounded-lg border border-white/10 bg-white/5 p-3 text-left transition-colors hover:bg-white/10"
-                    >
-                      <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${option.iconBg} ${option.iconColor}`}>
-                        <Icon className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-white">{option.title}</span>
-                        <span className="block truncate text-xs text-slate-300">{option.label}</span>
-                      </span>
-                      <ArrowRight className="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-white" />
-                    </button>
-                  );
-                }
-
-                return (
-                  <a
-                    key={option.title}
-                    href={option.href}
-                    target={option.external ? "_blank" : undefined}
-                    rel={option.external ? "noopener noreferrer" : undefined}
-                    className="group flex items-center gap-3 rounded-lg border border-white/10 bg-white/5 p-3 transition-colors hover:bg-white/10"
-                  >
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg ${option.iconBg} ${option.iconColor}`}>
-                      <Icon className="h-4 w-4" />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-white">{option.title}</span>
-                      <span className="block truncate text-xs text-slate-300">{option.label}</span>
-                    </span>
-                    <ExternalLink className="h-4 w-4 shrink-0 text-slate-400 transition-colors group-hover:text-white" />
-                  </a>
-                );
-              })}
-            </div>
-          </div>
-        </aside>
-      </section>
-
-      <section className="rounded-xl border border-slate-200 bg-white p-5 md:p-6">
-        <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-          <div>
-            <h2 className="text-xl font-semibold text-slate-950">
-              {t("quickStartHeading")}
-            </h2>
-            <p className="mt-1 text-sm leading-6 text-slate-600">
-              {t("quickStartDesc")}
-            </p>
-          </div>
-        </div>
-        <div className="mt-6 grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 pb-16 md:p-8">
+      {/* First setup checklist */}
+      <section aria-labelledby="checklist-heading" className={`${CARD} p-5 sm:p-6`}>
+        <h2 id="checklist-heading" className="text-3xl font-bold tracking-tight text-text-primary">{t("quickStartHeading")}</h2>
+        <p className="mt-1 text-base text-text-muted">{t("quickStartDesc")}</p>
+        <ol className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
           {QUICK_STEPS.map((step, index) => {
             const Icon = step.icon;
-
             return (
-              <SupportAction
-                key={step.titleKey}
-                href={step.href}
-                onClick={step.guideKey ? () => setActiveGuide(step.guideKey ?? null) : undefined}
-                className="group rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-blue-200 hover:bg-slate-50"
-              >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-50 text-blue-700">
-                    <Icon className="h-5 w-5" />
-                  </div>
-                  <span className="text-xs font-semibold text-slate-400">
-                    {String(index + 1).padStart(2, "0")}
+              <li key={step.titleKey} className="flex">
+                <SupportAction
+                  href={step.href}
+                  onClick={step.guideKey ? () => setActiveGuide(step.guideKey ?? null) : undefined}
+                  className="group flex w-full flex-col rounded-xl border border-border-subtle bg-surface p-5 transition-colors hover:border-brand-blue/40 hover:bg-elevated/50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+                >
+                  <span className="flex items-start justify-between gap-3">
+                    <span className={`flex h-14 w-14 items-center justify-center rounded-lg ${STEP_TILES[index % STEP_TILES.length]}`} aria-hidden="true">
+                      <Icon className="h-7 w-7" />
+                    </span>
+                    <span className="text-base text-text-muted" aria-hidden="true">{String(index + 1).padStart(2, "0")}</span>
                   </span>
-                </div>
-                <h3 className="mt-4 text-sm font-semibold text-slate-950">
-                  {t(step.titleKey)}
-                </h3>
-                <p className="mt-2 text-sm leading-6 text-slate-600">
-                  {t(step.descriptionKey)}
-                </p>
-              </SupportAction>
+                  <span className="mt-4 block text-xl font-bold leading-snug tracking-tight text-text-primary">
+                    {index + 1} {t(step.titleKey)}
+                  </span>
+                  <span className="mt-2 block text-base leading-7 text-text-secondary">{t(step.descriptionKey)}</span>
+                </SupportAction>
+              </li>
+            );
+          })}
+        </ol>
+      </section>
+
+      {/* Frequently asked questions */}
+      <section aria-labelledby="faq-heading" className={`${CARD} p-5 sm:p-6`}>
+        <h2 id="faq-heading" className="text-3xl font-bold tracking-tight text-text-primary">{t("faqHeading")}</h2>
+        <p className="mt-1 text-base text-text-muted">{t("faqIntro")}</p>
+        <div className="mt-5 divide-y divide-border-subtle overflow-hidden rounded-xl border border-border-subtle">
+          {faqs.map((faq) => {
+            const isOpen = openFAQ === faq.questionKey;
+            const CategoryIcon = faq.categoryIcon;
+            return (
+              <div key={faq.questionKey} className={isOpen ? "bg-brand-blue-tint/70" : "bg-surface"}>
+                <button
+                  type="button"
+                  onClick={() => setOpenFAQ(isOpen ? null : faq.questionKey)}
+                  aria-expanded={isOpen}
+                  className="flex w-full items-center gap-4 px-4 py-3.5 text-left transition-colors hover:bg-elevated/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand-blue"
+                >
+                  <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-lg ${faq.tile}`} aria-hidden="true">
+                    <CategoryIcon className="h-5 w-5" />
+                  </span>
+                  <span className="min-w-0 flex-1 text-lg font-semibold text-text-primary">{faq.question}</span>
+                  <ChevronDown className={`h-6 w-6 shrink-0 text-text-secondary transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                </button>
+                {isOpen && <p className="px-4 pb-4 text-base leading-7 text-text-secondary sm:pl-[4.75rem]">{faq.answer}</p>}
+              </div>
             );
           })}
         </div>
       </section>
 
-      <section>
-        <div className="mb-4">
-          <h2 className="text-xl font-semibold text-slate-950">
-            {t("faqHeading")}
-          </h2>
-          <p className="mt-1 text-sm text-slate-600">
-            {t("faqIntro")}
-          </p>
-        </div>
-        <div className="overflow-hidden rounded-xl border border-slate-200 bg-white">
-          {filteredFAQs.length === 0 ? (
-            <div className="p-8 text-center text-sm text-slate-500">
-              {t("noFaqResults")}
-            </div>
-          ) : (
-            <div className="divide-y divide-slate-100">
-              {filteredFAQs.map((faq) => {
-                const isOpen = openFAQ === faq.questionKey;
-                const CategoryIcon = faq.categoryIcon;
-
-                return (
-                  <div key={faq.questionKey}>
-                    <button
-                      type="button"
-                      onClick={() => setOpenFAQ(isOpen ? null : faq.questionKey)}
-                      className="flex w-full items-center gap-4 p-5 text-left transition-colors hover:bg-slate-50"
-                    >
-                      <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-600">
-                        <CategoryIcon className="h-4 w-4" />
-                      </span>
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold text-slate-950">
-                          {faq.question}
-                        </span>
-                        <span className="mt-1 block text-xs font-medium text-slate-500">
-                          {faq.category}
-                        </span>
-                      </span>
-                      <ChevronDown
-                        className={`h-5 w-5 shrink-0 text-slate-400 transition-transform ${isOpen ? "rotate-180" : ""}`}
-                      />
-                    </button>
-                    {isOpen && (
-                      <div className="px-5 pb-5 md:pl-[4.75rem]">
-                        <p className="text-sm leading-7 text-slate-700">
-                          {faq.answer}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                );
-              })}
-            </div>
-          )}
+      {/* Other ways to reach us */}
+      <section aria-labelledby="contact-heading" className={`${CARD} flex flex-wrap items-center gap-x-8 gap-y-3 px-5 py-4`}>
+        <h2 id="contact-heading" className="text-xl font-bold tracking-tight text-text-primary">{t("contactHeading")}</h2>
+        <div className="flex flex-wrap items-center gap-x-6 gap-y-1 md:ml-auto">
+          <a href={`mailto:${SUPPORT_EMAIL}`} className={stripLink}>
+            <Mail className="h-5 w-5" aria-hidden="true" />
+            Email
+          </a>
+          <a href={COMMUNITY_URL} target="_blank" rel="noopener noreferrer" className={stripLink}>
+            <MessageCircle className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+            WhatsApp
+          </a>
+          <a href={TELEGRAM_URL} target="_blank" rel="noopener noreferrer" className={stripLink}>
+            <Send className="h-5 w-5 text-sky-600" aria-hidden="true" />
+            Telegram
+          </a>
+          <button type="button" onClick={() => setActiveGuide("general")} className={stripLink}>
+            <BookOpen className="h-5 w-5" aria-hidden="true" />
+            {t("docsTitle")}
+          </button>
         </div>
       </section>
 

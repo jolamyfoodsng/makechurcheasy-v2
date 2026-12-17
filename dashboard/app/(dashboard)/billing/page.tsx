@@ -3,7 +3,6 @@
 import { useEffect, useState, useMemo } from "react";
 import {
   Search,
-  ArrowUp,
   Wallet,
   Calendar,
   Receipt,
@@ -15,10 +14,12 @@ import {
   Loader2,
   CreditCard,
   TrendingUp,
-  RefreshCw,
-  FileAudio,
+  AudioLines,
   ArrowDownLeft,
   AlertCircle,
+  Zap,
+  Printer,
+  type LucideIcon,
 } from "lucide-react";
 import Link from "next/link";
 import {
@@ -29,7 +30,7 @@ import {
 } from "@/lib/api";
 import { useSubscription } from "@/lib/useSubscription";
 import { getUserId } from "@/lib/userId";
-import { Card, Badge, EmptyState, CardSkeleton, TableSkeleton } from "@/components/ui";
+import { EmptyState, CardSkeleton, TableSkeleton } from "@/components/ui";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -69,6 +70,7 @@ function formatCurrency(amount: number, currency: string): string {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
       currency: currency || "USD",
+      currencyDisplay: "narrowSymbol",
       minimumFractionDigits: 0,
       maximumFractionDigits: 0,
     }).format(amount);
@@ -78,64 +80,36 @@ function formatCurrency(amount: number, currency: string): string {
   }
 }
 
-function transactionIcon(type: string, category: TransactionCategory) {
-  if (category === "billing") {
-    switch (type) {
-      case "subscription_purchase":
-        return CreditCard;
-      case "subscription_renewal":
-        return RefreshCw;
-      case "plan_upgrade":
-        return TrendingUp;
-      case "credit_purchase":
-        return Wallet;
-      case "refund":
-        return ArrowDownLeft;
-      default:
-        return Receipt;
-    }
-  }
-  if (category === "ai_usage") return FileAudio;
-  if (category === "credit") return Wallet;
-  return Receipt;
-}
-
-function transactionColor(category: TransactionCategory, type: string): string {
-  if (category === "billing") {
-    switch (type) {
-      case "subscription_purchase":
-      case "subscription_renewal":
-        return "text-blue-600";
-      case "plan_upgrade":
-        return "text-green-600";
-      case "credit_purchase":
-        return "text-purple-600";
-      case "refund":
-        return "text-amber-600";
-      default:
-        return "text-slate-500";
-    }
-  }
-  if (category === "ai_usage") return "text-slate-500";
-  if (category === "credit") return "text-blue-500";
-  return "text-slate-500";
-}
-
-function statusBadgeVariant(
-  status: string
-): "success" | "warning" | "error" | "info" | "default" {
-  switch (status) {
-    case "success":
-      return "success";
-    case "pending":
-      return "warning";
-    case "failed":
-      return "error";
-    case "refunded":
-      return "info";
+/** The icon and tile colour for a row: payments blue, credit changes green, AI usage purple. */
+function transactionVisual(type: string, category: TransactionCategory): { Icon: LucideIcon; tile: string } {
+  if (category === "ai_usage") return { Icon: AudioLines, tile: "bg-brand-purple/10 text-brand-purple" };
+  if (category === "credit") return { Icon: Wallet, tile: "bg-emerald-50 text-emerald-600" };
+  switch (type) {
+    case "plan_upgrade":
+      return { Icon: TrendingUp, tile: "bg-brand-blue-tint text-brand-blue" };
+    case "credit_purchase":
+      return { Icon: Wallet, tile: "bg-emerald-50 text-emerald-600" };
+    case "refund":
+      return { Icon: ArrowDownLeft, tile: "bg-amber-50 text-amber-600" };
+    case "subscription_purchase":
+    case "subscription_renewal":
+      return { Icon: CreditCard, tile: "bg-brand-blue-tint text-brand-blue" };
     default:
-      return "default";
+      return { Icon: Receipt, tile: "bg-elevated text-text-secondary" };
   }
+}
+
+const STATUS_PILL: Record<string, string> = {
+  success: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  pending: "border-amber-200 bg-amber-50 text-amber-700",
+  failed: "border-red-200 bg-red-50 text-red-700",
+  refunded: "border-blue-200 bg-blue-50 text-blue-700",
+};
+
+/** "+2,000 cr", "−23 cr" (a real minus sign) */
+function formatCredits(amount: number): string {
+  const sign = amount > 0 ? "+" : amount < 0 ? "−" : "";
+  return `${sign}${Math.abs(amount).toLocaleString()} cr`;
 }
 
 function statusLabel(status: string): string {
@@ -150,6 +124,36 @@ function statusLabel(status: string): string {
       return "Refunded";
     default:
       return status;
+  }
+}
+
+/** Tidies the stored wording of a credit row for display only: "Transcription · 1,324 s", "Upgrade: Basic → Growth". */
+function creditTitle(description: string | undefined): string {
+  const text = (description || "").trim();
+  if (!text) return "Transaction";
+  const audio = /^Transcription:\s*(\d+(?:\.\d+)?)\s*s(?:\s+audio)?$/i.exec(text);
+  if (audio) return `Transcription · ${Number(audio[1]).toLocaleString()} s`;
+  const change = /^Plan (Upgrade|Downgrade):\s*(.+)$/i.exec(text);
+  if (change) return `${change[1]}: ${change[2]}`;
+  return text.slice(0, 40);
+}
+
+/** The title of a payment row, e.g. "Growth subscription". */
+function billingTitle(type: string, plan: string): string {
+  const name = plan ? plan.charAt(0).toUpperCase() + plan.slice(1).toLowerCase() : "";
+  switch (type) {
+    case "subscription_purchase":
+      return name ? `${name} subscription` : "Subscription";
+    case "subscription_renewal":
+      return name ? `${name} renewal` : "Renewal";
+    case "plan_upgrade":
+      return name ? `Upgrade to ${name}` : "Plan upgrade";
+    case "credit_purchase":
+      return "Credit purchase";
+    case "refund":
+      return "Refund";
+    default:
+      return billingTypeLabel(type);
   }
 }
 
@@ -222,7 +226,7 @@ export default function BillingPage() {
           combined.push({
             id: String(txn._id || ""),
             date: txn.paidAt || txn.createdAt,
-            description: billingTypeLabel(txn.type),
+            description: billingTitle(txn.type, txn.plan),
             details: `${txn.plan} plan`,
             amount: txn.amount,
             currency: txn.currency || "USD",
@@ -238,7 +242,7 @@ export default function BillingPage() {
           combined.push({
             id: String(txn._id || ""),
             date: txn.createdAt,
-            description: txn.description?.slice(0, 40) || "Transaction",
+            description: creditTitle(txn.description),
             details: `${Math.abs(txn.amount).toLocaleString()} credits ${txn.amount >= 0 ? "added" : "used"}`,
             amount: txn.amount,
             currency,
@@ -310,12 +314,12 @@ export default function BillingPage() {
 
   if (subLoading) {
     return (
-      <div className="max-w-5xl mx-auto px-4 md:px-6 py-8 space-y-6">
+      <div className="mx-auto max-w-6xl space-y-6 px-4 py-8 md:px-8">
         <div className="space-y-2">
-          <div className="h-8 w-48 bg-slate-100 rounded-lg animate-pulse" />
-          <div className="h-4 w-72 bg-slate-100 rounded-lg animate-pulse" />
+          <div className="h-8 w-48 animate-pulse rounded-lg bg-elevated" />
+          <div className="h-4 w-72 animate-pulse rounded-lg bg-elevated" />
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
           <CardSkeleton />
           <CardSkeleton />
           <CardSkeleton />
@@ -325,413 +329,401 @@ export default function BillingPage() {
     );
   }
 
+  // For the printed list: every transaction that matches the current filters (not only this page).
+  const tabLabel = activeTab === "billing" ? "Billing" : activeTab === "ai_usage" ? "AI usage" : "All transactions";
+  const paidTotals = filteredTxns
+    .filter((t) => t.category === "billing" && t.status === "success" && t.amount > 0)
+    .reduce<Record<string, number>>((acc, t) => {
+      acc[t.currency] = (acc[t.currency] || 0) + t.amount;
+      return acc;
+    }, {});
+  const printedAt = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const who = [mongoUser?.name, mongoUser?.email].filter(Boolean).join(" · ");
+
+  const CARD = "rounded-xl border border-border-subtle bg-surface shadow-xs";
+  const balanceLow = !isUnlimited && credits <= 0;
+
   return (
-    <div className="max-w-5xl mx-auto px-4 md:px-6 py-8 pb-24">
-      {/* Header */}
-      <div className="mb-8">
-        <h1 className="text-2xl font-bold text-slate-900 mb-1">
-          Billing &amp; History
-        </h1>
-        <p className="text-sm text-slate-500">
-          Track your subscription changes and AI credit usage.
-        </p>
-      </div>
+    <div className="mx-auto max-w-6xl px-4 py-6 pb-24 md:px-8 md:py-8">
+      <div className="space-y-5 print:hidden">
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">Billing &amp; history</h1>
+        <p className="mt-1 text-base text-text-muted">Track payments, plan changes and AI credit usage.</p>
+      </header>
 
-      {/* Summary Cards */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mb-8">
-        <Card padding="md">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center">
-              <Wallet className="w-4 h-4 text-blue-600" />
-            </div>
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Current Balance
-            </span>
+      {/* Summary */}
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+        <section className={`${CARD} flex items-center gap-4 p-5`} aria-label="Credit balance">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-brand-blue-tint text-brand-blue" aria-hidden="true">
+            <Wallet className="h-7 w-7" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-lg text-text-secondary">Credit balance</p>
+            <p className={`text-3xl font-bold tracking-tight ${balanceLow ? "text-amber-600" : "text-text-primary"}`}>
+              {isUnlimited ? "Unlimited" : `${credits.toLocaleString().replace("-", "−")} ${Math.abs(credits) === 1 ? "credit" : "credits"}`}
+            </p>
+            <p className="text-base text-text-muted">
+              {isUnlimited ? "Unlimited credits" : `${maxCredits.toLocaleString()} plan credits`}
+            </p>
           </div>
-          <p className="text-2xl font-bold text-slate-900">
-            {isUnlimited ? "∞" : credits.toLocaleString()}
-          </p>
-          <p className="text-xs text-slate-500 mt-1">
-            {isUnlimited
-              ? "Unlimited credits"
-              : `${maxCredits.toLocaleString()} plan credits`}
-          </p>
-        </Card>
+        </section>
 
-        <Card padding="md">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-lg bg-amber-50 flex items-center justify-center">
-              <Calendar className="w-4 h-4 text-amber-600" />
-            </div>
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Next Billing
-            </span>
+        <section className={`${CARD} flex items-center gap-4 p-5`} aria-label="Next billing">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600" aria-hidden="true">
+            <Calendar className="h-7 w-7" />
+          </span>
+          <div className="min-w-0">
+            <p className="text-lg text-text-secondary">Next billing</p>
+            <p className="text-3xl font-bold tracking-tight text-text-primary">
+              {isOneTimePurchase ? "No renewal" : nextBillingDate ? formatDate(nextBillingDate) : "—"}
+            </p>
+            <p className="text-base text-text-muted">
+              {isOneTimePurchase
+                ? "One-time purchase"
+                : nextBillingAmount > 0
+                  ? `${formatCurrency(nextBillingAmount, currency)} ${subscription?.billingCycle === "yearly" ? "yearly" : "monthly"}`
+                  : isFreePlan
+                    ? "Free plan"
+                    : "No upcoming payments"}
+            </p>
           </div>
-          <p className="text-2xl font-bold text-slate-900">
-            {isOneTimePurchase ? "No renewal" : nextBillingDate ? formatDate(nextBillingDate) : "\u2014"}
-          </p>
-          <p className="text-xs text-slate-500 mt-1">
-            {isOneTimePurchase
-              ? "One-time purchase"
-              : nextBillingAmount > 0
-              ? `${formatCurrency(nextBillingAmount, currency)} ${subscription?.billingCycle === "yearly" ? "yearly" : "monthly"}`
-              : isFreePlan
-                ? "Free plan"
-                : "No upcoming payments"}
-          </p>
-        </Card>
+        </section>
 
-        <Card padding="md" className="flex flex-col justify-between">
-          <div className="flex items-center gap-3 mb-3">
-            <div className="w-9 h-9 rounded-lg bg-green-50 flex items-center justify-center">
-              <ArrowUp className="w-4 h-4 text-green-600" />
-            </div>
-            <span className="text-xs font-semibold text-slate-500 uppercase tracking-wider">
-              Quick Actions
+        <section className={`${CARD} p-5`} aria-label="Quick actions">
+          <div className="flex items-center gap-4">
+            <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600" aria-hidden="true">
+              <Zap className="h-7 w-7" />
             </span>
+            <h2 className="text-xl font-bold tracking-tight text-text-primary">Quick actions</h2>
           </div>
-          <div className="flex gap-2">
+          <div className="mt-3 flex gap-3">
             <Link
               href="/credits"
-              className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg bg-brand-blue px-4 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
             >
-              <Wallet className="w-3.5 h-3.5" /> Top Up
+              <Wallet className="h-5 w-5" aria-hidden="true" /> Top up
             </Link>
             <Link
               href="/subscription/plans"
-              className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 px-3 bg-white text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg hover:bg-slate-50 transition-colors"
+              className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 text-base font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
             >
-              <TrendingUp className="w-3.5 h-3.5" /> Upgrade
+              <TrendingUp className="h-5 w-5" aria-hidden="true" /> Upgrade
             </Link>
           </div>
-        </Card>
+        </section>
       </div>
 
-      {/* Filter Tabs */}
-      <div className="flex gap-1 mb-4 border-b border-slate-200">
-        {tabs.map((tab) => (
-          <button
-            key={tab.key}
-            onClick={() => setActiveTab(tab.key)}
-            className={`px-4 py-2.5 text-sm font-semibold border-b-2 transition-colors -mb-px ${
-              activeTab === tab.key
-                ? "border-blue-600 text-blue-600"
-                : "border-transparent text-slate-500 hover:text-slate-700"
-            }`}
-          >
-            {tab.label}
-            <span
-              className={`ml-1.5 text-xs ${
-                activeTab === tab.key ? "text-blue-400" : "text-slate-400"
+      {/* History */}
+      <section aria-label="Transaction history" className={`${CARD} p-5 sm:p-6`}>
+        <div className="mb-4 flex items-end justify-between gap-3 border-b border-border-subtle">
+        <div role="tablist" className="flex gap-2">
+          {tabs.map((tab) => (
+            <button
+              key={tab.key}
+              role="tab"
+              aria-selected={activeTab === tab.key}
+              onClick={() => setActiveTab(tab.key)}
+              className={`-mb-px min-h-[44px] border-b-[3px] px-4 text-lg font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-brand-blue ${
+                activeTab === tab.key ? "border-brand-blue text-brand-blue" : "border-transparent text-text-secondary hover:text-text-primary"
               }`}
             >
-              ({tab.count})
-            </span>
-          </button>
-        ))}
-      </div>
-
-      {/* Search + Date Range */}
-      <div className="flex flex-col sm:flex-row gap-3 mb-6">
-        <div className="relative flex-1">
-          <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400 pointer-events-none" />
-          <input
-            type="text"
-            placeholder="Search transactions..."
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            className="w-full h-10 pl-9 pr-3 rounded-lg border border-slate-200 text-sm text-slate-900 placeholder:text-slate-400 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
-          />
-        </div>
-        <div className="flex items-center gap-2">
-          <input
-            type="date"
-            value={dateFrom}
-            onChange={(e) => setDateFrom(e.target.value)}
-            className="h-10 px-3 rounded-lg border border-slate-200 text-sm text-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
-          />
-          <span className="text-xs text-slate-400">&ndash;</span>
-          <input
-            type="date"
-            value={dateTo}
-            onChange={(e) => setDateTo(e.target.value)}
-            className="h-10 px-3 rounded-lg border border-slate-200 text-sm text-slate-700 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 outline-none transition-all"
-          />
-        </div>
-      </div>
-
-      {/* Transaction Table */}
-      <Card padding="none" className="mb-6 overflow-hidden">
-        {loading ? (
-          <div className="p-8 flex items-center justify-center">
-            <Loader2 className="w-5 h-5 animate-spin text-slate-400" />
-          </div>
-        ) : error ? (
-          <div className="p-8 flex flex-col items-center justify-center text-center">
-            <div className="w-12 h-12 bg-red-50 rounded-xl flex items-center justify-center text-red-400 mb-4">
-              <AlertCircle className="w-6 h-6" />
-            </div>
-            <p className="text-sm font-semibold text-slate-900 mb-1">
-              Failed to load
-            </p>
-            <p className="text-xs text-slate-500 mb-4">{error}</p>
-            <button
-              onClick={() => window.location.reload()}
-              className="h-9 px-4 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              Try Again
+              {tab.label === "AI Usage" ? "AI usage" : tab.label}
+              <span className={`ml-1.5 text-base font-normal ${activeTab === tab.key ? "text-brand-blue/70" : "text-text-muted"}`}>({tab.count})</span>
             </button>
-          </div>
-        ) : filteredTxns.length === 0 ? (
-          <EmptyState
-            icon={<Receipt className="w-5 h-5" />}
-            title="No transactions found"
-            description={
-              search || dateFrom || dateTo
-                ? "Try adjusting your search or filters."
-                : "Your billing and usage history will appear here."
-            }
-          />
-        ) : (
-          <>
-            {/* Desktop Table */}
-            <div className="hidden md:block overflow-x-auto">
-              <table className="w-full text-left">
-                <thead>
-                  <tr className="bg-slate-50 border-b border-slate-200">
-                    <th className="px-6 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      Transaction
-                    </th>
-                    <th className="px-6 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      Details
-                    </th>
-                    <th className="px-6 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider">
-                      Date &amp; Status
-                    </th>
-                    <th className="px-6 py-3 text-[11px] font-semibold text-slate-500 uppercase tracking-wider text-right">
-                      Amount
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-slate-100">
-                  {paginatedTxns.map((txn) => {
-                    const Icon = transactionIcon(txn.type, txn.category);
-                    const color = transactionColor(txn.category, txn.type);
-                    return (
-                      <tr
-                        key={txn.id}
-                        className="hover:bg-slate-50 transition-colors cursor-pointer"
-                        onClick={() => {
-                          if (txn.id) {
-                            window.location.href = `/billing/transactions/${txn.id}`;
-                          }
-                        }}
-                      >
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-3">
-                            <div
-                              className={`w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center ${color}`}
-                            >
-                              <Icon className="w-4 h-4" />
-                            </div>
-                            <div>
-                              <p className="text-sm font-medium text-slate-900">
-                                {txn.description}
-                              </p>
-                              <p className="text-xs text-slate-500">
-                                {txn.details}
-                              </p>
-                            </div>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4">
-                          <span className="text-xs text-slate-600">
-                            {txn.category === "billing"
-                              ? billingTypeLabel(txn.type)
-                              : txn.category === "ai_usage"
-                                ? "AI Usage"
-                                : "Credit"}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4">
-                          <div className="flex items-center gap-2">
-                            <span className="text-sm text-slate-600">
-                              {formatDate(txn.date)}
-                            </span>
-                            <Badge
-                              variant={statusBadgeVariant(txn.status)}
-                              size="sm"
-                            >
-                              {statusLabel(txn.status)}
-                            </Badge>
-                          </div>
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <span
-                            className={`text-sm font-bold ${
-                              txn.amount >= 0 ? "text-green-600" : "text-slate-900"
-                            }`}
-                          >
-                            {txn.amount >= 0 ? "+" : ""}
-                            {txn.category === "ai_usage" || txn.category === "credit"
-                              ? `${txn.amount.toLocaleString()} cr`
-                              : formatCurrency(Math.abs(txn.amount), txn.currency)}
-                          </span>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+          ))}
+        </div>
+        <button
+          type="button"
+          onClick={() => window.print()}
+          disabled={filteredTxns.length === 0}
+          title="Print the full list, every page, with the filters you have set"
+          className="mb-2 inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-base font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-40"
+        >
+          <Printer className="h-5 w-5" aria-hidden="true" /> Print list
+        </button>
+        </div>
 
-            {/* Mobile Cards */}
-            <div className="md:hidden divide-y divide-slate-100">
-              {paginatedTxns.map((txn) => {
-                const Icon = transactionIcon(txn.type, txn.category);
-                const color = transactionColor(txn.category, txn.type);
-                return (
-                  <div
-                    key={txn.id}
-                    className="p-4 hover:bg-slate-50 transition-colors"
-                    onClick={() => {
-                      if (txn.id) {
-                        window.location.href = `/billing/transactions/${txn.id}`;
-                      }
-                    }}
-                  >
-                    <div className="flex items-start gap-3">
-                      <div
-                        className={`w-8 h-8 rounded-lg bg-slate-100 flex items-center justify-center shrink-0 ${color}`}
-                      >
-                        <Icon className="w-4 h-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-start justify-between gap-2">
-                          <p className="text-sm font-medium text-slate-900 truncate">
-                            {txn.description}
-                          </p>
-                          <span
-                            className={`text-sm font-bold shrink-0 ${
-                              txn.amount >= 0 ? "text-green-600" : "text-slate-900"
-                            }`}
-                          >
-                            {txn.amount >= 0 ? "+" : ""}
-                            {txn.category === "ai_usage" || txn.category === "credit"
-                              ? `${txn.amount.toLocaleString()} cr`
-                              : formatCurrency(Math.abs(txn.amount), txn.currency)}
-                          </span>
-                        </div>
-                        <p className="text-xs text-slate-500 mt-0.5">
-                          {txn.details}
-                        </p>
-                        <div className="flex items-center gap-2 mt-1.5">
-                          <span className="text-[11px] text-slate-400">
-                            {formatDate(txn.date)}
-                          </span>
-                          <Badge
-                            variant={statusBadgeVariant(txn.status)}
-                            size="sm"
-                          >
-                            {statusLabel(txn.status)}
-                          </Badge>
+        <div className="mb-5 flex flex-col gap-3 sm:flex-row">
+          <div className="relative flex-1">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-muted" aria-hidden="true" />
+            <input
+              type="text"
+              placeholder="Search transactions..."
+              aria-label="Search transactions"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              className="h-12 w-full rounded-lg border border-border-subtle bg-surface pl-10 pr-3 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <input
+              type="date"
+              aria-label="From date"
+              value={dateFrom}
+              onChange={(e) => setDateFrom(e.target.value)}
+              className="h-12 rounded-lg border border-border-subtle bg-surface px-3 text-base text-text-secondary outline-none transition-colors focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+            />
+            <span className="text-text-muted" aria-hidden="true">–</span>
+            <input
+              type="date"
+              aria-label="To date"
+              value={dateTo}
+              onChange={(e) => setDateTo(e.target.value)}
+              className="h-12 rounded-lg border border-border-subtle bg-surface px-3 text-base text-text-secondary outline-none transition-colors focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
+            />
+          </div>
+        </div>
+
+        <div className="overflow-hidden rounded-lg border border-border-subtle">
+          {loading ? (
+            <div className="flex items-center justify-center p-10">
+              <Loader2 className="h-6 w-6 animate-spin text-text-muted" aria-label="Loading transactions" />
+            </div>
+          ) : error ? (
+            <div className="flex flex-col items-center justify-center p-10 text-center">
+              <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-500" aria-hidden="true">
+                <AlertCircle className="h-6 w-6" />
+              </span>
+              <p className="mb-1 text-base font-semibold text-text-primary">Failed to load</p>
+              <p className="mb-4 text-sm text-text-muted">{error}</p>
+              <button
+                onClick={() => window.location.reload()}
+                className="min-h-[44px] rounded-lg bg-brand-blue px-5 text-base font-semibold text-white hover:bg-brand-blue-dark"
+              >
+                Try again
+              </button>
+            </div>
+          ) : filteredTxns.length === 0 ? (
+            <EmptyState
+              icon={<Receipt className="h-5 w-5" />}
+              title="No transactions found"
+              description={search || dateFrom || dateTo ? "Try adjusting your search or filters." : "Your billing and usage history will appear here."}
+            />
+          ) : (
+            <>
+              {/* Desktop table */}
+              <div className="hidden overflow-x-auto md:block">
+                <table className="w-full text-left">
+                  <thead>
+                    <tr className="border-b border-border-subtle bg-elevated/60 text-sm font-semibold uppercase tracking-wide text-text-secondary">
+                      <th scope="col" className="px-5 py-3">Transaction</th>
+                      <th scope="col" className="px-5 py-3">Date</th>
+                      <th scope="col" className="px-5 py-3">Status</th>
+                      <th scope="col" className="px-5 py-3 text-right">Amount</th>
+                      <th scope="col" className="w-12 px-2 py-3"><span className="sr-only">Print</span></th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border-subtle">
+                    {paginatedTxns.map((txn) => {
+                      const { Icon, tile } = transactionVisual(txn.type, txn.category);
+                      const isCredits = txn.category === "ai_usage" || txn.category === "credit";
+                      return (
+                        <tr
+                          key={txn.id}
+                          className="cursor-pointer transition-colors hover:bg-elevated/60"
+                          onClick={() => {
+                            if (txn.id) window.location.href = `/billing/transactions/${txn.id}`;
+                          }}
+                        >
+                          <td className="px-5 py-3">
+                            <div className="flex items-center gap-4">
+                              <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tile}`} aria-hidden="true">
+                                <Icon className="h-5 w-5" />
+                              </span>
+                              <span className="text-lg font-medium text-text-primary">{txn.description}</span>
+                            </div>
+                          </td>
+                          <td className="px-5 py-3 text-base text-text-secondary">{formatDate(txn.date)}</td>
+                          <td className="px-5 py-3">
+                            <span className={`rounded-full border px-3 py-0.5 text-sm font-semibold ${STATUS_PILL[txn.status] || "border-border-subtle bg-elevated text-text-secondary"}`}>
+                              {statusLabel(txn.status)}
+                            </span>
+                          </td>
+                          <td className="px-5 py-3 text-right">
+                            <span className={`text-lg font-bold tabular-nums ${isCredits && txn.amount > 0 ? "text-emerald-600" : "text-text-primary"}`}>
+                              {isCredits ? formatCredits(txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
+                            </span>
+                          </td>
+                          <td className="px-2 py-3 text-right">
+                            {txn.id && (
+                              <a
+                                href={`/billing/transactions/${txn.id}?print=1`}
+                                onClick={(e) => e.stopPropagation()}
+                                aria-label={`Print ${txn.description}`}
+                                title="Print this transaction"
+                                className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-blue"
+                              >
+                                <Printer className="h-5 w-5" aria-hidden="true" />
+                              </a>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* Mobile list */}
+              <div className="divide-y divide-border-subtle md:hidden">
+                {paginatedTxns.map((txn) => {
+                  const { Icon, tile } = transactionVisual(txn.type, txn.category);
+                  const isCredits = txn.category === "ai_usage" || txn.category === "credit";
+                  return (
+                    <div
+                      key={txn.id}
+                      className="p-4 hover:bg-elevated/60"
+                      onClick={() => {
+                        if (txn.id) window.location.href = `/billing/transactions/${txn.id}`;
+                      }}
+                    >
+                      <div className="flex items-start gap-3">
+                        <span className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-lg ${tile}`} aria-hidden="true">
+                          <Icon className="h-5 w-5" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-start justify-between gap-2">
+                            <p className="truncate text-base font-medium text-text-primary">{txn.description}</p>
+                            <span className={`shrink-0 text-base font-bold ${isCredits && txn.amount > 0 ? "text-emerald-600" : "text-text-primary"}`}>
+                              {isCredits ? formatCredits(txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
+                            </span>
+                          </div>
+                          <p className="mt-0.5 text-sm text-text-muted">{txn.details}</p>
+                          <div className="mt-1.5 flex items-center gap-2">
+                            <span className="text-sm text-text-muted">{formatDate(txn.date)}</span>
+                            <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_PILL[txn.status] || "border-border-subtle bg-elevated text-text-secondary"}`}>
+                              {statusLabel(txn.status)}
+                            </span>
+                          </div>
                         </div>
                       </div>
                     </div>
-                  </div>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
+
+        {/* Pagination */}
+        {!loading && !error && filteredTxns.length > 0 && (
+          <div className="mt-4 flex items-center justify-between">
+            <p className="text-base text-text-secondary">
+              {(page - 1) * ITEMS_PER_PAGE + 1}–{Math.min(page * ITEMS_PER_PAGE, filteredTxns.length)} of {filteredTxns.length}
+            </p>
+            <nav aria-label="Pages" className="flex items-center gap-1.5">
+              <button
+                onClick={() => setPage((p) => Math.max(1, p - 1))}
+                disabled={page === 1}
+                aria-label="Previous page"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+              </button>
+              {Array.from({ length: Math.min(totalPages, 5) }, (_, i) => {
+                let pageNum: number;
+                if (totalPages <= 5) pageNum = i + 1;
+                else if (page <= 3) pageNum = i + 1;
+                else if (page >= totalPages - 2) pageNum = totalPages - 4 + i;
+                else pageNum = page - 2 + i;
+                return (
+                  <button
+                    key={pageNum}
+                    onClick={() => setPage(pageNum)}
+                    aria-current={pageNum === page ? "page" : undefined}
+                    className={`flex h-10 w-10 items-center justify-center rounded-lg text-base font-semibold focus-visible:outline-2 focus-visible:outline-brand-blue ${
+                      pageNum === page ? "bg-brand-blue text-white" : "text-text-secondary hover:bg-elevated"
+                    }`}
+                  >
+                    {pageNum}
+                  </button>
                 );
               })}
-            </div>
-
-            {/* Pagination */}
-            <div className="flex items-center justify-between px-6 py-4 border-t border-slate-100">
-              <p className="text-xs text-slate-500">
-                Showing {(page - 1) * ITEMS_PER_PAGE + 1}
-                &ndash;{Math.min(page * ITEMS_PER_PAGE, filteredTxns.length)} of{" "}
-                {filteredTxns.length}
-              </p>
-              <div className="flex items-center gap-1">
-                <button
-                  onClick={() => setPage((p) => Math.max(1, p - 1))}
-                  disabled={page === 1}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
-                {Array.from(
-                  { length: Math.min(totalPages, 5) },
-                  (_, i) => {
-                    let pageNum: number;
-                    if (totalPages <= 5) {
-                      pageNum = i + 1;
-                    } else if (page <= 3) {
-                      pageNum = i + 1;
-                    } else if (page >= totalPages - 2) {
-                      pageNum = totalPages - 4 + i;
-                    } else {
-                      pageNum = page - 2 + i;
-                    }
-                    return (
-                      <button
-                        key={pageNum}
-                        onClick={() => setPage(pageNum)}
-                        className={`w-8 h-8 flex items-center justify-center rounded-lg text-xs font-semibold transition-colors ${
-                          pageNum === page
-                            ? "bg-blue-600 text-white"
-                            : "text-slate-600 hover:bg-slate-100"
-                        }`}
-                      >
-                        {pageNum}
-                      </button>
-                    );
-                  }
-                )}
-                <button
-                  onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
-                  disabled={page === totalPages}
-                  className="w-8 h-8 flex items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-              </div>
-            </div>
-          </>
+              <button
+                onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                disabled={page === totalPages}
+                aria-label="Next page"
+                className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-30"
+              >
+                <ChevronRight className="h-5 w-5" aria-hidden="true" />
+              </button>
+            </nav>
+          </div>
         )}
-      </Card>
+      </section>
 
-      {/* Support Card */}
-      <Card padding="md">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4">
-          <div className="w-10 h-10 rounded-xl bg-blue-50 flex items-center justify-center shrink-0">
-            <LifeBuoy className="w-5 h-5 text-blue-600" />
-          </div>
-          <div className="flex-1">
-            <h3 className="text-sm font-semibold text-slate-900">
-              Need help with billing?
-            </h3>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Our support team is here to help with payments, invoices, and
-              subscription questions.
-            </p>
-          </div>
-          <div className="flex gap-2">
-            <a
-              href="mailto:support@makechurcheazy.com"
-              className="inline-flex items-center gap-1.5 h-9 px-4 bg-white text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg hover:bg-slate-50 transition-colors"
-            >
-              <Mail className="w-3.5 h-3.5" /> Email
-            </a>
-            <a
-              href="https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?mode=gi_t"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 h-9 px-4 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors"
-            >
-              <MessageCircle className="w-3.5 h-3.5" /> Chat
-            </a>
-          </div>
+      {/* Support */}
+      <section aria-label="Billing help" className={`${CARD} flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center`}>
+        <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand-blue-tint text-brand-blue" aria-hidden="true">
+          <LifeBuoy className="h-6 w-6" />
+        </span>
+        <div className="flex-1">
+          <h2 className="text-xl font-bold tracking-tight text-text-primary">Need help with billing?</h2>
+          <p className="text-base text-text-muted">Our support team is here to help with payments, invoices, and subscription questions.</p>
         </div>
-      </Card>
+        <div className="flex gap-3">
+          <a
+            href="mailto:support@makechurcheazy.com"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-surface px-5 text-base font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+          >
+            <Mail className="h-5 w-5" aria-hidden="true" /> Email
+          </a>
+          <a
+            href="https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?mode=gi_t"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-brand-blue px-5 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+          >
+            <MessageCircle className="h-5 w-5" aria-hidden="true" /> Chat
+          </a>
+        </div>
+      </section>
+      </div>
+
+      {/* The printed list: every matching transaction, shown on paper only */}
+      <section aria-label="Printable billing history" className="hidden text-slate-900 print:block">
+        <div className="mb-4 border-b border-slate-300 pb-3">
+          <p className="text-xl font-bold">MakeChurchEazy</p>
+          <p className="text-lg font-semibold">Billing history</p>
+          <p className="mt-1 text-xs text-slate-600">{who}{who ? " · " : ""}Printed {printedAt}</p>
+          <p className="text-xs text-slate-600">
+            {tabLabel}
+            {search.trim() ? ` · matching “${search.trim()}”` : ""}
+            {dateFrom || dateTo ? ` · ${dateFrom || "the start"} to ${dateTo || "today"}` : ""}
+            {" · "}{filteredTxns.length} {filteredTxns.length === 1 ? "transaction" : "transactions"}
+          </p>
+        </div>
+        <table className="w-full border-collapse text-left text-xs">
+          <thead>
+            <tr className="border-b border-slate-400 font-semibold">
+              <th className="py-1.5 pr-3">Date</th>
+              <th className="py-1.5 pr-3">Transaction</th>
+              <th className="py-1.5 pr-3">Status</th>
+              <th className="py-1.5 text-right">Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            {filteredTxns.map((txn) => {
+              const isCredits = txn.category === "ai_usage" || txn.category === "credit";
+              return (
+                <tr key={txn.id} className="border-b border-slate-200">
+                  <td className="py-1.5 pr-3 whitespace-nowrap">{formatDate(txn.date)}</td>
+                  <td className="py-1.5 pr-3">{txn.description}</td>
+                  <td className="py-1.5 pr-3">{statusLabel(txn.status)}</td>
+                  <td className="py-1.5 text-right whitespace-nowrap">
+                    {isCredits ? formatCredits(txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+        {Object.keys(paidTotals).length > 0 && (
+          <p className="mt-3 text-xs font-semibold">
+            Total paid (successful payments): {Object.entries(paidTotals).map(([cur, amt]) => formatCurrency(amt, cur)).join(" + ")}
+          </p>
+        )}
+      </section>
     </div>
   );
 }

@@ -529,6 +529,24 @@ export default function BibleVersionLibrary({
                               <Icon name="check_circle" size={16} />
                             </span>
                           ) : (
+                            <>
+                            {downloadState?.status === "error" ? (
+                              <span
+                                role="alert"
+                                title={downloadState.error}
+                                style={{
+                                  fontSize: 11,
+                                  color: "var(--error)",
+                                  marginRight: 6,
+                                  maxWidth: 150,
+                                  overflow: "hidden",
+                                  textOverflow: "ellipsis",
+                                  whiteSpace: "nowrap",
+                                }}
+                              >
+                                {downloadState.error || "Download failed"}
+                              </span>
+                            ) : null}
                             <button
                               type="button"
                               className="bible-version-library__download-btn"
@@ -541,6 +559,7 @@ export default function BibleVersionLibrary({
                             >
                               <Icon name="download" size={14} />
                             </button>
+                            </>
                           )}
                         </div>
                       </div>

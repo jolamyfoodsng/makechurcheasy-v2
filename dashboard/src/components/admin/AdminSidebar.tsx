@@ -79,6 +79,7 @@ const NAV_GROUPS: NavGroup[] = [
     title: "Messages",
     items: [
       { path: "/admin/announcements", label: "Announcements", icon: Megaphone },
+      { path: "/admin/live-help", label: "Live help", icon: Radio },
       { path: "/admin/broadcast-email", label: "Broadcast email", icon: Send },
       { path: "/admin/email-previews", label: "Email previews", icon: MailOpen },
       { path: "/admin/settings", query: { key: "tab", value: "notifications" }, label: "Welcome email", icon: Mail },

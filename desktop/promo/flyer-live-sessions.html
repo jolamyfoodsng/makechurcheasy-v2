@@ -32,7 +32,7 @@ body{font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-seri
 .topics{margin-top:14px;font-size:27px;font-weight:800;line-height:1.3;color:#ffffff;letter-spacing:-.3px}
 .topics b{font-weight:400;opacity:.5;padding:0 6px}
 
-.days{position:absolute;right:64px;top:800px;width:316px}
+.days{position:absolute;right:64px;top:776px;width:316px}
 .days .lbl{font-size:15px;font-weight:700;letter-spacing:2px;color:#48484A}
 .days .row{display:flex;gap:8px;margin-top:10px}
 .day{flex:1;height:92px;background:#18181B;border-radius:4px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px}
@@ -41,18 +41,21 @@ body{font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-seri
 .days .note{margin-top:10px;font-size:18px;font-weight:700;color:#18181B}
 .days .sub{margin-top:2px;font-size:15px;font-weight:500;color:#48484A}
 
-.join{position:absolute;left:64px;top:862px}
-.join .k{font-size:21px;font-weight:600;color:#48484A}
-.join .meet{display:flex;align-items:center;gap:14px;margin-top:4px}
-.join .meet svg{width:46px;height:46px}
-.join .meet span{font-size:54px;font-weight:800;letter-spacing:-2px;color:#18181B;line-height:1;border-bottom:5px solid #0067C0;padding-bottom:5px}
-.join .mail{margin-top:12px;font-size:20px;font-weight:500;color:#48484A}
+.join{position:absolute;left:64px;top:840px}
+.join .k{font-size:19px;font-weight:600;color:#48484A}
+.join .meet{display:flex;align-items:center;gap:12px;margin-top:2px}
+.join .meet svg{width:40px;height:40px}
+.join .meet span{font-size:46px;font-weight:800;letter-spacing:-2px;color:#18181B;line-height:1;border-bottom:5px solid #0067C0;padding-bottom:5px}
+.join .book{margin-top:8px;font-size:18px;font-weight:600;color:#48484A}
+.join .book strong{color:#0067C0;font-weight:800}
+.join .mail{margin-top:3px;font-size:18px;font-weight:500;color:#48484A}
 .join .mail strong{color:#18181B}
 
-.zones{position:absolute;left:0;bottom:0;width:1080px;height:76px;background:#18181B;display:flex;align-items:center;padding:0 64px;gap:28px}
+.zones{position:absolute;left:0;bottom:0;width:1080px;height:96px;background:#18181B;display:flex;align-items:center;padding:0 64px;gap:28px}
 .zones .lead{font-size:13px;font-weight:700;letter-spacing:2px;color:#60A9EB;line-height:1.35}
 .zones .z{display:flex;flex-direction:column;gap:3px;padding-left:28px;border-left:1px solid #36363B}
 .zones .z small{font-size:13px;font-weight:600;color:#A1A1AA}
+.zones .z em{display:block;font-style:normal;font-size:14px;font-weight:600;color:#60A9EB;margin-top:2px;white-space:nowrap}
 .zones .z strong{font-size:18px;font-weight:700;color:#F4F4F5;white-space:nowrap}
 
 .doodles{position:absolute;left:0;top:0;width:1080px;height:1080px;opacity:.09}
@@ -89,12 +92,12 @@ body{font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-seri
 <div class="days">
   <div class="lbl">EVERY WEEK</div>
   <div class="row">
-    <div class="day"><strong>THU</strong><span>6PM · 8PM</span></div>
     <div class="day"><strong>FRI</strong><span>6PM · 8PM</span></div>
     <div class="day"><strong>SAT</strong><span>6PM · 8PM</span></div>
+    <div class="day"><strong>SUN</strong><span>8:30PM</span></div>
   </div>
   <div class="note">Nigerian time (WAT, UTC+1)</div>
-  <div class="sub">Two sessions each day. Pick either one.</div>
+  <div class="sub">2 sessions Fri &amp; Sat, 1 on Sunday.</div>
 </div>
 
 <div class="join">
@@ -103,15 +106,16 @@ body{font-family:-apple-system,"SF Pro Display","Helvetica Neue",Arial,sans-seri
     <svg viewBox="0 0 52 52" fill="none" stroke="#0067C0" stroke-width="4" stroke-linejoin="round"><rect x="3" y="12" width="32" height="28" rx="4"/><path d="M35 22l14-8v24l-14-8z"/></svg>
     <span>Google Meet</span>
   </div>
+  <div class="book">Book your seat at <strong>makechurcheazy.com/dashboard</strong></div>
   <div class="mail">The link will be sent to <strong>your email</strong>.</div>
 </div>
 
 <div class="zones">
   <div class="lead">IN YOUR<br>TIME ZONE</div>
-  <div class="z"><small>UK &amp; Ghana</small><strong>5 PM · 7 PM</strong></div>
-  <div class="z"><small>South Africa</small><strong>7 PM · 9 PM</strong></div>
-  <div class="z"><small>Kenya &amp; Uganda</small><strong>8 PM · 10 PM</strong></div>
-  <div class="z"><small>US &amp; Canada (Eastern)</small><strong>12 PM · 2 PM</strong></div>
+  <div class="z"><small>UK &amp; Ghana</small><strong>5 PM · 7 PM</strong><em>Sun 7:30 PM</em></div>
+  <div class="z"><small>South Africa</small><strong>7 PM · 9 PM</strong><em>Sun 9:30 PM</em></div>
+  <div class="z"><small>Kenya &amp; Uganda</small><strong>8 PM · 10 PM</strong><em>Sun 10:30 PM</em></div>
+  <div class="z"><small>US &amp; Canada (Eastern)</small><strong>12 PM · 2 PM</strong><em>Sun 2:30 PM</em></div>
 </div>
 
 </body></html>

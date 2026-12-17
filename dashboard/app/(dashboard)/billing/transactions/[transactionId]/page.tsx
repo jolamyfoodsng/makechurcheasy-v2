@@ -39,6 +39,7 @@ import {
   type TransactionDetail,
 } from "@/lib/api";
 import { requestCountrySelection } from "@/components/ProfileCompletionModal";
+import { useAuth } from "@/contexts/AuthContext";
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -226,6 +227,7 @@ export default function TransactionDetailPage() {
   const [notFound, setNotFound] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [retryError, setRetryError] = useState("");
+  const { mongoUser } = useAuth();
 
   useEffect(() => {
     if (!transactionId) {
@@ -248,6 +250,14 @@ export default function TransactionDetailPage() {
       })
       .finally(() => setLoading(false));
   }, [transactionId]);
+
+  // Opened from the Print button on the billing list: print this transaction as soon as it has loaded.
+  useEffect(() => {
+    if (!txn || typeof window === "undefined") return;
+    if (new URLSearchParams(window.location.search).get("print") !== "1") return;
+    const timer = setTimeout(() => window.print(), 500);
+    return () => clearTimeout(timer);
+  }, [txn]);
 
   const handleRetryPayment = async () => {
     setRetrying(true);
@@ -356,24 +366,45 @@ export default function TransactionDetailPage() {
 
   return (
     <div className="max-w-5xl mx-auto px-4 md:px-6 py-8 pb-24">
-      {/* Back + Header */}
-      <div className="mb-8">
-        <a
-          href="/billing"
-          className="inline-flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 transition-colors mb-4"
-        >
-          <ArrowLeft className="w-4 h-4" /> Back to Billing History
-        </a>
-        <h1 className="text-2xl font-bold text-slate-900 mb-1">
-          Transaction Details
-        </h1>
-        <p className="text-sm text-slate-500">
-          View complete information about this transaction.
+      {/* Shown on paper only */}
+      <div className="mb-5 hidden border-b border-slate-300 pb-3 print:block">
+        <p className="text-xl font-bold text-slate-900">MakeChurchEazy</p>
+        <p className="text-sm text-slate-700">Transaction receipt</p>
+        <p className="mt-1 text-xs text-slate-600">
+          {[mongoUser?.name, mongoUser?.email].filter(Boolean).join(" · ")}
+          {mongoUser?.name || mongoUser?.email ? " · " : ""}Printed {new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
         </p>
       </div>
 
+      {/* Back + Header */}
+      <div className="mb-8 print:mb-4">
+        <a
+          href="/billing"
+          className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 transition-colors hover:text-slate-700 print:hidden"
+        >
+          <ArrowLeft className="w-4 h-4" /> Back to Billing History
+        </a>
+        <div className="flex items-start justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-slate-900 mb-1">
+              Transaction Details
+            </h1>
+            <p className="text-sm text-slate-500">
+              View complete information about this transaction.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.print()}
+            className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 print:hidden"
+          >
+            <Printer className="w-4 h-4" aria-hidden="true" /> Print
+          </button>
+        </div>
+      </div>
+
       {/* Two-column layout */}
-      <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 print:block print:space-y-4">
         {/* Left column */}
         <div className="lg:col-span-2 space-y-6">
           {/* Transaction Summary Card */}
@@ -636,7 +667,7 @@ export default function TransactionDetailPage() {
               </div>
 
               {showRetry && (
-                <div className="mt-4">
+                <div className="print:hidden mt-4">
                   {retryError && (
                     <p className="text-xs text-red-500 mb-2">{retryError}</p>
                   )}
@@ -713,7 +744,7 @@ export default function TransactionDetailPage() {
                   <span className="text-slate-700">{txn.paidAt ? formatDate(txn.paidAt) : formatDate(txn.createdAt)}</span>
                 </div>
               </div>
-              <div className="flex gap-2">
+              <div className="flex gap-2 print:hidden">
                 {txn.receiptUrl ? (
                   <a
                     href={txn.receiptUrl}
@@ -752,7 +783,7 @@ export default function TransactionDetailPage() {
           )}
 
           {/* Support Card */}
-          <Card padding="md">
+          <Card padding="md" className="print:hidden">
             <div className="flex items-start gap-3">
               <div className="w-9 h-9 rounded-lg bg-blue-50 flex items-center justify-center shrink-0">
                 <LifeBuoy className="w-4 h-4 text-blue-600" />

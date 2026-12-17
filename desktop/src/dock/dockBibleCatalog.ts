@@ -9,6 +9,7 @@
 
 import { fuzzyMatchTranslations } from "./dockBibleFuzzySearch";
 import { searchCatalog } from "../bible/bibleApi";
+import { getInstalledTranslationsFast } from "../bible/bibleDb";
 import { installBibleFromCatalog, deriveBibleAbbr } from "../bible/bibleInstallService";
 import type { CatalogBible, InstalledBible } from "../bible/types";
 import { parseBibleSearch, type BibleSearchContext, type BibleSearchResult } from "./bibleSearchParser";
@@ -247,6 +248,14 @@ export async function searchDockBibleCatalog(
 ): Promise<{ installed: CatalogBibleItem[]; downloadable: CatalogBibleItem[] }> {
   const needle = query.trim().toLowerCase();
   const installedAbbrs = new Set(installed.map((t) => t.value.toUpperCase()));
+  // A Bible can be saved under a different short name than the catalog uses (AMP saved as "AB").
+  // The installer refuses it by catalog ID, so the list must hide it by ID too.
+  const installedIds = new Set<string>();
+  try {
+    for (const entry of await getInstalledTranslationsFast()) installedIds.add(entry.id);
+  } catch {
+    // The short-name check below still applies.
+  }
 
   const { limit: bibleVersionLimit } = checkEntitlementSync("bibleVersions", plan);
   const isUnlimited = bibleVersionLimit === -1;
@@ -272,7 +281,7 @@ export async function searchDockBibleCatalog(
   // 2. Downloadable items from POPULAR_CATALOG_BIBLES
   const downloadableMap = new Map<string, CatalogBibleItem>();
   for (const cat of POPULAR_CATALOG_BIBLES) {
-    if (installedAbbrs.has(cat.abbr.toUpperCase())) continue;
+    if (installedAbbrs.has(cat.abbr.toUpperCase()) || installedIds.has(cat.id)) continue;
     if (matchesTranslationSearch(cat, needle)) {
       downloadableMap.set(cat.id, {
         ...cat,
@@ -288,7 +297,7 @@ export async function searchDockBibleCatalog(
       const res = await searchCatalog({ query: needle, limit: 15 });
       for (const item of res.items) {
         const abbr = deriveBibleAbbr(item);
-        if (installedAbbrs.has(abbr) || downloadableMap.has(item.id)) continue;
+        if (installedAbbrs.has(abbr) || installedIds.has(item.id) || downloadableMap.has(item.id)) continue;
         downloadableMap.set(item.id, {
           id: item.id,
           abbr,
@@ -306,7 +315,7 @@ export async function searchDockBibleCatalog(
 
   // Nothing matched as typed: offer the closest versions ("nkjvv", "nkvj" → NKJV).
   if (downloadableMap.size === 0 && installedResult.length === 0 && needle) {
-    const notInstalled = POPULAR_CATALOG_BIBLES.filter((cat) => !installedAbbrs.has(cat.abbr.toUpperCase()));
+    const notInstalled = POPULAR_CATALOG_BIBLES.filter((cat) => !installedAbbrs.has(cat.abbr.toUpperCase()) && !installedIds.has(cat.id));
     for (const cat of fuzzyMatchTranslations(notInstalled, needle, TRANSLATION_SEARCH_ALIASES)) {
       downloadableMap.set(cat.id, { ...cat, isInstalled: false, isLocked: false });
     }

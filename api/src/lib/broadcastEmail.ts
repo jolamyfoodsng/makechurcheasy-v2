@@ -137,6 +137,10 @@ export interface BroadcastCampaign {
   appVersions?: string[] | null;
   discountCode?: string | null;
   recipientEmails?: string[] | null;
+  /** Spread the send: at most this many emails per scheduler run (every ~15 minutes). Null sends everyone at once. */
+  dripBatchSize?: number | null;
+  /** When the next batch of a spread send is due. Null while a batch is running or when not spread. */
+  nextBatchAt?: string | null;
   status: BroadcastStatus;
   scheduledFor: string | null;
   createdBy: string;
@@ -312,6 +316,7 @@ export interface CreateBroadcastInput {
   appVersions?: string[] | null;
   discountCode?: string | null;
   recipientEmails?: string[] | null;
+  dripBatchSize?: number | null;
   scheduledFor?: string | null;
 }
 
@@ -335,6 +340,8 @@ export async function createBroadcastCampaign(
     appVersions: input.appVersions?.length ? input.appVersions : null,
     discountCode: input.discountCode || null,
     recipientEmails: input.recipientEmails?.length ? input.recipientEmails : null,
+    dripBatchSize: input.dripBatchSize && input.dripBatchSize > 0 ? input.dripBatchSize : null,
+    nextBatchAt: null,
     status: isScheduled ? "scheduled" : "sending",
     scheduledFor: isScheduled ? input.scheduledFor! : null,
     createdBy: adminUserId,
@@ -384,6 +391,8 @@ async function markBouncedIfPermanent(userId: string, error: string): Promise<vo
 
 /** A "sending" campaign untouched for this long lost its worker (restart, crash) and is resumed. */
 const STALE_SENDING_MS = 10 * 60 * 1000;
+/** The scheduler runs every 15 minutes, so a spread send releases one batch per run. */
+const DRIP_INTERVAL_MS = 15 * 60 * 1000;
 
 /**
  * Takes ownership of a due campaign in one atomic step, so two overlapping scheduler
@@ -400,10 +409,12 @@ async function claimCampaign(id: ObjectId): Promise<boolean> {
       _id: id,
       $or: [
         { status: "scheduled", scheduledFor: { $lte: nowIso } },
-        { status: "sending", updatedAt: { $lt: staleIso } },
+        // A spread send waiting for its next batch (nextBatchAt is only set while it waits).
+        { status: "sending", nextBatchAt: { $lte: nowIso } },
+        { status: "sending", nextBatchAt: null, updatedAt: { $lt: staleIso } },
       ],
     },
-    { $set: { status: "sending", updatedAt: nowIso } },
+    { $set: { status: "sending", nextBatchAt: null, updatedAt: nowIso } },
   );
   return Boolean(claimed);
 }
@@ -450,7 +461,11 @@ export async function runBroadcastCampaign(campaignId: string, opts: { claimed?:
   });
 
   const alreadySent = await listSentBroadcastUserIds(campaignId);
-  const pending = recipients.filter((r) => !alreadySent.has(r.id));
+  const notYetSent = recipients.filter((r) => !alreadySent.has(r.id));
+  // Spread send: only this run's share goes out; the rest waits for the next scheduler run.
+  const dripSize = campaign.dripBatchSize && campaign.dripBatchSize > 0 ? campaign.dripBatchSize : 0;
+  const pending = dripSize ? notYetSent.slice(0, dripSize) : notYetSent;
+  const waiting = notYetSent.length - pending.length;
   let sent = alreadySent.size;
   let failed = 0;
 
@@ -510,6 +525,25 @@ export async function runBroadcastCampaign(campaignId: string, opts: { claimed?:
     );
   }
 
+  if (waiting > 0) {
+    // More to send: stay "sending" and let the scheduler pick up the next batch in ~15 minutes.
+    await col.updateOne(
+      { _id },
+      {
+        $set: {
+          nextBatchAt: new Date(Date.now() + DRIP_INTERVAL_MS).toISOString(),
+          updatedAt: new Date().toISOString(),
+          "stats.recipients": recipients.length,
+          "stats.sent": sent,
+          "stats.failed": failed,
+          "stats.skippedOptOut": skippedOptOut,
+          "stats.capped": capped,
+        },
+      }
+    );
+    return;
+  }
+
   await col.updateOne(
     { _id },
     {
@@ -548,7 +582,8 @@ export async function getDueBroadcastCampaignIds(): Promise<string[]> {
       {
         $or: [
           { status: "scheduled", scheduledFor: { $lte: now.toISOString() } },
-          { status: "sending", updatedAt: { $lt: new Date(now.getTime() - STALE_SENDING_MS).toISOString() } },
+          { status: "sending", nextBatchAt: { $lte: now.toISOString() } },
+          { status: "sending", nextBatchAt: null, updatedAt: { $lt: new Date(now.getTime() - STALE_SENDING_MS).toISOString() } },
         ],
       },
       { projection: { _id: 1 } },

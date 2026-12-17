@@ -872,13 +872,16 @@ export async function getTranscriptionPackages(currency?: string): Promise<Topup
   return request<TopupPricingResult>(`/api/transcription/packages${query}`);
 }
 
+export type TopupProvider = "flutterwave" | "paystack";
+
 export async function createTranscriptionTopup(
   packId: string,
-  returnUrl?: string
+  returnUrl?: string,
+  provider?: TopupProvider
 ): Promise<{ authorization_url: string; reference: string }> {
   return request<{ authorization_url: string; reference: string }>("/api/transcription/topup", {
     method: "POST",
-    body: JSON.stringify({ packId, returnUrl }),
+    body: JSON.stringify({ packId, returnUrl, provider }),
   });
 }
 

@@ -102,19 +102,20 @@
   outline-offset: 2px;
 }
 
+/* The banner's main action is a secondary button: the Dashboard has one filled button (Open Verse AI). */
 .ew-announcement-btn--primary {
-  border-color: var(--primary);
-  background: var(--primary);
-  color: #ffffff;
+  border-color: var(--border-strong);
+  background: transparent;
+  color: var(--text-primary);
 }
 
 .ew-announcement-btn--primary:hover {
-  border-color: var(--primary-hover);
-  background: var(--primary-hover);
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
 }
 
 .ew-announcement-btn--primary:active {
-  background: var(--primary-pressed);
+  background: var(--surface-raised);
 }
 
 .ew-announcement-btn--ghost {

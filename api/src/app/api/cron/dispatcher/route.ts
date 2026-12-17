@@ -20,6 +20,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { runAllUserTrialAndPaymentChecks } from "@/lib/userTrialPaymentCheck";
 import { checkAllExpiredAmbassadors } from "@/lib/ambassadorExpiration";
 import { checkAllExpiredAdminTemporaryPlans } from "@/lib/adminTemporaryPlan";
+import { runLiveSessionReminders } from "@/lib/liveSessions";
 import { runCronStep, sendCronHealthDigest, sendCronRunReport, type CronStepOutcome } from "@/lib/cronMonitor";
 
 const CRON_SECRET = process.env.CRON_SECRET || "";
@@ -89,6 +90,8 @@ async function handleDispatch(req: NextRequest) {
     if (every15) {
       await step("userTrialAndPayments", () => runAllUserTrialAndPaymentChecks());
       // 1b. Scheduled Admin > Broadcast Email sends that are now due.
+      // 1c. Live help: repeat weekly bookings and email reminders an hour before.
+      await step("liveSessionReminders", () => runLiveSessionReminders());
       // 1d. Lifecycle emails: welcome retry, follow-ups 5 minutes / 1 day / 3 days / 5 days after
       // signup, trial reminders and the 3-day inactivity nudge. Each is sent once (flagged).
       await step("lifecycleEmails", callRoute("/api/cron/lifecycle-emails", () => import("@/app/api/cron/lifecycle-emails/route")));

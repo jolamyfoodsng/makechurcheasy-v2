@@ -43,9 +43,10 @@ const PaymentsTab = dynamic(() => import("./components/PaymentsTab"), { loading:
 const ReferralsTab = dynamic(() => import("./components/ReferralsTab"), { loading: panelLoading });
 const ErrorLogsTab = dynamic(() => import("./components/ErrorLogsTab"), { loading: panelLoading });
 const EmailsTab = dynamic(() => import("./components/EmailsTab"), { loading: panelLoading });
+const LiveHelpTab = dynamic(() => import("./components/LiveHelpTab"), { loading: panelLoading });
 
-type TabId = "profile" | "activity" | "usage" | "payments" | "referrals" | "logs" | "emails";
-const TAB_IDS: TabId[] = ["profile", "activity", "usage", "payments", "referrals", "logs", "emails"];
+type TabId = "profile" | "activity" | "usage" | "payments" | "referrals" | "logs" | "emails" | "livehelp";
+const TAB_IDS: TabId[] = ["profile", "activity", "usage", "payments", "referrals", "logs", "emails", "livehelp"];
 const TAB_LABELS: Record<TabId, string> = {
   profile: "User information",
   activity: "Activity",
@@ -54,6 +55,7 @@ const TAB_LABELS: Record<TabId, string> = {
   referrals: "Referrals",
   logs: "Error logs",
   emails: "Emails sent",
+  livehelp: "Live help",
 };
 
 type DialogId =
@@ -106,7 +108,7 @@ export default function AdminUserDetailPage() {
   const [dialog, setDialog] = useState<DialogId | null>(null);
   const [tabParam, setTab] = useQueryState("tab", "profile");
   const tab: TabId = (TAB_IDS as string[]).includes(tabParam) ? (tabParam as TabId) : "profile";
-  const { counts, reportLogs, reportEmails, reportReferrals } = useTabCounts(userId, refreshKey);
+  const { counts, reportLogs, reportEmails, reportReferrals, reportLiveHelp } = useTabCounts(userId, refreshKey);
 
   const fetchUser = useCallback(async () => {
     if (!userId) return;
@@ -203,6 +205,8 @@ export default function AdminUserDetailPage() {
         <span className="adm-badge adm-badge--danger">{counts.logs}</span>
       ) : id === "emails" && counts.emails ? (
         <span className="adm-badge adm-badge--info">{counts.emails}</span>
+      ) : id === "livehelp" && counts.liveHelp ? (
+        <span className="adm-badge adm-badge--info">{counts.liveHelp}</span>
       ) : undefined,
   }));
 
@@ -386,6 +390,7 @@ export default function AdminUserDetailPage() {
         {tab === "referrals" && <ReferralsTab user={user} onTotal={reportReferrals} />}
         {tab === "logs" && <ErrorLogsTab userId={user.id} onTotal={reportLogs} />}
         {tab === "emails" && <EmailsTab userId={user.id} userEmail={user.email} onTotal={reportEmails} />}
+        {tab === "livehelp" && <LiveHelpTab userId={user.id} onTotal={reportLiveHelp} />}
       </div>
 
       {dialog === "credits" && <CreditsDialog {...actionProps} onClose={close} />}

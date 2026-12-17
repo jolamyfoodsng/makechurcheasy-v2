@@ -4,7 +4,7 @@ import shared from "../homepage.module.css";
 import PricingContent from "./PricingContent";
 
 const title = "Pricing — Simple plans for every church media team | MakeChurchEazy";
-const description = "Compare MakeChurchEazy Free, Basic, Growth, and Pro plans. See monthly pricing for Nigeria in NGN, African countries in local currency/USD, and global markets in USD.";
+const description = "Compare MakeChurchEazy Free, Basic and Growth plans. See monthly pricing for Nigeria in NGN, African countries in local currency/USD, and global markets in USD.";
 
 export const metadata: Metadata = {
   title: { absolute: title },

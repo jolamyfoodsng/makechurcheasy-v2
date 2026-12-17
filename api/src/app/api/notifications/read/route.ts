@@ -25,8 +25,13 @@ export async function POST(req: NextRequest) {
     const db = client.db();
 
     const query: Record<string, unknown> = { userId, read: false };
-    if (notificationIds?.length) {
-      query._id = { $in: notificationIds.map((id: string) => new ObjectId(id)) };
+    if (Array.isArray(notificationIds) && notificationIds.length) {
+      // Only real ids count. A bad one must never turn this into "mark everything read" or fail the call.
+      const ids = notificationIds
+        .filter((id: unknown): id is string => typeof id === "string" && ObjectId.isValid(id))
+        .map((id) => new ObjectId(id));
+      if (ids.length === 0) return NextResponse.json({ success: true, markedRead: 0 });
+      query._id = { $in: ids };
     }
 
     const result = await db

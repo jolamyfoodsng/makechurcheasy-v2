@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
-import { getBroadcastCampaign } from "@/lib/broadcastEmail";
+import { cancelScheduledBroadcast, getBroadcastCampaign } from "@/lib/broadcastEmail";
+import { logAuditEvent } from "@/lib/auditLog";
 
 type RouteContext = { params: Promise<{ id: string }> };
 
@@ -16,4 +17,23 @@ export async function GET(req: NextRequest, context: RouteContext) {
   }
 
   return NextResponse.json({ campaign });
+}
+
+/** DELETE /api/admin/broadcast-emails/{id} — cancels a scheduled send that has not started. */
+export async function DELETE(req: NextRequest, context: RouteContext) {
+  const auth = await requireAdmin(req);
+  if (!auth.ok) return auth.response;
+
+  const { id } = await context.params;
+  const result = await cancelScheduledBroadcast(id);
+  if (!result.ok) {
+    return NextResponse.json({ error: "Only a scheduled campaign that has not started can be cancelled." }, { status: 409 });
+  }
+  await logAuditEvent({
+    adminId: auth.adminUserId,
+    action: "broadcast_cancel",
+    target: { type: "broadcast_email", label: result.subject || "Broadcast email", id },
+    timestamp: new Date(),
+  });
+  return NextResponse.json({ success: true });
 }

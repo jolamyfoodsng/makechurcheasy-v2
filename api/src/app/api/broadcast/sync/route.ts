@@ -103,7 +103,7 @@ export async function POST(req: NextRequest) {
     const quota = await getMultistreamQuota(db, user);
     if (!quota.allowed) {
       return NextResponse.json(
-        { success: false, error: "PLAN_REQUIRED", message: "Multi-streaming is included in Basic, Growth and Pro plans.", quota },
+        { success: false, error: "PLAN_REQUIRED", message: "Multi-streaming is included in Basic and Growth plans.", quota },
         { status: 403 },
       );
     }

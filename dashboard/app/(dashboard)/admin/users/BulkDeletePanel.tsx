@@ -127,8 +127,19 @@ function downloadCsv(name: string, rows: string[][]) {
   URL.revokeObjectURL(url);
 }
 
-export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUser[]; onDone: () => void }) {
-  const [open, setOpen] = useState(false);
+export default function BulkDeletePanel({
+  users,
+  onDone,
+  defaultOpen = false,
+  onClose,
+}: {
+  users: BulkDeleteUser[];
+  onDone: () => void;
+  defaultOpen?: boolean;
+  /** Called when the panel is closed, so a parent disclosure can collapse too. */
+  onClose?: () => void;
+}) {
+  const [open, setOpen] = useState(defaultOpen);
   const [kind, setKind] = useState<RuleKind>("any");
   const [inactiveDays, setInactiveDays] = useState(30);
   const [version, setVersion] = useState("3.3");
@@ -262,7 +273,7 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
         <button
           type="button"
           onClick={() => setOpen(true)}
-          className="inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-xl border border-red-800/60 bg-red-950/30 text-red-300 hover:bg-red-900/40 transition"
+          className="adm-btn adm-btn--danger"
         >
           <Trash2 className="w-4 h-4" aria-hidden="true" /> Bulk delete inactive users
         </button>
@@ -283,7 +294,7 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
             used the product in the last 30 days are never deleted.
           </p>
         </div>
-        <button type="button" onClick={() => { setOpen(false); resetFlow(); }} aria-label="Close bulk delete" className="p-1.5 rounded-lg border border-slate-700 text-slate-300 hover:bg-slate-800">
+        <button type="button" onClick={() => { setOpen(false); resetFlow(); onClose?.(); }} aria-label="Close bulk delete" className="adm-icon-btn">
           <X className="w-4 h-4" />
         </button>
       </div>
@@ -292,7 +303,7 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
         <select
           value={inactiveDays}
           onChange={(e) => changeRule(() => setInactiveDays(Number(e.target.value)))}
-          className="h-10 px-3 rounded-xl border border-slate-700 bg-gray-900 text-sm text-slate-100"
+          className="adm-input" style={{ width: "auto" }}
           aria-label="Not opened or used for"
         >
           {INACTIVE_DAY_OPTIONS.map((d) => <option key={d} value={d}>Not opened or used for {d}+ days</option>)}
@@ -300,7 +311,7 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
         <select
           value={kind}
           onChange={(e) => changeRule(() => { const k = e.target.value as RuleKind; setKind(k); if (k === "exact" && versionList[0]) setVersion(versionList[versionList.length - 1]); if (k === "olderThan") setVersion("3.3"); })}
-          className="h-10 px-3 rounded-xl border border-slate-700 bg-gray-900 text-sm text-slate-100"
+          className="adm-input" style={{ width: "auto" }}
           aria-label="Which users"
         >
           <option value="any">Any app version</option>
@@ -316,7 +327,7 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
             aria-label="Version"
             aria-invalid={!validVersion}
             placeholder="3.3"
-            className={`h-10 w-28 px-3 rounded-xl border bg-gray-900 text-sm text-slate-100 ${validVersion ? "border-slate-700" : "border-red-500"}`}
+            className="adm-input" style={{ width: 112 }}
           />
         )}
         {kind === "exact" && (
@@ -324,7 +335,7 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
             value={version}
             onChange={(e) => changeRule(() => setVersion(e.target.value))}
             aria-label="Version"
-            className="h-10 px-3 rounded-xl border border-slate-700 bg-gray-900 text-sm text-slate-100"
+            className="adm-input" style={{ width: "auto" }}
           >
             {versionList.map((v) => <option key={v} value={v}>v{v}</option>)}
           </select>
@@ -394,7 +405,7 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
             type="button"
             disabled={chosen.length === 0 || !!busy || !rule}
             onClick={() => void runReview()}
-            className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl border border-slate-600 bg-slate-800 text-slate-100 hover:bg-slate-700 disabled:opacity-40"
+            className="adm-btn"
           >
             <ShieldCheck className="w-4 h-4" aria-hidden="true" /> Review {chosen.length || ""} before deleting
           </button>
@@ -419,20 +430,20 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
                 value={typed}
                 onChange={(e) => setTyped(e.target.value)}
                 autoComplete="off"
-                className="h-10 w-48 px-3 rounded-xl border border-slate-700 bg-gray-900 text-sm text-slate-100"
+                className="adm-input" style={{ width: 192 }}
               />
               <button
                 type="button"
                 disabled={typed.trim() !== confirmPhrase || !!busy}
                 onClick={() => void runDelete()}
-                className="inline-flex items-center gap-2 px-4 py-2 text-sm font-semibold rounded-xl bg-red-600 text-white hover:bg-red-500 disabled:opacity-40"
+                className="adm-btn adm-btn--danger-solid"
               >
                 <Trash2 className="w-4 h-4" aria-hidden="true" /> Delete {review.willDelete} users permanently
               </button>
-              <button type="button" onClick={resetFlow} className="px-3 py-2 text-sm rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800">Cancel</button>
+              <button type="button" onClick={resetFlow} className="adm-btn">Cancel</button>
             </div>
           ) : (
-            <button type="button" onClick={resetFlow} className="mt-3 px-3 py-2 text-sm rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800">Close</button>
+            <button type="button" onClick={resetFlow} className="adm-btn" style={{ marginTop: 12 }}>Close</button>
           )}
         </div>
       )}
@@ -444,16 +455,13 @@ export default function BulkDeletePanel({ users, onDone }: { users: BulkDeleteUs
             {result.skipped > 0 && ` ${result.skipped} skipped.`}
             {result.failed > 0 && <span className="text-red-300"> {result.failed} failed. Run it again to retry them.</span>}
           </p>
-          <p className="mt-1 text-xs text-slate-400">
-            Zoho Campaigns is not changed from here. Download these emails and remove the same contacts in Zoho.
-          </p>
           {result.emails.length > 0 && (
             <button
               type="button"
               onClick={() => downloadCsv(`deleted-users-${new Date().toISOString().slice(0, 10)}.csv`, [["Contact Email"], ...result.emails.map((e) => [e])])}
-              className="mt-2 inline-flex items-center gap-2 px-3.5 py-2 text-sm font-semibold rounded-xl border border-sky-700/60 bg-sky-950/40 text-sky-300 hover:bg-sky-900/60"
+              className="adm-btn" style={{ marginTop: 8 }}
             >
-              <Download className="w-4 h-4" aria-hidden="true" /> Download emails for Zoho ({result.emails.length})
+              <Download className="w-4 h-4" aria-hidden="true" /> Download deleted emails ({result.emails.length})
             </button>
           )}
         </div>

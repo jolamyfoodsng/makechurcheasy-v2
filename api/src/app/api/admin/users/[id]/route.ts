@@ -130,7 +130,7 @@ export async function GET(
     const engagement = engagementMap?.get(userIdString) || null;
     const streamSummary = (streamAgg as any[])[0] || null;
 
-    const [activity, activityCount, devices, payments, paymentTotals, paymentCount] = await Promise.all([
+    const [activity, activityCount, devices, payments, paymentTotals, paymentCount, paymentStatusAgg] = await Promise.all([
       eventsCol
         .find(
           activityMatch,
@@ -174,6 +174,13 @@ export async function GET(
         ])
         .toArray(),
       db.collection("billing_transactions").countDocuments({ userId: id }),
+      db
+        .collection("billing_transactions")
+        .aggregate([
+          { $match: { userId: id } },
+          { $group: { _id: { $ifNull: ["$status", "unknown"] }, count: { $sum: 1 } } },
+        ])
+        .toArray(),
     ]);
 
     const creditResult = await calculateUserCredits(id, user);
@@ -295,7 +302,7 @@ export async function GET(
         : String(user.referredBy?.code || user.referredBy?.referrerUserId || ""),
       lastIp: user.lastIp || user.ipAddress || user.signupIp || user.lastLoginIp || "",
       role: user.role || "user",
-      accountStatus: user.isActive === false ? "suspended" : "active",
+      accountStatus: user.status === "deleted" ? "deleted" : user.isActive === false ? "suspended" : "active",
       credits: creditResult.credits,
       // Keep the admin detail view aligned with actual entitlement when the
       // stored plan has not yet been reconciled by the daily lifecycle job.
@@ -434,6 +441,9 @@ export async function GET(
         amount: Number(total.amount) || 0,
         count: Number(total.count) || 0,
       })),
+      paymentStatusCounts: Object.fromEntries(
+        (paymentStatusAgg as any[]).map((row) => [String(row._id || "unknown"), Number(row.count) || 0]),
+      ),
       paymentPage,
       paymentPageCount: Math.max(1, Math.ceil(paymentCount / paymentPageSize)),
       paymentCount,

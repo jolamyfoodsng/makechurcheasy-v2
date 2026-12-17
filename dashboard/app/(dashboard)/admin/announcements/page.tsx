@@ -1,7 +1,16 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CheckCircle2, Loader2, Megaphone, Plus, RefreshCw, Search, X } from "lucide-react";
+import { Megaphone, Plus, RefreshCw, Search } from "lucide-react";
+import {
+  AdminConfirm,
+  AdminLoadError,
+  AdminPage,
+  AdminTableSkeleton,
+  AdminTabs,
+  describeAdminError,
+  useAdminToast,
+} from "@/components/admin/AdminUi";
 import type {
   Announcement,
   AnnouncementAudience,
@@ -12,6 +21,7 @@ import type {
 } from "./types";
 import {
   AUDIENCES,
+  audienceLabel,
   RANGE_API_MAP,
   announcementToForm,
   clickRate,
@@ -23,8 +33,6 @@ import { AnnouncementCard } from "./components/AnnouncementCard";
 import { AnnouncementStudioModal } from "./components/AnnouncementStudioModal";
 import { AnnouncementPreviewModal } from "./components/AnnouncementPreviewModal";
 import { AnnouncementAnalytics } from "./components/AnnouncementAnalytics";
-
-type Toast = { type: "success" | "error"; message: string };
 
 const STATUS_TABS: Array<{ key: FilterStatus; label: string }> = [
   { key: "all", label: "All" },
@@ -42,7 +50,9 @@ export default function AdminAnnouncementsPage() {
   const [range, setRange] = useState<RangeKey>("30d");
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
-  const [toast, setToast] = useState<Toast | null>(null);
+  const { toasts, notify } = useAdminToast();
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [launchTarget, setLaunchTarget] = useState<{ announcement: Announcement; mode: "launch" | "again" } | null>(null);
 
   const [showEditor, setShowEditor] = useState(false);
   const [previewItem, setPreviewItem] = useState<Announcement | null>(null);
@@ -68,23 +78,20 @@ export default function AdminAnnouncementsPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = setTimeout(() => setToast(null), 4000);
-    return () => clearTimeout(timer);
-  }, [toast]);
-
   async function load(manual = false) {
     if (manual) setRefreshing(true);
     else setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch(`/api/admin/announcements?range=${RANGE_API_MAP[range]}`, { credentials: "include" });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(body.error || "Failed to load announcements");
+      if (!res.ok) throw new Error(describeAdminError(body.error, res.status, "Announcements failed to load"));
       setAnnouncements(body.announcements || []);
       setInsights(body.insights || null);
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to load announcements" });
+      const message = describeAdminError(error, undefined, "Announcements failed to load");
+      setLoadError(message);
+      if (manual) notify("error", message);
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -123,11 +130,11 @@ export default function AdminAnnouncementsPage() {
       ["image/png", "image/jpeg", "image/webp", "image/gif"].includes(file.type) ||
       /\.(png|jpe?g|webp|gif)$/i.test(file.name);
     if (!supported) {
-      setToast({ type: "error", message: "Choose a PNG, JPG, WebP or GIF image." });
+      notify("error", "Choose a PNG, JPG, WebP or GIF image.");
       return;
     }
     if (file.size > 5 * 1024 * 1024) {
-      setToast({ type: "error", message: "That image is over 5 MB." });
+      notify("error", "That image is over 5 MB.");
       return;
     }
     setImageUploading(true);
@@ -140,7 +147,7 @@ export default function AdminAnnouncementsPage() {
       if (!res.ok || !data.url) throw new Error(data.error || "Upload failed");
       updateForm({ imageUrl: data.url });
     } catch (error) {
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Upload failed" });
+      notify("error", describeAdminError(error, undefined, "Upload failed"));
     } finally {
       setImageUploading(false);
     }
@@ -173,16 +180,13 @@ export default function AdminAnnouncementsPage() {
       });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Failed to save announcement");
-      setToast({
-        type: "success",
-        message: status === "active" ? "Announcement published." : status === "scheduled" ? "Announcement scheduled." : "Draft saved.",
-      });
+      notify("success", status === "active" ? "Announcement published." : status === "scheduled" ? "Announcement scheduled." : "Draft saved.");
       setShowEditor(false);
       setEditingId(null);
       await load();
     } catch (error) {
       // Re-thrown to the editor, which shows it next to the Publish button.
-      setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to save announcement" });
+      notify("error", describeAdminError(error, undefined, "Failed to save announcement"));
     } finally {
       setSubmitting(false);
     }
@@ -201,7 +205,12 @@ export default function AdminAnnouncementsPage() {
     }
   }
 
-  async function patchAnnouncement(id: string, patch: Record<string, unknown>, success: string) {
+  async function patchAnnouncement(
+    id: string,
+    patch: Record<string, unknown>,
+    success: string,
+    undoPatch?: Record<string, unknown>,
+  ) {
     await withBusy(id, async () => {
       try {
         const res = await fetch(`/api/admin/announcements/${id}`, {
@@ -212,10 +221,10 @@ export default function AdminAnnouncementsPage() {
         });
         const body = await res.json().catch(() => ({}));
         if (!res.ok) throw new Error(body.error || "Failed to update announcement");
-        setToast({ type: "success", message: success });
+        notify("success", success, undoPatch ? { label: "Undo", onClick: () => void patchAnnouncement(id, undoPatch, "Change undone.") } : undefined);
         await load();
       } catch (error) {
-        setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to update announcement" });
+        notify("error", describeAdminError(error, undefined, "Failed to update announcement"));
       }
     });
   }
@@ -244,10 +253,10 @@ export default function AdminAnnouncementsPage() {
     await withBusy(announcement._id, async () => {
       try {
         await createCopy(announcement, "draft");
-        setToast({ type: "success", message: "Copied as a draft." });
+        notify("success", "Copied as a draft.");
         await load();
       } catch (error) {
-        setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to copy" });
+        notify("error", describeAdminError(error, undefined, "Failed to copy"));
       }
     });
   }
@@ -256,10 +265,10 @@ export default function AdminAnnouncementsPage() {
     await withBusy(announcement._id, async () => {
       try {
         await createCopy(announcement, "active");
-        setToast({ type: "success", message: "Announcement is live again." });
+        notify("success", "Announcement is live again.");
         await load();
       } catch (error) {
-        setToast({ type: "error", message: error instanceof Error ? error.message : "Failed to run again" });
+        notify("error", describeAdminError(error, undefined, "Failed to run again"));
       }
     });
   }
@@ -291,47 +300,33 @@ export default function AdminAnnouncementsPage() {
   const totalClicks = announcements.reduce((sum, a) => sum + (a.metrics?.clicked ?? 0), 0);
   const filtersActive = filterStatus !== "all" || filterAudience !== "all" || searchQuery.trim() !== "";
 
-  return (
-    <div className="adm-page">
-      {toast && (
-        <div
-          role="status"
-          className="fixed right-5 top-5 z-[80] flex items-center gap-2 rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface-raised)] px-3.5 py-2.5 text-[13px] shadow-xl"
-        >
-          {toast.type === "success" ? (
-            <CheckCircle2 className="h-4 w-4 text-[var(--mce-admin-success)]" />
-          ) : (
-            <X className="h-4 w-4 text-[var(--mce-admin-danger)]" />
-          )}
-          <span className="text-[var(--mce-admin-text)]">{toast.message}</span>
-          <button type="button" className="adm-icon-btn !h-6 !w-6" onClick={() => setToast(null)} aria-label="Dismiss message">
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
-      )}
+  const launchAudience = launchTarget ? audienceLabel(launchTarget.announcement.audience) : "";
+  const launchEmails = launchTarget?.announcement.targetEmails?.length ?? 0;
 
-      <header className="adm-header">
-        <div>
-          <h1 className="adm-title">Announcements</h1>
-          <p className="adm-subtitle">Messages shown to users inside the desktop app and the web dashboard.</p>
-        </div>
-        <div className="flex items-center gap-2">
+  return (
+    <AdminPage
+      title="Announcements"
+      description="Messages shown to users inside the desktop app and the web dashboard."
+      actions={
+        <>
           <button
             type="button"
             className="adm-icon-btn"
             onClick={() => void load(true)}
             disabled={refreshing || loading}
-            aria-label="Refresh"
+            aria-label="Refresh announcements"
             title="Refresh"
           >
-            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} />
+            <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
           </button>
           <button type="button" className="adm-btn adm-btn--primary" onClick={openCreate}>
-            <Plus className="h-4 w-4" />
+            <Plus className="h-4 w-4" aria-hidden="true" />
             New announcement
           </button>
-        </div>
-      </header>
+        </>
+      }
+    >
+      {toasts}
 
       <section className="mb-6 grid grid-cols-2 gap-3 lg:grid-cols-4">
         {[
@@ -350,13 +345,17 @@ export default function AdminAnnouncementsPage() {
         ))}
       </section>
 
-      <div className="adm-tabs mb-5" role="tablist">
-        <button type="button" role="tab" aria-selected={view === "list"} className={`adm-tab ${view === "list" ? "adm-tab--active" : ""}`} onClick={() => setView("list")}>
-          Announcements
-        </button>
-        <button type="button" role="tab" aria-selected={view === "overview"} className={`adm-tab ${view === "overview" ? "adm-tab--active" : ""}`} onClick={() => setView("overview")}>
-          Overview
-        </button>
+      <div className="mb-5">
+        <AdminTabs
+          label="Announcements view"
+          idPrefix="ann-view"
+          value={view}
+          onChange={setView}
+          tabs={[
+            { id: "list", label: "Announcements" },
+            { id: "overview", label: "Overview" },
+          ]}
+        />
       </div>
 
       {view === "overview" ? (
@@ -369,6 +368,7 @@ export default function AdminAnnouncementsPage() {
                 <button
                   key={tab.key}
                   type="button"
+                  aria-pressed={filterStatus === tab.key}
                   className={`adm-seg__item ${filterStatus === tab.key ? "adm-seg__item--active" : ""}`}
                   onClick={() => setFilterStatus(tab.key)}
                 >
@@ -392,7 +392,7 @@ export default function AdminAnnouncementsPage() {
                 ))}
               </select>
               <div className="relative">
-                <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mce-admin-text-muted)]" />
+                <Search aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-[var(--mce-admin-text-muted)]" />
                 <input
                   ref={searchRef}
                   type="search"
@@ -408,13 +408,14 @@ export default function AdminAnnouncementsPage() {
 
           <div className="adm-card overflow-hidden">
             {loading ? (
-              <div className="flex items-center justify-center gap-2 py-16 text-[13px] text-[var(--mce-admin-text-muted)]">
-                <Loader2 className="h-4 w-4 animate-spin" />
-                Loading announcements
+              <AdminTableSkeleton rows={6} columns={6} />
+            ) : loadError ? (
+              <div className="p-4">
+                <AdminLoadError what="announcements" message={loadError} onRetry={() => void load()} />
               </div>
             ) : filtered.length === 0 ? (
               <div className="adm-empty">
-                <Megaphone className="mx-auto mb-3 h-6 w-6" />
+                <Megaphone className="mx-auto mb-3 h-6 w-6" aria-hidden="true" />
                 <div className="text-[var(--mce-admin-text)]">{filtersActive ? "Nothing matches these filters" : "No announcements yet"}</div>
                 <div className="mt-1">
                   {filtersActive ? "Try a different status, audience or search." : "Create one to show a message to your users."}
@@ -427,17 +428,17 @@ export default function AdminAnnouncementsPage() {
                 )}
               </div>
             ) : (
-              <div className="overflow-x-auto">
+              <div className="adm-tablewrap">
                 <table className="adm-table">
                   <thead>
                     <tr>
-                      <th>Announcement</th>
-                      <th>Status</th>
-                      <th>Where</th>
-                      <th className="adm-num">Views</th>
-                      <th className="adm-num">Clicks</th>
-                      <th>Date</th>
-                      <th />
+                      <th scope="col">Announcement</th>
+                      <th scope="col">Status</th>
+                      <th scope="col">Where</th>
+                      <th scope="col" className="adm-num">Views</th>
+                      <th scope="col" className="adm-num">Clicks</th>
+                      <th scope="col">Date</th>
+                      <th scope="col"><span className="sr-only">Actions</span></th>
                     </tr>
                   </thead>
                   <tbody>
@@ -447,15 +448,18 @@ export default function AdminAnnouncementsPage() {
                         announcement={announcement}
                         onEdit={openEdit}
                         onDuplicate={duplicate}
-                        onArchive={(a) => patchAnnouncement(a._id, { status: "archived" }, "Announcement archived.")}
+                        onArchive={(a) =>
+                          patchAnnouncement(a._id, { status: "archived" }, `Archived "${a.title}". It no longer shows to users.`, { status: a.status })
+                        }
                         onStop={(id) => patchAnnouncement(id, { status: "paused" }, "Announcement paused.")}
                         onRestart={(id) =>
                           patchAnnouncement(id, { status: "active", publishAt: new Date().toISOString() }, "Announcement resumed.")
                         }
-                        onStartNow={(id) =>
-                          patchAnnouncement(id, { status: "active", publishAt: new Date().toISOString() }, "Announcement launched.")
-                        }
-                        onRunAgain={runAgain}
+                        onStartNow={(id) => {
+                          const target = announcements.find((item) => item._id === id);
+                          if (target) setLaunchTarget({ announcement: target, mode: "launch" });
+                        }}
+                        onRunAgain={(a) => setLaunchTarget({ announcement: a, mode: "again" })}
                         onPreview={setPreviewItem}
                         isBusy={busyIds.has(announcement._id)}
                       />
@@ -485,11 +489,33 @@ export default function AdminAnnouncementsPage() {
             setShowEditor(false);
             setEditingId(null);
           }}
+          onError={(message) => notify("error", message)}
           onUpdateForm={updateForm}
           onSave={save}
           onUploadImage={uploadImage}
         />
       )}
-    </div>
+
+      <AdminConfirm
+        open={Boolean(launchTarget)}
+        title={launchTarget?.mode === "again" ? "Run this announcement again" : "Launch this announcement now"}
+        consequences={[
+          "It goes live immediately, without waiting for the schedule.",
+          `Audience: ${launchAudience}${launchEmails ? ` (limited to ${launchEmails.toLocaleString()} listed email${launchEmails === 1 ? "" : "s"})` : ""}. The number of people reached is not known in advance.`,
+          "You can pause it afterwards, but anyone who has already seen it keeps having seen it.",
+        ]}
+        target={launchTarget?.announcement.title}
+        confirmLabel={launchTarget?.mode === "again" ? "Run again" : "Launch now"}
+        busy={launchTarget ? busyIds.has(launchTarget.announcement._id) : false}
+        onCancel={() => setLaunchTarget(null)}
+        onConfirm={() => {
+          const current = launchTarget;
+          if (!current) return;
+          setLaunchTarget(null);
+          if (current.mode === "again") void runAgain(current.announcement);
+          else void patchAnnouncement(current.announcement._id, { status: "active", publishAt: new Date().toISOString() }, "Announcement launched.");
+        }}
+      />
+    </AdminPage>
   );
 }

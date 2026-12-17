@@ -7,6 +7,7 @@ import { checkAndApplyScheduledDowngrade } from "@/lib/scheduledDowngrade";
 import { getEffectivePlan } from "@/lib/trial";
 import { loadUserEngagement, scoreUserEngagement, presentsOf, type UserEngagement } from "@/lib/userEngagement";
 import { classifyRetention, loadRealUseTimes } from "@/lib/userRetention";
+import { hasFutureDate } from "@/lib/adminSegments";
 import { GROWTH_REACTIVATION_CAMPAIGN_KEY } from "@/lib/reactivationAudience";
 
 export async function GET(req: NextRequest) {
@@ -23,7 +24,7 @@ export async function GET(req: NextRequest) {
 
     let users = await db
       .collection("users")
-      .find({}, {
+      .find({ status: { $ne: "deleted" } }, {
         projection: {
           password: 0,
         },
@@ -297,6 +298,27 @@ export async function GET(req: NextRequest) {
       console.warn("Could not query subscriptions:", err);
     }
 
+    // Customer segment per user, same rules as adminSegments (one bulk lookup, not per-user queries).
+    const payingIds = new Set<string>();
+    const grantedSubIds = new Set<string>();
+    try {
+      const activeSubs = await db
+        .collection("subscriptions")
+        .find(
+          { userId: { $in: userIds }, status: "active" },
+          { projection: { userId: 1, price: 1, adminManaged: 1, currentPeriodEnd: 1, plan: 1 } },
+        )
+        .toArray();
+      for (const s of activeSubs) {
+        if (!s.plan || s.plan === "free" || !hasFutureDate(s.currentPeriodEnd)) continue;
+        const uid = String(s.userId);
+        if (s.adminManaged === true || !(Number(s.price) > 0)) grantedSubIds.add(uid);
+        else payingIds.add(uid);
+      }
+    } catch (err) {
+      console.warn("Could not query active subscriptions for segments:", err);
+    }
+
     const formatted = users.map((u) => {
       const id = u._id.toString();
       const userSub = subscriptionMap.get(id) || null;
@@ -334,6 +356,21 @@ export async function GET(req: NextRequest) {
         firstUseAt: realUse?.firstUseAt,
       });
 
+      const managedLive =
+        u.adminManagedSubscription?.active === true && hasFutureDate(u.adminManagedSubscription?.expiresAt);
+      const isGranted =
+        grantedSubIds.has(id) ||
+        managedLive ||
+        u.adminTemporaryPlan?.active === true ||
+        u.ambassador?.active === true;
+      const segment: "paying" | "granted" | "trial" | "free" = payingIds.has(id)
+        ? "paying"
+        : isGranted
+          ? "granted"
+          : effectivePlan === "trial"
+            ? "trial"
+            : "free";
+
       const effectiveExpiresAt =
         u.adminManagedSubscription?.active && u.adminManagedSubscription.expiresAt
           ? u.adminManagedSubscription.expiresAt
@@ -356,6 +393,7 @@ export async function GET(req: NextRequest) {
         country: u.country || "",
         role: u.role || "user",
         accountStatus: u.isActive === false ? "suspended" : "active",
+        segment,
         billingCycle,
         subscriptionStatus: userSub?.status || null,
         credits: creditBalances.get(id) ?? 0,
@@ -390,7 +428,6 @@ export async function GET(req: NextRequest) {
         scheduledDowngradeAt: u.scheduledDowngradeAt || null,
         activationMilestones: u.activationMilestones || null,
         reactivationOffer: reactivationOfferMap.get(id) || null,
-        zohoLists: u.zohoCampaigns?.inZoho ? (u.zohoCampaigns.lists || []) : null,
         usage: userUsage,
         activityScore: activity
           ? {

@@ -204,7 +204,7 @@ export default function ChangePassword() {
               <p className="text-slate-500 text-sm mb-8">
                 {t("security.password.resetSentDescription")}
               </p>
-              <button onClick={() => { setStep(1); setError(""); }} className="w-full h-11 bg-slate-900 text-white rounded-xl font-semibold hover:bg-slate-800 transition-colors shadow-sm">
+              <button onClick={() => { setStep(1); setError(""); }} className="w-full h-11 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 active:bg-blue-800 transition-colors shadow-sm">
                 {t("security.password.returnToSecurity")}
               </button>
             </>
@@ -488,7 +488,7 @@ export default function ChangePassword() {
               </p>
               <Link
                 href="/security"
-                className="w-full h-11 bg-slate-900 text-white rounded-xl font-semibold hover:bg-slate-800 transition-all flex items-center justify-center gap-2 shadow-sm"
+                className="w-full h-11 bg-blue-600 text-white rounded-xl font-semibold hover:bg-blue-700 active:bg-blue-800 transition-all flex items-center justify-center gap-2 shadow-sm"
               >
                 {t("security.password.returnToSecurity")} <ArrowRight className="w-4 h-4" />
               </Link>

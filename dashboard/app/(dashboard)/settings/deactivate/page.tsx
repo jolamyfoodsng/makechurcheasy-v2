@@ -221,7 +221,7 @@ export default function DeactivateAccount() {
                   </p>
                   <button
                     onClick={() => router.push("/login")}
-                    className="w-full mt-4 h-11 bg-slate-900 text-white rounded-xl text-sm font-semibold shadow-sm hover:bg-slate-800 transition-all"
+                    className="w-full mt-4 h-11 bg-blue-600 text-white rounded-xl text-sm font-semibold shadow-sm hover:bg-blue-700 active:bg-blue-800 transition-all"
                   >
                     {t("settings.deactivate.returnToSignIn")}
                   </button>

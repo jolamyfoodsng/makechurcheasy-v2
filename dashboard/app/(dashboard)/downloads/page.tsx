@@ -1,10 +1,10 @@
 "use client";
 
-import { Badge, Button, Card } from "@/components/ui";
 import { recordDownload } from "@/lib/api";
 import { getUserId } from "@/lib/userId";
-import { AlertTriangle, CheckCircle2, Command, Download, ExternalLink, Info, Loader2, Monitor, Server } from "lucide-react";
+import { AlertTriangle, Apple, ArrowUpRight, BookOpen, CheckCircle2, Download, ExternalLink, Grid2x2, Loader2, type LucideIcon } from "lucide-react";
 import { useEffect, useState } from "react";
+import { HeroLaptop } from "@/components/StudioLaptop";
 
 const REPO = "jolamyfoodsng/makechurcheasy";
 const INSTALL_GUIDE_URL = "https://www.youtube.com/playlist?list=PLRua6gJfgC0o";
@@ -23,9 +23,8 @@ interface GitHubRelease {
 }
 
 interface PlatformDownload {
-  icon: typeof Monitor;
-  iconBg: string;
-  iconColor: string;
+  key: PlatformKey;
+  icon: LucideIcon;
   title: string;
   subtitle: string;
   filename: string;
@@ -66,27 +65,27 @@ function assetPriority(filename: string): number {
 
 const PLATFORM_META: Record<PlatformKey, Omit<PlatformDownload, "filename" | "size">> = {
   windows: {
-    icon: Monitor,
-    iconBg: "bg-blue-50",
-    iconColor: "text-blue-700",
+    key: "windows",
+    icon: Grid2x2,
     title: "Windows",
     subtitle: "Windows 10 (64-bit) or later",
   },
   "macos-silicon": {
-    icon: Command,
-    iconBg: "bg-slate-100",
-    iconColor: "text-slate-800",
+    key: "macos-silicon",
+    icon: Apple,
     title: "macOS",
     subtitle: "Apple Silicon (M1/M2/M3/M4)",
   },
   "macos-intel": {
-    icon: Server,
-    iconBg: "bg-slate-100",
-    iconColor: "text-slate-800",
+    key: "macos-intel",
+    icon: Apple,
     title: "macOS",
     subtitle: "Intel (x64 CPU)",
   },
 };
+
+/** The order the cards are shown in. */
+const PLATFORM_ORDER: PlatformKey[] = ["macos-silicon", "windows", "macos-intel"];
 
 function detectClientPlatform(): PlatformKey {
   if (typeof window === "undefined") return "macos-silicon";
@@ -115,13 +114,17 @@ function deduplicatePlatforms(assets: GitHubAsset[], recommendedKey: PlatformKey
     }
   }
 
-  return Array.from(best.entries()).map(([key, { asset }]) => ({
-    ...PLATFORM_META[key],
-    recommended: key === recommendedKey,
-    filename: asset.name,
-    size: "",
-  }));
+  return Array.from(best.entries())
+    .sort(([a], [b]) => PLATFORM_ORDER.indexOf(a) - PLATFORM_ORDER.indexOf(b))
+    .map(([key, { asset }]) => ({
+      ...PLATFORM_META[key],
+      recommended: key === recommendedKey,
+      filename: asset.name,
+      size: "",
+    }));
 }
+
+const CARD = "rounded-xl border border-border-subtle bg-surface shadow-xs";
 
 export default function Downloads() {
   const [release, setRelease] = useState<GitHubRelease | null>(null);
@@ -163,15 +166,19 @@ export default function Downloads() {
     ? new Date(release.published_at).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
     : "";
 
+  const header = (
+    <header>
+      <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-text-primary">Downloads</h1>
+      <p className="mt-1 text-base text-text-muted">Install MakeChurchEazy Studio on your computer.</p>
+    </header>
+  );
+
   if (loading) {
     return (
-      <div className="p-6 md:p-8 max-w-6xl mx-auto w-full space-y-8 pb-16">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-1">Downloads</h1>
-          <p className="text-sm text-slate-500">Download and install MakeChurchEazy on your devices.</p>
-        </div>
+      <div className="p-4 md:p-8 max-w-6xl mx-auto w-full space-y-6 pb-16">
+        {header}
         <div className="flex items-center justify-center py-24">
-          <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
+          <Loader2 className="h-6 w-6 animate-spin text-text-muted" aria-label="Loading release information" />
         </div>
       </div>
     );
@@ -179,81 +186,67 @@ export default function Downloads() {
 
   if (error) {
     return (
-      <div className="p-6 md:p-8 max-w-6xl mx-auto w-full space-y-8 pb-16">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 mb-1">Downloads</h1>
-          <p className="text-sm text-slate-500">Download and install MakeChurchEazy on your devices.</p>
+      <div className="p-4 md:p-8 max-w-6xl mx-auto w-full space-y-6 pb-16">
+        {header}
+        <div className={`${CARD} flex flex-col items-center px-6 py-12 text-center`}>
+          <AlertTriangle className="mb-4 h-10 w-10 text-amber-500" aria-hidden="true" />
+          <h2 className="mb-2 text-lg font-semibold text-text-primary">Unable to Load Releases</h2>
+          <p className="mb-4 text-sm text-text-secondary">{error}</p>
+          <a
+            href={`https://github.com/${REPO}/releases`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-2 py-2 text-sm font-semibold text-brand-blue hover:underline"
+          >
+            View Releases on GitHub <ExternalLink className="h-4 w-4" aria-hidden="true" />
+          </a>
         </div>
-        <Card padding="lg">
-          <div className="flex flex-col items-center text-center py-8">
-            <AlertTriangle className="w-10 h-10 text-amber-500 mb-4" />
-            <h3 className="text-lg font-bold text-slate-900 mb-2">Unable to Load Releases</h3>
-            <p className="text-sm text-slate-500 mb-4">{error}</p>
-            <a
-              href={`https://github.com/${REPO}/releases`}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex items-center gap-2 text-sm font-semibold text-blue-700 hover:underline"
-            >
-              View Releases on GitHub <ExternalLink className="w-4 h-4" />
-            </a>
-          </div>
-        </Card>
       </div>
     );
-
   }
 
   return (
-    <div className="p-6 md:p-8 max-w-6xl mx-auto w-full space-y-8 pb-16">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 mb-1">Downloads</h1>
-        <p className="text-sm text-slate-500">Download and install MakeChurchEazy on your devices.</p>
-      </div>
+    <div className="p-4 md:p-8 max-w-6xl mx-auto w-full space-y-6 pb-16">
+      {header}
 
-      {/* Release header */}
-      <Card padding="lg">
-        <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-2 mb-2">
-              <Badge variant="info" size="md">LATEST RELEASE</Badge>
-              <Badge variant="success" size="sm">Stable</Badge>
-            </div>
-            <h2 className="text-xl font-bold text-slate-900">
-              {releaseName || `MakeChurchEazy ${version}`}
-            </h2>
-            <p className="text-sm text-slate-500 mt-1">
-              {publishedDate && `Released ${publishedDate}`}
-              {version && ` — Version ${version}`}
-            </p>
+      {/* Release hero */}
+      <section
+        aria-labelledby="release-heading"
+        className="relative overflow-hidden rounded-2xl border border-brand-blue/15 bg-brand-blue-tint p-6 sm:p-8"
+      >
+        <HeroLaptop />
+        <div className="relative max-w-lg lg:max-w-[54%]">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="rounded-full bg-brand-blue/10 px-3 py-1 text-sm font-semibold text-brand-blue">Latest release</span>
+            <span className="rounded-full bg-emerald-100 px-3 py-1 text-sm font-semibold text-emerald-800">Stable</span>
           </div>
+          <h2 id="release-heading" className="mt-4 text-3xl sm:text-4xl font-bold tracking-tight text-text-primary">
+            {releaseName || `MakeChurchEazy v${version}`}
+          </h2>
+          {publishedDate && <p className="mt-2 text-base sm:text-lg text-text-secondary">Released {publishedDate}</p>}
         </div>
-
-      </Card>
+      </section>
 
       {/* Platform downloads */}
       {platforms.length > 0 && (
-        <div>
-          <h3 className="text-base font-bold text-slate-900 mb-4">Download for Your Platform</h3>
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+        <section aria-labelledby="platform-heading" className="space-y-4 pt-2">
+          <h2 id="platform-heading" className="text-2xl font-bold tracking-tight text-text-primary">Choose your platform</h2>
+          <ul className="grid gap-4 md:grid-cols-3">
             {platforms.map((platform) => (
-              <Card key={platform.filename} padding="md" className="flex flex-col">
-                <div className="flex items-start gap-3 mb-4">
-                  <div className={`w-10 h-10 ${platform.iconBg} rounded-xl flex items-center justify-center shrink-0`}>
-                    <platform.icon className={`w-5 h-5 ${platform.iconColor}`} />
-                  </div>
-                  <div>
-                    <h4 className="text-sm font-bold text-slate-900">{platform.title}</h4>
-                    <p className="text-xs text-slate-500">{platform.subtitle}</p>
+              <li key={platform.filename} className={`${CARD} flex flex-col p-5`}>
+                <div className="flex items-start gap-4">
+                  <platform.icon className="h-10 w-10 shrink-0 text-brand-blue" strokeWidth={1.5} aria-hidden="true" />
+                  <div className="min-w-0">
+                    <h3 className="text-xl font-bold tracking-tight text-text-primary">{platform.title}</h3>
+                    <p className="text-sm text-text-muted">{platform.subtitle}</p>
                   </div>
                 </div>
-                {platform.recommended && (
-                  <Badge variant="info" size="sm" className="mb-3 self-start">Recommended</Badge>
-                )}
-                <div className="space-y-0.5 mb-5 mt-auto pt-3 text-sm">
-                  <p className="text-slate-700"><span className="text-slate-400">Version </span>{version}</p>
-                  <p className="text-slate-700"><span className="text-slate-400">Size: </span>{platform.size}</p>
+                <div className="mt-4 min-h-[32px]">
+                  {platform.recommended && (
+                    <span className="inline-flex rounded-full bg-brand-blue/10 px-3 py-1 text-sm font-semibold text-brand-blue">Recommended</span>
+                  )}
                 </div>
+                <p className="mt-2 text-lg text-text-secondary">{platform.size}</p>
                 <a
                   href={`/api/releases/download/${encodeURIComponent(platform.filename)}`}
                   onClick={() => {
@@ -262,49 +255,56 @@ export default function Downloads() {
                     setShowToast(true);
                     setTimeout(() => setShowToast(false), 3000);
                   }}
+                  className={`mt-4 inline-flex min-h-[52px] items-center justify-center gap-2 rounded-lg border-2 border-brand-blue text-lg font-semibold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue ${
+                    platform.recommended
+                      ? "bg-brand-blue text-white hover:bg-brand-blue-dark"
+                      : "bg-surface text-brand-blue hover:bg-brand-blue-tint"
+                  }`}
                 >
-                  <Button className="w-full" icon={<Download className="w-4 h-4" />}>Download</Button>
+                  <Download className="h-5 w-5" aria-hidden="true" />
+                  Download
                 </a>
-              </Card>
+              </li>
             ))}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
       {platforms.length === 0 && !loading && (
-        <Card padding="lg">
-          <div className="flex flex-col items-center text-center py-8">
-            <Download className="w-10 h-10 text-slate-300 mb-4" />
-            <h3 className="text-lg font-bold text-slate-900 mb-2">No Downloads Available</h3>
-            <p className="text-sm text-slate-500 mb-4">No compatible download files were found for this release.</p>
-
-          </div>
-        </Card>
+        <div className={`${CARD} flex flex-col items-center px-6 py-12 text-center`}>
+          <Download className="mb-4 h-10 w-10 text-text-muted" aria-hidden="true" />
+          <h2 className="mb-2 text-lg font-semibold text-text-primary">No Downloads Available</h2>
+          <p className="text-sm text-text-secondary">No compatible download files were found for this release.</p>
+        </div>
       )}
 
-      {/* Help banner */}
-      <Card padding="md" className="bg-slate-50">
-        <div className="flex flex-col sm:flex-row items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-10 h-10 bg-blue-50 rounded-xl flex items-center justify-center text-blue-700">
-              <Info className="w-5 h-5" />
-            </div>
-            <div>
-              <h4 className="text-sm font-bold text-slate-900">Need help installing?</h4>
-              <p className="text-xs text-slate-500">Follow our step-by-step installation guide.</p>
-            </div>
+      {/* Help */}
+      <section aria-label="Installation help" className={`${CARD} flex flex-col items-start justify-between gap-4 p-5 sm:flex-row sm:items-center`}>
+        <div className="flex items-center gap-4">
+          <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-brand-blue-tint text-brand-blue" aria-hidden="true">
+            <BookOpen className="h-7 w-7" />
+          </span>
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-text-primary">Need help installing?</h2>
+            <p className="text-base text-text-secondary">Follow our step-by-step installation guide.</p>
           </div>
-          <a href={INSTALL_GUIDE_URL} target="_blank" rel="noopener noreferrer">
-            <Button variant="secondary" size="sm">View Guide</Button>
-          </a>
         </div>
-      </Card>
+        <a
+          href={INSTALL_GUIDE_URL}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-blue px-6 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
+        >
+          View guide
+          <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
+        </a>
+      </section>
 
       {/* Download started toast */}
       {showToast && (
-        <div className="fixed top-4 right-4 z-50">
-          <div className="flex items-center gap-3 bg-green-600 text-white px-4 py-3 rounded-xl shadow-lg">
-            <CheckCircle2 className="w-4 h-4 shrink-0" />
+        <div className="fixed top-4 right-4 z-50" role="status">
+          <div className="flex items-center gap-3 rounded-xl bg-emerald-700 px-4 py-3 text-white shadow-lg">
+            <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
             <span className="text-sm font-semibold">Download started! Check your downloads folder.</span>
           </div>
         </div>

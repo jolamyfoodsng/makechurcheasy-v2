@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Shield, Lock, Smartphone, Monitor as Desktop, Mail, ShieldCheck, MoreVertical, Trash2, Loader2 } from "lucide-react";
+import { ArrowRight, Chrome, Lock, Mail, Monitor as Desktop, MoreVertical, Shield, Smartphone, Trash2, Loader2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { getSecuritySessions, terminateOtherSessions, getUser, get2FAStatus, type SecuritySession, type User } from "@/lib/api";
 import { getUserId } from "@/lib/userId";
-import { Card, CardHeader, Badge, Button, EmptyState } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { useTranslations } from "next-intl";
 
 function formatTimeAgo(dateStr: string, t: ReturnType<typeof useTranslations>): string {
@@ -54,146 +54,192 @@ export default function Security() {
 
   const sessionCount = sessions.length;
 
-  return (
-    <div className="p-6 md:p-8 max-w-7xl mx-auto w-full flex flex-col gap-4 pb-16">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-900 mb-1">{t("security.title")}</h1>
-        <p className="text-sm text-slate-500">{t("security.description")}</p>
-      </div>
+  const shownSessions = sessions.slice(0, 3);
+  const isMobileSession = (os?: string) => Boolean(os && /Mobile|iPhone|Android/i.test(os));
 
-      {/* Security Overview */}
-      <Card padding="lg">
-        <div className="flex justify-between items-start mb-5">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">{t("security.overview")}</h2>
-            <p className="text-sm text-slate-500 mt-0.5">{t("security.accountSecurityStatus")}</p>
-          </div>
-          <Badge variant="success" size="md" dot>{t("security.secure")}</Badge>
-        </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+  return (
+    <div className="mx-auto flex w-full max-w-6xl flex-col gap-5 p-4 pb-16 md:p-8">
+      <header>
+        <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">{t("security.title")}</h1>
+        <p className="mt-1 text-base text-text-muted">{t("security.description")}</p>
+      </header>
+
+      {/* Security overview */}
+      <section aria-labelledby="overview-heading" className={`${CARD} p-5 sm:p-6`}>
+        <h2 id="overview-heading" className="text-2xl font-bold tracking-tight text-text-primary">{t("security.overview")}</h2>
+        <p className="text-base text-text-muted">{t("security.accountSecurityStatus")}.</p>
+        <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
-            { icon: Lock, title: t("common.password"), stat: t("security.strong"), variant: "success" as const },
-            { icon: Smartphone, title: t("security.twoFactorAuth"), stat: twoFactorEnabled ? t("common.enabled") : t("common.notConfigured"), variant: twoFactorEnabled ? "success" as const : "default" as const },
-            { icon: Desktop, title: t("security.activeSessions"), stat: loading ? "..." : String(sessionCount), variant: "info" as const },
-            { icon: Mail, title: t("security.recoveryEmail"), stat: t("common.verified"), variant: "success" as const },
-          ].map((item, i) => (
-            <div key={i} className="flex items-center gap-3 p-3 rounded-xl bg-slate-50 border border-slate-200">
-              <div className="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-slate-100">
-                <item.icon className="w-4 h-4 text-slate-600" />
-              </div>
-              <div>
-                <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider block">{item.title}</span>
-                <Badge variant={item.variant} size="sm">{item.stat}</Badge>
+            { icon: Lock, tint: "green" as Tint, title: t("common.password"), stat: t("security.strong"), pill: "green" as Pill },
+            { icon: Smartphone, tint: "amber" as Tint, title: t("security.twoFactorAuth"), stat: twoFactorEnabled ? t("common.enabled") : "Off", pill: (twoFactorEnabled ? "green" : "amber") as Pill },
+            { icon: Desktop, tint: "blue" as Tint, title: t("security.activeSessions"), stat: loading ? "…" : String(sessionCount), pill: "blue" as Pill },
+            { icon: Mail, tint: "green" as Tint, title: t("security.recoveryEmail"), stat: t("common.verified"), pill: "green" as Pill },
+          ].map((item) => (
+            <div key={item.title} className="flex items-center gap-4 rounded-xl border border-border-subtle bg-surface p-4">
+              <IconTile icon={item.icon} tint={item.tint} />
+              <div className="min-w-0">
+                <dt className="text-lg leading-tight text-text-primary">{item.title}</dt>
+                <dd className={`mt-1 inline-flex rounded-full border px-3 py-0.5 text-base font-semibold ${PILL[item.pill]}`}>{item.stat}</dd>
               </div>
             </div>
           ))}
-        </div>
-      </Card>
+        </dl>
+      </section>
+
+      {/* Two-factor: a call to action while it is off */}
+      {!loading && !twoFactorEnabled ? (
+        <section aria-labelledby="twofa-heading" className="flex flex-col gap-4 rounded-xl border border-brand-blue/20 bg-brand-blue-tint p-5 sm:flex-row sm:items-center sm:p-6">
+          <div className="flex flex-1 items-center gap-5">
+            <IconTile icon={Shield} tint="blue" size="lg" />
+            <span className="hidden h-12 w-px bg-border sm:block" aria-hidden="true" />
+            <div>
+              <h2 id="twofa-heading" className="text-2xl font-bold tracking-tight text-text-primary">Set up two-factor authentication</h2>
+              <p className="text-lg text-text-secondary">Use an authenticator app to generate sign-in codes.</p>
+            </div>
+          </div>
+          <Link href="/security/2fa" className="inline-flex min-h-[52px] shrink-0 items-center justify-center rounded-lg bg-brand-blue px-7 text-lg font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">
+            Set up 2FA
+          </Link>
+        </section>
+      ) : twoFactorEnabled ? (
+        <section aria-labelledby="twofa-heading" className={`${CARD} flex flex-col gap-4 p-5 sm:flex-row sm:items-center sm:p-6`}>
+          <div className="flex flex-1 items-center gap-5">
+            <IconTile icon={Shield} tint="green" size="lg" />
+            <div>
+              <h2 id="twofa-heading" className="text-2xl font-bold tracking-tight text-text-primary">{t("security.twoFactorAuth")}</h2>
+              <p className="text-lg text-text-secondary">{t("security.twoFA.authenticatorApp")} · {t("common.enabled")}</p>
+            </div>
+          </div>
+          <Link href="/security/2fa" className={BTN_OUTLINE}>
+            <Shield className="h-5 w-5" aria-hidden="true" /> {t("security.manage2FA")}
+          </Link>
+        </section>
+      ) : null}
 
       {/* Password */}
-      <Card padding="md">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3">
+      <section aria-labelledby="password-heading" className={`${CARD} flex flex-col gap-3 p-5 sm:flex-row sm:items-center sm:justify-between`}>
+        <div className="flex items-center gap-4">
+          <Lock className="h-8 w-8 shrink-0 text-text-primary" strokeWidth={1.5} aria-hidden="true" />
           <div>
-            <h2 className="text-sm font-bold text-slate-900">{t("common.password")}</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              {user?.passwordLastChanged ? t("common.lastChanged", { time: formatTimeAgo(user.passwordLastChanged, t) }) : t("security.noPasswordChange")}
+            <h2 id="password-heading" className="text-xl font-bold tracking-tight text-text-primary">{t("common.password")}</h2>
+            <p className="text-base text-text-muted">
+              {user?.passwordLastChanged ? t("common.lastChanged", { time: formatTimeAgo(user.passwordLastChanged, t) }) : `${t("security.noPasswordChange")}.`}
             </p>
           </div>
-          <Link href="/security/password">
-            <Button variant="secondary" size="sm" icon={<Lock className="w-4 h-4" />}>{t("security.changePassword")}</Button>
-          </Link>
         </div>
-      </Card>
+        <Link href="/security/password" className={BTN_OUTLINE}>
+          <Lock className="h-5 w-5" aria-hidden="true" /> {t("security.changePassword")}
+        </Link>
+      </section>
 
-      {/* Two-Factor Auth */}
-      <Card padding="lg">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-5">
+      {/* Active sessions */}
+      <section aria-labelledby="sessions-heading" className={`${CARD} p-5 sm:p-6`}>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
           <div>
-            <h2 className="text-sm font-bold text-slate-900">{t("security.twoFactorAuth")}</h2>
-            <p className="text-xs text-slate-500 mt-0.5">{t("security.twoFactorDescription")}</p>
-            <p className="text-xs mt-1.5">
-              Status: <Badge variant={twoFactorEnabled ? "success" : "default"} size="sm">{twoFactorEnabled ? t("common.enabled") : t("common.notConfigured")}</Badge>
-            </p>
-          </div>
-          <Link href="/security/2fa">
-            <Button variant="secondary" size="sm" icon={<Shield className="w-4 h-4" />}>{t("security.manage2FA")}</Button>
-          </Link>
-        </div>
-        <div className="border border-slate-200 rounded-xl p-4 bg-slate-50/50 flex items-center gap-3">
-          <div className={`w-9 h-9 rounded-xl flex items-center justify-center shrink-0 ${twoFactorEnabled ? "bg-green-100 text-green-700" : "bg-slate-100 text-slate-500"}`}>
-            <Smartphone className="w-4 h-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-bold text-slate-900">{t("security.twoFA.authenticatorApp")}</h3>
-            <p className="text-xs text-slate-500">{t("security.twoFA.setupDescription")}</p>
-          </div>
-        </div>
-      </Card>
-
-      {/* Active Sessions */}
-      <Card padding="lg">
-        <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-3 mb-5">
-          <div>
-            <h2 className="text-sm font-bold text-slate-900">{t("security.activeSessions")}</h2>
-            <p className="text-xs text-slate-500 mt-0.5">{t("security.sessionsDescription")}</p>
+            <h2 id="sessions-heading" className="text-2xl font-bold tracking-tight text-text-primary">{t("security.activeSessions")}</h2>
+            <p className="text-base text-text-muted">{t("security.sessionsDescription")}</p>
           </div>
           {!loading && sessions.length > 0 && (
-            <Link href="/security/sessions">
-              <Button variant="secondary" size="sm" icon={<Desktop className="w-4 h-4" />}>{t("security.manageSessions")}</Button>
+            <Link href="/security/sessions" className={BTN_OUTLINE_BLUE}>
+              <Desktop className="h-5 w-5" aria-hidden="true" /> {t("security.manageSessions")}
             </Link>
           )}
         </div>
-        <div className="border border-slate-200 rounded-xl divide-y divide-slate-100">
+
+        <div className="mt-4 rounded-lg border border-border-subtle">
           {loading ? (
-            <div className="p-6 text-center text-slate-400 flex items-center justify-center gap-2 text-sm">
-              <Loader2 className="w-4 h-4 animate-spin" /> {t("security.loadingSessions")}
+            <div className="flex items-center justify-center gap-2 p-6 text-base text-text-muted">
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> {t("security.loadingSessions")}
             </div>
           ) : sessions.length === 0 ? (
-            <EmptyState icon={<Desktop className="w-5 h-5" />} title={t("security.noActiveSessions")} description={t("security.sessionsWillAppear")} />
+            <EmptyState icon={<Desktop className="h-5 w-5" />} title={t("security.noActiveSessions")} description={t("security.sessionsWillAppear")} />
           ) : (
-            sessions.map((session, i) => (
-              <div key={session.sessionId || i} className="flex items-center justify-between p-4 hover:bg-slate-50 transition-colors">
-                <div className="flex items-center gap-3">
-                  <div className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center shrink-0 text-slate-500">
-                    {session.deviceOs?.includes("Mobile") || session.deviceOs?.includes("iPhone") || session.deviceOs?.includes("Android") ? (
-                      <Smartphone className="w-4 h-4" />
-                    ) : (
-                      <Desktop className="w-4 h-4" />
-                    )}
-                  </div>
-                  <div>
-                    <p className="text-sm font-medium text-slate-900">{session.deviceName || t("security.unknownDevice")}</p>
-                    <p className="text-[11px] text-slate-500">
-                      {session.ipAddress || t("security.unknownIP")} · {session.location || t("security.unknownLocation")}
-                      {session.isCurrent && <span className="ml-2"><Badge variant="success" size="sm">{t("security.current")}</Badge></span>}
-                    </p>
-                  </div>
-                </div>
-                {!session.isCurrent && (
-                  <div className="relative">
-                    <button
-                      onClick={() => setOpenDropdown(openDropdown === i ? null : i)}
-                      className="p-1.5 hover:bg-slate-100 rounded-xl transition-colors text-slate-400 hover:text-slate-600"
-                    >
-                      <MoreVertical className="w-4 h-4" />
-                    </button>
-                    {openDropdown === i && (
-                      <div className="absolute right-0 top-8 bg-white border border-slate-200 rounded-xl py-1 z-10 min-w-[160px]">
+            <ul className="divide-y divide-border-subtle">
+              {shownSessions.map((session, i) => {
+                const label = session.browser || session.deviceName || t("security.unknownDevice");
+                const Icon: LucideIcon = /chrome/i.test(label) ? Chrome : isMobileSession(session.deviceOs) ? Smartphone : Desktop;
+                return (
+                  <li key={session.sessionId || i} className="flex items-center justify-between gap-3 px-4 py-3">
+                    <div className="flex min-w-0 items-center gap-4">
+                      <Icon className="h-8 w-8 shrink-0 text-brand-blue" strokeWidth={1.5} aria-hidden="true" />
+                      <div className="min-w-0">
+                        <p className="flex flex-wrap items-center gap-2 text-xl font-semibold text-text-primary">
+                          {label}
+                          {session.isCurrent && (
+                            <span className="rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-semibold text-emerald-700">{t("security.current")}</span>
+                          )}
+                        </p>
+                        <p className="text-base text-text-muted">
+                          {session.ipAddress || "IP unavailable"} · {session.location || "Location unavailable"}
+                        </p>
+                      </div>
+                    </div>
+                    {!session.isCurrent && (
+                      <div className="relative shrink-0">
                         <button
-                          onClick={handleTerminateOthers}
-                          className="flex items-center gap-2 px-3 h-[36px] text-sm text-red-600 hover:bg-red-50 w-full text-left"
+                          onClick={() => setOpenDropdown(openDropdown === i ? null : i)}
+                          aria-label="Session options"
+                          aria-expanded={openDropdown === i}
+                          className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue"
                         >
-                          <Trash2 className="w-4 h-4" /> {t("security.terminate")}
+                          <MoreVertical className="h-5 w-5" aria-hidden="true" />
                         </button>
+                        {openDropdown === i && (
+                          <div className="absolute right-0 top-11 z-10 min-w-[180px] rounded-xl border border-border-subtle bg-surface py-1 shadow-md">
+                            <button
+                              onClick={handleTerminateOthers}
+                              className="flex h-10 w-full items-center gap-2 px-3 text-left text-base text-red-600 hover:bg-red-50"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" /> {t("security.terminate")}
+                            </button>
+                          </div>
+                        )}
                       </div>
                     )}
-                  </div>
-                )}
-              </div>
-            ))
+                  </li>
+                );
+              })}
+            </ul>
           )}
         </div>
-      </Card>
+
+        {!loading && sessions.length > 0 && (
+          <Link href="/security/sessions" className="mt-4 inline-flex items-center gap-2 py-2 text-lg font-semibold text-brand-blue hover:underline focus-visible:outline-2 focus-visible:outline-brand-blue">
+            View all {sessionCount} {sessionCount === 1 ? "session" : "sessions"}
+            <ArrowRight className="h-5 w-5" aria-hidden="true" />
+          </Link>
+        )}
+      </section>
     </div>
+  );
+}
+
+// ─── Pieces ──────────────────────────────────────────────────────────────────
+
+const CARD = "rounded-xl border border-border-subtle bg-surface shadow-xs";
+const BTN_OUTLINE =
+  "inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-5 text-lg font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+const BTN_OUTLINE_BLUE =
+  "inline-flex min-h-[48px] shrink-0 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-5 text-lg font-semibold text-brand-blue transition-colors hover:bg-brand-blue-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+
+type Tint = "blue" | "green" | "amber";
+type Pill = "green" | "amber" | "blue";
+const TINT: Record<Tint, string> = {
+  blue: "bg-brand-blue-tint text-brand-blue",
+  green: "bg-emerald-50 text-emerald-600",
+  amber: "bg-amber-50 text-amber-600",
+};
+const PILL: Record<Pill, string> = {
+  green: "border-emerald-200 bg-emerald-50 text-emerald-700",
+  amber: "border-amber-200 bg-amber-50 text-amber-700",
+  blue: "border-blue-200 bg-blue-50 text-blue-700",
+};
+
+function IconTile({ icon: Icon, tint, size = "md" }: { icon: LucideIcon; tint: Tint; size?: "md" | "lg" }) {
+  const box = size === "lg" ? "h-16 w-16 rounded-xl" : "h-14 w-14 rounded-lg";
+  return (
+    <span className={`flex shrink-0 items-center justify-center ${box} ${TINT[tint]}`} aria-hidden="true">
+      <Icon className={size === "lg" ? "h-8 w-8" : "h-7 w-7"} />
+    </span>
   );
 }

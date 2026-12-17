@@ -4,6 +4,17 @@ import { getAuthUser } from "@/lib/auth";
 import clientPromise from "@/lib/mongodb";
 import type { PlanTier } from "@/types/schemas";
 
+/** Card details never go to the browser: only whether a card is saved and how to label it. */
+function publicSubscription<T extends Record<string, any>>(sub: T) {
+  const out: Record<string, any> = { ...sub };
+  const hasSavedCard = Boolean(sub.paystackAuthorizationReusable && sub.paystackAuthorizationCode);
+  for (const key of Object.keys(out)) {
+    if (key.startsWith("paystackAuthorization") || key === "flutterwaveToken") delete out[key];
+  }
+  out.hasSavedCard = hasSavedCard;
+  return out as T & { hasSavedCard: boolean };
+}
+
 export async function GET() {
   try {
     const authUser = await getAuthUser();
@@ -56,7 +67,7 @@ export async function GET() {
         delete (subscription as any).pendingChangeEffectiveAt;
       }
 
-      return NextResponse.json(subscription);
+      return NextResponse.json(publicSubscription(subscription as any));
     }
 
     // No subscription record — create one using the authoritative user plan
@@ -175,7 +186,64 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ ...updated, message: "Scheduled change cancelled" });
     }
 
-    // ── Legacy update flow ────────────────────────────────────────────────────
+    // ── Automatic renewal: opt in, and cancel any time ───────────────────────
+    if (action === "setAutoRenew") {
+      const enabled = body.enabled === true;
+      const sub = await getSubscription(userId);
+      if (!sub) {
+        return NextResponse.json({ error: "You do not have a subscription yet." }, { status: 404 });
+      }
+      const nowIso = new Date().toISOString();
+
+      if (!enabled) {
+        // Turning it off is always allowed and never needs a card or a reason.
+        const updated = await upsertSubscription(userId, {
+          autoRenew: false,
+          autoRenewTurnedOffAt: nowIso,
+        } as any);
+        return NextResponse.json({
+          ...publicSubscription(updated as any),
+          message: "Automatic renewal is off. You will not be charged again. Your plan stays active until the end of the period you paid for.",
+        });
+      }
+
+      const paidPlan = String(sub.plan || "").toLowerCase();
+      const cycle = String(sub.billingCycle || "").toLowerCase();
+      const periodEndMs = new Date(String(sub.currentPeriodEnd || "")).getTime();
+      const hasPaidAccess = sub.status === "active" && Number.isFinite(periodEndMs) && periodEndMs > Date.now();
+      if (!["basic", "growth"].includes(paidPlan) || !["monthly", "yearly"].includes(cycle) || !hasPaidAccess) {
+        return NextResponse.json(
+          { error: "Automatic renewal is only available on an active Basic or Growth plan billed monthly or yearly." },
+          { status: 409 },
+        );
+      }
+      const hasSavedCard = Boolean((sub as any).paystackAuthorizationReusable && (sub as any).paystackAuthorizationCode);
+      if (!hasSavedCard) {
+        return NextResponse.json(
+          {
+            error: "There is no saved card on this subscription yet. Pay once with a card on Paystack and your card is saved, then you can turn this on.",
+            code: "no_saved_card",
+          },
+          { status: 409 },
+        );
+      }
+
+      const updated = await upsertSubscription(userId, {
+        autoRenew: true,
+        autoRenewTurnedOnAt: nowIso,
+      } as any);
+      return NextResponse.json({
+        ...publicSubscription(updated as any),
+        message: "Automatic renewal is on. Your saved card is charged when your plan ends. You can turn it off any time before then.",
+      });
+    }
+
+    // ── Legacy update flow (admins only) ──────────────────────────────────────
+    // This branch writes plan, status, price and period dates straight from the request,
+    // so it must never be open to ordinary accounts.
+    if (authUser.mongoUser.role !== "admin") {
+      return NextResponse.json({ error: "Unsupported action" }, { status: 400 });
+    }
     const { userId: _ignored, action: _a, plan: _p, ...updates } = body;
 
     const allowedFields = [

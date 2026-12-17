@@ -1096,6 +1096,7 @@ export async function resetMonthlyIncludedSeconds(
 export async function syncTranscriptionBalancesForPlans(
   plans: string[],
   reason = "Admin updated transcription plan allowance",
+  options: { dryRun?: boolean } = {},
 ): Promise<{ matched: number; reset: number; failed: number }> {
   const requestedPlans = new Set(plans.map((plan) => plan.toLowerCase().trim()).filter(Boolean));
   if (requestedPlans.size === 0) return { matched: 0, reset: 0, failed: 0 };
@@ -1119,6 +1120,10 @@ export async function syncTranscriptionBalancesForPlans(
   for (const user of users) {
     const targetPlan = user.ambassador?.active ? "ambassador" : getEffectivePlan(user as any);
     if (!requestedPlans.has(targetPlan)) continue;
+    if (options.dryRun) {
+      reset += 1;
+      continue;
+    }
     try {
       await resetMonthlyIncludedSeconds(user._id.toString(), targetPlan, { reason });
       reset += 1;

@@ -9,6 +9,7 @@ import clientPromise from "./mongodb";
 
 export type AuditAction =
   | "plan_change"
+  | "profile_update"
   | "admin_subscription_start"
   | "admin_subscription_renew"
   | "temporary_plan_grant"
@@ -21,15 +22,31 @@ export type AuditAction =
   | "ambassador_revoke"
   | "ambassador_expired"
   | "account_suspend"
+  | "account_unsuspend"
   | "account_delete"
   | "role_change"
+  | "credits_reset"
+  | "device_remove"
+  | "force_logout"
   | "trial_action"
-  | "referral_payout";
+  | "referral_payout"
+  | "settings_update"
+  | "pricing_update"
+  | "broadcast_send"
+  | "broadcast_cancel"
+  | "announcement_publish"
+  | "announcement_update"
+  | "discount_create"
+  | "discount_revoke"
+  | "offer_update";
 
 export interface AuditEvent {
   adminId: string;
   action: AuditAction;
-  targetUserId: string;
+  /** The affected account, when the action is about one person. */
+  targetUserId?: string;
+  /** What was changed when it is not a person: a setting, a campaign, a discount code. */
+  target?: { type: string; label: string; id?: string };
   details?: Record<string, unknown>;
   timestamp: Date;
 }
@@ -45,7 +62,8 @@ export async function logAuditEvent(event: AuditEvent): Promise<void> {
     await db.collection("audit_events").insertOne({
       adminId: event.adminId,
       action: event.action,
-      targetUserId: event.targetUserId,
+      targetUserId: event.targetUserId ?? null,
+      target: event.target ?? null,
       details: event.details ?? {},
       timestamp: event.timestamp,
     });
@@ -61,6 +79,15 @@ export async function getAuditLogs(opts: {
   page?: number;
   limit?: number;
   action?: string;
+  /** Admin who did it (id). */
+  adminId?: string;
+  /** Affected user (id). */
+  targetUserId?: string;
+  /** ISO dates, inclusive. */
+  from?: string;
+  to?: string;
+  /** Free text matched against the target label and admin or user name. */
+  q?: string;
 }): Promise<{ logs: Array<Record<string, unknown>>; total: number }> {
   const page = Math.max(1, opts.page ?? 1);
   const limit = Math.min(100, Math.max(1, opts.limit ?? 25));
@@ -73,6 +100,27 @@ export async function getAuditLogs(opts: {
   const filter: Record<string, unknown> = {};
   if (opts.action && opts.action !== "all") {
     filter.action = opts.action;
+  }
+  if (opts.adminId) filter.adminId = opts.adminId;
+  if (opts.targetUserId) filter.targetUserId = opts.targetUserId;
+  const range: Record<string, Date> = {};
+  if (opts.from && !Number.isNaN(new Date(opts.from).getTime())) range.$gte = new Date(opts.from);
+  if (opts.to && !Number.isNaN(new Date(opts.to).getTime())) {
+    const end = new Date(opts.to);
+    if (opts.to.length <= 10) end.setUTCHours(23, 59, 59, 999);
+    range.$lte = end;
+  }
+  if (Object.keys(range).length) filter.timestamp = range;
+  const q = opts.q?.trim().slice(0, 100);
+  if (q) {
+    const rx = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
+    const matchedUsers = await db
+      .collection("users")
+      .find({ $or: [{ email: rx }, { name: rx }] }, { projection: { _id: 1 } })
+      .limit(50)
+      .toArray();
+    const ids = matchedUsers.map((u) => u._id.toString());
+    filter.$or = [{ "target.label": rx }, { adminId: { $in: ids } }, { targetUserId: { $in: ids } }];
   }
 
   const [total, rawLogs] = await Promise.all([
@@ -91,7 +139,7 @@ export async function getAuditLogs(opts: {
     ...new Set(rawLogs.map((l) => String(l.adminId)).filter(Boolean)),
   ];
   const targetIds = [
-    ...new Set(rawLogs.map((l) => String(l.targetUserId)).filter(Boolean)),
+    ...new Set(rawLogs.map((l) => (l.targetUserId ? String(l.targetUserId) : "")).filter(Boolean)),
   ];
   const allIds = [...new Set([...adminIds, ...targetIds])];
 
@@ -119,7 +167,9 @@ export async function getAuditLogs(opts: {
     adminName: nameMap[String(l.adminId)] || "System",
     action: String(l.action || ""),
     targetUserId: String(l.targetUserId || ""),
-    targetUserName: nameMap[String(l.targetUserId)] || "Unknown",
+    targetUserName: l.targetUserId ? nameMap[String(l.targetUserId)] || "Unknown" : "",
+    targetLabel: l.target?.label ? String(l.target.label) : "",
+    targetType: l.target?.type ? String(l.target.type) : "",
     details: l.details || {},
     timestamp: l.timestamp instanceof Date ? l.timestamp.toISOString() : String(l.timestamp || ""),
   }));

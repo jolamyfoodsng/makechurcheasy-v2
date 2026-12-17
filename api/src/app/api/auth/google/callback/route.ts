@@ -7,8 +7,6 @@ import { signSessionToken } from "@/lib/jwt";
 import { getPlanConfig } from "@/lib/db";
 import { claimTrialForUserIfEligible } from "@/lib/trialAbuse";
 import { getPlatformSettings } from "@/lib/platformSettings";
-import { sendEmail, welcomeEmail } from "@/lib/emailTemplates";
-import { processVerifiedSignupZohoSync, type ProcessZohoSignupResult } from "@/lib/zohoSignupSync";
 import { nanoid } from "nanoid";
 import { isKnownCountryCode, normalizeCountryCode } from "@/lib/countryNormalization";
 import { detectRequestCountry, resolveSignupLanguage } from "@/lib/signupDefaults";
@@ -200,7 +198,6 @@ export async function GET(req: NextRequest) {
     );
 
     const now = new Date().toISOString();
-    let shouldSyncExistingGoogleVerification = false;
 
     if (user) {
       if (user.isActive === false) {
@@ -217,18 +214,6 @@ export async function GET(req: NextRequest) {
         emailVerified: true,
         googleAccount: { sub: googleUser.id, email: normalizedEmail, connectedAt: user.googleAccount?.connectedAt || now },
       };
-      if (!user.emailVerified) {
-        const platformSettings = await getPlatformSettings();
-        if (platformSettings.notifications.welcomeEmail) {
-          shouldSyncExistingGoogleVerification = true;
-          updateFields.zohoSignupSync = {
-            status: "pending",
-            requestedAt: new Date(now),
-            attempts: 0,
-            nextAttemptAt: new Date(now),
-          };
-        }
-      }
       if (!user.emailVerifiedAt) {
         updateFields.emailVerifiedAt = now;
       }
@@ -256,18 +241,6 @@ export async function GET(req: NextRequest) {
         updateDoc
       );
       user = { ...user, ...updateFields };
-      if (shouldSyncExistingGoogleVerification) {
-        try {
-          const zohoResult = await processVerifiedSignupZohoSync(user._id);
-          if (zohoResult.status === "confirmation-required") {
-            console.error("[google/callback] Zoho signup list requires another confirmation.");
-          }
-        } catch (zohoError) {
-          console.error("[google/callback] Zoho enrollment will be retried:", {
-            error: zohoError instanceof Error ? zohoError.name : "unknown_error",
-          });
-        }
-      }
     } else {
       const platformSettings = await getPlatformSettings();
       if (!platformSettings.system.allowRegistrations) {
@@ -325,16 +298,6 @@ export async function GET(req: NextRequest) {
         trialId: null as string | null,
         onboardingCompleted: true,
         lifecycleEmails: {},
-        ...(platformSettings.notifications.welcomeEmail
-          ? {
-              zohoSignupSync: {
-                status: "pending",
-                requestedAt: new Date(now),
-                attempts: 0,
-                nextAttemptAt: new Date(now),
-              },
-            }
-          : {}),
         // Where they came from (ChatGPT, TikTok, a friend...), from the website's first-visit cookie.
         signupSource: signupSourceFromRequest(req, referralCodeFromState || null),
         createdAt: now,
@@ -344,20 +307,6 @@ export async function GET(req: NextRequest) {
       const result = await db.collection("users").insertOne(newUser);
       user = { ...newUser, _id: result.insertedId };
       createdNewAccount = true;
-
-      let zohoWelcomeResult: ProcessZohoSignupResult | null = null;
-      if (platformSettings.notifications.welcomeEmail) {
-        try {
-          zohoWelcomeResult = await processVerifiedSignupZohoSync(result.insertedId);
-        } catch (zohoError) {
-          console.error("[google/callback] Zoho enrollment will be retried:", {
-            error: zohoError instanceof Error ? zohoError.name : "unknown_error",
-          });
-        }
-        if (zohoWelcomeResult?.status === "confirmation-required") {
-          console.error("[google/callback] Zoho signup list requires another confirmation; welcome email was not duplicated.");
-        }
-      }
 
       await notifyTelegramNewSignup({
         name: newUser.name,
@@ -377,6 +326,7 @@ export async function GET(req: NextRequest) {
       }
 
       // Create trial only if the claim is eligible.
+      let welcomeTrial: { endsAt: string; durationDays: number } | null = null;
       try {
         const trialClaim = await claimTrialForUserIfEligible({
           userId: result.insertedId.toString(),
@@ -386,10 +336,7 @@ export async function GET(req: NextRequest) {
         });
         const record = trialClaim.trialRecord;
         if (record) {
-          const welcomeData = {
-            endsAt: record.endsAt,
-            durationDays: record.durationDays,
-          };
+          welcomeTrial = { endsAt: record.endsAt, durationDays: record.durationDays };
           await db.collection("users").updateOne(
             { _id: result.insertedId },
             {
@@ -401,23 +348,6 @@ export async function GET(req: NextRequest) {
           );
           user.credits = planConfig.plans.trial.credits;
           user.trialId = record._id?.toString() || null;
-          if (
-            platformSettings.notifications.welcomeEmail &&
-            zohoWelcomeResult?.status === "disabled"
-          ) {
-            sendEmail(
-              welcomeEmail({
-                userName: user.name || "there",
-                userEmail: user.email,
-                trialDays: welcomeData.durationDays,
-                trialEndsAt: welcomeData.endsAt,
-                custom: platformSettings.notifications,
-              })
-            ).then(() => db.collection("users").updateOne(
-              { _id: result.insertedId },
-              { $set: { "lifecycleEmails.welcomeSent": true } },
-            )).catch((err) => console.error("[google/callback] Failed to send welcome email:", err));
-          }
         } else if (!trialClaim.eligible) {
           console.warn("[google/callback] Trial not granted:", {
             userId: result.insertedId.toString(),
@@ -427,6 +357,21 @@ export async function GET(req: NextRequest) {
         }
       } catch (err) {
         console.error("[google/callback] Failed to create trial:", err);
+      }
+
+      // Welcome email right away, for every new account (with or without a trial). It is
+      // awaited and only marked sent when it really went out; the cron retries a failure.
+      if (platformSettings.notifications.welcomeEmail) {
+        try {
+          const { sendWelcomeEmailOnce } = await import("@/lib/lifecycleWelcome");
+          await sendWelcomeEmailOnce(
+            db,
+            { _id: result.insertedId, email: user.email, name: user.name },
+            welcomeTrial ? { trialDays: welcomeTrial.durationDays, trialEndsAt: welcomeTrial.endsAt } : {},
+          );
+        } catch (err) {
+          console.error("[google/callback] Failed to send welcome email:", err);
+        }
       }
     }
 

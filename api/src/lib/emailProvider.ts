@@ -21,6 +21,8 @@ export interface TransactionalEmailMessage {
   html: string;
   text?: string;
   category?: string;
+  /** Extra mail headers, e.g. List-Unsubscribe on marketing email. */
+  headers?: Record<string, string>;
 }
 
 export interface EmailDeliveryResult {
@@ -84,6 +86,7 @@ async function sendWithCloudflare(message: TransactionalEmailMessage): Promise<E
       subject: message.subject,
       html: message.html,
       ...(message.text ? { text: message.text } : {}),
+      ...(message.headers ? { headers: message.headers } : {}),
     };
 
     const response = await fetch(
@@ -118,6 +121,8 @@ async function sendWithCloudflare(message: TransactionalEmailMessage): Promise<E
         .join("; ");
       const msg = errorDetails || `Cloudflare Email Service returned HTTP ${response.status}`;
       console.error(`[email] Cloudflare send rejected (HTTP ${response.status}):`, msg, JSON.stringify(body));
+      // Never lose an email over an optional header the service may not accept: try once without it.
+      if (message.headers) return sendWithCloudflare({ ...message, headers: undefined });
       return failure("cloudflare", msg);
     }
 
@@ -169,6 +174,7 @@ async function sendWithSmtp(message: TransactionalEmailMessage): Promise<EmailDe
       subject: message.subject,
       html: message.html,
       ...(message.text ? { text: message.text } : {}),
+      ...(message.headers ? { headers: message.headers } : {}),
       ...(process.env.EMAIL_REPLY_TO?.trim() ? { replyTo: process.env.EMAIL_REPLY_TO.trim() } : {}),
     });
     const rejected = (info.rejected || []).map(String);

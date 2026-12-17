@@ -150,7 +150,7 @@ export default function FirebaseAuthAction() {
               <p className="text-sm text-slate-500 mb-6">{t("auth.firebaseAction.emailVerifiedDescription")}</p>
               <button
                 onClick={() => router.push("/login")}
-                className="w-full h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+                className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
                 {t("auth.firebaseAction.signIn")}
               </button>
@@ -174,7 +174,7 @@ export default function FirebaseAuthAction() {
             <p className="text-sm text-slate-500 mb-6">{error}</p>
             <button
               onClick={() => router.push("/login")}
-              className="w-full h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+              className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
             >
               {t("auth.firebaseAction.goToSignIn")}
             </button>
@@ -212,7 +212,7 @@ export default function FirebaseAuthAction() {
               <p className="text-sm text-slate-500 mb-6">Your password has been updated. You can now sign in with your new password.</p>
               <button
                 onClick={() => router.push("/login")}
-                className="w-full h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+                className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
                 Sign In
               </button>
@@ -237,7 +237,7 @@ export default function FirebaseAuthAction() {
               <p className="text-sm text-slate-500 mb-6">{error}</p>
               <button
                 onClick={() => router.push("/login")}
-                className="w-full h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+                className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
                 Go to Sign In
               </button>
@@ -331,7 +331,7 @@ export default function FirebaseAuthAction() {
               <p className="text-sm text-slate-500 mb-6">Your password has been updated. You can now sign in with your email and password.</p>
               <button
                 onClick={() => router.push("/login")}
-                className="w-full h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+                className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
                 Sign In
               </button>
@@ -356,7 +356,7 @@ export default function FirebaseAuthAction() {
               <p className="text-sm text-slate-500 mb-6">{error}</p>
               <button
                 onClick={() => router.push("/login")}
-                className="w-full h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+                className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
                 Go to Sign In
               </button>
@@ -448,7 +448,7 @@ export default function FirebaseAuthAction() {
           <p className="text-sm text-slate-500 mb-4">This link is not valid.</p>
           <button
             onClick={() => router.push("/login")}
-            className="w-full h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white hover:bg-slate-800 transition-colors"
+            className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
           >
             Go to Sign In
           </button>

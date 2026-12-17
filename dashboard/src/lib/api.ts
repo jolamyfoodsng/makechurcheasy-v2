@@ -327,6 +327,8 @@ export interface Subscription {
   currentPeriodEnd: string;
   nextBillingDate: string;
   autoRenew: boolean;
+  /** True when a reusable card is saved; the card details themselves never reach the browser. */
+  hasSavedCard?: boolean;
   cancelledAt?: string;
   cancelAtPeriodEnd?: boolean;
   pendingPlan?: string;
@@ -870,13 +872,16 @@ export async function getTranscriptionPackages(currency?: string): Promise<Topup
   return request<TopupPricingResult>(`/api/transcription/packages${query}`);
 }
 
+export type TopupProvider = "flutterwave" | "paystack";
+
 export async function createTranscriptionTopup(
   packId: string,
-  returnUrl?: string
+  returnUrl?: string,
+  provider?: TopupProvider
 ): Promise<{ authorization_url: string; reference: string }> {
   return request<{ authorization_url: string; reference: string }>("/api/transcription/topup", {
     method: "POST",
-    body: JSON.stringify({ packId, returnUrl }),
+    body: JSON.stringify({ packId, returnUrl, provider }),
   });
 }
 
@@ -927,6 +932,21 @@ export interface AdminTranscriptionPricingResponse {
 
 export async function getAdminTranscriptionPricing(): Promise<AdminTranscriptionPricingResponse> {
   return request<AdminTranscriptionPricingResponse>("/api/admin/transcription-pricing");
+}
+
+/** Preview of a pricing save: which plans change and how many existing balances would be reset. Changes nothing. */
+export async function previewAdminTranscriptionPricing(
+  data: Partial<AdminTranscriptionPricingResponse["transcriptionPricing"]>
+): Promise<{
+  dryRun: true;
+  changedPlans: string[];
+  wouldReset: number;
+  changes: { planIncludedHours: Record<string, { from: number | null; to: number }> };
+}> {
+  return request("/api/admin/transcription-pricing", {
+    method: "PUT",
+    body: JSON.stringify({ ...data, dryRun: true }),
+  });
 }
 
 export async function updateAdminTranscriptionPricing(

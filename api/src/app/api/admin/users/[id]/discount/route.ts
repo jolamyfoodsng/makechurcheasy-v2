@@ -165,7 +165,7 @@ export async function POST(
       return NextResponse.json({ error: "Invalid discount code" }, { status: 400 });
     }
 
-    const expiresInDays = Math.min(365, Math.max(1, Number(body.expiresInDays) || 7));
+    const expiresInDays = Math.min(365, Math.max(1, Number(body.expiresInDays) || 3));
     const now = new Date();
     const expiresAt = new Date(now.getTime() + expiresInDays * 86400000).toISOString();
 

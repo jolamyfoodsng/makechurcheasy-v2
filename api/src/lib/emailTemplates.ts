@@ -15,6 +15,7 @@ import nodemailer from "nodemailer";
 import { renderEmailHtml } from "./emailBranding";
 import { resolveTransactionalSender, sendTransactionalEmail } from "./emailProvider";
 import { logEmailEvent } from "./emailLog";
+import type { OfferHero } from "./offerLadderLogic";
 
 // ─── Config ─────────────────────────────────────────────────────────────────
 
@@ -74,6 +75,12 @@ export interface SendEmailOptions {
   to: string;
   subject: string;
   html: string;
+  /** Extra mail headers (List-Unsubscribe for marketing). */
+  headers?: Record<string, string>;
+  /** Saved with the email log entry, e.g. which campaign it belongs to. */
+  metadata?: Record<string, unknown>;
+  /** Called with the provider's error when delivery fails. */
+  onFailure?: (error: string) => void;
 }
 
 export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
@@ -133,14 +140,17 @@ export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
     subject,
     html: renderedHtml,
     category: "transactional",
+    ...(options.headers ? { headers: options.headers } : {}),
   });
 
   if (!result.sent) {
     console.error(`[email] Delivery failed for ${to} via ${result.provider}:`, result.error);
+    options.onFailure?.(result.error || "");
     logEmailEvent({
       to,
       subject,
       html: renderedHtml,
+      metadata: options.metadata,
       status: "failed",
       provider: result.provider || "transactional",
       error: result.error || "Provider failed to send email",
@@ -153,6 +163,7 @@ export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
     to,
     subject,
     html: renderedHtml,
+    metadata: options.metadata,
     status: "sent",
     provider: result.provider || "transactional",
   }).catch(() => {});
@@ -227,6 +238,7 @@ const FONT =
   "Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif";
 
 const C = {
+  offerGold: "#FDE047",
   page: "#FFFFFF",
   panel: "#F8FAFC",
   surface: "#FFFFFF",
@@ -261,7 +273,24 @@ function wordmark(markVar: string, color: string, size: number): string {
     </a>`;
 }
 
-function wrap(title: string, body: string): string {
+function welcomeBanner(): string {
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:{{brand.primaryColor}};color:${C.surface};">
+    <tr><td align="center" style="padding:24px 12px 0;">${wordmark("markLightUrl", C.surface, 19)}</td></tr>
+    <tr><td align="center" style="padding:18px 12px 16px;">
+      <h1 style="margin:0;font-family:${FONT};font-weight:800;font-size:36px;line-height:1.08;letter-spacing:-0.04em;">Welcome to <span style="color:${C.offerGold};white-space:nowrap;">the family.</span></h1>
+    </td></tr>
+    <tr><td style="font-size:0;line-height:0;"><img src="${EMAIL_ASSET_BASE}/welcome-ink.png" alt="" width="600" style="width:100%;max-width:600px;height:auto;display:block;border:0;"></td></tr>
+  </table>`;
+}
+
+function churchBanner(first: string, second: string): string {
+  return `<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;background:{{brand.primaryColor}};color:${C.surface};">
+    <tr><td colspan="2" class="mce-pad" style="padding:26px 40px 0;">${wordmark("markLightUrl", C.surface, 20)}</td></tr>
+    <tr><td class="mce-title" style="padding:24px 0 32px 40px;font:800 38px/1.08 ${FONT};letter-spacing:-0.035em;">${escapeEmailText(first)}<br><span style="color:${C.offerGold};">${escapeEmailText(second)}</span></td>
+    <td width="41%" style="padding:12px 14px 20px 0;"><img width="220" alt="" src="${EMAIL_ASSET_BASE}/timi-trial-low-cut.png" style="display:block;width:100%;max-width:220px;height:auto;"></td></tr></table>`;
+}
+
+function wrap(title: string, body: string, hero?: string, options?: { preheader: string; unsubscribeUrl: string; styles: string }): string {
   return `
     <!doctype html>
     <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
@@ -273,7 +302,12 @@ function wrap(title: string, body: string): string {
         <meta name="supported-color-schemes" content="light">
         <title>${title}</title>
         <style>
+          ${options?.styles ?? ""}
+          .mce-btn a:hover {text-decoration:underline !important;}
+          .mce-btn a:focus-visible {outline:2px solid ${C.text};outline-offset:3px;}
           @media only screen and (max-width:620px) {
+            .mce-title {padding-left:24px !important;font-size:26px !important;}
+            .mce-btn {width:100% !important;}
             .mce-pad { padding-left:24px !important; padding-right:24px !important; }
             .mce-btn a { display:block !important; text-align:center !important; }
           }
@@ -281,31 +315,31 @@ function wrap(title: string, body: string): string {
       </head>
       <body style="margin:0;padding:0;background:${C.page};font-family:${FONT};-webkit-font-smoothing:antialiased;">
         <div style="display:none;max-height:0;overflow:hidden;color:transparent;opacity:0;">
-          {{brand.appName}} - ${title}
+          ${options ? escapeEmailText(options.preheader) : `{{brand.appName}} - ${title}`}
         </div>
 
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};border-collapse:collapse;">
           <tr>
-            <td align="center" style="padding:24px 0;">
+            <td${options ? ' class="offer-shell"' : ""} align="center" style="padding:24px 0;">
               <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-collapse:collapse;">
 
+                <tr><td>${hero || `<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td class="mce-pad" style="padding:24px 40px;background:{{brand.primaryColor}};">${wordmark("markLightUrl", C.surface, 21)}</td></tr></table>`}</td></tr>
                 <!-- Content panel -->
                 <tr>
-                  <td class="mce-pad" style="background:${C.panel};padding:36px 40px 44px;">
-                    ${wordmark("markUrl", C.text, 22)}
-                    <div style="height:40px;line-height:40px;font-size:0;">&nbsp;</div>
+                  <td class="mce-pad" style="background:${C.panel};padding:${options ? "26px 40px" : "30px 40px 32px"};">
                     <div style="font-family:${FONT};font-size:16px;line-height:1.75;color:${C.body};">
                       ${body}
-                      <p style="margin:28px 0 0;font-size:16px;line-height:1.75;color:${C.text};">&mdash; The {{brand.appName}} Team</p>
+                      <p style="margin:${options ? "8px" : "28px"} 0 0;font-size:${options ? 14 : 16}px;line-height:1.75;color:${C.text};">&mdash; The {{brand.appName}} Team</p>
                     </div>
                   </td>
                 </tr>
 
                 <!-- Footer band -->
+                ${options ? offerFooter(options.unsubscribeUrl) : `
                 <tr>
-                  <td class="mce-pad" style="background:${C.footerBg};padding:36px 44px 40px;">
-                    ${wordmark("markLightUrl", "#FFFFFF", 24)}
-                    <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:26px 0 0;">
+                  <td class="mce-pad" style="background:${C.footerBg};padding:22px 40px;">
+                    <p style="margin:0;font-size:14px;color:${C.surface};font-weight:700;">{{brand.appName}}</p>
+                    <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:collapse;margin:12px 0 0;">
                       <tr>
                         ${socialIcon("youtubeUrl", "youtube", "YouTube")}
                         ${socialIcon("whatsappUrl", "whatsapp", "WhatsApp")}
@@ -316,7 +350,7 @@ function wrap(title: string, body: string): string {
                         ${socialIcon("tiktokUrl", "tiktok", "TikTok")}
                       </tr>
                     </table>
-                    <div style="border-top:1px solid ${C.footerRule};margin:26px 0 20px;height:0;line-height:0;font-size:0;">&nbsp;</div>
+                    <div style="border-top:1px solid ${C.footerRule};margin:16px 0;height:0;line-height:0;font-size:0;">&nbsp;</div>
                     <p style="margin:0 0 12px;font-family:${FONT};font-size:12px;line-height:1.7;color:${C.footerText};">{{brand.footerText}}</p>
                     <p style="margin:0 0 12px;font-family:${FONT};font-size:12px;line-height:1.7;color:${C.footerText};">
                       <a href="mailto:{{brand.supportEmail}}" style="color:${C.footerText};text-decoration:underline;">{{brand.supportEmail}}</a>
@@ -328,7 +362,7 @@ function wrap(title: string, body: string): string {
                     {{#if recipient}}<p style="margin:0 0 12px;font-family:${FONT};font-size:12px;line-height:1.7;color:${C.footerText};">This email was sent to <span style="color:${C.footerText};text-decoration:none;">{{recipient}}</span>.</p>{{/if}}
                     <p style="margin:0;font-family:${FONT};font-size:12px;line-height:1.7;color:${C.footerText};">&copy; {{year}} {{brand.appName}}. All rights reserved.</p>
                   </td>
-                </tr>
+                </tr>`}
 
               </table>
             </td>
@@ -340,7 +374,7 @@ function wrap(title: string, body: string): string {
 }
 
 function heading(text: string): string {
-  return `<h1 style="margin:0 0 16px;font-family:${FONT};font-size:22px;font-weight:600;color:${C.text};line-height:1.3;letter-spacing:-0.01em;">${text}</h1>`;
+  return `<h1 style="margin:0 0 16px;font-family:${FONT};font-size:26px;font-weight:700;color:${C.text};line-height:1.3;letter-spacing:-0.01em;">${text}</h1>`;
 }
 
 // Older templates pass the pre-redesign light grey (#94a3b8) for secondary copy.
@@ -368,8 +402,8 @@ function button(href: string, label: string): string {
   return `
     <table role="presentation" cellpadding="0" cellspacing="0" class="mce-btn" style="border-collapse:collapse;margin:8px 0 24px;">
       <tr>
-        <td style="border-radius:8px;background:{{brand.primaryColor}};">
-          <a href="${href}" target="_blank" style="display:inline-block;padding:13px 24px;font-family:${FONT};font-size:15px;font-weight:600;line-height:1;color:#FFFFFF;text-decoration:none;border-radius:8px;">${label}</a>
+        <td style="border-radius:4px;background:{{brand.primaryColor}};">
+          <a href="${href}" target="_blank" style="display:inline-block;padding:13px 24px;font-family:${FONT};font-size:15px;font-weight:600;line-height:1;color:#FFFFFF;text-decoration:none;border-radius:4px;">${label}</a>
         </td>
       </tr>
     </table>
@@ -392,7 +426,7 @@ function card(rows: [label: string, value: string][]): string {
   return `
     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:8px 0 24px;">
       <tr>
-        <td style="background:${C.surface};border:1px solid ${C.border};border-left:3px solid {{brand.primaryColor}};border-radius:8px;padding:18px 20px;">
+        <td style="background:${C.surface};border:1px solid ${C.border};border-left:3px solid {{brand.primaryColor}};border-radius:4px;padding:18px 20px;overflow-wrap:anywhere;">
           <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
             ${cells}
           </table>
@@ -407,8 +441,8 @@ function codeBlock(code: string): string {
   return `
     <table role="presentation" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:8px 0 24px;">
       <tr>
-        <td style="background:${C.surface};border:1px solid ${C.border};border-radius:8px;padding:16px 28px;">
-          <span style="font-size:30px;font-weight:700;color:${C.text};letter-spacing:0.18em;font-family:monospace;">${code}</span>
+        <td align="center" style="background:${C.text};border-radius:4px;padding:18px 22px;">
+          <span style="font-size:30px;font-weight:700;color:${C.offerGold};letter-spacing:0.16em;font-family:monospace;">${escapeEmailText(code)}</span>
         </td>
       </tr>
     </table>
@@ -421,7 +455,7 @@ function divider(): string {
 
 /** Footer line for marketing email: one click to stop offers and promotional email. */
 function unsubscribeFooter(url: string): string {
-  return `<p style="margin:26px 0 0;font-size:12px;color:#94a3b8;line-height:1.6;">Don't want offers like this? <a href="${url}" style="color:#64748b;text-decoration:underline;">Unsubscribe</a>. Account, security and billing emails will still reach you.</p>`;
+  return `<p style="margin:26px 0 0;font-size:12px;color:${C.body};line-height:1.6;">Don't want offers like this? <a href="${url}" style="color:#64748b;text-decoration:underline;">Unsubscribe</a>. Account, security and billing emails will still reach you.</p>`;
 }
 
 // ─── Auth Email Templates ───────────────────────────────────────────────────
@@ -429,14 +463,14 @@ function unsubscribeFooter(url: string): string {
 export function loginCodeEmail(code: string): SendEmailOptions {
   return {
     to: "", // set by caller
-    subject: "Your MakeChurchEazy Login Code",
+    subject: "Your MakeChurchEazy sign-in code",
     html: wrap(
       "Login verification",
       `
-        ${heading("Your login code")}
-        ${paragraph("Enter the code below to sign in to your MakeChurchEazy account. It expires in 1 minute.")}
+        ${heading("Your sign-in code")}
+        ${paragraph("Use this code to sign in to MakeChurchEazy. It expires in one minute. Please keep it private.")}
         ${codeBlock(code)}
-        ${paragraph("If you didn't request this, you can safely ignore this email.", { color: "#94a3b8", mt: 8 })}
+        ${paragraph("If you didn't request this, you can ignore this email.", { color: "#94a3b8", mt: 8 })}
       `
     ),
   };
@@ -450,9 +484,9 @@ export function verificationEmail(actionUrl: string): SendEmailOptions {
       "Email verification",
       `
         ${heading("Verify your email")}
-        ${paragraph("Click the button below to verify your email address and continue setting up your MakeChurchEazy account.")}
-        ${button(actionUrl, "Verify Email Address")}
-        ${paragraph("If you didn't create an account, you can safely ignore this email.", { color: "#94a3b8" })}
+        ${paragraph("Please confirm this is your email address so you can finish setting up MakeChurchEazy.")}
+        ${button(actionUrl, "Verify email address")}
+        ${paragraph("If you didn't create an account, you can ignore this email.", { color: "#94a3b8" })}
       `
     ),
   };
@@ -461,14 +495,14 @@ export function verificationEmail(actionUrl: string): SendEmailOptions {
 export function verificationCodeEmail(code: string): SendEmailOptions {
   return {
     to: "",
-    subject: "Your MakeChurchEazy Verification Code",
+    subject: "Confirm your MakeChurchEazy email",
     html: wrap(
       "Email verification",
       `
         ${heading("Verify your email")}
-        ${paragraph("Enter the code below to verify your email address. It expires in 10 minutes.")}
+        ${paragraph("Enter this code in MakeChurchEazy to confirm your email address. It expires in 10 minutes.")}
         ${codeBlock(code)}
-        ${paragraph("If you didn't create an account, you can safely ignore this email.", { color: "#94a3b8", mt: 8 })}
+        ${paragraph("If you didn't create an account, you can ignore this email.", { color: "#94a3b8", mt: 8 })}
       `
     ),
   };
@@ -497,40 +531,65 @@ function customWelcomeSubject(fallback: string, custom?: WelcomeEmailOverrides):
   return custom?.welcomeEmailSubject?.trim() || fallback;
 }
 
+/** A numbered list of short steps, styled like the other email paragraphs. */
+function steps(items: string[]): string {
+  const li = items
+    .map((item) => `<li style="margin:0 0 8px;font-family:${FONT};font-size:16px;color:${C.body};line-height:1.7;">${item}</li>`)
+    .join("");
+  return `<ol style="margin:0 0 16px;padding-left:22px;">${li}</ol>`;
+}
+
+/** The reassurance we repeat in the setup emails: MakeChurchEazy looks after OBS scenes and sources. */
+function obsSetupNote(): string {
+  return paragraph(
+    `<strong>Good to know:</strong> you do not need to create scenes or sources in OBS. MakeChurchEazy creates them and keeps them updated for you.`,
+  );
+}
+
+/** "11 days left in your trial.", or nothing once the trial is over. */
+function trialLeftLine(trialEndsAt: string): string {
+  const ms = new Date(trialEndsAt).getTime() - Date.now();
+  if (!Number.isFinite(ms) || ms <= 0) return "";
+  const days = Math.ceil(ms / 86_400_000);
+  return paragraph(`${days} day${days === 1 ? "" : "s"} left in your trial.`, { color: C.muted });
+}
+
 export function welcomeEmail(params: {
   userName: string;
   userEmail: string;
-  trialDays: number;
-  trialEndsAt: string;
+  /** Left out for an account that has no trial yet; the trial line is then not shown. */
+  trialDays?: number;
+  trialEndsAt?: string;
   custom?: WelcomeEmailOverrides;
 }): SendEmailOptions {
   const { userName, userEmail, trialDays, trialEndsAt, custom } = params;
-  const endDate = new Date(trialEndsAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const endDate = trialEndsAt
+    ? new Date(trialEndsAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+    : "";
+  const trialLine = trialDays && endDate
+    ? paragraph(`Your ${trialDays}-day trial runs until ${endDate}.`, { color: C.muted })
+    : "";
 
   return {
     to: userEmail,
-    subject: customWelcomeSubject("Welcome to MakeChurchEazy! 🎉", custom),
+    subject: customWelcomeSubject("Your first verse on screen in 5 minutes", custom),
     html: wrap(
-      "Welcome",
+      "You’re in.",
       `
-        ${heading("Welcome to MakeChurchEazy!")}
-        ${customWelcomeIntro(userName, custom) ?? paragraph(`Hi ${userName}, your email is verified and your account is ready. MakeChurchEazy helps your church deliver powerful presentations, go live to several platforms at once, translate services in real time, and transcribe sermons — all from one app.`)}
-        ${card([
-        ["Trial", `${trialDays} days of full access`],
-        ["Expires", endDate],
-      ])}
-        ${paragraph("<strong style=\"color:#0f172a;\">Here's what you can do:</strong>")}
-        ${paragraph("• <strong>Multi-stream</strong> — Go live to YouTube, Facebook and more at the same time, straight from the app. Your trial includes 20 hours of multi-streaming a month<br>• <strong>Lower Thirds &amp; Tickers</strong> — Show names, titles, scriptures and announcements over your live stream<br>• <strong>Bible Presentations</strong> — Display scriptures beautifully on screen<br>• <strong>Live Translation</strong> — Translate your service into 50+ languages<br>• <strong>Speech-to-Scripture</strong> — Transcribe sermons and auto-display verses<br>• <strong>AI Summaries</strong> — Auto-generate sermon notes and bulletins")}
-        ${paragraph("<strong style=\"color:#0f172a;\">Try multi-stream this Sunday:</strong> add your YouTube and Facebook stream keys under your speaker profile, switch on two or more destinations, and press Go Live. MakeChurchEazy sends your service to every platform for you — no extra software needed.", { mt: 14 })}
-        ${button(APP_URL + "/dashboard", "Go to Dashboard")}
-        ${paragraph(`<strong style="color:#0f172a;\">Download the desktop app:</strong>`)}
-        ${paragraph(`<a href="${APP_URL}/downloads" style="color:{{brand.primaryColor}};font-weight:600;">Download MakeChurchEazy →</a>`)}
-        ${paragraph(`Need help getting started? Join our <a href="${COMMUNITY_URL}" style="color:{{brand.primaryColor}};">community</a> for guides and support.`, { color: "#94a3b8", mt: 12 })}
-      `
+        ${customWelcomeIntro(userName, custom) ?? paragraph(`Hi ${escapeEmailText(userName)}, welcome. MakeChurchEazy is built so your church media team can put Bible verses, praise and worship lyrics and announcements on the screen without jumping between apps.`)}
+        ${paragraph(`Let’s get your first verse on the screen. It takes about 5 minutes:`)}
+        ${steps([
+          "Install MakeChurchEazy on your church computer and sign in.",
+          "Open OBS, then open MakeChurchEazy and check that it shows <strong>Connected</strong> to OBS.",
+          "Go to the <strong>Bible</strong> tab. In the search box, type <strong>john 3:16</strong> (or just <strong>j316</strong>).",
+          "Click the verse. It appears on your OBS screen.",
+        ])}
+        ${obsSetupNote()}
+        ${button(`${APP_URL}/downloads`, "Download MakeChurchEazy")}
+        ${paragraph(`<strong>P.S.</strong> What do you use on Sundays now: PowerPoint, EasyWorship, ProPresenter? Reply to this email and tell us.`)}
+        ${trialLine}
+      `,
+      welcomeBanner(),
     ),
   };
 }
@@ -543,9 +602,9 @@ export function passwordResetEmail(actionUrl: string): SendEmailOptions {
       "Password reset",
       `
         ${heading("Reset your password")}
-        ${paragraph("We received a request to reset the password for your MakeChurchEazy account. Click the button below to set a new password.")}
-        ${button(actionUrl, "Reset Password")}
-        ${paragraph("If you didn't request a password reset, you can safely ignore this email. Your password will remain unchanged.", { color: "#94a3b8" })}
+        ${paragraph("Someone asked to reset your MakeChurchEazy password. If that was you, choose a new password below.")}
+        ${button(actionUrl, "Choose a new password")}
+        ${paragraph("If you didn't request a password reset, you can ignore this email. Your password will remain unchanged.", { color: "#94a3b8" })}
       `
     ),
   };
@@ -559,9 +618,9 @@ export function migrationEmail(actionUrl: string): SendEmailOptions {
       "Set your password",
       `
         ${heading("Set your password")}
-        ${paragraph("You previously signed in to MakeChurchEazy using Google. To continue using your account, please set a password by clicking the button below.")}
-        ${button(actionUrl, "Set Password")}
-        ${paragraph("If you didn't request this, you can safely ignore this email.", { color: "#94a3b8" })}
+        ${paragraph("You used Google to sign in before. Please set a password so you can continue using the same MakeChurchEazy account.")}
+        ${button(actionUrl, "Set my password")}
+        ${paragraph("If you didn't request this, you can ignore this email.", { color: "#94a3b8" })}
       `
     ),
   };
@@ -587,10 +646,10 @@ export function passwordChangedEmail(params: {
       "Password changed",
       `
         ${heading("Password changed")}
-        ${paragraph(`Hi ${userName}, ${context}`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, ${context}`)}
         ${card([["Time", new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" })]])}
         ${paragraph("If you did not make this change, please contact our support team immediately so we can secure your account.")}
-        ${button(`mailto:${SUPPORT_EMAIL}`, "Contact Support")}
+        ${button(`mailto:${SUPPORT_EMAIL}`, "Contact support")}
         ${paragraph("For your security, we recommend enabling two-factor authentication in your account settings.", { color: "#94a3b8", mt: 16 })}
       `
     ),
@@ -612,9 +671,9 @@ export function emailChangeVerificationEmail(
       `
         ${heading("Verify your new email")}
         ${paragraph(`You requested to change your MakeChurchEazy account email to <strong style="color:#0f172a;">${newEmail}</strong>.`)}
-        ${paragraph("Click the button below to confirm this change. This link expires in 24 hours.")}
-        ${button(confirmUrl, "Verify Email Address")}
-        ${paragraph("If you didn't request this change, you can safely ignore this email. Your current email will remain active.", { color: "#94a3b8" })}
+        ${paragraph("Confirm the new address within 24 hours.")}
+        ${button(confirmUrl, "Verify email address")}
+        ${paragraph("If you didn't request this change, you can ignore this email. Your current email will remain active.", { color: "#94a3b8" })}
         ${paragraph("For security, you can only change your email once every 30 days.", { color: "#94a3b8", mt: 4 })}
       `
     ),
@@ -649,8 +708,8 @@ export function emailChangeConfirmedEmail(
       "Email updated",
       `
         ${heading("Email address verified")}
-        ${paragraph(`Your MakeChurchEazy account email has been successfully updated to <strong style="color:#0f172a;">${newEmail}</strong>.`)}
-        ${paragraph("All future notifications and account communications will be sent to this address.")}
+        ${paragraph(`Your MakeChurchEazy account email is now <strong style="color:#0f172a;">${newEmail}</strong>.`)}
+        ${paragraph("We’ll send account updates to this address from now on.")}
         ${paragraph("For security, you can only change your email once every 30 days.", { color: "#94a3b8", mt: 4 })}
       `
     ),
@@ -669,29 +728,6 @@ interface SubscriptionEmailParams {
   amountPaid?: string;
 }
 
-/** Plan-specific feature lists for welcome emails */
-const PLAN_EMAIL_FEATURES: Record<string, string[]> = {
-  basic: [
-    "Countdowns to keep your services running on time",
-    "Slideshow mode for worship lyrics and announcements",
-    "30 songs, 20 images, and 10 videos in your library",
-    "50 AI credits for Speech-to-Scripture",
-    "Lower thirds and tickers for live graphics",
-  ],
-  growth: [
-    "Countdowns to keep your services running on time",
-    "Speech-to-Scripture — never type a verse again",
-    "Mobile Control from your phone or tablet",
-    "Live Translation for multilingual congregations",
-    "EasyWorship library import in one click",
-    "Free sermon transcription with every service",
-    "MultiView for multi-camera setups",
-    "Tickers and lower thirds for live graphics",
-    "2,000 AI credits per month",
-    "Unlimited themes, devices, and cloud sync",
-  ],
-};
-
 export function subscriptionActivatedEmail(
   params: SubscriptionEmailParams
 ): SendEmailOptions {
@@ -704,33 +740,6 @@ export function subscriptionActivatedEmail(
     })
     : null;
 
-  const planKey = planName.toLowerCase();
-  const features = PLAN_EMAIL_FEATURES[planKey] || [];
-
-  const featureListHtml =
-    features.length > 0
-      ? `
-        <table width="100%" cellpadding="0" cellspacing="0" style="margin:20px 0;">
-          <tr><td>
-            <p style="margin:0 0 12px;font-size:12px;color:${C.muted};text-transform:uppercase;letter-spacing:0.06em;font-weight:600;">What you've unlocked</p>
-            ${features
-        .map(
-          (f) => `
-              <table width="100%" cellpadding="0" cellspacing="0">
-                <tr>
-                  <td width="20" valign="top" style="padding:0 8px 8px 0;">
-                    <span style="display:inline-block;width:18px;height:18px;background:#DCFCE7;border-radius:50%;text-align:center;line-height:18px;font-size:11px;color:#15803D;">✓</span>
-                  </td>
-                  <td style="padding:0 0 8px;font-size:15px;color:${C.body};line-height:1.6;">${f}</td>
-                </tr>
-              </table>`
-        )
-        .join("")}
-          </td></tr>
-        </table>
-      `
-      : "";
-
   return {
     to: userEmail,
     subject: `Your ${planName} subscription is active — MakeChurchEazy`,
@@ -738,7 +747,7 @@ export function subscriptionActivatedEmail(
       "Subscription active",
       `
         ${heading(`Welcome to ${planName}!`)}
-        ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription is now active.`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your <strong style="color:#0f172a;">${planName}</strong> subscription is now active.`)}
         ${card(
         [
           ["Plan", `${planName}${billingCycle ? ` (${billingCycle})` : ""}`],
@@ -749,9 +758,8 @@ export function subscriptionActivatedEmail(
           ...(renewDate ? [["Renews", renewDate] as [string, string]] : []),
         ]
       )}
-        ${featureListHtml}
-        ${button(`${APP_URL}/`, "Open Dashboard")}
-        ${paragraph(`Your desktop app will pick up the new plan automatically. Need help? Visit our <a href="${COMMUNITY_URL}" style="color:{{brand.primaryColor}};">community</a>.`, { color: "#94a3b8" })}
+        ${button(`${APP_URL}/dashboard`, "Open dashboard")}
+        ${paragraph(`Open MakeChurchEazy online to see your new plan. Need help? Visit our <a href="${COMMUNITY_URL}" style="color:{{brand.primaryColor}};">community</a>.`, { color: "#94a3b8" })}
       `
     ),
   };
@@ -780,7 +788,7 @@ export function subscriptionRenewedEmail(
       "Subscription renewed",
       `
         ${heading("Subscription renewed")}
-        ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription has been renewed successfully.`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your <strong style="color:#0f172a;">${planName}</strong> subscription has renewed. Thank you for staying with us.`)}
         ${card([
         ["Plan", planName],
         ...(amountPaid ? [["Amount charged", amountPaid] as [string, string]] : []),
@@ -816,16 +824,16 @@ export function adminManagedSubscriptionEmail(params: {
       isRenewal ? "Subscription renewed" : "Subscription started",
       `
         ${heading(isRenewal ? "Subscription renewed" : "Subscription started")}
-        ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription has been ${isRenewal ? "renewed" : "started"}.`)}
-        ${paragraph("Your payment was confirmed by the MakeChurchEazy admin team, so your access is active immediately.")}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your <strong style="color:#0f172a;">${planName}</strong> subscription has been ${isRenewal ? "renewed" : "started"}.`)}
+        ${paragraph("Our team has confirmed your payment. You can use your plan right away.")}
         ${card([
         ["Plan", `${planName} (${billingCycle})`],
         ...(amountPaid ? [["Amount paid", amountPaid] as [string, string]] : []),
         ...(paymentReference ? [["Payment reference", paymentReference] as [string, string]] : []),
         ["Access until", accessUntil],
       ])}
-        ${button(`${APP_URL}/`, "Open Dashboard")}
-        ${paragraph("Your desktop app will pick up the subscription automatically the next time it syncs.", { color: "#94a3b8" })}
+        ${button(`${APP_URL}/dashboard`, "Open dashboard")}
+        ${paragraph("Your plan will appear the next time you open MakeChurchEazy online.", { color: "#94a3b8" })}
       `
     ),
   };
@@ -853,12 +861,25 @@ export function subscriptionCancelledEmail(
       "Subscription cancelled",
       `
         ${heading("Subscription cancelled")}
-        ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription has been cancelled.`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your <strong style="color:#0f172a;">${planName}</strong> subscription has been cancelled.`)}
         ${paragraph(`You'll continue to have access until <strong style="color:#0f172a;">${accessUntil}</strong>. After that, your account will return to the Free plan.`)}
         ${button(`${APP_URL}/dashboard`, "Resubscribe")}
       `
     ),
   };
+}
+
+/**
+ * Link that opens checkout for the plan the person already has. `renew=1` tells
+ * the plans page to start the payment even though the subscription is still active.
+ * They sign in first if they are not already.
+ */
+export function renewCheckoutUrl(plan?: string | null, billingCycle?: string | null): string {
+  const p = String(plan || "").toLowerCase();
+  const c = String(billingCycle || "").toLowerCase();
+  if (!["basic", "growth", "pro"].includes(p)) return `${APP_URL}/subscription/plans`;
+  const cycle = c === "yearly" ? "yearly" : "monthly";
+  return `${APP_URL}/subscription/plans?checkout=${p}&billingCycle=${cycle}&renew=1`;
 }
 
 export function subscriptionExpiredEmail(
@@ -867,9 +888,11 @@ export function subscriptionExpiredEmail(
     userEmail: string;
     planName: string;
     expiredAt: string;
+    plan?: string | null;
+    billingCycle?: string | null;
   }
 ): SendEmailOptions {
-  const { userName, userEmail, planName, expiredAt } = params;
+  const { userName, userEmail, planName, expiredAt, plan, billingCycle } = params;
   const expiryDate = new Date(expiredAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -883,9 +906,10 @@ export function subscriptionExpiredEmail(
       "Subscription expired",
       `
         ${heading("Your subscription has expired")}
-        ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription expired on <strong style="color:#0f172a;">${expiryDate}</strong>.`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your <strong style="color:#0f172a;">${planName}</strong> subscription expired on <strong style="color:#0f172a;">${expiryDate}</strong>.`)}
         ${paragraph("Your account has been returned to the Free plan. You can upgrade again at any time to restore your paid features and credits.")}
-        ${button(`${APP_URL}/dashboard`, "View Plans")}
+        ${button(renewCheckoutUrl(plan, billingCycle), "Renew now")}
+        ${paragraph("Your songs, themes and settings are kept, so you can pick up where you left off.", { color: "#94a3b8" })}
       `
     ),
   };
@@ -910,17 +934,17 @@ export function paymentFailedEmail(
     : null;
   return {
     to: userEmail,
-    subject: `Payment failed for your ${planName} subscription — MakeChurchEazy`,
+    subject: `We couldn’t collect payment for your ${planName} subscription — MakeChurchEazy`,
     html: wrap(
       "Payment failed",
       `
-        ${heading("Payment failed")}
-        ${paragraph(`Hi ${userName}, we couldn't process your payment for the <strong style="color:#0f172a;">${planName}</strong> subscription.`)}
+        ${heading("Your payment didn’t go through")}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, we couldn't process your payment for the <strong style="color:#0f172a;">${planName}</strong> subscription.`)}
         ${paragraph(graceDate
-        ? `Your paid access stays active during the grace period. If the payment is not completed by <strong style="color:#0f172a;">${graceDate}</strong>, your account will move to the Free plan.`
-        : "Your paid access stays active for the grace period. If the payment is not completed in time, your account will move to the Free plan.")}
+        ? `You can still use your paid plan. If we don’t receive payment by <strong style="color:#0f172a;">${graceDate}</strong>, your account will move to the Free plan.`
+        : "You still have time to pay. If the payment doesn’t go through before your grace period ends, you’ll move to the free plan.")}
         ${paragraph("Please update your payment method or retry the payment. If the issue persists, contact your bank or payment provider.")}
-        ${button(retryUrl || `${APP_URL}/billing`, "Fix Payment")}
+        ${button(retryUrl || `${APP_URL}/billing`, "Review payment")}
       `
     ),
   };
@@ -950,16 +974,16 @@ export function subscriptionGracePeriodReminderEmail(
   if (dayNumber === 1) {
     subject = `Action Required: Your ${planName} subscription has expired (7-Day Grace Period Active) — MakeChurchEazy`;
     title = `Your 7-day grace period is active`;
-    message = `Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription has passed its renewal date. To ensure your church presentations and services continue without interruption, we have placed your account in a <strong>7-day grace period</strong> until <strong style="color:#0f172a;">${graceDate}</strong>. All paid features remain active during this period. Please renew before this date to maintain uninterrupted access.`;
+    message = `Hi ${escapeEmailText(userName)}, your <strong style="color:#0f172a;">${planName}</strong> subscription has passed its renewal date. To ensure your church presentations and services continue without interruption, we have placed your account in a <strong>7-day grace period</strong> until <strong style="color:#0f172a;">${graceDate}</strong>. All paid features remain active during this period. Please renew before this date to maintain uninterrupted access.`;
   } else if (dayNumber === 2) {
     subject = `Reminder: 5 days left in your ${planName} grace period — MakeChurchEazy`;
     title = `5 days left in your grace period`;
-    message = `Hi ${userName}, this is a reminder that you have <strong>5 days remaining</strong> in your <strong style="color:#0f172a;">${planName}</strong> grace period. On <strong style="color:#0f172a;">${graceDate}</strong>, your subscription will be downgraded to the Free plan. Renew now to avoid any disruptions during your church services.`;
+    message = `Hi ${escapeEmailText(userName)}, this is a reminder that you have <strong>5 days remaining</strong> in your <strong style="color:#0f172a;">${planName}</strong> grace period. On <strong style="color:#0f172a;">${graceDate}</strong>, your subscription will be downgraded to the Free plan. Renew now to avoid any disruptions during your church services.`;
   } else {
     // Day 5
     subject = `Urgent: 2 days left to keep your ${planName} subscription — MakeChurchEazy`;
     title = `Final Notice: 2 days remaining`;
-    message = `Hi ${userName}, your 7-day grace period will end in <strong>2 days</strong> on <strong style="color:#0f172a;">${graceDate}</strong>. After this date, your account will return to the Free plan. Renew today to keep your offline projection, team access, and AI features active.`;
+    message = `Hi ${escapeEmailText(userName)}, your 7-day grace period will end in <strong>2 days</strong> on <strong style="color:#0f172a;">${graceDate}</strong>. After this date, your account will return to the Free plan. Renew today to keep your offline projection, team access, and AI features active.`;
   }
 
   return {
@@ -996,22 +1020,17 @@ export function trialActivatedEmail(params: TrialEmailParams): SendEmailOptions 
 
   return {
     to: userEmail,
-    subject: `Your ${trialDays}-day Growth Trial is live! — MakeChurchEazy`,
+    subject: `Your ${trialDays}-day trial starts today`,
     html: wrap(
-      "Trial activated",
+      "Your trial starts today.",
       `
-        ${heading("Your Growth Trial is live!")}
-        ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${trialDays}-day Growth Trial</strong> is now active. You have full access to premium features including translation, speech-to-scripture, AI summaries, and more.`)}
-        ${card([
-        ["Trial ends", endDate],
-        ["Credits", "Full trial allocation"],
-        ["Features", "Translation, Speech-to-Scripture, AI, and more"],
-      ])}
-        ${paragraph("<strong style=\"color:#0f172a;\">Quick setup checklist:</strong>")}
-        ${paragraph("1. Download MakeChurchEazy<br>2. Pair your first device<br>3. Connect OBS<br>4. Run your first presentation")}
-        ${button(`${APP_URL}/dashboard`, "View Dashboard")}
-        ${paragraph("Upgrade anytime to keep your access after the trial. No charge until you decide.", { color: "#94a3b8" })}
-      `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`Our team has given your church ${trialDays} days to try MakeChurchEazy Growth. We hope it gives you a little more time to spend with your congregation each Sunday.`)}
+        ${card([["Your trial ends", endDate]])}
+        ${button(`${APP_URL}/downloads`, "Get MakeChurchEazy")}
+        ${paragraph(`You won’t be charged when the trial ends.`)}
+      `,
+      churchBanner("Your trial", "starts today."),
     ),
   };
 }
@@ -1032,7 +1051,7 @@ export function activationRequiredWelcomeEmail(params: {
       `
         ${heading("Let's get your first presentation running")}
         ${customWelcomeIntro(userName, custom) ?? ""}
-        ${paragraph(`Hi ${userName}, your MakeChurchEazy account is ready. Your Growth access starts when you connect OBS, so your trial time is reserved for when you can actually use the product.`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your MakeChurchEazy account is ready. Your Growth access starts when you connect OBS, so your trial time is reserved for when you can actually use the product.`)}
         ${card([
           ["First step", "Open MakeChurchEazy Desktop"],
           ["Then", "Connect OBS and present one verse"],
@@ -1049,30 +1068,29 @@ export function activationRequiredWelcomeEmail(params: {
 export const welcomeTrialActivatedEmail = trialActivatedEmail;
 
 export function trialDay1ActivationEmail(params: TrialEmailParams): SendEmailOptions {
-  const { userName, userEmail, trialDays, trialEndsAt } = params;
-  const endDate = new Date(trialEndsAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const { userName, userEmail, trialEndsAt } = params;
 
   return {
     to: userEmail,
-    subject: "Get your first presentation running — MakeChurchEazy",
+    subject: `Lyrics ready before service?`,
     html: wrap(
-      "Activation",
+      "Test your lyrics before service starts.",
       `
-        ${heading("Ready to get started?")}
-        ${paragraph(`Hi ${userName}, your Growth Trial is going strong! Here's a quick checklist to get your first presentation running:`)}
-        ${card([
-        ["Trial status", `${trialDays} days remaining`],
-        ["Trial ends", endDate],
-      ])}
-        ${paragraph("<strong style=\"color:#0f172a;\">Quick setup checklist:</strong>")}
-        ${paragraph("✓ Download MakeChurchEazy<br>✓ Pair your first device<br>✓ Connect OBS<br>✓ Run your first presentation")}
-        ${button(`${APP_URL}/dashboard`, "Complete Setup")}
-        ${paragraph("Need help? Visit our community for guides and support.", { color: "#94a3b8" })}
-  `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`Most lyrics problems show up when service has already started: the song is not there, or the words are too small to read from the back.`)}
+        ${paragraph(`Do this before the choir starts, or the day before:`)}
+        ${steps([
+          "Open OBS and MakeChurchEazy. Make sure it shows <strong>Connected</strong>.",
+          "Go to the <strong>Worship</strong> tab and add a new song. Paste the lyrics, or search for them online.",
+          "Click the first slide. The lyrics appear on your OBS screen.",
+          "Ask someone to stand at the back and read it. If they squint, make the text bigger.",
+        ])}
+        ${obsSetupNote()}
+        ${button(`${APP_URL}/dashboard`, "Open MakeChurchEazy")}
+        ${paragraph(`<strong>P.S.</strong> Tomorrow: what to do when the pastor calls a verse you did not plan.`)}
+        ${trialLeftLine(trialEndsAt)}
+      `,
+      churchBanner("Lyrics ready", "before service?"),
     ),
   };
 }
@@ -1091,7 +1109,7 @@ export function activationNudgeEmail(params: {
       "Activation reminder",
       `
         ${heading("Let's get your first result")}
-        ${paragraph(`Hi ${userName}, the fastest way to see MakeChurchEazy's value is to connect OBS and present one Bible verse. ${activationRequired ? `Your ${trialDays}-day trial starts after that first activation, so you have the full window to test it.` : "Your trial is already running, so this is a good time to try it."}`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, the fastest way to see MakeChurchEazy's value is to connect OBS and present one Bible verse. ${activationRequired ? `Your ${trialDays}-day trial starts after that first activation, so you have the full window to test it.` : "Your trial is already running, so this is a good time to try it."}`)}
         ${paragraph("1. Open MakeChurchEazy Desktop<br>2. Connect OBS<br>3. Open Bible and push one verse to OBS")}
         ${button(`${APP_URL}/dashboard`, "Continue Setup")}
         ${paragraph(`If something stopped you, <a href="${APP_URL}/dashboard?activationSurvey=1" style="color:{{brand.primaryColor}};font-weight:600;">tell us what happened</a>.`, { color: "#94a3b8" })}
@@ -1101,61 +1119,44 @@ export function activationNudgeEmail(params: {
 }
 
 export function trialDay3FeatureDiscoveryEmail(params: TrialEmailParams): SendEmailOptions {
-  const { userName, userEmail, trialDays, trialEndsAt } = params;
-  const endDate = new Date(trialEndsAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const { userName, userEmail, trialEndsAt } = params;
 
   return {
     to: userEmail,
-    subject: "Have you tried Speech-to-Scripture yet? — MakeChurchEazy",
+    subject: `The pastor says "turn to Psalm 23"`,
     html: wrap(
-      "Feature discovery",
+      "Be ready for the verse you didn’t plan.",
       `
-        ${heading("Try Speech-to-Scripture")}
-        ${paragraph(`Hi ${userName}, have you tried our Speech-to-Scripture feature yet? It transcribes sermons in real time and displays scripture on screen automatically.`)}
-        ${card([
-        ["Trial status", `${trialDays} days remaining`],
-        ["Trial ends", endDate],
-      ])
-      }
-        ${paragraph("<strong style=\"color:#0f172a;\">Features to explore:</strong>")}
-        ${paragraph("• <strong>Speech-to-Scripture</strong> — Transcribe sermons in real time<br>• <strong>Live Translation</strong> — Translate to 50+ languages<br>• <strong>AI Summaries</strong> — Auto-generate sermon notes")}
-        ${button(`${APP_URL}/library`, "Explore Features")}
-        ${paragraph("These features are included in your trial and available with the Growth plan.", { color: "#94a3b8" })}
-  `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`The verse nobody planned is the stressful one. You have two quick ways to handle it.`)}
+        ${paragraph(`<strong>Type it.</strong> In the Bible tab, type the book and chapter, for example <strong>psalm 23</strong>, and click the verse.`)}
+        ${paragraph(`<strong>Let the app listen.</strong> Open <strong>Verse AI</strong>, choose your microphone and click <strong>Start Listening</strong>. When the pastor says a verse, it shows up as a suggestion. Tap it to put it on the screen.`)}
+        ${paragraph(`One honest tip: read the verse before it goes to the congregation. Verse AI needs internet, so try it before Sunday.`)}
+        ${button(`${APP_URL}/dashboard`, "Open MakeChurchEazy")}
+        ${trialLeftLine(trialEndsAt)}
+      `,
+      churchBanner("Be ready for", "any verse."),
     ),
   };
 }
 
 export function trialDay5FeatureDrivingEmail(params: TrialEmailParams): SendEmailOptions {
-  const { userName, userEmail, trialDays, trialEndsAt } = params;
-  const endDate = new Date(trialEndsAt).toLocaleDateString("en-US", {
-    year: "numeric",
-    month: "long",
-    day: "numeric",
-  });
+  const { userName, userEmail, trialEndsAt } = params;
 
   return {
     to: userEmail,
-    subject: "Most churches start here — MakeChurchEazy",
+    subject: `Keep Sunday’s message`,
     html: wrap(
-      "Feature driving",
+      "The sermon ends on Sunday. The message doesn’t have to.",
       `
-        ${heading("Most churches start here")}
-        ${paragraph(`Hi ${userName}, you're halfway through your Growth Trial! Here are the features most churches use first:`)}
-        ${card([
-        ["Trial status", `${trialDays} days remaining`],
-        ["Trial ends", endDate],
-      ])
-      }
-        ${paragraph("<strong style=\"color:#0f172a;\">Popular features:</strong>")}
-        ${paragraph("• <strong>Translation</strong> — Reach your entire congregation in their language<br>• <strong>AI Summaries</strong> — Auto-generate sermon notes and bulletins<br>• <strong>OBS Integration</strong> — Direct broadcast control from the app")}
-        ${button(`${APP_URL}/library`, "Try These Features")}
-        ${paragraph("You have full access during your trial. Upgrade anytime to keep using these features.", { color: "#94a3b8" })}
-  `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`Here is one idea for Monday. Next service, open <strong>Verse AI</strong> and click <strong>Start Listening</strong> while the pastor preaches. The words appear in <strong>Live Transcript</strong>.`)}
+        ${paragraph(`After service, download the transcript (TXT or SRT) and share the verses and key points with your Bible study group.`)}
+        ${paragraph(`It uses your credits and needs internet, so test it once before you rely on it.`)}
+        ${button(`${APP_URL}/dashboard`, "Open MakeChurchEazy")}
+        ${trialLeftLine(trialEndsAt)}
+      `,
+      churchBanner("Keep Sunday’s", "message."),
     ),
   };
 }
@@ -1170,15 +1171,16 @@ export function trialEndingSoonEmail(params: TrialEmailParams): SendEmailOptions
 
   return {
     to: userEmail,
-    subject: `Your trial ends in ${trialDays} day${trialDays === 1 ? "" : "s"} — MakeChurchEazy`,
+    subject: `Your trial ends on ${endDate}`,
     html: wrap(
-      "Trial ending soon",
+      "A reminder for your team.",
       `
-        ${heading("Trial ending soon")}
-        ${paragraph(`Hi ${userName}, your Growth Trial ends in <strong style="color:#0f172a;">${trialDays} day${trialDays === 1 ? "" : "s"}</strong> on ${endDate}.`)}
-        ${paragraph("After your trial ends, your account will return to the Free plan with limited access. Upgrade now to keep all Growth features.")}
-        ${button(`${APP_URL}/dashboard`, "Upgrade Now")}
-  `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`Your Growth trial ends on <strong>${endDate}</strong>, in ${trialDays} day${trialDays === 1 ? "" : "s"}. We hope it’s been helpful to your church.`)}
+        ${paragraph(`To keep using Growth, choose a plan before then. Otherwise you’ll move to the free plan, which has room for fewer songs and videos.`)}
+        ${button(`${APP_URL}/subscription/plans`, "Compare plans")}
+      `,
+      churchBanner("A reminder", "for your team."),
     ),
   };
 }
@@ -1193,22 +1195,16 @@ export function trial1DayRemainingEmail(params: TrialEmailParams): SendEmailOpti
 
   return {
     to: userEmail,
-    subject: "Your trial ends tomorrow — MakeChurchEazy",
+    subject: `Your MakeChurchEazy trial ends tomorrow`,
     html: wrap(
-      "Trial ending",
+      "One more day.",
       `
-        ${heading("Your trial ends tomorrow")}
-        ${paragraph(`Hi ${userName}, your Growth Trial ends tomorrow on ${endDate}.`)}
-        ${paragraph("Here's what you've accomplished during your trial:")}
-        ${card([
-        ["Trial ends", "Tomorrow"],
-        ["Upgrade to keep", "Translation, Speech-to-Scripture, AI Summaries"],
-      ])
-      }
-        ${paragraph("Upgrade now to avoid interruption and keep all your premium features.")}
-        ${button(`${APP_URL}/dashboard`, "Upgrade Now")}
-        ${paragraph("You can also continue with the Free plan with limited access.", { color: "#94a3b8" })}
-  `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`Thank you for trying MakeChurchEazy with your church. Tomorrow, <strong>${endDate}</strong>, is the last day of your Growth trial.`)}
+        ${paragraph(`If you’d like to keep Growth, choose it before your trial ends. You can also stay with us on the free plan.`)}
+        ${button(`${APP_URL}/subscription/plans`, "Compare plans")}
+      `,
+      churchBanner("One more", "day."),
     ),
   };
 }
@@ -1223,20 +1219,17 @@ export function trialExpiredEmail(
   const { userName, userEmail, freeCredits = 25 } = params;
   return {
     to: userEmail,
-    subject: "Your trial has ended — MakeChurchEazy",
+    subject: `Your trial has ended. Here’s what happens next`,
     html: wrap(
-      "Trial ended",
+      "Thank you for trying us.",
       `
-        ${heading("Trial ended")}
-        ${paragraph(`Hi ${userName}, your Growth Trial has ended. Your account has been returned to the Free plan.`)}
-        ${card([
-        ["Free plan limits", `${freeCredits.toLocaleString()} Credits/month, 1 Device`],
-        ["Upgrade to restore", "Translation, Speech-to-Scripture, AI Features"],
-      ])
-      }
-        ${paragraph("Upgrade anytime to unlock more features and credits.")}
-        ${button(`${APP_URL}/dashboard`, "View Plans")}
-  `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`How did it go at church? Your Growth trial has ended and you’re now on the free plan.`)}
+        ${paragraph(`You can still show songs and Bible verses during worship. Some songs and videos may be unavailable under the free plan, but the ones you saved haven’t been deleted.`)}
+        ${card([["Monthly credits on Free", freeCredits.toLocaleString()]])}
+        ${button(`${APP_URL}/subscription/plans`, "Compare plans")}
+      `,
+      churchBanner("Thank you", "for trying us."),
     ),
   };
 }
@@ -1252,18 +1245,86 @@ export function reEngagementEmail(
   const { userName, userEmail, unsubscribeUrl } = params;
   return {
     to: userEmail,
-    subject: "We miss you at MakeChurchEazy",
+    subject: `How did your first service go?`,
     html: wrap(
-      "We miss you",
+      "We’d love to hear from you.",
       `
-        ${heading("We miss you!")}
-        ${paragraph(`Hi ${escapeEmailText(userName)}, it's been a week since your free trial ended. Your church community is waiting, and we'd love to have you back.`)}
-        ${paragraph("While you were away, here's what churches using MakeChurchEazy have been doing:")}
-        ${paragraph("• <strong>Delivered 1,000+ presentations</strong> across congregations<br>• <strong>Translated services</strong> for multilingual communities<br>• <strong>Transcribed sermons</strong> with Speech-to-Scripture<br>• <strong>Generated sermon notes</strong> with AI Summaries")}
-        ${button(`${APP_URL}/subscription/plans`, "See plans")}
-        ${paragraph(`Questions? Reply to this email or reach us at <a href="mailto:${SUPPORT_EMAIL}" style="color:{{brand.primaryColor}};">${SUPPORT_EMAIL}</a>.`, { color: "#94a3b8", mt: 8 })}
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`It’s been a week since your trial ended. Did you get to use MakeChurchEazy at church?`)}
+        ${paragraph(`If something didn’t work the way you hoped, <a href="mailto:${SUPPORT_EMAIL}">tell us what happened</a>. We’d love to help, even if you’re not ready to come back.`)}
+        ${button(`${APP_URL}/subscription/plans`, "Compare plans")}
         ${unsubscribeUrl ? unsubscribeFooter(unsubscribeUrl) : ""}
-  `
+      `,
+      churchBanner("We’d love to", "hear from you."),
+    ),
+  };
+}
+
+export function inactiveNudgeEmail(
+  params: {
+    userName: string;
+    userEmail: string;
+    daysAway: number;
+    /** Marketing emails carry a one-click unsubscribe link. */
+    unsubscribeUrl?: string;
+  }
+): SendEmailOptions {
+  const { userName, userEmail, daysAway, unsubscribeUrl } = params;
+  return {
+    to: userEmail,
+    subject: `Did something get in the way?`,
+    html: wrap(
+      "Did something get in the way?",
+      `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`It’s been ${daysAway} days since you last opened MakeChurchEazy. That’s normal. Sunday is busy.`)}
+        ${paragraph(`If nothing showed on the screen, check these:`)}
+        ${steps([
+          "OBS is open, and MakeChurchEazy shows <strong>Connected</strong>.",
+          "In the <strong>Bible</strong> tab, search a verse and click it.",
+          `Still blank? <a href="mailto:${SUPPORT_EMAIL}">Reply to this email</a> with one line and we will help you fix it.`,
+        ])}
+        ${button(`${APP_URL}/dashboard`, "Open MakeChurchEazy")}
+        ${unsubscribeUrl ? unsubscribeFooter(unsubscribeUrl) : ""}
+      `,
+      churchBanner("Did something", "get in the way?"),
+    ),
+  };
+}
+
+/**
+ * A newsletter that opens with a problem churches know (a laptop that hangs mid-service) and then
+ * introduces MakeChurchEazy. The story is written by the sender each time and passed in as
+ * plain text (blank lines start a new paragraph); it is escaped here.
+ */
+export function churchProblemsNewsletterEmail(params: {
+  userName: string;
+  userEmail: string;
+  storyText: string;
+  unsubscribeUrl?: string;
+}): SendEmailOptions {
+  const { userName, userEmail, storyText, unsubscribeUrl } = params;
+  const story = storyText
+    .split(/\n{2,}/)
+    .map((block) => block.trim())
+    .filter(Boolean)
+    .map((block) => paragraph(escapeEmailText(block).replace(/\n/g, "<br />")))
+    .join("");
+  return {
+    to: userEmail,
+    subject: `Does your church laptop hang?`,
+    html: wrap(
+      "Does your church laptop hang on Sunday?",
+      `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`You are in the middle of service. The Bible is open in one window, the lyrics in another, and OBS in a third. You switch, the laptop freezes, and the whole church is watching a stuck screen.`)}
+        ${story}
+        ${paragraph(`That is why MakeChurchEazy was built. It puts the Bible, praise and worship lyrics, lower thirds, countdowns and announcements in one place, right inside OBS, so your team stops switching between apps.`)}
+        ${paragraph(`It also sets up and updates its own sources in OBS, so you do not build scenes by hand.`)}
+        ${button(`${APP_URL}/downloads`, "See how it works")}
+        ${unsubscribeUrl ? unsubscribeFooter(unsubscribeUrl) : ""}
+      `,
+      churchBanner("Does your church", "laptop hang?"),
     ),
   };
 }
@@ -1287,14 +1348,14 @@ export function newDeviceLoginEmail(
       "New device login",
       `
         ${heading("New device connected")}
-        ${paragraph(`Hi ${userName}, a new device was connected to your MakeChurchEazy account:`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, a new device was connected to your MakeChurchEazy account:`)}
         ${card([
         ["Device", `${deviceName} (${deviceOs})`],
         ["Login time", loginTime],
       ])
       }
         ${paragraph("If this wasn't you, please contact our support team immediately so we can secure your account.")}
-        ${button(`mailto:${SUPPORT_EMAIL}`, "Contact Support")}
+        ${button(`mailto:${SUPPORT_EMAIL}`, "Contact support")}
         ${paragraph(`For your security, we recommend reviewing your <a href="${APP_URL}/settings" style="color:{{brand.primaryColor}};">account settings</a> and ensuring two-factor authentication is enabled.`, { color: "#94a3b8", mt: 16 })}
   `
     ),
@@ -1308,9 +1369,12 @@ export function subscriptionExpiringSoonEmail(
     planName: string;
     expiresAt: string;
     daysLeft: number;
+    /** Plan id (basic, growth...) and cycle, so the button opens checkout for that plan. */
+    plan?: string | null;
+    billingCycle?: string | null;
   }
 ): SendEmailOptions {
-  const { userName, userEmail, planName, expiresAt, daysLeft } = params;
+  const { userName, userEmail, planName, expiresAt, daysLeft, plan, billingCycle } = params;
   const expiryDate = new Date(expiresAt).toLocaleDateString("en-US", {
     year: "numeric",
     month: "long",
@@ -1324,10 +1388,10 @@ export function subscriptionExpiringSoonEmail(
       "Subscription expiring",
       `
         ${heading("Subscription expiring soon")}
-        ${paragraph(`Hi ${userName}, your <strong style="color:#0f172a;">${planName}</strong> subscription expires in <strong style="color:#0f172a;">${daysLeft} day${daysLeft === 1 ? "" : "s"}</strong> on ${expiryDate}.`)}
-        ${paragraph("To keep your access to all features without interruption, renew your subscription before it expires.")}
-        ${button(`${APP_URL}/dashboard`, "Renew Subscription")}
-        ${paragraph("After expiry, your account will return to the Free plan with limited access.", { color: "#94a3b8" })}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your <strong style="color:#0f172a;">${planName}</strong> subscription expires in <strong style="color:#0f172a;">${daysLeft} day${daysLeft === 1 ? "" : "s"}</strong> on ${expiryDate}.`)}
+        ${paragraph("You can renew today without losing any days. Your next payment period starts when this one ends.")}
+        ${button(renewCheckoutUrl(plan, billingCycle), "Renew now")}
+        ${paragraph("If you don’t renew, your church will move to the free plan.", { color: "#94a3b8" })}
   `
     ),
   };
@@ -1348,12 +1412,12 @@ export function paymentReceiptEmail(
   const { userName, userEmail, planName, amount, billingCycle, paidAt, receiptNumber, invoiceUrl } = params;
   return {
     to: userEmail,
-    subject: `Payment receipt — ${planName} `,
+    subject: `Payment receipt — ${planName}`,
     html: wrap(
       "Payment receipt",
       `
         ${heading("Payment receipt")}
-        ${paragraph(`Hi ${userName}, your payment has been processed successfully.`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, thank you for your payment. Here’s a receipt for your church’s records.`)}
         ${card([
         ["Plan", planName],
         ["Amount", amount],
@@ -1405,73 +1469,15 @@ export function planUpgradeEmail(
     html: wrap(
       "Plan upgraded",
       `
-        ${heading("You've upgraded!")}
-        ${paragraph(`Hi ${userName}, congratulations on upgrading from <strong style="color:#0f172a;">${fromPlan}</strong> to <strong style="color:#0f172a;">${toPlan}</strong>!`)}
-        ${paragraph("Here are the features you've just unlocked:")}
+        ${heading("Your new plan is ready")}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, congratulations on upgrading from <strong style="color:#0f172a;">${fromPlan}</strong> to <strong style="color:#0f172a;">${toPlan}</strong>!`)}
+        ${paragraph("Here’s what’s new for your team.")}
         ${featuresList}
-        ${button(`${APP_URL}/dashboard`, "Go to Dashboard")}
-        ${paragraph("Your new plan is active immediately. Enjoy the new features!", { color: "#94a3b8" })}
+        ${button(`${APP_URL}/dashboard`, "Open dashboard")}
+        ${paragraph("You can start using your new plan today.", { color: "#94a3b8" })}
       `
     ),
   };
-}
-
-// What each paid plan switches on, written for the people who run Sunday.
-// Kept in step with dashboard/app/pricing/pricing-data.ts.
-const PLAN_UNLOCKS: Record<string, Array<{ title: string; detail: string }>> = {
-  basic: [
-    { title: "Unlimited songs, lyrics & media", detail: "Bring your whole worship library — no 10-item cap." },
-    { title: "Every Bible version", detail: "Switch translations live, mid-sermon, in one click." },
-    { title: "Automatic OBS scenes", detail: "Your scenes and sources build themselves. No manual setup." },
-    { title: "Multistream from OBS", detail: "Go live on more than one platform at once — 10 hours a month, no plugin." },
-    { title: "Voice to Scripture", detail: "Say the verse; it appears on screen. 4 hours a month." },
-  ],
-  growth: [
-    { title: "Unlimited songs, lyrics & media", detail: "Bring your whole worship library — no 10-item cap." },
-    { title: "Every Bible version", detail: "Switch translations live, mid-sermon, in one click." },
-    { title: "Automatic OBS scenes", detail: "Your scenes and sources build themselves. No manual setup." },
-    { title: "Multistream to YouTube & Facebook", detail: "Stream to both at the same time, straight from OBS — 20 hours a month." },
-    { title: "Cloud sync for your team", detail: "Songs, lyrics and media follow every operator, on every computer." },
-    { title: "Mobile control app", detail: "Run slides and lyrics from your phone anywhere in the room." },
-    { title: "Lower thirds & sermon export", detail: "Polished name straps, prayer bars and sermon notes in minutes." },
-    { title: "Voice to Scripture — 10 hours", detail: "The preacher says the verse; it's on screen before they finish." },
-    { title: "Priority support", detail: "Your questions jump the queue." },
-  ],
-  pro: [
-    { title: "Everything in Growth", detail: "Cloud sync, mobile control, lower thirds, every Bible version and more." },
-    { title: "Multistream — 40 hours a month", detail: "Broadcast to every platform you use, all at once." },
-    { title: "Multi-campus content sync", detail: "One library, kept in step across all your campuses." },
-    { title: "Voice to Scripture — 20 hours", detail: "Hands-free scripture for every service, every campus." },
-    { title: "Direct phone support", detail: "A direct line to our team when it matters." },
-  ],
-};
-
-function planUnlockList(plan: string): string {
-  const items = PLAN_UNLOCKS[plan.trim().toLowerCase()] || PLAN_UNLOCKS.growth;
-  return `
-    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:4px 0 24px;">
-      <tr>
-        <td style="background:${C.surface};border:1px solid ${C.border};border-radius:12px;padding:8px 20px;">
-          <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
-            ${items
-              .map(
-                (item, i) => `
-                  <tr>
-                    <td width="30" valign="top" style="padding:${i === 0 ? 14 : 12}px 10px 12px 0;${i ? `border-top:1px solid ${C.border};` : ""}">
-                      <span style="display:inline-block;width:22px;height:22px;border-radius:50%;background:{{brand.primaryColor}};color:#FFFFFF;font-family:${FONT};font-size:13px;font-weight:700;line-height:22px;text-align:center;">&#10003;</span>
-                    </td>
-                    <td valign="top" style="padding:${i === 0 ? 14 : 12}px 0 12px;${i ? `border-top:1px solid ${C.border};` : ""}">
-                      <p style="margin:0;font-family:${FONT};font-size:15px;font-weight:600;color:${C.text};line-height:1.4;">${escapeEmailText(item.title)}</p>
-                      <p style="margin:2px 0 0;font-family:${FONT};font-size:14px;color:${C.muted};line-height:1.55;">${escapeEmailText(item.detail)}</p>
-                    </td>
-                  </tr>`
-              )
-              .join("")}
-          </table>
-        </td>
-      </tr>
-    </table>
-  `;
 }
 
 export function adminTemporaryPlanGrantedEmail(params: {
@@ -1493,19 +1499,13 @@ export function adminTemporaryPlanGrantedEmail(params: {
 
   return {
     to: userEmail,
-    subject: `You've been upgraded to ${newPlan} 🎉 — on us until ${endDate}`,
+    subject: `Enjoy ${newPlan} free until ${endDate}`,
     html: wrap(
       `You're on ${newPlan}`,
       `
-        <p style="margin:0 0 10px;font-family:${FONT};font-size:12px;font-weight:700;color:{{brand.accentColor}};text-transform:uppercase;letter-spacing:0.12em;">Upgrade unlocked</p>
-        ${heading(`${firstName}, you're on ${plan} — free until ${endDate}`)}
-        ${paragraph(`Good news: we've upgraded your MakeChurchEazy account to <strong style="color:${C.text};">${plan}</strong>, on us. Everything below is switched on right now — so make this Sunday your smoothest service yet.`)}
-        ${reason ? paragraph(`<em>${escapeEmailText(reason)}</em>`, { color: C.muted }) : ""}
-        <p style="margin:8px 0 10px;font-family:${FONT};font-size:13px;font-weight:600;color:${C.text};text-transform:uppercase;letter-spacing:0.08em;">What you get with ${plan}</p>
-        ${planUnlockList(newPlan)}
-        <p style="margin:8px 0 10px;font-family:${FONT};font-size:13px;font-weight:600;color:${C.text};text-transform:uppercase;letter-spacing:0.08em;">Start in 30 seconds</p>
-        ${paragraph(`<strong style="color:${C.text};">1.</strong> Open MakeChurchEazy on your computer (already open? restart it).<br/><strong style="color:${C.text};">2.</strong> Your ${plan} features appear on their own — no code, no card.<br/><strong style="color:${C.text};">3.</strong> Try one today: turn on Voice to Scripture or sync your songs to the cloud.`)}
-        ${button(`${APP_URL}/download`, "Open MakeChurchEazy")}
+        ${heading(`${firstName}, enjoy ${plan} on us`)}
+        ${paragraph(`Our team has given your church free access to ${plan} until ${endDate}. Open MakeChurchEazy on your church computer to get started. If it’s already open, restart it.`)}
+        ${reason ? paragraph(escapeEmailText(reason), { color: C.muted }) : ""}
         ${card([
           ["Your plan", plan],
           ["Free until", endDate],
@@ -1533,12 +1533,12 @@ export function adminTemporaryPlanEndedEmail(params: {
       "Temporary access ended",
       `
         ${heading("Temporary access ended")}
-        ${paragraph(`Hi ${userName}, your temporary <strong style="color:#0f172a;">${endedPlan}</strong> access has ${endedByAdmin ? "been ended by an admin" : "expired"}.`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your temporary <strong style="color:#0f172a;">${endedPlan}</strong> access has ${endedByAdmin ? "been ended by an admin" : "expired"}.`)}
         ${card([
         ["Current plan", "Free"],
         ["What happens now", "Your account continues on the Free plan"],
       ])}
-        ${paragraph("Bible presentation, worship presentation, media management, OBS integration, themes, and lower thirds are still available according to your Free plan limits.")}
+        ${paragraph("You can still show Bible verses and song lyrics during worship. Your free plan has room for fewer songs and videos.")}
         ${button(`${APP_URL}/subscription/plans`, "View Plans")}
       `
     ),
@@ -1557,17 +1557,17 @@ export function ambassadorWelcomeEmail(params: {
     html: wrap(
       "Ambassador Program",
       `
-        ${heading("Congratulations!")}
-        ${paragraph(`Hi ${name},`)}
-        ${paragraph("You have been selected as a <strong style=\"color:#1D4ED8;\">MakeChurchEazy Ambassador</strong>. Your account has been upgraded to Ambassador status.")}
-        ${paragraph("<strong>Your Ambassador Benefits:</strong>")}
+        ${heading("Welcome, Ambassador!")}
+        ${paragraph(`Hi ${escapeEmailText(name)},`)}
+        ${paragraph("You have been selected as a <strong style=\"color:#1D4ED8;\">MakeChurchEazy Ambassador</strong>. We’re grateful you’re helping other churches get started.")}
+        ${paragraph("<strong>Your ambassador benefits</strong>")}
         ${card([
         ["Plan", "Growth (Full Access)"],
         ["Credits", `${credits.toLocaleString()} credits`],
         ["Access Until", expiresAt],
       ])}
-        ${paragraph("Thank you for helping churches discover MakeChurchEazy. As an Ambassador, you have full access to Growth features to share with your community.")}
-        ${button(`${APP_URL}/dashboard`, "Go to Dashboard")}
+        ${paragraph("When a church asks how you use MakeChurchEazy, show them a song or Bible passage from your own Sunday service.")}
+        ${button(`${APP_URL}/dashboard`, "Open dashboard")}
         ${paragraph("If you have any questions, reply to this email or contact our support team.", { color: "#94a3b8" })}
       `
     ),
@@ -1628,7 +1628,7 @@ export function discountOfferEmail(params: DiscountOfferEmailParams): SendEmailO
 
   const promoBox = promoCode
     ? `
-      <div style="background:${C.surface};border:1px dashed {{brand.primaryColor}};border-radius:8px;padding:22px;text-align:center;margin:8px 0 24px;">
+      <div style="background:${C.surface};border:1px dashed {{brand.primaryColor}};border-radius:4px;padding:22px;text-align:center;margin:8px 0 24px;">
         <p style="margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:${C.muted};">Your promo code</p>
         <div style="font-family:'SFMono-Regular',Consolas,Menlo,monospace;font-size:26px;font-weight:700;letter-spacing:0.12em;color:{{brand.primaryColor}};">${promoCode}</div>
         <p style="margin:10px 0 0;font-size:15px;font-weight:600;color:${C.text};">${offerSummary}</p>
@@ -1636,7 +1636,7 @@ export function discountOfferEmail(params: DiscountOfferEmailParams): SendEmailO
     `
     : trialExtensionDays
       ? `
-      <div style="background:${C.surface};border:1px dashed #22C55E;border-radius:8px;padding:22px;text-align:center;margin:8px 0 24px;">
+      <div style="background:${C.surface};border:1px dashed #22C55E;border-radius:4px;padding:22px;text-align:center;margin:8px 0 24px;">
         <p style="margin:0 0 8px;font-size:12px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#15803D;">Trial extended</p>
         <div style="font-size:26px;font-weight:700;color:#15803D;">+${trialExtensionDays} days free</div>
         <p style="margin:10px 0 0;font-size:15px;font-weight:600;color:${C.text};">Your trial has been extended! Continue using all features without interruption.</p>
@@ -1686,6 +1686,80 @@ export interface OfferJourneyEmailParams {
   /** When the offer closes (ISO). */
   closesAt: string;
   unsubscribeUrl: string;
+  /** Big banner at the top; without it the email is plain text. */
+  hero?: OfferHero;
+}
+
+const offerStyles = `
+  .offer-action:hover {text-decoration:underline !important;}
+  .offer-action:focus-visible {outline:3px solid ${C.surface};outline-offset:3px;}
+  @media only screen and (max-width:560px) {
+    .offer-title {font-size:36px !important;}
+    .offer-copy {padding:20px 0 24px 24px !important;}
+    .offer-ticket {padding:20px !important;}
+    .offer-value {font-size:24px !important;}
+    .offer-head {padding:24px 24px 8px !important;}
+    .offer-shell {padding:0 !important;}
+    .offer-separator {display:none !important;}
+    .offer-end {display:block !important;}
+  }
+  @media only screen and (max-width:445px) {
+    .offer-title {font-size:30px !important;}
+    .offer-copy {padding:16px 0 20px 24px !important;}
+  }
+  @media only screen and (max-width:375px) {
+    .offer-title {font-size:26px !important;}
+    .offer-ticket {padding:16px !important;}
+  }`;
+
+function offerBanner(hero: OfferHero): string {
+  const art = hero.isTrial ? "timi-trial-low-cut" : "timi-unlocked";
+  return `
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="table-layout:fixed;background:{{brand.primaryColor}};border-collapse:collapse;">
+      <tr><td class="offer-head" colspan="2" style="padding:28px 40px 0;">${wordmark("markLightUrl", C.surface, 21)}</td></tr>
+      <tr>
+        <td width="51%" valign="middle" class="offer-copy" style="width:51%;padding:24px 0 32px 40px;">
+          <h1 class="offer-title" style="margin:0;font-family:${FONT};font-size:48px;line-height:1.05;letter-spacing:-0.045em;font-weight:800;color:${C.surface};">${escapeEmailText(hero.headline)}<br><span style="color:${C.offerGold};">${escapeEmailText(hero.highlight)}</span></h1>
+        </td>
+        <td width="49%" valign="bottom" style="width:49%;padding:${hero.isTrial ? "12px 12px 20px 0" : "12px 0 0"};line-height:0;font-size:0;">
+          <img src="${EMAIL_ASSET_BASE}/${art}.png" alt="" width="${hero.isTrial ? 260 : 294}" style="display:block;width:100%;max-width:${hero.isTrial ? 260 : 294}px;height:auto;border:0;">
+        </td>
+      </tr>
+    </table>`;
+}
+
+function offerTicket(hero: OfferHero, params: OfferJourneyEmailParams, until: string): string {
+  const { primary, promoCode, secondary } = params;
+  return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background:${C.text};border-radius:6px;">
+      <tr><td class="offer-ticket" style="padding:24px 28px;font-family:${FONT};color:${C.surface};">
+        <h2 class="offer-value" style="margin:0 0 6px;font-size:28px;line-height:1.2;letter-spacing:-0.025em;color:${C.surface};">${escapeEmailText(hero.offer)}</h2>
+        <p style="margin:0 0 18px;font-size:15px;line-height:1.5;color:${C.border};">${escapeEmailText(hero.terms)}</p>
+        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border-collapse:collapse;">
+          <tr><td align="center" style="background:${C.offerGold};border-radius:4px;">
+            <a class="offer-action" href="${escapeEmailText(primary.url)}" target="_blank" style="display:block;padding:15px 10px;font-family:${FONT};font-size:16px;font-weight:700;line-height:1.35;color:${C.text};text-decoration:none;">${escapeEmailText(hero.action)}&nbsp; &rarr;</a>
+          </td></tr>
+        </table>
+        ${secondary ? `<p style="margin:12px 0 0;text-align:center;font-size:14px;"><a href="${escapeEmailText(secondary.url)}" style="color:${C.surface};">${escapeEmailText(secondary.label)}</a></p>` : ""}
+        ${until || (secondary && promoCode) ? `<p style="margin:16px 0 0;padding-top:14px;border-top:1px dashed ${C.muted};font-size:13px;line-height:1.6;text-align:center;color:${C.border};">
+          ${secondary && promoCode ? `<span style="display:inline-block;">Discount code&nbsp; <strong style="letter-spacing:0.04em;color:${C.surface};">${escapeEmailText(promoCode)}</strong></span>` : ""}
+          ${until && secondary && promoCode ? '<span class="offer-separator">&nbsp;&nbsp;&middot;&nbsp;&nbsp;</span>' : ""}
+          ${until ? `<span class="offer-end" style="display:inline-block;">Offer ends ${until}</span>` : ""}
+        </p>` : ""}
+      </td></tr>
+    </table>`;
+}
+
+function offerFooter(url: string): string {
+  const link = `color:${C.body};text-decoration:underline;`;
+  return `
+    <tr><td class="mce-pad" style="padding:22px 40px 26px;border-top:1px solid ${C.border};font-family:${FONT};background:${C.panel};font-size:12px;line-height:1.6;color:${C.body};">
+      <p style="margin:0 0 8px;"><a href="{{brand.websiteUrl}}" style="${link}">{{brand.appName}}</a>
+        &nbsp;&middot;&nbsp; <a href="{{brand.preferencesUrl}}" style="${link}">Preferences</a>
+        &nbsp;&middot;&nbsp; <a href="${escapeEmailText(url)}" style="${link}">Unsubscribe</a></p>
+      <p style="margin:0 0 8px;">{{#if recipient}}Sent to {{recipient}}. {{/if}}Unsubscribing won’t affect account, security or billing emails.</p>
+      <p style="margin:0;">&copy; {{year}} {{brand.appName}}. All rights reserved.</p>
+    </td></tr>`;
 }
 
 function formatEmailDate(iso: string): string {
@@ -1698,11 +1772,27 @@ export function offerJourneyEmail(params: OfferJourneyEmailParams): SendEmailOpt
   const { toEmail, name, subject, title, message, offerSummary, primary, secondary, promoCode, closesAt, unsubscribeUrl } = params;
   const greeting = name ? `Hi ${escapeEmailText(name)},` : "Hi there,";
   const until = formatEmailDate(closesAt);
-  const rows: [string, string][] = [["Your offer", escapeEmailText(offerSummary)]];
-  if (until) rows.push(["Open until", until]);
   const promoBox = promoCode
     ? `<p style="margin:0 0 18px;font-size:13px;color:#64748b;">Your code, applied automatically when you use the button: <strong style="font-family:monospace;letter-spacing:0.06em;color:#0f172a;">${escapeEmailText(promoCode)}</strong></p>`
     : "";
+  if (params.hero) {
+    const hero = params.hero;
+    return {
+      to: toEmail,
+      subject: hero.subject,
+      html: wrap(
+        escapeEmailText(hero.subject),
+        `<p style="margin:0 0 10px;font-size:17px;font-weight:600;color:${C.text};">${greeting}</p>
+         ${hero.intro.split(/\r?\n\s*\r?\n/).map((part) => paragraph(escapeEmailText(part))).join("")}
+         ${offerTicket(hero, params, until)}
+         <p style="margin:22px 0 0;font-size:14px;line-height:1.6;">${hero.isTrial ? 'Have a question? <a href="mailto:{{brand.supportEmail}}" style="color:{{brand.primaryColor}};font-weight:600;">Email our team</a>.' : 'Even if you’re not ready to come back, <a href="mailto:{{brand.supportEmail}}" style="color:{{brand.primaryColor}};font-weight:600;">we’d love to hear from you</a>.'}</p>`,
+        offerBanner(hero),
+        { preheader: hero.preheader, unsubscribeUrl, styles: offerStyles },
+      ),
+    };
+  }
+  const rows: [string, string][] = [["Your offer", escapeEmailText(offerSummary)]];
+  if (until) rows.push(["Open until", until]);
   return {
     to: toEmail,
     subject,
@@ -1744,7 +1834,7 @@ export function offerFreePeriodEndingEmail(params: OfferFreePeriodEndingEmailPar
     html: wrap(
       "Your free period is ending",
       `
-        ${heading("Keep Basic at half the price")}
+        ${heading("Your free time on Basic ends soon")}
         ${paragraph(greeting)}
         ${paragraph(`Your free Basic period ends on ${formatEmailDate(freeUntil) || "soon"}. If your team found it useful, you can keep going with ${percentOff}% off for your first ${months}.`, { mt: 10 })}
         ${card([["Your offer", `${percentOff}% off for ${months}`], ["Code", escapeEmailText(promoCode)]])}
@@ -1808,6 +1898,122 @@ export function adminBroadcastEmail(params: AdminBroadcastEmailParams): SendEmai
         ${ctaLabel && ctaUrl ? button(ctaUrl, ctaLabel) : ""}
         ${discount ? paragraph("The code is applied for you when you open the link. You can also enter it on the Plans page of your dashboard.", { color: "#94a3b8" }) : ""}
         ${unsubscribeFooter(unsubscribeUrl)}
+      `
+    ),
+  };
+}
+
+export interface AdminAccountActionEmailParams {
+  toEmail: string;
+  subject: string;
+  intro: string;
+  details?: string[];
+  summaryRows?: [label: string, value: string][];
+  /** A dashboard path such as "/support"; it is turned into a full link. */
+  ctaPath?: string;
+  ctaLabel?: string;
+}
+
+/** Tells a user that an administrator changed their account (Admin > Users actions). */
+export function adminAccountActionEmail(params: AdminAccountActionEmailParams): SendEmailOptions {
+  const { toEmail, subject, intro, details = [], summaryRows, ctaPath, ctaLabel } = params;
+  const ctaUrl = ctaPath ? `${APP_URL.replace(/\/+$/, "")}${ctaPath}` : undefined;
+  return {
+    to: toEmail,
+    subject,
+    html: wrap(
+      subject,
+      `
+        ${heading(escapeEmailText(subject))}
+        ${paragraph(escapeEmailText(intro))}
+        ${summaryRows && summaryRows.length > 0
+          ? card(summaryRows.map(([label, value]) => [escapeEmailText(label), escapeEmailText(value)]))
+          : ""}
+        ${details.map((line) => paragraph(escapeEmailText(line))).join("")}
+        ${ctaLabel && ctaUrl ? button(ctaUrl, ctaLabel) : ""}
+      `
+    ),
+  };
+}
+
+// ── Live help sessions ───────────────────────────────────────────────────────
+
+const LIVE_HELP_TOPIC_TEXT: Record<string, string> = {
+  setup: "getting set up",
+  problem: "a problem you are having",
+  question: "a question about the app",
+  other: "something else",
+};
+
+function liveHelpWhen(startsAt: Date): { date: string; lagosTime: string } {
+  const date = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Lagos", weekday: "long", month: "long", day: "numeric" }).format(startsAt);
+  const lagosTime = new Intl.DateTimeFormat("en-US", { timeZone: "Africa/Lagos", hour: "numeric", minute: "2-digit" }).format(startsAt);
+  return { date, lagosTime };
+}
+
+function liveHelpCard(params: { startsAt: Date; zones: { label: string; time: string }[]; topic: string }): string {
+  const { date, lagosTime } = liveHelpWhen(params.startsAt);
+  return card([
+    ["When", `${date}, ${lagosTime} Nigerian time`],
+    ...params.zones.filter((z) => z.label !== "Nigeria").map((z): [string, string] => [z.label, z.time]),
+    ["Length", "About 60 minutes"],
+    ["Help with", LIVE_HELP_TOPIC_TEXT[params.topic] || "your question"],
+  ]);
+}
+
+export function liveHelpConfirmationEmail(params: {
+  userName: string;
+  userEmail: string;
+  day: string;
+  startsAt: Date;
+  zones: { label: string; time: string }[];
+  meetUrl: string | null;
+  calendarUrl: string;
+  topic: string;
+  weekly: boolean;
+}): SendEmailOptions {
+  const { userName, userEmail, day, startsAt, zones, meetUrl, calendarUrl, topic, weekly } = params;
+  const { lagosTime } = liveHelpWhen(startsAt);
+  return {
+    to: userEmail,
+    subject: `Your live help session: ${day}, ${lagosTime} Nigerian time`,
+    html: wrap(
+      "Your live help session is booked",
+      `
+        ${heading("You're booked for live help")}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, we will help you live on Google Meet. Have the problem or question open on your screen so we can sort it out together.`)}
+        ${liveHelpCard({ startsAt, zones, topic })}
+        ${meetUrl
+          ? button(meetUrl, "Open Google Meet")
+          : paragraph("We will email you the Google Meet link before the session starts.")}
+        ${paragraph(`<a href="${escapeEmailText(calendarUrl)}" style="color:{{brand.primaryColor}};">Add it to your Google Calendar</a>. We will also remind you an hour before.${weekly ? " You asked to be reminded every week, so we will do that until you cancel in your dashboard." : ""}`, { color: "#94a3b8" })}
+      `
+    ),
+  };
+}
+
+export function liveHelpReminderEmail(params: {
+  userName: string;
+  userEmail: string;
+  day: string;
+  startsAt: Date;
+  zones: { label: string; time: string }[];
+  meetUrl: string;
+  topic: string;
+}): SendEmailOptions {
+  const { userName, userEmail, startsAt, zones, meetUrl, topic } = params;
+  const { lagosTime } = liveHelpWhen(startsAt);
+  return {
+    to: userEmail,
+    subject: `Starting in about an hour: live help at ${lagosTime} Nigerian time`,
+    html: wrap(
+      "Your live help session starts soon",
+      `
+        ${heading("Your live help starts soon")}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your live help session starts in about an hour. Join a few minutes early so we can start on time.`)}
+        ${liveHelpCard({ startsAt, zones, topic })}
+        ${button(meetUrl, "Open Google Meet")}
+        ${paragraph("Can't make it? You can change or cancel your booking any time from your dashboard.", { color: "#94a3b8" })}
       `
     ),
   };

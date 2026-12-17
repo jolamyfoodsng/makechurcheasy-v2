@@ -19,7 +19,7 @@ export async function GET(req: NextRequest) {
     const users = await db
       .collection("users")
       .find(
-        { ambassador: { $exists: true, $ne: null } },
+        { ambassador: { $exists: true, $ne: null }, status: { $ne: "deleted" } },
         { projection: { password: 0 } },
       )
       .sort({ "ambassador.grantedAt": -1 })

@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import type { AnnouncementInsights, RangeKey } from "../types";
-import { RANGES, clickRate, formatDateTime } from "../types";
+import { RANGES, clickRate } from "../types";
+import { formatAdminDate } from "@/components/admin/AdminUi";
 import { ViewsClicksChart } from "./ViewsClicksChart";
 
 interface AnnouncementAnalyticsProps {
@@ -15,8 +16,8 @@ export function AnnouncementAnalytics({ insights, range, onRangeChange }: Announ
   if (!insights) {
     return (
       <div className="adm-card adm-empty">
-        <div className="text-[var(--mce-admin-text)]">No data yet</div>
-        <div className="mt-1">Numbers show up once announcements have been shown to users.</div>
+        <div className="text-[var(--mce-admin-text)]">No analytics available</div>
+        <div className="mt-1">Numbers show up once announcements have been shown to users. If you expected data, reload the page; the list may have failed to load.</div>
       </div>
     );
   }
@@ -41,6 +42,7 @@ export function AnnouncementAnalytics({ insights, range, onRangeChange }: Announ
             <button
               key={item.key}
               type="button"
+              aria-pressed={range === item.key}
               className={`adm-seg__item ${range === item.key ? "adm-seg__item--active" : ""}`}
               onClick={() => onRangeChange(item.key)}
             >
@@ -73,14 +75,14 @@ export function AnnouncementAnalytics({ insights, range, onRangeChange }: Announ
           <div className="adm-card__head">
             <div className="adm-card__title">By announcement</div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="adm-tablewrap">
             <table className="adm-table">
               <thead>
                 <tr>
-                  <th>Announcement</th>
-                  <th className="adm-num">Views</th>
-                  <th className="adm-num">Clicks</th>
-                  <th className="adm-num">Rate</th>
+                  <th scope="col">Announcement</th>
+                  <th scope="col" className="adm-num">Views</th>
+                  <th scope="col" className="adm-num">Clicks</th>
+                  <th scope="col" className="adm-num">Rate</th>
                 </tr>
               </thead>
               <tbody>
@@ -114,14 +116,14 @@ export function AnnouncementAnalytics({ insights, range, onRangeChange }: Announ
           <div className="adm-card__head">
             <div className="adm-card__title">Latest clicks</div>
           </div>
-          <div className="overflow-x-auto">
+          <div className="adm-tablewrap">
             <table className="adm-table">
               <thead>
                 <tr>
-                  <th>Person</th>
-                  <th>Country</th>
-                  <th>Announcement</th>
-                  <th>When</th>
+                  <th scope="col">Person</th>
+                  <th scope="col">Country</th>
+                  <th scope="col">Announcement</th>
+                  <th scope="col">When</th>
                 </tr>
               </thead>
               <tbody>
@@ -139,7 +141,7 @@ export function AnnouncementAnalytics({ insights, range, onRangeChange }: Announ
                           {event.announcementTitle}
                         </Link>
                       </td>
-                      <td className="whitespace-nowrap text-[12px]">{formatDateTime(event.clickedAt || event.occurredAt)}</td>
+                      <td className="whitespace-nowrap text-[12px]">{formatAdminDate(event.clickedAt || event.occurredAt)}</td>
                     </tr>
                   ))
                 )}

@@ -1118,6 +1118,41 @@ export function activationNudgeEmail(params: {
   };
 }
 
+/** The day after signup, to someone who has not put a verse on screen yet: one small step. */
+export function firstVerseNudgeEmail(params: {
+  userName: string;
+  userEmail: string;
+  /** Marketing emails carry a one-click unsubscribe link. */
+  unsubscribeUrl?: string;
+}): SendEmailOptions {
+  const { userName, userEmail, unsubscribeUrl } = params;
+  return {
+    to: userEmail,
+    // Not the welcome subject: the welcome retry matches on that one.
+    subject: "Put your first Bible verse on screen",
+    html: wrap(
+      "Three steps. No OBS scenes or sources to set up.",
+      `
+        ${paragraph(`Hi ${escapeEmailText(userName)},`)}
+        ${paragraph(`Let's get one Bible verse on your screen today. That's the whole job.`)}
+        ${paragraph(`You don't need to create scenes or sources in OBS. MakeChurchEazy sets those up and keeps them updated for you.`)}
+        ${paragraph(`<strong>Do this:</strong>`)}
+        ${steps([
+          "Open OBS, then open the MakeChurchEazy dock. Wait for it to say <strong>Connected</strong>.",
+          "Click the <strong>Bible</strong> tab and type <strong>psalm 23</strong>.",
+          "Click any verse. It goes live on your screen straight away.",
+        ])}
+        ${button(`${APP_URL}/dashboard`, "Put a verse on screen")}
+        ${paragraph(`Once that works, you have done the hard part. Lyrics and sermon notes follow the same pattern, and we will show you each one in the next few days.`)}
+        ${paragraph(`Stuck on a step? Just <a href="mailto:${SUPPORT_EMAIL}">reply to this email</a> with one line and a real person will help you.`)}
+        ${paragraph(`<strong>P.S.</strong> Tell us what your church uses the app for most: lyrics, Bible, or live stream. We'll send you the right tips first.`)}
+        ${unsubscribeUrl ? unsubscribeFooter(unsubscribeUrl) : ""}
+      `,
+      churchBanner("Your first verse", "on screen."),
+    ),
+  };
+}
+
 export function trialDay3FeatureDiscoveryEmail(params: TrialEmailParams): SendEmailOptions {
   const { userName, userEmail, trialEndsAt } = params;
 

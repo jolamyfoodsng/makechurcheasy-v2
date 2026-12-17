@@ -1,4 +1,6 @@
 import type { Db } from "mongodb";
+import { listBroadcastCampaigns } from "./broadcastEmail";
+import { getBroadcastBatches } from "./broadcastTracking";
 import { buildSignupReport, buildSignupReportWindow, DEFAULT_SIGNUP_REPORT_TIMEZONE } from "./signupReports";
 import { runUserCommand, isAdminUser, USER_COMMAND_HELP, type CommandContext } from "./telegramAdminUsers";
 import {
@@ -47,6 +49,7 @@ export const ADMIN_COMMANDS: Array<{ command: string; usage: string; description
   { command: "countries", usage: "/countries", description: "Top countries" },
   { command: "trials", usage: "/trials", description: "Active trials and ones ending soon" },
   { command: "errors", usage: "/errors", description: "App errors in the last 24 hours" },
+  { command: "email", usage: "/email [nickname|number|words]", description: "Email campaigns: sent, opened, clicked, batches" },
   { command: "help", usage: "/help", description: "Show this list" },
 ];
 
@@ -270,6 +273,86 @@ async function cmdErrors(db: Db): Promise<string> {
   return lines.join("\n");
 }
 
+// ── Email campaigns ─────────────────────────────────────────────────────────
+
+const CAMPAIGN_STATUS_LABEL: Record<string, string> = {
+  scheduled: "Scheduled",
+  sending: "Sending",
+  sent: "Sent",
+  failed: "Failed",
+  cancelled: "Stopped",
+};
+
+const pct = (n: number, of: number) => (of > 0 ? `${Math.round((n / of) * 100)}%` : "0%");
+
+function whenLabel(value: string | null | undefined): string {
+  if (!value) return "";
+  const d = new Date(value);
+  if (Number.isNaN(d.getTime())) return "";
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone: DEFAULT_SIGNUP_REPORT_TIMEZONE,
+    day: "numeric",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: false,
+  }).format(d);
+}
+
+/** A name for the list: the nickname when there is one, else the start of the subject. */
+function campaignName(c: { nickname?: string | null; subject: string }): string {
+  return esc(c.nickname || String(c.subject).slice(0, 40));
+}
+
+async function cmdEmail(db: Db, args: string[]): Promise<string> {
+  const campaigns = await listBroadcastCampaigns(30);
+  if (!campaigns.length) return "📧 No email campaigns have been sent yet.";
+
+  const query = args.join(" ").trim().toLowerCase();
+  if (!query) {
+    const lines = ["📧 <b>Email campaigns</b> (latest 5)"];
+    campaigns.slice(0, 5).forEach((c, i) => {
+      const e = c.engagement || { delivered: 0, opened: 0, clicked: 0 };
+      lines.push(
+        `${i + 1}. <b>${campaignName(c)}</b> · ${CAMPAIGN_STATUS_LABEL[c.status] || c.status}\n    ${c.stats.sent}/${c.stats.recipients} sent · 👀 ${e.opened} (${pct(e.opened, e.delivered)}) · 🖱 ${e.clicked}`,
+      );
+    });
+    lines.push("", "Details: /email 1  or  /email &lt;nickname&gt;");
+    return lines.join("\n");
+  }
+
+  // A number picks the Nth latest; otherwise match the nickname, then words in the subject.
+  const number = /^\d+$/.test(query) ? Number(query) : 0;
+  const found = number
+    ? campaigns[number - 1]
+    : campaigns.find((c) => (c.nickname || "").toLowerCase() === query)
+      ?? campaigns.find((c) => (c.nickname || "").toLowerCase().includes(query))
+      ?? campaigns.find((c) => String(c.subject).toLowerCase().includes(query));
+  if (!found) return `📧 No campaign matches "${esc(query)}". Send /email to see the latest ones.`;
+
+  const e = found.engagement || { delivered: 0, opened: 0, clicked: 0 };
+  const lines = [
+    `📧 <b>${esc(found.nickname || "Email campaign")}</b>`,
+    esc(found.subject),
+    `${CAMPAIGN_STATUS_LABEL[found.status] || found.status} · started ${esc(whenLabel(found.sendStartedAt || found.createdAt))}`,
+    "",
+    `📤 Sent: <b>${found.stats.sent}</b> of ${found.stats.recipients}${found.stats.failed ? ` (${found.stats.failed} failed)` : ""}`,
+    `👀 Opened: <b>${e.opened}</b> (${pct(e.opened, e.delivered)} of delivered)`,
+    `🖱 Clicked: <b>${e.clicked}</b> (${pct(e.clicked, e.delivered)})`,
+  ];
+
+  if (found.dripBatchSize) {
+    const batches = await getBroadcastBatches(String(found._id));
+    const total = Math.max(1, Math.ceil(found.stats.recipients / found.dripBatchSize));
+    lines.push("", `📦 Batches: <b>${batches.length} of ${total}</b> sent (${found.dripBatchSize} per batch)`);
+    if (found.status === "sending" && found.nextBatchAt) lines.push(`⏭ Next batch about ${esc(whenLabel(found.nextBatchAt))}`);
+    batches.slice(-6).forEach((b) => {
+      lines.push(`• Batch ${b.number} · ${esc(whenLabel(b.startedAt))} · ${b.sent} sent · 👀 ${b.opened} (${pct(b.opened, b.sent)}) · 🖱 ${b.clicked}`);
+    });
+  }
+  return lines.join("\n");
+}
+
 async function cmdToday(db: Db): Promise<string> {
   const w = getWindow("today");
   const [report, paid, errors] = await Promise.all([
@@ -319,6 +402,9 @@ export async function runAdminCommand(db: Db, command: string, args: string[]): 
     case "countries": return cmdCountries(db);
     case "trials": return cmdTrials(db);
     case "errors": return cmdErrors(db);
+    case "email":
+    case "emails":
+    case "campaign": return cmdEmail(db, args);
     default: return `Unknown command /${esc(command)}.\n\n${buildHelpMessage()}`;
   }
 }

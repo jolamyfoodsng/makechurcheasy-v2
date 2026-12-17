@@ -11,6 +11,7 @@
  *   Email 8: Trial Ends Tomorrow    — 24 hours before trial expiry
  *   Email 9: Trial Expired          — at trial expiry
  *   Email 10: Re-engagement         — 7 days after trial expiry
+ *   First verse nudge               — the day after signup, if no verse has been put on screen yet
  *
  * Protected by CRON_SECRET — only the Cloudflare dispatcher or a secret bearer token can call this.
  */
@@ -29,6 +30,7 @@ import {
   trialExpiredEmail,
   reEngagementEmail,
   inactiveNudgeEmail,
+  firstVerseNudgeEmail,
 } from "@/lib/emailTemplates";
 import { getPlatformSettings } from "@/lib/platformSettings";
 import { getPlanConfig, upsertSubscription, insertCreditTransaction } from "@/lib/db";
@@ -92,6 +94,7 @@ export async function GET(req: NextRequest) {
       reEngagement: 0,
       welcomeRetry: 0,
       inactiveNudge: 0,
+      firstVerseNudge: 0,
       errors: 0,
     };
 
@@ -705,6 +708,52 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // The day after signup: anyone who has not put a verse on screen yet gets one small step.
+    // Sent once, to people who have not opted out of marketing email and have no real use yet.
+    const firstVerseCandidates = await db
+      .collection("users")
+      .find({
+        emailVerified: true,
+        "lifecycleEmails.firstVerseNudgeSent": { $ne: true },
+        "lifecycleEmails.activationNudgeSent": { $ne: true },
+        "activationMilestones.firstPresentation": { $ne: true },
+        "emailPreferences.marketing": { $ne: false },
+        emailVerifiedAt: { $exists: true, $nin: [null, ""] },
+        $expr: {
+          $and: [
+            { $lte: [{ $toDate: "$emailVerifiedAt" }, new Date(now.getTime() - 20 * HOUR)] },
+            { $gt: [{ $toDate: "$emailVerifiedAt" }, new Date(now.getTime() - 72 * HOUR)] },
+          ],
+        },
+      })
+      .limit(300)
+      .toArray();
+
+    if (firstVerseCandidates.length > 0) {
+      const firstUseTimes = await loadRealUseTimes(db, firstVerseCandidates.map((u) => u._id.toString()));
+      for (const user of firstVerseCandidates) {
+        try {
+          // Already used the app for real (older accounts have no milestone): leave them alone.
+          if (firstUseTimes.get(user._id.toString())?.lastUseAt) continue;
+          await sendOrThrow(
+            firstVerseNudgeEmail({
+              userName: user.name || "there",
+              userEmail: user.email,
+              unsubscribeUrl: buildUnsubscribeUrl(user._id.toString()),
+            }),
+          );
+          await db.collection("users").updateOne(
+            { _id: user._id },
+            { $set: { "lifecycleEmails.firstVerseNudgeSent": true, "lifecycleEmails.firstVerseNudgeSentAt": now.toISOString() } },
+          );
+          results.firstVerseNudge++;
+        } catch (err) {
+          console.error(`[Lifecycle Emails] Failed to send first-verse email to ${user.email}:`, err);
+          results.errors++;
+        }
+      }
+    }
+
     // Inactive for 3 days: one friendly nudge to a verified user who has not really used the
     // app (presented, searched, imported...) for 3 days. Sent once per person.
     const inactiveCandidates = await db
@@ -755,7 +804,7 @@ export async function GET(req: NextRequest) {
     }
 
     console.log(
-      `[Lifecycle Emails] Done: ${results.trialActivated} trial-activated, ${results.day1} day-1, ${results.activationNudge} activation reminders, ${results.day3} day-3, ${results.day5} day-5, ${results.trialEnding2Days} ending-2d, ${results.trialEndingTomorrow} ending-tmrw, ${results.trialExpired} expired, ${results.reEngagement} re-engagement, ${results.errors} errors`
+      `[Lifecycle Emails] Done: ${results.trialActivated} trial-activated, ${results.day1} day-1, ${results.activationNudge} activation reminders, ${results.day3} day-3, ${results.day5} day-5, ${results.trialEnding2Days} ending-2d, ${results.trialEndingTomorrow} ending-tmrw, ${results.trialExpired} expired, ${results.reEngagement} re-engagement, ${results.firstVerseNudge} first-verse, ${results.errors} errors`
     );
 
     return NextResponse.json({

@@ -109,6 +109,10 @@ interface Campaign {
   stats: { recipients: number; sent: number; failed: number; skippedOptOut: number; capped: boolean };
   engagement?: { delivered: number; opened: number; clicked: number };
   recipientEmails?: string[] | null;
+  /** Set when the campaign is sent in batches: emails per batch. */
+  dripBatchSize?: number | null;
+  nextBatchAt?: string | null;
+  nickname?: string | null;
   /** Not returned by the API yet; shown when it is. */
   createdBy?: string | null;
 }
@@ -155,6 +159,7 @@ const defaultForm = {
   scheduledFor: "",
   spread: false,
   spreadBatch: "100",
+  nickname: "",
 };
 
 type Preview = {
@@ -164,6 +169,89 @@ type Preview = {
   notFound?: string[];
   skippedIneligible?: number;
 };
+
+type BatchRow = { number: number; startedAt: string; sent: number; failed: number; opened: number; clicked: number };
+type BatchData = { status: CampaignStatus; batchSize: number | null; totalBatches: number; recipients: number; delivered: number; nextBatchAt: string | null; batches: BatchRow[] };
+
+/** For a campaign sent in batches: how many batches went out, when the next one is due, and each batch's opens. */
+function BatchList({ campaign }: { campaign: Campaign }) {
+  const [data, setData] = useState<BatchData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const sentKey = `${campaign.stats.sent}:${campaign.stats.failed}:${campaign.status}:${campaign.engagement?.opened ?? 0}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/admin/broadcast-emails/${campaign._id}/batches`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed"))))
+      .then((body: BatchData) => {
+        if (!cancelled) {
+          setData(body);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [campaign._id, sentKey]);
+
+  if (failed && !data) return <p className="adm-hint mt-2">Batch details could not be loaded.</p>;
+  if (!data || !data.batchSize) return null;
+
+  const active = data.status === "sending" || data.status === "scheduled";
+  const sentBatches = data.batches.length;
+  // The people still waiting, split into the batches that are still to go out.
+  const waiting = Math.max(0, data.recipients - data.delivered);
+  const upcoming: Array<{ number: number; people: number; due: string | null }> = [];
+  if (active) {
+    let left = waiting;
+    let n = sentBatches + 1;
+    let due = data.nextBatchAt ? new Date(data.nextBatchAt).getTime() : null;
+    while (left > 0 && upcoming.length < 20) {
+      const people = Math.min(data.batchSize, left);
+      upcoming.push({ number: n, people, due: due ? new Date(due).toISOString() : null });
+      left -= people;
+      n += 1;
+      if (due) due += 15 * 60 * 1000;
+    }
+  }
+  const total = Math.max(data.totalBatches, sentBatches + upcoming.length);
+  const pct = (n: number, of: number) => (of > 0 ? `${Math.round((n / of) * 100)}%` : "0%");
+
+  return (
+    <div className="mt-2.5">
+      <p className="text-[12px] text-[var(--mce-admin-text-muted)]">
+        <strong className="text-[var(--mce-admin-text)]">{sentBatches} of {total} batches sent</strong>
+        {" · "}{data.batchSize} emails per batch, one every 15 minutes
+        {active && upcoming[0]?.due ? <> · next batch about <strong className="text-[var(--mce-admin-text)]">{formatDate(upcoming[0].due)}</strong></> : null}
+      </p>
+      <details className="mt-1.5 rounded-md border border-[var(--mce-admin-border)]">
+        <summary className="cursor-pointer select-none px-2.5 py-1.5 text-[12px] font-medium text-[var(--mce-admin-text)]">
+          Batch details
+        </summary>
+        <ul className="divide-y divide-[var(--mce-admin-border)] border-t border-[var(--mce-admin-border)] text-[12px]">
+          {data.batches.map((b) => (
+            <li key={b.number} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-2.5 py-1.5">
+              <span className="font-medium text-[var(--mce-admin-text)]">Batch {b.number} sent · {formatDate(b.startedAt)}</span>
+              <span className="text-[var(--mce-admin-text-muted)]">
+                {b.sent} delivered{b.failed ? ` · ${b.failed} failed` : ""} · opened {b.opened} ({pct(b.opened, b.sent)}) · clicked {b.clicked}
+              </span>
+            </li>
+          ))}
+          {upcoming.map((b) => (
+            <li key={`next-${b.number}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-2.5 py-1.5 text-[var(--mce-admin-text-muted)]">
+              <span>Batch {b.number} · waiting</span>
+              <span>{b.people} people{b.due ? ` · about ${formatDate(b.due)}` : ""}</span>
+            </li>
+          ))}
+          {!data.batches.length && !upcoming.length ? <li className="px-2.5 py-1.5 text-[var(--mce-admin-text-muted)]">Nothing sent yet.</li> : null}
+        </ul>
+      </details>
+    </div>
+  );
+}
 
 function formatDate(value?: string | null) {
   return formatAdminDate(value);
@@ -455,6 +543,7 @@ export default function AdminBroadcastEmailPage() {
       discountCode: form.discountCode || undefined,
       scheduledFor: form.scheduleMode === "schedule_later" && form.scheduledFor ? new Date(form.scheduledFor).toISOString() : null,
       dripBatchSize: form.spread ? Number(form.spreadBatch) || 100 : undefined,
+      nickname: form.nickname.trim() || undefined,
     };
   }
 
@@ -632,6 +721,19 @@ export default function AdminBroadcastEmailPage() {
               placeholder="An update from MakeChurchEazy"
               maxLength={200}
             />
+          </div>
+
+          <div>
+            <label className="adm-label" htmlFor="broadcast-nickname">Nickname for Telegram (optional)</label>
+            <input
+              id="broadcast-nickname"
+              className="adm-input w-full"
+              value={form.nickname}
+              onChange={(e) => updateForm({ nickname: e.target.value })}
+              placeholder="e.g. live-qa"
+              maxLength={30}
+            />
+            <p className="adm-hint">A short name. In Telegram, send <code>/email live-qa</code> to see how many opened and clicked.</p>
           </div>
 
           <div>
@@ -934,7 +1036,10 @@ export default function AdminBroadcastEmailPage() {
               {campaigns.map((c) => (
                 <div key={c._id} className="rounded-lg border border-[var(--mce-admin-border)] p-3.5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-[13px] font-semibold text-[var(--mce-admin-text)]">{c.subject}</p>
+                    <p className="text-[13px] font-semibold text-[var(--mce-admin-text)]">
+                      {c.subject}
+                      {c.nickname ? <span className="ml-2 rounded border border-[var(--mce-admin-border)] px-1.5 py-0.5 align-middle text-[11px] font-normal text-[var(--mce-admin-text-muted)]">{c.nickname}</span> : null}
+                    </p>
                     <span className={STATUS_BADGE_CLASS[c.status]}>{STATUS_LABEL[c.status]}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--mce-admin-text-muted)]">
@@ -963,6 +1068,7 @@ export default function AdminBroadcastEmailPage() {
                       <div className="text-[13px] font-semibold text-[var(--mce-admin-danger)]">{c.stats.failed}</div>
                     </div>
                   </div>
+                  {c.dripBatchSize ? <BatchList campaign={c} /> : null}
                   {c.stats.skippedOptOut > 0 ? (
                     <p className="adm-hint mt-1.5">{c.stats.skippedOptOut} skipped (unsubscribed from marketing email)</p>
                   ) : null}

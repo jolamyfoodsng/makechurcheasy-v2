@@ -675,6 +675,8 @@ export default function DockLmTab({
   const creditLabel = proUnlocked ? "Full" : creditBalance > 0 ? `${creditBalance} cr` : null;
 
   const [pushing, setPushing] = useState(false);
+  /** The verse push in flight, if any. Ignores a repeat click on the same verse, never blocks for long. */
+  const pushVerseStartedAtRef = useRef<{ key: string; at: number } | null>(null);
   const [pushSuccess, setPushSuccess] = useState<string | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
 
@@ -1074,25 +1076,47 @@ export default function DockLmTab({
 
   // ── Show/push detected scripture ──
   const handlePushVerse = useCallback(async (candidate: VoiceBibleCandidate, source?: "queue" | "suggestion") => {
-    // Choosing an AI match always moves the Bible dock to the exact reference, so the operator
-    // can continue from the neighboring verses, even when nothing can be sent to the screen.
-    // Deferred so it doesn't block or race with the live OBS push.
+    // Choosing an AI match moves the Bible dock to the exact reference in the background, so the
+    // operator can continue from the neighboring verses later. It must NOT switch tabs: Show means
+    // "put this on the screen", and jumping to the Bible tab hid the result and any error.
+    // "Open in Bible" is the button for going there. Deferred so it doesn't race the OBS push.
     setTimeout(() => {
-      onNavigateToBible?.();
       navigateBibleDock(candidate);
     }, 0);
 
-    if (!presentationLinkMode && obsStatus !== "connected") {
-      setPushError(t("lm.notConnected"));
-      return false;
+    // Read the live connection, not the copy in React state, which can lag behind or be stale after a
+    // reconnect. If OBS looks disconnected, try to reconnect once before giving up, so the button
+    // keeps working instead of being greyed out with no explanation.
+    if (!presentationLinkMode && !dockObsClient.isConnected) {
+      try {
+        await dockObsClient.connect();
+      } catch {
+        /* the check below reports it */
+      }
+      if (!dockObsClient.isConnected) {
+        setPushError(t("lm.notConnected"));
+        return false;
+      }
     }
 
+    // Ignore only a repeat click on the same verse while it is still being sent. A different verse always
+    // goes through (the OBS client keeps the newest one), so a quick second pick is never swallowed.
+    const pushKey = getLmCandidateKey(candidate);
+    const inFlight = pushVerseStartedAtRef.current;
+    if (inFlight && inFlight.key === pushKey && Date.now() - inFlight.at < 8_000) return false;
+    pushVerseStartedAtRef.current = { key: pushKey, at: Date.now() };
     setPushing(true);
     setPushError(null);
     setPushSuccess(null);
     try {
       const overlayMode = getEffectiveLmOverlayMode();
-      candidate = await pushBibleCandidateToOutput(candidate, overlayMode);
+      // A push that never answers must not leave every Send to OBS button disabled for good.
+      candidate = await Promise.race([
+        pushBibleCandidateToOutput(candidate, overlayMode),
+        new Promise<never>((_, reject) => {
+          setTimeout(() => reject(new Error(t("lm.notConnected"))), 20_000);
+        }),
+      ]);
       setLiveVerse(candidate);
       // The verse is on the output now: tell the Bible tab so its list stays
       // on this verse and it knows this is what is live (it will not push its
@@ -1117,6 +1141,7 @@ export default function DockLmTab({
       setPushError(err instanceof Error ? err.message : String(err));
       return false;
     } finally {
+      if (pushVerseStartedAtRef.current?.key === pushKey) pushVerseStartedAtRef.current = null;
       setPushing(false);
     }
   }, [getEffectiveLmOverlayMode, navigateBibleDock, obsStatus, onNavigateToBible, presentationLinkMode, pushBibleCandidateToOutput, setLiveVerse, t]);
@@ -1128,9 +1153,18 @@ export default function DockLmTab({
       showToast("Nothing to push");
       return;
     }
-    if (!presentationLinkMode && obsStatus !== "connected") {
-      showToast(t("lm.notConnected"));
-      return;
+    // Same as the verse buttons: check the live connection and try to reconnect, rather than trusting
+    // a possibly stale copy of the status.
+    if (!presentationLinkMode && !dockObsClient.isConnected) {
+      try {
+        await dockObsClient.connect();
+      } catch {
+        /* the check below reports it */
+      }
+      if (!dockObsClient.isConnected) {
+        showToast(t("lm.notConnected"));
+        return;
+      }
     }
     setPushing(true);
     try {
@@ -1415,7 +1449,11 @@ export default function DockLmTab({
   const [verseMenu, setVerseMenu] = useState<{ key: string; x: number; y: number } | null>(null);
   const [heardVerseEdits, setHeardVerseEdits] = useState<Map<string, VerseAiEditedCandidate>>(() => new Map());
   const [removedHeardVerses, setRemovedHeardVerses] = useState<Map<string, number>>(() => new Map());
-  const showVerseDisabled = pushing || (!presentationLinkMode && obsStatus !== "connected");
+  // Only disabled while a push is in flight. A disconnected OBS is handled when the button is
+  // clicked (reconnect, then an error message), never by silently greying the button out.
+  // Never grey the button out: a stuck or slow push used to leave every suggestion unclickable.
+  // Double clicks are handled by pushVerseStartedAtRef in handlePushVerse instead.
+  const showVerseDisabled = false;
 
   const isHeardVerseRemoved = useCallback((key: string) => {
     const removedAt = removedHeardVerses.get(key);
@@ -2512,7 +2550,7 @@ export default function DockLmTab({
                                   void handleSaveAndShowTranscript(text);
                                   handleCancelSelection();
                                 }}
-                                disabled={pushing || (!presentationLinkMode && obsStatus !== "connected")}
+                                disabled={pushing}
                               >
                                 <MonitorUp size={13} />
                                 {transcriptPushShortLabel}
@@ -2751,7 +2789,7 @@ export default function DockLmTab({
               }
               setContextMenu(prev => ({ ...prev, visible: false }));
             }}
-            disabled={pushing || (!presentationLinkMode && obsStatus !== "connected")}
+            disabled={pushing}
           >
             {transcriptPushLabel}
           </button>
@@ -2809,7 +2847,7 @@ export default function DockLmTab({
               <button
                 style={S.btnPrimary}
                 onClick={() => { handleEditPushToOBS(); handleCancelSelection(); }}
-                disabled={pushing || (!presentationLinkMode && obsStatus !== "connected")}
+                disabled={pushing}
               >
                 {transcriptPushLabel}
               </button>

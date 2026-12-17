@@ -46629,6 +46629,16 @@ textarea.dock-lt-field-input {
   margin-top: 2px;
 }
 
+/* A card that is not selected keeps its buttons out of sight until the pointer or keyboard focus is on it. */
+.verse-ai-card__actions--on-hover {
+  display: none;
+}
+
+.verse-ai-card:hover .verse-ai-card__actions--on-hover,
+.verse-ai-card:focus-within .verse-ai-card__actions--on-hover {
+  display: flex;
+}
+
 .verse-ai-card__more {
   margin-left: auto;
 }

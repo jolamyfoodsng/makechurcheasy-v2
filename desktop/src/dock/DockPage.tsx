@@ -77,6 +77,7 @@ import { DockUpgradeModal } from "./components/DockUpgradeModal";
 import LoadingScreen from "../components/LoadingScreen";
 import DockBrowserZoomWarning from "./components/DockBrowserZoomWarning";
 import DockPresentationLinkCard from "./components/DockPresentationLinkCard";
+import DockFreePlanBadge from "./components/DockFreePlanBadge";
 import DockVmixCard from "./components/DockVmixCard";
 import DockPresentationLinkModal from "./components/DockPresentationLinkModal";
 import DockScheduleIntroModal from "./components/DockScheduleIntroModal";
@@ -2259,6 +2260,7 @@ function DockPageContent({
           {isFreePlan && presentationLinkMode && !hidePresentationLinkCard && (
             <DockPresentationLinkCard onOpenHelp={() => setShowPresentationLinkModal(true)} />
           )}
+          {isFreePlan && !presentationLinkMode && <DockFreePlanBadge variant="strip" />}
           {isVmixTarget(presentationOutputTarget) && !hidePresentationLinkCard && <DockVmixCard />}
           <div className="dock-content-layout" style={{ display: "flex", flex: 1, minHeight: 0, width: "100%", overflow: "hidden" }}>
             <DockScheduleDrawer

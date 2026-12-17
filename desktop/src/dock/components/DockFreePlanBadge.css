@@ -1,0 +1,79 @@
+/* Free plan indicator: a small tag plus an upgrade link. Dock tokens only. */
+.dock-free-plan__tag {
+  display: inline-flex;
+  align-items: center;
+  height: 18px;
+  padding: 0 6px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius, 4px);
+  background: var(--dock-surface-raised);
+  color: var(--dock-text);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.dock-free-plan--pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 26px;
+  padding: 0 4px 0 4px;
+  border: 0;
+  background: transparent;
+  color: var(--dock-accent);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.dock-free-plan--pill:hover .dock-free-plan__link-text {
+  text-decoration: underline;
+}
+
+.dock-free-plan--pill:focus-visible,
+.dock-free-plan__link:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-free-plan--strip {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  margin: 4px 8px 0;
+  padding: 4px 8px;
+  min-height: 28px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius, 4px);
+  background: var(--dock-surface);
+  color: var(--dock-text-dim);
+  font-size: 12px;
+}
+
+.dock-free-plan__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-free-plan__link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--dock-accent);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dock-free-plan__link:hover {
+  text-decoration: underline;
+}

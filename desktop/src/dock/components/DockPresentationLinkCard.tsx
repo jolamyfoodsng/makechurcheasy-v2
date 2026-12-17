@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
 import { copyTextToClipboard } from "../bibleClipboard";
 import { getPresentationSettings } from "../../services/presentationSettings";
+import DockFreePlanBadge from "./DockFreePlanBadge";
 import "./DockPresentationLinkCard.css";
 
 interface DockPresentationLinkCardProps {
@@ -68,6 +69,7 @@ export default function DockPresentationLinkCard({ onOpenHelp }: DockPresentatio
       </div>
 
       <div className="dock-presentation-link-bar__actions">
+        <DockFreePlanBadge />
         <button
           type="button"
           className="dock-btn dock-btn--primary dock-btn--sm dock-presentation-link-bar__copy-btn"

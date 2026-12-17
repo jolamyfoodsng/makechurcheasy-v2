@@ -1143,6 +1143,16 @@ export function repairSearchQuery(
   return repairSearchQueryReadings(query, translation, data)[0] ?? normalizeSearchText(query);
 }
 
+/** Linking words the KJV supplies in italics. A quote may include them where the stored verse does not. */
+const SUPPLIED_WORDS = /\b(?:shall|be|is|was|are|were|am|art|will)\b/g;
+const SUPPLIED_WORDS_READING_WEIGHT = 0.97;
+
+function dropSuppliedWords(normalizedQuery: string): string {
+  const stripped = normalizedQuery.replace(SUPPLIED_WORDS, " ").replace(/\s+/g, " ").trim();
+  // Keep the original when stripping would leave too little to search on.
+  return stripped.split(" ").filter(Boolean).length >= 2 ? stripped : "";
+}
+
 /** How many close-but-different repairs are worth carrying. Each one costs a pass over the candidates. */
 const MAX_AMBIGUOUS_REPAIRS = 2;
 
@@ -1634,6 +1644,11 @@ async function searchBibleInTranslation(
     })),
     // Modal wording varies between spoken quotations and translations.
     { text: normalizeSearchText(query).replace(/\bshall\b/g, "should"), weight: 1 },
+    // The KJV prints supplied words ("shall be", "is", "was") in italics, and the bundled text
+    // leaves them out: Isaiah 54:13 reads "and great the peace of thy children". Someone quoting
+    // from memory says them, so also read the query without those words. It scores just under
+    // a verse that matches the words as typed.
+    { text: dropSuppliedWords(normalizeSearchText(repairedReadings[0] ?? query)), weight: SUPPLIED_WORDS_READING_WEIGHT },
   ].filter((reading) => Boolean(reading.text));
 
   const readingWeights = new Map<string, number>();

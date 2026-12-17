@@ -784,6 +784,7 @@ export default function DevModalsGalleryPage() {
         message="Your plan includes up to 3 broadcast graphics and you already have 3. Remove one, or upgrade to add more."
         requiredPlan="basic"
         reason="gallery_preview"
+        usage={{ used: 3, limit: 3, unit: "Broadcast graphics" }}
       />
 
       {/* 9. Trial Welcome Modal */}

@@ -166,6 +166,20 @@
   color: var(--text-primary);
 }
 
+/* Title on top; the two buttons stay together and drop below it when the card is narrow. */
+.help-card__min-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-card__min-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
 .help-card--min .help-card__fold {
   top: 50%;
   transform: translateY(-50%);

@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Plan usage in Settings</title>
+<style>
+:root{
+  --bg:#18181B;--surface:#202023;--surface-raised:#2C2C30;--surface-hover:#38383D;
+  --text-primary:#F4F4F5;--text-secondary:#D1D1D6;--text-muted:#A1A1AA;
+  --border:#36363B;--border-subtle:#2C2C30;--border-strong:#505057;
+  --primary:#0067C0;--primary-hover:#005BAA;--primary-soft:rgba(0,103,192,.14);--accent:#4CA3F0;
+  --warning:#E0A33A;--error:#E5645B;--success:#4CB782;--track:#38383D;
+  --radius:4px;--radius-lg:6px;
+}
+:root.light{
+  --bg:#F3F3F3;--surface:#FFFFFF;--surface-raised:#F7F7F8;--surface-hover:#E8E8EB;
+  --text-primary:#1C1C1E;--text-secondary:#48484A;--text-muted:#636366;
+  --border:#D1D1D6;--border-subtle:#E5E5EA;--border-strong:#8E8E93;
+  --primary-soft:rgba(0,103,192,.07);--accent:#0067C0;--warning:#9A6700;--error:#B3261E;--success:#1E7B4F;--track:#E5E5EA;
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);font:14px/1.5 -apple-system,"Segoe UI",system-ui,sans-serif}
+.bar{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--border)}
+.bar h1{margin:0;font-size:18px}.bar p{margin:4px 0 0;font-size:13px;color:var(--text-muted)}
+.toggle{display:flex;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.toggle button{font:inherit;font-size:13px;padding:6px 12px;background:var(--surface-raised);color:var(--text-secondary);border:0;cursor:pointer}
+.toggle button[aria-pressed=true]{background:var(--primary);color:#fff}
+.page{max-width:900px;margin:0 auto;padding:24px}
+.eyebrow{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+h2.page-title{margin:0 0 16px;font-size:26px;font-weight:700}
+.cards{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:24px}
+@media(max-width:760px){.cards{grid-template-columns:1fr 1fr}}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);padding:12px}
+.card .l{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:var(--text-muted)}
+.card .v{font-size:18px;font-weight:700;margin:2px 0}
+.card .s{font-size:12px;color:var(--text-muted)}
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius-lg)}
+.panel-h{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:16px 16px 12px;border-bottom:1px solid var(--border-subtle)}
+.panel-h h3{margin:0;font-size:18px;font-weight:700}
+.panel-h p{margin:2px 0 0;font-size:13px;color:var(--text-muted)}
+.btn{font:inherit;font-size:14px;font-weight:600;height:34px;padding:0 12px;border-radius:var(--radius);border:1px solid var(--primary);background:var(--primary);color:#fff;cursor:pointer;white-space:nowrap}
+.btn:hover{background:var(--primary-hover)}
+.btn:focus-visible,.link:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.rows{display:grid}
+.row{display:grid;grid-template-columns:200px 1fr 110px;align-items:center;gap:16px;padding:12px 16px;border-top:1px solid var(--border-subtle)}
+.row:first-child{border-top:0}
+@media(max-width:640px){.row{grid-template-columns:1fr 90px}.row .meter{grid-column:1/-1;order:3}}
+.row .name{font-size:14px;font-weight:600}
+.row .hint{font-size:12px;color:var(--text-muted);font-weight:400;display:block}
+.meter{height:6px;background:var(--track);border-radius:3px;overflow:hidden}
+.meter i{display:block;height:100%;border-radius:3px;background:var(--primary)}
+.row.warn .meter i{background:var(--warning)}
+.row.full .meter i{background:var(--error)}
+.row .count{text-align:right;font-size:13px;font-feature-settings:"tnum";color:var(--text-secondary)}
+.row .count b{color:var(--text-primary);font-size:14px}
+.row.warn .count b{color:var(--warning)}
+.row.full .count b{color:var(--error)}
+.link{display:inline-block;margin-top:2px;font-size:12px;font-weight:600;color:var(--accent);text-decoration:none}
+.link:hover{text-decoration:underline}
+.foot{padding:12px 16px;border-top:1px solid var(--border-subtle);font-size:12px;color:var(--text-muted)}
+.section{margin:32px 0 8px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.notes{margin:32px 0 0;padding:16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.notes h3{margin:0 0 8px;font-size:18px}
+.notes ul{margin:0;padding-left:20px;color:var(--text-secondary);display:grid;gap:4px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px}
+</style>
+</head>
+<body>
+<header class="bar">
+  <div><h1>Plan usage in Settings</h1><p>New block under the account summary. Shown to Free and trial users only.</p></div>
+  <div class="toggle" role="group" aria-label="Theme">
+    <button type="button" id="dark" aria-pressed="true">Dark</button>
+    <button type="button" id="light" aria-pressed="false">Light</button>
+  </div>
+</header>
+
+<main class="page">
+  <h2 class="page-title">Account</h2>
+
+  <div class="cards" aria-label="Account summary">
+    <div class="card"><div class="l">Plan</div><div class="v">Free</div><div class="s">Your current plan</div></div>
+    <div class="card"><div class="l">Credits</div><div class="v">30 min</div><div class="s">Speech to scripture</div></div>
+    <div class="card"><div class="l">Devices</div><div class="v">1</div><div class="s">Allowed on your plan</div></div>
+    <div class="card"><div class="l">Renewal</div><div class="v">None</div><div class="s">Free plan</div></div>
+  </div>
+
+  <p class="section" style="margin-top:0">New</p>
+  <section class="panel" aria-labelledby="usage-h">
+    <div class="panel-h">
+      <div>
+        <h3 id="usage-h">Your plan usage</h3>
+        <p>What you've used on the Free plan.</p>
+      </div>
+      <button class="btn">See plans</button>
+    </div>
+    <div class="rows">
+      <div class="row warn">
+        <div class="name">Songs, lyrics and media<span class="hint">Limit on Free: 10</span></div>
+        <div class="meter" role="progressbar" aria-valuenow="8" aria-valuemin="0" aria-valuemax="10" aria-label="Songs, lyrics and media"><i style="width:80%"></i></div>
+        <div class="count"><b>8</b> of 10<br><a class="link" href="#">Add more</a></div>
+      </div>
+      <div class="row full">
+        <div class="name">Broadcast graphics<span class="hint">Limit on Free: 3</span></div>
+        <div class="meter" role="progressbar" aria-valuenow="3" aria-valuemin="0" aria-valuemax="3" aria-label="Broadcast graphics"><i style="width:100%"></i></div>
+        <div class="count"><b>3</b> of 3<br><a class="link" href="#">Add more</a></div>
+      </div>
+      <div class="row">
+        <div class="name">Custom themes<span class="hint">Limit on Free: 2</span></div>
+        <div class="meter" role="progressbar" aria-valuenow="1" aria-valuemin="0" aria-valuemax="2" aria-label="Custom themes"><i style="width:50%"></i></div>
+        <div class="count"><b>1</b> of 2</div>
+      </div>
+      <div class="row">
+        <div class="name">Devices<span class="hint">Allowed on your plan</span></div>
+        <div class="meter" role="progressbar" aria-valuenow="1" aria-valuemin="0" aria-valuemax="1" aria-label="Devices"><i style="width:100%"></i></div>
+        <div class="count"><b>1</b> of 1</div>
+      </div>
+    </div>
+    <div class="foot">Basic removes these limits on songs and media, and raises graphics to 15.</div>
+  </section>
+
+  <div class="notes">
+    <h3>How it behaves</h3>
+    <ul>
+      <li><span class="dot" style="background:var(--primary)"></span><b>Under 80%:</b> blue bar, no link. Nothing to push.</li>
+      <li><span class="dot" style="background:var(--warning)"></span><b>80% and up:</b> amber bar and a small "Add more" link.</li>
+      <li><span class="dot" style="background:var(--error)"></span><b>Full:</b> red bar. "Add more" opens the same plans page as the limit dialog.</li>
+      <li>Devices has no link, because a device limit isn't solved by the same step.</li>
+      <li>Paid plans don't see this block. Trial users see it with their trial's limits.</li>
+      <li>Same tokens as the rest of Settings: 4px corners, no gradients, follows dark/light and the user's accent.</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+const r=document.documentElement;
+function set(t){r.classList.toggle('light',t==='light');
+ document.getElementById('dark').setAttribute('aria-pressed',t==='dark');
+ document.getElementById('light').setAttribute('aria-pressed',t==='light');}
+document.getElementById('dark').onclick=()=>set('dark');
+document.getElementById('light').onclick=()=>set('light');
+</script>
+</body>
+</html>

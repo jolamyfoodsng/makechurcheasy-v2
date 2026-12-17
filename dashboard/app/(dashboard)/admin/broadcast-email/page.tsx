@@ -527,9 +527,14 @@ export default function AdminBroadcastEmailPage() {
     try {
       const res = await fetch(`/api/admin/broadcast-emails/${cancelTarget._id}`, { method: "DELETE", credentials: "include" });
       const resBody = await res.json().catch(() => ({}));
-      if (res.status === 409) throw new Error("This campaign has already started sending, so it can no longer be cancelled.");
+      if (res.status === 409) throw new Error("This campaign already finished or was already stopped.");
       if (!res.ok) throw new Error(describeAdminError(resBody.error, res.status, "The campaign could not be cancelled"));
-      notify("success", `Cancelled the scheduled send of "${cancelTarget.subject}". Nothing was emailed.`);
+      notify(
+        "success",
+        cancelTarget.status === "sending"
+          ? `Stopped "${cancelTarget.subject}". No more emails will be sent.`
+          : `Cancelled the scheduled send of "${cancelTarget.subject}". Nothing was emailed.`,
+      );
       setCancelTarget(null);
       await load();
     } catch (error) {
@@ -961,7 +966,7 @@ export default function AdminBroadcastEmailPage() {
                   {c.stats.skippedOptOut > 0 ? (
                     <p className="adm-hint mt-1.5">{c.stats.skippedOptOut} skipped (unsubscribed from marketing email)</p>
                   ) : null}
-                  {c.status === "scheduled" ? (
+                  {c.status === "scheduled" || c.status === "sending" ? (
                     <div className="mt-2.5">
                       <button
                         type="button"
@@ -971,11 +976,15 @@ export default function AdminBroadcastEmailPage() {
                           setCancelTarget(c);
                         }}
                       >
-                        Cancel scheduled send
+                        {c.status === "sending" ? "Stop sending" : "Cancel scheduled send"}
                       </button>
                     </div>
                   ) : c.status === "cancelled" ? (
-                    <p className="adm-hint mt-1.5">Cancelled before it started. Nothing was sent.</p>
+                    <p className="adm-hint mt-1.5">
+                      {c.stats.sent > 0
+                        ? `Stopped. ${c.stats.sent.toLocaleString()} of ${c.stats.recipients.toLocaleString()} emails went out before it stopped.`
+                        : "Cancelled before it started. Nothing was sent."}
+                    </p>
                   ) : (
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--mce-admin-text-muted)]">
@@ -1073,14 +1082,21 @@ export default function AdminBroadcastEmailPage() {
 
       <AdminConfirm
         open={cancelTarget !== null}
-        title="Cancel scheduled send"
-        consequences={[
-          `The email will not be sent${cancelTarget?.scheduledFor ? ` at ${formatDate(cancelTarget.scheduledFor)}` : ""}.`,
-          "The campaign stays in the list as Cancelled. It cannot be rescheduled; compose a new one to send it later.",
-        ]}
+        title={cancelTarget?.status === "sending" ? "Stop sending" : "Cancel scheduled send"}
+        consequences={
+          cancelTarget?.status === "sending"
+            ? [
+                `No more emails will go out. ${cancelTarget.stats.sent.toLocaleString()} of ${cancelTarget.stats.recipients.toLocaleString()} were already sent and cannot be recalled.`,
+                "The campaign stays in the list as Cancelled. It cannot be restarted; compose a new one to send the rest.",
+              ]
+            : [
+                `The email will not be sent${cancelTarget?.scheduledFor ? ` at ${formatDate(cancelTarget.scheduledFor)}` : ""}.`,
+                "The campaign stays in the list as Cancelled. It cannot be rescheduled; compose a new one to send it later.",
+              ]
+        }
         target={cancelTarget?.subject}
-        confirmLabel="Cancel scheduled send"
-        cancelLabel="Keep it scheduled"
+        confirmLabel={cancelTarget?.status === "sending" ? "Stop sending" : "Cancel scheduled send"}
+        cancelLabel={cancelTarget?.status === "sending" ? "Keep sending" : "Keep it scheduled"}
         tone="danger"
         busy={cancelling}
         error={cancelError}

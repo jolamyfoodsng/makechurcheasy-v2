@@ -19,7 +19,7 @@ export async function GET(req: NextRequest, context: RouteContext) {
   return NextResponse.json({ campaign });
 }
 
-/** DELETE /api/admin/broadcast-emails/{id} — cancels a scheduled send that has not started. */
+/** DELETE /api/admin/broadcast-emails/{id} — stops a scheduled send, or a send that is in progress (including a batched one). */
 export async function DELETE(req: NextRequest, context: RouteContext) {
   const auth = await requireAdmin(req);
   if (!auth.ok) return auth.response;
@@ -27,7 +27,7 @@ export async function DELETE(req: NextRequest, context: RouteContext) {
   const { id } = await context.params;
   const result = await cancelScheduledBroadcast(id);
   if (!result.ok) {
-    return NextResponse.json({ error: "Only a scheduled campaign that has not started can be cancelled." }, { status: 409 });
+    return NextResponse.json({ error: "This campaign already finished or was already stopped." }, { status: 409 });
   }
   await logAuditEvent({
     adminId: auth.adminUserId,

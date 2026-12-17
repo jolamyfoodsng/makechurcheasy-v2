@@ -170,10 +170,14 @@ export default function LiveHelpBanner() {
       {minimized ? (
         <section className={`help-card help-card--min${booked ? " help-card--booked" : ""}`} aria-label="Help">
           <div className="help-card__line">
-            <Headphones size={18} aria-hidden="true" />
-            <strong>Having issues?</strong>
-            {contactButton}
-            {whatsappLink}
+            <span className="help-card__min-title">
+              <Headphones size={18} aria-hidden="true" />
+              <strong>Having issues?</strong>
+            </span>
+            <span className="help-card__min-actions">
+              {contactButton}
+              {whatsappLink}
+            </span>
           </div>
           {liveClass && (
             <>

@@ -509,6 +509,8 @@ export async function runBroadcastCampaign(campaignId: string, opts: { claimed?:
   };
 
   for (let i = 0; i < pending.length; i += EMAIL_BATCH_SIZE) {
+    // An admin pressed Stop: send nothing more (people already emailed stay emailed).
+    if (i > 0 && (await col.findOne({ _id }, { projection: { status: 1 } }))?.status === "cancelled") return;
     await Promise.allSettled(pending.slice(i, i + EMAIL_BATCH_SIZE).map(sendOne));
     await col.updateOne(
       { _id },
@@ -528,7 +530,7 @@ export async function runBroadcastCampaign(campaignId: string, opts: { claimed?:
   if (waiting > 0) {
     // More to send: stay "sending" and let the scheduler pick up the next batch in ~15 minutes.
     await col.updateOne(
-      { _id },
+      { _id, status: "sending" },
       {
         $set: {
           nextBatchAt: new Date(Date.now() + DRIP_INTERVAL_MS).toISOString(),
@@ -545,7 +547,7 @@ export async function runBroadcastCampaign(campaignId: string, opts: { claimed?:
   }
 
   await col.updateOne(
-    { _id },
+    { _id, status: "sending" },
     {
       $set: {
         // Nothing got through: say so instead of showing "Sent" next to "Sent 0".
@@ -562,13 +564,17 @@ export async function runBroadcastCampaign(campaignId: string, opts: { claimed?:
   );
 }
 
-/** Cancels a campaign that has not started sending. Returns false when it already started or finished. */
+/**
+ * Stops a campaign: a scheduled one that has not started, or one that is sending (including a
+ * batched send waiting for its next batch). Emails already sent stay sent; nothing more goes out.
+ * Returns false when it already finished or was cancelled.
+ */
 export async function cancelScheduledBroadcast(id: string): Promise<{ ok: boolean; subject?: string }> {
   if (!ObjectId.isValid(id)) return { ok: false };
   const col = await campaignsCollection();
   const doc = await col.findOneAndUpdate(
-    { _id: new ObjectId(id), status: "scheduled" },
-    { $set: { status: "cancelled", updatedAt: new Date().toISOString() } },
+    { _id: new ObjectId(id), status: { $in: ["scheduled", "sending"] } },
+    { $set: { status: "cancelled", nextBatchAt: null, sendCompletedAt: new Date().toISOString(), updatedAt: new Date().toISOString() } },
   );
   return doc ? { ok: true, subject: doc.subject } : { ok: false };
 }

@@ -51,16 +51,19 @@ type EmailPreview = {
 };
 
 const SAMPLE_USER = {
-  userName: "Sample User",
-  userEmail: "tayo@example.com",
+  userName: "Ada",
+  userEmail: "ada@example.com",
 };
 
-const SAMPLE_DATES = {
-  trialEndsAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString(),
-  subscriptionEndsAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000).toISOString(),
-  temporaryAccessEndsAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
-  paidAt: new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }),
-};
+const daysFromNow = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
+
+function sampleDates() {
+  return {
+    subscriptionEndsAt: daysFromNow(30),
+    temporaryAccessEndsAt: daysFromNow(14),
+    paidAt: new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }),
+  };
+}
 
 function preview(
   id: string,
@@ -77,6 +80,14 @@ function withRecipient(email: { to: string; subject: string; html: string }, to 
   return { ...email, to: email.to || to };
 }
 
+const OFFER_NAMES: Record<string, string> = {
+  "offer-downgrade": "Former subscriber",
+  "offer-price-cut": "Expired trial",
+  "offer-free-month": "30 days free",
+  "offer-trial-extension": "Trial extension",
+  "offer-second-chance": "A second invitation",
+};
+
 const PREVIEW_APP_URL = (process.env.NEXT_PUBLIC_APP_URL || "https://makechurcheazy.com").replace(/\/$/, "");
 
 /** An offer email built from a rung of a built-in ladder, so the preview shows the wording users actually get. */
@@ -87,7 +98,7 @@ function offerPreview(ladderId: string, rungIndex: number, previewId: string, de
   const [primary, secondary] = buildRungButtons(ladder, rungIndex);
   const email = offerJourneyEmail({
     toEmail: SAMPLE_USER.userEmail,
-    name: "Sample",
+    name: SAMPLE_USER.userName,
     subject: rung.emailSubject,
     title: rung.title,
     message: rung.message,
@@ -99,11 +110,12 @@ function offerPreview(ladderId: string, rungIndex: number, previewId: string, de
     unsubscribeUrl: `${PREVIEW_APP_URL}/unsubscribe?preview=1`,
     hero: heroForRung(ladder, rung),
   });
-  return preview(previewId, `Offer: ${ladder.name}, step ${rungIndex + 1} (${rung.label})`, "Win-back offers", description, trigger, email);
+  return preview(previewId, OFFER_NAMES[previewId] ?? rung.label, "Win-back offers", description, trigger, email);
 }
 
 async function buildEmailPreviews(): Promise<EmailPreview[]> {
   const { notifications } = await getPlatformSettings();
+  const SAMPLE_DATES = sampleDates();
   const previews = [
     preview(
       "login-code",
@@ -138,7 +150,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       welcomeEmail({
         ...SAMPLE_USER,
         trialDays: 14,
-        trialEndsAt: SAMPLE_DATES.trialEndsAt,
+        trialEndsAt: daysFromNow(14),
         custom: notifications,
       }),
     ),
@@ -198,7 +210,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Device pairing",
       newDeviceLoginEmail({
         ...SAMPLE_USER,
-        deviceName: "Tayo's MacBook Pro",
+        deviceName: "Ada’s MacBook Pro",
         deviceOs: "macOS",
         loginTime: new Date().toLocaleString("en-US", { dateStyle: "medium", timeStyle: "short" }),
       }),
@@ -276,7 +288,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       subscriptionExpiringSoonEmail({
         ...SAMPLE_USER,
         planName: "Growth",
-        expiresAt: SAMPLE_DATES.subscriptionEndsAt,
+        expiresAt: daysFromNow(5),
         daysLeft: 5,
       }),
     ),
@@ -319,7 +331,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
         previousPlan: "Free",
         newPlan: "Growth",
         expiresAt: SAMPLE_DATES.temporaryAccessEndsAt,
-        reason: "Special support access while onboarding.",
+        reason: "We hope this gives your church time to prepare for the Christmas service.",
       }),
     ),
     preview(
@@ -352,7 +364,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Trial",
       "Sent when the Growth trial begins.",
       "Trial activation",
-      trialActivatedEmail({ ...SAMPLE_USER, trialDays: 14, trialEndsAt: SAMPLE_DATES.trialEndsAt }),
+      trialActivatedEmail({ ...SAMPLE_USER, trialDays: 14, trialEndsAt: daysFromNow(14) }),
     ),
     preview(
       "trial-day-1",
@@ -360,7 +372,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Trial",
       "First trial onboarding email.",
       "Lifecycle cron",
-      trialDay1ActivationEmail({ ...SAMPLE_USER, trialDays: 13, trialEndsAt: SAMPLE_DATES.trialEndsAt }),
+      trialDay1ActivationEmail({ ...SAMPLE_USER, trialDays: 13, trialEndsAt: daysFromNow(13) }),
     ),
     preview(
       "trial-day-3",
@@ -368,7 +380,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Trial",
       "Highlights Speech-to-Scripture.",
       "Lifecycle cron",
-      trialDay3FeatureDiscoveryEmail({ ...SAMPLE_USER, trialDays: 11, trialEndsAt: SAMPLE_DATES.trialEndsAt }),
+      trialDay3FeatureDiscoveryEmail({ ...SAMPLE_USER, trialDays: 11, trialEndsAt: daysFromNow(11) }),
     ),
     preview(
       "trial-day-5",
@@ -376,7 +388,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Trial",
       "Highlights popular trial features.",
       "Lifecycle cron",
-      trialDay5FeatureDrivingEmail({ ...SAMPLE_USER, trialDays: 9, trialEndsAt: SAMPLE_DATES.trialEndsAt }),
+      trialDay5FeatureDrivingEmail({ ...SAMPLE_USER, trialDays: 9, trialEndsAt: daysFromNow(9) }),
     ),
     preview(
       "trial-ending-soon",
@@ -384,7 +396,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Trial",
       "Warns before trial end.",
       "Lifecycle cron",
-      trialEndingSoonEmail({ ...SAMPLE_USER, trialDays: 3, trialEndsAt: SAMPLE_DATES.trialEndsAt }),
+      trialEndingSoonEmail({ ...SAMPLE_USER, trialDays: 3, trialEndsAt: daysFromNow(3) }),
     ),
     preview(
       "trial-one-day-left",
@@ -392,7 +404,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Trial",
       "Final trial reminder.",
       "Lifecycle cron",
-      trial1DayRemainingEmail({ ...SAMPLE_USER, trialDays: 1, trialEndsAt: SAMPLE_DATES.trialEndsAt }),
+      trial1DayRemainingEmail({ ...SAMPLE_USER, trialDays: 1, trialEndsAt: daysFromNow(1) }),
     ),
     preview(
       "trial-expired",
@@ -408,13 +420,20 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Trial",
       "Win-back offer after trial expiry.",
       "Lifecycle cron",
-      reEngagementEmail(SAMPLE_USER),
+      reEngagementEmail({ ...SAMPLE_USER, unsubscribeUrl: `${PREVIEW_APP_URL}/unsubscribe?preview=1` }),
+    ),
+    offerPreview(
+      "downgrade_winback",
+      0,
+      "offer-downgrade",
+      "Ask former subscribers what changed and invite them back at half price for two months.",
+      "After a paying church returns to Free",
     ),
     offerPreview(
       "post_trial_winback",
       0,
       "offer-price-cut",
-      "A price-cut offer: pay for 1 month, get 2. Steps 1 and 2 of the win-back ladders use this layout.",
+      "Ask how the trial went and offer 50% off Basic for two months.",
       "Free trial ended and the church is still on Free, after a quiet week",
     ),
     offerPreview(
@@ -446,7 +465,7 @@ async function buildEmailPreviews(): Promise<EmailPreview[]> {
       "Free period claimed, ends in 2 days",
       offerFreePeriodEndingEmail({
         toEmail: SAMPLE_USER.userEmail,
-        name: "Sample",
+        name: SAMPLE_USER.userName,
         freeUntil: new Date(Date.now() + 2 * 24 * 60 * 60 * 1000).toISOString(),
         percentOff: 50,
         discountMonths: 2,

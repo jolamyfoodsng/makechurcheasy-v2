@@ -149,7 +149,7 @@
 
 .app-status-strip--free .app-status-strip__chip--plan { min-width: 0; max-width: 100%; }
 
-/* Support: always shown, quiet so it never competes with the page. */
+/* Support: always shown. The question is bold so people notice it; the links beside it stay quieter. */
 .app-status-strip__support {
   display: inline-flex;
   align-items: center;
@@ -164,7 +164,9 @@
 }
 
 .app-status-strip__support-text {
-  color: var(--text-muted);
+  color: var(--text-primary);
+  font-size: 13px;
+  font-weight: 700;
   margin-right: 4px;
 }
 

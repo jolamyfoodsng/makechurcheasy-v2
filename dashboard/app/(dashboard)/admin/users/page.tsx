@@ -182,6 +182,22 @@ function getSubscriptionExpiringInfo(user: AdminUser): {
     (user.plan === "free" && user.trial?.active ? user.trial.expiresAt : null) ||
     user.scheduledDowngradeAt;
 
+  // A free user whose trial has ended has no live expiry, so show when it ended instead of nothing.
+  const endedTrialAt = user.plan === "free" && user.trial && !user.trial.active ? user.trial.expiresAt : null;
+  if (!expiresAt && endedTrialAt) {
+    const endedTime = new Date(endedTrialAt).getTime();
+    if (!Number.isNaN(endedTime) && endedTime > 0 && endedTime < Date.now()) {
+      const agoDays = Math.floor((Date.now() - endedTime) / (1000 * 60 * 60 * 24));
+      return {
+        isExpiringSoon: false,
+        isExpired: true,
+        daysLeft: -Math.max(agoDays, 1),
+        text: `Trial ended ${agoDays < 1 ? "today" : agoDays === 1 ? "yesterday" : `${agoDays}d ago`} (${formatAdminDate(new Date(endedTime), { time: false })})`,
+        tone: "danger",
+      };
+    }
+  }
+
   if (!expiresAt) return null;
 
   const date = new Date(expiresAt);

@@ -147,6 +147,6 @@ describe("quote index: speed", () => {
 
   it("builds in a few seconds at most", () => {
     expect(index.buildMs).toBeLessThan(5_000);
-    expect(index.verseCount).toBe(31_100);
+    expect(index.verseCount).toBe(31_102); // the full KJV has 31,102 verses
   });
 });

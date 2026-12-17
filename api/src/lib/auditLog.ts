@@ -9,6 +9,7 @@ import clientPromise from "./mongodb";
 
 export type AuditAction =
   | "plan_change"
+  | "profile_update"
   | "admin_subscription_start"
   | "admin_subscription_renew"
   | "temporary_plan_grant"

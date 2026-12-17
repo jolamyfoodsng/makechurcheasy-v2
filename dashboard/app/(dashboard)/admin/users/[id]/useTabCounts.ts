@@ -6,6 +6,7 @@ export interface TabCounts {
   logs: number | null;
   emails: number | null;
   referrals: number | null;
+  liveHelp: number | null;
 }
 
 /**
@@ -13,7 +14,7 @@ export interface TabCounts {
  * Each tab reports its own total again once it loads, so the badge never goes stale.
  */
 export function useTabCounts(userId: string, refreshKey: number) {
-  const [counts, setCounts] = useState<TabCounts>({ logs: null, emails: null, referrals: null });
+  const [counts, setCounts] = useState<TabCounts>({ logs: null, emails: null, referrals: null, liveHelp: null });
 
   useEffect(() => {
     let cancelled = false;
@@ -29,6 +30,7 @@ export function useTabCounts(userId: string, refreshKey: number) {
     void get(`/api/admin/users/${userId}/error-logs?limit=1`, (d) => d.total || 0, "logs");
     void get(`/api/admin/users/${userId}/emails?limit=1`, (d) => d.total || 0, "emails");
     void get(`/api/admin/users/${userId}/referrals`, (d) => d?.stats?.totalSignups ?? 0, "referrals");
+    void get(`/api/admin/users/${userId}/live-help`, (d) => d.total || 0, "liveHelp");
     return () => {
       cancelled = true;
     };
@@ -38,5 +40,6 @@ export function useTabCounts(userId: string, refreshKey: number) {
   const reportLogs = useCallback((total: number) => set("logs", total), [set]);
   const reportEmails = useCallback((total: number) => set("emails", total), [set]);
   const reportReferrals = useCallback((total: number) => set("referrals", total), [set]);
-  return { counts, reportLogs, reportEmails, reportReferrals };
+  const reportLiveHelp = useCallback((total: number) => set("liveHelp", total), [set]);
+  return { counts, reportLogs, reportEmails, reportReferrals, reportLiveHelp };
 }

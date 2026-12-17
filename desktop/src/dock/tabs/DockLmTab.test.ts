@@ -170,10 +170,11 @@ describe("DockLmTab settings helpers", () => {
     expect(dockBibleTabSource).toContain("updatedAt: Date.now()");
   });
 
-  it("moves the Bible dock to an AI reference when the operator shows it", () => {
+  it("moves the Bible dock to an AI reference when the operator shows it, without leaving the Verse AI tab", () => {
     const showVerseHandler = dockLmTabSource.match(/const handlePushVerse = useCallback\([\s\S]*?\n  \}, \[[^\]]+\]\);/)?.[0] ?? "";
-    expect(showVerseHandler).toContain("onNavigateToBible?.()");
     expect(showVerseHandler).toContain("navigateBibleDock(candidate)");
+    // Show puts the verse on the screen. Switching tabs hid the result and any error.
+    expect(showVerseHandler).not.toContain("onNavigateToBible?.()");
   });
 
   it("groups transcript saves by the active microphone session", () => {

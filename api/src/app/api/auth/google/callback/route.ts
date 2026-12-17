@@ -7,7 +7,6 @@ import { signSessionToken } from "@/lib/jwt";
 import { getPlanConfig } from "@/lib/db";
 import { claimTrialForUserIfEligible } from "@/lib/trialAbuse";
 import { getPlatformSettings } from "@/lib/platformSettings";
-import { sendEmail, welcomeEmail } from "@/lib/emailTemplates";
 import { nanoid } from "nanoid";
 import { isKnownCountryCode, normalizeCountryCode } from "@/lib/countryNormalization";
 import { detectRequestCountry, resolveSignupLanguage } from "@/lib/signupDefaults";
@@ -327,6 +326,7 @@ export async function GET(req: NextRequest) {
       }
 
       // Create trial only if the claim is eligible.
+      let welcomeTrial: { endsAt: string; durationDays: number } | null = null;
       try {
         const trialClaim = await claimTrialForUserIfEligible({
           userId: result.insertedId.toString(),
@@ -336,10 +336,7 @@ export async function GET(req: NextRequest) {
         });
         const record = trialClaim.trialRecord;
         if (record) {
-          const welcomeData = {
-            endsAt: record.endsAt,
-            durationDays: record.durationDays,
-          };
+          welcomeTrial = { endsAt: record.endsAt, durationDays: record.durationDays };
           await db.collection("users").updateOne(
             { _id: result.insertedId },
             {
@@ -351,20 +348,6 @@ export async function GET(req: NextRequest) {
           );
           user.credits = planConfig.plans.trial.credits;
           user.trialId = record._id?.toString() || null;
-          if (platformSettings.notifications.welcomeEmail) {
-            sendEmail(
-              welcomeEmail({
-                userName: user.name || "there",
-                userEmail: user.email,
-                trialDays: welcomeData.durationDays,
-                trialEndsAt: welcomeData.endsAt,
-                custom: platformSettings.notifications,
-              })
-            ).then(() => db.collection("users").updateOne(
-              { _id: result.insertedId },
-              { $set: { "lifecycleEmails.welcomeSent": true } },
-            )).catch((err) => console.error("[google/callback] Failed to send welcome email:", err));
-          }
         } else if (!trialClaim.eligible) {
           console.warn("[google/callback] Trial not granted:", {
             userId: result.insertedId.toString(),
@@ -374,6 +357,21 @@ export async function GET(req: NextRequest) {
         }
       } catch (err) {
         console.error("[google/callback] Failed to create trial:", err);
+      }
+
+      // Welcome email right away, for every new account (with or without a trial). It is
+      // awaited and only marked sent when it really went out; the cron retries a failure.
+      if (platformSettings.notifications.welcomeEmail) {
+        try {
+          const { sendWelcomeEmailOnce } = await import("@/lib/lifecycleWelcome");
+          await sendWelcomeEmailOnce(
+            db,
+            { _id: result.insertedId, email: user.email, name: user.name },
+            welcomeTrial ? { trialDays: welcomeTrial.durationDays, trialEndsAt: welcomeTrial.endsAt } : {},
+          );
+        } catch (err) {
+          console.error("[google/callback] Failed to send welcome email:", err);
+        }
       }
     }
 

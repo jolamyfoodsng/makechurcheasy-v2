@@ -1,0 +1,291 @@
+/* Help card on the Dashboard: support on the left, live class on the right. Theme tokens only. */
+.help-card {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 16px 48px 16px 24px;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: var(--radius-lg);
+  background: var(--primary-soft);
+}
+
+.help-card--booked {
+  border-color: var(--success-border);
+  background: var(--success-bg);
+}
+
+.help-card__col {
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.help-card__divider {
+  flex: none;
+  width: 1px;
+  align-self: stretch;
+  background: var(--primary-soft-border);
+}
+
+.help-card--booked .help-card__divider {
+  background: var(--success-border);
+}
+
+.help-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+}
+
+.help-card__icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--accent-blue);
+}
+
+.help-card__icon--ok {
+  color: var(--success);
+}
+
+.help-card__title {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--text-primary);
+}
+
+.help-card__text {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.help-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+/* A quiet text link next to the outlined button (WhatsApp). */
+.help-card__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  transition: background var(--transition);
+}
+
+.help-card__link:hover {
+  background: var(--surface-hover);
+}
+
+/* Secondary on purpose: Open Verse AI is the Dashboard's one filled button. */
+.help-card__join {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-blue);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.help-card__join:hover {
+  background: var(--primary-soft);
+}
+
+.help-card__link:focus-visible,
+.help-card__join:focus-visible,
+.help-card__fold:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.help-card__fold {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.help-card__fold:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+/* Minimized: one line, same actions. */
+.help-card--min {
+  align-items: center;
+  gap: 16px;
+  padding: 8px 48px 8px 16px;
+}
+
+.help-card__line {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.help-card__line strong {
+  color: var(--text-primary);
+}
+
+/* Title on top; the two buttons stay together and drop below it when the card is narrow. */
+.help-card__min-title {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-card__min-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.help-card--min .help-card__fold {
+  top: 50%;
+  transform: translateY(-50%);
+}
+
+/* Support only (the live classes could not be loaded): the card keeps its width. */
+.help-card--single .help-card__col {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+
+@media (max-width: 860px) {
+  .help-card {
+    flex-direction: column;
+    gap: 16px;
+  }
+  .help-card__divider {
+    width: auto;
+    height: 1px;
+    align-self: stretch;
+  }
+  .help-card--min {
+    align-items: flex-start;
+  }
+}
+
+/* Inside the modal */
+.live-help-modal__scroll {
+  display: grid;
+  gap: 16px;
+  max-height: 52vh;
+  overflow-y: auto;
+  padding-right: 4px;
+  text-align: left;
+}
+
+.live-help-modal__note {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+}
+
+.live-help-modal__note-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.live-help-modal__note textarea {
+  width: 100%;
+  min-height: 88px;
+  padding: 8px 12px;
+  resize: vertical;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
+.live-help-modal__note textarea:focus {
+  outline: none;
+  border-color: var(--input-focus);
+}
+
+.live-help-modal__note-count {
+  justify-self: end;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.live-help-modal__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.live-help-modal__error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--danger-text);
+}
+
+.live-help-modal__summary {
+  display: grid;
+  gap: 2px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  text-align: left;
+}
+
+.live-help-modal__summary strong {
+  font-size: 15px;
+  color: var(--text-primary);
+}
+
+.live-help-modal__summary span {
+  font-size: 12px;
+  color: var(--text-muted);
+}

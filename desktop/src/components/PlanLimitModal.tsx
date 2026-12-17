@@ -7,9 +7,17 @@
  * press the button. Built on the shared ModalDialog so it matches every other dialog.
  * (`UpgradeModal` opens the plans page straight away and shows nothing.)
  */
-import { Lock } from "./icons/NativeIcons";
-import ModalDialog from "./ModalDialog";
+import { Check, Lock } from "./icons/NativeIcons";
+import ModalDialog, { ModalPanel, ModalProgress } from "./ModalDialog";
+import { useCountryPricing } from "../hooks/useCountryPricing";
 import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
+import "./PlanLimitModal.css";
+
+/** What each paid plan adds, in a few plain lines (matches the pricing page). */
+const PLAN_HIGHLIGHTS: Record<string, string[]> = {
+  basic: ["Unlimited songs, lyrics and media", "All Bible versions", "Automatic OBS scenes and sources"],
+  growth: ["Cloud sync across operators", "Mobile control app", "20 GB cloud storage"],
+};
 
 export interface PlanLimitModalProps {
   open: boolean;
@@ -22,10 +30,18 @@ export interface PlanLimitModalProps {
   requiredPlan?: string;
   /** Why the plans page was opened (kept in the link for analytics). */
   reason?: string;
+  /** How much of the limit is used, e.g. 3 of 3. Shows a small meter above the plan details. */
+  usage?: { used: number; limit: number; unit?: string };
 }
 
-export default function PlanLimitModal({ open, onClose, title, message, requiredPlan, reason }: PlanLimitModalProps) {
+export default function PlanLimitModal({ open, onClose, title, message, requiredPlan, reason, usage }: PlanLimitModalProps) {
   const planLabel = requiredPlan ? requiredPlan.charAt(0).toUpperCase() + requiredPlan.slice(1) : "";
+  const { pricing, getFormattedPlanPrice } = useCountryPricing();
+  const planKey = (requiredPlan || "").toLowerCase();
+  const highlights = PLAN_HIGHLIGHTS[planKey];
+  // Only show a price once the local price is known; never a placeholder.
+  const price = pricing && (planKey === "basic" || planKey === "growth") ? getFormattedPlanPrice(planKey, "monthly") : "";
+  const showPlan = Boolean(highlights && planLabel);
 
   return (
     <ModalDialog
@@ -35,6 +51,32 @@ export default function PlanLimitModal({ open, onClose, title, message, required
       title={title}
       onClose={onClose}
       zIndex={20000}
+      width={usage || showPlan ? 480 : undefined}
+      extra={
+        usage || showPlan ? (
+          <div className="plan-limit__extra">
+            {usage ? (
+              <ModalProgress
+                label={usage.unit ? `${usage.unit} used` : "Used on your plan"}
+                value={`${usage.used} of ${usage.limit}`}
+                percent={usage.limit > 0 ? (usage.used / usage.limit) * 100 : 100}
+              />
+            ) : null}
+            {showPlan ? (
+              <ModalPanel heading={price ? `${planLabel} · ${price} / month` : planLabel}>
+                <ul className="plan-limit__list">
+                  {highlights!.map((line) => (
+                    <li key={line}>
+                      <Check size={14} />
+                      {line}
+                    </li>
+                  ))}
+                </ul>
+              </ModalPanel>
+            ) : null}
+          </div>
+        ) : undefined
+      }
       actions={[
         { label: "Not now", variant: "ghost", onClick: onClose },
         {

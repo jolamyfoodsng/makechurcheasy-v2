@@ -109,6 +109,10 @@ interface Campaign {
   stats: { recipients: number; sent: number; failed: number; skippedOptOut: number; capped: boolean };
   engagement?: { delivered: number; opened: number; clicked: number };
   recipientEmails?: string[] | null;
+  /** Set when the campaign is sent in batches: emails per batch. */
+  dripBatchSize?: number | null;
+  nextBatchAt?: string | null;
+  nickname?: string | null;
   /** Not returned by the API yet; shown when it is. */
   createdBy?: string | null;
 }
@@ -153,6 +157,9 @@ const defaultForm = {
   recipientEmails: "",
   scheduleMode: "send_now" as "send_now" | "schedule_later",
   scheduledFor: "",
+  spread: false,
+  spreadBatch: "100",
+  nickname: "",
 };
 
 type Preview = {
@@ -162,6 +169,89 @@ type Preview = {
   notFound?: string[];
   skippedIneligible?: number;
 };
+
+type BatchRow = { number: number; startedAt: string; sent: number; failed: number; opened: number; clicked: number };
+type BatchData = { status: CampaignStatus; batchSize: number | null; totalBatches: number; recipients: number; delivered: number; nextBatchAt: string | null; batches: BatchRow[] };
+
+/** For a campaign sent in batches: how many batches went out, when the next one is due, and each batch's opens. */
+function BatchList({ campaign }: { campaign: Campaign }) {
+  const [data, setData] = useState<BatchData | null>(null);
+  const [failed, setFailed] = useState(false);
+  const sentKey = `${campaign.stats.sent}:${campaign.stats.failed}:${campaign.status}:${campaign.engagement?.opened ?? 0}`;
+
+  useEffect(() => {
+    let cancelled = false;
+    fetch(`/api/admin/broadcast-emails/${campaign._id}/batches`, { credentials: "include" })
+      .then((res) => (res.ok ? res.json() : Promise.reject(new Error("failed"))))
+      .then((body: BatchData) => {
+        if (!cancelled) {
+          setData(body);
+          setFailed(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [campaign._id, sentKey]);
+
+  if (failed && !data) return <p className="adm-hint mt-2">Batch details could not be loaded.</p>;
+  if (!data || !data.batchSize) return null;
+
+  const active = data.status === "sending" || data.status === "scheduled";
+  const sentBatches = data.batches.length;
+  // The people still waiting, split into the batches that are still to go out.
+  const waiting = Math.max(0, data.recipients - data.delivered);
+  const upcoming: Array<{ number: number; people: number; due: string | null }> = [];
+  if (active) {
+    let left = waiting;
+    let n = sentBatches + 1;
+    let due = data.nextBatchAt ? new Date(data.nextBatchAt).getTime() : null;
+    while (left > 0 && upcoming.length < 20) {
+      const people = Math.min(data.batchSize, left);
+      upcoming.push({ number: n, people, due: due ? new Date(due).toISOString() : null });
+      left -= people;
+      n += 1;
+      if (due) due += 15 * 60 * 1000;
+    }
+  }
+  const total = Math.max(data.totalBatches, sentBatches + upcoming.length);
+  const pct = (n: number, of: number) => (of > 0 ? `${Math.round((n / of) * 100)}%` : "0%");
+
+  return (
+    <div className="mt-2.5">
+      <p className="text-[12px] text-[var(--mce-admin-text-muted)]">
+        <strong className="text-[var(--mce-admin-text)]">{sentBatches} of {total} batches sent</strong>
+        {" · "}{data.batchSize} emails per batch, one every 15 minutes
+        {active && upcoming[0]?.due ? <> · next batch about <strong className="text-[var(--mce-admin-text)]">{formatDate(upcoming[0].due)}</strong></> : null}
+      </p>
+      <details className="mt-1.5 rounded-md border border-[var(--mce-admin-border)]">
+        <summary className="cursor-pointer select-none px-2.5 py-1.5 text-[12px] font-medium text-[var(--mce-admin-text)]">
+          Batch details
+        </summary>
+        <ul className="divide-y divide-[var(--mce-admin-border)] border-t border-[var(--mce-admin-border)] text-[12px]">
+          {data.batches.map((b) => (
+            <li key={b.number} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-2.5 py-1.5">
+              <span className="font-medium text-[var(--mce-admin-text)]">Batch {b.number} sent · {formatDate(b.startedAt)}</span>
+              <span className="text-[var(--mce-admin-text-muted)]">
+                {b.sent} delivered{b.failed ? ` · ${b.failed} failed` : ""} · opened {b.opened} ({pct(b.opened, b.sent)}) · clicked {b.clicked}
+              </span>
+            </li>
+          ))}
+          {upcoming.map((b) => (
+            <li key={`next-${b.number}`} className="flex flex-wrap items-center justify-between gap-x-4 gap-y-0.5 px-2.5 py-1.5 text-[var(--mce-admin-text-muted)]">
+              <span>Batch {b.number} · waiting</span>
+              <span>{b.people} people{b.due ? ` · about ${formatDate(b.due)}` : ""}</span>
+            </li>
+          ))}
+          {!data.batches.length && !upcoming.length ? <li className="px-2.5 py-1.5 text-[var(--mce-admin-text-muted)]">Nothing sent yet.</li> : null}
+        </ul>
+      </details>
+    </div>
+  );
+}
 
 function formatDate(value?: string | null) {
   return formatAdminDate(value);
@@ -182,6 +272,8 @@ const STATUS_BADGE_CLASS: Record<CampaignStatus, string> = {
   failed: "adm-badge adm-badge--danger",
   cancelled: "adm-badge",
 };
+
+const FLYER_URL = "https://makechurcheazy.com/live-sessions-flyer.png";
 
 export default function AdminBroadcastEmailPage() {
   const [form, setForm] = useState(defaultForm);
@@ -238,6 +330,28 @@ export default function AdminBroadcastEmailPage() {
     };
   }, [openCampaign, recipientFilter, recipientsReload]);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
+  const [imageUrl, setImageUrl] = useState("");
+
+  // Puts a picture at the top of the message. Plain text is turned into paragraphs first,
+  // because a picture needs the HTML body.
+  function insertImage(url: string) {
+    const src = url.trim();
+    if (!/^https:\/\//i.test(src)) return;
+    const esc = (t: string) => t.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
+    const img = `<p style="margin:0 0 16px;"><img src="${esc(src)}" alt="" width="520" style="display:block;width:100%;max-width:520px;height:auto;border:0;" /></p>`;
+    const existing =
+      form.bodyMode === "html"
+        ? form.bodyHtml.trim()
+        : form.bodyText
+            .trim()
+            .split(/\n\s*\n/)
+            .filter(Boolean)
+            .map((para) => `<p>${esc(para).replace(/\n/g, "<br />")}</p>`)
+            .join("\n");
+    updateForm({ bodyMode: "html", bodyHtml: `${img}\n${existing}`.trim() });
+    setImageUrl("");
+  }
 
   function updateForm(patch: Partial<typeof form>) {
     setForm((current) => ({ ...current, ...patch }));
@@ -428,6 +542,8 @@ export default function AdminBroadcastEmailPage() {
       recipientEmails: form.audience === "selected_users" ? parseEmailList(form.recipientEmails) : undefined,
       discountCode: form.discountCode || undefined,
       scheduledFor: form.scheduleMode === "schedule_later" && form.scheduledFor ? new Date(form.scheduledFor).toISOString() : null,
+      dripBatchSize: form.spread ? Number(form.spreadBatch) || 100 : undefined,
+      nickname: form.nickname.trim() || undefined,
     };
   }
 
@@ -500,9 +616,14 @@ export default function AdminBroadcastEmailPage() {
     try {
       const res = await fetch(`/api/admin/broadcast-emails/${cancelTarget._id}`, { method: "DELETE", credentials: "include" });
       const resBody = await res.json().catch(() => ({}));
-      if (res.status === 409) throw new Error("This campaign has already started sending, so it can no longer be cancelled.");
+      if (res.status === 409) throw new Error("This campaign already finished or was already stopped.");
       if (!res.ok) throw new Error(describeAdminError(resBody.error, res.status, "The campaign could not be cancelled"));
-      notify("success", `Cancelled the scheduled send of "${cancelTarget.subject}". Nothing was emailed.`);
+      notify(
+        "success",
+        cancelTarget.status === "sending"
+          ? `Stopped "${cancelTarget.subject}". No more emails will be sent.`
+          : `Cancelled the scheduled send of "${cancelTarget.subject}". Nothing was emailed.`,
+      );
       setCancelTarget(null);
       await load();
     } catch (error) {
@@ -603,6 +724,19 @@ export default function AdminBroadcastEmailPage() {
           </div>
 
           <div>
+            <label className="adm-label" htmlFor="broadcast-nickname">Nickname for Telegram (optional)</label>
+            <input
+              id="broadcast-nickname"
+              className="adm-input w-full"
+              value={form.nickname}
+              onChange={(e) => updateForm({ nickname: e.target.value })}
+              placeholder="e.g. live-qa"
+              maxLength={30}
+            />
+            <p className="adm-hint">A short name. In Telegram, send <code>/email live-qa</code> to see how many opened and clicked.</p>
+          </div>
+
+          <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="adm-label !mb-0" htmlFor="broadcast-body">Message</label>
               <div className="adm-seg" role="group" aria-label="Body format">
@@ -649,6 +783,27 @@ export default function AdminBroadcastEmailPage() {
                 <p className="adm-hint">Sent exactly as pasted, inside our branded header/footer. An unsubscribe link is still added automatically.</p>
               </>
             )}
+          </div>
+
+          <div>
+            <label className="adm-label" htmlFor="broadcast-image">Add a picture (optional)</label>
+            <div className="flex gap-2">
+              <input
+                id="broadcast-image"
+                className="adm-input w-full"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://makechurcheazy.com/live-sessions-flyer.png"
+                inputMode="url"
+              />
+              <button type="button" className="adm-btn" onClick={() => insertImage(imageUrl)} disabled={!/^https:\/\//i.test(imageUrl.trim())}>
+                Add to top
+              </button>
+            </div>
+            <p className="adm-hint">
+              Puts the picture at the top of your message. Use a public https link.{" "}
+              <button type="button" className="underline" onClick={() => insertImage(FLYER_URL)}>Use the live sessions flyer</button>
+            </p>
           </div>
 
           <div>
@@ -803,6 +958,33 @@ export default function AdminBroadcastEmailPage() {
                 />
               </div>
             ) : null}
+            <div className="border-t border-[var(--mce-admin-border)] pt-3">
+              <label className="flex items-center gap-2 text-[13px] font-medium text-[var(--mce-admin-text)]">
+                <input
+                  type="checkbox"
+                  checked={form.spread}
+                  onChange={(e) => updateForm({ spread: e.target.checked })}
+                />
+                Send in batches (helps avoid spam filters)
+              </label>
+              {form.spread ? (
+                <div className="mt-2 flex items-center gap-2">
+                  <select
+                    className="adm-input"
+                    value={form.spreadBatch}
+                    onChange={(e) => updateForm({ spreadBatch: e.target.value })}
+                    aria-label="Emails per batch"
+                  >
+                    {["25", "50", "100", "200", "300"].map((n) => (
+                      <option key={n} value={n}>{n} emails</option>
+                    ))}
+                  </select>
+                  <span className="adm-hint !m-0">every 15 minutes until everyone has it. The first batch goes out right away.</span>
+                </div>
+              ) : (
+                <p className="adm-hint">Off: everyone gets the email at once.</p>
+              )}
+            </div>
           </div>
 
           <div className="flex items-center justify-between gap-3 pt-1">
@@ -854,7 +1036,10 @@ export default function AdminBroadcastEmailPage() {
               {campaigns.map((c) => (
                 <div key={c._id} className="rounded-lg border border-[var(--mce-admin-border)] p-3.5">
                   <div className="flex items-start justify-between gap-2">
-                    <p className="text-[13px] font-semibold text-[var(--mce-admin-text)]">{c.subject}</p>
+                    <p className="text-[13px] font-semibold text-[var(--mce-admin-text)]">
+                      {c.subject}
+                      {c.nickname ? <span className="ml-2 rounded border border-[var(--mce-admin-border)] px-1.5 py-0.5 align-middle text-[11px] font-normal text-[var(--mce-admin-text-muted)]">{c.nickname}</span> : null}
+                    </p>
                     <span className={STATUS_BADGE_CLASS[c.status]}>{STATUS_LABEL[c.status]}</span>
                   </div>
                   <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--mce-admin-text-muted)]">
@@ -883,10 +1068,11 @@ export default function AdminBroadcastEmailPage() {
                       <div className="text-[13px] font-semibold text-[var(--mce-admin-danger)]">{c.stats.failed}</div>
                     </div>
                   </div>
+                  {c.dripBatchSize ? <BatchList campaign={c} /> : null}
                   {c.stats.skippedOptOut > 0 ? (
                     <p className="adm-hint mt-1.5">{c.stats.skippedOptOut} skipped (unsubscribed from marketing email)</p>
                   ) : null}
-                  {c.status === "scheduled" ? (
+                  {c.status === "scheduled" || c.status === "sending" ? (
                     <div className="mt-2.5">
                       <button
                         type="button"
@@ -896,11 +1082,15 @@ export default function AdminBroadcastEmailPage() {
                           setCancelTarget(c);
                         }}
                       >
-                        Cancel scheduled send
+                        {c.status === "sending" ? "Stop sending" : "Cancel scheduled send"}
                       </button>
                     </div>
                   ) : c.status === "cancelled" ? (
-                    <p className="adm-hint mt-1.5">Cancelled before it started. Nothing was sent.</p>
+                    <p className="adm-hint mt-1.5">
+                      {c.stats.sent > 0
+                        ? `Stopped. ${c.stats.sent.toLocaleString()} of ${c.stats.recipients.toLocaleString()} emails went out before it stopped.`
+                        : "Cancelled before it started. Nothing was sent."}
+                    </p>
                   ) : (
                     <div className="mt-2.5 flex items-center justify-between gap-2">
                       <div className="flex flex-wrap gap-x-4 gap-y-1 text-[12px] text-[var(--mce-admin-text-muted)]">
@@ -981,6 +1171,14 @@ export default function AdminBroadcastEmailPage() {
             {preview.skippedIneligible ? (
               <p className="text-[var(--mce-admin-warning)]">{preview.skippedIneligible} skipped because the discount is not available to them.</p>
             ) : null}
+            {form.spread ? (
+              <p>
+                <span className="text-[var(--mce-admin-text-muted)]">Batches:</span>{" "}
+                <span className="font-medium text-[var(--mce-admin-text)]">
+                  {form.spreadBatch} every 15 minutes, about {Math.max(1, Math.ceil(preview.recipientCount / Number(form.spreadBatch))) * 15 - 15} minutes in total
+                </span>
+              </p>
+            ) : null}
             {form.scheduleMode === "schedule_later" ? (
               <p><span className="text-[var(--mce-admin-text-muted)]">Sends at:</span> <span className="font-medium text-[var(--mce-admin-text)]">{formatDate(new Date(form.scheduledFor).toISOString())}</span></p>
             ) : null}
@@ -990,14 +1188,21 @@ export default function AdminBroadcastEmailPage() {
 
       <AdminConfirm
         open={cancelTarget !== null}
-        title="Cancel scheduled send"
-        consequences={[
-          `The email will not be sent${cancelTarget?.scheduledFor ? ` at ${formatDate(cancelTarget.scheduledFor)}` : ""}.`,
-          "The campaign stays in the list as Cancelled. It cannot be rescheduled; compose a new one to send it later.",
-        ]}
+        title={cancelTarget?.status === "sending" ? "Stop sending" : "Cancel scheduled send"}
+        consequences={
+          cancelTarget?.status === "sending"
+            ? [
+                `No more emails will go out. ${cancelTarget.stats.sent.toLocaleString()} of ${cancelTarget.stats.recipients.toLocaleString()} were already sent and cannot be recalled.`,
+                "The campaign stays in the list as Cancelled. It cannot be restarted; compose a new one to send the rest.",
+              ]
+            : [
+                `The email will not be sent${cancelTarget?.scheduledFor ? ` at ${formatDate(cancelTarget.scheduledFor)}` : ""}.`,
+                "The campaign stays in the list as Cancelled. It cannot be rescheduled; compose a new one to send it later.",
+              ]
+        }
         target={cancelTarget?.subject}
-        confirmLabel="Cancel scheduled send"
-        cancelLabel="Keep it scheduled"
+        confirmLabel={cancelTarget?.status === "sending" ? "Stop sending" : "Cancel scheduled send"}
+        cancelLabel={cancelTarget?.status === "sending" ? "Keep sending" : "Keep it scheduled"}
         tone="danger"
         busy={cancelling}
         error={cancelError}

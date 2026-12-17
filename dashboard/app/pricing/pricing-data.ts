@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BookOpen, Building2, Layers, Monitor } from "lucide-react";
+import { BookOpen, Layers, Monitor } from "lucide-react";
 
 export interface AfricanCountryConfig {
   name: string;
@@ -74,7 +74,7 @@ export interface ResolvedMarketPricing {
   countryName: string;
   currency: string;
   currencySymbol: string;
-  prices: [number, number, number, number]; // [Free, Basic, Growth, Pro]
+  prices: [number, number, number, number]; // [Free, Basic, Growth, Pro (not sold; kept for old accounts)]
   isAfrican: boolean;
   region: "nigeria" | "africa" | "global";
 }
@@ -169,24 +169,6 @@ export const PRICING_PLANS = [
       "Priority support",
     ],
   },
-  {
-    id: "pro",
-    name: "Pro",
-    tag: "Multi-Campus",
-    icon: Building2,
-    audience: "One connected workflow across your campuses.",
-    cta: "Talk to us about Pro",
-    href: "/contact",
-    inherits: "Everything in Growth, plus:",
-    highlights: [
-      "OBS Multistream (40 hrs/mo — multi-platform broadcasting)",
-      "50 GB cloud storage",
-      "Unlimited multi-campus content sync",
-      "20 speech-to-scripture hours / month",
-      "Full phone support & direct line",
-      "Online remote laptop control — coming soon",
-    ],
-  },
 ] as const;
 
 export type ComparisonRow = { label: string; values: readonly (string | boolean)[] };
@@ -194,7 +176,7 @@ export type ComparisonRow = { label: string; values: readonly (string | boolean)
 export const PRICING_FAQS = [
   {
     question: "Do I need an extra plugin to multistream with OBS?",
-    answer: "No. With MakeChurchEazy, you don't need any third-party OBS plugins or extra encoder software. You can multistream to YouTube, Facebook, and multiple platforms at the same time directly on OBS with the app. Basic includes 10 hours per month, Growth includes 20 hours per month, and Pro includes 40 hours.",
+    answer: "No. With MakeChurchEazy, you don't need any third-party OBS plugins or extra encoder software. You can multistream to YouTube, Facebook, and multiple platforms at the same time directly on OBS with the app. Basic includes 10 hours per month and Growth includes 20 hours per month.",
   },
   {
     question: "Can I start with the Free plan?",
@@ -202,19 +184,15 @@ export const PRICING_FAQS = [
   },
   {
     question: "Which plans create my OBS scenes and sources?",
-    answer: "Basic, Growth and Pro include automatic scene and source creation. Choose the content you want to present and MakeChurchEazy handles the OBS setup for its presentation workflow.",
+    answer: "Basic and Growth include automatic scene and source creation. Choose the content you want to present and MakeChurchEazy handles the OBS setup for its presentation workflow.",
   },
   {
     question: "What happens when I need more speech-to-scripture hours?",
-    answer: "Basic includes 4 hours per month, Growth includes 10, and Pro includes 20. Hour top-ups are available on all paid plans when you need extra time.",
+    answer: "Basic includes 4 hours per month and Growth includes 10. Hour top-ups are available on all paid plans when you need extra time.",
   },
   {
     question: "Can I bring content from EasyWorship or ProPresenter?",
     answer: "Yes. One-click EasyWorship and ProPresenter import is free on every plan, including Free.",
-  },
-  {
-    question: "Is online remote laptop control available now?",
-    answer: "Online remote laptop control is coming soon for Pro. It is separate from the mobile control app, which is included with Growth and Pro.",
   },
 ];
 
@@ -260,22 +238,20 @@ export function usePricingData(initialCountryCode?: string | null) {
         formatPrice(0),
         `${formatPrice(1)}/mo`,
         `${formatPrice(2)}/mo`,
-        `${formatPrice(3)}/mo`,
       ],
     },
-    { label: "Songs, Lyrics & Media", values: ["Up to 10", "Unlimited (Local)", "Unlimited (Local + Cloud)", "Unlimited (Multi-Campus Sync)"] },
-    { label: "Bible Versions", values: ["5 Versions", "Unlimited All", "Unlimited All", "Unlimited All"] },
-    { label: "Lower Thirds", values: ["Limited", "Unlimited", "Unlimited", "Unlimited"] },
-    { label: "Cloud Storage", values: [false, "5 GB", "20 GB", "50 GB"] },
-    { label: "Auto Scene / Source Creation", values: ["Manual only", "Automatic", "Automatic", "Automatic"] },
-    { label: "OBS Multistreaming (No Extra Plugins)", values: ["1 destination", "10 Hours/mo", "20 Hours/mo", "40 Hours/mo"] },
-    { label: "Speech-to-Scripture Hours", values: ["30 min trial", "4 Hours/mo", "10 Hours/mo", "20 Hours/mo"] },
-    { label: "Hour Top-Ups", values: [false, true, true, true] },
-    { label: "Cloud Sync Across Operators", values: [false, false, true, "Multi-Campus"] },
-    { label: "Mobile Control App", values: [false, false, true, true] },
-    { label: "Sermon Notes Export", values: [false, false, true, true] },
-    { label: "Support Channel", values: ["Community", "Standard Email", "Priority Support", "Full Phone & Direct Line"] },
-    { label: "Online Remote Laptop Control", values: [false, false, false, "Coming Soon"] },
+    { label: "Songs, Lyrics & Media", values: ["Up to 10", "Unlimited (Local)", "Unlimited (Local + Cloud)"] },
+    { label: "Bible Versions", values: ["5 Versions", "Unlimited All", "Unlimited All"] },
+    { label: "Lower Thirds", values: ["Limited", "Unlimited", "Unlimited"] },
+    { label: "Cloud Storage", values: [false, "5 GB", "20 GB"] },
+    { label: "Auto Scene / Source Creation", values: ["Manual only", "Automatic", "Automatic"] },
+    { label: "OBS Multistreaming (No Extra Plugins)", values: ["1 destination", "10 Hours/mo", "20 Hours/mo"] },
+    { label: "Speech-to-Scripture Hours", values: ["30 min trial", "4 Hours/mo", "10 Hours/mo"] },
+    { label: "Hour Top-Ups", values: [false, true, true] },
+    { label: "Cloud Sync Across Operators", values: [false, false, true] },
+    { label: "Mobile Control App", values: [false, false, true] },
+    { label: "Sermon Notes Export", values: [false, false, true] },
+    { label: "Support Channel", values: ["Community", "Standard Email", "Priority Support"] },
   ];
 
   return {

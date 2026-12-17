@@ -4,6 +4,10 @@ import { COLLECTIONS } from "./db";
 import { userMatchesAnnouncement } from "./announcements";
 import { markOfferRedeemed } from "./offerMatch";
 import type { Announcement, DiscountBillingCycle, PlanTier } from "@/types/schemas";
+import { asStringArray, normalizeDiscountCode, pickUsableDiscounts, type PersonalDiscount } from "./discountCode";
+import { loadPlanChangeContext } from "./planChangeCredit";
+
+export { normalizeDiscountCode, pickUsableDiscounts, type PersonalDiscount };
 
 export class DiscountCodeError extends Error {
   status: number;
@@ -27,23 +31,8 @@ export interface AppliedDiscount {
   monthsRemainingAfterCheckout: number;
 }
 
-export function normalizeDiscountCode(value: unknown): string {
-  return String(value ?? "")
-    .trim()
-    .toUpperCase()
-    .replace(/[^A-Z0-9_-]/g, "");
-}
-
 function roundMoney(amount: number): number {
   return Math.round(amount * 100) / 100;
-}
-
-function asStringArray(value: unknown): string[] {
-  if (Array.isArray(value)) return value.map((item) => String(item));
-  if (typeof value === "string") {
-    return value.split(",").map((item) => item.trim()).filter(Boolean);
-  }
-  return [];
 }
 
 function announcementAllowsPlan(announcement: Announcement, plan: PlanTier): boolean {
@@ -229,4 +218,51 @@ export function discountFromPaymentMetadata(metadata: Record<string, any>): Appl
     finalAmount: Number.isFinite(finalAmount) ? finalAmount : 0,
     monthsRemainingAfterCheckout: Number(metadata.discountMonthsRemaining ?? 0) || 0,
   };
+}
+
+/** Discounts given to this person personally (their user id or email is on the offer) that they can still use. */
+export async function getPersonalDiscountsForUser(user: Record<string, any>): Promise<PersonalDiscount[]> {
+  const userId = user._id?.toString?.() || String(user._id || "");
+  const email = String(user.email || "").toLowerCase();
+  if (!userId) return [];
+
+  const nowIso = new Date().toISOString();
+  const client = await clientPromise;
+  const db = client.db();
+  const targets: Record<string, unknown>[] = [{ targetUserIds: userId }];
+  if (email) targets.push({ targetEmails: email });
+
+  const candidates = await db
+    .collection<Announcement>(COLLECTIONS.ANNOUNCEMENTS)
+    .find({
+      status: "active",
+      publishAt: { $lte: nowIso },
+      offerCode: { $exists: true, $nin: [null, ""] },
+      offerDiscountPercent: { $gt: 0 },
+      $and: [
+        { $or: targets },
+        { $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: nowIso } }] },
+      ],
+    })
+    .sort({ priority: -1, createdAt: -1 })
+    .limit(20)
+    .toArray();
+  if (candidates.length === 0) return [];
+
+  const matching: Announcement[] = [];
+  for (const announcement of candidates) {
+    if (await userMatchesAnnouncement(announcement, user)) matching.push(announcement);
+  }
+
+  const codes = matching.map((a) => normalizeDiscountCode(a.offerCode)).filter(Boolean);
+  const redemptions = codes.length
+    ? await db
+        .collection(COLLECTIONS.DISCOUNT_REDEMPTIONS)
+        .find({ userId: { $in: [userId, ...(ObjectId.isValid(userId) ? [new ObjectId(userId)] : [])] }, code: { $in: codes } }, { projection: { code: 1 } })
+        .toArray()
+    : [];
+  const redeemed = new Set(redemptions.map((r) => normalizeDiscountCode(r.code)));
+
+  const planContext = await loadPlanChangeContext(userId, user).catch(() => null);
+  return pickUsableDiscounts(matching, redeemed, nowIso, planContext?.currentCycle ?? null);
 }

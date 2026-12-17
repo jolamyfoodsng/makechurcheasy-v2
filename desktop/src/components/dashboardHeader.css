@@ -1,0 +1,238 @@
+/* Dashboard header (DashboardHeader.tsx). Theme tokens only — see docs/DESIGN_SYSTEM.md. */
+
+.dash-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  margin-bottom: 16px;
+}
+
+.dash-head__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+}
+
+.dash-head__right {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.dash-head__divider {
+  width: 1px;
+  height: 28px;
+  background: var(--border);
+}
+
+/* ── Tutorials ── */
+.dash-head__tutorials {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.dash-head__tutorials:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.dash-head__tutorials:focus-visible,
+.dash-head__workspace:focus-visible,
+.dash-head__action:focus-visible,
+.dash-head__option:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* The play symbol sits in a circle; the pulse ring grows out of it. */
+.dash-head__play {
+  position: relative;
+  width: 24px;
+  height: 24px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.dash-head__tutorials--pulse {
+  color: var(--text-primary);
+}
+
+.dash-head__tutorials--pulse .dash-head__play {
+  color: var(--accent-blue);
+}
+
+/* A soft pulse that repeats with a long pause between pulses. Off for reduced motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .dash-head__tutorials--pulse .dash-head__play::after {
+    content: "";
+    position: absolute;
+    inset: -1.5px;
+    border: 2px solid var(--primary);
+    border-radius: 50%;
+    opacity: 0;
+    pointer-events: none;
+    animation: dash-head-pulse 5s ease-out infinite;
+  }
+}
+
+@keyframes dash-head-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.7;
+  }
+  40%,
+  100% {
+    transform: scale(2);
+    opacity: 0;
+  }
+}
+
+/* ── Workspace menu ── */
+.dash-head__menu {
+  position: relative;
+}
+
+.dash-head__workspace {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-blue);
+  font-family: inherit;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.dash-head__workspace:hover,
+.dash-head__workspace[aria-expanded="true"] {
+  background: var(--surface-hover);
+}
+
+.dash-head__workspace-name {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.dash-head__chevron {
+  color: var(--text-secondary);
+}
+
+.dash-head__popover {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 240px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.dash-head__option {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-blue);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.dash-head__option:hover {
+  background: var(--surface-hover);
+}
+
+.dash-head__option--active {
+  background: var(--primary-soft);
+}
+
+.dash-head__option-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.dash-head__option-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+}
+
+.dash-head__option-note {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.dash-head__option-check {
+  flex-shrink: 0;
+  color: var(--accent-blue);
+}
+
+/* ── The one action for this workspace (secondary: Open Verse AI is the page's one filled button) ── */
+.dash-head__action {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-blue);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.dash-head__action:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
+}
+
+.dash-head__error {
+  flex-basis: 100%;
+  margin: 0;
+}
+
+@media (max-width: 760px) {
+  .dash-head__divider {
+    display: none;
+  }
+}

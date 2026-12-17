@@ -115,9 +115,11 @@ export async function POST(req: NextRequest) {
 
     const expiresInDays = Number(body.expiresInDays);
     const now = new Date();
-    const expiresAt = Number.isFinite(expiresInDays) && expiresInDays > 0
-      ? new Date(now.getTime() + expiresInDays * 86400000).toISOString()
-      : null;
+    // An offer for named people always gets a deadline (3 days unless the admin sets one), so their
+    // dashboard banner can show a countdown. Offers for everyone stay open-ended unless a time is set.
+    const isPersonal = targetEmails.length > 0;
+    const days = Number.isFinite(expiresInDays) && expiresInDays > 0 ? expiresInDays : isPersonal ? 3 : 0;
+    const expiresAt = days > 0 ? new Date(now.getTime() + days * 86400000).toISOString() : null;
 
     const claimUrl = `${APP_URL}/subscription/plans?promo=${encodeURIComponent(code)}&plan=${encodeURIComponent(plans[0] || "growth")}&billing=${encodeURIComponent(billingCycles[0] || "monthly")}`;
 

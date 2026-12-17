@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Upgrade prompt: before and after</title>
+<style>
+:root{
+  --bg:#18181B;--surface:#202023;--surface-raised:#2C2C30;--surface-hover:#38383D;
+  --text-primary:#F4F4F5;--text-secondary:#D1D1D6;--text-muted:#A1A1AA;
+  --border:#36363B;--border-subtle:#2C2C30;--border-strong:#505057;
+  --primary:#0067C0;--primary-hover:#005BAA;--primary-soft:rgba(0,103,192,.14);--primary-soft-border:rgba(0,103,192,.45);--accent:#4CA3F0;
+  --warning:#E0A33A;--success:#4CB782;
+  --radius:4px;--radius-lg:6px;--backdrop:rgba(4,9,20,.75);
+}
+:root.light{
+  --bg:#F3F3F3;--surface:#FFFFFF;--surface-raised:#F7F7F8;--surface-hover:#E8E8EB;
+  --text-primary:#1C1C1E;--text-secondary:#48484A;--text-muted:#636366;
+  --border:#D1D1D6;--border-subtle:#E5E5EA;--border-strong:#8E8E93;
+  --primary-soft:rgba(0,103,192,.07);--primary-soft-border:rgba(0,103,192,.4);--accent:#0067C0;--warning:#9A6700;--success:#1E7B4F;
+  --backdrop:rgba(20,24,32,.35);
+}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text-primary);font:14px/1.5 -apple-system,"Segoe UI",system-ui,sans-serif}
+.top{display:flex;align-items:center;justify-content:space-between;padding:16px 24px;border-bottom:1px solid var(--border)}
+.top h1{margin:0;font-size:18px;font-weight:700}
+.top p{margin:4px 0 0;font-size:13px;color:var(--text-muted)}
+.toggle{display:flex;gap:0;border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.toggle button{font:inherit;font-size:13px;padding:6px 12px;background:var(--surface-raised);color:var(--text-secondary);border:0;cursor:pointer}
+.toggle button[aria-pressed=true]{background:var(--primary);color:#fff}
+.toggle button:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:24px;padding:24px}
+@media(max-width:1100px){.stage{grid-template-columns:1fr}}
+.col h2{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted)}
+.col .note{margin:0 0 12px;font-size:13px;color:var(--text-muted)}
+.backdrop{background:var(--backdrop);border:1px solid var(--border);border-radius:var(--radius-lg);padding:40px 16px;display:flex;justify-content:center;min-height:560px;align-items:center}
+.dlg{width:100%;background:var(--surface);border:1px solid var(--border-strong);border-radius:var(--radius-lg);box-shadow:0 24px 60px -12px rgba(0,0,0,.6);padding:24px;position:relative}
+.dlg--old{max-width:420px}
+.dlg--new{max-width:520px}
+.x{position:absolute;top:12px;right:12px;width:28px;height:28px;border:0;background:transparent;color:var(--text-muted);border-radius:var(--radius);cursor:pointer;font-size:18px;line-height:1}
+.x:hover{background:var(--surface-hover);color:var(--text-primary)}
+.icon-old{width:44px;height:44px;border-radius:50%;background:rgba(224,163,58,.14);color:var(--warning);display:grid;place-items:center;margin:0 0 16px}
+.dlg h3{margin:0 0 8px;font-size:18px;font-weight:700;line-height:1.3}
+.dlg p.msg{margin:0 0 24px;color:var(--text-secondary)}
+.actions{display:flex;gap:8px;justify-content:flex-end}
+.btn{font:inherit;font-size:14px;font-weight:600;height:40px;padding:0 16px;border-radius:var(--radius);border:1px solid var(--border);background:var(--surface-raised);color:var(--text-primary);cursor:pointer;transition:background var(--transition,150ms),border-color 150ms}
+.btn:hover{background:var(--surface-hover)}
+.btn--ghost{background:transparent;border-color:transparent;color:var(--text-secondary)}
+.btn--ghost:hover{background:var(--surface-hover)}
+.btn--primary{background:var(--primary);border-color:var(--primary);color:#fff}
+.btn--primary:hover{background:var(--primary-hover);border-color:var(--primary-hover)}
+.btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.eyebrow{margin:0 0 4px;font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--accent)}
+.meter{margin:16px 0 4px;height:6px;background:var(--surface-raised);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.meter i{display:block;height:100%;width:100%;background:var(--warning)}
+.meter-l{display:flex;justify-content:space-between;font-size:12px;color:var(--text-muted);margin:0 0 20px}
+.plans{display:grid;grid-template-columns:1fr 1.35fr;gap:8px;margin:0 0 16px}
+.plan{border:1px solid var(--border);border-radius:var(--radius);padding:16px;background:var(--surface-raised)}
+.plan--pick{background:var(--primary-soft);border-color:var(--primary);}
+.plan .tag{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-muted);margin:0 0 4px}
+.plan--pick .tag{color:var(--accent)}
+.plan .price{font-size:22px;font-weight:700;margin:0}
+.plan .price small{font-size:13px;font-weight:400;color:var(--text-muted)}
+.plan ul{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px;font-size:13px;color:var(--text-secondary)}
+.plan li{display:flex;gap:8px;align-items:flex-start}
+.plan li svg{flex:none;margin-top:3px;color:var(--success)}
+.plan--free li svg{color:var(--text-muted)}
+.keep{display:flex;gap:8px;align-items:center;font-size:13px;color:var(--text-secondary);margin:0 0 24px}
+.keep svg{flex:none;color:var(--success)}
+.foot{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.foot a{font-size:13px;color:var(--accent);text-decoration:none;font-weight:600}
+.foot a:hover{text-decoration:underline}
+.foot .actions{margin-left:auto}
+.why{margin:0 24px 32px;padding:16px;border:1px solid var(--border);border-radius:var(--radius-lg);background:var(--surface)}
+.why h2{margin:0 0 8px;font-size:18px}
+.why ul{margin:0;padding-left:20px;color:var(--text-secondary);display:grid;gap:4px}
+.mob{max-width:420px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div>
+    <h1>Upgrade prompt: before and after</h1>
+    <p>The "Broadcast graphics limit reached" dialog, as a Free church sees it on the 4th graphic.</p>
+  </div>
+  <div class="toggle" role="group" aria-label="Theme">
+    <button type="button" id="dark" aria-pressed="true">Dark</button>
+    <button type="button" id="light" aria-pressed="false">Light</button>
+  </div>
+</header>
+
+<main class="stage">
+  <section class="col">
+    <h2>Now</h2>
+    <p class="note">Says "no" and gives one button. Doesn't say what Basic gives or what it costs.</p>
+    <div class="backdrop">
+      <div class="dlg dlg--old" role="dialog" aria-label="Broadcast graphics limit reached">
+        <button class="x" aria-label="Close">&times;</button>
+        <div class="icon-old" aria-hidden="true">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="1"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+        </div>
+        <h3>Broadcast graphics limit reached</h3>
+        <p class="msg">The Free plan includes 3 broadcast graphics. Upgrade to add more.</p>
+        <div class="actions">
+          <button class="btn btn--ghost">Not now</button>
+          <button class="btn btn--primary">Upgrade to Basic</button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="col">
+    <h2>Proposed</h2>
+    <p class="note">Shows what they've used, what Basic adds, and the price in their own currency.</p>
+    <div class="backdrop">
+      <div class="dlg dlg--new" role="dialog" aria-label="Broadcast graphics limit reached">
+        <button class="x" aria-label="Close">&times;</button>
+        <p class="eyebrow">Broadcast graphics</p>
+        <h3>You've used all 3 graphics on Free</h3>
+        <div class="meter" aria-hidden="true"><i></i></div>
+        <div class="meter-l"><span>3 of 3 used</span><span>Basic: 15</span></div>
+
+        <div class="plans">
+          <div class="plan plan--free">
+            <p class="tag">Free</p>
+            <p class="price">₦0</p>
+            <ul>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>3 broadcast graphics</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>10 songs and media</li>
+            </ul>
+          </div>
+          <div class="plan plan--pick">
+            <p class="tag">Basic</p>
+            <p class="price">₦2,700 <small>/ month</small></p>
+            <ul>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>15 broadcast graphics</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Unlimited songs, lyrics and media</li>
+              <li><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12l5 5 9-10"/></svg>Automatic OBS scenes and sources</li>
+            </ul>
+          </div>
+        </div>
+
+        <p class="keep">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 12l3 3 5-6"/></svg>
+          Your 3 graphics stay in the app.
+        </p>
+
+        <div class="foot">
+          <a href="#">Compare all plans</a>
+          <div class="actions">
+            <button class="btn btn--ghost">Not now</button>
+            <button class="btn btn--primary">Upgrade to Basic</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<section class="why">
+  <h2>What changed and why</h2>
+  <ul>
+    <li><b>Shows the limit, not just a message.</b> The bar makes "3 of 3" visible, so the reason for the stop is clear.</li>
+    <li><b>Says what Basic adds.</b> Only 30 of 171 new people see an upgrade prompt, and only 2 start checkout. The prompt has to sell in one glance.</li>
+    <li><b>Price in their currency.</b> It is the local Basic price from the pricing page (₦2,700 for Nigeria). Ghana would show GH₵60, Kenya KSh 500.</li>
+    <li><b>One primary action.</b> "Not now" stays quiet; "Compare all plans" is a small link for people who want Growth.</li>
+    <li><b>Same look as the app.</b> App tokens, 4px corners, no gradients, one blue accent. Works in dark and light and with any accent the user picks.</li>
+  </ul>
+</section>
+
+<script>
+const root=document.documentElement;
+function set(t){root.classList.toggle('light',t==='light');
+  document.getElementById('dark').setAttribute('aria-pressed',t==='dark');
+  document.getElementById('light').setAttribute('aria-pressed',t==='light');}
+document.getElementById('dark').onclick=()=>set('dark');
+document.getElementById('light').onclick=()=>set('light');
+</script>
+</body>
+</html>

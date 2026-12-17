@@ -39,7 +39,11 @@ export function UserNotificationsBell({ isAdmin }: { isAdmin: boolean }) {
       const res = await fetch("/api/notifications?limit=8", { credentials: "include" });
       if (!res.ok) return;
       const data = await res.json();
-      setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
+      setNotifications(
+        Array.isArray(data.notifications)
+          ? data.notifications.map((n: UserNotification & { _id?: string }) => ({ ...n, id: String(n.id ?? n._id) }))
+          : [],
+      );
       setUnreadCount(typeof data.unreadCount === "number" ? data.unreadCount : 0);
     } catch (error) {
       console.error("[UserNotificationsBell] Failed to fetch notifications:", error);

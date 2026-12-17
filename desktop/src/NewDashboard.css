@@ -1130,8 +1130,8 @@
     gap: 0.625rem;
     padding: 0.5rem 1rem;
     border-radius: var(--radius);
-    background: rgba(79, 70, 229, 0.12);
-    border: 1px solid rgba(139, 92, 246, 0.35);
+    background: transparent;
+    border: 1px solid var(--border-strong);
     color: var(--text-primary);
     font-size: 0.875rem;
     font-weight: 600;
@@ -1142,8 +1142,8 @@
 }
 
 .header-tutorial-btn:hover {
-    background: rgba(79, 70, 229, 0.22);
-    border-color: rgba(139, 92, 246, 0.65);
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
     color: var(--text-primary);
 }
 
@@ -1314,22 +1314,17 @@
     }
 }
 
-.status-panel__obs-btn--connected {
-    background-color: #d97706;
-    color: #ffffff;
-}
-
-.status-panel__obs-btn--connected:hover {
-    background-color: #b45309;
-}
-
+/* Both states are secondary buttons: the Dashboard has one filled button (Open Verse AI). */
+.status-panel__obs-btn--connected,
 .status-panel__obs-btn--disconnected {
-    background-color: var(--primary);
-    color: #ffffff;
+    border: 1px solid var(--border-strong);
+    background-color: transparent;
+    color: var(--text-primary);
 }
 
+.status-panel__obs-btn--connected:hover,
 .status-panel__obs-btn--disconnected:hover {
-    background-color: var(--primary-hover);
+    background-color: var(--surface-hover);
 }
 
 .status-panel__accordion-divider {
@@ -2680,22 +2675,22 @@
 
 /* ── Dashboard "Watch Tutorials" button (light mode) ── */
 :root.light .header-tutorial-btn {
-    background: rgba(99, 102, 241, 0.10);
-    border-color: rgba(124, 58, 237, 0.35);
-    color: #5b21b6;
+    background: transparent;
+    border-color: var(--border-strong);
+    color: var(--text-primary);
     box-shadow: none;
 }
 
 :root.light .header-tutorial-btn:hover {
-    background: rgba(99, 102, 241, 0.18);
-    border-color: rgba(124, 58, 237, 0.55);
-    color: #4c1d95;
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
     box-shadow: none;
 }
 
 :root.light .header-tutorial-btn__icon-box {
-    background: rgba(124, 58, 237, 0.12);
-    color: #6d28d9;
+    background: transparent;
+    color: var(--accent-blue);
 }
 
 :root.light .header-tutorial-btn__badge {
@@ -2768,15 +2763,15 @@
 
 /* ── Dash-card action buttons (light mode) ── */
 :root.light .dash-card__action-btn--purple {
-    background: rgba(124, 58, 237, 0.08);
-    border-color: rgba(124, 58, 237, 0.28);
-    color: #6d28d9;
+    background: transparent;
+    border-color: var(--border-strong);
+    color: var(--text-primary);
 }
 
 :root.light .dash-card__action-btn--purple:hover {
-    background: rgba(124, 58, 237, 0.16);
-    border-color: rgba(124, 58, 237, 0.50);
-    color: #5b21b6;
+    background: var(--surface-hover);
+    border-color: var(--border-strong);
+    color: var(--text-primary);
 }
 
 :root.light .dash-card__action-btn--listening {
@@ -3411,8 +3406,8 @@ body.light .sidebar-nav-chevron-btn:hover {
 .dash-card__icon-box { border-radius: var(--radius); background: var(--surface-raised); border-color: var(--border); color: var(--text-secondary); }
 .dash-card:hover .dash-card__icon-box { transform: none; color: var(--accent-blue); }
 .dash-card__action-link { color: var(--accent-blue); }
-.dash-card__action-btn--purple { background: var(--primary); border-color: var(--primary); color: var(--text-on-accent); }
-.dash-card__action-btn--purple:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: var(--text-on-accent); }
+.dash-card__action-btn--purple { background: transparent; border-color: var(--border-strong); color: var(--text-primary); }
+.dash-card__action-btn--purple:hover { background: var(--surface-hover); border-color: var(--border-strong); color: var(--text-primary); }
 .sidebar-free-card__cta { background: var(--primary); }
 .sidebar-free-card__cta:hover { background: var(--primary-hover); }
 .app-content { animation: none; }
@@ -3455,11 +3450,12 @@ body.light .sidebar-nav-chevron-btn:hover {
     outline-offset: 2px;
 }
 
+/* Selected is a soft tint with an accent border, so it reads as a choice and not as a filled button. */
 .workspace-chip--active,
 .workspace-chip--active:hover {
     border-color: var(--primary);
-    background: var(--primary);
-    color: #ffffff;
+    background: var(--primary-soft);
+    color: var(--text-primary);
 }
 
 .workspace-chip__icon {
@@ -3481,8 +3477,7 @@ body.light .sidebar-nav-chevron-btn:hover {
     color: var(--text-secondary);
 }
 
-/* On the filled chip the note has to lift off the accent, not sit in grey on it. */
 .workspace-chip--active .workspace-chip__note,
 .workspace-chip--active:hover .workspace-chip__note {
-    color: color-mix(in srgb, #ffffff 78%, transparent);
+    color: var(--text-secondary);
 }

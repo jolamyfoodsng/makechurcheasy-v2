@@ -12,6 +12,14 @@ describe("Bible keyword search", () => {
   });
 
   it.each([
+    ["great shall be the peace", "Isaiah", 54, 13],
+    ["greate shall be the peace", "Isaiah", 54, 13],
+    ["great shall be the peace of thy children", "Isaiah", 54, 13],
+  ])("finds verses whose italic supplied words are missing from the stored text: %s", async (query, book, chapter, verse) => {
+    expect((await searchBibleRanked(String(query), "KJV", 5))[0]).toMatchObject({ book, chapter, verse });
+  });
+
+  it.each([
     ["lve the world"],
     ["loe the world"],
     ["lov the world"],

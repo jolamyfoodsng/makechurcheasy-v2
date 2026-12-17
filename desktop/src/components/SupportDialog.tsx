@@ -8,7 +8,7 @@
  */
 import type { ReactNode } from "react";
 import ModalDialog from "./ModalDialog";
-import { ExternalLink, Globe, HelpCircle, Mail, MessageCircle, Phone, Send, Youtube } from "./icons/NativeIcons";
+import { ExternalLink, Globe, Headphones, Mail, MessageCircle, Phone, Send, Video } from "./icons/NativeIcons";
 import { whatsappChatLink, type SupportChannel, type SupportChannelKind, type SupportContent } from "../services/supportContent";
 import "./supportDialog.css";
 
@@ -17,8 +17,18 @@ const CHANNEL_ICONS: Record<SupportChannelKind, (size: number) => ReactNode> = {
   telegram: (size) => <Send size={size} />,
   email: (size) => <Mail size={size} />,
   phone: (size) => <Phone size={size} />,
-  youtube: (size) => <Youtube size={size} />,
+  youtube: (size) => <Video size={size} />,
   website: (size) => <Globe size={size} />,
+};
+
+/** The big card's heading: what kind of support it is. */
+const CHANNEL_HEADINGS: Record<SupportChannelKind, string> = {
+  whatsapp: "WhatsApp support",
+  telegram: "Telegram support",
+  email: "Email support",
+  phone: "Phone support",
+  youtube: "Help videos",
+  website: "Support website",
 };
 
 /** The link a channel opens: a web address, mailto: or tel:. */
@@ -54,60 +64,65 @@ function emergencyLink(phone: string) {
 export default function SupportDialog({ content, onClose }: { content: SupportContent; onClose: () => void }) {
   const { primary, others } = visibleSupportChannels(content);
   const emergency = content.emergency.enabled && content.emergency.phone ? content.emergency : null;
+  const hasColumns = Boolean(primary) && others.length > 0;
 
   return (
     <ModalDialog
-      icon={<HelpCircle size={26} />}
+      className="support-modal"
+      icon={<Headphones size={32} />}
       title={content.title}
-      width={480}
+      width={760}
       onClose={onClose}
-      actions={[{ label: "Done", onClick: onClose, variant: "ghost" }]}
+      actions={[]}
       extra={
         <div className="support-dialog">
-          {content.status.text && (
-            <p className={`support-status${content.status.online ? " is-online" : ""}`}>
-              <span className="support-status__dot" aria-hidden="true" />
-              {content.status.text}
-            </p>
-          )}
-
-          {primary && (
-            <a className="support-primary" {...linkProps(primary)}>
-              <span className="support-primary__icon" aria-hidden="true">{CHANNEL_ICONS[primary.kind](20)}</span>
-              <span className="support-primary__text">
-                <strong>{primary.label}</strong>
-                {primary.description && <span>{primary.description}</span>}
-              </span>
-              <ExternalLink size={16} aria-hidden="true" />
-            </a>
-          )}
-
-          {others.length > 0 && (
-            <ul className="support-channels" aria-label="Other ways to reach us">
-              {others.map((channel) => (
-                <li key={channel.id}>
-                  <a className="support-channel" {...linkProps(channel)}>
-                    <span className="support-channel__icon" aria-hidden="true">{CHANNEL_ICONS[channel.kind](18)}</span>
-                    <span className="support-channel__text">
-                      <strong>{channel.label}</strong>
-                      {channel.description && <span>{channel.description}</span>}
-                    </span>
-                    <ExternalLink size={14} aria-hidden="true" className="support-channel__go" />
+          {(primary || others.length > 0) && (
+            <div className={`support-grid${hasColumns ? " support-grid--two" : ""}`}>
+              {primary && (
+                <div className="support-primary">
+                  <span className="support-primary__icon" aria-hidden="true">{CHANNEL_ICONS[primary.kind](40)}</span>
+                  <h3 className="support-primary__title">{CHANNEL_HEADINGS[primary.kind]}</h3>
+                  {content.status.text && (
+                    <p className={`support-status${content.status.online ? " is-online" : ""}`}>
+                      <span className="support-status__dot" aria-hidden="true" />
+                      {content.status.text}
+                    </p>
+                  )}
+                  <a className="support-primary__button" {...linkProps(primary)}>
+                    {primary.label}
+                    <ExternalLink size={16} aria-hidden="true" />
                   </a>
-                </li>
-              ))}
-            </ul>
+                </div>
+              )}
+
+              {others.length > 0 && (
+                <ul className="support-channels" aria-label="Other ways to reach us">
+                  {others.map((channel) => (
+                    <li key={channel.id}>
+                      <a className="support-channel" {...linkProps(channel)}>
+                        <span className="support-channel__icon" aria-hidden="true">{CHANNEL_ICONS[channel.kind](24)}</span>
+                        <span className="support-channel__text">
+                          <strong>{channel.label}</strong>
+                          {channel.description && <span>{channel.description}</span>}
+                        </span>
+                        <ExternalLink size={16} aria-hidden="true" className="support-channel__go" />
+                      </a>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
           )}
 
           {emergency && (
             <a className="support-emergency" {...emergencyLink(emergency.phone)}>
-              <span className="support-emergency__icon" aria-hidden="true"><Phone size={18} /></span>
+              <span className="support-emergency__icon" aria-hidden="true"><Phone size={22} /></span>
               <span className="support-emergency__text">
                 <strong>{emergency.title}</strong>
                 {emergency.description && <span>{emergency.description}</span>}
               </span>
               <span className="support-emergency__number">
-                {whatsappChatLink(emergency.phone) && <MessageCircle size={14} aria-label="WhatsApp" />}
+                {whatsappChatLink(emergency.phone) && <MessageCircle size={18} aria-label="WhatsApp" />}
                 {emergency.phone}
               </span>
             </a>

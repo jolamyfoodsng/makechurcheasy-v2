@@ -3,13 +3,15 @@
  *
  *   left:  live status pills (OBS Connected, Listening…)
  *          "Free plan · Upgrade"          (only while the user is on the Free plan)
- *   right: "Having any issues? Contact support · WhatsApp"   (always, quiet)
+ *   right: "Having any issues? Contact support · WhatsApp"   (on every page except the Dashboard, whose
+ *          help card already carries support and the live class)
  *          "6 days left · Update now"     (only while a forced update is counting down)
  *          "Update available · Update"    (an optional update the user put off; stays
  *                                          until they install it, reopens the dialog)
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useLocation } from "react-router-dom";
 import Icon from "./Icon";
 import LiveStatusBar from "./LiveStatusBar";
 import { AlertTriangle, CheckCircle2, Download, HelpCircle, MessageCircle, RefreshCw } from "./icons/NativeIcons";
@@ -44,6 +46,8 @@ function readIsFreePlan(): boolean {
 }
 
 export default function AppStatusStrip() {
+  const { pathname } = useLocation();
+  const onDashboard = pathname === "/" || pathname === "";
   const forced = useSyncExternalStore(
     subscribeForcedUpdateState,
     getPublishedForcedUpdateState,
@@ -144,30 +148,32 @@ export default function AppStatusStrip() {
       </div>
 
       <div className="app-status-strip__side app-status-strip__side--end">
-        <div className="app-status-strip__support">
-          <span className="app-status-strip__support-text">Having any issues?</span>
-          <button
-            type="button"
-            className="app-status-strip__support-link"
-            onClick={openSupportDialog}
-            title="Open Support"
-          >
-            <HelpCircle size={13} aria-hidden="true" />
-            Contact support
-          </button>
-          {whatsapp && (
-            <a
+        {!onDashboard && (
+          <div className="app-status-strip__support">
+            <span className="app-status-strip__support-text">Having any issues?</span>
+            <button
+              type="button"
               className="app-status-strip__support-link"
-              href={supportChannelHref(whatsapp)}
-              target="_blank"
-              rel="noopener noreferrer"
-              title={whatsapp.label}
+              onClick={openSupportDialog}
+              title="Open Support"
             >
-              <MessageCircle size={13} aria-hidden="true" />
-              WhatsApp
-            </a>
-          )}
-        </div>
+              <HelpCircle size={13} aria-hidden="true" />
+              Contact support
+            </button>
+            {whatsapp && (
+              <a
+                className="app-status-strip__support-link"
+                href={supportChannelHref(whatsapp)}
+                target="_blank"
+                rel="noopener noreferrer"
+                title={whatsapp.label}
+              >
+                <MessageCircle size={13} aria-hidden="true" />
+                WhatsApp
+              </a>
+            )}
+          </div>
+        )}
         {showOptional && (
           <div
             className={`app-status-strip__chip app-status-strip__chip--optional${

@@ -124,8 +124,12 @@ export function HeardVerseCard({
         <p className={`verse-ai-card__text${selected ? " verse-ai-card__text--full" : ""}`}>{candidate.snippet}</p>
       )}
       {suggestion && !selected && <span className="verse-ai-card__hint">Suggested match</span>}
-      {selected && (
-        <div className="verse-ai-card__actions" onClick={(event) => event.stopPropagation()}>
+      {/* Always rendered: a selected card shows its buttons, any other card reveals them on hover or keyboard focus. */}
+      {(
+        <div
+          className={`verse-ai-card__actions${selected ? "" : " verse-ai-card__actions--on-hover"}`}
+          onClick={(event) => event.stopPropagation()}
+        >
           <button
             type="button"
             className="verse-ai-btn verse-ai-btn--primary"

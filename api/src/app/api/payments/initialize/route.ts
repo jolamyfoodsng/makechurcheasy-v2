@@ -24,7 +24,7 @@ import { DiscountCodeError, resolveDiscountCode } from "@/lib/discounts";
 import { resolveSpecialOfferById, type ResolvedSpecialOffer } from "@/lib/specialOffers";
 import { getActiveTrialDaysRemaining } from "@/lib/trialRecords";
 import { hasSuccessfulPaidSubscription } from "@/lib/subscriptionPricingEligibility";
-import { loadPlanChangeContext, quotePlanChange, type PlanChangeQuote } from "@/lib/planChangeCredit";
+import { loadPlanChangeContext, quotePlanChange, renewalCarriedDays, type PlanChangeQuote } from "@/lib/planChangeCredit";
 import { completeMtnMomoPayment } from "@/lib/completeMtnMomoPayment";
 import {
   createMtnMomoRequest,
@@ -295,6 +295,8 @@ export async function POST(req: NextRequest) {
     // switched now and the leftover becomes extra days.
     let planChange: PlanChangeQuote | null = null;
     const fullPrice = numericAmount;
+    // Days already paid for that a same-plan renewal keeps (see renewalCarriedDays).
+    let renewalDays = 0;
     if (
       !appliedOffer &&
       purchaseKind === "subscription" &&
@@ -309,7 +311,17 @@ export async function POST(req: NextRequest) {
         newPrice: numericAmount,
         currency: paymentCurrency,
       });
+      if (quote.reason === "yearly_to_monthly") {
+        return NextResponse.json(
+          {
+            error: "Switching from a yearly plan to monthly billing is not available online. Please contact support and we will help you.",
+            code: "yearly_to_monthly",
+          },
+          { status: 409 },
+        );
+      }
       if (quote.eligible) planChange = quote;
+      renewalDays = renewalCarriedDays({ context: changeContext, newPlan: purchasePlan, newCycle: billingCycle });
     }
     if (planChange?.coversAll) {
       const switchedAt = new Date();
@@ -476,7 +488,8 @@ export async function POST(req: NextRequest) {
       userId,
       plan: purchasePlan,
       billingCycle,
-      trialDaysCarried,
+      // Trial days (first purchase) or the days left on the same plan (renewal); never both.
+      trialDaysCarried: trialDaysCarried + renewalDays,
       country: userCountry,
       currency: paymentCurrency,
       currencySymbol: paymentCurrencySymbol,

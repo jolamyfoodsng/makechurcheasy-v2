@@ -18,6 +18,7 @@ interface Prompt {
   message: string;
   requiredPlan?: string;
   reason?: string;
+  usage?: { used: number; limit: number; unit?: string };
 }
 
 export function themeLimitMessage(limit: number, current: number): string {
@@ -50,7 +51,11 @@ export function useThemeCreateGate(): {
     }
     const result = checkEntitlementSync("themes", plan, count);
     if (result.allowed) return true;
-    setPrompt({ message: themeLimitMessage(result.limit, count), requiredPlan: result.requiredPlan });
+    setPrompt({
+      message: themeLimitMessage(result.limit, count),
+      requiredPlan: result.requiredPlan,
+      usage: result.limit > 0 ? { used: count, limit: result.limit, unit: "Custom themes" } : undefined,
+    });
     return false;
   }, [plan]);
 
@@ -76,6 +81,7 @@ export function useThemeCreateGate(): {
         message={prompt?.message ?? ""}
         requiredPlan={prompt?.requiredPlan}
         reason={prompt?.reason ?? "theme_limit"}
+        usage={prompt?.usage}
       />
     ),
     [prompt],

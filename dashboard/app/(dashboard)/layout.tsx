@@ -7,6 +7,8 @@ import { Sidebar } from "@/components/Sidebar";
 import { AdminSidebar } from "@/components/admin/AdminSidebar";
 import { Topbar } from "@/components/Topbar";
 import { TrialBanner } from "@/components/TrialBanner";
+import { PlanExpiryBanner } from "@/components/PlanExpiryBanner";
+import { DiscountBanner } from "@/components/DiscountBanner";
 import { AppUpdateNotice } from "@/components/AppUpdateNotice";
 import { TrialWelcomeModal } from "@/components/TrialWelcomeModal";
 import { FirstLoginWelcomeModal } from "@/components/FirstLoginWelcomeModal";
@@ -53,6 +55,19 @@ export default function DashboardLayout({
     });
   };
 
+  // Signed out: send them to login and bring them back here afterwards. This must run in an effect,
+  // not during render, because navigating while rendering updates the router mid-render.
+  const needsLogin = !loading && !mongoUser;
+  useEffect(() => {
+    if (!needsLogin) return;
+    const callbackUrl = `${window.location.pathname}${window.location.search}`;
+    const safeCallbackUrl =
+      callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
+        ? callbackUrl
+        : "/dashboard";
+    router.replace(`/login?callbackUrl=${encodeURIComponent(safeCallbackUrl)}`);
+  }, [needsLogin, router]);
+
   const isAdminRoute = pathname.startsWith("/admin");
   const isActualAdmin = mongoUser?.role === "admin";
 
@@ -64,18 +79,8 @@ export default function DashboardLayout({
     );
   }
 
-  if (!mongoUser) {
-    const callbackUrl =
-      typeof window !== "undefined"
-        ? `${window.location.pathname}${window.location.search}`
-        : "/dashboard";
-    const safeCallbackUrl =
-      callbackUrl.startsWith("/") && !callbackUrl.startsWith("//")
-        ? callbackUrl
-        : "/dashboard";
-    router.replace(`/login?callbackUrl=${encodeURIComponent(safeCallbackUrl)}`);
-    return null;
-  }
+  // The redirect to login happens in the effect above; while it runs there is nothing to show.
+  if (!mongoUser) return null;
 
   // If user is accessing an /admin route without admin privileges,
   // do NOT render the admin sidebar, topbar, or internal workspace chrome.
@@ -125,6 +130,8 @@ export default function DashboardLayout({
         />
         {!isAdmin && <AppUpdateNotice />}
         {!isAdmin && <TrialBanner />}
+        {!isAdmin && <PlanExpiryBanner />}
+        {!isAdmin && <DiscountBanner />}
         <main className="mce-dashboard-main flex-1 overflow-x-hidden overflow-y-auto w-full">
           {children}
         </main>

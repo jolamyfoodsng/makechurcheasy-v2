@@ -74,6 +74,8 @@ export interface ModalDialogProps {
   zIndex?: number;
   /** Card width in px. Default 440. */
   width?: number;
+  /** Extra class on the card, for a dialog that needs its own layout (e.g. the Support window). */
+  className?: string;
 }
 
 export default function ModalDialog({
@@ -97,6 +99,7 @@ export default function ModalDialog({
   role = "dialog",
   zIndex,
   width,
+  className,
 }: ModalDialogProps) {
   const titleId = useId();
   const backdropCloses = closeOnBackdrop ?? Boolean(onClose);
@@ -124,7 +127,7 @@ export default function ModalDialog({
       onClick={backdropCloses ? onClose : undefined}
     >
       <div
-        className={`mce-modal${image ? " mce-modal--image" : ""}`}
+        className={`mce-modal${image ? " mce-modal--image" : ""}${className ? ` ${className}` : ""}`}
         style={width ? { maxWidth: width } : undefined}
         onClick={(event) => event.stopPropagation()}
       >

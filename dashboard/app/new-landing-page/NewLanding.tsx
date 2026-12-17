@@ -188,7 +188,7 @@ function Plans() {
 
 function PlansBody({ initialCountryCode, detecting }: { initialCountryCode: string | null; detecting: boolean }) {
   const { pricing, formatPrice, plans } = usePricingData(initialCountryCode);
-  const shown = plans.filter((p) => p.id !== "pro");
+  const shown = plans;
   return (
     <section className={styles.plansSection} id="plans" aria-labelledby="plans-heading">
       <div className={styles.container}>
@@ -235,7 +235,7 @@ function PlansBody({ initialCountryCode, detecting }: { initialCountryCode: stri
           <li><Check size={18} aria-hidden="true" /><span>The mobile control app comes with Growth, so a pastor or roving volunteer can run slides from a phone.</span></li>
         </ul>
         <p className={styles.planLinks}>
-          <Link href="/pricing" className={styles.textLink}>Compare every feature, including Pro for several campuses <ArrowRight size={16} aria-hidden="true" /></Link>
+          <Link href="/pricing" className={styles.textLink}>Compare every feature <ArrowRight size={16} aria-hidden="true" /></Link>
         </p>
         <p className={styles.priceNote}>Prices are shown for your country.</p>
       </div>
@@ -349,7 +349,7 @@ export default function NewLanding() {
                   </li>
                 ))}
               </ol>
-              <p className={styles.planNote}>Automatic scenes and sources come with Basic, Growth and Pro. On the Free plan you paste one link into OBS once. <Link href="/pricing">Compare plans</Link></p>
+              <p className={styles.planNote}>Automatic scenes and sources come with Basic and Growth. On the Free plan you paste one link into OBS once. <Link href="/pricing">Compare plans</Link></p>
             </div>
             <img className={styles.obsShot} src="/homepage/obs.webp" alt="OBS Studio with the MakeChurchEazy panel built into the same window and a Bible verse on the preview" width="1269" height="768" loading="lazy" />
           </div>

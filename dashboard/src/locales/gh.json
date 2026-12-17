@@ -130,7 +130,7 @@
     "analytics": "Nhwehwɛmu",
     "auditLogs": "Nkontaabu Nsɛm a Wɔakyerɛw",
     "ministryPlatform": "Ɔsom Asɛnka agua",
-    "myProfile": "Me Growthfile",
+    "myProfile": "Me Profile",
     "helpAndResources": "Mmoa ne nneɛma a wɔde boa"
   },
   "pageTitles": {
@@ -156,7 +156,7 @@
     "changePassword": "Sesa Asɛmfua",
     "actionRequired": "Adeyɛ a Ɛho Hia",
     "deactivateAccount": "Deactivate Akontaabu",
-    "profileSettings": "Growthfile Nsiesiei",
+    "profileSettings": "Profile Nsiesiei",
     "creditsHistory": "Credits Abakɔsɛm"
   },
   "auth": {
@@ -451,7 +451,7 @@
       "1": "Nkyerɛaseɛ a Ɛte Ase",
       "2": "AI Nsɛm a Wɔaboaboa Ano",
       "3": "Mass Nnwom a Wɔde Ba amannɔne",
-      "4": "GrowthPresenter & EasyWorship Nneɛma a Wɔde Ba amannɔne",
+      "4": "ProPresenter & EasyWorship Nneɛma a Wɔde Ba amannɔne",
       "5": "Nsɛmti a Ɛyɛ Fɛ",
       "6": "Nnwom & Nsɛm ho amanneɛbɔ a anohyeto nni mu",
       "7": "Multiview Nneɛma a Wɔde Di Dwuma"
@@ -460,7 +460,7 @@
     "subscribeNow": "Subscribe Now"
   },
   "settings": {
-    "profileSettings": "Growthfile Nsiesiei",
+    "profileSettings": "Profile Nsiesiei",
     "personalInformation": "Ankorankoro Nsɛm",
     "loginMethods": "Akwan a Wɔfa so Kɔ Mu",
     "loginMethodsDescription": "Hwɛ akwan a wobɛfa so akɔ wo akonta mu.",
@@ -499,7 +499,7 @@
     "changeEmail": "Sesa Email",
     "changePassword": "Sesa Asɛmfua",
     "deactivateAccount": "Deactivate Akontaabu",
-    "profilePhoto": "Growthfile Photo",
+    "profilePhoto": "Profile Photo",
     "profileDescription": "Hwɛ wo akontaabu ho nsɛm ne nea wopɛ so.",
     "personalInfoDescription": "Yɛ w'ankasa wo ho nsɛm ne sɛnea afoforo hu wo no foforo.",
     "accountEmail": "Akontaabu Email",
@@ -583,7 +583,7 @@
       "setup2FADescription": "Fa ahobammɔ foforo ka ho",
       "activityLogs": "Dwumadie Nwoma",
       "activityLogsDescription": "Hwɛ nnansa yi login ahorow mu",
-      "returnToProfile": "San kɔ Growthfile Nsiesiei so",
+      "returnToProfile": "San kɔ Profile Nsiesiei so",
       "goToDashboard": "Kɔ Dashboard so"
     },
     "deactivate": {
@@ -598,7 +598,7 @@
       "whatHappens": "Sɛ wo deactivate a, dɛn na ɛba?",
       "permanentWarning": "Wei bɛpopa wo akonta ne data nyinaa daa. Wɔrentumi nsan adeyɛ yi.",
       "deletedMessage": "Wɔapopa wo akontaabu no daa. Yɛpa wo kyɛw sɛ yɛahu sɛ worekɔ.",
-      "profileDeleted": "Wɔapopa Growthfile no",
+      "profileDeleted": "Wɔapopa Profile no",
       "profileDeletedDescription": "Wɔbɛyi wo profile ne dwumadie no afiri MakeChurchEazy mu daa.",
       "dataRemoval": "Data a Wɔde Yi Fi hɔ",
       "dataRemovalDescription": "Wo data, sessions, ne devices nyinaa bɛpopa daa.",
@@ -904,7 +904,7 @@
         "unlimitedDevices": "Mfiri a Anohyeto Nni Mu",
         "massSongImport": "Mass Nnwom a Wɔde Ba amannɔne",
         "easyWorshipImport": "EasyWorship Nneɛma a Wɔde Ba amannɔne",
-        "proPresenterImport": "GrowthPresenter Import",
+        "proPresenterImport": "ProPresenter Import",
         "lowerThirdsOnly": "1 Ase-abiɛsa nkutoo",
         "lowerThirdsTickers": "Ase-a ɛto so abiɛsa & Tickers",
         "speechToTranscription": "Ɔkasa-kɔ-nkyerɛwee",
@@ -1282,7 +1282,7 @@
     "branding": "Nneɛma a wɔde hyɛ mu",
     "speakers": "Akasafoɔ",
     "socialMedia": "Social Media",
-    "profileCompletion": "Growthfile a Wɔawie",
+    "profileCompletion": "Profile a Wɔawie",
     "completeYourProfile": "Wie wo profile no",
     "speakerName": "Ɔkasafoɔ Din",
     "role": "Dwumadie",
@@ -1306,7 +1306,7 @@
     "checkWebsite": "Yɛsrɛ wo hwɛ wo wɛbsaet no",
     "completionTitle": "Asɔre no ho nsɛm",
     "livePreview": "Live Nhwɛso",
-    "save": "Fa Growthfile sie"
+    "save": "Fa Profile sie"
   },
   "community": {
     "title": "Mpɔtam hɔfo",
@@ -2886,7 +2886,7 @@
     "thankYouMessage": "Yɛda wo ase sɛ wopaw EasyBible Mount sɛ wobɛhwɛ wo som adwuma so. Sɛ wowɔ nsɛmmisa bi fa saa sika a wɔde tua ho ka yi ho a, yɛsrɛ wo kɔ yɛn mmoa kuw no nkyɛn."
   },
   "profileSettings": {
-    "title": "Growthfile Nsiesiei",
+    "title": "Profile Nsiesiei",
     "description": "Hwɛ wo akontaabu ho nsɛm ne nea wopɛ so.",
     "needHelp": "Wohia mmoa?",
     "personalInformation": "Ankorankoro Nsɛm",

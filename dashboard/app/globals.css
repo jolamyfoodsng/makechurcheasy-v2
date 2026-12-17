@@ -824,3 +824,20 @@ textarea.adm-input {
     -ms-overflow-style: none;
     scrollbar-width: none;
 }
+
+
+/* ── Printing (billing history and receipts) ───────────────────────
+   Print only the page content: no sidebar, top bar, banners or pop-ups. */
+@media print {
+    @page { margin: 14mm; }
+    body { background: #fff !important; }
+    .mce-dashboard-shell { display: block !important; min-height: 0 !important; background: #fff !important; color: #0f172a !important; }
+    .mce-dashboard-shell > aside,
+    .mce-dashboard-shell .mce-dashboard-topbar,
+    .mce-dashboard-shell .fixed { display: none !important; }
+    .mce-dashboard-shell > div { margin-left: 0 !important; display: block !important; }
+    .mce-dashboard-shell > div > :not(main) { display: none !important; }
+    .mce-dashboard-main { overflow: visible !important; height: auto !important; }
+    tr, li { break-inside: avoid; }
+    thead { display: table-header-group; }
+}

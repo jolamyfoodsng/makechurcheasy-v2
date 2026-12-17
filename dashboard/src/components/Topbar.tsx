@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
-import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen, User, Settings, Shield, LogOut, Sparkles } from "lucide-react";
+import { ChevronDown, Menu, User, Settings, Shield, LogOut, Sparkles } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -74,7 +74,7 @@ export function Topbar({
       case "/billing": return t("pageTitles.billing");
       case "/tutorials": return t("pageTitles.tutorials");
       case "/community": return t("pageTitles.community");
-      case "/support": return t("pageTitles.support");
+      case "/support": return t("navigation.helpAndResources") || "Help & Resources";
       default: return t("pageTitles.dashboard");
     }
   };
@@ -95,13 +95,14 @@ export function Topbar({
             onClick={onToggleSidebar}
             aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
             title={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-            className={`hidden md:inline-flex p-1.5 rounded-[3px] transition-colors ${isAdmin ? "text-slate-400 hover:text-slate-100 hover:bg-gray-800" : "text-slate-500 hover:text-slate-900 hover:bg-slate-100"}`}
+            className={`hidden md:inline-flex p-1.5 rounded-lg transition-colors ${isAdmin ? "text-slate-400 hover:text-slate-100 hover:bg-gray-800" : "text-slate-700 hover:text-slate-900 hover:bg-slate-100"}`}
           >
-            {sidebarCollapsed ? <PanelLeftOpen className="w-5 h-5" /> : <PanelLeftClose className="w-5 h-5" />}
+            <Menu className="w-6 h-6" />
           </button>
         )}
+        {!isAdmin && <span className="hidden h-8 w-px bg-slate-200 md:block" aria-hidden="true" />}
         {/* Admin pages carry their own h1; a second, generic "Dashboard" heading was wrong on every page. */}
-        {!isAdmin && <h1 className="text-base font-bold hidden md:block text-slate-900">{getPageTitle()}</h1>}
+        {!isAdmin && <h1 className="text-xl font-bold hidden md:block text-slate-900">{getPageTitle()}</h1>}
       </div>
 
       {/* Right: Notifications + user menu */}
@@ -123,10 +124,10 @@ export function Topbar({
             <img
               src={`https://ui-avatars.com/api/?name=${encodeURIComponent(displayName)}&background=${isAdmin ? "334155" : "0F172A"}&color=fff&size=150`}
               alt={displayName}
-              className={`w-8 h-8 rounded-full object-cover border ${isAdmin ? "border-slate-700" : "border-slate-200"}`}
+              className={`w-10 h-10 rounded-full object-cover border ${isAdmin ? "border-slate-700" : "border-slate-200"}`}
             />
             <div className="hidden md:block text-left">
-              <div className={`text-sm font-semibold leading-none ${isAdmin ? "text-slate-50" : "text-slate-900"}`}>{displayName}</div>
+              <div className={`text-base font-semibold leading-none ${isAdmin ? "text-slate-50" : "text-slate-900"}`}>{displayName}</div>
               <div className="mt-0.5 flex items-center gap-2">
                 {ambassadorInfo.isAmbassador ? (
                   <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200">
@@ -134,15 +135,10 @@ export function Topbar({
                     Ambassador
                   </span>
                 ) : (
-                  <div className={`text-[11px] ${isAdmin ? "text-slate-400" : "text-slate-500"}`}>
+                  <div className={`text-sm ${isAdmin ? "text-slate-400" : "text-slate-500"}`}>
                     {mongoUser?.role === "admin" ? "Admin" : role}
                   </div>
                 )}
-                {planBadge && !ambassadorInfo.isAmbassador ? (
-                  <span className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold ${planBadge.tone}`}>
-                    {planBadge.label}
-                  </span>
-                ) : null}
               </div>
             </div>
             <ChevronDown className={`w-4 h-4 ml-0.5 transition-transform hidden md:block ${isAdmin ? "text-slate-500" : "text-slate-400"}`} style={{ transform: isProfileOpen ? 'rotate(180deg)' : 'rotate(0)' }} />

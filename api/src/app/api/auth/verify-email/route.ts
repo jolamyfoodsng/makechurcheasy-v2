@@ -199,22 +199,12 @@ export async function POST(req: NextRequest) {
     }
 
     const platformSettings = await getPlatformSettings();
-    const welcomeEmailEnabled = platformSettings.notifications.welcomeEmail;
-    if (trialForWelcome && welcomeEmailEnabled) {
+    if (platformSettings.notifications.welcomeEmail) {
       try {
-        await sendEmail(
-          welcomeEmail({
-            userName: user.name || "there",
-            userEmail: user.email,
-            trialDays: trialForWelcome.durationDays,
-            trialEndsAt: trialForWelcome.endsAt,
-            custom: platformSettings.notifications,
-          })
-        );
-        await db.collection("users").updateOne(
-          { _id: user._id },
-          { $set: { "lifecycleEmails.welcomeSent": true } }
-        );
+        const { sendWelcomeEmailOnce } = await import("@/lib/lifecycleWelcome");
+        await sendWelcomeEmailOnce(db, user as any, trialForWelcome
+          ? { trialDays: trialForWelcome.durationDays, trialEndsAt: trialForWelcome.endsAt }
+          : {});
       } catch (err) {
         console.error("[verify-email] Failed to send welcome email:", err);
       }

@@ -89,6 +89,9 @@ async function handleDispatch(req: NextRequest) {
     if (every15) {
       await step("userTrialAndPayments", () => runAllUserTrialAndPaymentChecks());
       // 1b. Scheduled Admin > Broadcast Email sends that are now due.
+      // 1d. Lifecycle emails: welcome retry, follow-ups 5 minutes / 1 day / 3 days / 5 days after
+      // signup, trial reminders and the 3-day inactivity nudge. Each is sent once (flagged).
+      await step("lifecycleEmails", callRoute("/api/cron/lifecycle-emails", () => import("@/app/api/cron/lifecycle-emails/route")));
       await step("broadcastDispatch", callRoute("/api/cron/broadcast-dispatch", () => import("@/app/api/cron/broadcast-dispatch/route")));
     }
 
@@ -127,10 +130,7 @@ async function handleDispatch(req: NextRequest) {
       await step("referralPayoutDigest", callRoute("/api/cron/referral-payout-digest", () => import("@/app/api/cron/referral-payout-digest/route")));
     }
 
-    // 8. Lifecycle emails (15 3 * * *)
-    if (runAll || cronParam.includes("15 3 *")) {
-      await step("lifecycleEmails", callRoute("/api/cron/lifecycle-emails", () => import("@/app/api/cron/lifecycle-emails/route")));
-    }
+    // 8. Lifecycle emails now run every 15 minutes (see the */15 block above).
 
     // 10. Stale data cleanup (0 3 * * *). A manual full run only reports counts; only the real daily cron deletes.
     if (runAll || cronParam.includes("0 3 *")) {

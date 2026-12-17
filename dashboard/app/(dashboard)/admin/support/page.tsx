@@ -1,8 +1,8 @@
 "use client";
 
 import { useTranslations } from "next-intl";
+import { AdminPage } from "@/components/admin/AdminUi";
 import {
-  Headset,
   Mail,
   MessageSquare,
   BookOpen,
@@ -27,28 +27,24 @@ export default function AdminSupportPage() {
       title: t("admin.support.liveChat"),
       description: t("admin.support.liveChatDescription"),
       action: COMMUNITY_URL,
-      iconColor: "bg-emerald-500/15 text-emerald-400",
     },
     {
       icon: Send,
       title: t("admin.support.telegram"),
       description: t("admin.support.telegramDescription"),
       action: TELEGRAM_URL,
-      iconColor: "bg-sky-500/15 text-sky-400",
     },
     {
       icon: Mail,
       title: t("admin.support.emailSupport"),
       description: t("admin.support.emailDescription"),
       action: `mailto:${SUPPORT_EMAIL}`,
-      iconColor: "bg-blue-500/15 text-blue-400",
     },
     {
       icon: BookOpen,
       title: t("admin.support.documentation"),
       description: t("admin.support.documentationDescription"),
       action: DOCS_URL,
-      iconColor: "bg-violet-500/15 text-violet-400",
     },
   ];
 
@@ -58,94 +54,82 @@ export default function AdminSupportPage() {
       title: t("admin.support.reportBug"),
       description: t("admin.support.reportBugDescription"),
       action: `mailto:${SUPPORT_EMAIL}?subject=Bug%20Report%20-%20MakeChurchEazy`,
-      iconColor: "bg-red-500/15 text-red-400",
     },
     {
       icon: Lightbulb,
       title: t("admin.support.featureRequest"),
       description: t("admin.support.featureRequestDescription"),
       action: `mailto:${SUPPORT_EMAIL}?subject=Feature%20Request%20-%20MakeChurchEazy`,
-      iconColor: "bg-amber-500/15 text-amber-400",
     },
     {
       icon: HelpCircle,
       title: t("admin.support.faq"),
       description: t("admin.support.faqDescription"),
       action: DOCS_URL,
-      iconColor: "bg-slate-500/15 text-slate-400",
     },
   ];
 
   return (
-    <div className="p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
-      {/* Header */}
-      <div>
-        <h1 className="text-2xl font-bold text-slate-50">
-          {t("admin.support.title")}
-        </h1>
-        <p className="text-sm text-slate-400 mt-1">
-          {t("admin.support.description")}
-        </p>
-      </div>
-
-      {/* Support Channels */}
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-        {supportChannels.map((channel) => {
-          const Icon = channel.icon;
-          return (
-            <a
-              key={channel.title}
-              href={channel.action}
-              target={channel.action.startsWith("http") ? "_blank" : undefined}
-              rel={channel.action.startsWith("http") ? "noopener noreferrer" : undefined}
-              className="group rounded-2xl bg-gray-900 border border-slate-700 p-6 hover:border-slate-600 transition-colors"
-            >
-              <div className={`w-12 h-12 rounded-xl flex items-center justify-center mb-4 ${channel.iconColor}`}>
-                <Icon className="w-6 h-6" />
-              </div>
-              <h3 className="text-base font-semibold text-slate-50 mb-1 group-hover:text-violet-400 transition-colors">
-                {channel.title}
-              </h3>
-              <p className="text-sm text-slate-400 mb-4">{channel.description}</p>
-              <div className="flex items-center gap-1.5 text-xs font-medium text-violet-400">
-                <span>{t("admin.support.openLink")}</span>
-                <ExternalLink className="w-3.5 h-3.5" />
-              </div>
-            </a>
-          );
-        })}
-      </div>
-
-      {/* Quick Actions */}
-      <div className="rounded-2xl bg-gray-900 border border-slate-700 p-6">
-        <h2 className="text-base font-semibold text-slate-50 mb-4">
-          {t("admin.support.quickActions")}
-        </h2>
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          {quickActions.map((action) => {
-            const Icon = action.icon;
+    <AdminPage title={t("admin.support.title")} description={t("admin.support.description")}>
+      <div style={{ display: "grid", gap: 24 }}>
+        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(220px, 1fr))", gap: 12 }}>
+          {supportChannels.map((channel) => {
+            const Icon = channel.icon;
+            const external = channel.action.startsWith("http");
             return (
               <a
-                key={action.title}
-                href={action.action}
-                target={action.action.startsWith("http") ? "_blank" : undefined}
-                rel={action.action.startsWith("http") ? "noopener noreferrer" : undefined}
-                className="flex items-start gap-4 p-4 rounded-xl bg-gray-800 border border-slate-700 hover:border-slate-600 transition-colors text-left"
+                key={channel.title}
+                href={channel.action}
+                target={external ? "_blank" : undefined}
+                rel={external ? "noopener noreferrer" : undefined}
+                className="adm-card"
+                style={{ padding: 16, display: "block", color: "inherit", textDecoration: "none" }}
               >
-                <div className={`w-10 h-10 rounded-xl flex items-center justify-center shrink-0 ${action.iconColor}`}>
-                  <Icon className="w-5 h-5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-semibold text-slate-50 mb-0.5">
-                    {action.title}
-                  </h3>
-                  <p className="text-xs text-slate-400">{action.description}</p>
-                </div>
+                <Icon className="h-5 w-5" style={{ color: "var(--mce-admin-text-muted)", marginBottom: 12 }} aria-hidden="true" />
+                <h2 className="adm-card__title" style={{ marginBottom: 4 }}>
+                  {channel.title}
+                </h2>
+                <p className="adm-subtitle" style={{ marginBottom: 12 }}>
+                  {channel.description}
+                </p>
+                <span style={{ display: "inline-flex", alignItems: "center", gap: 6, fontSize: 12, fontWeight: 500, color: "var(--mce-admin-accent-bright)" }}>
+                  {t("admin.support.openLink")}
+                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
+                  {external ? <span className="sr-only">(opens in a new tab)</span> : null}
+                </span>
               </a>
             );
           })}
         </div>
+
+        <section className="adm-card" style={{ padding: 20 }} aria-labelledby="support-quick-actions">
+          <h2 id="support-quick-actions" className="adm-card__title" style={{ marginBottom: 12 }}>
+            {t("admin.support.quickActions")}
+          </h2>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
+            {quickActions.map((action) => {
+              const Icon = action.icon;
+              const external = action.action.startsWith("http");
+              return (
+                <a
+                  key={action.title}
+                  href={action.action}
+                  target={external ? "_blank" : undefined}
+                  rel={external ? "noopener noreferrer" : undefined}
+                  className="adm-card"
+                  style={{ padding: 14, display: "flex", gap: 12, background: "var(--mce-admin-surface-raised)", color: "inherit", textDecoration: "none" }}
+                >
+                  <Icon className="h-5 w-5" style={{ flex: "none", color: "var(--mce-admin-text-muted)" }} aria-hidden="true" />
+                  <div>
+                    <h3 className="adm-card__title">{action.title}</h3>
+                    <p className="adm-hint">{action.description}</p>
+                  </div>
+                </a>
+              );
+            })}
+          </div>
+        </section>
       </div>
-    </div>
+    </AdminPage>
   );
 }

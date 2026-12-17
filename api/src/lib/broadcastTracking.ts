@@ -180,6 +180,54 @@ export async function getBroadcastEngagement(campaignIds: string[]): Promise<Map
   return result;
 }
 
+export interface BroadcastBatchSummary {
+  number: number;
+  /** When the first email of the batch went out. */
+  startedAt: string;
+  sent: number;
+  failed: number;
+  opened: number;
+  clicked: number;
+}
+
+/** Emails sent less than this far apart belong to the same batch (batches are 15 minutes apart). */
+const BATCH_GAP_MS = 5 * 60 * 1000;
+
+/**
+ * Splits a campaign's sends into batches by when they went out, with how many of each batch
+ * were opened and clicked. Read-only: it only reads the recipient records.
+ */
+export async function getBroadcastBatches(campaignId: string): Promise<BroadcastBatchSummary[]> {
+  const col = await recipientsCollection();
+  const rows = await col
+    .find({ campaignId }, { projection: { sentAt: 1, status: 1, openedAt: 1, clickedAt: 1 } })
+    .sort({ sentAt: 1 })
+    .toArray();
+  const batches: BroadcastBatchSummary[] = [];
+  let lastAt = 0;
+  for (const row of rows) {
+    const at = new Date(row.sentAt).getTime();
+    if (!Number.isFinite(at)) continue;
+    if (!batches.length || at - lastAt > BATCH_GAP_MS) {
+      batches.push({ number: batches.length + 1, startedAt: row.sentAt, sent: 0, failed: 0, opened: 0, clicked: 0 });
+    }
+    lastAt = at;
+    const batch = batches[batches.length - 1];
+    if (row.status === "sent") batch.sent += 1;
+    else batch.failed += 1;
+    if (row.openedAt) batch.opened += 1;
+    if (row.clickedAt) batch.clicked += 1;
+  }
+  return batches;
+}
+
+/** People a campaign has already been delivered to, so a resumed send skips them. */
+export async function listSentBroadcastUserIds(campaignId: string): Promise<Set<string>> {
+  const col = await recipientsCollection();
+  const rows = await col.find({ campaignId, status: "sent" }, { projection: { userId: 1 } }).toArray();
+  return new Set(rows.map((r) => String(r.userId)));
+}
+
 export type RecipientFilter = "all" | "opened" | "clicked" | "not_opened" | "failed";
 
 /** The people a campaign went to, with when they opened and what they clicked. */

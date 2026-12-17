@@ -280,7 +280,7 @@ export const RANGE_API_MAP: Record<RangeKey, string> = {
   today: "daily",
   "7d": "weekly",
   "30d": "monthly",
-  "90d": "monthly",
+  "90d": "quarterly",
 };
 
 export const STARTER_HTML = `<div style="font-family: system-ui, sans-serif; padding: 28px; text-align: center; color: #1f2937;">

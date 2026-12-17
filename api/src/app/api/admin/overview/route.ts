@@ -8,69 +8,24 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import clientPromise from "@/lib/mongodb";
-import { COLLECTIONS, getPlanConfig } from "@/lib/db";
+import { getPlanConfig } from "@/lib/db";
 import { getGatewayPaymentAnalytics } from "@/lib/paymentAnalytics";
-import type { Db } from "mongodb";
+import { ObjectId } from "mongodb";
+import {
+  buildCountryAliases,
+  churchKey,
+  getCustomerSegments,
+  normalizeCountryForCounting,
+} from "@/lib/adminSegments";
 
 export const dynamic = "force-dynamic";
 
-const COUNTRY_ALIASES: Record<string, string> = {
-  ghana: "GH",
-  nigeria: "NG",
-  "united arab emirates": "AE",
-  uae: "AE",
-  "united kingdom": "GB",
-  uk: "GB",
-  "united states": "US",
-  "united states of america": "US",
-  usa: "US",
-};
-
-function hasFutureDate(value?: string | Date | null): boolean {
-  if (!value) return false;
-  const ms = new Date(value).getTime();
-  return Number.isFinite(ms) && ms > Date.now();
-}
-
-async function buildCountryAliases(db: Db): Promise<Map<string, string>> {
-  const aliases = new Map<string, string>();
-  for (const [name, code] of Object.entries(COUNTRY_ALIASES)) {
-    aliases.set(name, code);
-    aliases.set(code, code);
-  }
-
-  try {
-    const countries = await db
-      .collection(COLLECTIONS.COUNTRIES)
-      .find({}, { projection: { iso2: 1, iso3: 1, name: 1 } })
-      .toArray();
-
-    for (const country of countries) {
-      const iso2 = typeof country.iso2 === "string" ? country.iso2.trim().toUpperCase() : "";
-      if (!/^[A-Z]{2}$/.test(iso2)) continue;
-
-      aliases.set(iso2, iso2);
-
-      const iso3 = typeof country.iso3 === "string" ? country.iso3.trim().toUpperCase() : "";
-      if (/^[A-Z]{3}$/.test(iso3)) aliases.set(iso3, iso2);
-
-      const name = typeof country.name === "string" ? country.name.trim().toLowerCase().replace(/\s+/g, " ") : "";
-      if (name) aliases.set(name, iso2);
-    }
-  } catch {
-    // Keep the overview usable even if the optional countries collection is unavailable.
-  }
-
-  return aliases;
-}
-
-function normalizeCountryForCounting(value: unknown, aliases: Map<string, string>): string {
-  if (typeof value !== "string") return "";
-  const trimmed = value.trim();
-  if (!trimmed) return "";
-  if (/^[a-z]{2}$/i.test(trimmed)) return trimmed.toUpperCase();
-  const key = trimmed.toLowerCase().replace(/\s+/g, " ");
-  return aliases.get(key) || aliases.get(trimmed.toUpperCase()) || trimmed.toUpperCase();
+/** Midnight in Lagos (UTC+1, no daylight saving) as a UTC instant, so "today" matches where most users are. */
+function startOfLagosDay(now: Date): Date {
+  const offsetMs = 60 * 60 * 1000;
+  const local = new Date(now.getTime() + offsetMs);
+  local.setUTCHours(0, 0, 0, 0);
+  return new Date(local.getTime() - offsetMs);
 }
 
 export async function GET(req: NextRequest) {
@@ -94,12 +49,11 @@ export async function GET(req: NextRequest) {
 
     const paidTiers = Object.keys(config.plans).filter((t) => t !== "free" && t !== "trial");
 
-    const startOfToday = new Date(now);
-    startOfToday.setHours(0, 0, 0, 0);
+    const startOfToday = startOfLagosDay(now);
     const sevenDaysAgo = new Date(now);
     sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
 
-    const [totalUsers, activeToday, activeThisWeek, activeUsers, churchCount, freeUsers, trialUsers, ambassadorCount, rawCountries, deviceCount] = await Promise.all([
+    const [totalUsers, activeToday, activeThisWeek, activeUsers, churchNames, ambassadorCount, rawCountries, deviceCount] = await Promise.all([
       usersCol.countDocuments({ status: { $ne: "deleted" } }),
       usersCol.countDocuments({ lastLogin: { $gte: startOfToday }, status: { $ne: "deleted" } }),
       usersCol.countDocuments({ lastLogin: { $gte: sevenDaysAgo }, status: { $ne: "deleted" } }),
@@ -107,69 +61,20 @@ export async function GET(req: NextRequest) {
         lastLogin: { $gte: thirtyDaysAgo },
         status: { $ne: "deleted" },
       }),
-      usersCol.distinct("churchName").then((names) => names.filter(Boolean).length),
-      usersCol.countDocuments({ plan: { $in: ["free", null, ""] }, status: { $ne: "deleted" } }),
-      db.collection("trials").countDocuments({ status: "active", endsAt: { $gt: now.toISOString() } }),
+      usersCol.distinct("churchName", { status: { $ne: "deleted" } }),
       usersCol.countDocuments({ "ambassador.active": true }),
       usersCol.distinct("country", { status: { $ne: "deleted" } }),
       db.collection("devices").countDocuments({ status: { $ne: "deleted" } }),
     ]);
+    const churchCount = new Set(churchNames.map(churchKey).filter(Boolean)).size;
     const countryAliases = await buildCountryAliases(db);
     const countries = new Set(rawCountries.map((country) => normalizeCountryForCounting(country, countryAliases)).filter(Boolean)).size;
 
-    // Monthly revenue must come from active billing records, not stale user.plan values.
-    const activeSubscriptions = await db
-      .collection(COLLECTIONS.SUBSCRIPTIONS)
-      .find({
-        status: "active",
-        plan: { $in: paidTiers },
-      })
-      .toArray();
-
-    const paidUserIds = new Set<string>();
-
-    for (const subscription of activeSubscriptions) {
-      if (!hasFutureDate(subscription.currentPeriodEnd)) continue;
-      if (subscription.userId) paidUserIds.add(String(subscription.userId));
-    }
-
-    const adminManagedPaidUsers = await usersCol
-      .find(
-        {
-          "adminManagedSubscription.active": true,
-          "adminManagedSubscription.plan": { $in: paidTiers },
-          status: { $ne: "deleted" },
-        },
-        {
-          projection: {
-            adminManagedSubscription: 1,
-          },
-        },
-      )
-      .toArray();
-
-    for (const user of adminManagedPaidUsers) {
-      const userId = user._id?.toString?.() || "";
-      if (!userId || paidUserIds.has(userId)) continue;
-      const managed = user.adminManagedSubscription || {};
-      if (!hasFutureDate(managed.expiresAt)) continue;
-      paidUserIds.add(userId);
-    }
-
-    const paidCount = paidUserIds.size;
-
-    // AI hours: rough proxy from voice events in daily_metrics
-    const sixtyDaysAgo = new Date(now);
-    sixtyDaysAgo.setDate(sixtyDaysAgo.getDate() - 60);
-    const sixtyDaysStr = sixtyDaysAgo.toISOString().slice(0, 10);
-
-    const voiceAgg = await metricsCol
-      .aggregate([
-        { $match: { date: { $gte: sixtyDaysStr } } },
-        { $group: { _id: null, total: { $sum: { $ifNull: ["$voiceEvents", 0] } } } },
-      ])
-      .toArray();
-    const aiHoursUsed = Math.round((voiceAgg[0]?.total || 0) * 0.025); // ~1.5 min per event
+    const segments = await getCustomerSegments(db, paidTiers, now);
+    const payingCount = segments.paying;
+    const grantedCount = segments.granted;
+    const trialCount = segments.trial;
+    const freeUsers = segments.free;
 
     // ── Signup chart (last 30 days) ───────────────────────────────────────
 
@@ -193,7 +98,7 @@ export async function GET(req: NextRequest) {
     // ── Activity feed (last 20 events) ───────────────────────────────────
 
     const recentEvents = await eventsCol
-      .find({ userId: { $ne: null } })
+      .find({ userId: { $ne: null }, timestamp: { $ne: null } })
       .sort({ timestamp: -1 })
       .limit(20)
       .toArray();
@@ -202,8 +107,7 @@ export async function GET(req: NextRequest) {
     const userIds = [...new Set(recentEvents.map((e) => e.userId).filter(Boolean))];
     let userMap: Record<string, string> = {};
     if (userIds.length > 0) {
-      const { ObjectId } = await import("mongodb");
-      const objectIds = userIds
+        const objectIds = userIds
         .filter((id) => {
           try { new ObjectId(id); return true; } catch { return false; }
         })
@@ -258,8 +162,9 @@ export async function GET(req: NextRequest) {
 
     const activity = recentEvents.map((e, i) => ({
       id: e._id?.toString() || `evt-${i}`,
+      userId: String(e.userId),
       message: `${userMap[e.userId] || "Someone"} ${EVENT_LABELS[e.event] || e.event}`,
-      timestamp: e.timestamp?.toISOString?.() || e.timestamp?.toString?.() || new Date().toISOString(),
+      timestamp: e.timestamp?.toISOString?.() || String(e.timestamp),
       type: EVENT_TYPES[e.event] || "usage",
     }));
 
@@ -273,14 +178,14 @@ export async function GET(req: NextRequest) {
         activeThisWeek,
         activeThisMonth: activeUsers,
         churches: churchCount,
-        paidSubscribers: paidCount,
-        payingCustomers: paidCount,
-        trialUsers,
+        paidSubscribers: payingCount,
+        payingCustomers: payingCount,
+        adminGrantedUsers: grantedCount,
+        trialUsers: trialCount,
         freeUsers,
         countries,
         devices: deviceCount,
         paymentAnalytics,
-        aiHoursUsed,
         ambassadorCount,
       },
       signupChart,

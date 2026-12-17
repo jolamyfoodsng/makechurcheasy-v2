@@ -22,19 +22,18 @@ export function middleware(req: NextRequest) {
   const edgeCountry = (
     req.headers.get("cf-ipcountry") ||
     req.headers.get("x-mce-geo-country") ||
-    req.headers.get("x-vercel-ip-country") ||
     ""
   ).trim().toUpperCase();
   if (/^[A-Z]{2}$/.test(edgeCountry) && edgeCountry !== "XX" && edgeCountry !== "T1") {
     requestHeaders.set("x-mce-geo-country", edgeCountry);
   }
 
-  const edgeCity = req.headers.get("x-mce-geo-city") || req.headers.get("x-vercel-ip-city") || "";
+  const edgeCity = req.headers.get("x-mce-geo-city") || "";
   if (edgeCity && !requestHeaders.has("x-mce-geo-city")) {
     requestHeaders.set("x-mce-geo-city", edgeCity.trim());
   }
 
-  const edgeTimezone = req.headers.get("x-mce-geo-timezone") || req.headers.get("x-vercel-ip-timezone") || "";
+  const edgeTimezone = req.headers.get("x-mce-geo-timezone") || "";
   if (edgeTimezone && !requestHeaders.has("x-mce-geo-timezone")) {
     requestHeaders.set("x-mce-geo-timezone", edgeTimezone.trim());
   }

@@ -421,7 +421,7 @@ function LoginInner() {
               setEmail("");
               setPassword("");
             }}
-            className="w-full h-11 rounded-xl bg-slate-900 text-sm font-semibold text-white transition-all hover:bg-slate-800 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
+            className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:bg-blue-800 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
           >
             <ArrowLeft className="w-4 h-4" />
             {t("auth.checkEmail.backToSignIn") || "Back to sign in"}

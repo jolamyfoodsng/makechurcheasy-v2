@@ -29,6 +29,9 @@ const iso = (ms: number) => new Date(ms).toISOString();
 const winback = DEFAULT_LADDERS.find((l) => l.id === "post_trial_winback") as OfferLadder;
 const rescue = DEFAULT_LADDERS.find((l) => l.id === "light_use_rescue") as OfferLadder;
 
+const restart = DEFAULT_LADDERS.find((l) => l.id === "post_trial_restart") as OfferLadder;
+const downgrade = DEFAULT_LADDERS.find((l) => l.id === "downgrade_winback") as OfferLadder;
+
 const settings = { ...DEFAULT_OFFER_SETTINGS, enabled: true };
 
 function input(overrides: Partial<DecisionInput> = {}): DecisionInput {
@@ -36,7 +39,7 @@ function input(overrides: Partial<DecisionInput> = {}): DecisionInput {
     ladder: winback,
     settings,
     now: NOW,
-    anchorAt: new Date(NOW.getTime() - days(3)),
+    anchorAt: new Date(NOW.getTime() - days(8)),
     offers: [],
     journeyState: null,
     otherOpenOffer: false,
@@ -71,16 +74,16 @@ test("rung kinds and descriptions", () => {
   assert.equal(rungKind(rescue.rungs[0]), "trial_extension");
   assert.equal(describeRung(rescue.rungs[0]), "+21 days on your trial");
   assert.equal(rungKind(winback.rungs[0]), "percent_off");
-  assert.equal(describeRung(winback.rungs[0]), "50% off for 1 month");
-  assert.equal(rungKind(winback.rungs[1]), "free_period");
-  assert.equal(describeRung(winback.rungs[1]), "14 days of Basic free, then 50% off for 2 months");
-  assert.equal(describeRung(winback.rungs[3]), "30 days of Basic free");
+  assert.equal(describeRung(winback.rungs[0]), "50% off for 2 months");
+  assert.equal(describeRung(winback.rungs[1]), "75% off for 2 months");
+  assert.equal(rungKind(winback.rungs[2]), "free_period");
+  assert.equal(describeRung(winback.rungs[2]), "30 days of Basic free");
 });
 
 test("first rung waits until the anchor plus its wait days", () => {
-  const tooEarly = decideNextAction(input({ anchorAt: new Date(NOW.getTime() - days(1)) }));
+  const tooEarly = decideNextAction(input({ anchorAt: new Date(NOW.getTime() - days(6)) }));
   assert.equal(tooEarly.action, "wait");
-  const ready = decideNextAction(input({ anchorAt: new Date(NOW.getTime() - days(2)) }));
+  const ready = decideNextAction(input({ anchorAt: new Date(NOW.getTime() - days(7)) }));
   assert.deepEqual(ready, { action: "issue", rungIndex: 0 });
 });
 
@@ -93,8 +96,8 @@ test("an open offer blocks the next one", () => {
 test("an ignored offer is followed by the next rung only after the wait", () => {
   const closed = NOW.getTime() - days(4);
   const waiting = decideNextAction(input({ offers: [offer(0, "expired", closed)] }));
-  assert.equal(waiting.action, "wait"); // rung 2 waits 10 days after rung 1 closed
-  const ready = decideNextAction(input({ offers: [offer(0, "issued", NOW.getTime() - days(11))] }));
+  assert.equal(waiting.action, "wait"); // rung 2 waits 7 days after rung 1 closed
+  const ready = decideNextAction(input({ offers: [offer(0, "issued", NOW.getTime() - days(8))] }));
   assert.deepEqual(ready, { action: "issue", rungIndex: 1 });
 });
 
@@ -120,21 +123,16 @@ test("only one open offer across ladders, and a 90-day frequency cap", () => {
   assert.equal((capped as { reason: string }).reason, "frequency_cap");
 });
 
-test("free-day cap skips a combo rung rather than quietly changing it", () => {
-  const offers = [offer(0, "expired", NOW.getTime() - days(20))];
-  const decision = decideNextAction(input({ offers, freeDaysGranted: 50 }));
-  assert.deepEqual(decision, { action: "skip_rung", rungIndex: 1, reason: "free_days_cap" });
-});
+const twoIgnored = () => [0, 1].map((i) => offer(i, "expired", NOW.getTime() - days(100 - i * 10)));
 
-test("free-day cap skips a free-only rung", () => {
-  const offers = [0, 1, 2].map((i) => offer(i, "expired", NOW.getTime() - days(100 - i * 10)));
-  const decision = decideNextAction(input({ offers, freeDaysGranted: 45 }));
-  assert.deepEqual(decision, { action: "skip_rung", rungIndex: 3, reason: "free_days_cap" });
+test("free-day cap skips the free rung rather than quietly changing it", () => {
+  const decision = decideNextAction(input({ offers: twoIgnored(), freeDaysGranted: 45 }));
+  assert.deepEqual(decision, { action: "skip_rung", rungIndex: 2, reason: "free_days_cap" });
 });
 
 test("weekly free budget makes free rungs wait but never blocks discounts", () => {
   const free = decideNextAction(input({
-    offers: [offer(0, "expired", NOW.getTime() - days(20))],
+    offers: twoIgnored(),
     weeklyBudgetExhausted: true,
   }));
   assert.equal((free as { reason: string }).reason, "free_budget");
@@ -198,12 +196,12 @@ test("buttons: free kinds claim, discounts go to checkout, combos offer both", (
   assert.equal(percent.length, 1);
   assert.match(percent[0].url, /^\/subscription\/plans\?promo=COMEBACK-R1&plan=basic&billing=monthly$/);
 
-  const combo = buildRungButtons(winback, 1);
+  const combo = buildRungButtons({ ...winback, rungs: [winback.rungs[0], { ...winback.rungs[1], freeDays: 14 }] }, 1);
   assert.equal(combo.length, 2);
   assert.match(combo[0].url, /^\/offers\/claim\?ladder=post_trial_winback&rung=r2$/);
   assert.match(combo[1].url, /promo=COMEBACK-R2/);
 
-  const freeOnly = buildRungButtons(winback, 3);
+  const freeOnly = buildRungButtons(winback, 2);
   assert.equal(freeOnly.length, 1);
   assert.match(freeOnly[0].url, /^\/offers\/claim\?/);
 });
@@ -230,4 +228,59 @@ test("rung ids stay positional whatever the admin sends", () => {
     winback,
   );
   assert.deepEqual(ladder.rungs.map((r) => r.id), ["r1", "r2", "r3"]);
+});
+
+const lateInTime = (i: number) => offer(i, "expired", NOW.getTime() - days(200 - i * 10));
+
+test("someone using the app right now is left alone, even for a price cut", () => {
+  const active = decideNextAction(input({ usage: { useDaysSinceAnchor: 3, lastUseAt: iso(NOW.getTime() - days(2)) } }));
+  assert.equal(active.action, "wait");
+  assert.equal((active as { reason: string }).reason, "user_active");
+  const quiet = decideNextAction(input({ usage: { useDaysSinceAnchor: 3, lastUseAt: iso(NOW.getTime() - days(9)) } }));
+  assert.deepEqual(quiet, { action: "issue", rungIndex: 0 });
+});
+
+test("the free month goes only to people who barely used the app", () => {
+  const offers = [lateInTime(0), lateInTime(1)];
+  const light = decideNextAction(input({ offers, usage: { useDaysSinceAnchor: 1, lastUseAt: iso(NOW.getTime() - days(40)) } }));
+  assert.deepEqual(light, { action: "issue", rungIndex: 2 });
+  const heavy = decideNextAction(input({ offers, usage: { useDaysSinceAnchor: 8, lastUseAt: iso(NOW.getTime() - days(40)) } }));
+  assert.deepEqual(heavy, { action: "skip_rung", rungIndex: 2, reason: "not_light_use" });
+});
+
+test("price rungs ignore how much the person used the app", () => {
+  const decision = decideNextAction(input({ usage: { useDaysSinceAnchor: 30, lastUseAt: iso(NOW.getTime() - days(20)) } }));
+  assert.deepEqual(decision, { action: "issue", rungIndex: 0 });
+});
+
+test("the win-back ladder ends with the free month, about two months after the trial", () => {
+  const total = winback.rungs.reduce((sum, r) => sum + r.waitDays + r.openDays, 0) - winback.rungs[winback.rungs.length - 1].openDays;
+  assert.ok(total >= 55 && total <= 65, `free month opens on day ${total}`);
+  assert.ok(winback.rungs.slice(0, -1).every((r) => r.freeDays === 0 && r.trialExtensionDays === 0));
+  assert.ok(winback.rungs[1].percentOff > winback.rungs[0].percentOff);
+});
+
+test("downgrade and restart ladders never give free time", () => {
+  for (const ladder of [downgrade, restart]) {
+    assert.ok(ladder.rungs.every((r) => r.freeDays === 0 && r.trialExtensionDays === 0), ladder.id);
+  }
+  assert.equal(downgrade.trigger, "downgraded_to_free");
+  assert.equal(restart.trigger, "ladder_restart");
+  assert.equal(restart.sourceLadderId, "post_trial_winback");
+  assert.ok(restart.cooldownDays >= 90);
+  // The second chance is smaller than the first.
+  assert.ok(restart.rungs[0].percentOff < winback.rungs[0].percentOff);
+});
+
+test("the restart ladder can run once and then stops for good", () => {
+  const first = decideNextAction(input({ ladder: restart, anchorAt: new Date(NOW.getTime() - days(120)) }));
+  assert.deepEqual(first, { action: "issue", rungIndex: 0 });
+  const offers = restart.rungs.map((_, i) => offer(i, "expired", NOW.getTime() - days(50 - i * 10)));
+  assert.deepEqual(decideNextAction(input({ ladder: restart, offers })), { action: "sunset" });
+});
+
+test("the cooldown is clamped and only applies to restart ladders", () => {
+  assert.equal(sanitizeLadder({ cooldownDays: 1 }, restart).cooldownDays, 14);
+  assert.equal(sanitizeLadder({ cooldownDays: 200 }, restart).cooldownDays, 200);
+  assert.equal(sanitizeLadder({ cooldownDays: 200 }, winback).cooldownDays, 0);
 });

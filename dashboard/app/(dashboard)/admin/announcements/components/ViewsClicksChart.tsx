@@ -2,9 +2,12 @@
 
 import { CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 
-// Checked with the palette validator against the admin surface (#151618).
-export const VIEWS_COLOR = "#3b82f6";
-export const CLICKS_COLOR = "#cf7a2e";
+// Series colours are CSS variables so they follow the admin theme. Recharts passes
+// stroke and fill straight to SVG attributes, and SVG resolves var(...) there.
+export const VIEWS_COLOR = "var(--mce-admin-accent)";
+export const CLICKS_COLOR = "var(--mce-admin-warning)";
+const AXIS_TEXT = "var(--mce-admin-text-muted)";
+const GRID = "var(--mce-admin-border)";
 
 export interface ViewsClicksPoint {
   label: string;
@@ -56,11 +59,11 @@ export function ViewsClicksChart({ data, height = 240 }: { data: ViewsClicksPoin
           Views
         </span>
         <span className="flex items-center gap-1.5">
-          <span className="h-0.5 w-4 rounded" style={{ background: CLICKS_COLOR }} />
+          <span className="w-4" style={{ borderTop: `2px dashed ${CLICKS_COLOR}` }} />
           Clicks
         </span>
       </div>
-      <div style={{ height }} role="img" aria-label="Views and clicks over time">
+      <div style={{ height }} role="img" aria-label="Line chart of views (solid line) and clicks (dashed line) over time.">
         {!hasData ? (
           <div className="flex h-full items-center justify-center text-[13px] text-[var(--mce-admin-text-muted)]">
             No views or clicks in this period yet.
@@ -68,24 +71,24 @@ export function ViewsClicksChart({ data, height = 240 }: { data: ViewsClicksPoin
         ) : (
           <ResponsiveContainer width="100%" height="100%" minHeight={1}>
             <LineChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -12 }}>
-              <CartesianGrid stroke="rgba(255,255,255,0.06)" vertical={false} />
+              <CartesianGrid stroke={GRID} vertical={false} />
               <XAxis
                 dataKey="label"
                 stroke="transparent"
-                tick={{ fill: "#77777f", fontSize: 11 }}
+                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
                 tickLine={false}
                 interval="preserveStartEnd"
                 minTickGap={24}
               />
               <YAxis
                 stroke="transparent"
-                tick={{ fill: "#77777f", fontSize: 11 }}
+                tick={{ fill: AXIS_TEXT, fontSize: 12 }}
                 tickLine={false}
                 allowDecimals={false}
               />
-              <Tooltip content={<ChartTooltip />} cursor={{ stroke: "rgba(255,255,255,0.18)" }} />
-              <Line type="monotone" dataKey="views" stroke={VIEWS_COLOR} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "#151618", strokeWidth: 2 }} />
-              <Line type="monotone" dataKey="clicks" stroke={CLICKS_COLOR} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "#151618", strokeWidth: 2 }} />
+              <Tooltip content={<ChartTooltip />} cursor={{ stroke: "var(--mce-admin-border-strong)" }} />
+              <Line type="monotone" dataKey="views" stroke={VIEWS_COLOR} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--mce-admin-surface)", strokeWidth: 2 }} />
+              <Line type="monotone" dataKey="clicks" strokeDasharray="5 4" stroke={CLICKS_COLOR} strokeWidth={2} dot={false} activeDot={{ r: 4, stroke: "var(--mce-admin-surface)", strokeWidth: 2 }} />
             </LineChart>
           </ResponsiveContainer>
         )}

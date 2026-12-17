@@ -35,6 +35,7 @@ import {
   mergeLadders,
   offerCodeFor,
   qualifiesAsLightUse,
+  heroForRung,
   rungKind,
   rungNeedsClaim,
   sanitizeLadder,
@@ -46,6 +47,7 @@ import {
   type OfferSettings,
   type OfferStatus,
   type TrialUseSummary,
+  type UsageSummary,
 } from "./offerLadderLogic";
 import type { UserOffer, UserOfferParams } from "./offerMatch";
 
@@ -417,6 +419,104 @@ async function discoverLightUseTrials(db: Db, ladder: OfferLadder, now: Date): P
   return items;
 }
 
+/** How far back a downgrade still counts. Older ones are not chased when a ladder is first turned on. */
+const DOWNGRADE_LOOKBACK_DAYS = 90;
+
+/**
+ * People who paid for a plan and are now back on Free. Plans given by an admin
+ * or an ambassador programme do not count: only a real payment does.
+ */
+async function discoverDowngrades(db: Db, ladder: OfferLadder, now: Date): Promise<WorkItem[]> {
+  const since = iso(now.getTime() - DOWNGRADE_LOOKBACK_DAYS * DAY_MS);
+  const rows = await db
+    .collection(COLLECTIONS.SUBSCRIPTIONS)
+    .aggregate<{ _id: string; cancelledAt: string }>([
+      {
+        $match: {
+          status: "cancelled",
+          cancelledAt: { $gte: since, $lte: now.toISOString() },
+          price: { $gt: 0 },
+          adminManaged: { $ne: true },
+        },
+      },
+      { $sort: { cancelledAt: -1 } },
+      { $group: { _id: "$userId", cancelledAt: { $first: "$cancelledAt" } } },
+      ...eligibleUserStages(ladder.id),
+      { $sort: { cancelledAt: 1 } },
+      { $limit: NEW_JOURNEYS_PER_LADDER },
+      { $project: { cancelledAt: 1 } },
+    ], { allowDiskUse: true })
+    .toArray();
+  return rows.map((row) => ({ userId: String(row._id), journey: null, anchorAt: row.cancelledAt }));
+}
+
+/**
+ * The second chance: people whose first ladder ran to its end without a sale,
+ * once the cooldown has passed and they are still on Free. Each person starts
+ * this ladder at most once, because a journey per ladder is kept for good.
+ */
+async function discoverRestarts(db: Db, ladder: OfferLadder, now: Date): Promise<WorkItem[]> {
+  if (!ladder.sourceLadderId || ladder.cooldownDays <= 0) return [];
+  const cutoff = iso(now.getTime() - ladder.cooldownDays * DAY_MS);
+  const rows = await journeysOf(db)
+    .aggregate<{ _id: string; closedAt: string }>([
+      { $match: { ladderId: ladder.sourceLadderId, state: "sunset", holdout: { $ne: true }, closedAt: { $lte: cutoff } } },
+      { $group: { _id: "$userId", closedAt: { $max: "$closedAt" } } },
+      ...eligibleUserStages(ladder.id),
+      { $sort: { closedAt: 1 } },
+      { $limit: NEW_JOURNEYS_PER_LADDER },
+      { $project: { closedAt: 1 } },
+    ], { allowDiskUse: true })
+    .toArray();
+  return rows.map((row) => ({ userId: String(row._id), journey: null, anchorAt: row.closedAt }));
+}
+
+/**
+ * Use days since each person's anchor, and when they last used the app, from
+ * the same events the rest of the product treats as real use.
+ */
+async function loadUsage(db: Db, items: WorkItem[], now: Date): Promise<Map<string, UsageSummary>> {
+  const result = new Map<string, UsageSummary>();
+  if (items.length === 0) return result;
+  const fallbackAnchor = now.getTime() - 30 * DAY_MS;
+  const anchors = new Map<string, number>();
+  for (const item of items) {
+    anchors.set(item.userId, asMs(item.anchorAt ?? item.journey?.anchorAt) ?? fallbackAnchor);
+  }
+  const earliest = Math.min(...anchors.values());
+  const ids = items.map((item) => item.userId);
+  const variants: Array<string | ObjectId> = [...ids, ...ids.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id))];
+
+  const rows = await db
+    .collection(COLLECTIONS.ACTIVITY_EVENTS)
+    .aggregate<{ _id: string; days: Array<{ last: Date }> }>([
+      { $match: { userId: { $in: variants }, event: { $in: Array.from(USE_EVENTS) } } },
+      { $addFields: { at: { $convert: { input: { $ifNull: ["$timestamp", "$createdAt"] }, to: "date", onError: null, onNull: null } } } },
+      { $match: { at: { $gte: new Date(earliest) } } },
+      {
+        $group: {
+          _id: { u: { $toString: "$userId" }, d: { $dateToString: { format: "%Y-%m-%d", date: "$at", timezone: "Africa/Lagos" } } },
+          last: { $max: "$at" },
+        },
+      },
+      { $group: { _id: "$_id.u", days: { $push: { last: "$last" } } } },
+    ], { allowDiskUse: true })
+    .toArray();
+
+  for (const row of rows) {
+    const anchor = anchors.get(String(row._id)) ?? fallbackAnchor;
+    let useDays = 0;
+    let lastMs = 0;
+    for (const day of row.days) {
+      const at = asMs(day.last) ?? 0;
+      if (at >= anchor) useDays += 1;
+      if (at > lastMs) lastMs = at;
+    }
+    result.set(String(row._id), { useDaysSinceAnchor: useDays, lastUseAt: lastMs > 0 ? iso(lastMs) : null });
+  }
+  return result;
+}
+
 // ── Running the ladders ────────────────────────────────────────────────────
 
 export interface OfferRunReport {
@@ -589,6 +689,7 @@ async function sendOfferEmail(
         promoCode: offer.code,
         closesAt: offer.closesAt,
         unsubscribeUrl: buildUnsubscribeUrl(String(user._id)),
+        hero: heroForRung(ladder, rung),
       }),
     );
     return sent ? { sent: true } : { sent: false, reason: "send_failed" };
@@ -659,6 +760,7 @@ async function processUser(
   user: UserDoc | undefined,
   allOffers: UserOffer[],
   giftPending: boolean,
+  usage: UsageSummary | undefined,
 ): Promise<void> {
   const { report, now, nowIso, settings } = ctx;
   report.evaluated += 1;
@@ -726,6 +828,7 @@ async function processUser(
       offersLast90Days,
       freeDaysGranted,
       weeklyBudgetExhausted: settings.weeklyFreeGrantBudget > 0 && ctx.freeIssuedLast7Days >= settings.weeklyFreeGrantBudget,
+      usage,
     });
 
     if (decision.action === "skip_rung") {
@@ -823,10 +926,12 @@ async function processBatch(ctx: RunContext, ladder: OfferLadder, items: WorkIte
     offersByUser.set(offer.userId, list);
   }
   const giftUsers = new Set(gifts.map((gift) => String(gift.userId)));
+  const looksAtUse = ladder.pauseIfActiveDays > 0 || ladder.freeMaxUseDays > 0;
+  const usageByUser = looksAtUse ? await loadUsage(ctx.db, items, ctx.now) : new Map<string, UsageSummary>();
 
   for (const item of items) {
     try {
-      await processUser(ctx, ladder, item, userById.get(item.userId), offersByUser.get(item.userId) || [], giftUsers.has(item.userId));
+      await processUser(ctx, ladder, item, userById.get(item.userId), offersByUser.get(item.userId) || [], giftUsers.has(item.userId), looksAtUse ? usageByUser.get(item.userId) ?? { useDaysSinceAnchor: 0, lastUseAt: null } : undefined);
     } catch (error) {
       ctx.report.errors += 1;
       console.error(`[offer-journeys] ${ladder.id} failed for ${item.userId}:`, error);
@@ -996,7 +1101,11 @@ export async function runOfferJourneys(opts: { now?: Date; dryRun?: boolean } = 
       const fresh =
         ladder.trigger === "trial_expired"
           ? await discoverExpiredTrials(db, ladder, nowIso)
-          : await discoverLightUseTrials(db, ladder, now);
+          : ladder.trigger === "downgraded_to_free"
+            ? await discoverDowngrades(db, ladder, now)
+            : ladder.trigger === "ladder_restart"
+              ? await discoverRestarts(db, ladder, now)
+              : await discoverLightUseTrials(db, ladder, now);
       await processBatch(ctx, ladder, fresh);
     }
 

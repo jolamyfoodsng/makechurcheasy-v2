@@ -27,6 +27,7 @@ import {
   getTranscriptionBalance,
   getTranscriptionPackages,
   createTranscriptionTopup,
+  type TopupProvider,
   verifyTranscriptionTopup,
   type CreditTransaction,
   type TranscriptionBalanceSummary,
@@ -34,6 +35,8 @@ import {
   type TopupPricingResult,
 } from "@/lib/api";
 import { useSubscription } from "@/lib/useSubscription";
+
+const TOPUP_PROVIDER_LABEL: Record<TopupProvider, string> = { flutterwave: "Flutterwave", paystack: "Paystack" };
 import { getUserId } from "@/lib/userId";
 import { getAmbassadorInfo } from "@/lib/ambassadorUtils";
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer } from "recharts";
@@ -101,6 +104,9 @@ export default function Credits() {
   const [loading, setLoading] = useState(true);
   const [topupSuccessMessage, setTopupSuccessMessage] = useState("");
   const [isVerifyingTopup, setIsVerifyingTopup] = useState(false);
+  // Which payment options are switched on for top-ups, and the one chosen. null until we have asked.
+  const [topupProviders, setTopupProviders] = useState<TopupProvider[] | null>(null);
+  const [topupProvider, setTopupProvider] = useState<TopupProvider>("flutterwave");
 
   // The signed-in church. mongoUser arrives once the session resolves, which can be
   // after this page has mounted; getUserId() only reads what login wrote to this
@@ -172,6 +178,28 @@ export default function Credits() {
     return () => { cancelled = true; };
   }, [currency, userId, subLoading]);
 
+  // Which payment providers are on. If none answers, fall back to Flutterwave, which is how top-ups always worked.
+  useEffect(() => {
+    let cancelled = false;
+    const enabled = async (url: string) => {
+      try {
+        const res = await fetch(url, { credentials: "include", cache: "no-store" });
+        const body = (await res.json().catch(() => ({}))) as { enabled?: boolean };
+        return res.ok && body.enabled === true;
+      } catch {
+        return false;
+      }
+    };
+    void Promise.all([enabled("/api/payments/flutterwave/config"), enabled("/api/payments/paystack/config")]).then(([fw, ps]) => {
+      if (cancelled) return;
+      const list: TopupProvider[] = [...(fw ? (["flutterwave"] as const) : []), ...(ps ? (["paystack"] as const) : [])];
+      const usable: TopupProvider[] = list.length > 0 ? list : ["flutterwave"];
+      setTopupProviders(usable);
+      setTopupProvider((current) => (usable.includes(current) ? current : usable[0]));
+    });
+    return () => { cancelled = true; };
+  }, []);
+
   // Usage chart: refetched when the range changes.
   useEffect(() => {
     if (!userId) return;
@@ -194,7 +222,7 @@ export default function Credits() {
     setPurchasingPackId(pack.id);
     try {
       const returnUrl = typeof window !== "undefined" ? `${window.location.origin}/credits?topup=success` : undefined;
-      const data = await createTranscriptionTopup(pack.id, returnUrl);
+      const data = await createTranscriptionTopup(pack.id, returnUrl, topupProvider);
       if (!data.authorization_url) throw new Error("Could not start checkout");
       try {
         localStorage.setItem("mce_pending_payment", JSON.stringify({ type: "transcription_topup", reference: data.reference, packId: pack.id }));
@@ -349,6 +377,38 @@ export default function Credits() {
               })}
             </div>
 
+            {topupProviders && topupProviders.length > 1 && (
+              <fieldset className="mt-5">
+                <legend className="mb-2 text-sm font-semibold text-slate-800">Choose how to pay</legend>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {topupProviders.map((option) => {
+                    const chosen = topupProvider === option;
+                    return (
+                      <label
+                        key={option}
+                        className={`flex cursor-pointer items-center gap-3 rounded-lg border p-3 transition-colors ${
+                          chosen ? "border-[#0238E9] bg-blue-50/60 ring-1 ring-[#0238E9]" : "border-slate-200 hover:border-slate-300"
+                        }`}
+                      >
+                        <input
+                          type="radio"
+                          name="topup-provider"
+                          value={option}
+                          checked={chosen}
+                          onChange={() => setTopupProvider(option)}
+                          className="h-4 w-4 shrink-0 accent-[#0238E9]"
+                        />
+                        <span>
+                          <span className="block text-base font-semibold text-slate-900">{TOPUP_PROVIDER_LABEL[option]}</span>
+                          <span className="block text-sm text-slate-500">Cards, Bank Transfer, USSD</span>
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </fieldset>
+            )}
+
             {selectedPack && (
               <div className="mt-5 flex flex-col justify-between gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
                 <div>
@@ -368,7 +428,7 @@ export default function Credits() {
                     >
                       {purchasingPackId ? <><Loader2 className="h-4 w-4 animate-spin" /> Redirecting...</> : <>Continue to checkout <ArrowRight className="h-4 w-4" /></>}
                     </button>
-                    <span className="flex items-center gap-1 text-xs text-slate-500"><Lock className="h-3 w-3" /> Secure checkout with Flutterwave</span>
+                    <span className="flex items-center gap-1 text-xs text-slate-500"><Lock className="h-3 w-3" /> Secure checkout with {TOPUP_PROVIDER_LABEL[topupProvider]}</span>
                   </div>
                 </div>
               </div>

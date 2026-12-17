@@ -158,7 +158,7 @@ export function SpecialOffersSection() {
   if (loading) {
     return (
       <Card>
-        <div className="h-32 animate-pulse rounded-xl bg-slate-100" />
+        <div className="h-32 rounded-xl bg-slate-100" />
       </Card>
     );
   }

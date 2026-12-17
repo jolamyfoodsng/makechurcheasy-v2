@@ -258,7 +258,7 @@ export async function runNearPaymentChecks(): Promise<UserTrialPaymentCheckResul
         if (!user || !user.email) continue;
 
         const planName = String(sub.plan || "Paid").toUpperCase();
-        const hasReusableAuth = Boolean(sub.paystackAuthorization?.reusable && sub.paystackAuthorization?.authorization_code);
+        const hasReusableAuth = Boolean(sub.paystackAuthorizationReusable && sub.paystackAuthorizationCode);
 
         if (hasReusableAuth && sub.autoRenew !== false) {
           // Normal auto-renewal coming up
@@ -273,6 +273,8 @@ export async function runNearPaymentChecks(): Promise<UserTrialPaymentCheckResul
                 year: "numeric",
               }),
               daysLeft,
+              plan: sub.plan,
+              billingCycle: sub.billingCycle,
             })
           ).catch((e) => console.warn("[runNearPaymentChecks] Send renewal reminder error:", e));
 
@@ -291,6 +293,8 @@ export async function runNearPaymentChecks(): Promise<UserTrialPaymentCheckResul
                 year: "numeric",
               }),
               daysLeft,
+              plan: sub.plan,
+              billingCycle: sub.billingCycle,
             })
           ).catch((e) => console.warn("[runNearPaymentChecks] Send expiry warning error:", e));
 

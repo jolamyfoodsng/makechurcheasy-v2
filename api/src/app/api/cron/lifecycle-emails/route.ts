@@ -11,6 +11,7 @@
  *   Email 8: Trial Ends Tomorrow    — 24 hours before trial expiry
  *   Email 9: Trial Expired          — at trial expiry
  *   Email 10: Re-engagement         — 7 days after trial expiry
+ *   First verse nudge               — the day after signup, if no verse has been put on screen yet
  *
  * Protected by CRON_SECRET — only the Cloudflare dispatcher or a secret bearer token can call this.
  */
@@ -28,6 +29,8 @@ import {
   trial1DayRemainingEmail,
   trialExpiredEmail,
   reEngagementEmail,
+  inactiveNudgeEmail,
+  firstVerseNudgeEmail,
 } from "@/lib/emailTemplates";
 import { getPlatformSettings } from "@/lib/platformSettings";
 import { getPlanConfig, upsertSubscription, insertCreditTransaction } from "@/lib/db";
@@ -37,8 +40,23 @@ import { getTrialForUser, updateTrialRecord } from "@/lib/trialRecords";
 import { buildUnsubscribeUrl } from "@/lib/emailUnsubscribe";
 import { loadOfferConfig } from "@/lib/offerJourneys";
 import { CreditTransactionType } from "@/types/schemas";
+import { loadRealUseTimes } from "@/lib/userRetention";
+import { sendWelcomeEmailOnce } from "@/lib/lifecycleWelcome";
 
 const CRON_SECRET = process.env.CRON_SECRET || "";
+
+const MIN = 60 * 1000;
+const HOUR = 60 * MIN;
+const DAY = 24 * HOUR;
+
+/**
+ * A failed send must not be recorded as sent: throwing here skips the "sent" flag, so the next
+ * run (every 15 minutes) tries again while the person is still inside the email's window.
+ */
+async function sendOrThrow(options: Parameters<typeof sendEmail>[0]): Promise<void> {
+  const ok = await sendEmail(options);
+  if (!ok) throw new Error(`Email to ${options.to} was not delivered`);
+}
 
 function verifyAuth(req: NextRequest): boolean {
   if (!CRON_SECRET) {
@@ -74,12 +92,59 @@ export async function GET(req: NextRequest) {
       trialEndingTomorrow: 0,
       trialExpired: 0,
       reEngagement: 0,
+      welcomeRetry: 0,
+      inactiveNudge: 0,
+      firstVerseNudge: 0,
       errors: 0,
     };
 
     // ───────────────────────────────────────────────────────────────────────
     // Helper: common trial-active query filter
     // ───────────────────────────────────────────────────────────────────────
+    // Welcome email catch-up: anyone from the last 2 days whose welcome did not go out (the
+    // signup request failed or was cut off). Signup itself sends it instantly.
+    if (platformSettings.notifications.welcomeEmail) {
+      const welcomeSince = new Date(now.getTime() - 2 * DAY);
+      const welcomeCandidates = await db
+        .collection("users")
+        .find({
+          emailVerified: true,
+          "lifecycleEmails.welcomeDelivered": { $ne: true },
+          $expr: {
+            $and: [
+              { $gte: [{ $toDate: "$createdAt" }, welcomeSince] },
+              { $lte: [{ $toDate: "$createdAt" }, new Date(now.getTime() - 2 * MIN)] },
+            ],
+          },
+        })
+        .limit(200)
+        .toArray();
+
+      for (const user of welcomeCandidates) {
+        try {
+          // Older accounts were flagged before delivery was recorded; do not repeat a welcome
+          // that the email log shows really went out.
+          const alreadyLogged = await db.collection("email_logs").findOne({
+            to: user.email,
+            $or: [{ "metadata.lifecycle": "welcome" }, { subject: /welcome to makechurcheasy|setup starts here|first verse on screen in 5 minutes/i }],
+          });
+          if (alreadyLogged) {
+            await db.collection("users").updateOne(
+              { _id: user._id },
+              { $set: { "lifecycleEmails.welcomeDelivered": true } },
+            );
+            continue;
+          }
+          const outcome = await sendWelcomeEmailOnce(db, user as any);
+          if (outcome === "sent") results.welcomeRetry++;
+          if (outcome === "failed") results.errors++;
+        } catch (err) {
+          console.error(`[Lifecycle Emails] Welcome retry failed for ${user.email}:`, err);
+          results.errors++;
+        }
+      }
+    }
+
     const activeTrialFilter = {
       $or: [
         { "trial.status": "active", "trial.endsAt": { $exists: true, $nin: [null, ""] } },
@@ -91,8 +156,9 @@ export async function GET(req: NextRequest) {
     // ───────────────────────────────────────────────────────────────────────
     // Email 3: Trial Activated — 5–10 minutes after emailVerifiedAt
     // ───────────────────────────────────────────────────────────────────────
-    const fiveMinsAgo = new Date(now.getTime() - 10 * 60 * 1000); // 10 min window
-    const tenMinsAgo = new Date(now.getTime() - 15 * 60 * 1000); // 15 min window
+    // Old enough (5 minutes), not too old (6 hours) so a missed run is caught up.
+    const fiveMinsAgo = new Date(now.getTime() - 5 * MIN);
+    const tenMinsAgo = new Date(now.getTime() - 6 * HOUR);
 
     const trialActivatedUsers = await db
       .collection("users")
@@ -117,7 +183,7 @@ export async function GET(req: NextRequest) {
         const trialDays = userTrial?.durationDays || 30;
 
         if (sendExtensionEmails && trialEndsAt) {
-          await sendEmail(
+          await sendOrThrow(
             trialActivatedEmail({
               userName: user.name || "there",
               userEmail: user.email,
@@ -141,8 +207,8 @@ export async function GET(req: NextRequest) {
     // ───────────────────────────────────────────────────────────────────────
     // Email 4: Day 1 Activation — ~24 hours after emailVerifiedAt
     // ───────────────────────────────────────────────────────────────────────
-    const twentyFourHoursAgo = new Date(now.getTime() - 26 * 60 * 60 * 1000);
-    const twentyTwoHoursAgo = new Date(now.getTime() - 22 * 60 * 60 * 1000);
+    const twentyFourHoursAgo = new Date(now.getTime() - 48 * HOUR);
+    const twentyTwoHoursAgo = new Date(now.getTime() - 22 * HOUR);
 
     const day1Users = await db
       .collection("users")
@@ -167,7 +233,7 @@ export async function GET(req: NextRequest) {
         const trialDays = userTrial?.durationDays || 30;
 
         if (sendExtensionEmails && trialEndsAt) {
-          await sendEmail(
+          await sendOrThrow(
             trialDay1ActivationEmail({
               userName: user.name || "there",
               userEmail: user.email,
@@ -191,8 +257,8 @@ export async function GET(req: NextRequest) {
     // Activated-trial users do not have an active trial until they connect
     // OBS. Give them one focused reminder instead of pretending the trial is
     // already running.
-    const activationNudgeStart = new Date(now.getTime() - 30 * 60 * 60 * 1000);
-    const activationNudgeEnd = new Date(now.getTime() - 20 * 60 * 60 * 1000);
+    const activationNudgeStart = new Date(now.getTime() - 20 * HOUR);
+    const activationNudgeEnd = new Date(now.getTime() - 72 * HOUR);
     const activationNudgeUsers = await db
       .collection("users")
       .find({
@@ -214,7 +280,7 @@ export async function GET(req: NextRequest) {
     for (const user of activationNudgeUsers) {
       try {
         if (sendExtensionEmails) {
-          await sendEmail(
+          await sendOrThrow(
             activationNudgeEmail({
               userName: user.name || "there",
               userEmail: user.email,
@@ -237,8 +303,8 @@ export async function GET(req: NextRequest) {
     // ───────────────────────────────────────────────────────────────────────
     // Email 5: Day 3 Feature Discovery — ~3 days after emailVerifiedAt
     // ───────────────────────────────────────────────────────────────────────
-    const threeDaysAgo = new Date(now.getTime() - 3.2 * 24 * 60 * 60 * 1000);
-    const twoAndHalfDaysAgo = new Date(now.getTime() - 2.5 * 24 * 60 * 60 * 1000);
+    const threeDaysAgo = new Date(now.getTime() - 4 * DAY);
+    const twoAndHalfDaysAgo = new Date(now.getTime() - 2.5 * DAY);
 
     const day3Users = await db
       .collection("users")
@@ -263,7 +329,7 @@ export async function GET(req: NextRequest) {
         const trialDays = userTrial?.durationDays || 30;
 
         if (sendExtensionEmails && trialEndsAt) {
-          await sendEmail(
+          await sendOrThrow(
             trialDay3FeatureDiscoveryEmail({
               userName: user.name || "there",
               userEmail: user.email,
@@ -287,8 +353,8 @@ export async function GET(req: NextRequest) {
     // ───────────────────────────────────────────────────────────────────────
     // Email 6: Day 5 Value Email — ~5 days after emailVerifiedAt
     // ───────────────────────────────────────────────────────────────────────
-    const fiveDaysAgo = new Date(now.getTime() - 5.2 * 24 * 60 * 60 * 1000);
-    const fourAndHalfDaysAgo = new Date(now.getTime() - 4.5 * 24 * 60 * 60 * 1000);
+    const fiveDaysAgo = new Date(now.getTime() - 7 * DAY);
+    const fourAndHalfDaysAgo = new Date(now.getTime() - 4.5 * DAY);
 
     const day5Users = await db
       .collection("users")
@@ -313,7 +379,7 @@ export async function GET(req: NextRequest) {
         const trialDays = userTrial?.durationDays || 30;
 
         if (sendExtensionEmails && trialEndsAt) {
-          await sendEmail(
+          await sendOrThrow(
             trialDay5FeatureDrivingEmail({
               userName: user.name || "there",
               userEmail: user.email,
@@ -380,7 +446,7 @@ export async function GET(req: NextRequest) {
         const trialDays = user.trial?.durationDays || 30;
 
         if (sendExtensionEmails && sendTrialExpiryEmails && userTrialEndsAt) {
-          await sendEmail(
+          await sendOrThrow(
             trialEndingSoonEmail({
               userName: user.name || "there",
               userEmail: user.email,
@@ -439,7 +505,7 @@ export async function GET(req: NextRequest) {
         const trialDays = user.trial?.durationDays || 30;
 
         if (sendExtensionEmails && sendTrialExpiryEmails && userTrialEndsAt) {
-          await sendEmail(
+          await sendOrThrow(
             trial1DayRemainingEmail({
               userName: user.name || "there",
               userEmail: user.email,
@@ -485,7 +551,7 @@ export async function GET(req: NextRequest) {
 
         // Send trial expired email
         if (sendExtensionEmails && sendTrialExpiryEmails) {
-          await sendEmail(
+          await sendOrThrow(
             trialExpiredEmail({
               userName: user.name || "there",
               userEmail: user.email,
@@ -623,7 +689,7 @@ export async function GET(req: NextRequest) {
 
     for (const user of allReEngagementUsers) {
       try {
-        await sendEmail(
+        await sendOrThrow(
           reEngagementEmail({
             userName: user.name || "there",
             userEmail: user.email,
@@ -642,8 +708,103 @@ export async function GET(req: NextRequest) {
       }
     }
 
+    // The day after signup: anyone who has not put a verse on screen yet gets one small step.
+    // Sent once, to people who have not opted out of marketing email and have no real use yet.
+    const firstVerseCandidates = await db
+      .collection("users")
+      .find({
+        emailVerified: true,
+        "lifecycleEmails.firstVerseNudgeSent": { $ne: true },
+        "lifecycleEmails.activationNudgeSent": { $ne: true },
+        "activationMilestones.firstPresentation": { $ne: true },
+        "emailPreferences.marketing": { $ne: false },
+        emailVerifiedAt: { $exists: true, $nin: [null, ""] },
+        $expr: {
+          $and: [
+            { $lte: [{ $toDate: "$emailVerifiedAt" }, new Date(now.getTime() - 20 * HOUR)] },
+            { $gt: [{ $toDate: "$emailVerifiedAt" }, new Date(now.getTime() - 72 * HOUR)] },
+          ],
+        },
+      })
+      .limit(300)
+      .toArray();
+
+    if (firstVerseCandidates.length > 0) {
+      const firstUseTimes = await loadRealUseTimes(db, firstVerseCandidates.map((u) => u._id.toString()));
+      for (const user of firstVerseCandidates) {
+        try {
+          // Already used the app for real (older accounts have no milestone): leave them alone.
+          if (firstUseTimes.get(user._id.toString())?.lastUseAt) continue;
+          await sendOrThrow(
+            firstVerseNudgeEmail({
+              userName: user.name || "there",
+              userEmail: user.email,
+              unsubscribeUrl: buildUnsubscribeUrl(user._id.toString()),
+            }),
+          );
+          await db.collection("users").updateOne(
+            { _id: user._id },
+            { $set: { "lifecycleEmails.firstVerseNudgeSent": true, "lifecycleEmails.firstVerseNudgeSentAt": now.toISOString() } },
+          );
+          results.firstVerseNudge++;
+        } catch (err) {
+          console.error(`[Lifecycle Emails] Failed to send first-verse email to ${user.email}:`, err);
+          results.errors++;
+        }
+      }
+    }
+
+    // Inactive for 3 days: one friendly nudge to a verified user who has not really used the
+    // app (presented, searched, imported...) for 3 days. Sent once per person.
+    const inactiveCandidates = await db
+      .collection("users")
+      .find({
+        emailVerified: true,
+        "lifecycleEmails.inactiveNudgeSent": { $ne: true },
+        "emailPreferences.marketing": { $ne: false },
+        emailVerifiedAt: { $exists: true, $nin: [null, ""] },
+        $expr: {
+          $and: [
+            { $lte: [{ $toDate: "$emailVerifiedAt" }, new Date(now.getTime() - 3 * DAY)] },
+            { $gt: [{ $toDate: "$emailVerifiedAt" }, new Date(now.getTime() - 21 * DAY)] },
+          ],
+        },
+      })
+      .sort({ emailVerifiedAt: -1 })
+      .limit(300)
+      .toArray();
+
+    if (inactiveCandidates.length > 0) {
+      const useTimes = await loadRealUseTimes(db, inactiveCandidates.map((u) => u._id.toString()));
+      for (const user of inactiveCandidates) {
+        try {
+          const lastUse = useTimes.get(user._id.toString())?.lastUseAt;
+          const reference = new Date(lastUse || user.emailVerifiedAt).getTime();
+          const daysAway = Math.floor((now.getTime() - reference) / DAY);
+          if (!Number.isFinite(reference) || daysAway < 3) continue;
+
+          await sendOrThrow(
+            inactiveNudgeEmail({
+              userName: user.name || "there",
+              userEmail: user.email,
+              daysAway,
+              unsubscribeUrl: buildUnsubscribeUrl(user._id.toString()),
+            }),
+          );
+          await db.collection("users").updateOne(
+            { _id: user._id },
+            { $set: { "lifecycleEmails.inactiveNudgeSent": true, "lifecycleEmails.inactiveNudgeSentAt": now.toISOString() } },
+          );
+          results.inactiveNudge++;
+        } catch (err) {
+          console.error(`[Lifecycle Emails] Failed to send inactivity email to ${user.email}:`, err);
+          results.errors++;
+        }
+      }
+    }
+
     console.log(
-      `[Lifecycle Emails] Done: ${results.trialActivated} trial-activated, ${results.day1} day-1, ${results.activationNudge} activation reminders, ${results.day3} day-3, ${results.day5} day-5, ${results.trialEnding2Days} ending-2d, ${results.trialEndingTomorrow} ending-tmrw, ${results.trialExpired} expired, ${results.reEngagement} re-engagement, ${results.errors} errors`
+      `[Lifecycle Emails] Done: ${results.trialActivated} trial-activated, ${results.day1} day-1, ${results.activationNudge} activation reminders, ${results.day3} day-3, ${results.day5} day-5, ${results.trialEnding2Days} ending-2d, ${results.trialEndingTomorrow} ending-tmrw, ${results.trialExpired} expired, ${results.reEngagement} re-engagement, ${results.firstVerseNudge} first-verse, ${results.errors} errors`
     );
 
     return NextResponse.json({

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -9,8 +9,8 @@ import {
   Plus,
   Trash2,
   UploadCloud,
-  X,
 } from "lucide-react";
+import { AdminConfirm, AdminMenu, AdminModal } from "@/components/admin/AdminUi";
 import type {
   AnnouncementAudience,
   AnnouncementButton,
@@ -29,6 +29,7 @@ import {
   PROMO_TONES,
   STANDARD_TONES,
   STARTER_HTML,
+  audienceLabel,
   fromLocalInputValue,
   newButton,
 } from "../types";
@@ -43,6 +44,7 @@ interface EditorProps {
   onUpdateForm: (patch: Partial<AnnouncementForm>) => void;
   onSave: (status: "draft" | "active" | "scheduled") => Promise<void>;
   onUploadImage: (file: File) => Promise<void>;
+  onError?: (message: string) => void;
 }
 
 const DESTINATIONS: Array<{ label: string; href: string }> = [
@@ -108,31 +110,14 @@ export function AnnouncementStudioModal({
   onSave,
   onUploadImage,
 }: EditorProps) {
+  const [pendingTemplate, setPendingTemplate] = useState<(typeof CAMPAIGN_TEMPLATES)[number] | null>(null);
+  const [confirmPublish, setConfirmPublish] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const [error, setError] = useState<string | null>(null);
-  const [templateOpen, setTemplateOpen] = useState(false);
-  const templateRef = useRef<HTMLDivElement>(null);
   const [when, setWhen] = useState<"now" | "later">(
     form.publishAt && new Date(form.publishAt).getTime() > Date.now() ? "later" : "now",
   );
   const [showAdvanced, setShowAdvanced] = useState(false);
-
-  useEffect(() => {
-    function onKey(event: KeyboardEvent) {
-      if (event.key === "Escape" && !submitting) onClose();
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose, submitting]);
-
-  useEffect(() => {
-    if (!templateOpen) return;
-    function onDown(event: MouseEvent) {
-      if (templateRef.current && !templateRef.current.contains(event.target as Node)) setTemplateOpen(false);
-    }
-    document.addEventListener("mousedown", onDown);
-    return () => document.removeEventListener("mousedown", onDown);
-  }, [templateOpen]);
 
   const layout = form.layout;
   const isPromo = layout === "promo";
@@ -209,77 +194,71 @@ export function AnnouncementStudioModal({
     const problem = validate(status);
     setError(problem);
     if (problem) return;
+    // Going live to a whole audience is not undoable, so it is confirmed first.
+    if (status === "active") {
+      setConfirmPublish(true);
+      return;
+    }
     await onSave(status);
+  }
+
+  function applyTemplate(template: (typeof CAMPAIGN_TEMPLATES)[number]) {
+    onUpdateForm({ ...template.patch, buttons: (template.patch.buttons ?? []).map((b) => ({ ...b })) });
+    setError(null);
   }
 
   const publishStatus = when === "later" ? "scheduled" : "active";
   const audience = AUDIENCES.find((item) => item.value === form.audience);
 
+  const dirty = Boolean(form.title.trim() || form.message.trim() || form.imageUrl || form.bodyHtml.trim());
+  const emailCount = form.targetEmails.split(",").filter((item) => item.trim()).length;
+
   return (
-    <div className="fixed inset-0 z-[60] flex flex-col bg-[var(--mce-admin-bg)]" role="dialog" aria-modal="true" aria-label="Announcement editor">
-      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] px-4">
-        <button type="button" className="adm-icon-btn" onClick={onClose} aria-label="Close editor" disabled={submitting}>
-          <X className="h-4 w-4" />
-        </button>
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[14px] font-semibold text-[var(--mce-admin-text)]">
-            {editingId ? "Edit announcement" : "New announcement"}
-          </div>
-        </div>
-
-        <div className="relative" ref={templateRef}>
-          <button type="button" className="adm-btn adm-btn--sm" onClick={() => setTemplateOpen((open) => !open)} aria-haspopup="menu" aria-expanded={templateOpen}>
-            Start from a template
-            <ChevronDown className="h-3.5 w-3.5" />
+    <>
+    <AdminModal
+      open
+      size="xl"
+      title={editingId ? "Edit announcement" : "New announcement"}
+      onClose={() => {
+        if (!submitting) onClose();
+      }}
+      dirty={dirty}
+      footer={
+        <>
+          <button type="button" className="adm-btn" disabled={submitting} onClick={onClose}>
+            Cancel
           </button>
-          {templateOpen && (
-            <div role="menu" className="absolute right-0 top-full z-20 mt-1 w-72 overflow-hidden rounded-lg border border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface-raised)] py-1 shadow-xl">
-              {CAMPAIGN_TEMPLATES.map((template) => (
-                <button
-                  key={template.name}
-                  type="button"
-                  role="menuitem"
-                  className="flex w-full items-start gap-3 px-3 py-2 text-left hover:bg-[var(--mce-admin-surface-hover)]"
-                  onClick={() => {
-                    if (
-                      (form.title.trim() || form.message.trim()) &&
-                      !window.confirm("Replace what you have written with this template?")
-                    ) {
-                      return;
-                    }
-                    onUpdateForm({ ...template.patch, buttons: (template.patch.buttons ?? []).map((b) => ({ ...b })) });
-                    setTemplateOpen(false);
-                    setError(null);
-                  }}
-                >
-                  <template.icon className="mt-0.5 h-4 w-4 shrink-0 text-[var(--mce-admin-text-muted)]" />
-                  <span>
-                    <span className="block text-[13px] font-medium text-[var(--mce-admin-text)]">{template.name}</span>
-                    <span className="block text-[12px] text-[var(--mce-admin-text-muted)]">{template.tagline}</span>
-                  </span>
-                </button>
-              ))}
-            </div>
-          )}
-        </div>
-
-        <button type="button" className="adm-btn adm-btn--sm" disabled={submitting} onClick={() => void submit("draft")}>
-          Save draft
-        </button>
-        <button type="button" className="adm-btn adm-btn--sm adm-btn--primary" disabled={submitting} onClick={() => void submit(publishStatus)}>
-          {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : null}
-          {when === "later" ? "Schedule" : editingId ? "Save and publish" : "Publish"}
-        </button>
-      </header>
+          <button type="button" className="adm-btn" disabled={submitting} onClick={() => void submit("draft")}>
+            Save draft
+          </button>
+          <button type="button" className="adm-btn adm-btn--primary" disabled={submitting} onClick={() => void submit(publishStatus)}>
+            {submitting ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : null}
+            {when === "later" ? "Schedule" : editingId ? "Save and publish" : "Publish"}
+          </button>
+        </>
+      }
+    >
+      <div className="mb-3 flex items-center justify-between gap-3">
+        <AdminMenu
+          label="Start from a template"
+          items={CAMPAIGN_TEMPLATES.map((template) => ({
+            label: `${template.name}: ${template.tagline}`,
+            onSelect: () => {
+              if (form.title.trim() || form.message.trim()) setPendingTemplate(template);
+              else applyTemplate(template);
+            },
+          }))}
+        />
+      </div>
 
       {error && (
-        <div role="alert" className="border-b border-[var(--mce-admin-border)] bg-[rgba(240,113,111,0.1)] px-4 py-2 text-[13px] text-[var(--mce-admin-danger)]">
+        <div role="alert" className="adm-banner adm-banner--danger mb-3">
           {error}
         </div>
       )}
 
-      <div className="grid min-h-0 flex-1 grid-cols-1 lg:grid-cols-[minmax(0,1fr)_440px]">
-        <div className="min-h-0 overflow-y-auto">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_440px]">
+        <div>
           <div className="mx-auto max-w-[680px] space-y-4 px-5 py-6">
             <Section title="Format">
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
@@ -299,7 +278,7 @@ export function AnnouncementStudioModal({
                     >
                       <item.icon className={`h-4 w-4 ${active ? "text-[var(--mce-admin-accent-bright)]" : "text-[var(--mce-admin-text-muted)]"}`} />
                       <div className="mt-2 text-[13px] font-medium text-[var(--mce-admin-text)]">{item.label}</div>
-                      <div className="mt-0.5 text-[11px] leading-snug text-[var(--mce-admin-text-muted)]">{item.description}</div>
+                      <div className="mt-0.5 text-[12px] leading-snug text-[var(--mce-admin-text-muted)]">{item.description}</div>
                     </button>
                   );
                 })}
@@ -666,7 +645,7 @@ export function AnnouncementStudioModal({
           </div>
         </div>
 
-        <aside className="hidden min-h-0 overflow-y-auto border-l border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] p-5 lg:block">
+        <aside className="hidden border-l border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface)] p-5 lg:block">
           <div className="mb-3 text-[13px] font-semibold text-[var(--mce-admin-text)]">Preview</div>
           <LiveAnnouncementPreview
             data={{
@@ -687,6 +666,37 @@ export function AnnouncementStudioModal({
           </p>
         </aside>
       </div>
-    </div>
+    </AdminModal>
+
+    <AdminConfirm
+      open={pendingTemplate !== null}
+      title="Replace what you have written"
+      consequences="Applying this template overwrites the title, message and buttons you have typed so far."
+      target={pendingTemplate?.name}
+      confirmLabel="Replace with template"
+      onCancel={() => setPendingTemplate(null)}
+      onConfirm={() => {
+        if (pendingTemplate) applyTemplate(pendingTemplate);
+        setPendingTemplate(null);
+      }}
+    />
+
+    <AdminConfirm
+      open={confirmPublish}
+      title={editingId ? "Save and publish to users now" : "Publish to users now"}
+      consequences={[
+        "It goes live immediately in the desktop app and web dashboard you selected.",
+        `Audience: ${audienceLabel(form.audience)}${emailCount ? `, limited to ${emailCount.toLocaleString()} listed email${emailCount === 1 ? "" : "s"}` : ""}. The number of people reached is not known in advance.`,
+        "You can pause or archive it afterwards, but people who already saw it keep having seen it.",
+      ]}
+      target={form.title}
+      confirmLabel="Publish now"
+      busy={submitting}
+      onCancel={() => setConfirmPublish(false)}
+      onConfirm={() => {
+        void onSave("active").finally(() => setConfirmPublish(false));
+      }}
+    />
+    </>
   );
 }

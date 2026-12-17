@@ -104,7 +104,6 @@ export async function GET(req: NextRequest) {
       .collection<Subscription>(COLLECTIONS.SUBSCRIPTIONS)
       .find({})
       .sort({ updatedAt: -1, createdAt: -1 })
-      .limit(1000)
       .toArray();
 
     const userIds = new Set(subscriptionDocs.map((sub) => sub.userId).filter(Boolean));
@@ -141,7 +140,7 @@ export async function GET(req: NextRequest) {
     let users = await db
       .collection<UserDoc>("users")
       .find(
-        { _id: { $in: objectIds } } as any,
+        { _id: { $in: objectIds }, status: { $ne: "deleted" } } as any,
         {
           projection: {
             password: 0,
@@ -155,7 +154,11 @@ export async function GET(req: NextRequest) {
     );
 
     const usersById = new Map(users.map((user) => [objectIdToString(user._id), user]));
-    const subsByUserId = new Map(subscriptionDocs.map((sub) => [sub.userId, sub]));
+    // Docs are newest-first: keep the first (newest) subscription per user.
+    const subsByUserId = new Map<string, Subscription>();
+    for (const sub of subscriptionDocs) {
+      if (sub.userId && !subsByUserId.has(sub.userId)) subsByUserId.set(sub.userId, sub);
+    }
 
     const latestTransactions = await db
       .collection<BillingTransactionDoc>("billing_transactions")
@@ -198,7 +201,7 @@ export async function GET(req: NextRequest) {
       ]),
     );
 
-    const rows = [...userIds]
+    const allRows = [...userIds]
       .map((userId) => {
         const user = usersById.get(userId);
         if (!user) return null;
@@ -261,15 +264,14 @@ export async function GET(req: NextRequest) {
         };
       })
       .filter((row): row is NonNullable<typeof row> => Boolean(row))
-      .filter((row) => statusFilter === "all" || row.status === statusFilter)
-      .filter((row) => providerFilter === "all" || row.source === providerFilter)
       .sort((a, b) => {
         const aDate = a.updatedAt || a.currentPeriodEnd || a.createdAt || "";
         const bDate = b.updatedAt || b.currentPeriodEnd || b.createdAt || "";
         return bDate.localeCompare(aDate);
       });
 
-    const stats = rows.reduce(
+    // Stats cover every subscription, regardless of the status/provider filters.
+    const stats = allRows.reduce(
       (acc, row) => {
         acc.total += 1;
         if (row.status === "active" || row.status === "trialing") acc.active += 1;
@@ -279,6 +281,10 @@ export async function GET(req: NextRequest) {
       },
       { total: 0, active: 0, cancelled: 0, adminManaged: 0 },
     );
+
+    const rows = allRows
+      .filter((row) => statusFilter === "all" || row.status === statusFilter)
+      .filter((row) => providerFilter === "all" || row.source === providerFilter);
 
     return NextResponse.json({ stats, subscriptions: rows });
   } catch (error) {

@@ -78,7 +78,6 @@ export default function PricingContent({
         <div className={styles.plans}>
           {plans.map((plan, index) => {
             const isGrowth = plan.id === "growth";
-            const isPro = plan.id === "pro";
             const PlanIcon = plan.icon;
 
             return (
@@ -93,7 +92,6 @@ export default function PricingContent({
 
                 <h2>
                   {plan.name}
-                  {isPro && <span>Multi-Campus</span>}
                 </h2>
 
                 <p className={styles.audience}>{plan.audience}</p>
@@ -180,7 +178,7 @@ export default function PricingContent({
           >
             <table className={styles.table}>
               <caption className={styles.srOnly}>
-                MakeChurchEazy monthly pricing and feature comparison for Free, Basic, Growth and Pro Multi-Campus.
+                MakeChurchEazy monthly pricing and feature comparison for Free, Basic and Growth.
               </caption>
               <thead>
                 <tr>
@@ -192,7 +190,6 @@ export default function PricingContent({
                       className={plan.id === "growth" ? styles.growthColumn : undefined}
                     >
                       {plan.name}
-                      {plan.id === "pro" && <span>Multi-Campus</span>}
                     </th>
                   ))}
                 </tr>

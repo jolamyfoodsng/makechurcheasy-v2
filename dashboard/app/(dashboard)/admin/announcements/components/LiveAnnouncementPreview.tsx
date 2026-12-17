@@ -68,7 +68,7 @@ export function LiveAnnouncementPreview({ data }: { data: PreviewData }) {
     card = data.imageUrl ? (
       <div className="relative w-full overflow-hidden rounded-2xl shadow-2xl">
         {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img src={data.imageUrl} alt="" className="block w-full" />
+        <img src={data.imageUrl} alt={data.title || "Announcement image"} className="block w-full" />
         <span className="absolute right-2 top-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/55 text-white">
           <X className="h-4 w-4" />
         </span>
@@ -103,7 +103,7 @@ export function LiveAnnouncementPreview({ data }: { data: PreviewData }) {
       <div className="relative w-full overflow-hidden rounded-2xl border border-white/10 bg-[#1a1b1e] text-white shadow-2xl">
         {data.imageUrl ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={data.imageUrl} alt="" className="block max-h-44 w-full object-cover" />
+          <img src={data.imageUrl} alt={data.title || "Announcement image"} className="block max-h-44 w-full object-cover" />
         ) : null}
         <div className="p-6">
           <div className="flex items-center gap-2 text-[12px] font-medium" style={{ color: toneColor }}>
@@ -119,7 +119,7 @@ export function LiveAnnouncementPreview({ data }: { data: PreviewData }) {
           {isPromo && data.offerCode ? (
             <div className="mt-4 flex items-center justify-between rounded-lg border border-white/10 bg-white/5 px-3 py-2.5">
               <div>
-                <div className="text-[11px] text-white/50">Promo code</div>
+                <div className="text-[12px] text-white/60">Promo code</div>
                 <div className="font-mono text-[14px] font-semibold tracking-wide">{data.offerCode}</div>
               </div>
               <span className="text-[12px] text-white/50">Applied at checkout</span>

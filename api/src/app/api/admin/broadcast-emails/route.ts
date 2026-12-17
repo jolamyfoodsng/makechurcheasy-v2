@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 import { normalizeDiscountCode } from "@/lib/discounts";
 import {
   BroadcastTargetError,
@@ -7,6 +8,7 @@ import {
   listAppVersionsInUse,
   listBroadcastCampaigns,
   normalizeAppVersionFilters,
+  normalizeNickname,
   normalizeRecipientEmails,
   SELECTED_USERS_AUDIENCE,
   previewBroadcastAudience,
@@ -53,6 +55,9 @@ export async function POST(req: NextRequest) {
   const recipientEmails = audience === SELECTED_USERS_AUDIENCE ? normalizeRecipientEmails(body.recipientEmails) : [];
   const scheduledFor = typeof body.scheduledFor === "string" && body.scheduledFor ? body.scheduledFor : null;
   const dryRun = body.dryRun !== false;
+  const nickname = normalizeNickname(body.nickname);
+  const dripRaw = Number(body.dripBatchSize);
+  const dripBatchSize = Number.isFinite(dripRaw) && dripRaw >= 10 ? Math.min(Math.floor(dripRaw), 1000) : null;
 
   if (!subject || subject.length > MAX_SUBJECT_LENGTH) {
     return NextResponse.json({ error: "Subject is required (max 200 characters)." }, { status: 400 });
@@ -107,6 +112,8 @@ export async function POST(req: NextRequest) {
     appVersions,
     discountCode: discountCode || null,
     recipientEmails,
+    nickname,
+    dripBatchSize,
     scheduledFor,
   };
 
@@ -119,10 +126,17 @@ export async function POST(req: NextRequest) {
   });
 
   const isScheduled = Boolean(scheduledFor && scheduledFor > new Date().toISOString());
+  await logAuditEvent({
+    adminId: auth.adminUserId,
+    action: "broadcast_send",
+    target: { type: "broadcast_email", label: subject, id: campaignId },
+    details: { audience, recipients: preview.recipientCount, scheduledFor: isScheduled ? scheduledFor : null, discountCode: discountCode || null },
+    timestamp: new Date(),
+  });
   if (!isScheduled) {
     // Fire-and-forget: the response returns immediately, the admin page polls the
     // campaign by id (GET /api/admin/broadcast-emails/{id}) for live sent/failed counts.
-    void runBroadcastCampaign(campaignId).catch((err) => {
+    void runBroadcastCampaign(campaignId, { claimed: true }).catch((err) => {
       console.error(`[BroadcastEmail] Campaign ${campaignId} failed:`, err);
     });
   }

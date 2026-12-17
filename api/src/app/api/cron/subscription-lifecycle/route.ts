@@ -787,6 +787,7 @@ export async function GET(req: NextRequest) {
             userEmail: user.email,
             planName: planName(paidPlan),
             expiredAt: expiresAt,
+            plan: paidPlan,
           }));
         } catch (error) {
           console.error(`[Subscription Lifecycle] Expiry email failed for ${user.email}:`, error);
@@ -978,6 +979,7 @@ export async function GET(req: NextRequest) {
           userEmail: user.email,
           planName: planName(paidPlan),
           expiredAt: expiryKey,
+          plan: paidPlan,
         }));
         if (sent) {
           await db.collection("users").updateOne(
@@ -1044,6 +1046,8 @@ export async function GET(req: NextRequest) {
         planName: planName(paidPlan),
         expiresAt: expiryKey,
         daysLeft: Math.max(1, daysLeft),
+        plan: paidPlan,
+        billingCycle: sub.billingCycle,
       })).catch((error) => {
         console.error(`[Subscription Lifecycle] Reminder email failed for ${user.email}:`, error);
         return false;

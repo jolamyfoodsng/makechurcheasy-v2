@@ -1,7 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect, useCallback } from "react";
-import { Globe, Check } from "lucide-react";
+import { Globe, Check, ChevronDown } from "lucide-react";
 import { usePathname } from "next/navigation";
 import { LOCALES, normalizeLanguageValue, type Locale } from "@/i18n/routing";
 import { updateUser } from "@/lib/api";
@@ -77,8 +77,9 @@ export function LanguageSwitcher() {
         )}
         title="Change language"
       >
-        <Globe className="w-4 h-4" />
-        <span className="hidden md:inline text-xs">{currentLocale.nativeName}</span>
+        <Globe className="w-5 h-5" />
+        <span className="hidden md:inline text-base">{currentLocale.nativeName.replace("United States", "US").replace("United Kingdom", "UK")}</span>
+        <ChevronDown className="hidden md:block w-4 h-4" aria-hidden="true" />
       </button>
 
       {isOpen && (

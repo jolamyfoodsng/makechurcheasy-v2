@@ -2,6 +2,7 @@
 
 import { UsageAnalyticsSection } from "@/components/admin/UsageAnalytics";
 import { useEffect, useState } from "react";
+import { AdminLoadError, AdminPage, describeAdminError } from "@/components/admin/AdminUi";
 import {
   TrendingUp,
   Users,
@@ -122,7 +123,6 @@ interface ProductAnalytics {
     themesCreated: number;
   };
   signupChart: { date: string; signups: number }[];
-  revenueChart: { date: string; revenue: number }[];
   retentionData: { date: string; value: number }[];
   bibleAnalytics: {
     mostUsedVersions: { name: string; count: number }[];
@@ -155,7 +155,9 @@ interface AnalyticsResponse {
 function SkeletonBlock({ className }: { className?: string }) {
   return (
     <div
-      className={`animate-pulse rounded-2xl bg-gray-800 ${className ?? ""}`}
+      className={`adm-skeleton ${className ?? ""}`}
+      role="status"
+      aria-label="Loading"
     />
   );
 }
@@ -174,14 +176,16 @@ function SectionHeader({
   return (
     <div className="flex items-center gap-3 mb-5">
       <div
-        className={`w-9 h-9 rounded-xl flex items-center justify-center ${iconColor}`}
+        className="w-9 h-9 rounded-xl flex items-center justify-center"
+        style={{ background: "var(--mce-admin-surface-raised)", color: "var(--mce-admin-text-muted)" }}
+        data-icon-tone={iconColor ? "neutral" : undefined}
       >
         <Icon className="w-4 h-4" />
       </div>
       <div>
         <h2 className="text-base font-semibold text-slate-50">{title}</h2>
         {description && (
-          <p className="text-[11px] text-slate-500 mt-0.5">{description}</p>
+          <p className="text-xs text-slate-500 mt-0.5">{description}</p>
         )}
       </div>
     </div>
@@ -203,11 +207,13 @@ function OverviewCard({
     <div className="rounded-2xl bg-gray-900 border border-slate-700 p-5 transition-colors hover:border-slate-600">
       <div className="flex items-center gap-2 mb-3">
         <div
-          className={`w-8 h-8 rounded-xl flex items-center justify-center ${iconColor}`}
+          className="w-8 h-8 rounded-xl flex items-center justify-center"
+          style={{ background: "var(--mce-admin-surface-raised)", color: "var(--mce-admin-text-muted)" }}
+          data-icon-tone={iconColor ? "neutral" : undefined}
         >
           <Icon className="w-4 h-4" />
         </div>
-        <span className="text-[11px] text-slate-400 uppercase tracking-wide font-medium">
+        <span className="text-xs text-slate-400 uppercase tracking-wide font-medium">
           {label}
         </span>
       </div>
@@ -240,7 +246,7 @@ function BarChartSimple({
   dataKey,
   labelKey,
   height = 280,
-  barColor = "#818CF8",
+  barColor = "var(--mce-admin-accent-bright)",
 }: {
   data?: { [key: string]: string | number }[];
   dataKey: string;
@@ -253,31 +259,31 @@ function BarChartSimple({
   return (
     <ResponsiveContainer width="100%" height={height}>
       <BarChart data={chartData}>
-        <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+        <CartesianGrid strokeDasharray="3 3" stroke="var(--mce-admin-border)" />
         <XAxis
           dataKey={labelKey}
-          stroke="#64748B"
-          fontSize={11}
+          stroke="var(--mce-admin-text-muted)"
+          fontSize={12}
           tickLine={false}
           axisLine={false}
         />
         <YAxis
-          stroke="#64748B"
-          fontSize={11}
+          stroke="var(--mce-admin-text-muted)"
+          fontSize={12}
           tickLine={false}
           axisLine={false}
           allowDecimals={false}
         />
         <Tooltip
           contentStyle={{
-            backgroundColor: "#1F2937",
-            border: "1px solid #334155",
+            backgroundColor: "var(--mce-admin-surface-raised)",
+            border: "1px solid var(--mce-admin-border-strong)",
             borderRadius: "12px",
-            color: "#F8FAFC",
+            color: "var(--mce-admin-text)",
             fontSize: "13px",
           }}
-          labelStyle={{ color: "#94A3B8" }}
-          cursor={{ fill: "rgba(129,140,248,0.08)" }}
+          labelStyle={{ color: "var(--mce-admin-text-secondary)" }}
+          cursor={{ fill: "var(--mce-admin-accent-soft)" }}
         />
         <Bar dataKey={dataKey} radius={[6, 6, 0, 0]} maxBarSize={32}>
           {chartData.map((_, i) => (
@@ -360,7 +366,7 @@ function DistributionPanel({
     <div className="rounded-2xl bg-gray-900 border border-slate-700 p-6">
       <div className="mb-4">
         <h3 className="text-base font-semibold text-slate-50">{title}</h3>
-        {subtitle && <p className="text-[11px] text-slate-500 mt-1">{subtitle}</p>}
+        {subtitle && <p className="text-xs text-slate-500 mt-1">{subtitle}</p>}
       </div>
       {items.length === 0 ? (
         <p className="text-sm text-slate-500 text-center py-8">{emptyLabel}</p>
@@ -424,6 +430,7 @@ export default function AdminAnalyticsPage() {
   const [error, setError] = useState("");
   const [period, setPeriod] = useState(30);
   const [productOpen, setProductOpen] = useState(false);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     setLoading(true);
@@ -431,9 +438,9 @@ export default function AdminAnalyticsPage() {
     fetch(`/api/admin/analytics?period=${period}`, { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`Analytics request failed with ${r.status}`))))
       .then(setData)
-      .catch((err) => setError(err instanceof Error ? err.message : "Failed to load analytics"))
+      .catch((err) => setError(describeAdminError(err, undefined, "Could not load analytics")))
       .finally(() => setLoading(false));
-  }, [period]);
+  }, [period, reloadKey]);
 
   const biz = data?.business;
   const prod = data?.product;
@@ -486,33 +493,25 @@ export default function AdminAnalyticsPage() {
       (payments?.currencies.length ?? 0) > 0);
 
   return (
-    <div className="p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
-      {/* ── Page Header ─────────────────────────────────────────────── */}
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-50">
-            {t("admin.analytics.title")}
-          </h1>
-          <p className="text-sm text-slate-400 mt-1">
-            {t("admin.analytics.description")}
-          </p>
-        </div>
+    <AdminPage
+      title={t("admin.analytics.title")}
+      description={t("admin.analytics.description")}
+      actions={
         <select
           value={period}
           onChange={(e) => setPeriod(parseInt(e.target.value))}
-          className="h-11 px-3 rounded-xl border border-slate-700 text-sm bg-gray-800 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
+          className="adm-input"
+          style={{ width: "auto" }}
+          aria-label="Period"
         >
           <option value={7}>{t("admin.analytics.last7Days")}</option>
           <option value={30}>{t("admin.analytics.last30Days")}</option>
           <option value={90}>{t("admin.analytics.last90Days")}</option>
         </select>
-      </div>
-
-      {error && (
-        <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">
-          {error}
-        </div>
-      )}
+      }
+    >
+    <div className="space-y-6">
+      {error && <AdminLoadError what="analytics" message={error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
       {/* ── App usage: pages opened and buttons clicked, by person ──── */}
       <UsageAnalyticsSection />
@@ -567,7 +566,7 @@ export default function AdminAnalyticsPage() {
                 <OverviewCard
                   icon={CreditCard}
                   iconColor="bg-amber-500/15 text-amber-400"
-                  label={t("admin.analytics.paidSubscribers")}
+                  label="Paying customers"
                   value={biz?.overview?.paidSubscribers}
                 />
                 <OverviewCard
@@ -584,16 +583,16 @@ export default function AdminAnalyticsPage() {
           {!loading && biz && (
             <div className="grid grid-cols-2 md:grid-cols-2 gap-4">
               <div className="rounded-2xl bg-gray-900 border border-slate-700 p-4">
-                <p className="text-[11px] text-slate-500 uppercase tracking-wide font-medium">
-                  {t("admin.analytics.activeUsers30d")}
+                <p className="text-xs text-slate-500 uppercase tracking-wide font-medium">
+                  Signed in, last 30 days
                 </p>
                 <p className="text-xl font-bold text-slate-50 mt-1">
                   {biz.overview.activeUsers.toLocaleString()}
                 </p>
               </div>
               <div className="rounded-2xl bg-gray-900 border border-slate-700 p-4">
-                <p className="text-[11px] text-slate-500 uppercase tracking-wide font-medium">
-                  {t("admin.analytics.conversionRate")}
+                <p className="text-xs text-slate-500 uppercase tracking-wide font-medium">
+                  Paying customers, share of all users
                 </p>
                 <p className="text-xl font-bold text-slate-50 mt-1">
                   {biz.overview.conversionRate}%
@@ -622,7 +621,7 @@ export default function AdminAnalyticsPage() {
                 data={biz?.churchGrowthChart}
                 dataKey="count"
                 labelKey="month"
-                barColor="#34D399"
+                barColor="var(--mce-admin-success)"
               />
             </ChartCard>
           </div>
@@ -638,7 +637,7 @@ export default function AdminAnalyticsPage() {
                   </p>
                 </div>
                 {payments?.updatedAt && (
-                  <span className="text-[11px] text-slate-500">
+                  <span className="text-xs text-slate-500">
                     Updated {new Date(payments.updatedAt).toLocaleString()}
                   </span>
                 )}
@@ -665,12 +664,12 @@ export default function AdminAnalyticsPage() {
                           <p className="text-xl font-bold text-emerald-400 mt-1">
                             {formatPaymentAmount(summary.amount, summary.currency)}
                           </p>
-                          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-[11px] text-slate-500">
+                          <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs text-slate-500">
                             <span>Flutterwave {formatPaymentAmount(summary.byProvider.flutterwave.amount, summary.currency)}</span>
                             <span>Paystack {formatPaymentAmount(summary.byProvider.paystack.amount, summary.currency)}</span>
                           </div>
                           {summary.settledTransactionCount > 0 && (
-                            <p className="text-[11px] text-slate-400 mt-2">
+                            <p className="text-xs text-slate-400 mt-2">
                               Flutterwave net settlement reported: {formatPaymentAmount(summary.settlementByProvider.flutterwave.amount ?? 0, summary.currency)} ({summary.settlementByProvider.flutterwave.transactionCount} transactions)
                             </p>
                           )}
@@ -682,7 +681,7 @@ export default function AdminAnalyticsPage() {
                       {hasGatewayData ? "No successful payments were found for this period." : "Live payment data is unavailable until a valid live key is configured for each provider."}
                     </p>
                   )}
-                  <p className="text-[11px] text-slate-500 mt-4">
+                  <p className="text-xs text-slate-500 mt-4">
                     Amounts use each gateway's transaction amount field. Settlement values are shown separately when reported; refunds and chargebacks are not subtracted.
                   </p>
                 </>
@@ -693,35 +692,35 @@ export default function AdminAnalyticsPage() {
               <ChartCard key={summary.currency} title={`${summary.currency} transaction amounts · last 12 months`} loading={loading}>
                 <ResponsiveContainer width="100%" height={250}>
                   <AreaChart data={summary.monthly}>
-                    <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                    <CartesianGrid strokeDasharray="3 3" stroke="var(--mce-admin-border)" />
                     <XAxis
                       dataKey="month"
-                      stroke="#64748B"
-                      fontSize={11}
+                      stroke="var(--mce-admin-text-muted)"
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(value) => new Date(`${value}-01T00:00:00`).toLocaleDateString("en", { month: "short", year: "2-digit" })}
                     />
                     <YAxis
-                      stroke="#64748B"
-                      fontSize={11}
+                      stroke="var(--mce-admin-text-muted)"
+                      fontSize={12}
                       tickLine={false}
                       axisLine={false}
                       tickFormatter={(value) => formatPaymentAmount(Number(value), summary.currency)}
                     />
                     <Tooltip
-                      contentStyle={{ backgroundColor: "#1F2937", border: "1px solid #334155", borderRadius: "12px", color: "#F8FAFC", fontSize: "13px" }}
-                      labelStyle={{ color: "#94A3B8" }}
+                      contentStyle={{ backgroundColor: "var(--mce-admin-surface-raised)", border: "1px solid var(--mce-admin-border-strong)", borderRadius: "12px", color: "var(--mce-admin-text)", fontSize: "13px" }}
+                      labelStyle={{ color: "var(--mce-admin-text-secondary)" }}
                       labelFormatter={(value) => new Date(`${value}-01T00:00:00`).toLocaleDateString("en", { month: "long", year: "numeric" })}
                       formatter={(value) => [formatPaymentAmount(Number(value), summary.currency), "Successful payments"]}
                     />
                     <defs>
                       <linearGradient id={`paymentGrad-${summary.currency}`} x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="0%" stopColor="#34D399" stopOpacity={0.3} />
-                        <stop offset="100%" stopColor="#34D399" stopOpacity={0} />
+                        <stop offset="0%" stopColor="var(--mce-admin-success)" stopOpacity={0.3} />
+                        <stop offset="100%" stopColor="var(--mce-admin-success)" stopOpacity={0} />
                       </linearGradient>
                     </defs>
-                    <Area type="monotone" dataKey="amount" stroke="#34D399" strokeWidth={2.5} fill={`url(#paymentGrad-${summary.currency})`} dot={false} />
+                    <Area type="monotone" dataKey="amount" stroke="var(--mce-admin-success)" strokeWidth={2.5} fill={`url(#paymentGrad-${summary.currency})`} dot={false} />
                   </AreaChart>
                 </ResponsiveContainer>
               </ChartCard>
@@ -945,7 +944,7 @@ export default function AdminAnalyticsPage() {
             <p className="text-base font-semibold text-slate-50">
               {t("admin.analytics.productAnalytics")}
             </p>
-            <p className="text-[11px] text-slate-500">
+            <p className="text-xs text-slate-500">
               {t("admin.analytics.productDescription")}
             </p>
           </div>
@@ -971,16 +970,16 @@ export default function AdminAnalyticsPage() {
           {/* ── Retention ──────────────────────────────────────────── */}
           {prod.retentionData.length > 0 && (
             <ChartCard
-              title={t("admin.analytics.weeklyRetention")}
+              title="Average daily active users, by week"
               loading={loading}
             >
               <ResponsiveContainer width="100%" height={240}>
                 <AreaChart data={prod.retentionData}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#334155" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="var(--mce-admin-border)" />
                   <XAxis
                     dataKey="date"
-                    stroke="#64748B"
-                    fontSize={11}
+                    stroke="var(--mce-admin-text-muted)"
+                    fontSize={12}
                     tickLine={false}
                     axisLine={false}
                     tickFormatter={(v) => {
@@ -989,41 +988,40 @@ export default function AdminAnalyticsPage() {
                     }}
                   />
                   <YAxis
-                    stroke="#64748B"
-                    fontSize={11}
+                    stroke="var(--mce-admin-text-muted)"
+                    fontSize={12}
                     tickLine={false}
                     axisLine={false}
-                    domain={[0, 100]}
-                    tickFormatter={(v) => `${v}%`}
+                    allowDecimals={false}
                   />
                   <Tooltip
                     contentStyle={{
-                      backgroundColor: "#1F2937",
-                      border: "1px solid #334155",
+                      backgroundColor: "var(--mce-admin-surface-raised)",
+                      border: "1px solid var(--mce-admin-border-strong)",
                       borderRadius: "12px",
-                      color: "#F8FAFC",
+                      color: "var(--mce-admin-text)",
                       fontSize: "13px",
                     }}
-                    labelStyle={{ color: "#94A3B8" }}
-                    formatter={(v) => [`${Number(v)}%`, "Retention"]}
+                    labelStyle={{ color: "var(--mce-admin-text-secondary)" }}
+                    formatter={(v) => [Number(v), "Daily active users"]}
                   />
                   <defs>
                     <linearGradient id="retGrad" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="0%" stopColor="#34D399" stopOpacity={0.3} />
-                      <stop offset="100%" stopColor="#34D399" stopOpacity={0} />
+                      <stop offset="0%" stopColor="var(--mce-admin-success)" stopOpacity={0.3} />
+                      <stop offset="100%" stopColor="var(--mce-admin-success)" stopOpacity={0} />
                     </linearGradient>
                   </defs>
                   <Area
                     type="monotone"
                     dataKey="value"
-                    stroke="#34D399"
+                    stroke="var(--mce-admin-success)"
                     strokeWidth={2.5}
                     fill="url(#retGrad)"
                     dot={false}
                     activeDot={{
                       r: 5,
-                      fill: "#34D399",
-                      stroke: "#0F172A",
+                      fill: "var(--mce-admin-success)",
+                      stroke: "var(--mce-admin-bg)",
                       strokeWidth: 2,
                     }}
                   />
@@ -1087,7 +1085,7 @@ export default function AdminAnalyticsPage() {
               ) : (
                 <div className="space-y-5">
                   <div>
-                    <p className="text-[11px] text-slate-500 uppercase tracking-wide font-semibold mb-2.5">
+                    <p className="text-xs text-slate-500 uppercase tracking-wide font-semibold mb-2.5">
                       {t("admin.analytics.bibleAnalytics")}
                     </p>
                     <div className="space-y-1.5">
@@ -1109,7 +1107,7 @@ export default function AdminAnalyticsPage() {
                     </div>
                   </div>
                   <div className="border-t border-slate-700/50 pt-4">
-                    <p className="text-[11px] text-slate-500 uppercase tracking-wide font-semibold mb-2.5">
+                    <p className="text-xs text-slate-500 uppercase tracking-wide font-semibold mb-2.5">
                       {t("admin.analytics.worship")}
                     </p>
                     <div className="space-y-1.5">
@@ -1134,7 +1132,7 @@ export default function AdminAnalyticsPage() {
                     </div>
                   </div>
                   <div className="border-t border-slate-700/50 pt-4">
-                    <p className="text-[11px] text-slate-500 uppercase tracking-wide font-semibold mb-2.5">
+                    <p className="text-xs text-slate-500 uppercase tracking-wide font-semibold mb-2.5">
                       {t("admin.analytics.media")}
                     </p>
                     <div className="space-y-1.5">
@@ -1153,7 +1151,7 @@ export default function AdminAnalyticsPage() {
                     </div>
                   </div>
                   <div className="border-t border-slate-700/50 pt-4">
-                    <p className="text-[11px] text-slate-500 uppercase tracking-wide font-semibold mb-2.5">
+                    <p className="text-xs text-slate-500 uppercase tracking-wide font-semibold mb-2.5">
                       {t("admin.analytics.transcripts")}
                     </p>
                     <div className="space-y-1.5">
@@ -1184,5 +1182,6 @@ export default function AdminAnalyticsPage() {
         </div>
       )}
     </div>
+    </AdminPage>
   );
 }

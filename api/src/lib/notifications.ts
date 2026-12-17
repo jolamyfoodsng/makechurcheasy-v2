@@ -20,7 +20,8 @@ export type NotificationType =
   | "plan_upgraded"
   | "new_device_login"
   | "security_alert"
-  | "credit_low_balance";
+  | "credit_low_balance"
+  | "admin_account_action";
 
 interface CreateNotificationParams {
   userId: string;

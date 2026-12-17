@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MAX_EXTRA_DAYS, quotePlanChange, unusedCredit, type PlanChangeContext } from "./planChangeCredit";
+import { MAX_EXTRA_DAYS, quotePlanChange, renewalCarriedDays, unusedCredit, type PlanChangeContext } from "./planChangeCredit";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date("2026-10-20T12:00:00Z");
@@ -86,20 +86,79 @@ describe("quotePlanChange", () => {
   it("caps the extra days", () => {
     const yearly: PlanChangeContext = { currentPlan: "growth", currentCycle: "yearly", expiresAt: ahead(360), lastPayment: { amount: 1070, currency: "ZAR", paidAt: ago(5), expiresAt: ahead(360) } };
     // A cheap plan makes the leftover buy years: it stops at the cap.
-    const q = quotePlanChange({ context: yearly, newPlan: "basic", newCycle: "monthly", newPrice: 10, currency: "ZAR", now });
+    const q = quotePlanChange({ context: yearly, newPlan: "basic", newCycle: "yearly", newPrice: 10, currency: "ZAR", now });
     expect(q.coversAll).toBe(true);
     expect(q.extraDays).toBe(MAX_EXTRA_DAYS);
   });
 
-  it("a yearly Growth downgraded to monthly Basic gets a long, but sensible, run", () => {
+  it("a yearly Growth cannot be moved to monthly Basic online (support does that)", () => {
     const yearly: PlanChangeContext = { currentPlan: "growth", currentCycle: "yearly", expiresAt: ahead(360), lastPayment: { amount: 1070, currency: "ZAR", paidAt: ago(5), expiresAt: ahead(360) } };
     const q = quotePlanChange({ context: yearly, newPlan: "basic", newCycle: "monthly", newPrice: 70, currency: "ZAR", now });
-    expect(q.extraDays).toBe(422);
+    expect(q.eligible).toBe(false);
+    expect(q.reason).toBe("yearly_to_monthly");
   });
 
   it("is deterministic: the same inputs always give the same quote", () => {
     const a = quotePlanChange({ context: growthMonthly, newPlan: "basic", newCycle: "yearly", newPrice: 520, currency: "ZAR", now });
     const b = quotePlanChange({ context: growthMonthly, newPlan: "basic", newCycle: "yearly", newPrice: 520, currency: "ZAR", now });
     expect(a).toEqual(b);
+  });
+});
+
+describe("renewalCarriedDays", () => {
+  it("carries the days left when renewing the same plan and billing period", () => {
+    expect(renewalCarriedDays({ context: growthMonthly, newPlan: "growth", newCycle: "monthly", now })).toBe(20);
+  });
+
+  it("rounds the days left down to whole days", () => {
+    const ctx = { ...growthMonthly, expiresAt: new Date(now.getTime() + 20 * DAY + 11 * 60 * 60 * 1000) };
+    expect(renewalCarriedDays({ context: ctx, newPlan: "growth", newCycle: "monthly", now })).toBe(20);
+  });
+
+  it("carries nothing for a plan or billing period change (those use the credit instead)", () => {
+    expect(renewalCarriedDays({ context: growthMonthly, newPlan: "basic", newCycle: "monthly", now })).toBe(0);
+    expect(renewalCarriedDays({ context: growthMonthly, newPlan: "growth", newCycle: "yearly", now })).toBe(0);
+  });
+
+  it("carries nothing without a current paid plan, or once it has ended", () => {
+    expect(renewalCarriedDays({ context: null, newPlan: "growth", newCycle: "monthly", now })).toBe(0);
+    const ended = { ...growthMonthly, expiresAt: ago(1) };
+    expect(renewalCarriedDays({ context: ended, newPlan: "growth", newCycle: "monthly", now })).toBe(0);
+  });
+
+  it("never carries more than the cap", () => {
+    const far = { ...growthMonthly, expiresAt: ahead(MAX_EXTRA_DAYS + 500) };
+    expect(renewalCarriedDays({ context: far, newPlan: "growth", newCycle: "monthly", now })).toBe(MAX_EXTRA_DAYS);
+  });
+});
+
+describe("yearly to monthly", () => {
+  const growthYearly: PlanChangeContext = {
+    ...growthMonthly,
+    currentCycle: "yearly",
+    expiresAt: ahead(200),
+    lastPayment: { amount: 86395.94, currency: "NGN", paidAt: ago(165), expiresAt: ahead(200) },
+  };
+
+  it("is refused for the same plan and for another plan", () => {
+    for (const newPlan of ["growth", "basic"] as const) {
+      const q = quotePlanChange({ context: growthYearly, newPlan, newCycle: "monthly", newPrice: 5500, currency: "NGN", now });
+      expect(q.eligible).toBe(false);
+      expect(q.reason).toBe("yearly_to_monthly");
+    }
+  });
+
+  it("still lets a yearly plan move to another yearly plan, with credit", () => {
+    const q = quotePlanChange({ context: growthYearly, newPlan: "basic", newCycle: "yearly", newPrice: 30000, currency: "NGN", now });
+    expect(q.reason).not.toBe("yearly_to_monthly");
+  });
+
+  it("still lets a monthly plan move to yearly, with credit for the unused days", () => {
+    const q = quotePlanChange({ context: growthMonthly, newPlan: "growth", newCycle: "yearly", newPrice: 1500, currency: "ZAR", now });
+    // 20 of 30 days left on a R140 month: about R93 is credited off the yearly price.
+    expect(q.eligible).toBe(true);
+    expect(q.creditApplied).toBeGreaterThan(90);
+    expect(q.creditApplied).toBeLessThan(95);
+    expect(q.amountDue).toBe(1500 - q.creditApplied);
   });
 });

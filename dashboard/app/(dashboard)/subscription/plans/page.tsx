@@ -4,19 +4,27 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  ArrowDown,
+  ArrowUpRight,
+  Box,
+  Building2,
   CheckCircle2,
+  CircleCheck,
   Clock3,
   Gift,
   Loader2,
-  Star,
+  Tag,
+  TrendingUp,
+  type LucideIcon,
 } from "lucide-react";
 import { useSubscription } from "@/lib/useSubscription";
 import { useLocalizedPricing } from "@/lib/useLocalizedPricing";
 import { Card, Badge } from "@/components/ui";
 import { trackProductEvent } from "@/lib/productTracking";
 import { requestCountrySelection } from "@/components/ProfileCompletionModal";
-import { PlansErrorBanner, PlansFloatingHelp, PlansHelpStrip, PlansPaymentHelp, PlansSupportSection } from "./PlansSupport";
+import { PlansErrorBanner, PlansFloatingHelp, PlansHelpStrip, PlansPaymentHelp, contactAdminHref } from "./PlansSupport";
 import { PaymentMethodChoice, resolvePaymentMethod, type PaymentMethod } from "./PaymentMethodChoice";
+import { PlanCheckoutModal } from "./PlanCheckoutModal";
 
 type BillingCycle = "monthly" | "yearly";
 type PublicPlan = "free" | "basic" | "growth" | "pro";
@@ -50,6 +58,15 @@ type PlanChangeQuote = {
   newExpiresAt: string;
 };
 
+type AppliedDiscountView = {
+  code: string;
+  percentOff: number;
+  durationMonths: number;
+  discountAmount: number;
+  finalAmount: number;
+  originalAmount: number;
+};
+
 type EligibleSpecialOffer = {
   id: string;
   name: string;
@@ -76,6 +93,15 @@ const PLAN_NAMES: Record<PublicPlan, string> = {
   basic: "Basic",
   growth: "Growth",
   pro: "Pro",
+};
+
+const PLAN_RANK: Record<PublicPlan, number> = { free: 0, basic: 1, growth: 2, pro: 3 };
+const PLAN_ICON: Record<PublicPlan, LucideIcon> = { free: Gift, basic: Box, growth: TrendingUp, pro: Building2 };
+const PLAN_TINT: Record<PublicPlan, string> = {
+  free: "bg-elevated text-text-secondary",
+  basic: "bg-brand-blue-tint text-brand-blue",
+  growth: "bg-brand-purple/10 text-brand-purple",
+  pro: "bg-emerald-50 text-emerald-600",
 };
 
 // Features synchronized word-for-word from /pricing
@@ -180,6 +206,8 @@ export default function ComparePlansPage() {
   const { plan: currentPlan, isOnTrial, trialDaysLeft, subscription } = useSubscription();
   const [billing, setBilling] = useState<BillingCycle>("monthly");
   const [promoCode, setPromoCode] = useState("");
+  // Which plan card has its "how to pay" choices open. They stay folded until a plan button is pressed.
+  const [payOpenPlan, setPayOpenPlan] = useState<PaidPlan | null>(null);
   const [upgradingState, setUpgradingState] = useState<{
     plan: PaidPlan;
     method: PaymentMethod;
@@ -197,21 +225,17 @@ export default function ComparePlansPage() {
   const [paystackEnabled, setPaystackEnabled] = useState(false);
   const [paystackConfigLoaded, setPaystackConfigLoaded] = useState(false);
   const [bachsConfig, setBachsConfig] = useState<{ enabled: boolean; currency: string; chargesLocalCurrency: boolean } | null>(null);
-  const [validatedDiscount, setValidatedDiscount] = useState<{
-    code: string;
-    percentOff: number;
-    durationMonths: number;
-    discountAmount: number;
-    finalAmount: number;
-    originalAmount: number;
-  } | null>(null);
+  // The discount code is checked against each paid plan, because a code can be for one plan only.
+  const [discountsByPlan, setDiscountsByPlan] = useState<Partial<Record<"basic" | "growth", AppliedDiscountView>>>({});
   const [discountChecking, setDiscountChecking] = useState(false);
   const [discountError, setDiscountError] = useState("");
 
   const currentPlanKey = normalizePublicPlan(currentPlan);
-  const plans: PaidPlan[] = ["basic", "growth", "pro"];
+  const plans: PaidPlan[] = ["basic", "growth"];
   const currentCycle: BillingCycle = subscription?.billingCycle === "yearly" ? "yearly" : "monthly";
   const hasPaidPlan = !isOnTrial && (currentPlanKey === "basic" || currentPlanKey === "growth");
+  // A yearly plan cannot be moved to monthly billing online: support does that.
+  const isYearlySubscriber = hasPaidPlan && subscription?.billingCycle === "yearly";
 
   // With a paid plan, ask what each change costs: the days left on it are credited.
   useEffect(() => {
@@ -281,7 +305,7 @@ export default function ComparePlansPage() {
 
   useEffect(() => {
     if (!promoCode.trim()) {
-      setValidatedDiscount(null);
+      setDiscountsByPlan({});
       setDiscountError("");
       return;
     }
@@ -291,30 +315,28 @@ export default function ComparePlansPage() {
       setDiscountChecking(true);
       setDiscountError("");
       try {
-        const res = await fetch("/api/discounts/validate", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          credentials: "include",
-          body: JSON.stringify({
-            code: promoCode.trim(),
-            plan: "growth",
-            billingCycle: billing,
+        const results = await Promise.all(
+          (["basic", "growth"] as const).map(async (plan) => {
+            try {
+              const res = await fetch("/api/discounts/validate", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                credentials: "include",
+                body: JSON.stringify({ code: promoCode.trim(), plan, billingCycle: billing }),
+              });
+              const data = await res.json().catch(() => ({}));
+              return { plan, discount: res.ok ? (data.discount as AppliedDiscountView | undefined) ?? null : null, error: res.ok ? "" : String(data.error || "Invalid discount code") };
+            } catch {
+              return { plan, discount: null, error: "Could not validate discount code" };
+            }
           }),
-        });
-        const data = await res.json();
+        );
         if (cancelled) return;
-        if (!res.ok) {
-          setDiscountError(data.error || "Invalid discount code");
-          setValidatedDiscount(null);
-        } else if (data.discount) {
-          setValidatedDiscount(data.discount);
-          setDiscountError("");
-        }
-      } catch {
-        if (!cancelled) {
-          setDiscountError("Could not validate discount code");
-          setValidatedDiscount(null);
-        }
+        const next: Partial<Record<"basic" | "growth", AppliedDiscountView>> = {};
+        for (const r of results) if (r.discount) next[r.plan] = r.discount;
+        setDiscountsByPlan(next);
+        // Only an error when the code is no good for any plan; otherwise it simply applies to some plans.
+        setDiscountError(Object.keys(next).length === 0 ? (results.find((r) => r.plan === "growth")?.error || results[0]?.error || "Invalid discount code") : "");
       } finally {
         if (!cancelled) setDiscountChecking(false);
       }
@@ -325,6 +347,14 @@ export default function ComparePlansPage() {
       clearTimeout(timer);
     };
   }, [promoCode, billing]);
+
+  // The discount shown in the top notice: the first plan it applies to.
+  const validatedDiscount = discountsByPlan.growth ?? discountsByPlan.basic ?? null;
+  const discountPlanNames = (["basic", "growth"] as const).filter((p) => discountsByPlan[p]).map((p) => PLAN_NAMES[p]);
+  /** The code to send with a checkout for this plan: only when the code really applies to it. */
+  const discountFor = (plan: PaidPlan): AppliedDiscountView | null =>
+    plan === "basic" || plan === "growth" ? discountsByPlan[plan] ?? null : null;
+  const discountCodeFor = (plan: PaidPlan) => (promoCode.trim() && discountFor(plan) ? { discountCode: promoCode.trim() } : {});
 
   useEffect(() => {
     let cancelled = false;
@@ -423,7 +453,7 @@ export default function ComparePlansPage() {
       plan: payload.plan,
       billingCycle: payload.billingCycle,
       ...(payload.offerId ? { offerId: payload.offerId } : {}),
-      ...(promoCode.trim() ? { discountCode: promoCode.trim() } : {}),
+      ...discountCodeFor(payload.plan),
     });
     if (!res.ok || !data.authorization_url || data.paymentMethod !== "nowpayments") {
       throw new Error(data.error || "Could not start crypto checkout");
@@ -457,7 +487,7 @@ export default function ComparePlansPage() {
       plan: payload.plan,
       billingCycle: payload.billingCycle,
       ...(payload.offerId ? { offerId: payload.offerId } : {}),
-      ...(promoCode.trim() ? { discountCode: promoCode.trim() } : {}),
+      ...discountCodeFor(payload.plan),
     });
     if (!res.ok || !data.authorization_url || data.paymentMethod !== "paystack") {
       throw new Error(data.error || "Could not start Paystack checkout");
@@ -491,7 +521,7 @@ export default function ComparePlansPage() {
       plan: payload.plan,
       billingCycle: payload.billingCycle,
       ...(payload.offerId ? { offerId: payload.offerId } : {}),
-      ...(promoCode.trim() ? { discountCode: promoCode.trim() } : {}),
+      ...discountCodeFor(payload.plan),
     });
     if (!res.ok || !data.authorization_url || data.paymentMethod !== "bachs") {
       throw new Error(data.error || "Could not start Bachs.io checkout");
@@ -525,7 +555,7 @@ export default function ComparePlansPage() {
       plan: payload.plan,
       billingCycle: payload.billingCycle,
       ...(payload.offerId ? { offerId: payload.offerId } : {}),
-      ...(promoCode.trim() ? { discountCode: promoCode.trim() } : {}),
+      ...discountCodeFor(payload.plan),
     });
     if (!res.ok || !data.authorization_url || data.paymentMethod !== "flutterwave") {
       throw new Error(data.error || "Could not start Flutterwave checkout");
@@ -679,49 +709,35 @@ export default function ComparePlansPage() {
   return (
     <div className="mx-auto w-full max-w-6xl space-y-8 p-6 pb-20 md:p-8">
       {/* Top Header */}
-      <div className="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
-          <h1 className="mb-1 text-2xl font-extrabold tracking-tight text-slate-900">Compare Plans</h1>
-          <p className="text-sm text-slate-500">
-            Choose the plan that fits your church media team.{" "}
-            <Link href="/subscription" className="font-semibold text-[#0238E9] hover:underline">
+          <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">Compare plans</h1>
+          <p className="mt-1 text-base text-text-muted">
+            Choose a plan for your church media team.{" "}
+            <Link href="/subscription" className="inline-flex items-center gap-1 font-semibold text-brand-blue hover:underline">
               Your plan &amp; billing
+              <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </p>
         </div>
 
-        <div className="flex flex-col gap-3 sm:items-end">
-          <label className="flex h-10 items-center rounded-xl border border-slate-200 bg-white px-3 text-sm text-slate-600 shadow-2xs">
-            <span className="mr-2 text-xs font-bold uppercase tracking-wider text-slate-400">Code</span>
-            <input
-              value={promoCode}
-              onChange={(event) => setPromoCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
-              placeholder="DISCOUNT"
-              className="w-28 bg-transparent text-sm font-semibold uppercase text-slate-900 outline-none placeholder:text-slate-300"
-            />
-          </label>
-          <div className="flex items-center gap-2.5">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-400">Billing:</span>
-            <div className="flex rounded-xl bg-slate-100 p-1">
-              {(["monthly", "yearly"] as BillingCycle[]).map((cycle) => (
-                <button
-                  key={cycle}
-                  onClick={() => setBilling(cycle)}
-                  className={`rounded-lg px-3 py-1.5 text-xs font-bold capitalize transition-all ${
-                    billing === cycle
-                      ? "bg-white text-slate-900 shadow-xs"
-                      : "text-slate-500 hover:text-slate-900"
-                  }`}
-                  type="button"
-                >
-                  {cycle}
-                  {cycle === "yearly" && (
-                    <span className="ml-1 text-[10px] font-extrabold text-emerald-600">Save 2mo</span>
-                  )}
-                </button>
-              ))}
-            </div>
-          </div>
+        <div role="group" aria-label="Billing period" className="flex shrink-0 items-center rounded-xl border border-border-subtle bg-surface p-1.5 shadow-xs">
+          {(["monthly", "yearly"] as BillingCycle[]).map((cycle) => (
+            <button
+              key={cycle}
+              onClick={() => setBilling(cycle)}
+              aria-pressed={billing === cycle}
+              className={`flex min-h-[44px] items-center gap-2 rounded-lg px-5 text-base font-semibold capitalize transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue ${
+                billing === cycle ? "bg-brand-blue text-white" : "text-text-primary hover:bg-elevated"
+              }`}
+              type="button"
+            >
+              {cycle}
+              {cycle === "yearly" && (
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-semibold text-emerald-800">Save 2 months</span>
+              )}
+            </button>
+          ))}
         </div>
       </div>
 
@@ -738,7 +754,7 @@ export default function ComparePlansPage() {
                 Promo Code Applied: <span className="font-mono bg-emerald-100 px-1.5 py-0.5 rounded text-emerald-800">{validatedDiscount.code}</span> ({validatedDiscount.percentOff}% off)
               </p>
               <p className="text-xs text-emerald-700 mt-0.5">
-                Enjoy {validatedDiscount.percentOff}% off for {validatedDiscount.durationMonths} month{validatedDiscount.durationMonths > 1 ? "s" : ""}. The discount is automatically applied to your checkout below.
+                Enjoy {validatedDiscount.percentOff}% off for {validatedDiscount.durationMonths} month{validatedDiscount.durationMonths > 1 ? "s" : ""}. It applies to the {discountPlanNames.join(" and ")} plan{discountPlanNames.length > 1 ? "s" : ""} below and is taken off automatically at checkout.
               </p>
             </div>
           </div>
@@ -746,7 +762,7 @@ export default function ComparePlansPage() {
             type="button"
             onClick={() => {
               setPromoCode("");
-              setValidatedDiscount(null);
+              setDiscountsByPlan({});
             }}
             className="text-xs text-emerald-700 hover:text-emerald-950 font-semibold underline shrink-0 px-2 py-1"
           >
@@ -861,7 +877,7 @@ export default function ComparePlansPage() {
       )}
 
       {/* Plans Grid */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
         {plans.map((planKey) => {
           const isCurrent = currentPlanKey === planKey;
           const isPaidCurrent = !isOnTrial && isCurrent;
@@ -883,10 +899,13 @@ export default function ComparePlansPage() {
           const paidPeriodDays = billing === "yearly" ? 365 : 30;
           const nextPaymentInDays = paidPeriodDays + trialDaysLeft;
           const introPrice = billing === "monthly" ? pricing.getIntroPrice(planKey) : undefined;
-          const isDiscountApplicable = Boolean(validatedDiscount);
-          const discountedPrice = isDiscountApplicable && validatedDiscount
-            ? Math.max(1, Math.round(price * (100 - validatedDiscount.percentOff)) / 100)
+          const planDiscount = discountFor(planKey);
+          const isDiscountApplicable = Boolean(planDiscount);
+          const discountedPrice = planDiscount
+            ? Math.max(1, Math.round(price * (100 - planDiscount.percentOff)) / 100)
             : price;
+          const codeNotForThisPlan = Boolean(validatedDiscount) && !planDiscount && (planKey === "basic" || planKey === "growth");
+          const needsAdminForMonthly = isYearlySubscriber && billing === "monthly" && (planKey === "basic" || planKey === "growth");
           const discountedMonthlyEquivalent = billing === "yearly" ? discountedPrice / 12 : discountedPrice;
 
           const planCopy = PLAN_COPY[planKey];
@@ -902,141 +921,122 @@ export default function ComparePlansPage() {
           const payMethod = resolvePaymentMethod(chosenPaymentMethod, availableMethods, payCountry);
           const isUpgradingThisPlan = upgradingState?.plan === planKey;
 
+          const PlanIcon = PLAN_ICON[planKey];
+          const isUpgradeTarget = PLAN_RANK[planKey] > PLAN_RANK[currentPlanKey];
+          const planActionLabel = isSamePlanAndCycle
+            ? `Renew ${PLAN_NAMES[planKey]}`
+            : isPaidCurrent
+            ? `Switch to ${billing} billing`
+            : hasPaidPlan
+              ? `${isUpgradeTarget ? "Upgrade to" : "Switch to"} ${PLAN_NAMES[planKey]}`
+              : `Choose ${PLAN_NAMES[planKey]}`;
+          const payOpen = payOpenPlan === planKey;
+          const BTN_FILLED = "flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-blue bg-brand-blue px-4 text-lg font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60";
+          const BTN_OUTLINE = "flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-blue bg-surface px-4 text-lg font-semibold text-brand-blue transition-colors hover:bg-brand-blue-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60";
+
           return (
             <div
               key={planKey}
-              className={`relative flex min-h-[500px] flex-col justify-between rounded-2xl bg-white p-7 transition-all ${
-                isGrowth
-                  ? "border-2 border-[#0238E9] shadow-[0_4px_24px_-2px_rgba(2,56,233,0.14)]"
-                  : "border border-slate-200 shadow-2xs hover:border-slate-300 hover:shadow-xs"
+              className={`relative flex flex-col rounded-xl bg-surface p-6 ${
+                isGrowth ? "border-2 border-brand-blue shadow-md" : "border border-border-subtle shadow-xs"
               }`}
             >
-              <div>
-                {/* Growth Recommended Badge */}
-                {isGrowth && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                    <span className="inline-flex items-center gap-1.5 rounded-full bg-[#EFF6FF] border border-[#BFDBFE] px-3.5 py-0.5 text-xs font-bold text-[#0238E9] shadow-xs whitespace-nowrap">
-                      <Star className="h-3 w-3 fill-[#0238E9] text-[#0238E9]" /> For growing teams
-                    </span>
-                  </div>
-                )}
-
-                {/* Pro Multi-Campus Badge */}
-                {isPro && (
-                  <div className="absolute -top-3.5 left-1/2 -translate-x-1/2">
-                    <span className="inline-flex items-center gap-1 rounded-full bg-slate-100 border border-slate-200 px-3 py-0.5 text-xs font-bold text-slate-700 shadow-2xs whitespace-nowrap">
-                      Multi-Campus
-                    </span>
-                  </div>
-                )}
-
-                {/* Current Plan Badge */}
-                {(isCurrent || (isOnTrial && isGrowth)) && (
-                  <div className="absolute right-4 top-4">
-                    <Badge variant={isOnTrial && isGrowth ? "warning" : "success"} size="sm">
-                      {isOnTrial && isGrowth ? "Growth Trial" : "Current Plan"}
-                    </Badge>
-                  </div>
-                )}
-
-                {/* Plan Header */}
-                <div className="mb-4">
-                  <h3 className="text-2xl font-extrabold tracking-tight text-slate-900">{PLAN_NAMES[planKey]}</h3>
-                  <p className="mt-1 text-sm text-slate-500 leading-snug">{planCopy.subtitle}</p>
-                </div>
-
-                {/* Price Display */}
-                <div className="mb-6">
-                  {contactOnly ? (
-                    <div className="flex items-baseline gap-1.5">
-                      <span className="text-3xl font-black text-slate-900 tracking-tight">Let&apos;s talk</span>
-                    </div>
-                  ) : (
-                  <div className="flex items-baseline gap-1.5">
-                    {isDiscountApplicable ? (
-                      <>
-                        <span className="text-xl font-bold text-slate-400 line-through">
-                          {pricing.formatPrice(monthlyEquivalent)}
-                        </span>
-                        <span className="text-4xl font-extrabold text-emerald-600">
-                          {pricing.formatPrice(discountedMonthlyEquivalent)}
-                        </span>
-                        <span className="text-sm font-medium text-slate-500">
-                          /month
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span className="text-4xl font-black text-slate-900 tracking-tight">
-                          {pricing.formatPrice(monthlyEquivalent)}
-                        </span>
-                        <span className="text-sm font-medium text-slate-500">
-                          /month
-                        </span>
-                      </>
+              {/* Plan header */}
+              <div className="flex items-start gap-4">
+                <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg ${PLAN_TINT[planKey]}`} aria-hidden="true">
+                  <PlanIcon className="h-7 w-7" />
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                    <h3 className="text-2xl font-bold tracking-tight text-text-primary">{PLAN_NAMES[planKey]}</h3>
+                    {(isCurrent || (isOnTrial && isGrowth)) && (
+                      <span
+                        className={`rounded-full border px-3 py-0.5 text-sm font-semibold ${
+                          isOnTrial && isGrowth ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"
+                        }`}
+                      >
+                        {isOnTrial && isGrowth ? "Growth trial" : "Current plan"}
+                      </span>
                     )}
                   </div>
-
-                  )}
-
-                  {contactOnly ? (
-                    <p className="mt-1 text-xs text-slate-500 font-medium">Pricing for multi-campus teams</p>
-                  ) : isDiscountApplicable && validatedDiscount ? (
-                    <p className="mt-1 text-xs font-semibold text-emerald-600">
-                      🎉 {validatedDiscount.percentOff}% off for {validatedDiscount.durationMonths} month{validatedDiscount.durationMonths > 1 ? "s" : ""}
-                    </p>
-                  ) : billing === "yearly" ? (
-                    <p className="mt-1 text-xs text-slate-500 font-medium">
-                      {pricing.formatPrice(price)} billed annually
-                    </p>
-                  ) : null}
-
-                  {!contactOnly && !isDiscountApplicable && introPrice && introPrice < price && (
-                    <p className="mt-1 text-xs font-semibold text-emerald-600">
-                      {pricing.formatPrice(introPrice)} first month
-                    </p>
-                  )}
-                </div>
-
-                {/* Feature Highlights from /pricing */}
-                <div className="mb-8 space-y-2.5">
-                  {"inherits" in planCopy && planCopy.inherits && (
-                    <p className="text-xs font-bold uppercase tracking-wider text-slate-400 mb-1">
-                      {planCopy.inherits}
-                    </p>
-                  )}
-                  {planCopy.features.map((feature) => (
-                    <FeatureLine key={feature} label={feature} />
-                  ))}
+                  <p className="text-base text-text-secondary">
+                    {planCopy.inherits ? planCopy.inherits.replace(/:$/, "") : planCopy.subtitle}
+                  </p>
                 </div>
               </div>
 
-              {/* Action Buttons */}
-              <div className="pt-5 border-t border-slate-100 space-y-2.5">
+              {/* Price */}
+              <div className="mt-6">
+                {contactOnly ? (
+                  <span className="text-4xl font-bold tracking-tight text-text-primary">Let&apos;s talk</span>
+                ) : (
+                  <div className="flex items-baseline gap-2">
+                    {isDiscountApplicable ? (
+                      <>
+                        <span className="text-xl font-semibold text-text-muted line-through">{pricing.formatPrice(monthlyEquivalent)}</span>
+                        <span className="text-4xl font-bold tracking-tight text-emerald-600">{pricing.formatPrice(discountedMonthlyEquivalent)}</span>
+                      </>
+                    ) : (
+                      <span className="text-4xl font-bold tracking-tight text-text-primary">{pricing.formatPrice(monthlyEquivalent)}</span>
+                    )}
+                    <span className="text-lg text-text-muted">/month</span>
+                  </div>
+                )}
+
+                {contactOnly ? (
+                  <p className="mt-1 text-sm font-medium text-text-muted">Pricing for multi-campus teams</p>
+                ) : planDiscount ? (
+                  <p className="mt-1 text-sm font-semibold text-emerald-700">
+                    {planDiscount.percentOff}% off for {planDiscount.durationMonths} month{planDiscount.durationMonths > 1 ? "s" : ""}
+                  </p>
+                ) : billing === "yearly" ? (
+                  <p className="mt-1 text-sm font-medium text-text-muted">{pricing.formatPrice(price)} billed annually</p>
+                ) : null}
+
+                {codeNotForThisPlan && (
+                  <p className="mt-1 text-sm text-text-muted">Your discount code is for {discountPlanNames.join(" and ")} only.</p>
+                )}
+
+                {!contactOnly && !isDiscountApplicable && introPrice && introPrice < price && (
+                  <p className="mt-1 text-sm font-semibold text-emerald-700">{pricing.formatPrice(introPrice)} first month</p>
+                )}
+              </div>
+
+              {/* Features */}
+              <ul className="mt-6 mb-8 space-y-3">
+                {planCopy.features.map((feature) => (
+                  <FeatureLine key={feature} label={feature} />
+                ))}
+              </ul>
+
+              {/* Action */}
+              <div className="mt-auto space-y-3">
                 {contactOnly && !isPaidCurrent ? (
-                  <a
-                    href="mailto:support@makechurcheazy.com?subject=MakeChurchEazy%20Pro%20plan"
-                    className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0238E9] px-4 py-3 text-sm font-bold text-white shadow-xs transition-all hover:bg-[#012CAE]"
-                  >
-                    Contact us about Pro
+                  <a href="mailto:support@makechurcheazy.com?subject=MakeChurchEazy%20Pro%20plan" className={BTN_OUTLINE}>
+                    Contact sales
+                    <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
                   </a>
-                ) : isSamePlanAndCycle ? (
-                  <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3.5 text-center">
-                    <span className="inline-flex items-center gap-1.5 text-sm font-bold text-emerald-800">
-                      <CheckCircle2 className="h-4 w-4 text-emerald-600" />
-                      Current Plan
-                    </span>
+                ) : needsAdminForMonthly ? (
+                  <div className="space-y-2">
+                    <a
+                      href={contactAdminHref(`Hi MakeChurchEazy, I'm on a yearly plan and I'd like to switch to ${PLAN_NAMES[planKey]} monthly billing.`)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={BTN_OUTLINE}
+                    >
+                      Contact admin
+                      <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
+                    </a>
+                    <p className="text-center text-sm text-text-muted">A yearly plan can&apos;t be switched to monthly online.</p>
                   </div>
                 ) : isBlockedByHigherPlan ? (
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-3.5 text-center">
-                    <span className="text-xs font-semibold text-slate-500">
-                      Included in Your Active Plan
-                    </span>
+                  <div className="flex min-h-[52px] w-full items-center justify-center rounded-lg border border-border-subtle bg-elevated px-4 text-base font-semibold text-text-secondary">
+                    Included in your active plan
                   </div>
                 ) : creditQuote?.coversAll ? (
                   <>
-                    <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-xs leading-5 text-emerald-900">
-                      <p className="font-bold">Nothing to pay</p>
+                    <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900">
+                      <p className="font-semibold">Nothing to pay</p>
                       <p>
                         Your {creditQuote.daysLeft} unused days on {PLAN_NAMES[currentPlanKey]} are worth{" "}
                         {pricing.formatPrice(creditQuote.creditValue)}, which covers {PLAN_NAMES[planKey]}.
@@ -1048,38 +1048,63 @@ export default function ComparePlansPage() {
                       type="button"
                       disabled={isAnyUpgrading}
                       onClick={() => void handleCreditSwitch(planKey, creditQuote)}
-                      className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0238E9] px-4 py-3 text-sm font-bold text-white shadow-xs transition-all hover:bg-[#012CAE] disabled:cursor-not-allowed disabled:opacity-60"
+                      className={BTN_FILLED}
                     >
-                      {upgradingState?.plan === planKey ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
+                      {upgradingState?.plan === planKey ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
                       <span>{upgradingState?.plan === planKey ? "Switching..." : `Switch to ${PLAN_NAMES[planKey]} now`}</span>
                     </button>
                   </>
                 ) : (
                   <>
-                    {creditQuote && (
-                      <div className="rounded-xl border border-blue-100 bg-blue-50/60 p-3 text-xs leading-5 text-blue-950">
-                        <p className="font-bold">Pay {pricing.formatPrice(creditQuote.amountDue)} today</p>
-                        <p>
-                          {pricing.formatPrice(creditQuote.newPrice)} minus {pricing.formatPrice(creditQuote.creditValue)} credit
-                          for your {creditQuote.daysLeft} unused days on {PLAN_NAMES[currentPlanKey]}.
-                        </p>
-                      </div>
-                    )}
-                    {quoteLoading && (
-                      <p className="text-center text-[11px] font-medium text-slate-400">Working out your credit…</p>
-                    )}
-                    <PaymentMethodChoice
-                      groupName={`payment-method-${planKey}`}
+                    <button
+                      type="button"
+                      aria-haspopup="dialog"
+                      onClick={() => setPayOpenPlan(payOpen ? null : (planKey as PaidPlan))}
+                      className={isGrowth ? BTN_FILLED : BTN_OUTLINE}
+                    >
+                      {planActionLabel}
+                    </button>
+                    <PlanCheckoutModal
+                      open={payOpen}
+                      onClose={() => setPayOpenPlan(null)}
+                      title={isSamePlanAndCycle ? `Renew ${PLAN_NAMES[planKey]} plan` : isPaidCurrent ? `Switch ${PLAN_NAMES[planKey]} to ${billing} billing` : `${planActionLabel} plan`}
+                      planName={PLAN_NAMES[planKey]}
+                      Icon={PlanIcon}
+                      tintClass={PLAN_TINT[planKey]}
+                      cycleLabel={billing === "yearly" ? "Yearly billing" : "Monthly billing"}
+                      headlinePrice={pricing.formatPrice(isDiscountApplicable ? discountedPrice : price)}
+                      quoteLoading={quoteLoading}
+                      creditNote={
+                        creditQuote ? (
+                          <div className="rounded-lg border border-blue-100 bg-blue-50/70 p-3 text-sm leading-6 text-blue-950">
+                            <p className="font-semibold">Pay {pricing.formatPrice(creditQuote.amountDue)} today</p>
+                            <p>
+                              {pricing.formatPrice(creditQuote.newPrice)} minus {pricing.formatPrice(creditQuote.creditValue)} credit
+                              for your {creditQuote.daysLeft} unused days on {PLAN_NAMES[currentPlanKey]}.
+                            </p>
+                          </div>
+                        ) : isSamePlanAndCycle ? (
+                          <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900">
+                            Renewing early keeps your unused days: they are added to the new period.
+                          </p>
+                        ) : undefined
+                      }
+                      promoCode={promoCode}
+                      onPromoChange={(value) => setPromoCode(value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+                      discountNote={
+                        planDiscount
+                          ? `${planDiscount.percentOff}% off for ${planDiscount.durationMonths} month${planDiscount.durationMonths > 1 ? "s" : ""}`
+                          : null
+                      }
+                      discountError={discountError}
                       methods={availableMethods}
                       copy={paymentMethodCopy}
                       selected={payMethod}
                       onSelect={setChosenPaymentMethod}
+                      groupName={`payment-method-${planKey}`}
+                      totalDue={pricing.formatPrice(creditQuote ? creditQuote.amountDue : isDiscountApplicable ? discountedPrice : price)}
+                      providerName={(method) => PAY_WITH_LABEL[method]}
                       onPay={(method) => handleUpgrade(planKey, method)}
-                      payLabel={(method) =>
-                        creditQuote
-                          ? `Pay ${pricing.formatPrice(creditQuote.amountDue)} with ${PAY_WITH_LABEL[method]}`
-                          : paymentMethodCopy[method].label
-                      }
                       busy={isUpgradingThisPlan}
                       busyLabel={
                         upgradingState?.method === "flutterwave"
@@ -1090,13 +1115,13 @@ export default function ComparePlansPage() {
                               ? "Connecting Bachs.io..."
                               : "Connecting Crypto..."
                       }
-                      disabled={isAnyUpgrading || quoteLoading}
+                      disabled={isAnyUpgrading}
                     />
                   </>
                 )}
 
                 {isOnTrial && trialDaysLeft > 0 && !isPaidCurrent && (
-                  <p className="mt-2 text-center text-[11px] leading-4 text-slate-500">
+                  <p className="text-center text-sm leading-5 text-text-muted">
                     Your {trialDaysLeft} trial days will be added to your subscription.
                   </p>
                 )}
@@ -1106,10 +1131,29 @@ export default function ComparePlansPage() {
         })}
       </div>
 
+      {/* Discount code and jump to the full comparison */}
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-border-subtle bg-surface px-5 py-4 shadow-xs">
+        <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <Tag className="h-6 w-6 text-text-secondary" aria-hidden="true" />
+          <span className="text-lg font-semibold text-text-primary">Have a discount code?</span>
+          <input
+            value={promoCode}
+            onChange={(event) => setPromoCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
+            placeholder="DISCOUNT"
+            aria-label="Discount code"
+            className="h-10 w-36 rounded-lg border border-border-subtle bg-surface px-3 text-base font-semibold uppercase text-text-primary outline-none placeholder:text-text-muted focus-visible:border-brand-blue focus-visible:ring-2 focus-visible:ring-brand-blue/30"
+          />
+        </label>
+        <a href="#compare" className="ml-auto inline-flex items-center gap-2 py-2 text-lg font-semibold text-brand-blue hover:underline">
+          Compare all features
+          <ArrowDown className="h-5 w-5" aria-hidden="true" />
+        </a>
+      </div>
+
       <PlansPaymentHelp />
 
       {/* Feature Comparison Table Synchronized from /pricing */}
-      <section className="pt-8">
+      <section id="compare" className="scroll-mt-6 pt-8">
         <div className="mb-4">
           <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Feature Comparison</h2>
           <p className="text-sm text-slate-500">
@@ -1131,9 +1175,6 @@ export default function ComparePlansPage() {
                   <th scope="col" className="bg-[#EFF6FF]/70 px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[#0238E9]">
                     Growth
                   </th>
-                  <th scope="col" className="px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Pro
-                  </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
@@ -1141,85 +1182,71 @@ export default function ComparePlansPage() {
                   label="Monthly Pricing"
                   basic={pricing.formatPrice(pricing.getPlanPrice("basic", "monthly")) + "/mo"}
                   growth={pricing.formatPrice(pricing.getPlanPrice("growth", "monthly")) + "/mo"}
-                  pro={pricing.hasPlanPrice("pro") ? pricing.formatPrice(pricing.getPlanPrice("pro", "monthly")) + "/mo" : "Contact us"}
                 />
                 <CompareRow
                   label="Songs, Lyrics & Media"
                   basic="Unlimited (Local)"
                   growth="Unlimited (Local + Cloud)"
-                  pro="Unlimited (Multi-Campus Sync)"
                 />
                 <CompareRow
                   label="Lower Thirds"
                   basic="Unlimited"
                   growth="Unlimited"
-                  pro="Unlimited"
                 />
                 <CompareRow
                   label="Cloud Storage"
                   basic="5 GB"
                   growth="20 GB"
-                  pro="50 GB"
                 />
                 <CompareRow
                   label="OBS Multistream"
                   basic="10 Hours/mo"
                   growth="20 Hours/mo"
-                  pro="40 Hours/mo"
                 />
                 <CompareRow
                   label="Bible Versions"
                   basic="Unlimited All"
                   growth="Unlimited All"
-                  pro="Unlimited All"
                 />
                 <CompareRow
                   label="Auto OBS Scene & Source Creation"
                   basic={true}
                   growth={true}
-                  pro={true}
                 />
                 <CompareRow
                   label="Speech-to-Scripture Hours"
                   basic="4 Hours/mo"
                   growth="10 Hours/mo"
-                  pro="20 Hours/mo"
                 />
                 <CompareRow
                   label="Speech-to-Scripture Top-Ups"
                   basic="Included"
                   growth="Included"
-                  pro="Included"
                 />
                 <CompareRow
                   label="Cloud Sync Across Operators"
                   basic={false}
                   growth={true}
-                  pro="Multi-Campus"
                 />
                 <CompareRow
                   label="Mobile Control App"
                   basic={false}
                   growth={true}
-                  pro={true}
                 />
                 <CompareRow
                   label="Sermon Notes Export"
                   basic={false}
                   growth={true}
-                  pro={true}
                 />
                 <CompareRow
                   label="Support Channel"
                   basic="Standard Email"
                   growth="Priority Support"
-                  pro="Full Phone & Direct Line"
                 />
                 <CompareRow
                   label="Online Remote Laptop Control"
                   basic={false}
                   growth={false}
-                  pro="Coming Soon"
                 />
               </tbody>
             </table>
@@ -1227,7 +1254,6 @@ export default function ComparePlansPage() {
         </div>
       </section>
 
-      <PlansSupportSection />
       <PlansFloatingHelp />
     </div>
   );
@@ -1235,12 +1261,10 @@ export default function ComparePlansPage() {
 
 function FeatureLine({ label }: { label: string }) {
   return (
-    <div className="flex items-start gap-2.5 text-sm text-slate-600">
-      <CheckCircle2
-        className="mt-0.5 h-4 w-4 shrink-0 text-[#0238E9]"
-      />
+    <li className="flex items-start gap-3 text-base text-text-primary">
+      <CircleCheck className="mt-0.5 h-6 w-6 shrink-0 text-brand-blue" strokeWidth={1.75} aria-hidden="true" />
       <span>{label}</span>
-    </div>
+    </li>
   );
 }
 
@@ -1248,19 +1272,16 @@ function CompareRow({
   label,
   basic,
   growth,
-  pro,
 }: {
   label: string;
   basic: string | boolean;
   growth: string | boolean;
-  pro: string | boolean;
 }) {
   return (
     <tr className="hover:bg-slate-50/60 transition-colors">
       <td className="px-5 py-3.5 text-sm font-medium text-slate-800">{label}</td>
       <CompareCell value={basic} />
       <CompareCell value={growth} highlighted="growth" />
-      <CompareCell value={pro} />
     </tr>
   );
 }

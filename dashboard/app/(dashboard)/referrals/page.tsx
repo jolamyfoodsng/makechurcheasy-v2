@@ -2,27 +2,37 @@
 
 import { useEffect, useMemo, useState } from "react";
 import {
+  AlertCircle,
+  ArrowRight,
+  Check,
   CheckCircle2,
+  ChevronRight,
+  Clock,
   Copy,
   Gift,
-  Mail,
-  Share2,
-  Sparkles,
-  Users,
-  Check,
-  ArrowRight,
   Loader2,
-  AlertCircle,
-  ExternalLink,
-  MessageSquare,
+  Mail,
+  MessageCircle,
+  Percent,
+  Send,
+  UserPlus,
+  Users,
 } from "lucide-react";
-import { Badge, Button, Card, CardSkeleton, EmptyState } from "@/components/ui";
+import { Button, CardSkeleton, EmptyState } from "@/components/ui";
+import { DiscountStrip } from "@/components/DiscountBanner";
 import {
   getReferrals,
   applyReferralCode as apiApplyReferralCode,
   type ReferralDashboardData,
   type ReferralListItem,
 } from "@/lib/api";
+
+/* Shared looks for this page. Colours come from the theme tokens in globals.css. */
+const CARD = "rounded-xl border border-border-subtle bg-surface shadow-xs";
+const BTN_PRIMARY =
+  "inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-brand-blue px-5 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+const BTN_OUTLINE =
+  "inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-border bg-surface px-5 text-base font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
 
 function formatDate(value: string | null): string {
   if (!value) return "—";
@@ -51,6 +61,7 @@ export default function ReferralsPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [copied, setCopied] = useState<"code" | "link" | null>(null);
+  const [showSponsor, setShowSponsor] = useState(false);
 
   // New User referral code redemption state
   const [inputCode, setInputCode] = useState("");
@@ -159,314 +170,164 @@ export default function ReferralsPage() {
     );
   }
 
-  return (
-    <div className="mx-auto w-full max-w-6xl space-y-8 p-6 pb-16 md:p-8">
-      {/* Header */}
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">Referrals & Invitations</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Invite neighboring churches and ministries. Earn bonus AI presentation credits when they join and upgrade.
-          </p>
-        </div>
-        <div className="flex items-center gap-2">
-          <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-blue-50 text-blue-700 border border-blue-200/60">
-            <Gift className="w-3.5 h-3.5" />
-            Active Partner Program
-          </span>
-        </div>
-      </div>
+  const stats = [
+    { label: "Total signups", value: String(data?.stats.totalSignups ?? 0), icon: Users, tile: "bg-brand-blue-tint text-brand-blue", number: "text-text-primary" },
+    { label: "Paid referrals", value: String(data?.stats.paidSignups ?? 0), icon: CheckCircle2, tile: "bg-emerald-50 text-emerald-600", number: "text-emerald-700" },
+    { label: "Pending", value: String(data?.stats.pendingSignups ?? 0), icon: Clock, tile: "bg-amber-50 text-amber-600", number: "text-amber-600" },
+    { label: "Conversion", value: `${data?.stats.conversionRate ?? 0}%`, icon: Percent, tile: "bg-brand-purple/10 text-brand-purple", number: "text-brand-purple" },
+  ];
+  const steps = ["Share your link", "A church signs up", "Earn credits when they upgrade"];
+  const recordCount = data?.referrals.length || 0;
 
-      {/* Attribution Status Banner (for the new user perspective) */}
-      {data?.referredBy ? (
-        <div className="rounded-2xl border border-emerald-200 bg-emerald-50/80 p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3.5">
-            <div className="w-9 h-9 rounded-xl bg-emerald-100 border border-emerald-200 flex items-center justify-center shrink-0 text-emerald-700 mt-0.5 sm:mt-0">
-              <CheckCircle2 className="w-5 h-5" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h3 className="text-sm font-bold text-emerald-950">Referral Attribution Active</h3>
-                <span className="font-mono text-xs uppercase px-2 py-0.5 rounded bg-emerald-200/60 text-emerald-900 font-bold">
-                  {data.referredBy.code}
-                </span>
-              </div>
-              <p className="text-xs text-emerald-800 mt-0.5">
-                You were invited to MakeChurchEazy through a partner church referral on {formatDate(data.referredBy.appliedAt)}.
-              </p>
-            </div>
-          </div>
-          <span className="text-xs font-medium text-emerald-700 shrink-0 bg-white/70 px-3 py-1.5 rounded-lg border border-emerald-200/80">
-            Linked to Sponsor
+  return (
+    <div className="mx-auto w-full max-w-6xl space-y-6 p-4 pb-16 md:p-8">
+      <header>
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+          <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">Referrals &amp; invitations</h1>
+          <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700">
+            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+            Partner program active
           </span>
         </div>
-      ) : (
-        /* If user doesn't have a referrer, allow them to claim one here */
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-5">
-            <div className="max-w-xl">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-blue-600" />
-                <h3 className="text-sm font-bold text-slate-900">Were you invited by another ministry?</h3>
-              </div>
-              <p className="text-xs text-slate-500 mt-1">
-                If a church recommended MakeChurchEazy to you, enter their 8-character referral code below to link accounts and receive bonus credits.
-              </p>
-            </div>
-            <form onSubmit={handleApplyCode} className="flex items-center gap-2 w-full md:w-auto">
-              <input
-                type="text"
-                value={inputCode}
-                onChange={(e) => setInputCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
-                placeholder="e.g. MCEABC12"
-                maxLength={16}
-                className="h-10 w-full sm:w-48 rounded-xl border border-slate-200 bg-slate-50/50 px-3.5 text-xs font-mono font-bold uppercase tracking-wider text-slate-900 outline-none transition placeholder:font-sans placeholder:normal-case placeholder:font-normal placeholder:text-slate-400 focus:border-blue-600 focus:bg-white focus:ring-4 focus:ring-blue-600/10"
-              />
-              <button
-                type="submit"
-                disabled={applyingCode || !inputCode.trim()}
-                className="h-10 px-4 rounded-xl bg-slate-900 text-xs font-semibold text-white transition hover:bg-slate-800 disabled:opacity-40 flex items-center justify-center gap-1.5 shrink-0 cursor-pointer shadow-xs"
-              >
-                {applyingCode ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <ArrowRight className="w-3.5 h-3.5" />}
-                Apply Code
-              </button>
-            </form>
-          </div>
-          {applyError && (
-            <div className="mt-3 flex items-center gap-2 text-xs text-red-600">
-              <AlertCircle className="w-4 h-4 shrink-0" />
-              <span>{applyError}</span>
-            </div>
-          )}
-          {applySuccess && (
-            <div className="mt-3 flex items-center gap-2 text-xs text-emerald-600">
-              <CheckCircle2 className="w-4 h-4 shrink-0" />
-              <span>{applySuccess}</span>
-            </div>
-          )}
+        <p className="mt-1 text-base text-text-muted">Earn bonus AI credits when a church you invite upgrades to a paid plan.</p>
+      </header>
+
+      {error && (
+        <div role="alert" className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+          <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+          {error}
         </div>
       )}
 
-      {/* Referral Link & Code Card */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white p-6 sm:p-7 shadow-xs">
-        <div className="grid gap-8 lg:grid-cols-[1fr_320px] lg:items-start">
+      {/* Invite a church */}
+      <section aria-labelledby="invite-heading" className="relative overflow-hidden rounded-2xl border border-brand-blue/15 bg-brand-blue-tint p-6 sm:p-8">
+        <div className="relative max-w-xl">
+          <h2 id="invite-heading" className="text-3xl font-bold tracking-tight text-text-primary">Invite a church</h2>
+          <p className="mt-4 text-base text-text-secondary">Your referral code</p>
+          <div className="mt-2 inline-flex min-h-[56px] items-center justify-between gap-6 rounded-lg border border-border-subtle bg-surface px-5">
+            <span className="font-mono text-2xl font-bold tracking-widest text-text-primary">{data?.code}</span>
+            <button
+              type="button"
+              onClick={() => data?.code && copyValue(data.code, "code")}
+              aria-label="Copy referral code"
+              className="flex h-9 w-9 items-center justify-center rounded-md text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue"
+            >
+              {copied === "code" ? <Check className="h-5 w-5 text-emerald-600" aria-hidden="true" /> : <Copy className="h-5 w-5" aria-hidden="true" />}
+            </button>
+          </div>
+          <div className="mt-5 flex flex-wrap gap-3">
+            <button type="button" onClick={() => shareLink && copyValue(shareLink, "link")} className={BTN_PRIMARY}>
+              {copied === "link" ? <Check className="h-5 w-5" aria-hidden="true" /> : <Copy className="h-5 w-5" aria-hidden="true" />}
+              {copied === "link" ? "Link copied" : "Copy invite link"}
+            </button>
+            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={BTN_OUTLINE}>
+              <MessageCircle className="h-5 w-5 text-emerald-600" aria-hidden="true" />
+              WhatsApp
+            </a>
+            <a href={mailtoUrl} className={BTN_OUTLINE}>
+              <Mail className="h-5 w-5" aria-hidden="true" />
+              Email
+            </a>
+          </div>
+        </div>
+
+        {/* The gift picture on the right. Decorative only. */}
+        <div className="pointer-events-none absolute right-10 top-1/2 hidden -translate-y-1/2 lg:block" aria-hidden="true">
+          <div className="relative">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img
+              src="/referrals/gift.webp"
+              alt=""
+              width={224}
+              height={224}
+              loading="lazy"
+              className="h-44 w-44 object-contain drop-shadow-lg xl:h-56 xl:w-56"
+            />
+            <Send className="absolute -right-4 -top-6 h-10 w-10 -rotate-12 text-brand-blue/60" strokeWidth={1.25} />
+          </div>
+        </div>
+      </section>
+
+      {/* How it works */}
+      <section aria-labelledby="how-heading" className={`${CARD} p-5 sm:p-6`}>
+        <h2 id="how-heading" className="text-xl font-bold tracking-tight text-text-primary">How it works</h2>
+        <ol className="mt-4 flex flex-col gap-4 md:flex-row md:items-center">
+          {steps.map((step, index) => (
+            <li key={step} className="flex items-center gap-3 md:flex-1 md:last:flex-none">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-blue text-base font-bold text-white">{index + 1}</span>
+              <span className="text-lg text-text-primary">{step}</span>
+              {index < steps.length - 1 && <span className="mx-3 hidden h-px flex-1 bg-border md:block" aria-hidden="true" />}
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      {/* Numbers */}
+      <section aria-label="Referral numbers">
+        <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+          {stats.map(({ label, value, icon: Icon, tile, number }) => (
+            <div key={label} className={`${CARD} flex items-center gap-4 p-5`}>
+              <span className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-lg ${tile}`} aria-hidden="true">
+                <Icon className="h-7 w-7" />
+              </span>
+              <div className="min-w-0">
+                <dt className="text-base text-text-secondary">{label}</dt>
+                <dd className={`text-4xl font-bold tracking-tight ${number}`}>{value}</dd>
+              </div>
+            </div>
+          ))}
+        </dl>
+      </section>
+
+      {/* Referral activity */}
+      <section aria-labelledby="activity-heading" className={`${CARD} overflow-hidden`}>
+        <div className="flex items-start justify-between gap-4 border-b border-border-subtle p-5 sm:px-6">
           <div>
-            <div className="flex items-center gap-3 mb-4">
-              <div className="w-10 h-10 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center text-blue-600 shrink-0">
-                <Gift className="w-5 h-5" />
-              </div>
-              <div>
-                <h2 className="text-base font-bold text-slate-900">Your Personal Referral Tools</h2>
-                <p className="text-xs text-slate-500">Share your invite link or code with leaders, media directors, or tech volunteers.</p>
-              </div>
-            </div>
-
-            <div className="grid gap-3.5 sm:grid-cols-[180px_1fr] mt-5">
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Referral Code
-                </label>
-                <div className="flex h-11 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5">
-                  <span className="font-mono text-sm font-bold tracking-wider text-slate-900">
-                    {data?.code}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => data?.code && copyValue(data.code, "code")}
-                    className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white transition cursor-pointer"
-                    title="Copy code"
-                  >
-                    {copied === "code" ? (
-                      <Check className="w-4 h-4 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-500">
-                  Direct Signup Link
-                </label>
-                <div className="flex h-11 items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3.5">
-                  <span className="truncate font-mono text-xs text-slate-700">
-                    {shareLink}
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => shareLink && copyValue(shareLink, "link")}
-                    className="p-1 rounded-lg text-slate-500 hover:text-slate-900 hover:bg-white transition cursor-pointer"
-                    title="Copy invite link"
-                  >
-                    {copied === "link" ? (
-                      <Check className="w-4 h-4 text-emerald-600" />
-                    ) : (
-                      <Copy className="w-4 h-4" />
-                    )}
-                  </button>
-                </div>
-              </div>
-            </div>
-
-            {/* Quick Share Buttons */}
-            <div className="mt-5 pt-4 border-t border-slate-100 flex flex-wrap items-center gap-2.5">
-              <span className="text-xs font-semibold text-slate-400 uppercase tracking-wider mr-1">Share via:</span>
-              <a
-                href={whatsappUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition"
-              >
-                <MessageSquare className="w-3.5 h-3.5 text-emerald-600" />
-                WhatsApp
-              </a>
-              <a
-                href={mailtoUrl}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition"
-              >
-                <Mail className="w-3.5 h-3.5 text-blue-600" />
-                Email
-              </a>
-              <button
-                type="button"
-                onClick={() => shareLink && copyValue(shareLink, "link")}
-                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition cursor-pointer"
-              >
-                <Copy className="w-3.5 h-3.5 text-slate-500" />
-                {copied === "link" ? "Copied!" : "Copy Link"}
-              </button>
-            </div>
+            <h2 id="activity-heading" className="text-xl font-bold tracking-tight text-text-primary">Referral activity</h2>
+            <p className="mt-0.5 text-base text-text-muted">Live status of churches that joined through your invitation.</p>
           </div>
-
-          {/* Program explanation side card */}
-          <div className="rounded-xl border border-blue-100 bg-blue-50/70 p-5 text-xs text-blue-950">
-            <div className="flex items-center gap-2 font-bold text-blue-900 mb-2.5">
-              <Sparkles className="w-4 h-4 text-blue-600" />
-              How Attribution Works
-            </div>
-            <ul className="space-y-2.5 text-blue-900/80 leading-relaxed">
-              <li className="flex items-start gap-2">
-                <span className="font-bold text-blue-600">•</span>
-                <span>When anyone opens your link, your code is saved automatically to their device.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="font-bold text-blue-600">•</span>
-                <span>Their account appears as <strong>Signed Up</strong> in your dashboard immediately.</span>
-              </li>
-              <li className="flex items-start gap-2">
-                <span className="font-bold text-blue-600">•</span>
-                <span>When they activate a paid subscription, their status moves to <strong>Paid</strong> and referral bonuses are credited.</span>
-              </li>
-            </ul>
-          </div>
-        </div>
-      </div>
-
-      {/* Metrics Row */}
-      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Total Signups</span>
-            <Users className="w-4 h-4 text-blue-600" />
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-slate-900">
-            {data?.stats.totalSignups ?? 0}
-          </p>
-          <span className="text-[11px] text-slate-400 mt-1 block">Referred accounts created</span>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Paid Referrals</span>
-            <CheckCircle2 className="w-4 h-4 text-emerald-600" />
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-emerald-600">
-            {data?.stats.paidSignups ?? 0}
-          </p>
-          <span className="text-[11px] text-slate-400 mt-1 block">Subscribed & active</span>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Pending</span>
-            <Mail className="w-4 h-4 text-amber-500" />
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-amber-600">
-            {data?.stats.pendingSignups ?? 0}
-          </p>
-          <span className="text-[11px] text-slate-400 mt-1 block">Currently on trial or free</span>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wider text-slate-500">Conversion</span>
-            <Sparkles className="w-4 h-4 text-indigo-600" />
-          </div>
-          <p className="mt-3 text-2xl sm:text-3xl font-bold tracking-tight text-indigo-600">
-            {data?.stats.conversionRate ?? 0}%
-          </p>
-          <span className="text-[11px] text-slate-400 mt-1 block">Paid conversion rate</span>
-        </div>
-      </div>
-
-      {/* Referrals Table */}
-      <div className="rounded-2xl border border-slate-200/90 bg-white shadow-xs overflow-hidden">
-        <div className="flex items-center justify-between gap-4 border-b border-slate-100 p-5 sm:px-6">
-          <div>
-            <h2 className="text-base font-bold text-slate-900">Referral Activity</h2>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Live status of individuals and churches that joined through your invitation.
-            </p>
-          </div>
-          <span className="text-xs font-semibold px-2.5 py-1 rounded-full bg-slate-100 text-slate-700">
-            {data?.referrals.length || 0} Total Records
+          <span className="shrink-0 rounded-full bg-elevated px-3 py-1 text-sm font-medium text-text-secondary">
+            {recordCount} {recordCount === 1 ? "record" : "records"}
           </span>
         </div>
 
-        {data?.referrals.length ? (
+        {recordCount > 0 && data ? (
           <div className="overflow-x-auto">
-            <table className="w-full text-left text-xs">
-              <thead className="border-b border-slate-100 bg-slate-50/70 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+            <table className="w-full text-left text-sm">
+              <thead className="border-b border-border-subtle bg-elevated/60 text-sm font-semibold text-text-secondary">
                 <tr>
-                  <th className="px-6 py-3.5">Referred User / Ministry</th>
-                  <th className="px-4 py-3.5">Status</th>
-                  <th className="px-4 py-3.5">Signup Date</th>
-                  <th className="px-4 py-3.5">Paid Date</th>
-                  <th className="px-6 py-3.5 text-right">Plan</th>
+                  <th scope="col" className="px-6 py-3">Church</th>
+                  <th scope="col" className="px-4 py-3">Status</th>
+                  <th scope="col" className="px-4 py-3">Signed up</th>
+                  <th scope="col" className="px-4 py-3">Paid</th>
+                  <th scope="col" className="px-6 py-3 text-right">Plan</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-slate-700">
+              <tbody className="divide-y divide-border-subtle text-text-secondary">
                 {data.referrals.map((referral) => (
-                  <tr key={referral.id} className="hover:bg-slate-50/50 transition-colors">
+                  <tr key={referral.id} className="hover:bg-elevated/50">
                     <td className="px-6 py-3.5">
-                      <div className="font-bold text-slate-900">{referralName(referral)}</div>
-                      <div className="text-[11px] text-slate-400">
+                      <div className="text-base font-semibold text-text-primary">{referralName(referral)}</div>
+                      <div className="text-sm text-text-muted">
                         {referral.referredUser?.churchName
                           ? `${referral.referredUser.churchName} • ${referral.referredUser.email || ""}`
                           : referral.referredUser?.email || "Account created"}
                       </div>
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap">
+                    <td className="whitespace-nowrap px-4 py-3.5">
                       {referral.status === "paid" ? (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200/60">
-                          <CheckCircle2 className="w-3 h-3 text-emerald-600" />
+                        <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-semibold text-emerald-700">
+                          <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
                           Paid
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-amber-50 text-amber-700 border border-amber-200/60">
-                          Signed up
-                        </span>
+                        <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-sm font-semibold text-amber-700">Signed up</span>
                       )}
                     </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-slate-600 font-medium">
-                      {formatDate(referral.createdAt)}
-                    </td>
-                    <td className="px-4 py-3.5 whitespace-nowrap text-slate-600">
-                      {referral.paidAt ? formatDate(referral.paidAt) : "—"}
-                    </td>
-                    <td className="px-6 py-3.5 text-right whitespace-nowrap">
-                      <span className="inline-flex items-center px-2 py-0.5 rounded text-[11px] font-bold uppercase bg-slate-100 text-slate-800">
+                    <td className="whitespace-nowrap px-4 py-3.5">{formatDate(referral.createdAt)}</td>
+                    <td className="whitespace-nowrap px-4 py-3.5">{referral.paidAt ? formatDate(referral.paidAt) : "—"}</td>
+                    <td className="whitespace-nowrap px-6 py-3.5 text-right">
+                      <span className="inline-flex items-center rounded bg-elevated px-2 py-0.5 text-sm font-semibold capitalize text-text-primary">
                         {referral.paidPlan || referral.referredUser?.plan || "Free"}
                       </span>
                     </td>
@@ -476,26 +337,85 @@ export default function ReferralsPage() {
             </table>
           </div>
         ) : (
-          <div className="p-10 text-center">
-            <div className="w-12 h-12 rounded-2xl bg-slate-100 flex items-center justify-center mx-auto mb-3 text-slate-400">
-              <Share2 className="w-6 h-6" />
-            </div>
-            <h3 className="text-sm font-bold text-slate-900">No referrals yet</h3>
-            <p className="text-xs text-slate-500 max-w-sm mx-auto mt-1 mb-5">
-              Share your personal link or code with another church or ministry. As soon as they register, their account will be tracked here.
-            </p>
-            <button
-              type="button"
-              onClick={() => shareLink && copyValue(shareLink, "link")}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-slate-900 text-xs font-semibold text-white hover:bg-slate-800 transition cursor-pointer shadow-xs"
-            >
-              <Copy className="w-3.5 h-3.5" />
-              {copied === "link" ? "Link Copied!" : "Copy Referral Link"}
-            </button>
+          <div className="px-6 py-10 text-center">
+            <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-lg bg-elevated text-text-secondary" aria-hidden="true">
+              <UserPlus className="h-7 w-7" />
+            </span>
+            <h3 className="text-xl font-bold text-text-primary">No referrals yet</h3>
+            <p className="mt-1 text-base text-text-muted">New signups will appear here.</p>
           </div>
         )}
-      </div>
+      </section>
+
+      {/* Who invited you */}
+      {data?.referredBy ? (
+        <section className={`${CARD} px-5 py-4`}>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            <span className="inline-flex items-center gap-3 text-lg font-semibold text-text-primary">
+              <CheckCircle2 className="h-7 w-7 text-emerald-600" aria-hidden="true" />
+              Linked to sponsor
+            </span>
+            <span className="hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
+            <span className="text-base text-text-secondary">Invited on {formatDate(data.referredBy.appliedAt)}</span>
+            <button
+              type="button"
+              onClick={() => setShowSponsor((v) => !v)}
+              aria-expanded={showSponsor}
+              className="ml-auto inline-flex items-center gap-1 py-2 text-lg font-semibold text-brand-blue hover:underline focus-visible:outline-2 focus-visible:outline-brand-blue"
+            >
+              View details
+              <ChevronRight className={`h-5 w-5 transition-transform ${showSponsor ? "rotate-90" : ""}`} aria-hidden="true" />
+            </button>
+          </div>
+          {showSponsor && (
+            <p className="mt-2 border-t border-border-subtle pt-3 text-base text-text-secondary">
+              You were invited to MakeChurchEazy through a partner church referral with code{" "}
+              <span className="font-mono font-semibold text-text-primary">{data.referredBy.code}</span>.
+            </p>
+          )}
+        </section>
+      ) : (
+        <section className={`${CARD} p-5`}>
+          <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
+            <div className="max-w-xl">
+              <h2 className="text-lg font-bold text-text-primary">Were you invited by another ministry?</h2>
+              <p className="mt-1 text-base text-text-muted">
+                If a church recommended MakeChurchEazy to you, enter their referral code to link accounts and receive bonus credits.
+              </p>
+            </div>
+            <form onSubmit={handleApplyCode} className="flex w-full items-center gap-2 md:w-auto">
+              <input
+                type="text"
+                value={inputCode}
+                onChange={(e) => setInputCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
+                placeholder="e.g. MCEABC12"
+                maxLength={16}
+                aria-label="Referral code"
+                className="h-12 w-full rounded-lg border border-border bg-surface px-3.5 font-mono text-base font-semibold uppercase tracking-wider text-text-primary outline-none placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-text-muted focus-visible:border-brand-blue focus-visible:ring-2 focus-visible:ring-brand-blue/30 sm:w-52"
+              />
+              <button type="submit" disabled={applyingCode || !inputCode.trim()} className={`${BTN_PRIMARY} shrink-0 disabled:cursor-not-allowed disabled:opacity-50`}>
+                {applyingCode ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <ArrowRight className="h-5 w-5" aria-hidden="true" />}
+                Apply code
+              </button>
+            </form>
+          </div>
+          {applyError && (
+            <p role="alert" className="mt-3 flex items-center gap-2 text-sm text-red-700">
+              <AlertCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {applyError}
+            </p>
+          )}
+          {applySuccess && (
+            <p role="status" className="mt-3 flex items-center gap-2 text-sm text-emerald-700">
+              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {applySuccess}
+            </p>
+          )}
+        </section>
+      )}
+
+      {/* A discount given to this person, if any */}
+      <DiscountStrip />
     </div>
   );
 }
-

@@ -1,7 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { logAuditEvent } from "@/lib/auditLog";
+
 import { getPlatformSettings, updatePlatformSection, reseedPlatformSettings } from "@/lib/platformSettings";
 import { sanitizeAdminControls } from "@/lib/adminControls";
+
+/** Small scalar values only (switches, numbers, short text) so the log shows what flipped without storing secrets or large blobs. */
+function summarizeSettingValues(data: Record<string, unknown>): Record<string, unknown> {
+  const out: Record<string, unknown> = {};
+  for (const [key, value] of Object.entries(data || {})) {
+    if (/secret|token|key|password/i.test(key)) continue;
+    if (typeof value === "boolean" || typeof value === "number") out[key] = value;
+    else if (typeof value === "string") out[key] = value.slice(0, 80);
+  }
+  return out;
+}
 
 const VALID_SECTIONS = [
   "appUpdates",
@@ -80,6 +93,13 @@ export async function PUT(req: NextRequest) {
       auth.adminUserId
     );
 
+    await logAuditEvent({
+      adminId: auth.adminUserId,
+      action: "settings_update",
+      target: { type: "setting", label: `Platform settings: ${section}` },
+      details: { section, fields: Object.keys(safeData || {}).slice(0, 40), values: summarizeSettingValues(safeData) },
+      timestamp: new Date(),
+    });
     return NextResponse.json(updated);
   } catch (error) {
     console.error("Update platform settings error:", error);

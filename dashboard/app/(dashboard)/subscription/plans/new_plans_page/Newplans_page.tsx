@@ -741,7 +741,9 @@ export default function NewPlansPage() {
         if (!checkoutPlanId) return;
 
         const currentPaidPlan = (mongoUser?.plan || user?.plan || 'free').toLowerCase();
-        if (subscription?.status === 'active' && currentPaidPlan !== 'free') return;
+        // A renewal link from a reminder email (renew=1) must still open checkout while the plan is active.
+        const isRenewal = params.get('renew') === '1';
+        if (!isRenewal && subscription?.status === 'active' && currentPaidPlan !== 'free') return;
 
         const cycleParam = params.get('billingCycle')?.trim().toLowerCase();
         const checkoutCycle: BillingCycle =

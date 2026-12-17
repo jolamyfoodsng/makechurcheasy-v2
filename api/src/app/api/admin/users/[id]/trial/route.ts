@@ -316,6 +316,27 @@ export async function POST(
       if (shouldNotify) {
         await createTrialNotification(id, notificationType).catch(() => { });
       }
+
+      // A trial you grant by hand tells the person straight away (the daily sign-up emails only
+      // cover trials that start at signup).
+      if (notificationType === "trial_started" && updatedTrial?.endsAt && user?.email && platformSettings.trial.sendExtensionEmails) {
+        try {
+          const { sendEmail, trialActivatedEmail } = await import("@/lib/emailTemplates");
+          const sent = await sendEmail(
+            trialActivatedEmail({
+              userName: user.name || "there",
+              userEmail: user.email,
+              trialDays: updatedTrial.durationDays || durationDays,
+              trialEndsAt: updatedTrial.endsAt,
+            }),
+          );
+          if (sent) {
+            await db.collection("users").updateOne({ _id: user._id }, { $set: { "lifecycleEmails.trialActivatedSent": true } });
+          }
+        } catch (err) {
+          console.error("[admin trial] Trial started email failed:", err);
+        }
+      }
     }
 
     // Return the trial shape expected by the dashboard frontend

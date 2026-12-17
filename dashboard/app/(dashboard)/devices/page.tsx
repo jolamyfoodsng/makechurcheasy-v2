@@ -3,24 +3,22 @@
 import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
-  Monitor,
-  Laptop,
-  Smartphone,
-  Plus,
-  Trash2,
-  Copy,
+  ArrowUpRight,
   Check,
-  Clock,
-  Loader2,
-  RefreshCw,
-  CheckCircle2,
-  AlertTriangle,
-  Wifi,
+  Copy,
   Download,
+  Globe,
+  Laptop,
+  Loader2,
+  Monitor,
+  Plus,
+  RefreshCw,
   Shield,
-  HelpCircle,
-  ExternalLink,
-  Radio,
+  Smartphone,
+  Trash2,
+  AlertTriangle,
+  CheckCircle2,
+  type LucideIcon,
 } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/contexts/AuthContext";
@@ -34,7 +32,8 @@ import {
   type Device,
   type SecuritySession,
 } from "@/lib/api";
-import { Card, Button, Badge, ConfirmDialog } from "@/components/ui";
+import { Button, ConfirmDialog } from "@/components/ui";
+import { StudioLaptop } from "@/components/StudioLaptop";
 
 type Translator = ReturnType<typeof useTranslations>;
 
@@ -81,6 +80,38 @@ function formatDate(dateStr: string, t: Translator): string {
   }
 }
 
+/** "just now", "3 min ago", "2 hours ago", "4 days ago" */
+function agoLong(date: Date): string {
+  const seconds = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
+  if (seconds < 60) return "just now";
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours} ${hours === 1 ? "hour" : "hours"} ago`;
+  const days = Math.floor(hours / 24);
+  return `${days} ${days === 1 ? "day" : "days"} ago`;
+}
+
+/* Shared looks for this page. Colours come from the theme tokens in globals.css. */
+const CARD = "rounded-xl border border-border-subtle bg-surface shadow-xs";
+const LINK =
+  "inline-flex items-center gap-1.5 py-2 text-sm font-semibold text-brand-blue hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+const BTN_PRIMARY =
+  "inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-brand-blue px-6 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+const BTN_SECONDARY =
+  "inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border border-border bg-surface px-6 text-base font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue";
+
+function SectionTitle({ icon: Icon, id, children }: { icon: LucideIcon; id: string; children: React.ReactNode }) {
+  return (
+    <div className="flex items-center gap-4">
+      <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand-blue-tint text-brand-blue" aria-hidden="true">
+        <Icon className="h-6 w-6" />
+      </span>
+      <h2 id={id} className="text-2xl font-bold tracking-tight text-text-primary">{children}</h2>
+    </div>
+  );
+}
+
 export default function DevicesPage() {
   const t = useTranslations();
   const { mongoUser } = useAuth();
@@ -93,6 +124,7 @@ export default function DevicesPage() {
   const [deviceToDelete, setDeviceToDelete] = useState<Device | null>(null);
   const [deleting, setDeleting] = useState(false);
   const [copied, setCopied] = useState(false);
+  const [copiedDeviceId, setCopiedDeviceId] = useState<string | null>(null);
   const [showPairingSuccess, setShowPairingSuccess] = useState(false);
 
   const pairing = usePairingCode({
@@ -146,63 +178,50 @@ export default function DevicesPage() {
     }
   };
 
+  const copyDeviceId = (id: string) => {
+    navigator.clipboard.writeText(id);
+    setCopiedDeviceId(id);
+    setTimeout(() => setCopiedDeviceId((cur) => (cur === id ? null : cur)), 2000);
+  };
+
   const deviceLimit = planTier?.entitlements?.devices ?? 1;
   const isDeviceUnlimited = deviceLimit === -1 || isUnlimited;
   const now = Date.now();
 
-  return (
-    <div className="p-4 md:p-8 max-w-6xl mx-auto w-full space-y-8 pb-16">
-      {/* Header */}
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 bg-blue-50 border border-blue-100 text-blue-600 rounded-2xl flex items-center justify-center shrink-0 shadow-xs">
-            <Monitor className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2.5">
-              <h1 className="text-2xl sm:text-3xl font-bold text-slate-900 tracking-tight">
-                {t("devices.title") || "Devices & Displays"}
-              </h1>
-              <Badge variant={isDeviceUnlimited ? "purple" : devices.length >= deviceLimit ? "warning" : "info"} size="sm">
-                {isDeviceUnlimited ? "Unlimited Devices" : `${devices.length} of ${deviceLimit} Paired`}
-              </Badge>
-            </div>
-            <p className="text-slate-500 text-xs sm:text-sm mt-0.5">
-              {t("devices.pageDescription") || "Manage computers running MakeChurchEazy Studio and remote stage controllers."}
-            </p>
-          </div>
-        </div>
+  const pairedProgress = isDeviceUnlimited || deviceLimit <= 0 ? undefined : (devices.length / deviceLimit) * 100;
 
-        <div className="flex items-center gap-2.5 shrink-0">
-          <Button
-            variant="secondary"
-            size="sm"
-            onClick={fetchData}
-            icon={<RefreshCw className={`w-3.5 h-3.5 ${loading ? "animate-spin" : ""}`} />}
-          >
-            {t("devices.refresh") || "Refresh"}
-          </Button>
-          <Button
-            size="sm"
+  return (
+    <div className="p-4 md:p-8 max-w-6xl mx-auto w-full space-y-6 pb-16">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-text-primary">Devices</h1>
+          <p className="mt-1 text-base text-text-muted">Manage connected computers and browser sessions.</p>
+        </div>
+        <div className="flex shrink-0 flex-wrap items-center gap-3">
+          <button type="button" onClick={fetchData} className={BTN_SECONDARY}>
+            <RefreshCw className={`h-5 w-5 ${loading ? "animate-spin" : ""}`} aria-hidden="true" />
+            Refresh
+          </button>
+          <button
+            type="button"
             onClick={pairing.generate}
             disabled={pairing.generating || pairing.isActive}
-            loading={pairing.generating}
-            icon={<Plus className="w-4 h-4" />}
+            className={BTN_PRIMARY}
           >
-            {pairing.isActive ? "Pairing Active" : t("devices.generatePairingCode") || "Pair New Device"}
-          </Button>
+            {pairing.generating ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <Plus className="h-5 w-5" aria-hidden="true" />}
+            {pairing.isActive ? "Pairing active" : "Generate pairing code"}
+          </button>
         </div>
-      </div>
+      </header>
 
-      {/* Pairing Success Alert */}
       {showPairingSuccess && (
-        <div className="p-4 rounded-2xl bg-green-50 border border-green-200 flex items-center gap-3 animate-in fade-in slide-in-from-top-2 duration-300">
-          <CheckCircle2 className="w-5 h-5 text-green-600 shrink-0" />
+        <div role="status" className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4">
+          <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-hidden="true" />
           <div>
-            <p className="text-sm font-bold text-green-900">
+            <p className="text-sm font-semibold text-emerald-900">
               {t("devices.devicePairedSuccess") || "Device Paired Successfully!"}
             </p>
-            <p className="text-xs text-green-700 mt-0.5">
+            <p className="mt-0.5 text-sm text-emerald-800">
               Your presentation library, offline Bibles, and sermon AI credentials have synced to the device.
             </p>
           </div>
@@ -210,240 +229,219 @@ export default function DevicesPage() {
       )}
 
       {pairing.error && (
-        <div className="p-4 rounded-2xl bg-red-50 border border-red-200 flex items-center gap-3">
-          <AlertTriangle className="w-5 h-5 text-red-600 shrink-0" />
+        <div role="alert" className="flex items-center gap-3 rounded-xl border border-red-200 bg-red-50 p-4">
+          <AlertTriangle className="h-5 w-5 shrink-0 text-red-600" aria-hidden="true" />
           <p className="text-sm font-medium text-red-800">{pairing.error}</p>
         </div>
       )}
 
-      {/* Active 6-Digit Pairing Card */}
       {pairing.isActive && (
-        <div className="p-6 sm:p-8 rounded-2xl border-2 border-blue-500/30 bg-gradient-to-br from-blue-50/70 via-indigo-50/40 to-white shadow-md relative overflow-hidden">
-          <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-            <div className="space-y-2 max-w-xl">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-blue-600 animate-ping" />
-                <span className="text-xs font-bold uppercase tracking-wider text-blue-700">
-                  {t("devices.pairingCodeActive") || "Pairing Code Ready"}
-                </span>
-                <Badge variant="warning" size="sm" dot>
+        <section aria-label="Pairing code" className="rounded-xl border border-brand-blue/25 bg-brand-blue-tint p-5 sm:p-6">
+          <div className="flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
+            <div className="max-w-xl">
+              <div className="flex flex-wrap items-center gap-3">
+                <h2 className="text-xl font-bold tracking-tight text-text-primary">Pair MakeChurchEazy Studio in 30 seconds</h2>
+                <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-xs font-semibold text-amber-700">
                   {pairing.countdown}
-                </Badge>
+                </span>
               </div>
-              <h2 className="text-xl font-extrabold text-slate-900 tracking-tight">
-                Pair MakeChurchEazy Studio in 30 Seconds
-              </h2>
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 pt-2 text-xs text-slate-600">
-                <div className="flex items-start gap-2 bg-white/70 p-2.5 rounded-xl border border-blue-100">
-                  <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center shrink-0 text-[11px]">1</span>
-                  <span>Open MakeChurchEazy Studio on your computer</span>
-                </div>
-                <div className="flex items-start gap-2 bg-white/70 p-2.5 rounded-xl border border-blue-100">
-                  <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center shrink-0 text-[11px]">2</span>
-                  <span>Click <strong>Remote Sync</strong> in the top header</span>
-                </div>
-                <div className="flex items-start gap-2 bg-white/70 p-2.5 rounded-xl border border-blue-100">
-                  <span className="w-5 h-5 rounded-full bg-blue-100 text-blue-700 font-bold flex items-center justify-center shrink-0 text-[11px]">3</span>
-                  <span>Enter the 6-digit code shown here</span>
-                </div>
-              </div>
+              <ol className="mt-3 space-y-1.5 text-sm text-text-secondary">
+                <li>1. Open MakeChurchEazy Studio on your computer.</li>
+                <li>2. Click <strong>Remote Sync</strong> in the top header.</li>
+                <li>3. Enter the 6-digit code shown here.</li>
+              </ol>
             </div>
 
-            {/* Code Box */}
-            <div className="flex flex-col items-center gap-2.5 shrink-0 bg-white p-5 rounded-2xl border border-blue-200 shadow-sm min-w-[240px]">
-              <span className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Pairing Code</span>
-              <p className="font-mono text-3xl font-extrabold tracking-[0.3em] text-slate-900">
+            <div className={`${CARD} flex min-w-[240px] shrink-0 flex-col items-center gap-2 p-5`}>
+              <span className="text-sm text-text-muted">Pairing code</span>
+              <p className="font-mono text-3xl font-bold tracking-[0.3em] text-text-primary">
                 {formatPairingCodeForDisplay(pairing.code)}
               </p>
-              <button
-                type="button"
-                onClick={copyCode}
-                className="w-full mt-1 h-9 px-4 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-semibold transition-colors flex items-center justify-center gap-1.5 cursor-pointer"
-              >
-                {copied ? <Check className="w-3.5 h-3.5 text-green-600" /> : <Copy className="w-3.5 h-3.5 text-slate-500" />}
-                <span>{copied ? "Copied to clipboard" : "Copy Code"}</span>
+              <button type="button" onClick={copyCode} className={`${BTN_SECONDARY} mt-1 min-h-[40px] w-full px-4 text-sm`}>
+                {copied ? <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                {copied ? "Copied" : "Copy code"}
               </button>
             </div>
           </div>
-        </div>
+        </section>
       )}
 
-      {/* Main Content Area */}
       {loading ? (
-        <div className="flex flex-col items-center justify-center py-24 bg-white rounded-2xl border border-slate-200">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin mb-3" />
-          <p className="text-sm font-medium text-slate-500">{t("devices.loadingDevices") || "Loading connected devices..."}</p>
+        <div className={`${CARD} flex flex-col items-center justify-center py-24`}>
+          <Loader2 className="mb-3 h-8 w-8 animate-spin text-brand-blue" aria-hidden="true" />
+          <p className="text-sm font-medium text-text-muted">{t("devices.loadingDevices") || "Loading connected devices..."}</p>
         </div>
       ) : (
-        <div className="space-y-8">
-          {/* Computers & Companions */}
-          <section>
-            <div className="flex items-center justify-between mb-4">
-              <div>
-                <h2 className="text-lg font-bold text-slate-900 flex items-center gap-2">
-                  <Wifi className="w-5 h-5 text-blue-600" />
-                  <span>Presentation Devices</span>
-                  <span className="text-sm font-semibold text-slate-400">
-                    ({devices.length})
-                  </span>
-                </h2>
-                <p className="text-xs text-slate-500">
-                  Desktops and laptops authorized to project scriptures, lyric themes, and sermon AI.
-                </p>
+        <>
+          <section aria-labelledby="presentation-devices-heading" className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+              <SectionTitle icon={Monitor} id="presentation-devices-heading">Presentation devices</SectionTitle>
+              <div className="flex items-center gap-3">
+                <span className="text-base font-semibold text-text-primary">
+                  {isDeviceUnlimited ? `${devices.length} paired` : `${devices.length} of ${deviceLimit} paired`}
+                </span>
+                {typeof pairedProgress === "number" && (
+                  <>
+                    <div className="h-2 w-32 overflow-hidden rounded-full bg-elevated sm:w-48" aria-hidden="true">
+                      <div className="h-full rounded-full bg-emerald-500" style={{ width: `${Math.min(100, Math.max(pairedProgress, 4))}%` }} />
+                    </div>
+                    <span className="text-sm text-text-muted" aria-hidden="true">{Math.round(pairedProgress)}%</span>
+                  </>
+                )}
               </div>
-
-              {!isDeviceUnlimited && devices.length >= deviceLimit && (
-                <Link
-                  href="/subscription/plans"
-                  className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
-                >
-                  Need more devices? Upgrade plan →
-                </Link>
-              )}
             </div>
 
+            {!isDeviceUnlimited && devices.length >= deviceLimit && (
+              <Link href="/subscription/plans" className={LINK}>
+                Need more devices? Upgrade plan
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+            )}
+
             {devices.length === 0 ? (
-              <Card padding="lg" className="text-center py-14">
-                <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-100 flex items-center justify-center mx-auto mb-4 text-blue-600">
-                  <Monitor className="w-8 h-8" />
-                </div>
-                <h3 className="text-base font-bold text-slate-900 mb-1">
+              <div className={`${CARD} px-6 py-14 text-center`}>
+                <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-lg bg-brand-blue-tint text-brand-blue" aria-hidden="true">
+                  <Monitor className="h-7 w-7" />
+                </span>
+                <h3 className="mb-1 text-lg font-semibold text-text-primary">
                   {t("devices.noDevicesConnected") || "No Presentation Devices Paired Yet"}
                 </h3>
-                <p className="text-xs sm:text-sm text-slate-500 max-w-md mx-auto mb-6 leading-relaxed">
+                <p className="mx-auto mb-6 max-w-md text-sm text-text-secondary">
                   {t("devices.noDevicesConnectedDescription") ||
                     "Pair MakeChurchEazy Studio on your laptop to unlock automated OBS sync, unlimited offline Bibles, and sermon speech-to-scripture."}
                 </p>
                 <div className="flex flex-wrap items-center justify-center gap-3">
-                  <Button
-                    size="sm"
-                    onClick={pairing.generate}
-                    disabled={pairing.generating || pairing.isActive}
-                    icon={<Plus className="w-4 h-4" />}
-                  >
-                    Generate Pairing Code
-                  </Button>
-                  <Link href="/downloads">
-                    <Button variant="secondary" size="sm" icon={<Download className="w-4 h-4" />}>
-                      Download Studio for Mac / Windows
-                    </Button>
+                  <button type="button" onClick={pairing.generate} disabled={pairing.generating || pairing.isActive} className={BTN_PRIMARY}>
+                    <Plus className="h-5 w-5" aria-hidden="true" />
+                    Generate pairing code
+                  </button>
+                  <Link href="/downloads" className={BTN_SECONDARY}>
+                    <Download className="h-5 w-5" aria-hidden="true" />
+                    Download Studio for Mac / Windows
                   </Link>
                 </div>
-              </Card>
+              </div>
             ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              <ul className="space-y-4">
                 {devices.map((device) => {
                   const deviceType = detectDeviceIcon(device.deviceName);
                   const isOnline = now - new Date(device.lastSeen).getTime() < 5 * 60 * 1000;
-
                   return (
-                    <Card key={device.id} padding="md" className="flex flex-col justify-between hover:border-slate-300 transition-all shadow-xs">
-                      <div>
-                        <div className="flex items-start justify-between gap-3 mb-3">
-                          <div className="flex items-center gap-3">
-                            <div className={`w-11 h-11 rounded-xl flex items-center justify-center shrink-0 border ${
-                              isOnline ? "bg-emerald-50 border-emerald-100 text-emerald-600" : "bg-slate-50 border-slate-200 text-slate-500"
-                            }`}>
-                              <DeviceIcon type={deviceType} className="w-5 h-5" />
-                            </div>
-                            <div>
-                              <div className="flex items-center gap-2">
-                                <h3 className="text-sm font-bold text-slate-900 truncate max-w-[180px] sm:max-w-[220px]">
-                                  {device.deviceName || t("devices.unknownDevice") || "Device"}
-                                </h3>
-                              </div>
-                              <p className="text-xs text-slate-500">
-                                {t("devices.lastSeenPrefix", { time: timeAgo(new Date(device.lastSeen), t) })}
-                              </p>
-                            </div>
-                          </div>
-
-                          <Badge variant={isOnline ? "success" : "default"} size="sm" dot>
-                            {isOnline ? t("devices.online") || "Online" : t("devices.offline") || "Offline"}
-                          </Badge>
-                        </div>
-
-                        <div className="bg-slate-50 rounded-xl p-3 text-xs text-slate-600 space-y-1 mb-4">
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-400">Node Type</span>
-                            <span className="font-medium text-slate-800">MakeChurchEazy Studio</span>
-                          </div>
-                          <div className="flex items-center justify-between">
-                            <span className="text-slate-400">Paired</span>
-                            <span className="font-medium text-slate-800">{formatDate(device.createdAt, t)}</span>
-                          </div>
-                        </div>
+                    <li key={device.id} className={`${CARD} flex flex-col overflow-hidden md:flex-row`}>
+                      <div className="flex shrink-0 items-center justify-center bg-gradient-to-br from-brand-blue-tint to-surface p-6 md:w-[34%]">
+                        {deviceType === "phone" ? (
+                          <span className="flex h-24 w-24 items-center justify-center rounded-2xl bg-surface text-brand-blue shadow-xs">
+                            <Smartphone className="h-12 w-12" aria-hidden="true" />
+                          </span>
+                        ) : (
+                          <StudioLaptop className="w-full max-w-[280px]" />
+                        )}
                       </div>
 
-                      <div className="flex items-center justify-between pt-3 border-t border-slate-100">
-                        <span className="text-[11px] text-slate-400 font-mono">
-                          ID: {device.id.slice(0, 8)}...
-                        </span>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          onClick={() => setDeviceToDelete(device)}
-                          className="text-red-600 hover:text-red-700 hover:bg-red-50 text-xs"
-                          icon={<Trash2 className="w-3.5 h-3.5 text-red-500" />}
-                        >
-                          Unpair Device
-                        </Button>
+                      <div className="flex min-w-0 flex-1 flex-col justify-between gap-5 border-t border-border-subtle p-6 md:border-l md:border-t-0">
+                        <div>
+                          <div className="flex flex-wrap items-center gap-3">
+                            <h3 className="truncate text-2xl font-bold tracking-tight text-text-primary">
+                              {device.deviceName || t("devices.unknownDevice") || "Device"}
+                            </h3>
+                            <span
+                              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-sm font-semibold ${
+                                isOnline ? "border-emerald-200 bg-emerald-50 text-emerald-700" : "border-border-subtle bg-elevated text-text-secondary"
+                              }`}
+                            >
+                              <span className={`h-2 w-2 rounded-full ${isOnline ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
+                              {isOnline ? t("devices.online") || "Online" : t("devices.offline") || "Offline"}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-base text-text-muted">{timeAgo(new Date(device.lastSeen), t)}</p>
+                        </div>
+
+                        <dl className="grid gap-4 sm:grid-cols-3 sm:gap-0 sm:divide-x sm:divide-border-subtle">
+                          <div className="sm:pr-6">
+                            <dt className="text-sm text-text-muted">App</dt>
+                            <dd className="text-base font-semibold text-text-primary">MakeChurchEazy Studio</dd>
+                          </div>
+                          <div className="sm:px-6">
+                            <dt className="text-sm text-text-muted">Paired</dt>
+                            <dd className="text-base font-semibold text-text-primary">{formatDate(device.createdAt, t)}</dd>
+                          </div>
+                          <div className="sm:pl-6">
+                            <dt className="text-sm text-text-muted">Device ID</dt>
+                            <dd className="flex items-center gap-2 text-base font-semibold text-text-primary">
+                              <span className="font-mono">{device.id.slice(0, 8)}…</span>
+                              <button
+                                type="button"
+                                onClick={() => copyDeviceId(device.id)}
+                                aria-label="Copy device ID"
+                                className="flex h-8 w-8 items-center justify-center rounded-md text-brand-blue hover:bg-brand-blue-tint focus-visible:outline-2 focus-visible:outline-brand-blue"
+                              >
+                                {copiedDeviceId === device.id ? <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" /> : <Copy className="h-4 w-4" aria-hidden="true" />}
+                              </button>
+                            </dd>
+                          </div>
+                        </dl>
+
+                        <div className="flex justify-end border-t border-border-subtle pt-3">
+                          <button
+                            type="button"
+                            onClick={() => setDeviceToDelete(device)}
+                            className="inline-flex items-center gap-2 rounded-md px-2 py-2 text-base font-semibold text-red-700 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-red-600"
+                          >
+                            <Trash2 className="h-5 w-5" aria-hidden="true" />
+                            Unpair device
+                          </button>
+                        </div>
                       </div>
-                    </Card>
+                    </li>
                   );
                 })}
-              </div>
+              </ul>
             )}
           </section>
 
-          {/* Web Dashboard Sessions — distinct secondary section */}
           {sessions.length > 0 && (
-            <section className="pt-4 border-t border-slate-200">
-              <div className="flex items-center justify-between mb-4">
-                <div>
-                  <h2 className="text-base font-bold text-slate-900 flex items-center gap-2">
-                    <Shield className="w-4 h-4 text-slate-500" />
-                    <span>Web Dashboard Logins</span>
-                  </h2>
-                  <p className="text-xs text-slate-500">
-                    Browsers currently signed into your online account portal.
-                  </p>
-                </div>
-                <Link
-                  href="/security"
-                  className="text-xs font-semibold text-blue-600 hover:underline flex items-center gap-1"
-                >
-                  Manage Security & 2FA →
+            <section aria-labelledby="web-logins-heading" className="space-y-4 pt-2">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2">
+                <SectionTitle icon={Shield} id="web-logins-heading">Web dashboard logins</SectionTitle>
+                <Link href="/security" className={`${LINK} text-base`}>
+                  Manage security & 2FA
+                  <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
                 </Link>
               </div>
 
-              <div className="bg-white rounded-2xl border border-slate-200 overflow-hidden divide-y divide-slate-100">
-                {sessions.slice(0, 5).map((s, i) => (
-                  <div key={s._id || s.sessionId || i} className="flex items-center justify-between p-4 hover:bg-slate-50/70 transition-colors">
-                    <div className="flex items-center gap-3">
-                      <div className="w-9 h-9 rounded-xl bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
-                        <DeviceIcon type={detectDeviceIcon(s.devicePlatform)} className="w-4 h-4" />
-                      </div>
-                      <div>
-                        <div className="flex items-center gap-2">
-                          <span className="text-xs font-bold text-slate-900">
-                            {s.browser || "Web Browser"} on {s.deviceOs || "Desktop"}
+              <div className={`${CARD} overflow-hidden p-2`}>
+                <div className="grid grid-cols-[1.4fr_1fr_1fr] gap-4 rounded-lg bg-elevated px-4 py-3 text-sm font-semibold text-text-secondary">
+                  <span>Browser</span>
+                  <span>Last active</span>
+                  <span>Status</span>
+                </div>
+                <ul className="divide-y divide-border-subtle px-2">
+                  {sessions.slice(0, 5).map((s, i) => (
+                    <li
+                      key={s._id || s.sessionId || i}
+                      title={s.location || s.ipAddress || undefined}
+                      className="grid grid-cols-[1.4fr_1fr_1fr] items-center gap-4 py-3.5"
+                    >
+                      <span className="flex min-w-0 items-center gap-3">
+                        <Globe className="h-5 w-5 shrink-0 text-text-muted" aria-hidden="true" />
+                        <span className="truncate text-base font-semibold text-text-primary">
+                          {s.browser || "Web Browser"} on {s.deviceOs || "Desktop"}
+                        </span>
+                        {s.isCurrent && (
+                          <span className="shrink-0 rounded-full border border-emerald-200 bg-emerald-50 px-2 py-0.5 text-xs font-semibold text-emerald-700">
+                            This browser
                           </span>
-                          {s.isCurrent && (
-                            <Badge variant="success" size="sm">This Browser</Badge>
-                          )}
-                        </div>
-                        <p className="text-[11px] text-slate-400 mt-0.5">
-                          {s.location || s.ipAddress || "Active session"} · {timeAgo(new Date(s.lastActive), t)}
-                        </p>
-                      </div>
-                    </div>
-                  </div>
-                ))}
+                        )}
+                      </span>
+                      <span className="text-base text-text-secondary">{agoLong(new Date(s.lastActive))}</span>
+                      <span className="text-base text-text-secondary">Active session</span>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </section>
           )}
-        </div>
+        </>
       )}
 
       {/* Confirmation Dialog for Unpairing */}

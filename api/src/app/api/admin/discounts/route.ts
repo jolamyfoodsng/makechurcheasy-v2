@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
+import { ObjectId } from "mongodb";
 import { requireAdmin } from "@/lib/adminAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 import clientPromise from "@/lib/mongodb";
 import { COLLECTIONS } from "@/lib/db";
 import { normalizeDiscountCode } from "@/lib/discounts";
@@ -22,7 +24,9 @@ export async function GET(req: NextRequest) {
     const client = await clientPromise;
     const db = client.db();
 
-    const [discounts, redemptions] = await Promise.all([
+    const now = new Date().toISOString();
+    const discountFilter = { offerCode: { $exists: true, $ne: null } };
+    const [discounts, redemptions, totalDiscounts, totalRedemptions, activeDiscounts] = await Promise.all([
       db
         .collection<Announcement>(COLLECTIONS.ANNOUNCEMENTS)
         .find({ offerCode: { $exists: true, $ne: null } })
@@ -35,6 +39,24 @@ export async function GET(req: NextRequest) {
         .sort({ createdAt: -1 })
         .limit(100)
         .toArray(),
+      db.collection<Announcement>(COLLECTIONS.ANNOUNCEMENTS).countDocuments(discountFilter),
+      db.collection(COLLECTIONS.DISCOUNT_REDEMPTIONS).countDocuments({}),
+      // Active = live, not expired and not used up (redemption cap reached).
+      db.collection<Announcement>(COLLECTIONS.ANNOUNCEMENTS).countDocuments({
+        ...discountFilter,
+        status: "active",
+        $and: [
+          { $or: [{ expiresAt: { $exists: false } }, { expiresAt: null }, { expiresAt: "" }, { expiresAt: { $gt: now } }] },
+          {
+            $expr: {
+              $or: [
+                { $not: [{ $gt: [{ $ifNull: ["$offerMaxRedemptions", 0] }, 0] }] },
+                { $lt: [{ $ifNull: ["$offerRedemptionCount", 0] }, "$offerMaxRedemptions"] },
+              ],
+            },
+          },
+        ],
+      } as any),
     ]);
 
     const serializedDiscounts = discounts.map((d) => ({
@@ -48,18 +70,13 @@ export async function GET(req: NextRequest) {
       _id: r._id.toString(),
     }));
 
-    const now = new Date().toISOString();
-    const activeDiscounts = serializedDiscounts.filter(
-      (d) => d.status === "active" && (!d.expiresAt || d.expiresAt > now)
-    );
-
     return NextResponse.json({
       discounts: serializedDiscounts,
       redemptions: serializedRedemptions,
       stats: {
-        totalDiscounts: serializedDiscounts.length,
-        activeDiscounts: activeDiscounts.length,
-        totalRedemptions: serializedRedemptions.length,
+        totalDiscounts,
+        activeDiscounts,
+        totalRedemptions,
       },
     });
   } catch (error) {
@@ -98,9 +115,11 @@ export async function POST(req: NextRequest) {
 
     const expiresInDays = Number(body.expiresInDays);
     const now = new Date();
-    const expiresAt = Number.isFinite(expiresInDays) && expiresInDays > 0
-      ? new Date(now.getTime() + expiresInDays * 86400000).toISOString()
-      : null;
+    // An offer for named people always gets a deadline (3 days unless the admin sets one), so their
+    // dashboard banner can show a countdown. Offers for everyone stay open-ended unless a time is set.
+    const isPersonal = targetEmails.length > 0;
+    const days = Number.isFinite(expiresInDays) && expiresInDays > 0 ? expiresInDays : isPersonal ? 3 : 0;
+    const expiresAt = days > 0 ? new Date(now.getTime() + days * 86400000).toISOString() : null;
 
     const claimUrl = `${APP_URL}/subscription/plans?promo=${encodeURIComponent(code)}&plan=${encodeURIComponent(plans[0] || "growth")}&billing=${encodeURIComponent(billingCycles[0] || "monthly")}`;
 
@@ -136,6 +155,13 @@ export async function POST(req: NextRequest) {
     const client = await clientPromise;
     const db = client.db();
     const result = await db.collection<Announcement>(COLLECTIONS.ANNOUNCEMENTS).insertOne(announcementDoc as any);
+    await logAuditEvent({
+      adminId: auth.adminUserId,
+      action: "discount_create",
+      target: { type: "discount", label: String(code), id: result.insertedId.toString() },
+      details: { percent: discountPercent, months: durationMonths, maxRedemptions, audience, emailed: Boolean(body.sendEmail) },
+      timestamp: new Date(),
+    });
 
     // ── Email dispatch (fire-and-forget) ──
     // Everyone is checked against the audience (not just the first few thousand
@@ -238,5 +264,36 @@ export async function POST(req: NextRequest) {
       { error: error instanceof Error ? error.message : "Failed to create discount" },
       { status: 500 }
     );
+  }
+}
+
+/** PATCH /api/admin/discounts — body { id, action: "revoke" | "restore" }. A revoked code stops working at once. */
+export async function PATCH(req: NextRequest) {
+  try {
+    const auth = await requireAdmin(req);
+    if (!auth.ok) return auth.response;
+    const body = (await req.json().catch(() => ({}))) as { id?: string; action?: string };
+    if (!body.id || !ObjectId.isValid(body.id) || (body.action !== "revoke" && body.action !== "restore")) {
+      return NextResponse.json({ error: "id and action (revoke or restore) are required." }, { status: 400 });
+    }
+    const client = await clientPromise;
+    const col = client.db().collection<Announcement>(COLLECTIONS.ANNOUNCEMENTS);
+    const updated = await col.findOneAndUpdate(
+      { _id: new ObjectId(body.id), offerCode: { $exists: true, $ne: null } } as never,
+      { $set: { status: body.action === "revoke" ? "archived" : "active", updatedAt: new Date().toISOString() } },
+      { returnDocument: "after" },
+    );
+    if (!updated) return NextResponse.json({ error: "Discount not found." }, { status: 404 });
+    await logAuditEvent({
+      adminId: auth.adminUserId,
+      action: body.action === "revoke" ? "discount_revoke" : "discount_create",
+      target: { type: "discount", label: String(updated.offerCode || ""), id: body.id },
+      details: { action: body.action },
+      timestamp: new Date(),
+    });
+    return NextResponse.json({ success: true, status: updated.status });
+  } catch (error) {
+    console.error("[AdminDiscounts PATCH] Error:", error);
+    return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }
 }

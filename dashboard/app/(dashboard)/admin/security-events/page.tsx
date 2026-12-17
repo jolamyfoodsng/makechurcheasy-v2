@@ -1,8 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { RefreshCw, ShieldAlert } from "lucide-react";
+import { RefreshCw } from "lucide-react";
 import Link from "next/link";
+import { AdminLoadError, AdminPage, AdminSkeleton, AdminTableSkeleton, formatAdminDate } from "@/components/admin/AdminUi";
 
 type EventType = "license_tamper" | "device_limit" | "license_unsigned";
 
@@ -29,34 +30,24 @@ const TYPE_META: Record<string, { label: string; hint: string; badge: string }> 
   license_tamper: {
     label: "License tamper",
     hint: "The desktop app rejected a license signature or found it altered.",
-    badge: "bg-red-900/40 text-red-300 border-red-700/50",
+    badge: "adm-badge--danger",
   },
   license_unsigned: {
     label: "Unsigned license",
     hint: "The server could not sign a license response (signing key missing).",
-    badge: "bg-amber-900/40 text-amber-300 border-amber-700/50",
+    badge: "adm-badge--warning",
   },
   device_limit: {
     label: "Device limit",
     hint: "An account tried to use more devices than its plan allows.",
-    badge: "bg-indigo-900/40 text-indigo-300 border-indigo-700/50",
+    badge: "adm-badge--info",
   },
 };
 
 const DAY_OPTIONS = [1, 7, 30, 90];
 
-function SkeletonBlock({ className }: { className?: string }) {
-  return <div className={`animate-pulse rounded-2xl bg-gray-800 ${className ?? ""}`} />;
-}
-
-function formatWhen(value: string | null): string {
-  if (!value) return "—";
-  const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleString();
-}
-
 function typeMeta(type: string) {
-  return TYPE_META[type] ?? { label: type, hint: "", badge: "bg-slate-800 text-slate-300 border-slate-600" };
+  return TYPE_META[type] ?? { label: type, hint: "", badge: "" };
 }
 
 export default function AdminSecurityEventsPage() {
@@ -66,6 +57,8 @@ export default function AdminSecurityEventsPage() {
   const [error, setError] = useState("");
   const [type, setType] = useState("");
   const [days, setDays] = useState(7);
+  const [updatedAt, setUpdatedAt] = useState<number | null>(null);
+  const [now, setNow] = useState(() => Date.now());
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -74,12 +67,13 @@ export default function AdminSecurityEventsPage() {
       const qs = new URLSearchParams({ days: String(days), limit: "200" });
       if (type) qs.set("type", type);
       const res = await fetch(`/api/admin/security-events?${qs.toString()}`, { credentials: "include" });
-      if (!res.ok) throw new Error("Failed to load security events");
+      if (!res.ok) throw new Error(`The server answered ${res.status}.`);
       const data = await res.json();
       setEvents(Array.isArray(data.events) ? data.events : []);
       setTopUsers(Array.isArray(data.topUsers) ? data.topUsers : []);
-    } catch (err: any) {
-      setError(err?.message || "Failed to load security events");
+      setUpdatedAt(Date.now());
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "The request failed.");
       setEvents([]);
       setTopUsers([]);
     } finally {
@@ -91,142 +85,143 @@ export default function AdminSecurityEventsPage() {
     void load();
   }, [load]);
 
-  const selectClass =
-    "h-10 px-3 rounded-xl border border-slate-700 text-sm bg-gray-900 text-slate-100 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors";
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), 5000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const updatedLabel = (() => {
+    if (!updatedAt) return "Not loaded yet";
+    const secs = Math.max(0, Math.round((now - updatedAt) / 1000));
+    return secs < 5 ? "Updated just now" : secs < 60 ? `Updated ${secs}s ago` : `Updated ${Math.floor(secs / 60)}m ago`;
+  })();
 
   return (
-    <div className="p-6 lg:p-8 space-y-6 max-w-[1400px] mx-auto">
-      <div>
-        <h1 className="text-2xl font-bold text-slate-50">Security Events</h1>
-        <p className="text-sm text-slate-400 mt-1">
-          Licence tampering, unsigned responses, and device-limit hits reported by the apps. Repeats from the same
-          device are collapsed to one entry per hour.
-        </p>
-      </div>
-
-      <div className="flex flex-wrap items-center gap-3">
-        <select value={type} onChange={(e) => setType(e.target.value)} className={selectClass} aria-label="Event type">
+    <AdminPage
+      title="Security events"
+      description="Licence tampering, unsigned responses, and device-limit hits reported by the apps. Repeats from the same device are collapsed to one entry per hour."
+      actions={
+        <>
+          <span className="adm-hint" aria-live="polite">
+            {updatedLabel}
+          </span>
+          <button type="button" className="adm-btn" onClick={() => void load()} disabled={loading}>
+            <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+            Refresh
+          </button>
+        </>
+      }
+    >
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
+        <select value={type} onChange={(e) => setType(e.target.value)} className="adm-input" style={{ width: "auto" }} aria-label="Event type">
           <option value="">All types</option>
           {Object.entries(TYPE_META).map(([value, meta]) => (
-            <option key={value} value={value}>{meta.label}</option>
+            <option key={value} value={value}>
+              {meta.label}
+            </option>
           ))}
         </select>
-        <select value={days} onChange={(e) => setDays(Number(e.target.value))} className={selectClass} aria-label="Time range">
+        <select value={days} onChange={(e) => setDays(Number(e.target.value))} className="adm-input" style={{ width: "auto" }} aria-label="Time range">
           {DAY_OPTIONS.map((d) => (
-            <option key={d} value={d}>{d === 1 ? "Last 24 hours" : `Last ${d} days`}</option>
+            <option key={d} value={d}>
+              {d === 1 ? "Last 24 hours" : `Last ${d} days`}
+            </option>
           ))}
         </select>
-        <button
-          type="button"
-          onClick={() => void load()}
-          disabled={loading}
-          className="h-10 px-3 inline-flex items-center gap-2 rounded-xl border border-slate-700 bg-gray-900 text-sm text-slate-200 hover:bg-gray-800 disabled:opacity-50 transition-colors"
-        >
-          <RefreshCw className={`w-4 h-4 ${loading ? "animate-spin" : ""}`} />
-          Refresh
-        </button>
       </div>
 
-      {error && (
-        <div className="px-4 py-2.5 rounded-xl text-sm bg-red-900/40 text-red-300 border border-red-700/50">{error}</div>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-[320px_1fr] items-start">
-        <div className="rounded-2xl bg-gray-900 border border-slate-700 overflow-hidden">
-          <div className="px-5 py-3.5 border-b border-slate-700">
-            <h2 className="text-sm font-semibold text-slate-100">Most flagged accounts</h2>
-            <p className="text-xs text-slate-500 mt-0.5">Highest event counts in this range</p>
+      {error ? (
+        <AdminLoadError what="security events" message={error} onRetry={() => void load()} />
+      ) : (
+        <div style={{ display: "grid", gap: 24, gridTemplateColumns: "repeat(auto-fit, minmax(300px, 1fr))", alignItems: "start" }}>
+          <div className="adm-card" style={{ overflow: "hidden" }}>
+            <div className="adm-card__head" style={{ display: "block" }}>
+              <h2 className="adm-card__title">Most flagged accounts</h2>
+              <p className="adm-hint">Highest event counts in this range</p>
+            </div>
+            {loading ? (
+              <div style={{ padding: 16, display: "grid", gap: 10 }} role="status" aria-label="Loading">
+                <AdminSkeleton height={40} />
+                <AdminSkeleton height={40} />
+                <AdminSkeleton height={40} />
+              </div>
+            ) : topUsers.length === 0 ? (
+              <p className="adm-empty">No flagged accounts.</p>
+            ) : (
+              <ul style={{ margin: 0, padding: 0, listStyle: "none" }}>
+                {topUsers.map((u) => (
+                  <li key={u.userId} style={{ padding: "12px 16px", borderBottom: "1px solid var(--mce-admin-border)" }}>
+                    <div style={{ display: "flex", justifyContent: "space-between", gap: 12 }}>
+                      <Link href={`/admin/users/${u.userId}`} style={{ color: "var(--mce-admin-accent-bright)", fontSize: 13, overflow: "hidden", textOverflow: "ellipsis" }}>
+                        {u.userId}
+                      </Link>
+                      <span style={{ fontWeight: 600, color: "var(--mce-admin-text)" }}>{u.count}</span>
+                    </div>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 4, marginTop: 6 }}>
+                      {u.types.map((t) => (
+                        <span key={t} className={`adm-badge ${typeMeta(t).badge}`}>
+                          {typeMeta(t).label}
+                        </span>
+                      ))}
+                    </div>
+                    <p className="adm-hint">Last: {formatAdminDate(u.lastAt)}</p>
+                  </li>
+                ))}
+              </ul>
+            )}
           </div>
-          {loading ? (
-            <div className="p-4 space-y-3">
-              <SkeletonBlock className="h-10" />
-              <SkeletonBlock className="h-10" />
-              <SkeletonBlock className="h-10" />
-            </div>
-          ) : topUsers.length === 0 ? (
-            <p className="px-5 py-8 text-center text-sm text-slate-500">No flagged accounts.</p>
-          ) : (
-            <ul>
-              {topUsers.map((u) => (
-                <li key={u.userId} className="px-5 py-3 border-b border-slate-700/50 last:border-0">
-                  <div className="flex items-center justify-between gap-3">
-                    <Link href={`/admin/users/${u.userId}`} className="text-sm font-medium text-indigo-300 hover:text-indigo-200 truncate">
-                      {u.userId}
-                    </Link>
-                    <span className="text-sm font-semibold text-slate-100">{u.count}</span>
-                  </div>
-                  <div className="mt-1 flex flex-wrap gap-1">
-                    {u.types.map((t) => (
-                      <span key={t} className={`text-[10px] px-1.5 py-0.5 rounded-md border ${typeMeta(t).badge}`}>
-                        {typeMeta(t).label}
-                      </span>
-                    ))}
-                  </div>
-                  <p className="text-[11px] text-slate-500 mt-1">Last: {formatWhen(u.lastAt)}</p>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
 
-        <div className="rounded-2xl bg-gray-900 border border-slate-700 overflow-hidden">
-          {loading ? (
-            <div className="p-6 space-y-3">
-              <SkeletonBlock className="h-12" />
-              <SkeletonBlock className="h-12" />
-              <SkeletonBlock className="h-12" />
-              <SkeletonBlock className="h-12" />
-            </div>
-          ) : events.length === 0 ? (
-            <div className="py-16 text-center">
-              <ShieldAlert className="w-10 h-10 text-slate-600 mx-auto mb-3" />
-              <p className="text-sm text-slate-400">No security events in this range.</p>
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b border-slate-700">
-                    <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider">When</th>
-                    <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider">Type</th>
-                    <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider">User / Device</th>
-                    <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden lg:table-cell">Version</th>
-                    <th className="text-left px-5 py-3.5 font-semibold text-slate-400 text-xs uppercase tracking-wider hidden xl:table-cell">IP</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {events.map((e) => {
-                    const meta = typeMeta(e.type);
-                    return (
-                      <tr key={e._id} className="border-b border-slate-700/50 last:border-0 hover:bg-gray-800/50 transition-colors align-top">
-                        <td className="px-5 py-3.5 text-slate-300 whitespace-nowrap">{formatWhen(e.createdAt)}</td>
-                        <td className="px-5 py-3.5">
-                          <span title={meta.hint} className={`inline-block text-xs px-2 py-0.5 rounded-md border ${meta.badge}`}>
-                            {meta.label}
-                          </span>
-                          {e.reason && <p className="text-xs text-slate-500 mt-1 break-all">{e.reason}</p>}
-                        </td>
-                        <td className="px-5 py-3.5">
-                          {e.userId ? (
-                            <Link href={`/admin/users/${e.userId}`} className="font-medium text-indigo-300 hover:text-indigo-200 break-all">
-                              {e.userId}
-                            </Link>
-                          ) : (
-                            <span className="text-slate-500">No user</span>
-                          )}
-                          {e.deviceId && <p className="text-xs text-slate-500 mt-0.5 break-all">{e.deviceId}</p>}
-                        </td>
-                        <td className="px-5 py-3.5 text-slate-300 hidden lg:table-cell">{e.appVersion || "—"}</td>
-                        <td className="px-5 py-3.5 text-slate-400 hidden xl:table-cell">{e.ip || "—"}</td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          )}
+          <div className="adm-card" style={{ overflow: "hidden", gridColumn: "span 2" }}>
+            {loading ? (
+              <AdminTableSkeleton rows={6} columns={5} />
+            ) : events.length === 0 ? (
+              <p className="adm-empty">No security events in this range.</p>
+            ) : (
+              <div className="adm-tablewrap">
+                <table className="adm-table">
+                  <thead>
+                    <tr>
+                      <th scope="col">When</th>
+                      <th scope="col">Type</th>
+                      <th scope="col">User / Device</th>
+                      <th scope="col">Version</th>
+                      <th scope="col">IP</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {events.map((e) => {
+                      const meta = typeMeta(e.type);
+                      return (
+                        <tr key={e._id} style={{ verticalAlign: "top" }}>
+                          <td style={{ whiteSpace: "nowrap" }}>{formatAdminDate(e.createdAt)}</td>
+                          <td>
+                            <span title={meta.hint} className={`adm-badge ${meta.badge}`}>
+                              {meta.label}
+                            </span>
+                            {e.reason ? <p className="adm-hint" style={{ wordBreak: "break-all" }}>{e.reason}</p> : null}
+                          </td>
+                          <td>
+                            {e.userId ? (
+                              <Link href={`/admin/users/${e.userId}`} style={{ color: "var(--mce-admin-accent-bright)", wordBreak: "break-all" }}>
+                                {e.userId}
+                              </Link>
+                            ) : (
+                              <span>No user</span>
+                            )}
+                            {e.deviceId ? <p className="adm-hint" style={{ wordBreak: "break-all" }}>{e.deviceId}</p> : null}
+                          </td>
+                          <td>{e.appVersion || "—"}</td>
+                          <td>{e.ip || "—"}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
-      </div>
-    </div>
+      )}
+    </AdminPage>
   );
 }

@@ -31,7 +31,7 @@ export function GET() {
 - Free EasyWorship and ProPresenter import on every plan.
 
 ## Plans
-- [Pricing](${SITE}/pricing): Free ($0), Basic, Growth and Pro. Feature availability varies by plan.
+- [Pricing](${SITE}/pricing): Free ($0), Basic and Growth. Feature availability varies by plan.
 - [Download](${SITE}/download): Windows and macOS installers.
 
 ## Features

@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
+import { logAuditEvent } from "@/lib/auditLog";
 import {
   createAnnouncement,
   getAnnouncementAdminInsights,
@@ -21,7 +22,7 @@ export async function GET(req: NextRequest) {
   if (!auth.ok) return auth.response;
 
   const rawRange = req.nextUrl.searchParams.get("range") || "weekly";
-  const range: AnnouncementInsightRange = ["daily", "weekly", "monthly"].includes(rawRange)
+  const range: AnnouncementInsightRange = ["daily", "weekly", "monthly", "quarterly"].includes(rawRange)
     ? rawRange as AnnouncementInsightRange
     : "weekly";
 
@@ -45,6 +46,13 @@ export async function POST(req: NextRequest) {
   try {
     const body = await req.json().catch(() => ({})) as AnnouncementInput;
     const announcement = await createAnnouncement(body, auth.adminUserId);
+    await logAuditEvent({
+      adminId: auth.adminUserId,
+      action: "announcement_publish",
+      target: { type: "announcement", label: String(announcement.title || body.title || "Announcement"), id: String(announcement._id || "") },
+      details: { audience: body.audience ?? null, status: announcement.status ?? null },
+      timestamp: new Date(),
+    });
     return NextResponse.json({ announcement: serializeAnnouncement(announcement) }, { status: 201 });
   } catch (error) {
     const message = error instanceof Error ? error.message : "Failed to create announcement";

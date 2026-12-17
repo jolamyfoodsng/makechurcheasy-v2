@@ -27,7 +27,7 @@ export class SubscriptionSigningConfigurationError extends Error {
 function normalizePrivateKeyEnv(raw: string): string {
   let value = raw.trim();
 
-  // Vercel/CI values are often stored as a JSON-quoted string. Parse it when
+  // Hosting/CI values are often stored as a JSON-quoted string. Parse it when
   // possible so escaped quotes and newlines are handled consistently.
   if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
     try {

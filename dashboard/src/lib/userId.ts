@@ -8,6 +8,8 @@
 const USER_ID_KEY = "userId";
 
 export function getUserId(): string | null {
+  // Pages can call this while rendering on the server, where there is no localStorage.
+  if (typeof window === "undefined") return null;
   return localStorage.getItem(USER_ID_KEY);
 }
 

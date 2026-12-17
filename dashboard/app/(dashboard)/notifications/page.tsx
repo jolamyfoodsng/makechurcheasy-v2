@@ -40,7 +40,11 @@ export default function NotificationsPage() {
       const res = await fetch("/api/notifications?limit=100", { credentials: "include" });
       if (!res.ok) throw new Error("Failed to load notifications");
       const data = await res.json();
-      setNotifications(Array.isArray(data.notifications) ? data.notifications : []);
+      setNotifications(
+        Array.isArray(data.notifications)
+          ? data.notifications.map((n: NotificationItem & { _id?: string }) => ({ ...n, id: String(n.id ?? n._id) }))
+          : [],
+      );
       setUnreadCount(typeof data.unreadCount === "number" ? data.unreadCount : 0);
     } catch (error) {
       console.error("[NotificationsPage] Failed to load notifications:", error);

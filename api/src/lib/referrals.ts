@@ -1,7 +1,8 @@
-import { ObjectId } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
 import { customAlphabet } from "nanoid";
 import clientPromise from "./mongodb";
 import { COLLECTIONS, ensureIndexes } from "./db";
+import { hasFutureDate } from "./adminSegments";
 import { reportReferralUsedToTelegram } from "./referralTelegramNotifications";
 import type { ReferralRecord } from "@/types/schemas";
 
@@ -112,6 +113,19 @@ function referralItemFromDoc(
     item.referrerUser = usersById.get(referral.referrerUserId) || null;
   }
   return item;
+}
+
+/**
+ * True only for someone who really pays: an active subscription with a price,
+ * not given by an admin, with time left. A plan handed out by an admin or the
+ * ambassador programme is not a sale and earns the referrer no payout.
+ */
+async function hasRealPayingSubscription(db: Db, userId: string): Promise<boolean> {
+  const subscriptions = await db
+    .collection(COLLECTIONS.SUBSCRIPTIONS)
+    .find({ userId, status: "active", price: { $gt: 0 }, adminManaged: { $ne: true } })
+    .toArray();
+  return subscriptions.some((subscription) => hasFutureDate(subscription.currentPeriodEnd));
 }
 
 export async function ensureReferralCodeForUser(userId: string): Promise<string> {
@@ -366,7 +380,7 @@ export async function applyReferralCode(
       { sort: { paidAt: -1, createdAt: -1 } },
     );
 
-  if (paidTransaction || (referredUser.plan && referredUser.plan !== "free")) {
+  if (paidTransaction || (await hasRealPayingSubscription(db, referredUserId))) {
     const marked = await markReferralPaidForUser(referredUserId, {
       plan: paidTransaction?.plan || referredUser.plan || null,
       amount: paidTransaction?.amount ?? null,
@@ -479,10 +493,15 @@ export async function getAdminReferralOverview(limit = 500) {
       .map((summary) => [summary.id, summary]),
   );
 
-  const paidSignups = referrals.filter((referral) => referral.status === "paid").length;
-  const totalSignups = referrals.length;
-  const referrers = new Set(referrals.map((referral) => referral.referrerUserId)).size;
-  const payoutsOwed = referrals.filter((referral) => referral.status === "paid" && !referral.payoutPaidAt).length;
+  // Stats come from the whole collection, not from the (capped) list above.
+  const referralsCol = db.collection<ReferralRecord>(COLLECTIONS.REFERRALS);
+  const [totalSignups, paidSignups, payoutsOwed, referrerIds] = await Promise.all([
+    referralsCol.countDocuments({}),
+    referralsCol.countDocuments({ status: "paid" }),
+    referralsCol.countDocuments({ status: "paid", payoutPaidAt: null }),
+    referralsCol.distinct("referrerUserId"),
+  ]);
+  const referrers = referrerIds.length;
 
   return {
     stats: {
@@ -542,7 +561,7 @@ export async function adminAssignReferral(params: {
   let isNew = false;
   let referralRecord: ReferralRecord;
 
-  const isPaid = (referredDoc.plan && referredDoc.plan !== "free");
+  const isPaid = await hasRealPayingSubscription(db, referredUserId);
 
   if (existingReferral) {
     await referralsCol.updateOne(

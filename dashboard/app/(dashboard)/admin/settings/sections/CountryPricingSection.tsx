@@ -8,13 +8,11 @@ import {
   Plus,
   Trash2,
   RefreshCw,
-  CheckCircle2,
-  AlertCircle,
   DollarSign,
   ToggleLeft,
   ToggleRight,
 } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { AdminModal, AdminConfirm, AdminLoadError, AdminSkeleton, useAdminToast, describeAdminError } from "@/components/admin/AdminUi";
 
 interface PlanPrice {
   monthly: number;
@@ -62,7 +60,10 @@ export function CountryPricingSection() {
   const [editData, setEditData] = useState<CountryEntry | null>(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [newCountry, setNewCountry] = useState({ code: "", ...EMPTY_COUNTRY });
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const { toasts, notify } = useAdminToast();
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
+  const [confirmBump, setConfirmBump] = useState(false);
 
   useEffect(() => {
     loadPricing();
@@ -71,21 +72,18 @@ export function CountryPricingSection() {
   const loadPricing = async () => {
     try {
       const res = await fetch("/api/admin/country-pricing");
-      if (res.ok) {
-        const data = await res.json();
-        setPricing(data);
-      }
+      if (!res.ok) throw new Error(`Failed to load country pricing (HTTP ${res.status})`);
+      const data = await res.json();
+      setPricing(data);
+      setLoadError(null);
     } catch (err) {
-      console.error("Failed to load country pricing:", err);
+      setLoadError(describeAdminError(err, undefined, "Failed to load country pricing"));
     } finally {
       setLoading(false);
     }
   };
 
-  const showToast = (type: "success" | "error", message: string) => {
-    setToast({ type, message });
-    setTimeout(() => setToast(null), 3000);
-  };
+  const showToast = (type: "success" | "error", message: string) => notify(type, message);
 
   const handleEdit = (code: string, entry: CountryEntry) => {
     setEditingCountry(code);
@@ -159,7 +157,6 @@ export function CountryPricingSection() {
   };
 
   const handleDelete = async (code: string) => {
-    if (!confirm(`Delete pricing for ${code}?`)) return;
     try {
       const res = await fetch("/api/admin/country-pricing", {
         method: "DELETE",
@@ -169,9 +166,13 @@ export function CountryPricingSection() {
       if (res.ok) {
         showToast("success", `${code} removed`);
         await loadPricing();
+      } else {
+        showToast("error", `Could not remove ${code} (HTTP ${res.status}). Try again.`);
       }
     } catch {
-      showToast("error", "Failed to delete");
+      showToast("error", "Could not remove the country. Check your connection and try again.");
+    } finally {
+      setConfirmDelete(null);
     }
   };
 
@@ -187,14 +188,15 @@ export function CountryPricingSection() {
       });
       if (res.ok) {
         await loadPricing();
+      } else {
+        showToast("error", `Could not update ${code} (HTTP ${res.status}). Try again.`);
       }
     } catch {
-      showToast("error", "Failed to toggle");
+      showToast("error", "Could not update the country. Check your connection and try again.");
     }
   };
 
   const handleBumpVersion = async () => {
-    if (!confirm("Bump pricing version? Existing subscriptions keep their current pricing.")) return;
     setBumping(true);
     try {
       const res = await fetch("/api/admin/country-pricing/version", {
@@ -204,11 +206,14 @@ export function CountryPricingSection() {
         const data = await res.json();
         showToast("success", `Version bumped to ${data.version}`);
         await loadPricing();
+      } else {
+        showToast("error", `Could not bump the version (HTTP ${res.status}). Try again.`);
       }
     } catch {
-      showToast("error", "Failed to bump version");
+      showToast("error", "Could not bump the version. Check your connection and try again.");
     } finally {
       setBumping(false);
+      setConfirmBump(false);
     }
   };
 
@@ -230,15 +235,26 @@ export function CountryPricingSection() {
 
   if (loading) {
     return (
+      <div className="space-y-6" role="status" aria-label="Loading country pricing">
+        <h2 className="text-lg font-semibold text-white">Country Pricing</h2>
+        <AdminSkeleton height={40} />
+        <AdminSkeleton height={256} />
+      </div>
+    );
+  }
+
+  if (loadError) {
+    return (
       <div className="space-y-6">
-        <div className="flex items-center gap-3">
-          <Globe className="w-5 h-5 text-slate-400" />
-          <h2 className="text-lg font-semibold text-white">Country Pricing</h2>
-        </div>
-        <div className="animate-pulse space-y-4">
-          <div className="h-10 bg-slate-800/60 rounded-xl" />
-          <div className="h-64 bg-slate-800/40 border border-slate-800 rounded-2xl" />
-        </div>
+        <h2 className="text-lg font-semibold text-white">Country Pricing</h2>
+        <AdminLoadError
+          what="country pricing"
+          message={loadError}
+          onRetry={() => {
+            setLoading(true);
+            loadPricing();
+          }}
+        />
       </div>
     );
   }
@@ -258,7 +274,7 @@ export function CountryPricingSection() {
         </div>
         <div className="flex items-center gap-2">
           <button
-            onClick={handleBumpVersion}
+            onClick={() => setConfirmBump(true)}
             disabled={bumping}
             className="flex items-center gap-2 px-3.5 py-2 text-sm font-medium text-slate-300 bg-slate-800/80 border border-slate-700 rounded-xl hover:bg-slate-700 hover:text-white disabled:opacity-50 transition-colors"
           >
@@ -276,17 +292,17 @@ export function CountryPricingSection() {
       </div>
 
       {/* Pricing Table */}
-      <div className="bg-[#0B101E] rounded-2xl border border-slate-800 overflow-hidden shadow-xl">
+      <div className="bg-slate-900/60 rounded-2xl border border-slate-800 overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
               <tr className="border-b border-slate-800 bg-slate-900/60">
-                <th className="text-left px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Country</th>
-                <th className="text-left px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Currency</th>
-                <th className="text-right px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Basic (mo)</th>
-                <th className="text-right px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Growth (mo)</th>
-                <th className="text-center px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Active</th>
-                <th className="text-right px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Actions</th>
+                <th scope="col" className="text-left px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Country</th>
+                <th scope="col" className="text-left px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Currency</th>
+                <th scope="col" className="text-right px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Basic (mo)</th>
+                <th scope="col" className="text-right px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Growth (mo)</th>
+                <th scope="col" className="text-center px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Active</th>
+                <th scope="col" className="text-right px-4 py-3.5 font-medium text-slate-400 text-xs uppercase tracking-wider">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/60">
@@ -296,7 +312,7 @@ export function CountryPricingSection() {
                   .map(([code, entry]) => (
                     <tr
                       key={code}
-                      className={`hover:bg-slate-800/40 transition-colors ${!entry.enabled ? "opacity-40" : ""
+                      className={`hover:bg-slate-800/40 transition-colors ${!entry.enabled ? "opacity-70" : ""
                         }`}
                     >
                       <td className="px-4 py-3.5">
@@ -317,13 +333,16 @@ export function CountryPricingSection() {
                       <td className="px-4 py-3.5 text-center">
                         <button
                           onClick={() => handleToggle(code, !entry.enabled)}
-                          className="text-slate-500 hover:text-slate-300 transition-colors inline-flex items-center justify-center"
+                          className="text-slate-500 hover:text-slate-300 transition-colors inline-flex items-center justify-center gap-1.5 text-xs"
+                          aria-pressed={entry.enabled}
+                          aria-label={`${entry.enabled ? "Disable" : "Enable"} pricing for ${code}`}
                         >
                           {entry.enabled ? (
                             <ToggleRight className="w-6 h-6 text-emerald-400" />
                           ) : (
                             <ToggleLeft className="w-6 h-6 text-slate-600" />
                           )}
+                          <span>{entry.enabled ? "On" : "Off"}</span>
                         </button>
                       </td>
                       <td className="px-4 py-3.5 text-right">
@@ -335,10 +354,11 @@ export function CountryPricingSection() {
                             Edit
                           </button>
                           <button
-                            onClick={() => handleDelete(code)}
+                            onClick={() => setConfirmDelete(code)}
                             className="p-1 text-slate-500 hover:text-rose-400 hover:bg-rose-500/10 rounded-lg transition-colors"
+                            aria-label={`Delete pricing for ${code}`}
                           >
-                            <Trash2 className="w-3.5 h-3.5" />
+                            <Trash2 className="w-3.5 h-3.5" aria-hidden="true" />
                           </button>
                         </div>
                       </td>
@@ -350,18 +370,44 @@ export function CountryPricingSection() {
       </div>
 
       {/* Edit Modal */}
-      {editingCountry && editData && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-150">
-          <div className="bg-[#0B101E] border border-slate-800 rounded-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto shadow-2xl">
-            <div className="p-6 border-b border-slate-800">
-              <h3 className="text-lg font-semibold text-white">
-                Edit {editingCountry} — {editData.country}
-              </h3>
-              <p className="text-sm text-slate-400 mt-1">
-                {editData.currencySymbol} {editData.currency}
-              </p>
-            </div>
-            <div className="p-6 space-y-6">
+      <AdminModal
+        open={Boolean(editingCountry && editData)}
+        title={editingCountry && editData ? `Edit ${editingCountry} - ${editData.country}` : "Edit country"}
+        description={editData ? `${editData.currencySymbol} ${editData.currency}` : undefined}
+        size="wide"
+        dirty
+        onClose={() => {
+          setEditingCountry(null);
+          setEditData(null);
+        }}
+        footer={
+          <>
+            <button
+                onClick={() => {
+                  setEditingCountry(null);
+                  setEditData(null);
+                }}
+                className="px-4 py-2 text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={saving}
+                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl shadow-lg shadow-indigo-600/20 disabled:opacity-50 transition-all"
+              >
+                {saving ? (
+                  <Loader2 className="w-4 h-4 animate-spin" />
+                ) : (
+                  <Save className="w-4 h-4" />
+                )}
+                Save Changes
+              </button>
+          </>
+        }
+      >
+        {editData ? (
+            <div className="space-y-6">
               {PLAN_TIERS.map((tier) => (
                 <div key={tier} className="space-y-2">
                   <h4 className="text-sm font-medium text-slate-300 capitalize">{tier}</h4>
@@ -388,41 +434,45 @@ export function CountryPricingSection() {
                 </div>
               ))}
             </div>
-            <div className="p-6 border-t border-slate-800 flex items-center justify-end gap-3">
-              <button
+        ) : null}
+      </AdminModal>
+
+      {/* Add Country Modal */}
+      <AdminModal
+        open={showAddModal}
+        title="Add country"
+        dirty
+        onClose={() => {
+          setShowAddModal(false);
+          setNewCountry({ code: "", ...EMPTY_COUNTRY });
+        }}
+        footer={
+          <>
+            <button
                 onClick={() => {
-                  setEditingCountry(null);
-                  setEditData(null);
+                  setShowAddModal(false);
+                  setNewCountry({ code: "", ...EMPTY_COUNTRY });
                 }}
                 className="px-4 py-2 text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors"
               >
                 Cancel
               </button>
               <button
-                onClick={handleSave}
+                onClick={handleAddCountry}
                 disabled={saving}
                 className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl shadow-lg shadow-indigo-600/20 disabled:opacity-50 transition-all"
               >
                 {saving ? (
                   <Loader2 className="w-4 h-4 animate-spin" />
                 ) : (
-                  <Save className="w-4 h-4" />
+                  <Plus className="w-4 h-4" />
                 )}
-                Save Changes
+                Add Country
               </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Add Country Modal */}
-      {showAddModal && (
-        <div className="fixed inset-0 bg-black/75 backdrop-blur-sm flex items-center justify-center z-50 p-4 animate-in fade-in duration-150">
-          <div className="bg-[#0B101E] border border-slate-800 rounded-2xl w-full max-w-md shadow-2xl">
-            <div className="p-6 border-b border-slate-800">
-              <h3 className="text-lg font-semibold text-white">Add Country</h3>
-            </div>
-            <div className="p-6 space-y-4">
+          </>
+        }
+      >
+            <div className="space-y-4">
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-xs font-medium text-slate-400 mb-1.5">Country Code (ISO 2)</label>
@@ -512,53 +562,34 @@ export function CountryPricingSection() {
                 </div>
               ))}
             </div>
-            <div className="p-6 border-t border-slate-800 flex items-center justify-end gap-3">
-              <button
-                onClick={() => {
-                  setShowAddModal(false);
-                  setNewCountry({ code: "", ...EMPTY_COUNTRY });
-                }}
-                className="px-4 py-2 text-sm font-medium text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleAddCountry}
-                disabled={saving}
-                className="flex items-center gap-2 px-4 py-2 text-sm font-medium text-white bg-indigo-600 hover:bg-indigo-500 rounded-xl shadow-lg shadow-indigo-600/20 disabled:opacity-50 transition-all"
-              >
-                {saving ? (
-                  <Loader2 className="w-4 h-4 animate-spin" />
-                ) : (
-                  <Plus className="w-4 h-4" />
-                )}
-                Add Country
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+      </AdminModal>
 
-      {/* Toast */}
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
-          <div
-            className={cn(
-              "flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl border backdrop-blur-md",
-              toast.type === "success"
-                ? "bg-slate-900/95 border-emerald-500/40 text-emerald-300 shadow-emerald-950/30"
-                : "bg-slate-900/95 border-rose-500/40 text-rose-300 shadow-rose-950/30"
-            )}
-          >
-            {toast.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-            ) : (
-              <AlertCircle className="w-4 h-4 shrink-0 text-rose-400" />
-            )}
-            <span>{toast.message}</span>
-          </div>
-        </div>
-      )}
+      {toasts}
+
+      <AdminConfirm
+        open={Boolean(confirmDelete)}
+        title="Delete country pricing"
+        consequences={[
+          "Checkout for this country falls back to default pricing.",
+          "Existing subscriptions keep the pricing they already have.",
+        ]}
+        target={confirmDelete ? `${confirmDelete} - ${pricing?.countries?.[confirmDelete]?.country ?? ""}` : undefined}
+        tone="danger"
+        confirmLabel="Delete pricing"
+        onConfirm={() => confirmDelete && handleDelete(confirmDelete)}
+        onCancel={() => setConfirmDelete(null)}
+      />
+
+      <AdminConfirm
+        open={confirmBump}
+        title="Bump pricing version"
+        consequences={["New subscriptions use the new pricing version. Existing subscriptions keep their current pricing."]}
+        target={`Current version ${pricing?.version || 1}`}
+        confirmLabel="Bump version"
+        busy={bumping}
+        onConfirm={handleBumpVersion}
+        onCancel={() => setConfirmBump(false)}
+      />
     </div>
   );
 }

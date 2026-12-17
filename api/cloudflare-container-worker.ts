@@ -38,14 +38,6 @@ const CONTAINER_ENV_NAMES = [
   "EMAIL_FALLBACK_PROVIDER",
   "EMAIL_PROVIDER",
   "EMAIL_REPLY_TO",
-  "ZOHO_CAMPAIGNS_CLIENT_ID",
-  "ZOHO_CAMPAIGNS_CLIENT_SECRET",
-  "ZOHO_CAMPAIGNS_REFRESH_TOKEN",
-  "ZOHO_CAMPAIGNS_NEW_SIGNUPS_LIST_KEY",
-  "ZOHO_CAMPAIGNS_SIGNUP_LIST_KEY",
-  "ZOHO_CAMPAIGNS_SIGNUP_FORM_DISABLED",
-  "ZOHO_CAMPAIGNS_SYNC_CRON_SECRET",
-  "ZOHO_CAMPAIGNS_CONTACT_SYNC_LIST_KEYS",
   "CLOUDFLARE_EMAIL_ACCOUNT_ID",
   "CLOUDFLARE_EMAIL_API_TOKEN",
   "FLW_API_BASE_URL",
@@ -100,6 +92,11 @@ const CONTAINER_ENV_NAMES = [
   "TELEGRAM_API_ERROR_COOLDOWN_MS",
   "TELEGRAM_BOT_TOKEN",
   "TELEGRAM_CHAT_ID",
+  "TELEGRAM_CRON_BOT_TOKEN",
+  "TELEGRAM_CRON_CHAT_ID",
+  "TELEGRAM_ADMIN_CHAT_IDS",
+  "TELEGRAM_ADMIN_USER_IDS",
+  "TELEGRAM_WEBHOOK_SECRET",
   "TELEGRAM_NOTIFICATION_TIMEZONE",
   "AUTH_URL",
   "TRIAL_ABUSE_SALT",
@@ -185,6 +182,39 @@ export class MceApiContainer extends Container {
   envVars = buildContainerEnv(cloudflareEnv as unknown as Record<string, unknown>);
 }
 
+/**
+ * Telegram alert for cron problems that happen before the API can report them itself
+ * (missing secret, rejected secret, container down). Held back to one per cron per hour.
+ */
+const edgeAlertSentAt = new Map<string, number>();
+async function alertCronEdgeFailure(workerEnv: WorkerEnv, cron: string, reason: string): Promise<void> {
+  try {
+    const env = workerEnv as Record<string, unknown>;
+    const token = String(env.TELEGRAM_BOT_TOKEN || "").trim();
+    const chatId = String(env.TELEGRAM_CHAT_ID || "").trim();
+    if (!token || !chatId) return;
+    const last = edgeAlertSentAt.get(cron) || 0;
+    if (Date.now() - last < 60 * 60 * 1000) return;
+    edgeAlertSentAt.set(cron, Date.now());
+    const esc = (v: string) => v.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+    const text = [
+      "🔴 <b>Scheduled jobs are not running</b>",
+      `<b>Schedule:</b> <code>${esc(cron || "unknown")}</code>`,
+      `<b>Time:</b> ${new Date().toISOString()}`,
+      `<b>Problem:</b> ${esc(reason)}`,
+      "",
+      "Repeat alerts for this schedule are held back for 1 hour.",
+    ].join("\n");
+    await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ chat_id: chatId, text, parse_mode: "HTML", disable_web_page_preview: true }),
+    });
+  } catch (err) {
+    console.warn("[Cloudflare Cron] Telegram alert failed:", err instanceof Error ? err.message : err);
+  }
+}
+
 export default {
   async fetch(request: Request, workerEnv: WorkerEnv): Promise<Response> {
     const url = new URL(request.url);
@@ -200,30 +230,10 @@ export default {
 
   async scheduled(controller: ScheduledController, workerEnv: WorkerEnv, ctx: ExecutionContext): Promise<void> {
     const cron = controller.cron || "";
-    const zohoSyncSecret = String((workerEnv as Record<string, unknown>).ZOHO_CAMPAIGNS_SYNC_CRON_SECRET || "");
-    if (cron === "*/15 * * * *" && zohoSyncSecret) {
-      const container = getContainer(workerEnv.MCE_API_CONTAINER, API_CONTAINER_INSTANCE);
-      const zohoSyncUrl = "http://localhost:3000/api/cron/zoho-campaigns-sync";
-      ctx.waitUntil(
-        container.fetch(new Request(zohoSyncUrl, {
-          method: "POST",
-          headers: { authorization: `Bearer ${zohoSyncSecret}` },
-        })).then(async (res) => {
-          if (!res.ok) {
-            console.error(`[Cloudflare Cron] Zoho signup retry failed: HTTP ${res.status}`);
-            return;
-          }
-          const result = await res.json().catch(() => ({}));
-          console.log("[Cloudflare Cron] Zoho signup retry completed", result);
-        }).catch((err) => {
-          console.error("[Cloudflare Cron] Error triggering Zoho signup retry:", err);
-        }),
-      );
-    }
-
     const cronSecret = String((workerEnv as Record<string, unknown>).CRON_SECRET || "");
     if (!cronSecret) {
       console.error("[Cloudflare Cron] CRON_SECRET is not configured; skipping generic scheduled jobs");
+      ctx.waitUntil(alertCronEdgeFailure(workerEnv, cron, "CRON_SECRET is not set on the worker, so every scheduled job is being skipped."));
       return;
     }
     const container = getContainer(workerEnv.MCE_API_CONTAINER, API_CONTAINER_INSTANCE);
@@ -245,12 +255,24 @@ export default {
           if (!res.ok) {
             const body = await res.text().catch(() => "");
             console.error(`[Cloudflare Cron] Scheduled job failed for ${cron}: HTTP ${res.status}`, body);
+            await alertCronEdgeFailure(
+              workerEnv,
+              cron,
+              res.status === 401
+                ? "The API rejected the cron secret (HTTP 401). The secret on the worker and the API do not match."
+                : `The API returned HTTP ${res.status}. ${body.slice(0, 200)}`,
+            );
           } else {
             console.log(`[Cloudflare Cron] Scheduled job succeeded for ${cron}`);
           }
         })
         .catch((err) => {
           console.error(`[Cloudflare Cron] Error triggering scheduled job ${cron}:`, err);
+          return alertCronEdgeFailure(
+            workerEnv,
+            cron,
+            `Could not reach the API container: ${err instanceof Error ? err.message : String(err)}`,
+          );
         }),
     );
   },

@@ -26,6 +26,7 @@ import {
   X,
   XCircle,
 } from "lucide-react";
+import { AdminLoadError, AdminModal, AdminPage, describeAdminError, useAdminToast } from "@/components/admin/AdminUi";
 
 type EmailPreview = {
   id: string;
@@ -127,7 +128,7 @@ export default function AdminEmailPreviewsPage() {
   const [showTestModal, setShowTestModal] = useState(false);
   const [testEmailAddress, setTestEmailAddress] = useState("admin@example.com");
   const [sendingTest, setSendingTest] = useState(false);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const { toasts, notify } = useAdminToast();
 
   const searchInputRef = useRef<HTMLInputElement>(null);
 
@@ -138,12 +139,12 @@ export default function AdminEmailPreviewsPage() {
     try {
       const res = await fetch("/api/admin/email-previews", { credentials: "include" });
       const body = (await res.json().catch(() => ({}))) as Partial<PreviewResponse> & { error?: string };
-      if (!res.ok) throw new Error(body.error || "Failed to load email previews");
+      if (!res.ok) throw new Error(describeAdminError(body.error, res.status, "Could not load email previews"));
       const next = body.previews || [];
       setPreviews(next);
       setSelectedId((current) => (current && next.some((p) => p.id === current) ? current : next[0]?.id || null));
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Failed to load email previews");
+      setError(describeAdminError(loadError, undefined, "Could not load email previews"));
     } finally {
       setLoading(false);
       setRefreshing(false);
@@ -236,20 +237,12 @@ export default function AdminEmailPreviewsPage() {
         }),
       });
       const data = await res.json().catch(() => ({}));
-      if (!res.ok) throw new Error(data.error || "Failed to send test email");
+      if (!res.ok) throw new Error(describeAdminError(data.error, res.status, "Could not send the test email"));
 
-      setToast({
-        type: "success",
-        message: `Test email "${selected.name}" sent to ${testEmailAddress}`,
-      });
+      notify("success", `Test email "${selected.name}" sent to ${testEmailAddress}.`);
       setShowTestModal(false);
-      setTimeout(() => setToast(null), 4000);
     } catch (err) {
-      setToast({
-        type: "error",
-        message: err instanceof Error ? err.message : "Failed to send test email",
-      });
-      setTimeout(() => setToast(null), 5000);
+      notify("error", describeAdminError(err, undefined, "Could not send the test email"));
     } finally {
       setSendingTest(false);
     }
@@ -264,68 +257,30 @@ export default function AdminEmailPreviewsPage() {
       : { label: "May Truncate", color: "text-amber-400 bg-amber-500/10 border-amber-500/20" };
 
   return (
-    <div className="mx-auto flex h-[calc(100vh-68px)] max-w-[1720px] flex-col gap-4 overflow-hidden p-4 sm:p-6 lg:p-8">
-      {/* ── Top Header ── */}
-      <div className="flex shrink-0 flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-        <div className="flex items-center gap-3.5">
-          <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-indigo-500/10 text-indigo-400 border border-indigo-500/20 shadow-lg shadow-indigo-950/20 shrink-0">
-            <Mail className="h-5 w-5" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <h1 className="text-2xl font-bold tracking-tight text-white">Email Preview Center</h1>
-              <span className="inline-flex items-center gap-1 rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-0.5 text-xs font-semibold text-indigo-300">
-                <Sparkles className="h-3 w-3" /> Live Studio
-              </span>
-            </div>
-            <p className="mt-0.5 text-xs text-slate-400">
-              Interactive design studio for all platform lifecycle, security, billing, and auth emails.
-            </p>
-          </div>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-3 rounded-xl border border-slate-800 bg-[#0B101E] px-3.5 py-2">
-            <div className="text-xs">
-              <span className="text-slate-500 font-medium uppercase tracking-wider text-[10px]">Templates</span>
-              <p className="font-bold text-white text-sm leading-tight">{previews.length}</p>
-            </div>
-            <div className="h-6 w-px bg-slate-800" />
-            <div className="text-xs">
-              <span className="text-slate-500 font-medium uppercase tracking-wider text-[10px]">Categories</span>
-              <p className="font-bold text-white text-sm leading-tight">{Math.max(categories.length - 1, 0)}</p>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={() => void load(true)}
-            disabled={refreshing}
-            className="inline-flex h-10 items-center gap-2 rounded-xl border border-slate-700/80 bg-slate-800/80 px-3.5 text-xs font-semibold text-slate-200 hover:bg-slate-700 hover:text-white transition-colors disabled:opacity-50"
-            title="Reload email templates"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} />
+    <AdminPage
+      wide
+      title="Email previews"
+      description={`Review every lifecycle, security, billing and auth email before it goes out. ${previews.length} templates in ${Math.max(categories.length - 1, 0)} categories.`}
+      actions={
+        <>
+          <button type="button" onClick={() => void load(true)} disabled={refreshing} className="adm-btn" title="Reload email templates">
+            <RefreshCw className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
             Refresh
           </button>
-
-          {selected && (
-            <button
-              type="button"
-              onClick={() => setShowTestModal(true)}
-              className="inline-flex h-10 items-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 px-4 text-xs font-semibold text-white shadow-lg shadow-indigo-600/20 transition-all"
-            >
-              <Send className="h-3.5 w-3.5" />
-              Send Test Email
+          {selected ? (
+            <button type="button" onClick={() => setShowTestModal(true)} className="adm-btn adm-btn--primary">
+              <Send className="h-3.5 w-3.5" aria-hidden="true" />
+              Send test email
             </button>
-          )}
-        </div>
-      </div>
-
-      {error ? (
-        <div className="shrink-0 rounded-2xl border border-rose-500/30 bg-rose-500/10 px-4 py-3 text-sm text-rose-300 flex items-center gap-3">
-          <AlertCircle className="h-5 w-5 shrink-0 text-rose-400" />
-          <span>{error}</span>
-        </div>
+          ) : null}
+        </>
+      }
+    >
+    <div className="flex flex-col gap-4" style={{ height: "max(560px, calc(100dvh - 190px))" }}>
+      {error && previews.length === 0 ? (
+        <AdminLoadError what="email previews" message={error} onRetry={() => void load(true)} />
+      ) : error ? (
+        <AdminLoadError what="email previews" message={`${error} The templates shown may be out of date.`} onRetry={() => void load(true)} />
       ) : null}
 
       {/* ── Main Dual-Pane Workspace ── */}
@@ -363,7 +318,7 @@ export default function AdminEmailPreviewsPage() {
                     key={item}
                     type="button"
                     onClick={() => setCategory(item)}
-                    className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-[11px] font-semibold transition-all ${
+                    className={`inline-flex h-7 shrink-0 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-semibold transition-all ${
                       active
                         ? "border-indigo-500 bg-indigo-600 text-white shadow-sm"
                         : "border-slate-800 bg-slate-900/60 text-slate-400 hover:border-slate-700 hover:text-slate-200"
@@ -371,7 +326,7 @@ export default function AdminEmailPreviewsPage() {
                   >
                     <span>{item}</span>
                     <span
-                      className={`rounded-full px-1.5 py-0.2 text-[10px] font-bold ${
+                      className={`rounded-full px-1.5 py-0.2 text-xs font-bold ${
                         active ? "bg-indigo-700/60 text-indigo-100" : "bg-slate-800 text-slate-400"
                       }`}
                     >
@@ -388,7 +343,7 @@ export default function AdminEmailPreviewsPage() {
             {loading ? (
               <div className="space-y-2 p-1">
                 {Array.from({ length: 6 }).map((_, i) => (
-                  <div key={i} className="h-24 animate-pulse rounded-xl bg-slate-800/40 border border-slate-800" />
+                  <div key={i} className="adm-skeleton h-24" />
                 ))}
               </div>
             ) : filtered.length === 0 ? (
@@ -412,15 +367,12 @@ export default function AdminEmailPreviewsPage() {
                         : "border-slate-800/80 bg-slate-900/50 hover:bg-slate-800/50 hover:border-slate-700"
                     }`}
                   >
-                    {active && (
-                      <div className="absolute left-0 top-3 bottom-3 w-1 rounded-r-full bg-indigo-500" />
-                    )}
                     <div className="flex items-center justify-between gap-2">
-                      <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-[10px] font-bold ${config.badge}`}>
+                      <span className={`inline-flex items-center gap-1.5 rounded-md border px-2 py-0.5 text-xs font-bold ${config.badge}`}>
                         <span className={`h-1.5 w-1.5 rounded-full ${config.dot}`} />
                         {preview.category}
                       </span>
-                      <span className="text-[10px] text-slate-500 font-medium truncate max-w-[150px]">
+                      <span className="text-xs text-slate-500 font-medium truncate max-w-[150px]">
                         {preview.trigger}
                       </span>
                     </div>
@@ -429,11 +381,11 @@ export default function AdminEmailPreviewsPage() {
                       {preview.name}
                     </h3>
 
-                    <p className="mt-1 line-clamp-1 text-[11px] font-medium text-slate-400">
+                    <p className="mt-1 line-clamp-1 text-xs font-medium text-slate-400">
                       {preview.subject}
                     </p>
 
-                    <p className="mt-1 line-clamp-1 text-[11px] text-slate-500">
+                    <p className="mt-1 line-clamp-1 text-xs text-slate-500">
                       {preview.description}
                     </p>
                   </button>
@@ -595,8 +547,8 @@ export default function AdminEmailPreviewsPage() {
                   <div className="flex items-center justify-between gap-3 rounded-xl border border-slate-800/90 bg-slate-900/90 px-3.5 py-2">
                     <div className="min-w-0">
                       <div className="flex items-center gap-2">
-                        <span className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Subject:</span>
-                        <span className={`inline-flex items-center rounded-md border px-1.5 py-0.2 text-[10px] font-semibold ${subjectRating.color}`}>
+                        <span className="text-xs font-bold uppercase tracking-wider text-slate-500">Subject:</span>
+                        <span className={`inline-flex items-center rounded-md border px-1.5 py-0.2 text-xs font-semibold ${subjectRating.color}`}>
                           {subjectLength} chars · {subjectRating.label}
                         </span>
                       </div>
@@ -667,13 +619,13 @@ export default function AdminEmailPreviewsPage() {
                     >
                       {/* Simulated Mobile Device Notch / Chrome */}
                       {viewport === "mobile" && (
-                        <div className="bg-slate-900 px-6 py-2.5 text-white flex items-center justify-between text-[11px] font-semibold border-b border-slate-800 select-none">
+                        <div className="bg-slate-900 px-6 py-2.5 text-white flex items-center justify-between text-xs font-semibold border-b border-slate-800 select-none">
                           <span>9:41</span>
                           <div className="h-4 w-20 rounded-full bg-slate-800 flex items-center justify-center">
                             <div className="h-2.5 w-2.5 rounded-full bg-slate-950" />
                           </div>
                           <div className="flex items-center gap-1">
-                            <span className="text-[9px]">5G</span>
+                            <span className="text-xs">5G</span>
                             <div className="h-2 w-4 rounded-sm border border-white flex items-center p-0.2">
                               <div className="h-full w-full bg-white rounded-2xs" />
                             </div>
@@ -708,19 +660,19 @@ export default function AdminEmailPreviewsPage() {
                             Inbox Simulation (Gmail / Apple Mail)
                           </span>
                         </div>
-                        <span className="text-[11px] text-slate-400">Primary Tab</span>
+                        <span className="text-xs text-slate-400">Primary Tab</span>
                       </div>
 
                       {/* Mock Inbox Row */}
                       <div className="rounded-xl border border-slate-800/80 bg-slate-900/90 p-4 transition-all hover:border-slate-700">
                         <div className="flex items-start gap-3.5">
-                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-tr from-indigo-600 to-indigo-400 font-bold text-white text-xs shadow-md">
+                          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full font-bold text-xs" style={{ background: "var(--mce-admin-accent)", color: "#fff" }}>
                             MC
                           </div>
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center justify-between gap-2">
                               <p className="text-xs font-bold text-white">MakeChurchEazy</p>
-                              <span className="text-[11px] text-slate-500 font-medium">10:42 AM</span>
+                              <span className="text-xs text-slate-500 font-medium">10:42 AM</span>
                             </div>
                             <p className="mt-0.5 text-xs font-semibold text-slate-100 truncate">
                               {selected.subject}
@@ -778,7 +730,7 @@ export default function AdminEmailPreviewsPage() {
                         {copiedKind === "html" ? "Copied" : "Copy HTML"}
                       </button>
                     </div>
-                    <pre className="max-h-[640px] whitespace-pre-wrap rounded-2xl border border-slate-800 bg-slate-950 p-5 font-mono text-[11px] leading-relaxed text-slate-300 shadow-xl overflow-auto">
+                    <pre className="max-h-[640px] whitespace-pre-wrap rounded-2xl border border-slate-800 bg-slate-950 p-5 font-mono text-xs leading-relaxed text-slate-300 shadow-xl overflow-auto">
                       {selected.html}
                     </pre>
                   </div>
@@ -800,88 +752,36 @@ export default function AdminEmailPreviewsPage() {
         </section>
       </div>
 
-      {/* ── Send Test Email Modal ── */}
-      {showTestModal && selected && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-sm animate-in fade-in duration-150">
-          <div className="w-full max-w-md rounded-2xl border border-slate-800 bg-[#0B101E] p-6 shadow-2xl">
-            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
-              <div className="flex items-center gap-2">
-                <Send className="h-4 w-4 text-indigo-400" />
-                <h3 className="text-base font-bold text-white">Send Test Email</h3>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowTestModal(false)}
-                className="text-slate-500 hover:text-slate-300"
-              >
-                <X className="h-4 w-4" />
-              </button>
-            </div>
-
-            <form onSubmit={handleSendTestEmail} className="mt-4 space-y-4">
-              <div>
-                <p className="text-xs font-semibold text-slate-400">Template</p>
-                <p className="mt-0.5 text-sm font-semibold text-white">{selected.name}</p>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-slate-300 mb-1.5">
-                  Recipient Email Address
-                </label>
-                <input
-                  type="email"
-                  required
-                  value={testEmailAddress}
-                  onChange={(e) => setTestEmailAddress(e.target.value)}
-                  placeholder="name@example.com"
-                  className="w-full h-11 px-3.5 rounded-xl border border-slate-700 bg-slate-900 text-sm text-white placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500 transition-colors"
-                />
-                <p className="mt-1.5 text-[11px] text-slate-500">
-                  In development mode, this will deliver directly to your local MailDev inbox (<a href="http://localhost:1080" target="_blank" rel="noreferrer" className="text-indigo-400 hover:underline">localhost:1080</a>).
-                </p>
-              </div>
-
-              <div className="flex items-center justify-end gap-2.5 pt-2 border-t border-slate-800">
-                <button
-                  type="button"
-                  onClick={() => setShowTestModal(false)}
-                  className="px-4 py-2 text-xs font-semibold text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-colors"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={sendingTest}
-                  className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-semibold text-xs transition shadow-lg shadow-indigo-600/20 disabled:opacity-50"
-                >
-                  {sendingTest ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Send className="h-3.5 w-3.5" />}
-                  {sendingTest ? "Sending..." : "Send Test Now"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
-      )}
-
-      {/* ── Toast Notification ── */}
-      {toast && (
-        <div className="fixed top-4 right-4 z-50 animate-in fade-in slide-in-from-top-2 duration-200">
-          <div
-            className={`flex items-center gap-3 px-4 py-3 rounded-xl text-sm font-medium shadow-2xl border backdrop-blur-md ${
-              toast.type === "success"
-                ? "bg-slate-900/95 border-emerald-500/40 text-emerald-300 shadow-emerald-950/30"
-                : "bg-slate-900/95 border-rose-500/40 text-rose-300 shadow-rose-950/30"
-            }`}
-          >
-            {toast.type === "success" ? (
-              <CheckCircle2 className="w-4 h-4 shrink-0 text-emerald-400" />
-            ) : (
-              <XCircle className="w-4 h-4 shrink-0 text-rose-400" />
-            )}
-            <span>{toast.message}</span>
-          </div>
-        </div>
-      )}
+      <AdminModal
+        open={showTestModal && Boolean(selected)}
+        title="Send test email"
+        dirty={testEmailAddress !== "admin@example.com"}
+        onClose={() => !sendingTest && setShowTestModal(false)}
+        footer={
+          <>
+            <button type="button" className="adm-btn" onClick={() => setShowTestModal(false)} disabled={sendingTest}>
+              Cancel
+            </button>
+            <button type="submit" form="send-test-email-form" className="adm-btn adm-btn--primary" disabled={sendingTest}>
+              {sendingTest ? "Sending…" : "Send test now"}
+            </button>
+          </>
+        }
+      >
+        <form id="send-test-email-form" onSubmit={handleSendTestEmail}>
+          <p className="adm-hint">Template</p>
+          <p style={{ color: "var(--mce-admin-text)", fontWeight: 500 }}>{selected?.name}</p>
+          <label style={{ display: "block", marginTop: 12 }}>
+            <span className="adm-label">Recipient email address</span>
+            <input type="email" required value={testEmailAddress} onChange={(e) => setTestEmailAddress(e.target.value)} placeholder="name@example.com" className="adm-input" data-autofocus />
+          </label>
+          <p className="adm-hint" style={{ marginTop: 8 }}>
+            In development mode, this delivers to your local MailDev inbox (<a href="http://localhost:1080" target="_blank" rel="noreferrer" style={{ color: "var(--mce-admin-accent-bright)" }}>localhost:1080</a>).
+          </p>
+        </form>
+      </AdminModal>
+      {toasts}
     </div>
+    </AdminPage>
   );
 }

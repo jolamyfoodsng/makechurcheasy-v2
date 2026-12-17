@@ -1,6 +1,7 @@
 "use client";
 
 import { Plus, Trash2 } from "lucide-react";
+import { AdminLoadError, AdminSkeleton } from "@/components/admin/AdminUi";
 import {
   type OfferLadder,
   type OfferPlan,
@@ -90,7 +91,11 @@ function RungEditor({
             {index === 0
               ? ladder.trigger === "trial_expired"
                 ? `${rung.waitDays} day${rung.waitDays === 1 ? "" : "s"} after the trial ends`
-                : "As soon as someone qualifies"
+                : ladder.trigger === "downgraded_to_free"
+                  ? `${rung.waitDays} day${rung.waitDays === 1 ? "" : "s"} after they moved back to Free`
+                  : ladder.trigger === "ladder_restart"
+                    ? `${rung.waitDays === 0 ? "As soon as" : `${rung.waitDays} days after`} the ${ladder.cooldownDays}-day cooldown ends`
+                    : "As soon as someone qualifies"
               : `${rung.waitDays} day${rung.waitDays === 1 ? "" : "s"} after the previous offer closes`}
             , open for {rung.openDays} day{rung.openDays === 1 ? "" : "s"}
           </div>
@@ -212,9 +217,31 @@ function RungEditor({
   );
 }
 
-export function LadderEditor({ ladder, onChange }: { ladder: OfferLadder; onChange: (ladder: OfferLadder) => void }) {
+export function LadderEditor({
+  ladder,
+  onChange,
+  loading = false,
+  error = null,
+}: {
+  ladder: OfferLadder;
+  onChange: (ladder: OfferLadder) => void;
+  loading?: boolean;
+  error?: string | null;
+}) {
   const updateRung = (index: number, rung: OfferRung) =>
     onChange({ ...ladder, rungs: ladder.rungs.map((item, i) => (i === index ? rung : item)) });
+
+  if (loading) {
+    return (
+      <div className="space-y-3" role="status" aria-label="Loading ladder">
+        <AdminSkeleton height={36} />
+        <AdminSkeleton height={120} />
+      </div>
+    );
+  }
+  if (error) {
+    return <AdminLoadError what={`the ${ladder.name} ladder`} message={error} />;
+  }
 
   return (
     <div className="space-y-4">
@@ -251,6 +278,61 @@ export function LadderEditor({ ladder, onChange }: { ladder: OfferLadder; onChan
         </div>
       ) : null}
 
+      <div className="grid gap-4 md:grid-cols-3">
+        <div>
+          <label className="adm-label">Leave them alone if they used the app in the last</label>
+          <div className="flex items-center gap-2">
+            <input
+              type="number"
+              className="adm-input"
+              min={0}
+              max={60}
+              value={ladder.pauseIfActiveDays}
+              onChange={(event) => onChange({ ...ladder, pauseIfActiveDays: Math.min(60, Math.max(0, Number(event.target.value) || 0)) })}
+            />
+            <span className="whitespace-nowrap text-[12px] text-[var(--mce-admin-text-muted)]">days (0 = never wait)</span>
+          </div>
+        </div>
+        {ladder.rungs.some((rung) => rung.freeDays + rung.trialExtensionDays > 0) ? (
+          <div>
+            <label className="adm-label">Free time only if they used the app on at most</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                className="adm-input"
+                min={0}
+                max={60}
+                value={ladder.freeMaxUseDays}
+                onChange={(event) => onChange({ ...ladder, freeMaxUseDays: Math.min(60, Math.max(0, Number(event.target.value) || 0)) })}
+              />
+              <span className="whitespace-nowrap text-[12px] text-[var(--mce-admin-text-muted)]">days (0 = no check)</span>
+            </div>
+          </div>
+        ) : null}
+        {ladder.trigger === "ladder_restart" ? (
+          <div>
+            <label className="adm-label">Starts this long after "{ladder.sourceLadderId}" finishes</label>
+            <div className="flex items-center gap-2">
+              <input
+                type="number"
+                className="adm-input"
+                min={14}
+                max={730}
+                value={ladder.cooldownDays}
+                onChange={(event) => onChange({ ...ladder, cooldownDays: Math.min(730, Math.max(14, Number(event.target.value) || 14)) })}
+              />
+              <span className="whitespace-nowrap text-[12px] text-[var(--mce-admin-text-muted)]">days</span>
+            </div>
+          </div>
+        ) : null}
+      </div>
+
+      {ladder.rungs.length === 0 ? (
+        <div className="adm-banner adm-banner--warning" role="status">
+          This ladder has no steps, so nobody gets an offer from it. Add a step to start.
+        </div>
+      ) : null}
+
       {ladder.rungs.map((rung, index) => (
         <RungEditor
           key={rung.id}
@@ -269,7 +351,7 @@ export function LadderEditor({ ladder, onChange }: { ladder: OfferLadder; onChan
           className="adm-btn adm-btn--ghost adm-btn--sm"
           onClick={() => onChange({ ...ladder, rungs: [...ladder.rungs, newRung(ladder.rungs.length)] })}
         >
-          <Plus className="h-4 w-4" />
+          <Plus className="h-4 w-4" aria-hidden="true" />
           Add another step
         </button>
       ) : null}

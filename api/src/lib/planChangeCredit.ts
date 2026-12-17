@@ -41,7 +41,7 @@ export interface PlanChangeContext {
 
 export interface PlanChangeQuote {
   eligible: boolean;
-  reason?: "same_plan" | "no_credit" | "currency_differs" | "no_paid_period";
+  reason?: "same_plan" | "no_credit" | "currency_differs" | "no_paid_period" | "yearly_to_monthly";
   currentPlan?: ChangeablePlan;
   currentCycle?: ChangeableCycle;
   newPlan: ChangeablePlan;
@@ -86,6 +86,26 @@ export function unusedCredit(input: {
 }
 
 /**
+ * Paying again for the plan and billing period someone is already on (a renewal) is charged in full, but the
+ * days they already paid for must not be thrown away: they are carried into the new period, so the plan runs
+ * until now + one period + the days left. Returns 0 when this is not a renewal of the current paid plan.
+ */
+export function renewalCarriedDays(input: {
+  context: PlanChangeContext | null;
+  newPlan: ChangeablePlan;
+  newCycle: ChangeableCycle;
+  now?: Date;
+}): number {
+  const ctx = input.context;
+  if (!ctx) return 0;
+  if (ctx.currentPlan !== input.newPlan || ctx.currentCycle !== input.newCycle) return 0;
+  const now = input.now ?? new Date();
+  const remainingMs = ctx.expiresAt.getTime() - now.getTime();
+  if (!(remainingMs > 0)) return 0;
+  return Math.min(MAX_EXTRA_DAYS, Math.floor(remainingMs / DAY_MS));
+}
+
+/**
  * What changing plan costs, given what is already paid. Pure: the route and the quote endpoint both use it,
  * so the price shown is the price charged.
  */
@@ -118,6 +138,8 @@ export function quotePlanChange(input: {
   if (!ctx) return { ...base, reason: "no_paid_period" };
   const withCurrent = { ...base, currentPlan: ctx.currentPlan, currentCycle: ctx.currentCycle };
   if (ctx.currentPlan === input.newPlan && ctx.currentCycle === input.newCycle) return { ...withCurrent, reason: "same_plan" };
+  // A yearly plan cannot be switched to monthly billing online: the person has to ask support.
+  if (ctx.currentCycle === "yearly" && input.newCycle === "monthly") return { ...withCurrent, reason: "yearly_to_monthly" };
   if (ctx.lastPayment.currency.toUpperCase() !== input.currency.toUpperCase()) return { ...withCurrent, reason: "currency_differs" };
 
   const { creditValue, remainingMs } = unusedCredit({

@@ -180,6 +180,13 @@ export async function getBroadcastEngagement(campaignIds: string[]): Promise<Map
   return result;
 }
 
+/** People a campaign has already been delivered to, so a resumed send skips them. */
+export async function listSentBroadcastUserIds(campaignId: string): Promise<Set<string>> {
+  const col = await recipientsCollection();
+  const rows = await col.find({ campaignId, status: "sent" }, { projection: { userId: 1 } }).toArray();
+  return new Set(rows.map((r) => String(r.userId)));
+}
+
 export type RecipientFilter = "all" | "opened" | "clicked" | "not_opened" | "failed";
 
 /** The people a campaign went to, with when they opened and what they clicked. */

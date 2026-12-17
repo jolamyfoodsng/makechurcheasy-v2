@@ -3,21 +3,17 @@
 import { useState } from "react";
 import {
   X,
-  LayoutDashboard,
+  Home,
   CreditCard,
   Zap,
   Download,
-  Landmark,
   Settings,
   HelpCircle,
   ChevronDown,
   Monitor,
-  ShieldCheck,
   Users,
-  Headset,
+  Layers,
   Timer,
-  Receipt,
-  Gift,
   Sparkles,
 } from "lucide-react";
 import Link from "next/link";
@@ -52,7 +48,6 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
   const ambassadorInfo = getAmbassadorInfo(mongoUser?.ambassador, mongoUser?.role);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const [helpOpen, setHelpOpen] = useState(false);
 
   const trialDuration = trialDurationDays || 30;
   const trialProgressPct = isOnTrial
@@ -64,22 +59,21 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
   const helpActive = isGroupActive(pathname, HELP_ROUTES);
 
   const showSettingsSub = settingsActive || settingsOpen;
-  const showHelpSub = helpActive || helpOpen;
 
   const navLinkClass = (active: boolean) =>
     cn(
-      "flex items-center gap-3 px-3 h-[42px] rounded-xl text-sm font-medium transition-all duration-150",
+      "flex items-center gap-4 px-3 h-12 rounded-xl text-base font-medium transition-colors duration-150",
       active
-        ? "bg-blue-50 text-blue-700 font-semibold"
-        : "text-slate-600 hover:bg-slate-50 hover:text-slate-900",
+        ? "bg-brand-blue-tint text-brand-blue font-semibold"
+        : "text-text-primary hover:bg-elevated",
     );
 
   const subLinkClass = (active: boolean) =>
     cn(
-      "flex items-center gap-3 pl-11 pr-3 h-[38px] rounded-xl text-[13px] font-medium transition-colors",
+      "flex items-center pl-[3.25rem] pr-3 h-11 rounded-xl text-base font-medium transition-colors",
       active
-        ? "bg-blue-50 text-blue-700 font-semibold"
-        : "text-slate-500 hover:bg-slate-50 hover:text-slate-700",
+        ? "bg-brand-blue-tint text-brand-blue font-semibold"
+        : "text-text-primary hover:bg-elevated",
     );
 
   const separator = <div className="mx-3 my-2 border-t border-slate-100" />;
@@ -103,7 +97,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
         {/* Logo */}
         <div className="flex items-center justify-between gap-3 px-5 h-[72px] shrink-0 border-b border-slate-100">
           <Link href="/dashboard" className="flex items-center gap-3">
-            <AppLogo className="w-8 h-8 object-contain" mode="dark" />
+            <AppLogo className="w-8 h-8 object-contain" mode="light" />
             <span className="text-sm font-bold text-slate-900">{t("common.appName")}</span>
           </Link>
           <button
@@ -115,14 +109,14 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
         </div>
 
         {/* Navigation */}
-        <nav className="flex-1 px-3 py-3 space-y-0.5 overflow-y-auto">
+        <nav className="flex-1 px-3 py-3 space-y-1 overflow-y-auto">
           {/* Dashboard */}
           <Link
             href="/dashboard"
             onClick={() => setIsOpen?.(false)}
             className={navLinkClass(pathname === "/dashboard" || pathname === "/")}
           >
-            <LayoutDashboard className="w-[20px] h-[20px] shrink-0" />
+            <Home className="w-6 h-6 shrink-0" />
             <span>{t("navigation.dashboard")}</span>
           </Link>
 
@@ -132,7 +126,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             onClick={() => setIsOpen?.(false)}
             className={navLinkClass(pathname.startsWith("/devices"))}
           >
-            <Monitor className="w-[20px] h-[20px] shrink-0" />
+            <Monitor className="w-6 h-6 shrink-0" />
             <span>{t("navigation.devices") || "Devices"}</span>
           </Link>
 
@@ -142,7 +136,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             onClick={() => setIsOpen?.(false)}
             className={navLinkClass(pathname.startsWith("/downloads"))}
           >
-            <Download className="w-[20px] h-[20px] shrink-0" />
+            <Download className="w-6 h-6 shrink-0" />
             <span>{t("navigation.downloads")}</span>
           </Link>
 
@@ -154,7 +148,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             onClick={() => setIsOpen?.(false)}
             className={navLinkClass(subscriptionActive)}
           >
-            <CreditCard className="w-[20px] h-[20px] shrink-0" />
+            <Layers className="w-6 h-6 shrink-0" />
             <span>{t("navigation.subscription")}</span>
           </Link>
 
@@ -164,7 +158,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             onClick={() => setIsOpen?.(false)}
             className={navLinkClass(pathname.startsWith("/credits"))}
           >
-            <Zap className="w-[20px] h-[20px] shrink-0" />
+            <Zap className="w-6 h-6 shrink-0" />
             <span>{t("navigation.credits")}</span>
           </Link>
 
@@ -174,7 +168,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             onClick={() => setIsOpen?.(false)}
             className={navLinkClass(pathname.startsWith("/billing"))}
           >
-            <Receipt className="w-[20px] h-[20px] shrink-0" />
+            <CreditCard className="w-6 h-6 shrink-0" />
             <span>{t("navigation.billing")}</span>
           </Link>
 
@@ -184,7 +178,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             onClick={() => setIsOpen?.(false)}
             className={navLinkClass(pathname.startsWith("/referrals"))}
           >
-            <Gift className="w-[20px] h-[20px] shrink-0" />
+            <Users className="w-6 h-6 shrink-0" />
             <span>{t("navigation.referrals") || "Referrals"}</span>
           </Link>
 
@@ -192,39 +186,32 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
 
           {/* Settings (expandable) */}
           <div>
-            <div className="flex items-center">
-              <Link
-                href="/settings"
-                onClick={() => setIsOpen?.(false)}
-                className={cn(navLinkClass(settingsActive), "flex-1")}
-              >
-                <Settings className="w-[20px] h-[20px] shrink-0" />
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(!settingsOpen)}
+              aria-expanded={showSettingsSub}
+              className={cn(navLinkClass(settingsActive), "w-full justify-between")}
+            >
+              <span className="flex items-center gap-4">
+                <Settings className="w-6 h-6 shrink-0" />
                 <span>{t("navigation.settings")}</span>
-              </Link>
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setSettingsOpen(!settingsOpen);
-                }}
-                className={cn(
-                  "h-[42px] w-9 flex items-center justify-center rounded-xl transition-colors -ml-1",
-                  settingsActive ? "text-blue-700" : "text-slate-400 hover:text-slate-600",
-                )}
-              >
-                <ChevronDown
-                  className={cn("w-4 h-4 transition-transform", showSettingsSub && "rotate-180")}
-                />
-              </button>
-            </div>
+              </span>
+              <ChevronDown className={cn("w-5 h-5 transition-transform", showSettingsSub && "rotate-180")} />
+            </button>
             {showSettingsSub && (
-              <div className="mt-0.5 space-y-0.5">
+              <div className="mt-1 space-y-1">
+                <Link
+                  href="/settings"
+                  onClick={() => setIsOpen?.(false)}
+                  className={subLinkClass(pathname === "/settings" || pathname.startsWith("/settings/"))}
+                >
+                  <span>Profile settings</span>
+                </Link>
                 <Link
                   href="/church-profile"
                   onClick={() => setIsOpen?.(false)}
                   className={subLinkClass(pathname.startsWith("/church-profile"))}
                 >
-                  <Landmark className="w-[18px] h-[18px] shrink-0" />
                   <span>{t("navigation.churchProfile")}</span>
                 </Link>
                 <Link
@@ -232,61 +219,21 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
                   onClick={() => setIsOpen?.(false)}
                   className={subLinkClass(pathname.startsWith("/security"))}
                 >
-                  <ShieldCheck className="w-[18px] h-[18px] shrink-0" />
                   <span>{t("navigation.security")}</span>
                 </Link>
               </div>
             )}
           </div>
 
-          {/* Help & Resources (expandable) */}
-          <div>
-            <div className="flex items-center">
-              <Link
-                href="/support"
-                onClick={() => setIsOpen?.(false)}
-                className={cn(navLinkClass(helpActive), "flex-1")}
-              >
-                <HelpCircle className="w-[20px] h-[20px] shrink-0" />
-                <span>{t("navigation.helpAndResources") || "Help & Resources"}</span>
-              </Link>
-              <button
-                onClick={(e) => {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  setHelpOpen(!helpOpen);
-                }}
-                className={cn(
-                  "h-[44px] w-9 flex items-center justify-center rounded-xl transition-colors -ml-1",
-                  helpActive ? "text-blue-700" : "text-slate-400 hover:text-slate-600",
-                )}
-              >
-                <ChevronDown
-                  className={cn("w-4 h-4 transition-transform", showHelpSub && "rotate-180")}
-                />
-              </button>
-            </div>
-            {showHelpSub && (
-              <div className="mt-0.5">
-                <Link
-                  href="/community"
-                  onClick={() => setIsOpen?.(false)}
-                  className={subLinkClass(pathname.startsWith("/community"))}
-                >
-                  <Users className="w-[18px] h-[18px] shrink-0" />
-                  <span>{t("navigation.community")}</span>
-                </Link>
-                <Link
-                  href="/support"
-                  onClick={() => setIsOpen?.(false)}
-                  className={subLinkClass(pathname.startsWith("/support"))}
-                >
-                  <Headset className="w-[18px] h-[18px] shrink-0" />
-                  <span>{t("navigation.support")}</span>
-                </Link>
-              </div>
-            )}
-          </div>
+          {/* Help & Resources */}
+          <Link
+            href="/support"
+            onClick={() => setIsOpen?.(false)}
+            className={navLinkClass(helpActive)}
+          >
+            <HelpCircle className="w-6 h-6 shrink-0" />
+            <span>{t("navigation.helpAndResources") || "Help & Resources"}</span>
+          </Link>
         </nav>
 
         {/* Bottom section — plan card */}

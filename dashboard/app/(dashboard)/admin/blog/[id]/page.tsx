@@ -2,7 +2,8 @@
 
 import React, { useEffect, useState, use } from "react";
 import Link from "next/link";
-import { ArrowLeft, Loader2, AlertCircle } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
+import { AdminLoadError, AdminPage, AdminSkeleton, describeAdminError } from "@/components/admin/AdminUi";
 import { BlogEditor, BlogPostData } from "../components/BlogEditor";
 
 interface EditBlogPostPageProps {
@@ -16,11 +17,13 @@ export default function EditBlogPostPage({ params }: EditBlogPostPageProps) {
   const [post, setPost] = useState<BlogPostData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
     async function fetchPost() {
       try {
         setLoading(true);
+        setError(null);
         const res = await fetch(`/api/admin/blog/${id}`, {
           credentials: "include",
           cache: "no-store",
@@ -31,7 +34,7 @@ export default function EditBlogPostPage({ params }: EditBlogPostPageProps) {
         }
         setPost(data.post);
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Error loading post");
+        setError(describeAdminError(err, undefined, "The story failed to load"));
       } finally {
         setLoading(false);
       }
@@ -40,31 +43,28 @@ export default function EditBlogPostPage({ params }: EditBlogPostPageProps) {
     if (id) {
       fetchPost();
     }
-  }, [id]);
+  }, [id, reloadKey]);
 
   if (loading) {
     return (
-      <div className="min-h-screen bg-slate-950 flex flex-col items-center justify-center text-slate-400">
-        <Loader2 size={32} className="animate-spin text-indigo-500 mb-3" />
-        <p className="text-sm">Loading story...</p>
-      </div>
+      <AdminPage title="Edit story">
+        <div role="status" className="space-y-3">
+          <AdminSkeleton height={40} />
+          <AdminSkeleton height={320} />
+        </div>
+      </AdminPage>
     );
   }
 
   if (error || !post) {
     return (
-      <div className="min-h-screen bg-slate-950 p-8 flex flex-col items-center justify-center text-center">
-        <AlertCircle size={40} className="text-rose-400 mb-3" />
-        <h2 className="text-xl font-bold text-slate-200">Unable to load story</h2>
-        <p className="text-sm text-slate-400 mt-1 max-w-md">{error || "Story not found"}</p>
-        <Link
-          href="/admin/blog"
-          className="mt-6 flex items-center gap-2 rounded-lg bg-slate-900 border border-slate-800 px-4 py-2 text-xs font-semibold text-slate-300 hover:text-white hover:border-slate-700"
-        >
-          <ArrowLeft size={14} />
-          <span>Back to Stories</span>
+      <AdminPage title="Edit story">
+        <Link href="/admin/blog" className="adm-btn adm-btn--ghost adm-btn--sm mb-4">
+          <ArrowLeft size={14} aria-hidden="true" />
+          Back to stories
         </Link>
-      </div>
+        <AdminLoadError what="this story" message={error ?? "Story not found."} onRetry={() => setReloadKey((key) => key + 1)} />
+      </AdminPage>
     );
   }
 

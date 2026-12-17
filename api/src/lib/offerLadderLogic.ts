@@ -27,7 +27,7 @@ export const DISCOUNT_AFTER_FREE_DAYS = 7;
 export type OfferKind = "percent_off" | "free_period" | "trial_extension";
 export type OfferPlan = "basic" | "growth";
 export type OfferBillingCycle = "monthly" | "yearly";
-export type LadderTrigger = "light_use_trial" | "trial_expired";
+export type LadderTrigger = "light_use_trial" | "trial_expired" | "downgraded_to_free" | "ladder_restart";
 export type OfferStatus =
   | "issued"
   | "seen"
@@ -77,6 +77,18 @@ export interface OfferLadder {
   lightUseMaxDays: number;
   /** light_use_trial only: days without use before the user counts as idle. */
   idleDays: number;
+  /** The ladder waits while the user has used the app in this many days. 0 never pauses. */
+  pauseIfActiveDays: number;
+  /**
+   * Rungs that give free time are passed over for anyone with more use days than
+   * this since the ladder's anchor. Free time is for people who have barely tried
+   * the app; everyone else gets price cuts only. 0 turns the check off.
+   */
+  freeMaxUseDays: number;
+  /** ladder_restart only: the ladder whose finished journeys can start this one. */
+  sourceLadderId: string | null;
+  /** ladder_restart only: days after the source ladder finished before this one may start. */
+  cooldownDays: number;
   rungs: OfferRung[];
 }
 
@@ -133,6 +145,10 @@ export const DEFAULT_LADDERS: OfferLadder[] = [
     codePrefix: "RESCUE",
     lightUseMaxDays: 1,
     idleDays: 5,
+    pauseIfActiveDays: 0,
+    freeMaxUseDays: 0,
+    sourceLadderId: null,
+    cooldownDays: 0,
     rungs: [
       rung({
         id: "r1",
@@ -152,76 +168,140 @@ export const DEFAULT_LADDERS: OfferLadder[] = [
     id: "post_trial_winback",
     name: "After the free trial",
     description:
-      "Free trial ended and the church is still on Free. Each unused offer is followed by a better one, then the ladder stops.",
+      "Free trial ended and the church is still on Free. Price cuts come first, getting deeper each time; a free month comes last, and only for people who have barely used the app. Then the ladder stops.",
     enabled: false,
     trigger: "trial_expired",
     codePrefix: "COMEBACK",
     lightUseMaxDays: 1,
     idleDays: 5,
+    pauseIfActiveDays: 7,
+    freeMaxUseDays: 2,
+    sourceLadderId: null,
+    cooldownDays: 0,
     rungs: [
       rung({
         id: "r1",
-        label: "Half price, first month",
-        waitDays: 2,
-        openDays: 5,
+        label: "Pay 1 month, get 2",
+        waitDays: 7,
+        openDays: 7,
         percentOff: 50,
-        discountMonths: 1,
-        title: "Keep Basic for half price",
+        discountMonths: 2,
+        title: "Two months for the price of one",
         message:
-          "Your free trial has ended, but your church's setup is still here. Take 50% off your first month of Basic and keep presenting without interruption.",
-        ctaLabel: "Get 50% off",
-        emailSubject: "Your first month of Basic is half price",
+          "Your free trial has ended, but your church setup is still here. Subscribe to Basic and your second month is on us.",
+        ctaLabel: "Get 2 months for the price of 1",
+        emailSubject: "Pay for 1 month of Basic, get 2",
       }),
       rung({
         id: "r2",
-        label: "14 days free, then half price",
-        waitDays: 10,
+        label: "Pay half, get 2 months",
+        waitDays: 7,
         openDays: 7,
-        freeDays: 14,
-        percentOff: 50,
+        percentOff: 75,
         discountMonths: 2,
-        title: "14 days of Basic, on us",
+        title: "Two months of Basic for half the price of one",
         message:
-          "Come back and use Basic free for 14 days, no card needed. If you decide to keep it, you'll get 50% off your first 2 months.",
-        ctaLabel: "Start 14 free days",
-        emailSubject: "14 days of Basic, on us",
+          "Pay half of one month and get 2 months of Basic. Your songs, media and themes are ready for Sunday.",
+        ctaLabel: "Get 2 months for half price",
+        emailSubject: "2 months of Basic for half the price of 1",
       }),
       rung({
         id: "r3",
-        label: "Half price, 3 months",
-        waitDays: 21,
-        openDays: 7,
-        percentOff: 50,
-        discountMonths: 3,
-        title: "50% off Basic for 3 months",
-        message:
-          "Services come around every week. Take half off Basic for your next 3 months and get your team presenting with ease again.",
-        ctaLabel: "Claim 50% off",
-        emailSubject: "50% off Basic for 3 months",
-      }),
-      rung({
-        id: "r4",
-        label: "30 days free",
-        waitDays: 30,
+        label: "We've missed you: 30 days free",
+        waitDays: 32,
         openDays: 10,
         freeDays: 30,
-        title: "A free month of Basic, from us",
-        message: "We'd love to see you back. Use Basic free for 30 days, no card needed.",
+        title: "We've missed you: a month on us",
+        message:
+          "Come back and use Basic free for 30 days. No card needed, and everything you set up is still here.",
         ctaLabel: "Start my free month",
-        emailSubject: "A free month of Basic is waiting",
+        emailSubject: "We've missed you: a free month of Basic",
       }),
+    ],
+  },
+  {
+    id: "downgrade_winback",
+    name: "After leaving a paid plan",
+    description:
+      "A paying church moved back to Free. Price cuts only, never free time: they have already paid once. Then the ladder stops.",
+    enabled: false,
+    trigger: "downgraded_to_free",
+    codePrefix: "WELCOMEBACK",
+    lightUseMaxDays: 1,
+    idleDays: 5,
+    pauseIfActiveDays: 7,
+    freeMaxUseDays: 0,
+    sourceLadderId: null,
+    cooldownDays: 0,
+    rungs: [
       rung({
-        id: "r5",
-        label: "Last call",
-        waitDays: 45,
+        id: "r1",
+        label: "Pay 1 month, get 2",
+        waitDays: 7,
         openDays: 7,
         percentOff: 50,
         discountMonths: 2,
-        title: "Last call: 50% off for 2 months",
+        title: "Welcome back: two months for the price of one",
         message:
-          "This is our final offer for now: 50% off Basic for 2 months. After it ends, we won't send more offers.",
-        ctaLabel: "Claim 50% off",
-        emailSubject: "Last call: 50% off Basic for 2 months",
+          "Your plan has ended, but everything you set up is still here. Come back to Basic and your second month is on us.",
+        ctaLabel: "Get 2 months for the price of 1",
+        emailSubject: "Come back to Basic: pay for 1 month, get 2",
+      }),
+      rung({
+        id: "r2",
+        label: "Pay half, get 2 months",
+        waitDays: 14,
+        openDays: 7,
+        percentOff: 75,
+        discountMonths: 2,
+        title: "Our best offer to come back",
+        message:
+          "Pay half of one month and get 2 months of Basic. It's the best we can do, and it's open for a week.",
+        ctaLabel: "Get 2 months for half price",
+        emailSubject: "Our best offer to come back: 2 months for half the price of 1",
+      }),
+    ],
+  },
+  {
+    id: "post_trial_restart",
+    name: "We've missed you (second chance)",
+    description:
+      "Starts once, a few months after the After-the-free-trial ladder finished with no sale, for people still on Free. Smaller offers than the first time, price cuts only. Then it stops for good.",
+    enabled: false,
+    trigger: "ladder_restart",
+    codePrefix: "MISSYOU",
+    lightUseMaxDays: 1,
+    idleDays: 5,
+    pauseIfActiveDays: 7,
+    freeMaxUseDays: 0,
+    sourceLadderId: "post_trial_winback",
+    cooldownDays: 120,
+    rungs: [
+      rung({
+        id: "r1",
+        label: "30% off, 2 months",
+        waitDays: 0,
+        openDays: 7,
+        percentOff: 30,
+        discountMonths: 2,
+        title: "We've missed you: 30% off Basic",
+        message:
+          "It's been a while, and everything you set up is still here. Take 30% off Basic for your first 2 months and start presenting again.",
+        ctaLabel: "Get 30% off",
+        emailSubject: "We've missed you: 30% off Basic for 2 months",
+      }),
+      rung({
+        id: "r2",
+        label: "Half price, 1 month",
+        waitDays: 14,
+        openDays: 7,
+        percentOff: 50,
+        discountMonths: 1,
+        title: "Half price on your first month of Basic",
+        message:
+          "One last offer for now: 50% off your first month of Basic. After it ends, we won't send more offers.",
+        ctaLabel: "Get 50% off",
+        emailSubject: "Last offer: half price on your first month of Basic",
       }),
     ],
   },
@@ -379,6 +459,10 @@ export function sanitizeLadder(raw: Partial<OfferLadder> | null | undefined, fal
     codePrefix: fallback.codePrefix,
     lightUseMaxDays: num(l.lightUseMaxDays, fallback.lightUseMaxDays, 1, 10),
     idleDays: num(l.idleDays, fallback.idleDays, 1, 30),
+    pauseIfActiveDays: num(l.pauseIfActiveDays, fallback.pauseIfActiveDays, 0, 60),
+    freeMaxUseDays: num(l.freeMaxUseDays, fallback.freeMaxUseDays, 0, 60),
+    sourceLadderId: fallback.sourceLadderId,
+    cooldownDays: fallback.trigger === "ladder_restart" ? num(l.cooldownDays, fallback.cooldownDays, 14, 730) : 0,
     rungs,
   };
 }
@@ -401,6 +485,83 @@ export function sanitizeSettings(raw: Partial<OfferSettings> | null | undefined)
 export function mergeLadders(stored: Array<Partial<OfferLadder>> | null | undefined): OfferLadder[] {
   const byId = new Map((stored || []).map((ladder) => [String(ladder.id || ""), ladder]));
   return DEFAULT_LADDERS.map((fallback) => sanitizeLadder(byId.get(fallback.id), fallback));
+}
+
+// ── Email and pop-up hero ──────────────────────────────────────────────────
+
+export interface OfferHero {
+  subject: string;
+  preheader: string;
+  headline: string;
+  highlight: string;
+  intro: string;
+  offer: string;
+  terms: string;
+  action: string;
+  isTrial: boolean;
+}
+
+/** Resolve copy independently of the in-app offer. Only replace built-in text. */
+export function heroForRung(ladder: Pick<OfferLadder, "trigger">, rung: OfferRung): OfferHero {
+  const original = DEFAULT_LADDERS.find((l) => l.trigger === ladder.trigger)?.rungs.find((r) => r.id === rung.id);
+  const { trialExtensionDays: extra, freeDays, percentOff, discountMonths } = rung;
+  const plan = rung.plans[0] === "growth" ? "Growth" : "Basic";
+  const period = discountMonths === 1 ? "month" : `${discountMonths} months`;
+  const saving = `${percentOff}% off ${plan}`;
+  const term = rung.billingCycle === "yearly" ? "your first annual payment" : `your first ${period}`;
+  const isTrial = extra > 0;
+  const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
+  let copy: Omit<OfferHero, "isTrial">;
+  if (isTrial) {
+    copy = {
+      subject: `A gift from our team — ${extra} more day${extra === 1 ? "" : "s"} free`,
+      preheader: "We’d love you to have more time to enjoy MakeChurchEazy with your church.",
+      headline: "A gift for",
+      highlight: "your church.",
+      intro: `Our team is giving your church ${extra} extra day${extra === 1 ? "" : "s"} free to try MakeChurchEazy.\n\n${extra === 21 ? "That’s three more Sundays to enjoy it with your team and see how it fits into your services." : "Take your time and enjoy using it with your team."}`,
+      offer: `${extra} extra day${extra === 1 ? "" : "s"} free`,
+      terms: "When you claim your gift, we’ll add it to the time you have left.",
+      action: `Claim my ${extra} free day${extra === 1 ? "" : "s"}`,
+    };
+  } else if (freeDays > 0) {
+    copy = {
+      subject: `${freeDays} free day${freeDays === 1 ? "" : "s"} for your church`,
+      preheader: "We’d love to welcome you back. No card needed.",
+      headline: `${days(freeDays)}.`,
+      highlight: "On us.",
+      intro: `How have things been at church since you tried MakeChurchEazy? We’d love to know how it went for your team.\n\nIf you’d like to give it another go, we’ll cover the next ${days(freeDays)} for your church.`,
+      offer: `Basic is free for ${days(freeDays)}`,
+      terms: "No card needed. You’ll go back to the free plan unless you choose to pay.",
+      action: `Claim my ${freeDays} free day${freeDays === 1 ? "" : "s"}`,
+    };
+  } else {
+    const returning = ladder.trigger === "downgraded_to_free";
+    const restart = ladder.trigger === "ladder_restart";
+    const invitation = percentOff === 50 && rung.billingCycle === "monthly" && discountMonths === 2
+      ? `We’d love to welcome your church back with two months of ${plan} at half price.`
+      : `We’d love to welcome you back with ${saving} for ${term}.`;
+    copy = {
+      subject: returning ? "We’ve missed you. How’s your church doing?" : restart ? "It’s been a while. How are you?" : "How did your time with MakeChurchEazy go?",
+      preheader: `Come back and enjoy ${saving} for ${term}.`,
+      headline: returning ? "We’ve" : restart ? "It’s been" : "How did",
+      highlight: returning ? "missed you." : restart ? "a while." : "it go?",
+      intro: returning
+        ? `It’s been a while. How have you and your church been?\n\nIt meant a lot to us to be part of your Sundays. Can we ask what made you step away? If there’s something we could have done better, we’d like to know.\n\n${invitation}`
+        : restart
+          ? `How have Sunday services been going for your team? It’s been a few months since you tried MakeChurchEazy, and we wanted to check in.\n\n${invitation}`
+          : `Thank you for giving MakeChurchEazy a try. Did you get to use it during a Sunday service before your trial ended?\n\nIf something made it hard for your church to continue, would you tell us what happened?\n\n${invitation}`,
+      offer: saving,
+      terms: `For ${term}. After that, the usual ${rung.billingCycle} price applies.`,
+      action: `Come back and save ${percentOff}%`,
+    };
+  }
+  return {
+    ...copy,
+    isTrial,
+    subject: rung.emailSubject === original?.emailSubject ? copy.subject : rung.emailSubject,
+    intro: rung.message === original?.message ? copy.intro : rung.message,
+    action: rung.ctaLabel === original?.ctaLabel ? copy.action : rung.ctaLabel,
+  };
 }
 
 // ── Holdout ────────────────────────────────────────────────────────────────
@@ -471,6 +632,14 @@ export interface DecisionInput {
   freeDaysGranted: number;
   /** The weekly budget for free grants across all users is used up. */
   weeklyBudgetExhausted: boolean;
+  /** How much this user has used the app. Left out when the ladder does not look at use. */
+  usage?: UsageSummary;
+}
+
+export interface UsageSummary {
+  /** Distinct days with real use since the ladder's anchor. */
+  useDaysSinceAnchor: number;
+  lastUseAt: string | null;
 }
 
 export function decideNextAction(input: DecisionInput): JourneyDecision {
@@ -499,11 +668,24 @@ export function decideNextAction(input: DecisionInput): JourneyDecision {
     return { action: "wait", reason: "waiting", until: earliest.toISOString() };
   }
 
+  // Someone using the app right now is left alone; the ladder resumes once they go quiet.
+  if (input.usage && ladder.pauseIfActiveDays > 0 && input.usage.lastUseAt) {
+    const sinceUse = now.getTime() - new Date(input.usage.lastUseAt).getTime();
+    if (sinceUse < ladder.pauseIfActiveDays * DAY_MS) {
+      return { action: "wait", reason: "user_active", until: new Date(now.getTime() + 2 * DAY_MS).toISOString() };
+    }
+  }
+
   if (input.otherOpenOffer) return { action: "wait", reason: "other_ladder_offer" };
   if (input.offersLast90Days >= settings.maxOffersPer90Days) return { action: "wait", reason: "frequency_cap" };
 
   const freeNeeded = next.freeDays + next.trialExtensionDays;
   if (freeNeeded > 0) {
+    // Free time is for people who have barely used the app, not for people who
+    // used their free trial and simply did not buy.
+    if (input.usage && ladder.freeMaxUseDays > 0 && input.usage.useDaysSinceAnchor > ladder.freeMaxUseDays) {
+      return { action: "skip_rung", rungIndex, reason: "not_light_use" };
+    }
     // The pop-up and email describe the whole rung, so a rung the user can no
     // longer receive in full is skipped rather than quietly changed.
     if (input.freeDaysGranted + freeNeeded > settings.maxFreeDaysPerUser) {

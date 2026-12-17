@@ -1,7 +1,7 @@
 /**
  * useCountryPricing — Fetches admin-managed country pricing.
  *
- * Detection: Cloudflare CF-IPCountry → Vercel x-vercel-ip-country → Global fallback
+ * Detection: Cloudflare CF-IPCountry → Global fallback
  * Manual override: localStorage("pricingRegion") → "nigeria" | "africa" | "global"
  */
 

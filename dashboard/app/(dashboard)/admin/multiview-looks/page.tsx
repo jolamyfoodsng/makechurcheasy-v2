@@ -16,7 +16,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   BookOpen,
-  CheckCircle2,
   Download,
   Eye,
   FileUp,
@@ -25,12 +24,11 @@ import {
   PlayCircle,
   RefreshCw,
   Search,
-  LayoutGrid,
   Trash2,
   Upload,
   EyeOff,
-  XCircle,
 } from "lucide-react";
+import { AdminConfirm, AdminLoadError, AdminModal, AdminPage, AdminTableSkeleton, describeAdminError, useAdminToast } from "@/components/admin/AdminUi";
 
 type LookStatus = "active" | "paused" | "hidden";
 
@@ -120,7 +118,8 @@ export default function AdminMultiviewLooksPage() {
   const [looks, setLooks] = useState<Look[]>([]);
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
-  const [toast, setToast] = useState<{ type: "success" | "error"; message: string } | null>(null);
+  const { toasts, notify: pushToast } = useAdminToast();
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState<Draft | null>(null);
   const [showGuide, setShowGuide] = useState(false);
@@ -129,23 +128,18 @@ export default function AdminMultiviewLooksPage() {
   const fileRef = useRef<HTMLInputElement>(null);
   const replaceTarget = useRef<string | null>(null);
 
-  const notify = useCallback((type: "success" | "error", message: string) => setToast({ type, message }), []);
-
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
+  const notify = useCallback((type: "success" | "error", message: string) => pushToast(type, message), [pushToast]);
 
   const load = useCallback(async () => {
     setLoading(true);
+    setLoadError(null);
     try {
       const res = await fetch("/api/admin/multiview-looks", { credentials: "include" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Failed to load Multi-View looks");
       setLooks(Array.isArray(body.looks) ? body.looks : []);
     } catch (error) {
-      notify("error", error instanceof Error ? error.message : "Failed to load Multi-View looks");
+      setLoadError(describeAdminError(error, undefined, "Multi-View looks failed to load"));
     } finally {
       setLoading(false);
     }
@@ -242,40 +236,20 @@ export default function AdminMultiviewLooksPage() {
   }), [looks]);
 
   return (
-    <div className="adm-page">
-      {toast && (
-        <div
-          className={cn(
-            "fixed right-6 top-6 z-50 flex max-w-md items-start gap-2 rounded-lg px-4 py-3 text-sm font-medium shadow-lg text-white",
-          )}
-          style={{ background: toast.type === "success" ? "var(--mce-admin-success)" : "var(--mce-admin-danger)" }}
-        >
-          {toast.type === "success" ? <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" /> : <XCircle className="mt-0.5 h-4 w-4 shrink-0" />}
-          <span>{toast.message}</span>
-        </div>
-      )}
+    <AdminPage
+      title="Multi-View Looks"
+      description="Custom-branded Multi-View camera and verse looks, uploaded here and delivered to every desktop app the next time it is online. No app update needed. Apps keep a cached copy, so a look keeps working offline."
+      actions={
+        <>
+          <button type="button" className="adm-btn" aria-pressed={showGuide} onClick={() => setShowGuide((v) => !v)}><BookOpen className="h-4 w-4" aria-hidden="true" /> Format guide</button>
+          <button type="button" className="adm-btn" onClick={() => void load()}><RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden="true" /> Refresh</button>
+          <button type="button" className="adm-btn adm-btn--primary" onClick={() => { replaceTarget.current = null; fileRef.current?.click(); }}><Upload className="h-4 w-4" aria-hidden="true" /> Upload look</button>
+        </>
+      }
+    >
+      {toasts}
 
-      <input ref={fileRef} type="file" accept=".html,.htm,.json,application/json,text/html" className="hidden" onChange={(e) => void onFile(e.target.files?.[0])} />
-
-      <div className="adm-header">
-        <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg" style={{ background: "var(--mce-admin-accent-soft)", color: "var(--mce-admin-accent-bright)" }}>
-            <LayoutGrid className="h-5 w-5" />
-          </div>
-          <div>
-            <h1 className="adm-title">Multi-View Looks</h1>
-            <p className="adm-subtitle max-w-2xl">
-              Custom-branded Multi-View camera + verse looks, uploaded here and delivered to every desktop app the next
-              time it&apos;s online — no app update needed. Apps keep a cached copy, so a look keeps working offline.
-            </p>
-          </div>
-        </div>
-        <div className="flex flex-wrap gap-2">
-          <button type="button" className="adm-btn" onClick={() => setShowGuide((v) => !v)}><BookOpen className="h-4 w-4" /> Format guide</button>
-          <button type="button" className="adm-btn" onClick={() => void load()}><RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /> Refresh</button>
-          <button type="button" className="adm-btn adm-btn--primary" onClick={() => { replaceTarget.current = null; fileRef.current?.click(); }}><Upload className="h-4 w-4" /> Upload look</button>
-        </div>
-      </div>
+      <input ref={fileRef} type="file" accept=".html,.htm,.json,application/json,text/html" className="hidden" aria-label="Choose a Multi-View look file to upload" onChange={(e) => void onFile(e.target.files?.[0])} />
 
       {showGuide && <FormatGuide />}
 
@@ -289,22 +263,24 @@ export default function AdminMultiviewLooksPage() {
       </div>
 
       <div className="mb-4">
-        <label className="flex h-9 max-w-sm items-center gap-2 rounded-lg px-3 adm-input" style={{ display: "flex" }}>
-          <Search className="h-4 w-4" style={{ color: "var(--mce-admin-text-muted)" }} />
-          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search looks" className="min-w-0 flex-1 bg-transparent outline-none" style={{ color: "var(--mce-admin-text)" }} />
+        <label className="adm-input !flex h-9 max-w-sm items-center gap-2 rounded-lg px-3">
+          <Search className="h-4 w-4 text-[var(--mce-admin-text-muted)]" aria-hidden="true" />
+          <input value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Search looks" aria-label="Search looks" className="min-w-0 flex-1 bg-transparent text-[var(--mce-admin-text)] outline-none" />
         </label>
       </div>
 
       <div className="adm-card">
         {loading ? (
-          <div className="adm-empty flex items-center justify-center gap-2"><Loader2 className="h-4 w-4 animate-spin" /> Loading looks</div>
+          <AdminTableSkeleton rows={4} columns={3} />
+        ) : loadError ? (
+          <div className="p-4"><AdminLoadError what="Multi-View looks" message={loadError} onRetry={() => void load()} /></div>
         ) : filtered.length === 0 ? (
-          <div className="adm-empty">No looks uploaded yet. Upload your first one above.</div>
+          <div className="adm-empty">{looks.length === 0 ? "No looks uploaded yet. Upload your first one above." : "No looks match this search."}</div>
         ) : filtered.map((look) => (
-          <div key={look.lookId} className={cn("flex flex-wrap items-center gap-3 px-4 py-3", busyId === look.lookId && "opacity-60")} style={{ borderBottom: "1px solid var(--mce-admin-border)" }}>
+          <div key={look.lookId} className={cn("flex flex-wrap items-center gap-3 border-b border-[var(--mce-admin-border)] px-4 py-3", busyId === look.lookId && "opacity-60")}>
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
-                <strong style={{ color: "var(--mce-admin-text)" }}>{look.name}</strong>
+                <strong className="text-[var(--mce-admin-text)]">{look.name}</strong>
                 <span className="adm-badge adm-badge--info">v{look.version}</span>
               </div>
               <p className="adm-hint !mt-0.5">{look.lookId}{look.description ? ` · ${look.description}` : ""}</p>
@@ -314,89 +290,87 @@ export default function AdminMultiviewLooksPage() {
               disabled={busyId === look.lookId}
               onChange={(e) => void patch(look, { status: e.target.value as LookStatus })}
               title={STATUS_META[look.status].hint}
-              className="adm-input"
-              style={{ width: 160 }}
+              aria-label={`Status of ${look.name}`}
+              className="adm-input !w-40"
             >
               {(Object.keys(STATUS_META) as LookStatus[]).map((s) => <option key={s} value={s}>{STATUS_META[s].label}</option>)}
             </select>
             <div className="flex items-center gap-1">
-              <button type="button" className="adm-icon-btn" title="Preview" onClick={() => setPreview(look)}><Eye className="h-4 w-4" /></button>
-              <button type="button" className="adm-icon-btn" title="Upload a new version" onClick={() => { replaceTarget.current = look.lookId; fileRef.current?.click(); }}><FileUp className="h-4 w-4" /></button>
+              <button type="button" className="adm-icon-btn" title="Preview" aria-label={`Preview ${look.name}`} onClick={() => setPreview(look)}><Eye className="h-4 w-4" aria-hidden="true" /></button>
+              <button type="button" className="adm-icon-btn" title="Upload a new version" aria-label={`Upload a new version of ${look.name}`} onClick={() => { replaceTarget.current = look.lookId; fileRef.current?.click(); }}><FileUp className="h-4 w-4" aria-hidden="true" /></button>
               {look.status !== "paused"
-                ? <button type="button" className="adm-icon-btn" title="Pause" onClick={() => void patch(look, { status: "paused" })}><PauseCircle className="h-4 w-4" /></button>
-                : <button type="button" className="adm-icon-btn" title="Make active" onClick={() => void patch(look, { status: "active" })}><PlayCircle className="h-4 w-4" /></button>}
-              {look.status !== "hidden" && <button type="button" className="adm-icon-btn" title="Make unavailable" onClick={() => void patch(look, { status: "hidden" })}><EyeOff className="h-4 w-4" /></button>}
-              <button type="button" className="adm-icon-btn" title="Delete" style={{ color: "var(--mce-admin-danger)" }} onClick={() => setDeleteTarget(look)}><Trash2 className="h-4 w-4" /></button>
+                ? <button type="button" className="adm-icon-btn" title="Pause" aria-label={`Pause ${look.name}`} onClick={() => void patch(look, { status: "paused" })}><PauseCircle className="h-4 w-4" aria-hidden="true" /></button>
+                : <button type="button" className="adm-icon-btn" title="Make active" aria-label={`Make ${look.name} active`} onClick={() => void patch(look, { status: "active" })}><PlayCircle className="h-4 w-4" aria-hidden="true" /></button>}
+              {look.status !== "hidden" && <button type="button" className="adm-icon-btn" title="Make unavailable" aria-label={`Make ${look.name} unavailable`} onClick={() => void patch(look, { status: "hidden" })}><EyeOff className="h-4 w-4" aria-hidden="true" /></button>}
+              <button type="button" className="adm-icon-btn !text-[var(--mce-admin-danger)]" title="Delete" aria-label={`Delete ${look.name}`} onClick={() => setDeleteTarget(look)}><Trash2 className="h-4 w-4" aria-hidden="true" /></button>
             </div>
           </div>
         ))}
       </div>
 
-      {draft && (
-        <Modal title={draft.replaceId ? `New version of ${draft.replaceId}` : "Publish a new Multi-View look"} onClose={() => setDraft(null)}>
+      <AdminModal
+        open={draft !== null}
+        title={draft?.replaceId ? `New version of ${draft.replaceId}` : "Publish a new Multi-View look"}
+        onClose={() => setDraft(null)}
+        dirty
+        footer={
+          <>
+            <button type="button" className="adm-btn" onClick={() => setDraft(null)} disabled={busyId === "__publish"}>Cancel</button>
+            <button type="button" disabled={busyId === "__publish"} onClick={() => void publish()} className="adm-btn adm-btn--primary">
+              {busyId === "__publish" ? "Publishing…" : "Publish to desktop apps"}
+            </button>
+          </>
+        }
+      >
+        {draft ? (
           <div className="space-y-4">
             <div>
-              <div className="text-sm font-semibold" style={{ color: "var(--mce-admin-text)" }}>{draft.pkg.name}</div>
+              <div className="text-sm font-semibold text-[var(--mce-admin-text)]">{draft.pkg.name}</div>
               <p className="adm-hint">{draft.fileName} · camera slot {draft.pkg.cameraSlot.width}×{draft.pkg.cameraSlot.height} at ({draft.pkg.cameraSlot.x}, {draft.pkg.cameraSlot.y}) · id <code className="adm-code">{draft.replaceId || draft.pkg.id}</code></p>
               {draft.pkg.description && <p className="adm-hint">{draft.pkg.description}</p>}
             </div>
             <label className="block">
               <span className="adm-label">Status</span>
               <select value={draft.status} onChange={(e) => setDraft({ ...draft, status: e.target.value as LookStatus })} className="adm-input">
-                {(Object.keys(STATUS_META) as LookStatus[]).map((s) => <option key={s} value={s}>{STATUS_META[s].label} — {STATUS_META[s].hint}</option>)}
+                {(Object.keys(STATUS_META) as LookStatus[]).map((s) => <option key={s} value={s}>{STATUS_META[s].label}: {STATUS_META[s].hint}</option>)}
               </select>
             </label>
-            <button type="button" disabled={busyId === "__publish"} onClick={() => void publish()} className="adm-btn adm-btn--primary w-full justify-center" style={{ height: 40, width: "100%" }}>
-              {busyId === "__publish" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
-              Publish to desktop apps
-            </button>
           </div>
-        </Modal>
-      )}
+        ) : null}
+      </AdminModal>
 
-      {deleteTarget && (
-        <Modal title={`Delete "${deleteTarget.name}"?`} onClose={() => setDeleteTarget(null)}>
-          <p className="adm-hint !mt-0 mb-4">
-            It disappears from every desktop app the next time it&apos;s online. Churches who already added it to a scene
-            keep what they built, but can&apos;t add it again.
-          </p>
-          <div className="flex justify-end gap-2">
-            <button type="button" className="adm-btn adm-btn--ghost" onClick={() => setDeleteTarget(null)}>Cancel</button>
-            <button type="button" className="adm-btn adm-btn--danger" onClick={() => void remove(deleteTarget)}>Delete</button>
-          </div>
-        </Modal>
-      )}
+      <AdminConfirm
+        open={deleteTarget !== null}
+        title="Delete Multi-View look"
+        consequences={[
+          "It disappears from every desktop app the next time that app is online.",
+          "Churches that already added it to a scene keep what they built, but cannot add it again.",
+          "This cannot be undone. Upload the file again to bring it back.",
+        ]}
+        target={deleteTarget?.name}
+        confirmLabel="Delete look"
+        tone="danger"
+        busy={deleteTarget ? busyId === deleteTarget.lookId : false}
+        onCancel={() => setDeleteTarget(null)}
+        onConfirm={() => deleteTarget && void remove(deleteTarget)}
+      />
 
-      {preview && (
-        <Modal title={preview.name} onClose={() => setPreview(null)} wide>
+      <AdminModal open={preview !== null} size="xl" title={preview?.name ?? "Preview"} onClose={() => setPreview(null)}>
+        {preview ? (
           <iframe
-            title={preview.name}
+            title={`Preview of ${preview.name}`}
             srcDoc={preview.package?.html}
-            style={{ width: "100%", aspectRatio: "16/9", border: "1px solid var(--mce-admin-border)", borderRadius: 8, background: "#000" }}
+            className="aspect-video w-full rounded-lg border border-[var(--mce-admin-border)] bg-black"
           />
-        </Modal>
-      )}
-    </div>
-  );
-}
-
-function Modal({ title, onClose, children, wide }: { title: string; onClose: () => void; children: React.ReactNode; wide?: boolean }) {
-  return (
-    <div className="fixed inset-0 z-[70] flex items-center justify-center bg-black/60 px-4 py-8" role="dialog" aria-modal="true">
-      <div className="adm-card w-full p-5" style={{ maxWidth: wide ? 920 : 520, maxHeight: "90vh", overflowY: "auto" }}>
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-sm font-semibold" style={{ color: "var(--mce-admin-text)" }}>{title}</h2>
-          <button type="button" className="adm-icon-btn" onClick={onClose} aria-label="Close">×</button>
-        </div>
-        {children}
-      </div>
-    </div>
+        ) : null}
+      </AdminModal>
+    </AdminPage>
   );
 }
 
 function FormatGuide() {
   return (
-    <div className="adm-card mb-5 p-5 space-y-3" style={{ fontSize: 13, color: "var(--mce-admin-text-secondary)" }}>
+    <div className="adm-card mb-5 space-y-3 p-5 text-[13px] text-[var(--mce-admin-text-secondary)]">
       <p>
         A Multi-View look is <strong>one complete, standalone HTML page</strong> — the same kind of file as the
         app&apos;s bundled Scripture Circle/Arch/Gold Circle panels — not a fragment. OBS&apos;s browser source needs a
@@ -407,7 +381,7 @@ function FormatGuide() {
       <ul className="list-disc pl-5 space-y-1">
         <li>a single <code className="adm-code">.html</code> file — your whole page, with this metadata block embedded anywhere in it:</li>
       </ul>
-      <pre className="adm-code adm-input" style={{ height: "auto", padding: 12, whiteSpace: "pre-wrap", overflowX: "auto" }}>
+      <pre className="adm-code adm-input !h-auto overflow-x-auto whitespace-pre-wrap !p-3">
 {`<script type="application/json" id="mce-multiview-look">
 {
   "id": "my-church-look",
@@ -426,7 +400,7 @@ function FormatGuide() {
         verbatim into your page&apos;s script (it listens for the same packets every Bible overlay in the app
         broadcasts; see the Excellent Glory / Summit 2026 example for a full, working copy):
       </p>
-      <pre className="adm-code adm-input" style={{ height: "auto", padding: 12, whiteSpace: "pre-wrap", overflowX: "auto" }}>
+      <pre className="adm-code adm-input !h-auto overflow-x-auto whitespace-pre-wrap !p-3">
 {`var params = new URLSearchParams(location.search);
 var tabParam = params.get("tab") || "bible";
 var DEFAULT_SLIDE = { text: "Your sample verse…", reference: "Book 1:1 (KJV)" };

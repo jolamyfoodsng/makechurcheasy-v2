@@ -194,7 +194,8 @@ export async function getErrorLogs(opts: {
 
   if (opts.search && opts.search.trim()) {
     const q = opts.search.trim();
-    const regex = { $regex: q, $options: "i" };
+    // Typed text, not a pattern: "(" or "[" must not make the query fail.
+    const regex = { $regex: q.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), $options: "i" };
     filter.$or = [
       { message: regex },
       { userEmail: regex },
@@ -213,8 +214,11 @@ export async function getErrorLogs(opts: {
     filter.createdAt = dateFilter;
   }
 
-  const startOfToday = new Date();
-  startOfToday.setHours(0, 0, 0, 0);
+  // "Today" starts at midnight in Lagos (UTC+1), where most users are, not at the server's midnight.
+  const lagosOffsetMs = 60 * 60 * 1000;
+  const lagosNow = new Date(Date.now() + lagosOffsetMs);
+  lagosNow.setUTCHours(0, 0, 0, 0);
+  const startOfToday = new Date(lagosNow.getTime() - lagosOffsetMs);
 
   const [total, rawLogs, todayCount, uniqueUsers] = await Promise.all([
     col.countDocuments(filter),

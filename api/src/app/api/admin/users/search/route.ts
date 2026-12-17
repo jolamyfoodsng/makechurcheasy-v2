@@ -23,6 +23,7 @@ export async function GET(req: NextRequest) {
       .collection("users")
       .find(
         {
+          status: { $ne: "deleted" },
           $or: [
             { name: { $regex: regex } },
             { email: { $regex: regex } },

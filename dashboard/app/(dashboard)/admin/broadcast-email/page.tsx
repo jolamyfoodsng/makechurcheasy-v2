@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Clock4, Code2, Eye, FileText, Loader2, Mail, MousePointerClick, RefreshCw, Save, Send, Trash2, Users } from "lucide-react";
+import { Clock4, Code2, Eye, Loader2, Mail, MousePointerClick, RefreshCw, Save, Send, Trash2, Users } from "lucide-react";
 import {
   AdminConfirm,
   AdminLoadError,
@@ -101,6 +101,11 @@ interface Campaign {
   _id: string;
   subject: string;
   bodyText: string;
+  /** The message as it was sent. Used to show the email again. */
+  bodyHtml?: string | null;
+  ctaLabel?: string | null;
+  ctaUrl?: string | null;
+  discountCode?: string | null;
   audience: Audience;
   status: CampaignStatus;
   scheduledFor: string | null;
@@ -148,7 +153,7 @@ const defaultForm = {
   subject: "",
   bodyText: "",
   bodyHtml: "",
-  bodyMode: "text" as BodyMode,
+  bodyMode: "html" as BodyMode,
   ctaLabel: "",
   ctaUrl: "",
   audience: "all_users" as Audience,
@@ -300,6 +305,7 @@ export default function AdminBroadcastEmailPage() {
   const [deletingTemplate, setDeletingTemplate] = useState(false);
   const [previewHtml, setPreviewHtml] = useState<string | null>(null);
   const [previewingEmail, setPreviewingEmail] = useState(false);
+  const [previewingId, setPreviewingId] = useState<string | null>(null);
   const [appVersionsInUse, setAppVersionsInUse] = useState<AppVersionInUse[]>([]);
   const [discounts, setDiscounts] = useState<ActiveDiscount[]>([]);
   const [openCampaign, setOpenCampaign] = useState<Campaign | null>(null);
@@ -480,6 +486,37 @@ export default function AdminBroadcastEmailPage() {
       notify("error", describeAdminError(error, undefined, "Failed to delete template"));
     } finally {
       setDeletingTemplate(false);
+    }
+  }
+
+  /** Shows a past broadcast again, built from what was saved when it was sent. */
+  async function handlePreviewSent(c: Campaign) {
+    setPreviewingId(c._id);
+    try {
+      const render = (withDiscount: boolean) =>
+        fetch("/api/admin/broadcast-emails/preview", {
+          method: "POST",
+          credentials: "include",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            subject: c.subject,
+            bodyText: c.bodyHtml ? undefined : c.bodyText,
+            bodyHtml: c.bodyHtml || undefined,
+            ctaLabel: c.ctaLabel || undefined,
+            ctaUrl: c.ctaUrl || undefined,
+            discountCode: withDiscount ? c.discountCode || undefined : undefined,
+          }),
+        });
+      let res = await render(true);
+      // A discount that has ended can no longer be rendered, so show the email without its offer box.
+      if (!res.ok && c.discountCode) res = await render(false);
+      const resBody = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(resBody.error || "Failed to render preview");
+      setPreviewHtml(resBody.html);
+    } catch (error) {
+      notify("error", describeAdminError(error, undefined, "Failed to render preview"));
+    } finally {
+      setPreviewingId(null);
     }
   }
 
@@ -739,24 +776,16 @@ export default function AdminBroadcastEmailPage() {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label className="adm-label !mb-0" htmlFor="broadcast-body">Message</label>
-              <div className="adm-seg" role="group" aria-label="Body format">
-                <button
-                  type="button"
-                  aria-pressed={form.bodyMode === "text"}
-                  className={`adm-seg__item inline-flex items-center gap-1.5 ${form.bodyMode === "text" ? "adm-seg__item--active" : ""}`}
-                  onClick={() => updateForm({ bodyMode: "text" })}
-                >
-                  <FileText className="h-3.5 w-3.5" /> Plain text
-                </button>
-                <button
-                  type="button"
-                  aria-pressed={form.bodyMode === "html"}
-                  className={`adm-seg__item inline-flex items-center gap-1.5 ${form.bodyMode === "html" ? "adm-seg__item--active" : ""}`}
-                  onClick={() => updateForm({ bodyMode: "html" })}
-                >
-                  <Code2 className="h-3.5 w-3.5" /> Paste HTML
-                </button>
-              </div>
+              <label className="inline-flex cursor-pointer items-center gap-2 text-[13px]" htmlFor="broadcast-html-mode">
+                <input
+                  id="broadcast-html-mode"
+                  type="checkbox"
+                  role="switch"
+                  checked={form.bodyMode === "html"}
+                  onChange={(e) => updateForm({ bodyMode: e.target.checked ? "html" : "text" })}
+                />
+                <Code2 className="h-3.5 w-3.5" /> Paste HTML
+              </label>
             </div>
             {form.bodyMode === "text" ? (
               <>
@@ -1103,6 +1132,16 @@ export default function AdminBroadcastEmailPage() {
                           Clicked <strong className="text-[var(--mce-admin-text)]">{c.engagement?.clicked ?? 0}</strong> ({percent(c.engagement?.clicked ?? 0, c.engagement?.delivered ?? c.stats.sent)})
                         </span>
                       </div>
+                      <div className="flex flex-wrap items-center gap-1">
+                      <button
+                        type="button"
+                        className="adm-btn adm-btn--ghost adm-btn--sm"
+                        onClick={() => void handlePreviewSent(c)}
+                        disabled={previewingId === c._id}
+                      >
+                        {previewingId === c._id ? <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" /> : <Eye className="h-3.5 w-3.5" aria-hidden="true" />}
+                        Preview email
+                      </button>
                       <button
                         type="button"
                         className="adm-btn adm-btn--ghost adm-btn--sm"
@@ -1114,6 +1153,7 @@ export default function AdminBroadcastEmailPage() {
                       >
                         <Users className="h-3.5 w-3.5" aria-hidden="true" /> Who opened / clicked
                       </button>
+                      </div>
                     </div>
                   )}
                 </div>

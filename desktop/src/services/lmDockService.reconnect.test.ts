@@ -14,6 +14,7 @@ vi.mock("./tauriSafe", () => ({
 }));
 vi.mock("./speechCredential", () => ({
   getSpeechCredential: async () => "test-api-key",
+  SpeechAccessDeniedError: class SpeechAccessDeniedError extends Error {},
 }));
 vi.mock("../bible/bibleEmbeddings", () => ({
   hasEmbeddings: () => false,
@@ -56,14 +57,14 @@ describe("LmDockService reconnection and connection watchdog", () => {
 
     // With reconnect: true, it MUST NOT be blocked by status === 'connecting'
     const startPromise = service.startListening(undefined, { reconnect: true });
-    await vi.runAllTimersAsync();
+    await vi.advanceTimersByTimeAsync(100);
     await startPromise;
 
     // invoke should have been called to start the native stream
     expect(invokeMock).toHaveBeenCalledWith("start_assemblyai_stream", expect.anything());
   });
 
-  it("connection watchdog transitions to error if connecting hangs for 20 seconds", async () => {
+  it("connection watchdog keeps trying again instead of giving up when connecting hangs for 20 seconds", async () => {
     // Start listening normally
     const startPromise = service.startListening();
     await vi.advanceTimersByTimeAsync(100);
@@ -74,11 +75,14 @@ describe("LmDockService reconnection and connection watchdog", () => {
 
     // Advance timers past CONNECTION_WATCHDOG_TIMEOUT_MS (20s)
     await vi.advanceTimersByTimeAsync(21_000);
+    await vi.advanceTimersByTimeAsync(500);
 
-    // Watchdog must have transitioned status to error
+    // Like a video call: it does not stop. It says it is reconnecting and tries again by itself.
     const snap = service.getSnapshot();
-    expect(snap.status).toBe("error");
-    expect(snap.error).toContain("timed out");
+    expect(snap.status).not.toBe("error");
+    expect(snap.status).not.toBe("idle");
+    const starts = invokeMock.mock.calls.filter((call) => call[0] === "start_assemblyai_stream").length;
+    expect(starts).toBeGreaterThanOrEqual(2);
   });
 
   it("audio level arriving clears the connection watchdog and enters listening", async () => {

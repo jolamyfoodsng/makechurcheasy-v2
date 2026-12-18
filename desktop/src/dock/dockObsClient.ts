@@ -2078,6 +2078,23 @@ export class DockObsClient {
     });
   }
 
+  /**
+   * Turn a source back on if someone hid it in OBS (the eye icon). The fast verse path only sends new text to
+   * a source that is already on screen, so without this a verse sent from Verse AI or the Bible tab goes
+   * nowhere while the source is hidden. The scene item list is cached and OBS tells us when an item is
+   * toggled, so this normally costs no extra request.
+   */
+  private async ensureSceneSourceVisible(sceneName: string, sourceName: string): Promise<void> {
+    try {
+      const item = await this.getSceneItemBySource(sceneName, sourceName);
+      if (item && item.sceneItemEnabled === false) {
+        await this.setSceneSourceEnabledByName(sceneName, sourceName, true);
+      }
+    } catch {
+      // A visibility check must never stop the verse from being sent.
+    }
+  }
+
   private async setSceneSourceEnabledByName(sceneName: string, sourceName: string, enabled: boolean): Promise<boolean> {
     const item = await this.getSceneItemBySource(sceneName, sourceName);
     if (!item) return false;
@@ -9106,6 +9123,9 @@ export class DockObsClient {
         "original-first",
         data.lineCount,
       );
+
+      // The fast path only updates a source that is already showing. If it was hidden in OBS, show it again.
+      await this.ensureSceneSourceVisible(PRESENTATION_SCENE_NAME, browserSourceName);
 
       const cssOverlayBaseUrl = this.buildCssOverlayHtmlUrlForTab("bible", browserSourceName, mode);
 

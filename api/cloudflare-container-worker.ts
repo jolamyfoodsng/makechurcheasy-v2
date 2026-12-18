@@ -118,6 +118,7 @@ const CONTAINER_ENV_NAMES = [
   "NEXT_PUBLIC_GA_ID",
   "AUTH_FACEBOOK_ID",
   "AUTH_FACEBOOK_SECRET",
+  "YOUTUBE_API_KEY",
 ] as const;
 
 // Use a new named instance so updated Worker secrets and code are applied to a

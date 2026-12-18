@@ -55,9 +55,8 @@ export function DockVerseAiChips({ verses, shownKeys, onShow, onClear }: DockVer
     <div className="dock-verse-ai-chips" role="group" aria-label="Verses Verse AI heard" data-testid="dock-verse-ai-chips">
       {queue.length > 0 && (
         <div className="dock-verse-ai-row dock-verse-ai-row--queue">
-          <span className="dock-verse-ai-chips__label">
-            <Icon name="playlist_play" size={14} />
-            Queue
+          <span className="dock-verse-ai-chips__label" title="Queue: verses in the order they will go" aria-label="Queue">
+            <Icon name="playlist_play" size={16} />
           </span>
           <div className="dock-verse-ai-chips__list">{queue.map((verse, index) => chip(verse, index + 1))}</div>
           {suggestions.length === 0 && clearButton}
@@ -65,9 +64,8 @@ export function DockVerseAiChips({ verses, shownKeys, onShow, onClear }: DockVer
       )}
       {suggestions.length > 0 && (
         <div className="dock-verse-ai-row dock-verse-ai-row--suggestions">
-          <span className="dock-verse-ai-chips__label">
-            <Icon name="auto_awesome" size={14} />
-            Suggestions
+          <span className="dock-verse-ai-chips__label" title="Suggestions: looser matches, tap to add" aria-label="Suggestions">
+            <Icon name="auto_awesome" size={16} />
           </span>
           <div className="dock-verse-ai-chips__list">{suggestions.map((verse) => chip(verse))}</div>
           {clearButton}

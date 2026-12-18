@@ -1,9 +1,11 @@
-# MakeChurchEazy Release Highlights (v4.3.22)
+# MakeChurchEazy Release Highlights (v4.3.23)
 
-## Bible Dock
-- Compare Passages cards now support passage-specific actions, including copying the selected passage and adjusting its displayed lines.
-- Compare layouts can use Bible themes for a consistent look across passages.
-- Bible output now targets OBS scenes and MCE Presentation; the Bible tab no longer sends verses directly to a projector or other display.
+## Bible and Verse AI
+- Browse recently heard verses in a compact row with navigation and a position bar.
+- Verse AI reconnects more reliably and saves diagnostic logs.
+- Compare passages with theme-aware layouts and passage-specific actions.
 
-## Countdown Dock
-- Browse countdown designs in the Dock and manage each design directly from the countdown list.
+## Desktop and support
+- Explore the redesigned dashboard feature deck.
+- Find help through the updated support window and live help sessions.
+- View plan usage and available upgrade options in Settings.

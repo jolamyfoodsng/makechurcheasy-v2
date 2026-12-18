@@ -815,8 +815,8 @@ function DockPageContent({
         : "Verse AI"}
       data-testid="dock-verse-ai-button"
     >
-      <span className="dock-verse-ai-toggle__dot" aria-hidden="true" />
-      <span className="dock-verse-ai-toggle__label">AI</span>
+      <Icon name="graphic_eq" size={14} className="dock-verse-ai-toggle__icon" />
+      <span className="dock-verse-ai-toggle__label">{verseAiLive ? "AI On" : "AI Off"}</span>
     </button>
   ) : null;
 

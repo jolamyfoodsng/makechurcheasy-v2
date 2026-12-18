@@ -542,7 +542,7 @@ function steps(items: string[]): string {
 /** The reassurance we repeat in the setup emails: MakeChurchEazy looks after OBS scenes and sources. */
 function obsSetupNote(): string {
   return paragraph(
-    `<strong>Good to know:</strong> you do not need to create scenes or sources in OBS. MakeChurchEazy creates them and keeps them updated for you.`,
+    `<strong>Good to know:</strong> you do not need to create scenes or sources in OBS. {{brand.appName}} creates them and keeps them updated for you.`,
   );
 }
 
@@ -576,17 +576,19 @@ export function welcomeEmail(params: {
     html: wrap(
       "You’re in.",
       `
-        ${customWelcomeIntro(userName, custom) ?? paragraph(`Hi ${escapeEmailText(userName)}, welcome. MakeChurchEazy is built so your church media team can put Bible verses, praise and worship lyrics and announcements on the screen without jumping between apps.`)}
-        ${paragraph(`Let’s get your first verse on the screen. It takes about 5 minutes:`)}
-        ${steps([
-          "Install MakeChurchEazy on your church computer and sign in.",
-          "Open OBS, then open MakeChurchEazy and check that it shows <strong>Connected</strong> to OBS.",
-          "Go to the <strong>Bible</strong> tab. In the search box, type <strong>john 3:16</strong> (or just <strong>j316</strong>).",
-          "Click the verse. It appears on your OBS screen.",
-        ])}
+        ${customWelcomeIntro(userName, custom) ?? paragraph(`Hi ${escapeEmailText(userName)}, welcome to {{brand.appName}}. Let’s get one Bible verse on your screen today. That’s the whole job.`)}
         ${obsSetupNote()}
-        ${button(`${APP_URL}/downloads`, "Download MakeChurchEazy")}
-        ${paragraph(`<strong>P.S.</strong> What do you use on Sundays now: PowerPoint, EasyWorship, ProPresenter? Reply to this email and tell us.`)}
+        ${paragraph(`<strong>Do this:</strong>`)}
+        ${steps([
+          "Open OBS, then open the {{brand.appName}} dock. Wait for it to say <strong>Connected</strong>.",
+          "Click the <strong>Bible</strong> tab and type <strong>psalm 23</strong>.",
+          "Click any verse. It goes live on your screen straight away.",
+        ])}
+        ${button(`${APP_URL}/dashboard`, "Put a verse on screen")}
+        ${paragraph(`Once that works, you have done the hard part. Lyrics and sermon notes follow the same pattern, and we will show you each one in the next few days.`)}
+        {{#if social.youtubeUrl}}${paragraph(`Want to see it done first? Watch our short tutorials on <a href="{{social.youtubeUrl}}" target="_blank" style="color:{{brand.primaryColor}};">our YouTube channel</a>.`)}{{/if}}
+        ${paragraph(`Stuck on a step? Just reply to this email with one line and a real person will help you.`)}
+        ${paragraph(`<strong>P.S.</strong> Tell us what your church uses the app for most: lyrics, Bible or live stream. We will send you the right tips first.`)}
         ${trialLine}
       `,
       welcomeBanner(),

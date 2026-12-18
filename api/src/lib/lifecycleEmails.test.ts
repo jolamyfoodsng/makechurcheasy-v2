@@ -20,7 +20,7 @@ describe("welcome email", () => {
   it("walks through the real first steps", () => {
     const mail = welcomeEmail({ userName: "Ada", userEmail: "ada@example.com" });
     expect(mail.html).toContain("Connected");
-    expect(mail.html).toContain("j316");
+    expect(mail.html).toContain("psalm 23");
     expect(mail.html).toContain("do not need to create scenes or sources in OBS");
   });
 
@@ -28,7 +28,8 @@ describe("welcome email", () => {
     const mail = welcomeEmail({ userName: "Ada", userEmail: "ada@example.com" });
     expect(mail.subject).toBe("Your first verse on screen in 5 minutes");
     expect(mail.html).not.toContain("-day trial runs until");
-    expect(mail.html).toContain("Download MakeChurchEazy");
+    expect(mail.html).toContain("Put a verse on screen");
+    expect(mail.html).toContain("our YouTube channel");
   });
 });
 

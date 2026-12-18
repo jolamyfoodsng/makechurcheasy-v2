@@ -18,8 +18,9 @@ import { getOverlayBaseUrl } from "./overlayUrl";
 import { getSettings as getMvSettings } from "../multiview/mvStore";
 import type { VoiceBibleCandidate, TranscriptEntry, DetectionSpeed, LmDockTelemetry } from "./voiceBibleTypes";
 import { DETECTION_SPEED_CONFIG } from "./voiceBibleTypes";
+import { writeVerseAiLogLine } from "./verseAiLog";
 import { hasTauriInvoke, safeTauriInvoke, safeTauriListen, type TauriUnlisten } from "./tauriSafe";
-import { getSpeechCredential } from "./speechCredential";
+import { getSpeechCredential, SpeechAccessDeniedError } from "./speechCredential";
 import { transcriptionMeter } from "./transcriptionMeter";
 
 /**
@@ -286,7 +287,7 @@ function nextEntryId(): string {
 
 // ── Diagnostics: why did Verse AI stop or restart? ──────────────────────────
 // Every stop, restart and watchdog decision is logged with a timestamp and a snapshot of the state,
-// and the last 200 lines are kept. In the app's developer console, run  __verseAiDiag()  to copy them.
+// and the last 200 lines are kept (and written to Documents/MakeChurchEasy/verse-ai-logs). In the developer console, run  __verseAiDiag()  to copy them.
 const VAI_DIAG_LIMIT = 200;
 const vaiDiagLines: string[] = [];
 
@@ -295,6 +296,7 @@ export function vaiDiag(event: string, detail: Record<string, unknown> = {}): vo
   vaiDiagLines.push(line);
   if (vaiDiagLines.length > VAI_DIAG_LIMIT) vaiDiagLines.shift();
   console.info(`[VerseAI diag] ${line}`);
+  writeVerseAiLogLine(line);
 }
 
 /** The line of the stack that called a stop, so the log says who asked for it. */
@@ -400,7 +402,8 @@ export class LmDockService {
   private lastLoudAudioAt = 0;
   private loudMsSinceWords = 0;
   private lastTranscriptEventAt = 0;
-  private static readonly MAX_AUDIO_RECOVERY_ATTEMPTS = 3;
+  /** One speech connection lasts at most 3 hours, so it is swapped at 2h45m, in a pause. */
+  private static readonly STREAM_REFRESH_MS = 165 * 60 * 1000;
 
   // ── Sentence detection state ──────────────────────────────────────────────
   /** Accumulated text for the current sentence (across ASR finals) */
@@ -422,7 +425,6 @@ export class LmDockService {
   private lastSessionRecycleAt = 0;
   /** Throttled interim push timer to prevent React render storms / background hanging */
   private pendingInterimPushTimer: ReturnType<typeof setTimeout> | null = null;
-  private static readonly MAX_RECONNECT_ATTEMPTS = 5;
   private static readonly RECONNECT_DELAYS_MS = [750, 1_500, 3_000, 5_000, 8_000];
   private static readonly MIC_START_TIMEOUT_MS = 12_000;
   private static readonly CONNECTION_WATCHDOG_TIMEOUT_MS = 20_000;
@@ -1247,18 +1249,10 @@ export class LmDockService {
       return;
     }
 
+    // Like a video call: a network or microphone problem never ends the session. It keeps trying,
+    // a little slower each time (up to 8 s apart), and carries on by itself once things are back.
+    // Only the Stop button, a "not allowed" answer from the server or the "still using?" prompt end it.
     const nextAttempt = this.reconnectAttempts + 1;
-    if (nextAttempt > LmDockService.MAX_RECONNECT_ATTEMPTS) {
-      this.shouldKeepListening = false;
-      this.snapshot = {
-        ...this.snapshot,
-        status: "error",
-        error: "Speech connection stopped. Start listening again to retry.",
-      };
-      this.pushStatus();
-      void this.cleanup();
-      return;
-    }
 
     this.reconnectAttempts = nextAttempt;
     void this.cleanup().finally(() => {
@@ -1268,7 +1262,7 @@ export class LmDockService {
       this.snapshot = {
         ...this.snapshot,
         status: "connecting",
-        error: `Reconnecting speech service (${nextAttempt}/${LmDockService.MAX_RECONNECT_ATTEMPTS})…`,
+        error: nextAttempt === 1 ? "Reconnecting speech service…" : `Reconnecting speech service… (try ${nextAttempt})`,
       };
       this.pushStatus();
 
@@ -1280,6 +1274,29 @@ export class LmDockService {
     });
   }
 
+  /**
+   * The planned swap just before the 3-hour connection limit. It gets the new speech token BEFORE the working stream is
+   * stopped, so a token that cannot be fetched (network blip, server hiccup) leaves the current
+   * stream running and tries again after the next quiet moment, instead of ending the service.
+   * Only an explicit "not allowed" from the server (limit, plan, credits) goes on to stop it.
+   */
+  private async recycleStream(): Promise<void> {
+    const sessionToken = this.sessionToken;
+    try {
+      await getSpeechCredential();
+    } catch (err) {
+      if (!(err instanceof SpeechAccessDeniedError)) {
+        vaiDiag("recycle skipped: could not get a new speech token, keeping the current stream", {
+          error: err instanceof Error ? err.message : String(err),
+          ...this.diagState(),
+        });
+        return;
+      }
+    }
+    if (sessionToken !== this.sessionToken || !this.shouldKeepListening) return;
+    void this.startListening(this.activeMicId, { reconnect: true });
+  }
+
   private startConnectionWatchdog(token: number): void {
     this.stopConnectionWatchdog();
     this.connectionWatchdogTimer = setTimeout(() => {
@@ -1287,15 +1304,8 @@ export class LmDockService {
       if (token !== this.sessionToken) return;
       if (this.snapshot.status === "connecting" || this.snapshot.status === "requesting-mic") {
         console.warn("[LmDockService] Connection watchdog timed out while waiting for speech service.");
-        vaiDiag("connection watchdog fired: no Begin from the speech service in time", this.diagState());
-        this.shouldKeepListening = false;
-        this.snapshot = {
-          ...this.snapshot,
-          status: "error",
-          error: "Connection to speech service timed out. Start listening again to retry.",
-        };
-        this.pushStatus();
-        void this.cleanup();
+        vaiDiag("connection watchdog fired: no Begin from the speech service in time, trying again", this.diagState());
+        this.recoverFromUnexpectedStreamEnd("Connection to the speech service timed out.");
       }
     }, LmDockService.CONNECTION_WATCHDOG_TIMEOUT_MS);
   }
@@ -1340,18 +1350,6 @@ export class LmDockService {
       // are valid and must not restart a pastor's session.
       if (this.lastAudioSignalAt >= this.audioConnectedAt) return;
       vaiDiag("audio watchdog: no mic level events since the speech service said Begin", { graceMs: LmDockService.AUDIO_SIGNAL_GRACE_MS, ...this.diagState() });
-      if (this.audioRecoveryAttempts >= LmDockService.MAX_AUDIO_RECOVERY_ATTEMPTS) {
-        this.shouldKeepListening = false;
-        this.snapshot = {
-          ...this.snapshot,
-          status: "error",
-          error: "No microphone audio was received. Check the selected input and microphone permission, then start listening again.",
-        };
-        this.pushStatus();
-        void this.cleanup();
-        return;
-      }
-
       this.audioRecoveryAttempts += 1;
       console.warn("[LmDockService] Listening is connected but no microphone audio was received; restarting capture.");
       this.stopAudioSignalMonitor();
@@ -1596,7 +1594,7 @@ export class LmDockService {
     };
     this.latencySum = 0;
 
-    // A reconnect (the 15-minute recycle or a dropped connection) keeps the
+    // A reconnect (the planned 2h45m swap or a dropped connection) keeps the
     // listening clock the operator sees (startedAt), but the new stream's own
     // age, the last recycle and the last speech must NOT go back to that
     // original start: that made every pause after minute 15 recycle the stream
@@ -1654,6 +1652,9 @@ export class LmDockService {
     this.startConnectionWatchdog(token);
 
     let nativeStartCompleted = false;
+    // True when only the one-minute speech token could not be fetched (network, server), not when the
+    // server said this account may not listen. Such a failure on a reconnect must be retried, not end the service.
+    let credentialFailed = false;
 
     try {
       if (!hasTauriInvoke()) {
@@ -1674,7 +1675,13 @@ export class LmDockService {
       // A one-minute token from the API (never a key shipped in the app). The API
       // re-checks plan, credits and daily limits, so this also stops a session
       // that is no longer allowed when the stream is recycled or reconnected.
-      const apiKey = await getSpeechCredential();
+      let apiKey: string;
+      try {
+        apiKey = await getSpeechCredential();
+      } catch (credentialErr) {
+        credentialFailed = !(credentialErr instanceof SpeechAccessDeniedError);
+        throw credentialErr;
+      }
       if (token !== this.sessionToken) return;
 
       // Listen for transcript events from Rust backend
@@ -1808,19 +1815,20 @@ export class LmDockService {
           }
         }
 
-        // 2. Long-session anti-hallucination / refresh:
-        // Transparently recycle during natural silence (> 1.5s) if session has run for a long time (> 15 mins).
+        // 2. Staying on for as long as the service lasts. The speech service ends any one connection
+        // after 3 hours, so a little before that the connection is swapped for a new one during a
+        // natural silence (> 1.5s). Listening itself has no time limit.
         if (
           this.sessionStartTime > 0 &&
-          now - this.sessionStartTime > 15 * 60 * 1000 &&
+          now - this.sessionStartTime > LmDockService.STREAM_REFRESH_MS &&
           silenceMs > 1500 &&
           now - this.lastSessionRecycleAt > 60_000
         ) {
           this.lastSessionRecycleAt = now;
           this.sessionStartTime = now;
-          console.log("[LmDockService] Transparently recycling AssemblyAI stream after 15+ minutes during natural pause...");
-          vaiDiag("15-minute recycle during a pause", this.diagState());
-          void this.startListening(this.activeMicId, { reconnect: true });
+          console.log("[LmDockService] Swapping the speech connection before its 3-hour limit, during a natural pause...");
+          vaiDiag("planned connection swap before the 3-hour limit", this.diagState());
+          void this.recycleStream();
         }
       }, 100);
 
@@ -1867,11 +1875,17 @@ export class LmDockService {
       }
       console.warn("[LmDockService] Failed to start listening:", err);
       const msg = err instanceof Error ? err.message : String(err);
+      vaiDiag("start failed", { error: msg, nativeStartCompleted, ...this.diagState() });
       // Errors thrown from this method happen during startup. Runtime network
       // failures are reported through `assemblyai-status` and handled by the
       // reconnect path there. Retrying an unhandled startup error would keep
       // cycling the UI back to "Requesting Mic" forever.
-      const stopStartup = !nativeStartCompleted || err instanceof LmStartupTimeoutError || isLocalStartupFailure(msg);
+      // A network or microphone hiccup on a restart, or a speech token that could not be fetched,
+      // is retried. Only a clear "not allowed" answer, or a first start the person can still fix
+      // (microphone permission, wrong input), is reported and stopped.
+      const retryable = !(err instanceof SpeechAccessDeniedError) && (credentialFailed || Boolean(options.reconnect));
+      const stopStartup = !retryable
+        && (!nativeStartCompleted || err instanceof LmStartupTimeoutError || isLocalStartupFailure(msg));
       if (stopStartup) {
         this.shouldKeepListening = false;
         this.startInFlight = false;

@@ -46011,10 +46011,17 @@ textarea.dock-lt-field-input {
 
 .dock-verse-ai-toggle--live {
   border-color: var(--success-border);
+  background: var(--success-bg);
+  color: var(--success);
 }
 
-.dock-verse-ai-toggle--live .dock-verse-ai-toggle__dot {
-  background: var(--success);
+.dock-verse-ai-toggle--live:hover {
+  background: var(--success-bg);
+  color: var(--success);
+}
+
+.dock-verse-ai-toggle__icon {
+  flex-shrink: 0;
 }
 
 .dock-verse-ai-toggle__count {
@@ -46177,26 +46184,46 @@ textarea.dock-lt-field-input {
   outline-offset: 2px;
 }
 
-/* Verse AI chips: the verses it heard, one row under the chapter bar. */
+/* Verse AI chips: the verses it heard, under the chapter bar. Queue is amber, Suggestions use the accent. */
 .dock-verse-ai-chips {
   flex-shrink: 0;
   display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 4px;
   margin: 0 8px 4px;
   min-width: 0;
+}
+
+.dock-verse-ai-row {
+  --row-accent: var(--primary);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 4px 4px 8px;
+  border: 1px solid color-mix(in srgb, var(--row-accent) 38%, var(--border));
+  border-left: 3px solid var(--row-accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--row-accent) 8%, var(--surface));
+}
+
+.dock-verse-ai-row--queue {
+  --row-accent: var(--warning);
 }
 
 .dock-verse-ai-chips__label {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding-right: 2px;
-  font-size: 11px;
+  gap: 6px;
+  font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  color: var(--text-secondary);
+  color: var(--row-accent);
+}
+
+.dock-verse-ai-row--suggestions .dock-verse-ai-chips__label {
+  color: var(--accent-blue);
 }
 
 .dock-verse-ai-chips__list {
@@ -46215,36 +46242,56 @@ textarea.dock-lt-field-input {
 .dock-verse-ai-chip {
   flex-shrink: 0;
   height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
   padding: 0 8px;
-  border: 1px solid var(--dock-border);
+  border: 1px solid color-mix(in srgb, var(--row-accent) 55%, var(--border));
   border-radius: var(--radius);
-  background: var(--surface-raised);
-  color: var(--text-secondary);
+  background: var(--surface);
+  color: var(--text-primary);
   font: inherit;
   font-size: 12px;
+  font-weight: 600;
   white-space: nowrap;
   cursor: pointer;
   transition: background var(--transition), border-color var(--transition), color var(--transition);
 }
 
 .dock-verse-ai-chip:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
+  border-color: var(--row-accent);
+  background: color-mix(in srgb, var(--row-accent) 14%, var(--surface));
 }
 
+.dock-verse-ai-chip__number {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
+  background: var(--warning-bg);
+  color: var(--warning);
+  font-size: 10px;
+  font-weight: 700;
+}
+
+/* The verse that has not been shown yet stands out; ones already on screen fade back. */
 .dock-verse-ai-chip--new {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-  color: var(--text-primary);
-  font-weight: 600;
+  border-color: var(--row-accent);
+  background: color-mix(in srgb, var(--row-accent) 18%, var(--surface));
 }
 
 .dock-verse-ai-chip--shown {
   color: var(--text-muted);
+  font-weight: 500;
 }
 
 .dock-verse-ai-chip--suggestion {
-  border-style: dashed;
+  color: var(--accent-blue);
 }
 
 .dock-verse-ai-chips__clear {

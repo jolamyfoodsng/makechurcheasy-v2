@@ -367,6 +367,12 @@ export default function AdminBroadcastEmailPage() {
     setPreview(null);
   }
 
+  // "Email user" on a user's page opens this composer for that one person: /admin/broadcast-email?to=<email>.
+  useEffect(() => {
+    const to = new URLSearchParams(window.location.search).get("to")?.trim();
+    if (to) setForm((current) => ({ ...current, audience: "selected_users", recipientEmails: to }));
+  }, []);
+
   async function load(manual = false) {
     if (manual) setRefreshing(true);
     else setLoading(true);

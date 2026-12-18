@@ -261,6 +261,8 @@ interface Props {
   chapterBarAccessory?: ReactNode;
   /** A row right under the chapter bar (above it when the search sits at the bottom): the Verse AI chips. */
   chapterBarFooter?: ReactNode;
+  /** Sits right under the search row and above the chapter bar: the Verse AI bar. */
+  beforeChapterBar?: ReactNode;
 }
 
 type OverlayMode = "fullscreen" | "lower-third";
@@ -1732,6 +1734,7 @@ function DockBibleTab({
   broadcastLabel,
   chapterBarAccessory,
   chapterBarFooter,
+  beforeChapterBar,
 }: Props) {
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
@@ -8962,6 +8965,7 @@ function DockBibleTab({
             data-toolbar-collapsed={toolbarCollapsed || undefined}
           >
             {/* ── Compact Chapter Navigation Row (Row 2) ── */}
+            {searchPlacement !== "bottom" && beforeChapterBar}
             {searchPlacement !== "bottom" && renderChapterBar()}
 
             <div
@@ -9691,6 +9695,7 @@ function DockBibleTab({
               />
             </div>
 
+            {searchPlacement === "bottom" && beforeChapterBar}
             {searchPlacement === "bottom" && renderChapterBar()}
 
             {actionError && (

@@ -11,11 +11,14 @@ import i18n from "../i18n";
 import { dockClient, dockBridge, type DockStateMessage } from "../services/dockBridge";
 import {
   pickVerseAiChips,
+  readVerseAiSuggestionsOpen,
   readVerseAiTabHidden,
+  VERSE_AI_PANEL_CHIP_LIMIT,
+  writeVerseAiSuggestionsOpen,
   writeVerseAiTabHidden,
 } from "./dockVerseAi";
 import type { VerseAiActivity, VerseAiControl } from "./tabs/DockLmTab";
-import { DockVerseAiChips } from "./tabs/DockVerseAiChips";
+import { DockVerseAiBar, DockVerseAiSuggestions, DockVerseAiToast } from "./tabs/DockVerseAiBar";
 import { dockObsClient, type DockObsStatus } from "./dockObsClient";
 import { useSceneCollectionLooks } from "./useSceneCollectionLooks";
 import {
@@ -54,7 +57,7 @@ import {
 import type { ServicePlannerSnapshot } from "../service-planner/types";
 import { installDockTextShortcuts } from "./dockTextShortcuts";
 import { useDockAutoFit } from "./dockAutoFit";
-import { DockWideLayoutContext, useMeasureDockWideLayout } from "./useDockWideLayout";
+import { DOCK_THREE_COLUMN_MIN_WIDTH, DockWideLayoutContext, useMeasureDockWideLayout } from "./useDockWideLayout";
 import { loadDockFavoriteBibleThemes } from "./dockThemeData";
 import { announceDockThemesRefreshed } from "./dockThemeRefresh";
 import { useKeyboardShortcuts, type ShortcutDefinition, type ShortcutCategory, formatShortcut } from "./useKeyboardShortcuts";
@@ -300,6 +303,27 @@ interface DockPageProps {
 /** Set once the church has answered the Program background question shown after the update. */
 const PROGRAM_BACKGROUND_ASKED_KEY = "ocs-dock-program-background-asked-v1";
 
+// The answer is kept in two places: the Dock's saved settings and this browser's own storage. The saved
+// settings can fail to write (app closed, a save error, another sign-in scope), which made the question
+// come back every time. Either copy being set is enough to never ask again.
+function programBackgroundAlreadyAsked(): boolean {
+  if (readNativeDockSetting<boolean>(PROGRAM_BACKGROUND_ASKED_KEY) === true) return true;
+  try {
+    return localStorage.getItem(PROGRAM_BACKGROUND_ASKED_KEY) === "1";
+  } catch {
+    return false;
+  }
+}
+
+function rememberProgramBackgroundAsked(): void {
+  try {
+    localStorage.setItem(PROGRAM_BACKGROUND_ASKED_KEY, "1");
+  } catch {
+    /* storage unavailable */
+  }
+  writeNativeDockSetting(PROGRAM_BACKGROUND_ASKED_KEY, true);
+}
+
 function DockPageContent({
   externalObsSession = false,
   presentationBibleLmSplit = false,
@@ -407,6 +431,7 @@ function DockPageContent({
   const dockAutoFit = useDockAutoFit();
   const dockContentMainRef = useRef<HTMLDivElement>(null);
   const dockWideLayout = useMeasureDockWideLayout(dockContentMainRef);
+  const dockThreeColumns = useMeasureDockWideLayout(dockContentMainRef, DOCK_THREE_COLUMN_MIN_WIDTH);
   const typographyHydrationGenerationRef = useRef(0);
   const [upgradeModalMsg, setUpgradeModalMsg] = useState("");
   const [showPresentationLinkModal, setShowPresentationLinkModal] = useState(false);
@@ -497,15 +522,15 @@ function DockPageContent({
   // Asking again used to reset the saved "On" back to Off every time the question came back.
   const [askProgramBackground, setAskProgramBackground] = useState(() => {
     if (!isNativeDockSettingsHydrated()) return false;
-    if (readNativeDockSetting<boolean>(PROGRAM_BACKGROUND_ASKED_KEY) === true) return false;
+    if (programBackgroundAlreadyAsked()) return false;
     if (loadProjectionSettings().sceneMode === "auto-duplicate") {
-      writeNativeDockSetting(PROGRAM_BACKGROUND_ASKED_KEY, true);
+      rememberProgramBackgroundAsked();
       return false;
     }
     return true;
   });
   const answerProgramBackground = useCallback((on: boolean) => {
-    writeNativeDockSetting(PROGRAM_BACKGROUND_ASKED_KEY, true);
+    rememberProgramBackgroundAsked();
     setAskProgramBackground(false);
     updateProjectionSceneMode(on ? "auto-duplicate" : "no-clone");
   }, [updateProjectionSceneMode]);
@@ -771,53 +796,104 @@ function DockPageContent({
   // Heard verses show as chips under the chapter bar while the Verse AI panel is closed. One tap
   // puts a verse on screen; the panel (transcript, history) opens from the "AI" button.
   const [verseAiShownKeys, setVerseAiShownKeys] = useState<ReadonlySet<string>>(() => new Set());
-  const [verseAiClearedKeys, setVerseAiClearedKeys] = useState<ReadonlySet<string>>(() => new Set());
+  const [verseAiClearedKeys] = useState<ReadonlySet<string>>(() => new Set());
   // Verse AI is a drawer that slides in from the left over the Bible tab.
   const closeVerseAiDrawer = useCallback(() => {
     setVerseAiExpanded(false);
     setVerseAiOpen(false);
   }, []);
-  const toggleVerseAiOpen = useCallback(() => {
+  const [verseAiSuggestionsOpen, setVerseAiSuggestionsOpen] = useState<boolean>(() => readVerseAiSuggestionsOpen());
+  const [verseAiSettingsRequest, setVerseAiSettingsRequest] = useState(0);
+  const toggleVerseAiSuggestions = useCallback(() => {
+    const next = !verseAiSuggestionsOpen;
+    setVerseAiSuggestionsOpen(next);
+    writeVerseAiSuggestionsOpen(next);
+  }, [verseAiSuggestionsOpen]);
+  const openVerseAiPanel = useCallback(() => {
     setVerseAiExpanded(false);
-    setVerseAiOpen((prev) => !prev);
+    setVerseAiOpen(true);
+  }, []);
+  const openVerseAiSettings = useCallback(() => {
+    setVerseAiExpanded(false);
+    setVerseAiOpen(true);
+    setVerseAiSettingsRequest((n) => n + 1);
   }, []);
   const showVerseAiInBible = !verseAiTabHidden && !presentationBibleLmSplit;
   const verseAiPanelVisible = verseAiOpen || verseAiExpanded;
   const verseAiChipVerses = useMemo(
-    () => pickVerseAiChips(verseAiActivity.recent, verseAiClearedKeys),
+    () => pickVerseAiChips(verseAiActivity.recent, verseAiClearedKeys, VERSE_AI_PANEL_CHIP_LIMIT),
     [verseAiActivity.recent, verseAiClearedKeys],
   );
-  const verseAiChipsEl = showVerseAiInBible && !verseAiPanelVisible && verseAiActivity.status !== "offline" ? (
-    <DockVerseAiChips
+  const verseAiLevelElRef = useRef<HTMLSpanElement | null>(null);
+  const handleVerseAiInputLevel = useCallback((level: number) => {
+    // Straight to the element: a level change must not re-render the Dock.
+    verseAiLevelElRef.current?.style.setProperty("--verse-ai-level", String(Math.max(0, Math.min(1, level * 3))));
+  }, []);
+  const projectVerseAiVerse = useCallback((key: string) => {
+    verseAiControlRef.current?.showHeardVerse(key);
+    setVerseAiShownKeys((prev) => new Set(prev).add(key));
+  }, []);
+  // When the dock is wide, Verse AI gets its own left column instead of a bar and a drawer.
+  const verseAiColumn = showVerseAiInBible && dockThreeColumns;
+  const verseAiNoticeEl = verseAiActivity.notice ? (
+    <div className="dock-verse-ai-notice" role="status" data-testid="dock-verse-ai-notice">
+      <Icon name="info" size={14} />
+      <span>{verseAiActivity.notice}</span>
+    </div>
+  ) : null;
+  const verseAiChipsEl = showVerseAiInBible && !verseAiPanelVisible && verseAiSuggestionsOpen ? (
+    <>
+    {verseAiNoticeEl}
+    <DockVerseAiSuggestions
+      status={verseAiActivity.status}
       verses={verseAiChipVerses}
       shownKeys={verseAiShownKeys}
-      onShow={(key) => {
-        verseAiControlRef.current?.showHeardVerse(key);
-        setVerseAiShownKeys((prev) => new Set(prev).add(key));
-      }}
-      onClear={() => setVerseAiClearedKeys((prev) => {
-        const next = new Set(prev);
-        for (const verse of verseAiChipVerses) next.add(verse.key);
-        return next;
-      })}
+      onProject={projectVerseAiVerse}
     />
+    </>
   ) : null;
-  const verseAiLive = verseAiActivity.status === "listening" || verseAiActivity.status === "starting";
-  const verseAiButton = showVerseAiInBible ? (
-    <button
-      type="button"
-      className={`dock-verse-ai-toggle${verseAiOpen || verseAiExpanded ? " dock-verse-ai-toggle--open" : ""}${verseAiLive ? " dock-verse-ai-toggle--live" : ""}`}
-      onClick={toggleVerseAiOpen}
-      aria-pressed={verseAiOpen || verseAiExpanded}
-      title={verseAiOpen ? "Hide Verse AI" : verseAiLive ? "Verse AI is listening. Show it" : "Show Verse AI"}
-      aria-label={verseAiActivity.heard > 0
-        ? `Verse AI, ${verseAiActivity.heard} heard ${verseAiActivity.heard === 1 ? "verse" : "verses"}`
-        : "Verse AI"}
-      data-testid="dock-verse-ai-button"
-    >
-      <Icon name="graphic_eq" size={14} className="dock-verse-ai-toggle__icon" />
-      <span className="dock-verse-ai-toggle__label">{verseAiLive ? "AI On" : "AI Off"}</span>
-    </button>
+  // On another dock tab, a newly heard verse shows a toast so it can be projected without leaving the tab.
+  const [verseAiToast, setVerseAiToast] = useState<{ key: string; label: string } | null>(null);
+  const verseAiToastSeenRef = useRef<string | null>(null);
+  const latestHeardKey = verseAiActivity.latest?.key ?? "";
+  const latestHeardLabel = verseAiActivity.latest?.label ?? "";
+  useEffect(() => {
+    if (verseAiToastSeenRef.current === null) {
+      // First look: verses already heard before this view opened do not toast.
+      verseAiToastSeenRef.current = latestHeardKey;
+      return;
+    }
+    if (!latestHeardKey || latestHeardKey === verseAiToastSeenRef.current) return;
+    verseAiToastSeenRef.current = latestHeardKey;
+    if (!showVerseAiInBible || renderedTab === "bible") {
+      setVerseAiToast(null);
+      return;
+    }
+    setVerseAiToast({ key: latestHeardKey, label: latestHeardLabel });
+  }, [latestHeardKey, latestHeardLabel, renderedTab, showVerseAiInBible]);
+  useEffect(() => {
+    if (!verseAiToast) return undefined;
+    const id = window.setTimeout(() => setVerseAiToast(null), 15_000);
+    return () => window.clearTimeout(id);
+  }, [verseAiToast]);
+  useEffect(() => {
+    if (renderedTab === "bible") setVerseAiToast(null);
+  }, [renderedTab]);
+  const verseAiBarEl = showVerseAiInBible ? (
+        <div className="dock-verse-ai-bar-wrap">
+          <DockVerseAiBar
+            activity={verseAiActivity}
+            open={verseAiSuggestionsOpen}
+            onToggleOpen={toggleVerseAiSuggestions}
+            onOpenSettings={openVerseAiSettings}
+            onOpenPanel={openVerseAiPanel}
+            verses={verseAiChipVerses}
+            shownKeys={verseAiShownKeys}
+            onProject={projectVerseAiVerse}
+            levelRef={verseAiLevelElRef}
+          />
+          {verseAiChipsEl}
+        </div>
   ) : null;
 
   useEffect(() => {
@@ -2340,10 +2416,10 @@ function DockPageContent({
                       </section>
                     </div>
                   ) : (
-                    <div className="dock-bible-with-verse-ai">
+                    <div className={`dock-bible-with-verse-ai${verseAiColumn ? " dock-bible-with-verse-ai--columns" : ""}`}>
                       {showVerseAiInBible && (
                         <>
-                          {verseAiPanelVisible && (
+                          {verseAiPanelVisible && !verseAiColumn && (
                             <button
                               type="button"
                               className="dock-verse-ai-scrim"
@@ -2352,8 +2428,10 @@ function DockPageContent({
                             />
                           )}
                           <aside
-                            className={`dock-verse-ai-top dock-verse-ai-top--drawer${verseAiPanelVisible ? " is-open" : ""}`}
-                            aria-hidden={!verseAiPanelVisible}
+                            className={verseAiColumn
+                              ? "dock-verse-ai-top dock-verse-ai-top--column is-open"
+                              : `dock-verse-ai-top dock-verse-ai-top--drawer${verseAiPanelVisible ? " is-open" : ""}`}
+                            aria-hidden={!verseAiColumn && !verseAiPanelVisible}
                             aria-label="Verse AI"
                           >
                             <DockLmTab
@@ -2361,11 +2439,14 @@ function DockPageContent({
                               enablePresentationMicControls={enablePresentationAssistantMicControls}
                               variant="bible"
                               expanded={verseAiPanelVisible}
+                              column={verseAiColumn}
                               onToggleExpanded={closeVerseAiDrawer}
                               onToggleCollapsed={closeVerseAiDrawer}
                               onActivity={setVerseAiActivity}
                               controlRef={verseAiControlRef}
                               onOpenInBible={closeVerseAiDrawer}
+                              settingsRequest={verseAiSettingsRequest}
+                              onInputLevel={handleVerseAiInputLevel}
                             />
                           </aside>
                         </>
@@ -2380,8 +2461,7 @@ function DockPageContent({
                           searchPlacement={searchPlacement}
                           onSaveFeedback={showDockSaveFeedback}
                           fullscreenOnly={hideLowerThirdControls}
-                          chapterBarAccessory={verseAiButton}
-                          chapterBarFooter={verseAiChipsEl}
+                          beforeChapterBar={verseAiColumn ? verseAiNoticeEl : verseAiBarEl}
                           showHistory={showHistory}
                           onHistoryClose={handleHistoryClose}
                           onToggleMenu={() => setShowSettingsMenu((prev) => !prev)}
@@ -2572,6 +2652,21 @@ function DockPageContent({
       <DockDropOverlay visible={isDragging} />
 
       {/* ── Upload toasts ── */}
+      {verseAiToast && (
+        <DockVerseAiToast
+          label={verseAiToast.label}
+          onProject={() => {
+            verseAiControlRef.current?.showHeardVerse(verseAiToast.key);
+            setVerseAiShownKeys((prev) => new Set(prev).add(verseAiToast.key));
+            setVerseAiToast(null);
+          }}
+          onGoBack={() => {
+            setActiveTab("bible");
+            setVerseAiToast(null);
+          }}
+          onDismiss={() => setVerseAiToast(null)}
+        />
+      )}
       <DockUploadToasts
         toasts={uploadToasts}
         uploading={uploading}

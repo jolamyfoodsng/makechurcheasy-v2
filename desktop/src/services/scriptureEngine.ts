@@ -70,6 +70,8 @@ export interface DetectionResult {
   matches: ScriptureMatch[];
   context: ScriptureContext;
   handledReference?: boolean;
+  /** A Bible version the speaker asked for ("give me NLT") that is not installed on this computer. */
+  missingTranslation?: string;
 }
 
 /**
@@ -594,10 +596,15 @@ export class ScriptureDetectionEngine {
    * Process a transcript chunk. Runs non-blocking — returns immediately,
    * results are delivered via the returned promise which resolves in background.
    */
+  private pendingMissingTranslation: string | null = null;
+
   async processChunk(text: string, isFinal: boolean): Promise<DetectionResult> {
     const handledReference = this.isReferenceSpeech(text);
+    this.pendingMissingTranslation = null;
     const result = await this.processChunkInner(text, isFinal);
-    return { ...result, handledReference };
+    const missingTranslation = this.pendingMissingTranslation ?? undefined;
+    this.pendingMissingTranslation = null;
+    return { ...result, handledReference, ...(missingTranslation ? { missingTranslation } : {}) };
   }
 
   isReferenceSpeech(text: string): boolean {
@@ -1833,7 +1840,8 @@ export class ScriptureDetectionEngine {
           // Translation not available — revert and notify
           this.translation = prevTranslation;
           console.warn(`[Intent] Translation "${intent.translation}" not available:`, err);
-          // Return empty to indicate failure (UI could show a toast)
+          // Tell the caller so it can say "<version> is not installed" instead of doing nothing.
+          this.pendingMissingTranslation = intent.translation;
           return [];
         }
         // Return current verse with new translation

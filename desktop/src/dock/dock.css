@@ -46024,6 +46024,23 @@ textarea.dock-lt-field-input {
   flex-shrink: 0;
 }
 
+/* While Verse AI is listening, the sound-wave icon beats like a pulse. Transform and opacity only, so it stays cheap. */
+.dock-verse-ai-toggle--live .dock-verse-ai-toggle__icon {
+  transform-origin: center;
+  animation: dock-verse-ai-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes dock-verse-ai-pulse {
+  0%, 100% { transform: scaleY(0.7); opacity: 0.7; }
+  50% { transform: scaleY(1.2); opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-verse-ai-toggle--live .dock-verse-ai-toggle__icon {
+    animation: none;
+  }
+}
+
 .dock-verse-ai-toggle__count {
   min-width: 16px;
   height: 16px;
@@ -46185,6 +46202,28 @@ textarea.dock-lt-field-input {
 }
 
 /* Verse AI chips: the verses it heard, under the chapter bar. Queue is amber, Suggestions use the accent. */
+.dock-verse-ai-notice {
+  flex-shrink: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0 8px 4px;
+  padding: 6px 8px;
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--border));
+  border-left: 3px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-bg);
+  color: var(--text-primary);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dock-verse-ai-notice svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--warning);
+}
+
 .dock-verse-ai-chips {
   flex-shrink: 0;
   display: flex;
@@ -46195,35 +46234,144 @@ textarea.dock-lt-field-input {
 }
 
 .dock-verse-ai-row {
-  --row-accent: var(--primary);
+  position: relative;
   display: flex;
   align-items: center;
   gap: 8px;
   min-width: 0;
-  padding: 4px 4px 4px 8px;
-  border: 1px solid color-mix(in srgb, var(--row-accent) 38%, var(--border));
-  border-left: 3px solid var(--row-accent);
+  padding: 4px 4px 4px 6px;
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--row-accent) 8%, var(--surface));
+  background: var(--surface);
 }
 
-.dock-verse-ai-row--queue {
+/* One row, two colours: amber chips are the queue, blue chips are suggestions. */
+.dock-verse-ai-chip--amber {
   --row-accent: var(--warning);
 }
 
-.dock-verse-ai-chips__label {
+.dock-verse-ai-chip--blue {
+  --row-accent: var(--accent-blue);
+}
+
+.dock-verse-ai-help {
   flex-shrink: 0;
+  position: relative;
+}
+
+.dock-verse-ai-help__button {
+  width: 24px;
+  height: 24px;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-muted);
+  cursor: help;
+  transition: background var(--transition), color var(--transition);
+}
+
+.dock-verse-ai-help__button:hover,
+.dock-verse-ai-help:focus-within .dock-verse-ai-help__button {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.dock-verse-ai-help__button:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 2px;
+}
+
+.dock-verse-ai-help__popover {
+  display: none;
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 50;
+  width: 260px;
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.5;
+  white-space: normal;
+}
+
+.dock-verse-ai-help:hover .dock-verse-ai-help__popover,
+.dock-verse-ai-help:focus-within .dock-verse-ai-help__popover {
+  display: block;
+}
+
+.dock-verse-ai-help__popover strong {
+  display: block;
+  margin-bottom: 6px;
+  font-size: 13px;
+  color: var(--text-primary);
+}
+
+.dock-verse-ai-help__popover ol {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.dock-verse-ai-help__popover li + li {
+  margin-top: 4px;
+}
+
+.dock-verse-ai-help__popover b {
+  color: var(--text-primary);
+}
+
+.dock-verse-ai-help__clear {
+  margin-top: 8px;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.dock-verse-ai-help__clear:hover {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+}
+
+.dock-verse-ai-summary {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  gap: 12px;
   font-size: 12px;
   font-weight: 600;
   white-space: nowrap;
-  color: var(--row-accent);
 }
 
-.dock-verse-ai-row--suggestions .dock-verse-ai-chips__label {
+.dock-verse-ai-summary__amber {
+  color: var(--warning);
+}
+
+.dock-verse-ai-summary__blue {
   color: var(--accent-blue);
+}
+
+.dock-verse-ai-help__amber {
+  color: var(--warning);
+  font-weight: 600;
+}
+
+.dock-verse-ai-help__blue {
+  color: var(--accent-blue);
+  font-weight: 600;
 }
 
 .dock-verse-ai-chips__list {
@@ -46294,7 +46442,7 @@ textarea.dock-lt-field-input {
   color: var(--accent-blue);
 }
 
-.dock-verse-ai-chips__clear {
+.dock-verse-ai-chips__collapse {
   flex-shrink: 0;
   width: 26px;
   height: 26px;
@@ -46309,13 +46457,13 @@ textarea.dock-lt-field-input {
   transition: background var(--transition), color var(--transition);
 }
 
-.dock-verse-ai-chips__clear:hover {
+.dock-verse-ai-chips__collapse:hover {
   background: var(--surface-hover);
   color: var(--text-primary);
 }
 
 .dock-verse-ai-chip:focus-visible,
-.dock-verse-ai-chips__clear:focus-visible {
+.dock-verse-ai-chips__collapse:focus-visible {
   outline: 2px solid var(--focus-ring, var(--primary));
   outline-offset: 2px;
 }
@@ -47113,6 +47261,36 @@ textarea.dock-lt-field-input {
   text-align: left;
 }
 
+/* A wide dock: Verse AI is its own column at the left, then the books and chapters, then the verses. */
+.dock-bible-with-verse-ai--columns {
+  flex-direction: row;
+  gap: 8px;
+}
+
+.dock-verse-ai-top--column {
+  flex: 0 0 clamp(240px, 26%, 320px);
+  max-height: none;
+  min-width: 0;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius-lg);
+  background: var(--dock-surface);
+  overflow: hidden;
+}
+
+/* In the column, the transcript stays at the top and the heard verses sit at the bottom. */
+.dock-verse-ai-top--column .verse-ai-top__body {
+  justify-content: space-between;
+}
+
+.dock-verse-ai-top--column .verse-ai-top__list {
+  flex: 0 1 auto;
+  margin-top: auto;
+}
+
+.dock-verse-ai-top--column .verse-ai-top__empty {
+  margin-top: auto;
+}
+
 /* Verse AI as a drawer: slides in from the left over the Bible tab. */
 .dock-verse-ai-top--drawer {
   position: absolute;
@@ -47579,4 +47757,586 @@ textarea.dock-lt-field-input {
 .dock-clock-card input[type="text"] {
   width: 100%;
   box-sizing: border-box;
+}
+
+/* Verse AI bar above the chapter bar: status plus suggestions, settings and collapse buttons. */
+.dock-verse-ai-bar-wrap {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-height: 260px;
+  overflow: hidden auto;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.dock-verse-ai-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: var(--control-height);
+  padding: 0 8px;
+}
+
+.dock-verse-ai-bar__icon {
+  flex-shrink: 0;
+  color: var(--accent-blue);
+}
+
+.dock-verse-ai-bar__name {
+  flex-shrink: 0;
+  color: var(--dock-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dock-verse-ai-bar__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dock-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dock-verse-ai-bar__status--listening,
+.dock-verse-ai-bar__status--starting {
+  color: var(--success);
+}
+
+.dock-verse-ai-bar__dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  background: currentColor;
+}
+
+.dock-verse-ai-bar__spacer {
+  flex: 1 1 0;
+}
+
+.dock-verse-ai-bar__btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  flex-shrink: 0;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text-secondary);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition), color var(--transition);
+}
+
+.dock-verse-ai-bar__btn:hover {
+  background: var(--surface-hover);
+  color: var(--dock-text);
+}
+
+.dock-verse-ai-bar__btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-verse-ai-bar__btn--active {
+  border-color: var(--primary-soft-border);
+  background: var(--primary-soft);
+  color: var(--accent-blue);
+}
+
+.dock-verse-ai-bar__count {
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* Suggested verses panel: a short row, so the verse list below keeps the dock the same size. */
+.dock-verse-ai-bar-wrap .dock-verse-ai-chips {
+  margin: 0 8px 8px;
+  overflow: hidden auto;
+}
+
+/* The toast shown on another dock tab when Verse AI hears a verse. */
+.dock-verse-ai-toast {
+  position: fixed;
+  right: 8px;
+  bottom: 8px;
+  left: 8px;
+  z-index: 20020;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--dock-text);
+  font-size: 12px;
+}
+
+.dock-verse-ai-toast__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dock-verse-ai-toast__btn {
+  flex-shrink: 0;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+.dock-verse-ai-toast__close {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text-muted);
+  cursor: pointer;
+}
+
+.dock-verse-ai-toast__close:hover {
+  background: var(--surface-hover);
+  color: var(--dock-text);
+}
+
+.dock-verse-ai-toast__close:focus-visible {
+  outline: 2px solid var(--primary);
+}
+
+@media screen and (max-width: 300px) {
+  .dock-verse-ai-bar__status {
+    display: none;
+  }
+}
+
+.dock-verse-ai-empty {
+  margin: 0;
+  padding: 0 8px 8px;
+  color: var(--dock-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Open card: what Verse AI is doing, then the suggested verses with a Project button each. */
+.dock-verse-ai-open {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 8px 8px;
+  min-width: 0;
+}
+
+.dock-verse-ai-open__message {
+  margin: 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  color: var(--dock-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
+.dock-verse-ai-open__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.dock-verse-ai-open__title {
+  color: var(--dock-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dock-verse-ai-open__count {
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text-secondary);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dock-verse-ai-open__list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dock-verse-ai-open__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  padding: 4px 0 4px 8px;
+  border-left: 3px solid var(--border-strong);
+}
+
+.dock-verse-ai-open__row + .dock-verse-ai-open__row {
+  border-top: 1px solid var(--border-subtle);
+}
+
+.dock-verse-ai-open__row--new {
+  border-left-color: var(--primary);
+}
+
+.dock-verse-ai-open__text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.dock-verse-ai-open__ref {
+  color: var(--dock-text);
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.dock-verse-ai-open__snippet {
+  overflow: hidden;
+  color: var(--dock-text-muted);
+  font-size: 12px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.dock-verse-ai-open__project {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 8px;
+  font-size: 12px;
+}
+
+/* The full Verse AI panel can slide in from the right instead of the left. */
+.dock-verse-ai-top--drawer.dock-verse-ai-top--right {
+  right: 0;
+  left: auto;
+  border-right: 0;
+  border-left: 1px solid var(--dock-border);
+  transform: translateX(100%);
+}
+
+.dock-verse-ai-top--drawer.dock-verse-ai-top--right.is-open {
+  transform: translateX(0);
+}
+
+/* AI bar: icon + "AI" in the accent, a notification-style number, and a status dot. */
+.dock-verse-ai-bar__title {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px 0 4px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-blue);
+  font: inherit;
+  cursor: pointer;
+  transition: background-color var(--transition);
+}
+
+.dock-verse-ai-bar__title:hover {
+  background: var(--surface-hover);
+}
+
+.dock-verse-ai-bar__title:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-verse-ai-bar__title .dock-verse-ai-bar__name {
+  color: var(--accent-blue);
+  font-weight: 700;
+}
+
+.dock-verse-ai-bar__badge {
+  position: absolute;
+  top: -4px;
+  right: -4px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border-radius: 8px;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 16px;
+  text-align: center;
+}
+
+.dock-verse-ai-bar__dot--listening,
+.dock-verse-ai-bar__dot--starting {
+  color: var(--success);
+}
+
+.dock-verse-ai-bar__dot--off,
+.dock-verse-ai-bar__dot--offline {
+  color: var(--text-disabled);
+}
+
+.dock-verse-ai-open__empty {
+  margin: 0;
+  color: var(--dock-text-muted);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+/* Dock pages set bold text and their own button look; pin the Verse AI card to plain tokens. */
+.dock-verse-ai-bar-wrap {
+  font-weight: 400;
+}
+
+.dock-verse-ai-open__message,
+.dock-verse-ai-open__empty,
+.dock-verse-ai-open__snippet {
+  color: var(--dock-text-secondary);
+  font-weight: 400;
+}
+
+.dock-verse-ai-open__project {
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text);
+  font-weight: 700;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+
+.dock-verse-ai-open__project:hover {
+  background: var(--surface-hover);
+}
+
+.dock-verse-ai-open__project.app-btn--primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.dock-verse-ai-open__project.app-btn--primary:hover {
+  background: var(--primary-hover);
+}
+
+.dock-verse-ai-open__project:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-verse-ai-bar__title {
+  gap: 8px;
+  padding-right: 12px;
+}
+
+.dock-verse-ai-bar__title .dock-verse-ai-bar__dot {
+  order: -1;
+}
+
+/* Live: the AI icon and label pulse gently. Static when the user asks for less motion. */
+.dock-verse-ai-bar__title .dock-verse-ai-bar__icon,
+.dock-verse-ai-bar__title .dock-verse-ai-bar__name {
+  color: var(--dock-text-muted);
+}
+
+.dock-verse-ai-bar__title--live .dock-verse-ai-bar__icon,
+.dock-verse-ai-bar__title--live .dock-verse-ai-bar__name {
+  color: var(--accent-blue);
+  animation: dock-verse-ai-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes dock-verse-ai-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-verse-ai-bar__title--live .dock-verse-ai-bar__icon,
+  .dock-verse-ai-bar__title--live .dock-verse-ai-bar__name {
+    animation: none;
+  }
+}
+
+/* Voice meter: a thin bar that fills with the microphone level. Flat when quiet. */
+.dock-verse-ai-bar__meter {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 4px;
+  overflow: hidden;
+  border-radius: var(--radius-sm);
+  background: var(--surface-hover);
+}
+
+.dock-verse-ai-bar__meter-fill {
+  display: block;
+  width: 100%;
+  height: 100%;
+  background: var(--success);
+  transform: scaleX(var(--verse-ai-level, 0));
+  transform-origin: left center;
+  transition: transform 120ms linear;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dock-verse-ai-bar__meter-fill {
+    transition: none;
+  }
+}
+
+/* Closed bar: one scrollable row of the verses heard, newest first. */
+.dock-verse-ai-bar__strip {
+  flex: 1 1 0;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+/* The heard verses sit on their own row under the AI bar, not squeezed beside the buttons. */
+.dock-verse-ai-bar__below {
+  flex: 0 0 auto;
+  min-width: 0;
+  padding: 8px 8px 8px;
+}
+
+.dock-verse-ai-bar__strip--below {
+  flex: 0 0 auto;
+}
+
+.dock-verse-ai-bar__note {
+  margin: 8px 0 0;
+  font-size: 11px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+
+.dock-verse-ai-bar__strip::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-verse-ai-bar__strip-chip {
+  flex: 0 0 auto;
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--dock-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+
+.dock-verse-ai-bar__strip-chip:hover {
+  border-color: var(--primary);
+}
+
+.dock-verse-ai-bar__strip-chip:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-verse-ai-bar__strip-chip--shown {
+  border-color: var(--border);
+  background: var(--surface-raised);
+  color: var(--dock-text-secondary);
+}
+
+/* Verse AI card: smaller, lighter text. The Dock sets bold text on many elements, so these are pinned
+   under .dock-verse-ai-bar-wrap to win over it. */
+.dock-verse-ai-bar-wrap .dock-verse-ai-bar__name {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dock-verse-ai-bar-wrap .dock-verse-ai-bar__strip-chip {
+  height: 22px;
+  font-size: 12px;
+  font-weight: 500;
+}
+
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__message {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__title {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__count {
+  font-weight: 600;
+}
+
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__ref {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__snippet {
+  font-size: 11px;
+  font-weight: 400;
+}
+
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__project {
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.dock-verse-ai-bar-wrap .dock-verse-ai-bar__note {
+  font-weight: 400;
+}
+
+/* "Nothing recorded yet": plain, faint, 12px. */
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__empty {
+  font-size: 12px;
+  font-weight: 400;
+  line-height: 1.5;
+  color: var(--dock-text-muted);
+}
+
+/* Thin helper text. The Dock font (for example Open Sans) is loaded at one weight only, so its bold is
+   faked and a lighter weight cannot show. The small helper lines use the system font, which has real
+   light weights, so they read as thin placeholder text. */
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__empty,
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__message,
+.dock-verse-ai-bar-wrap .dock-verse-ai-open__snippet,
+.dock-verse-ai-bar-wrap .dock-verse-ai-bar__note {
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  font-weight: 300;
 }

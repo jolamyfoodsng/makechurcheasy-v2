@@ -93,6 +93,7 @@ interface SavedTemplate {
   bodyHtml: string | null;
   ctaLabel: string | null;
   ctaUrl: string | null;
+  preheader?: string | null;
 }
 
 type CampaignStatus = "scheduled" | "sending" | "sent" | "failed" | "cancelled";
@@ -105,6 +106,7 @@ interface Campaign {
   bodyHtml?: string | null;
   ctaLabel?: string | null;
   ctaUrl?: string | null;
+  preheader?: string | null;
   discountCode?: string | null;
   audience: Audience;
   status: CampaignStatus;
@@ -155,6 +157,7 @@ const defaultForm = {
   bodyHtml: "",
   bodyMode: "html" as BodyMode,
   ctaLabel: "",
+  preheader: "",
   ctaUrl: "",
   audience: "all_users" as Audience,
   appVersions: "",
@@ -422,6 +425,7 @@ export default function AdminBroadcastEmailPage() {
       bodyText: template.bodyMode === "text" ? template.bodyText || "" : "",
       bodyHtml: template.bodyMode === "html" ? template.bodyHtml || "" : "",
       ctaLabel: template.ctaLabel || "",
+      preheader: template.preheader || "",
       ctaUrl: template.ctaUrl || "",
     });
   }
@@ -451,6 +455,7 @@ export default function AdminBroadcastEmailPage() {
           bodyText: form.bodyMode === "text" ? form.bodyText.trim() : undefined,
           bodyHtml: form.bodyMode === "html" ? form.bodyHtml.trim() : undefined,
           ctaLabel: form.ctaLabel.trim() || undefined,
+          preheader: form.preheader.trim() || undefined,
           ctaUrl: form.ctaUrl.trim() || undefined,
         }),
       });
@@ -503,6 +508,7 @@ export default function AdminBroadcastEmailPage() {
             bodyText: c.bodyHtml ? undefined : c.bodyText,
             bodyHtml: c.bodyHtml || undefined,
             ctaLabel: c.ctaLabel || undefined,
+            preheader: c.preheader || undefined,
             ctaUrl: c.ctaUrl || undefined,
             discountCode: withDiscount ? c.discountCode || undefined : undefined,
           }),
@@ -536,6 +542,7 @@ export default function AdminBroadcastEmailPage() {
           bodyText: form.bodyMode === "text" ? form.bodyText.trim() : undefined,
           bodyHtml: form.bodyMode === "html" ? form.bodyHtml.trim() : undefined,
           ctaLabel: form.ctaLabel.trim() || undefined,
+          preheader: form.preheader.trim() || undefined,
           ctaUrl: form.discountCode ? undefined : form.ctaUrl.trim() || undefined,
           discountCode: form.discountCode || undefined,
         }),
@@ -573,6 +580,7 @@ export default function AdminBroadcastEmailPage() {
       bodyText: form.bodyMode === "text" ? form.bodyText.trim() : "",
       bodyHtml: form.bodyMode === "html" ? form.bodyHtml.trim() : undefined,
       ctaLabel: form.ctaLabel.trim() || undefined,
+      preheader: form.preheader.trim() || undefined,
       ctaUrl: form.discountCode ? undefined : form.ctaUrl.trim() || undefined,
       audience: form.audience,
       appVersions: form.audience === "selected_users" ? [] : parseVersionList(form.appVersions),
@@ -758,6 +766,19 @@ export default function AdminBroadcastEmailPage() {
               placeholder="An update from MakeChurchEazy"
               maxLength={200}
             />
+          </div>
+
+          <div>
+            <label className="adm-label" htmlFor="broadcast-preheader">Preview text (optional)</label>
+            <input
+              id="broadcast-preheader"
+              className="adm-input w-full"
+              value={form.preheader}
+              onChange={(e) => updateForm({ preheader: e.target.value })}
+              placeholder="The grey line people see after the subject in their inbox"
+              maxLength={150}
+            />
+            <p className="adm-hint">Keep it under about 90 characters. Leave it empty to show the app name and subject.</p>
           </div>
 
           <div>

@@ -46,6 +46,50 @@ export function writeVerseAiOpen(open: boolean): void {
   writeFlag(VERSE_AI_OPEN_STORAGE_KEY, open);
 }
 
+export const VERSE_AI_SUGGESTIONS_OPEN_STORAGE_KEY = "ocs-dock-verse-ai-suggestions-open-v1";
+export const VERSE_AI_BAR_COLLAPSED_STORAGE_KEY = "ocs-dock-verse-ai-bar-collapsed-v1";
+
+/** The suggested-verses panel under the Verse AI bar. It starts closed and is remembered. */
+export function readVerseAiSuggestionsOpen(): boolean {
+  return readFlag(VERSE_AI_SUGGESTIONS_OPEN_STORAGE_KEY);
+}
+
+export function writeVerseAiSuggestionsOpen(open: boolean): void {
+  writeFlag(VERSE_AI_SUGGESTIONS_OPEN_STORAGE_KEY, open);
+}
+
+/** The Verse AI bar shrunk to its title row. Remembered between sessions. */
+export function readVerseAiBarCollapsed(): boolean {
+  return readFlag(VERSE_AI_BAR_COLLAPSED_STORAGE_KEY);
+}
+
+export function writeVerseAiBarCollapsed(collapsed: boolean): void {
+  writeFlag(VERSE_AI_BAR_COLLAPSED_STORAGE_KEY, collapsed);
+}
+
+export const VERSE_AI_DRAWER_SIDE_STORAGE_KEY = "ocs-dock-verse-ai-drawer-side-v1";
+export type VerseAiDrawerSide = "left" | "right";
+
+/** Which edge the full Verse AI panel slides in from. Remembered between sessions. */
+export function readVerseAiDrawerSide(): VerseAiDrawerSide {
+  try {
+    return localStorage.getItem(VERSE_AI_DRAWER_SIDE_STORAGE_KEY) === "right" ? "right" : "left";
+  } catch {
+    return "left";
+  }
+}
+
+export function writeVerseAiDrawerSide(side: VerseAiDrawerSide): void {
+  try {
+    localStorage.setItem(VERSE_AI_DRAWER_SIDE_STORAGE_KEY, side);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** Suggested verses shown in the panel: few, so the verse list keeps its room. */
+export const VERSE_AI_PANEL_CHIP_LIMIT = 3;
+
 export interface VerseAiChipVerse {
   key: string;
   label: string;

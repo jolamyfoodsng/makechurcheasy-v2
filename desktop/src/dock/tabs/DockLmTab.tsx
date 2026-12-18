@@ -110,6 +110,8 @@ interface DockLmTabProps {
   onOpenInBible?: () => void;
   /** "bible" variant: true while Verse AI fills the Bible tab. */
   expanded?: boolean;
+  /** "bible" variant: shown as its own column in a wide dock. The transcript sits at the top and the heard verses at the bottom. */
+  column?: boolean;
   /** "bible" variant: true when only the Verse AI header shows. */
   collapsed?: boolean;
   onToggleExpanded?: () => void;
@@ -118,6 +120,10 @@ interface DockLmTabProps {
   onActivity?: (activity: VerseAiActivity) => void;
   /** "bible" variant: lets the Bible tab's suggestion banner show a heard verse. */
   controlRef?: MutableRefObject<VerseAiControl | null>;
+  /** "bible" variant: each increase opens the settings panel (from the gear on the Verse AI bar). */
+  settingsRequest?: number;
+  /** "bible" variant: the live microphone level (0 to 1) the app reports, for the Verse AI bar's meter. */
+  onInputLevel?: (level: number) => void;
 }
 
 export interface VerseAiHeardSummary {
@@ -134,6 +140,8 @@ export interface VerseAiActivity {
   latest: VerseAiHeardSummary | null;
   /** The newest heard verses (queue first, then suggestions), newest first. Shown as chips in the Bible tab. */
   recent: VerseAiHeardSummary[];
+  /** A short notice for the Bible tab, such as "NLT is not installed". */
+  notice?: string | null;
 }
 
 /** How many heard verses the Bible tab keeps as chips. */
@@ -146,6 +154,8 @@ export interface VerseAiControl {
 
 /** In the small view at the top of the Bible tab, only the newest verses show. */
 export const VERSE_AI_COMPACT_LIMIT = 2;
+/** A wide dock's Verse AI column has room for a longer list of heard verses. */
+const VERSE_AI_COLUMN_LIMIT = 20;
 
 /**
  * A heard verse the operator corrected in the Verse AI tab. The edited reference,
@@ -386,7 +396,10 @@ export default function DockLmTab({
   onNavigateToBible,
   variant = "standalone",
   onOpenInBible,
+  settingsRequest,
+  onInputLevel,
   expanded = false,
+  column = false,
   collapsed = false,
   onToggleExpanded,
   onToggleCollapsed,
@@ -410,6 +423,9 @@ export default function DockLmTab({
 
   const [settings, setSettings] = useState<LmDockSettings>(() => loadSettings());
   const [showSettings, setShowSettings] = useState(false);
+  useEffect(() => {
+    if (settingsRequest) setShowSettings(true);
+  }, [settingsRequest]);
   const [showHelp, setShowHelp] = useState(false);
 
   const updateSetting = useCallback(<K extends keyof LmDockSettings>(key: K, value: LmDockSettings[K]) => {
@@ -476,6 +492,7 @@ export default function DockLmTab({
   const [liveVerse, setLiveVerseState] = useState<VoiceBibleCandidate | null>(() => loadLiveVerse());
   const [showStopConfirm, setShowStopConfirm] = useState(false);
   const [inactivityNotice, setInactivityNotice] = useState<string | null>(null);
+  const [translationNotice, setTranslationNotice] = useState<string | null>(null);
 
   const detectedAtRef = useRef<Map<string, number>>(new Map());
   const suggestionCooldownRef = useRef<Map<string, number>>(new Map());
@@ -738,6 +755,7 @@ export default function DockLmTab({
           error?: string;
           inactivityPrompt?: { active: boolean; remainingSeconds: number; intervalMinutes: number } | null;
           inactivityNotice?: string | null;
+          translationNotice?: string | null;
         };
         setLmStatus(payload.status);
         setLmSessionStartedAt((current) => (
@@ -756,6 +774,9 @@ export default function DockLmTab({
         setError(payload.error ?? null);
         if (payload.inactivityNotice !== undefined) {
           setInactivityNotice(payload.inactivityNotice);
+        }
+        if (payload.translationNotice !== undefined) {
+          setTranslationNotice(payload.translationNotice);
         }
       } else if (msg.type === "state:lm-transcript") {
         const payload = msg.payload as { entries: TranscriptEntry[] };
@@ -797,6 +818,7 @@ export default function DockLmTab({
               : state.status === "idle" ? null : current
           ));
           if (state.entries) setEntries(state.entries);
+          onInputLevel?.(state.status === "listening" && typeof state.inputLevel === "number" ? state.inputLevel : 0);
           setMatching(state.matching ?? false);
           setError(state.error ?? null);
           if (state.candidates) {
@@ -812,6 +834,9 @@ export default function DockLmTab({
           }
           if (state.inactivityNotice !== undefined) {
             setInactivityNotice(state.inactivityNotice);
+          }
+          if (state.translationNotice !== undefined) {
+            setTranslationNotice(state.translationNotice);
           }
         }
       } catch (err) {
@@ -934,6 +959,13 @@ export default function DockLmTab({
       resolveLmReferencePrefs(liveSnapshot, savedBiblePrefs),
     );
     trackStsPushToLive();
+
+    // Open the Bible browser source and put it on top first, exactly as a click in the Bible tab does.
+    // Without this a verse could be written to a source that OBS still had hidden or buried under others,
+    // so it showed in the app but never on the output.
+    if (!presentationLinkMode) {
+      await dockObsClient.ensureModuleSourceOpenAndOnTop("bible", overlayMode).catch(() => { });
+    }
 
     if (presentationLinkMode) {
       await publishDockStagedItemToPresentation({
@@ -1080,9 +1112,8 @@ export default function DockLmTab({
     // operator can continue from the neighboring verses later. It must NOT switch tabs: Show means
     // "put this on the screen", and jumping to the Bible tab hid the result and any error.
     // "Open in Bible" is the button for going there. Deferred so it doesn't race the OBS push.
-    setTimeout(() => {
-      navigateBibleDock(candidate);
-    }, 0);
+    // The Bible tab is told AFTER the push (see below). Telling it first made it "stage" the same verse
+    // while this push was still going out, and the two raced over the same OBS browser source.
 
     // Read the live connection, not the copy in React state, which can lag behind or be stale after a
     // reconnect. If OBS looks disconnected, try to reconnect once before giving up, so the button
@@ -1094,6 +1125,7 @@ export default function DockLmTab({
         /* the check below reports it */
       }
       if (!dockObsClient.isConnected) {
+        navigateBibleDock(candidate);
         setPushError(t("lm.notConnected"));
         return false;
       }
@@ -1138,6 +1170,8 @@ export default function DockLmTab({
       setTimeout(() => setPushSuccess(null), 4000);
       return true;
     } catch (err) {
+      // The push failed: still move the Bible tab to the verse so the operator can send it from there.
+      navigateBibleDock(candidate);
       setPushError(err instanceof Error ? err.message : String(err));
       return false;
     } finally {
@@ -1879,7 +1913,7 @@ export default function DockLmTab({
   }, [settings.followBibleStyle, settings.overlayMode, t, updateSetting]);
 
   const isBibleVariant = variant === "bible";
-  const bibleCompact = isBibleVariant && !expanded;
+  const bibleCompact = isBibleVariant && (!expanded || column);
   const heardVerseCount = visibleQueueVerses.length + visibleSuggestions.length;
   const latestTranscriptText = entries.slice(-2).map((entry) => entry.text).join(" ").trim();
   const activityStatus: VerseAiActivity["status"] = lmStatus === "listening"
@@ -1913,8 +1947,9 @@ export default function DockLmTab({
         ? { key: newestHeardKey, label: newestHeardLabel, snippet: newestHeardSnippet, suggestion: newestIsSuggestion }
         : null,
       recent: recentHeard,
+      notice: translationNotice,
     });
-  }, [activityStatus, heardVerseCount, newestHeardKey, newestHeardLabel, newestHeardSnippet, newestIsSuggestion, recentHeard, onActivity]);
+  }, [activityStatus, heardVerseCount, newestHeardKey, newestHeardLabel, newestHeardSnippet, newestIsSuggestion, recentHeard, translationNotice, onActivity]);
 
   useEffect(() => {
     if (!controlRef) return;
@@ -1937,7 +1972,7 @@ export default function DockLmTab({
       ...visibleQueueVerses.map((c) => ({ c, source: "queue" as const })),
       ...visibleSuggestions.map((c) => ({ c, source: "suggestion" as const })),
     ];
-    const shown = all.slice(0, VERSE_AI_COMPACT_LIMIT);
+    const shown = all.slice(0, column ? VERSE_AI_COLUMN_LIMIT : VERSE_AI_COMPACT_LIMIT);
     const keep = all.find(({ c }) => {
       const key = getLmCandidateKey(c);
       return key === editingVerseKey || key === selectedVerseKey;

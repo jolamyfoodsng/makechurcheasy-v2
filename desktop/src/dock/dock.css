@@ -48340,3 +48340,133 @@ textarea.dock-lt-field-input {
   font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
   font-weight: 300;
 }
+
+/* The heard verses as a scrollable row of chips with arrows and a thin position bar. */
+.dock-verse-ai-strip {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.dock-verse-ai-strip__row {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dock-verse-ai-strip__list {
+  flex: 1 1 0;
+  display: flex;
+  gap: 6px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.dock-verse-ai-strip__list::-webkit-scrollbar {
+  display: none;
+}
+
+.dock-verse-ai-strip__arrow {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text-secondary);
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition);
+}
+
+.dock-verse-ai-strip__arrow:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--dock-text);
+}
+
+.dock-verse-ai-strip__arrow:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+.dock-verse-ai-strip__arrow:focus-visible,
+.dock-verse-ai-strip__chip:focus-visible {
+  outline: 2px solid var(--focus-ring, var(--primary));
+  outline-offset: 1px;
+}
+
+.dock-verse-ai-strip__chip {
+  flex: 0 0 auto;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+
+.dock-verse-ai-strip__chip:hover {
+  background: var(--surface-hover);
+}
+
+/* The next verse to go: amber. Suggestions are blue; verses already on screen fade back. */
+.dock-verse-ai-strip__chip--next {
+  border-color: var(--warning);
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
+}
+
+.dock-verse-ai-strip__chip--suggestion {
+  color: var(--accent-blue);
+}
+
+.dock-verse-ai-strip__chip--shown {
+  color: var(--dock-text-muted);
+}
+
+.dock-verse-ai-strip__number {
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius-sm);
+  color: var(--warning);
+  font-size: 10px;
+  font-weight: 600;
+}
+
+.dock-verse-ai-strip__track {
+  position: relative;
+  display: block;
+  height: 4px;
+  margin: 0 26px;
+  border-radius: 2px;
+  background: var(--surface-raised);
+}
+
+.dock-verse-ai-strip__thumb {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 100%;
+  border-radius: 2px;
+  background: var(--accent-blue);
+}

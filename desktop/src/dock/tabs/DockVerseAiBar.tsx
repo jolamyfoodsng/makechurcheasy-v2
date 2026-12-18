@@ -1,4 +1,4 @@
-import { useEffect, useRef, type Ref } from "react";
+import { useEffect, useRef, useState, type Ref } from "react";
 import Icon from "../DockIcon";
 import type { VerseAiChipVerse } from "../dockVerseAi";
 import { shortReference } from "../shortReference";
@@ -34,12 +34,6 @@ function statusLabel(status: VerseAiActivity["status"]): string {
 export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, onOpenPanel, verses, shownKeys, onProject, levelRef }: DockVerseAiBarProps) {
   const heard = activity.recent.length;
   const live = activity.status === "listening" || activity.status === "starting";
-  const stripRef = useRef<HTMLDivElement | null>(null);
-  // A newly heard verse always lands at the left, in view, even if the row had been scrolled along.
-  const newestKey = verses[0]?.key ?? "";
-  useEffect(() => {
-    if (stripRef.current) stripRef.current.scrollLeft = 0;
-  }, [newestKey, verses.length, open]);
   return (
     <>
     <div className="dock-verse-ai-bar" data-testid="dock-verse-ai-bar">
@@ -96,24 +90,117 @@ export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, o
     </div>
     {!open && verses.length > 0 && (
       <div className="dock-verse-ai-bar__below">
-      <div className="dock-verse-ai-bar__strip dock-verse-ai-bar__strip--below" ref={stripRef} role="group" aria-label="Verses Verse AI heard" data-testid="dock-verse-ai-strip">
-        {verses.map((verse) => (
-          <button
-            key={verse.key}
-            type="button"
-            className={`dock-verse-ai-bar__strip-chip${shownKeys.has(verse.key) ? " dock-verse-ai-bar__strip-chip--shown" : ""}`}
-            onClick={() => onProject(verse.key)}
-            title={verse.snippet ? `Project ${verse.label}: ${verse.snippet}` : `Project ${verse.label}`}
-            data-testid="dock-verse-ai-strip-chip"
-          >
-            {shortReference(verse.label)}
-          </button>
-        ))}
-      </div>
-      <p className="dock-verse-ai-bar__note">Click a verse to project it.</p>
+        <DockVerseAiStrip verses={verses} shownKeys={shownKeys} onProject={onProject} />
+        <p className="dock-verse-ai-bar__note">Click a verse to project it.</p>
       </div>
     )}
     </>
+  );
+}
+
+interface DockVerseAiStripProps {
+  verses: readonly VerseAiChipVerse[];
+  shownKeys: ReadonlySet<string>;
+  onProject: (key: string) => void;
+}
+
+/**
+ * The heard verses as one row of chips: a monitor icon (click to project), an amber number for the queue
+ * order or a blue + for a suggestion, and a short reference. Arrows scroll the row and a thin bar under it
+ * shows where you are. A new verse always scrolls the row back to the left.
+ */
+function DockVerseAiStrip({ verses, shownKeys, onProject }: DockVerseAiStripProps) {
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const thumbRef = useRef<HTMLSpanElement | null>(null);
+  const [edges, setEdges] = useState({ left: false, right: false });
+
+  const measure = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const max = el.scrollWidth - el.clientWidth;
+    const left = el.scrollLeft > 1;
+    const right = el.scrollLeft < max - 1;
+    setEdges((current) => (current.left === left && current.right === right ? current : { left, right }));
+    // The thumb is set straight on the element, so scrolling never re-renders the Dock.
+    const thumb = thumbRef.current;
+    if (thumb) {
+      const width = max > 0 ? Math.max(0.12, el.clientWidth / el.scrollWidth) : 1;
+      const offset = max > 0 ? (el.scrollLeft / max) * (1 - width) : 0;
+      thumb.style.width = `${width * 100}%`;
+      thumb.style.left = `${offset * 100}%`;
+    }
+  };
+
+  const newestKey = verses[0]?.key ?? "";
+  useEffect(() => {
+    if (listRef.current) listRef.current.scrollLeft = 0;
+    measure();
+  }, [newestKey, verses.length]);
+
+  useEffect(() => {
+    const el = listRef.current;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+
+  const scrollBy = (direction: -1 | 1) => {
+    const el = listRef.current;
+    if (el) el.scrollBy({ left: direction * Math.max(120, el.clientWidth * 0.7) });
+  };
+
+  const newestPendingKey = verses.find((verse) => !shownKeys.has(verse.key))?.key ?? "";
+  let queueNumber = 0;
+
+  return (
+    <div className="dock-verse-ai-strip" data-testid="dock-verse-ai-strip">
+      <div className="dock-verse-ai-strip__row">
+        <button
+          type="button"
+          className="dock-verse-ai-strip__arrow"
+          onClick={() => scrollBy(-1)}
+          disabled={!edges.left}
+          aria-label="Scroll verses left"
+        >
+          <Icon name="chevron_left" size={16} />
+        </button>
+        <div className="dock-verse-ai-strip__list" ref={listRef} onScroll={measure} role="group" aria-label="Verses Verse AI heard">
+          {verses.map((verse) => {
+            const number = verse.suggestion ? null : ++queueNumber;
+            const shown = shownKeys.has(verse.key);
+            return (
+              <button
+                key={verse.key}
+                type="button"
+                className={`dock-verse-ai-strip__chip${verse.suggestion ? " dock-verse-ai-strip__chip--suggestion" : ""}${verse.key === newestPendingKey ? " dock-verse-ai-strip__chip--next" : ""}${shown ? " dock-verse-ai-strip__chip--shown" : ""}`}
+                onClick={() => onProject(verse.key)}
+                title={verse.snippet ? `Project ${verse.label}: ${verse.snippet}` : `Project ${verse.label}`}
+                data-testid="dock-verse-ai-strip-chip"
+              >
+                <Icon name="tv" size={14} />
+                {number !== null
+                  ? <span className="dock-verse-ai-strip__number">{number}</span>
+                  : <Icon name="add" size={12} />}
+                <span className="dock-verse-ai-strip__ref">{shortReference(verse.label)}</span>
+              </button>
+            );
+          })}
+        </div>
+        <button
+          type="button"
+          className="dock-verse-ai-strip__arrow"
+          onClick={() => scrollBy(1)}
+          disabled={!edges.right}
+          aria-label="Scroll verses right"
+        >
+          <Icon name="chevron_right" size={16} />
+        </button>
+      </div>
+      <span className="dock-verse-ai-strip__track" aria-hidden="true">
+        <span className="dock-verse-ai-strip__thumb" ref={thumbRef} />
+      </span>
+    </div>
   );
 }
 

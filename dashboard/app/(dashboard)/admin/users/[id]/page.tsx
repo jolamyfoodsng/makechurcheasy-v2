@@ -230,9 +230,9 @@ export default function AdminUserDetailPage() {
           <button type="button" className="adm-btn" onClick={() => setDialog("credits")}>
             Adjust credits
           </button>
-          <a className="adm-btn" href={`mailto:${encodeURIComponent(user.email)}`}>
+          <Link className="adm-btn" href={`/admin/broadcast-email?to=${encodeURIComponent(user.email)}`}>
             <Mail className="h-4 w-4" aria-hidden="true" /> Email user
-          </a>
+          </Link>
           <AdminMenu label="More actions" items={menuItems} />
           <button type="button" className="adm-icon-btn" onClick={() => void refresh()} disabled={refreshing} aria-label="Refresh user data">
             <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />

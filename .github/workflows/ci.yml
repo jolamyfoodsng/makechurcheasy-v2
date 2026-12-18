@@ -9,6 +9,7 @@ env:
 
 jobs:
   lint-typecheck:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Lint & TypeCheck
     runs-on: ubuntu-latest
     defaults:
@@ -25,6 +26,7 @@ jobs:
       - run: npx tsc --noEmit
 
   build-desktop:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Build Desktop Frontend
     runs-on: ubuntu-latest
     defaults:

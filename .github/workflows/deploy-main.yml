@@ -14,6 +14,7 @@ concurrency:
 
 jobs:
   verify-desktop:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Verify & Build Desktop
     runs-on: ubuntu-latest
     defaults:
@@ -37,6 +38,7 @@ jobs:
           VITE_SUBSCRIPTION_PUBLIC_KEY: ${{ secrets.VITE_SUBSCRIPTION_PUBLIC_KEY }}
 
   deploy-api:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Deploy API (Cloudflare)
     runs-on: ubuntu-latest
     environment: production
@@ -93,6 +95,7 @@ jobs:
           NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.PROD_FIREBASE_APP_ID }}
 
   deploy-dashboard:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Deploy Dashboard (Cloudflare)
     needs: [deploy-api]
     runs-on: ubuntu-latest
@@ -123,6 +126,7 @@ jobs:
           NEXT_PUBLIC_FIREBASE_APP_ID: ${{ secrets.PROD_FIREBASE_APP_ID }}
 
   deploy-worker:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Deploy Bible API Worker
     runs-on: ubuntu-latest
     environment: production
@@ -140,6 +144,7 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_TOKEN }}
 
   smoke-test:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Smoke Test
     runs-on: ubuntu-latest
     needs: [verify-desktop, deploy-api, deploy-dashboard, deploy-worker]

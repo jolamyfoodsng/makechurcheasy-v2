@@ -1,6 +1,8 @@
 name: Desktop Build Artifacts
 
 on:
+  push:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -13,6 +15,7 @@ env:
 
 jobs:
   build-windows:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Build Windows installer (no release)
     runs-on: windows-latest
     timeout-minutes: 120
@@ -108,6 +111,7 @@ jobs:
           retention-days: 1
 
   build-macos-arm64:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && github.event_name == 'workflow_dispatch' }}
     name: Build macOS Apple Silicon DMG (no release)
     runs-on: macos-latest
     timeout-minutes: 120
@@ -272,6 +276,7 @@ jobs:
           retention-days: 1
 
   build-macos-intel:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && github.event_name == 'workflow_dispatch' }}
     name: Build macOS Intel DMG (no release)
     runs-on: macos-15-intel
     timeout-minutes: 120

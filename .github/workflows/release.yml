@@ -62,6 +62,7 @@ env:
 jobs:
   # ── 1) Windows first ─────────────────────────────────────────────────────
   publish-windows:
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
     name: Build + Release (Windows-x64 first)
     runs-on: windows-latest
     defaults:
@@ -294,7 +295,7 @@ jobs:
   publish-other:
     name: Build + Release (${{ matrix.label }})
     needs: publish-windows
-    if: ${{ needs.publish-windows.result == 'success' && (github.event_name != 'workflow_dispatch' || github.event.inputs.platform != 'windows-only') }}
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && needs.publish-windows.result == 'success' && (github.event_name != 'workflow_dispatch' || github.event.inputs.platform != 'windows-only') }}
     strategy:
       fail-fast: false
       # tauri-action updates the shared release/latest.json asset.
@@ -557,7 +558,7 @@ jobs:
     needs:
       - publish-windows
       - publish-other
-    if: ${{ always() && needs.publish-windows.result == 'success' && (needs.publish-other.result == 'success' || needs.publish-other.result == 'skipped') }}
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && always() && needs.publish-windows.result == 'success' && (needs.publish-other.result == 'success' || needs.publish-other.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

@@ -1,5 +1,6 @@
 "use client";
 
+import AutoSyncCard from "./AutoSyncCard";
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -382,6 +383,8 @@ export default function AdminTutorialsPage() {
           </button>
         </div>
       </header>
+
+      <AutoSyncCard onSynced={() => void load()} />
 
       {/* Main Grid */}
       <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">

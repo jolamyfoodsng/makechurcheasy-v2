@@ -21,6 +21,7 @@ import { runAllUserTrialAndPaymentChecks } from "@/lib/userTrialPaymentCheck";
 import { checkAllExpiredAmbassadors } from "@/lib/ambassadorExpiration";
 import { checkAllExpiredAdminTemporaryPlans } from "@/lib/adminTemporaryPlan";
 import { runLiveSessionReminders } from "@/lib/liveSessions";
+import { runTutorialSync } from "@/lib/tutorialSync";
 import { runCronStep, sendCronHealthDigest, sendCronRunReport, type CronStepOutcome } from "@/lib/cronMonitor";
 
 const CRON_SECRET = process.env.CRON_SECRET || "";
@@ -95,6 +96,8 @@ async function handleDispatch(req: NextRequest) {
       // 1d. Lifecycle emails: welcome retry, follow-ups 5 minutes / 1 day / 3 days / 5 days after
       // signup, trial reminders and the 3-day inactivity nudge. Each is sent once (flagged).
       await step("lifecycleEmails", callRoute("/api/cron/lifecycle-emails", () => import("@/app/api/cron/lifecycle-emails/route")));
+      // 1e. New public YouTube tutorials: checks at most every 6 hours, and only when switched on in Admin > Tutorials.
+      await step("tutorialSync", () => runTutorialSync());
       await step("broadcastDispatch", callRoute("/api/cron/broadcast-dispatch", () => import("@/app/api/cron/broadcast-dispatch/route")));
     }
 

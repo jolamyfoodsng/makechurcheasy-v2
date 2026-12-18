@@ -1892,6 +1892,8 @@ export interface AdminBroadcastEmailParams {
   bodyHtml?: string;
   ctaLabel?: string;
   ctaUrl?: string;
+  /** The grey line many inboxes show after the subject. Falls back to the app name and subject when empty. */
+  preheader?: string;
   unsubscribeUrl: string;
   /** Attached discount: adds a code card and points the button at the plans page with the code applied. */
   discount?: BroadcastDiscount;
@@ -1919,10 +1921,7 @@ export function adminBroadcastEmail(params: AdminBroadcastEmailParams): SendEmai
         .map((block) => paragraph(block))
         .join("");
 
-  return {
-    to: toEmail,
-    subject,
-    html: wrap(
+  const html = wrap(
       subject,
       `
         ${bodyHtml ? "" : heading(escapeEmailText(subject))}
@@ -1936,7 +1935,13 @@ export function adminBroadcastEmail(params: AdminBroadcastEmailParams): SendEmai
         ${discount ? paragraph("The code is applied for you when you open the link. You can also enter it on the Plans page of your dashboard.", { color: "#94a3b8" }) : ""}
         ${unsubscribeFooter(unsubscribeUrl)}
       `
-    ),
+    );
+  const preheader = params.preheader?.trim();
+  return {
+    to: toEmail,
+    subject,
+    // The hidden first line of the email is what inboxes show as the preview text.
+    html: preheader ? html.replace(`{{brand.appName}} - ${subject}`, () => escapeEmailText(preheader)) : html,
   };
 }
 

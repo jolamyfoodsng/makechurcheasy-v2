@@ -49,6 +49,7 @@ export async function POST(req: NextRequest) {
   const bodyHtml = typeof body.bodyHtml === "string" ? body.bodyHtml.trim() : "";
   const audience = typeof body.audience === "string" ? body.audience.trim() : "";
   const ctaLabel = typeof body.ctaLabel === "string" ? body.ctaLabel.trim() : "";
+  const preheader = typeof body.preheader === "string" ? body.preheader.trim().slice(0, 150) : "";
   const ctaUrl = typeof body.ctaUrl === "string" ? body.ctaUrl.trim() : "";
   const appVersions = normalizeAppVersionFilters(body.appVersions);
   const discountCode = normalizeDiscountCode(body.discountCode);
@@ -108,6 +109,7 @@ export async function POST(req: NextRequest) {
     bodyHtml: bodyHtml || null,
     ctaLabel: ctaLabel || null,
     ctaUrl: ctaUrl || null,
+    preheader: preheader || null,
     audience,
     appVersions,
     discountCode: discountCode || null,

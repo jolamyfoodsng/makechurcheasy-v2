@@ -14,26 +14,29 @@ export const DOCK_WIDE_LAYOUT_MIN_WIDTH = 760;
 /** Stay wide until the panel shrinks a little below the threshold so a drag does not flicker. */
 const DOCK_WIDE_LAYOUT_HYSTERESIS = 24;
 
-export function isDockWideLayout(width: number, wasWide: boolean): boolean {
+/** Three columns (Verse AI, books and chapters, verses) need more room than the two-pane layout. */
+export const DOCK_THREE_COLUMN_MIN_WIDTH = 1000;
+
+export function isDockWideLayout(width: number, wasWide: boolean, minWidth = DOCK_WIDE_LAYOUT_MIN_WIDTH): boolean {
   if (!Number.isFinite(width) || width <= 0) return false;
   return wasWide
-    ? width >= DOCK_WIDE_LAYOUT_MIN_WIDTH - DOCK_WIDE_LAYOUT_HYSTERESIS
-    : width >= DOCK_WIDE_LAYOUT_MIN_WIDTH;
+    ? width >= minWidth - DOCK_WIDE_LAYOUT_HYSTERESIS
+    : width >= minWidth;
 }
 
-export function useMeasureDockWideLayout(ref: RefObject<HTMLElement | null>): boolean {
+export function useMeasureDockWideLayout(ref: RefObject<HTMLElement | null>, minWidth = DOCK_WIDE_LAYOUT_MIN_WIDTH): boolean {
   const [wide, setWide] = useState(false);
 
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     // clientWidth is in the element's own (zoomed) CSS px, like the layout inside it.
-    const update = () => setWide((current) => isDockWideLayout(el.clientWidth, current));
+    const update = () => setWide((current) => isDockWideLayout(el.clientWidth, current, minWidth));
     const observer = new ResizeObserver(update);
     observer.observe(el);
     update();
     return () => observer.disconnect();
-  }, [ref]);
+  }, [ref, minWidth]);
 
   return wide;
 }

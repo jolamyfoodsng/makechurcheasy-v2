@@ -38,6 +38,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
   const bodyHtml = typeof body.bodyHtml === "string" ? body.bodyHtml.trim() : "";
   const ctaLabel = typeof body.ctaLabel === "string" ? body.ctaLabel.trim() : "";
   const ctaUrl = typeof body.ctaUrl === "string" ? body.ctaUrl.trim() : "";
+  const preheader = typeof body.preheader === "string" ? body.preheader.trim().slice(0, 150) : "";
 
   if (!name || name.length > MAX_NAME_LENGTH) {
     return NextResponse.json({ error: "Template name is required (max 100 characters)." }, { status: 400 });
@@ -61,6 +62,7 @@ export async function PATCH(req: NextRequest, context: RouteContext) {
     bodyHtml: bodyHtml || null,
     ctaLabel: ctaLabel || null,
     ctaUrl: ctaUrl || null,
+    preheader: preheader || null,
   };
 
   const template = await updateBroadcastEmailTemplate(id, input);

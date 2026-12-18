@@ -29,6 +29,7 @@ import {
   RotateCcw,
   Search,
   ShieldAlert,
+  Info,
   StopCircle,
   Wifi,
   WifiOff,
@@ -1727,6 +1728,21 @@ export default function SpeechToScripturePage() {
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* ── Bible version not installed ── */}
+      {snapshot.translationNotice && (
+        <div className="sts3-inactivity-toast" role="status" data-testid="sts-translation-notice">
+          <Info size={18} className="sts3-inactivity-toast__icon" />
+          <span>{snapshot.translationNotice}</span>
+          <button
+            className="sts3-inactivity-toast__close"
+            onClick={() => lmDockService.clearTranslationNotice()}
+            title="Dismiss"
+          >
+            ✕
+          </button>
         </div>
       )}
 

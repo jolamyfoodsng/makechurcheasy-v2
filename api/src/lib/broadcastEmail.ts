@@ -133,6 +133,8 @@ export interface BroadcastCampaign {
   bodyHtml: string | null;
   ctaLabel: string | null;
   ctaUrl: string | null;
+  /** Preview text shown after the subject in most inboxes. */
+  preheader?: string | null;
   audience: string;
   appVersions?: string[] | null;
   discountCode?: string | null;
@@ -261,6 +263,7 @@ export interface RenderBroadcastPreviewInput {
   bodyHtml?: string;
   ctaLabel?: string;
   ctaUrl?: string;
+  preheader?: string;
   discountCode?: string;
 }
 
@@ -275,6 +278,7 @@ export async function renderBroadcastPreviewHtml(input: RenderBroadcastPreviewIn
     bodyHtml: input.bodyHtml || undefined,
     ctaLabel: input.ctaLabel || undefined,
     ctaUrl: input.ctaUrl || undefined,
+    preheader: input.preheader || undefined,
     unsubscribeUrl: "#",
   });
   return renderEmailHtml(html, { recipient: "preview@example.com" });
@@ -321,6 +325,7 @@ export interface CreateBroadcastInput {
   bodyHtml?: string | null;
   ctaLabel?: string | null;
   ctaUrl?: string | null;
+  preheader?: string | null;
   audience: string;
   appVersions?: string[] | null;
   discountCode?: string | null;
@@ -346,6 +351,7 @@ export async function createBroadcastCampaign(
     bodyHtml: input.bodyHtml || null,
     ctaLabel: input.ctaLabel || null,
     ctaUrl: input.ctaUrl || null,
+    preheader: input.preheader || null,
     audience: input.audience,
     appVersions: input.appVersions?.length ? input.appVersions : null,
     discountCode: input.discountCode || null,
@@ -495,6 +501,7 @@ export async function runBroadcastCampaign(campaignId: string, opts: { claimed?:
         bodyHtml: campaign.bodyHtml || undefined,
         ctaLabel: campaign.ctaLabel || undefined,
         ctaUrl: campaign.ctaUrl || undefined,
+        preheader: campaign.preheader || undefined,
         unsubscribeUrl,
         discount,
       });

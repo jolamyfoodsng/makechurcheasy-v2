@@ -218,6 +218,8 @@ export interface LmDockSnapshot {
   lastSpeechAt?: number;
   inactivityPrompt?: LmDockInactivityPrompt | null;
   inactivityNotice?: string | null;
+  /** Shown for a while when the speaker asks for a Bible version that is not installed. */
+  translationNotice?: string | null;
   detectionSpeed: DetectionSpeed;
   telemetry?: LmDockTelemetry;
 }
@@ -442,6 +444,7 @@ export class LmDockService {
   /** Invalidates stale start attempts when stop/start races happen. */
   private sessionToken = 0;
   /** Throttle audio level notifications to avoid render storms. */
+  private lastLevelRelayAt = 0;
   private lastLevelNotifyAt = 0;
   private lastLevelValue = 0;
   /** Diagnostics only: how many mic level events arrived since the speech service said Begin. */
@@ -814,12 +817,15 @@ export class LmDockService {
       lastSpeechAt: this.snapshot.lastSpeechAt,
       inactivityPrompt: this.snapshot.inactivityPrompt,
       inactivityNotice: this.snapshot.inactivityNotice,
+      translationNotice: this.snapshot.translationNotice ?? null,
       entries: this.snapshot.entries.slice(-LmDockService.MAX_RELAY_TRANSCRIPT_ENTRIES),
       candidates: this.snapshot.candidates,
       queue: this.snapshot.queue,
       suggestions: this.snapshot.suggestions,
       matching: this.snapshot.matching,
       error: this.snapshot.error,
+      // The Dock's Verse AI bar shows a voice meter from this.
+      inputLevel: this.snapshot.inputLevel,
     };
     void this.flushRelaySnapshot();
   }
@@ -1068,9 +1074,37 @@ export class LmDockService {
     }
   }
 
+  private translationNoticeTimer: ReturnType<typeof setTimeout> | null = null;
+
+  /** "NLT is not installed": shown in the dock and the app for 20 seconds, then it clears itself. */
+  private showMissingTranslation(translation: string): void {
+    this.snapshot = {
+      ...this.snapshot,
+      translationNotice: `${translation} is not installed. Download it from the Bible selector in the Dock (in OBS or vMix). Installed versions appear in that selector.`,
+    };
+    this.pushStatus();
+    if (this.translationNoticeTimer) clearTimeout(this.translationNoticeTimer);
+    this.translationNoticeTimer = setTimeout(() => this.clearTranslationNotice(), 20_000);
+  }
+
+  clearTranslationNotice(): void {
+    if (this.translationNoticeTimer) {
+      clearTimeout(this.translationNoticeTimer);
+      this.translationNoticeTimer = null;
+    }
+    if (this.snapshot.translationNotice) {
+      this.snapshot = { ...this.snapshot, translationNotice: null };
+      this.pushStatus();
+    }
+  }
+
   private handleMatchResult(
-    result: { matches: Array<{ candidate: VoiceBibleCandidate; source: string; confidence: number; navigationOnly?: boolean }> },
+    result: {
+      matches: Array<{ candidate: VoiceBibleCandidate; source: string; confidence: number; navigationOnly?: boolean }>;
+      missingTranslation?: string;
+    },
   ): void {
+    if (result.missingTranslation) this.showMissingTranslation(result.missingTranslation);
     if (result.matches.length > 0) {
       const newCandidates = result.matches.map((m) => ({ ...m.candidate, detectedAt: Date.now() }));
 
@@ -1783,8 +1817,15 @@ export class LmDockService {
 
           if (shouldNotify) {
             this.lastLevelNotifyAt = now;
+            // The Dock's meter reads the level from the relay. Level-only posts are limited to about
+            // two a second and only for a real change, so a low-end laptop is not kept busy.
+            const levelMoved = Math.abs(level - this.lastLevelValue) >= 0.1 || (level === 0 && this.lastLevelValue !== 0);
             this.lastLevelValue = level;
             this.notifyListeners();
+            if (levelMoved && now - this.lastLevelRelayAt >= 500) {
+              this.lastLevelRelayAt = now;
+              this.postToRelay();
+            }
           }
           },
         ),

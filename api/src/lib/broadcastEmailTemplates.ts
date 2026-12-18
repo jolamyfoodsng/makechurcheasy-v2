@@ -20,6 +20,7 @@ export interface BroadcastEmailTemplate {
   bodyHtml: string | null;
   ctaLabel: string | null;
   ctaUrl: string | null;
+  preheader?: string | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -54,6 +55,7 @@ export interface SaveBroadcastEmailTemplateInput {
   bodyHtml?: string | null;
   ctaLabel?: string | null;
   ctaUrl?: string | null;
+  preheader?: string | null;
 }
 
 export async function createBroadcastEmailTemplate(input: SaveBroadcastEmailTemplateInput, adminUserId: string) {
@@ -67,6 +69,7 @@ export async function createBroadcastEmailTemplate(input: SaveBroadcastEmailTemp
     bodyHtml: input.bodyMode === "html" ? input.bodyHtml || "" : null,
     ctaLabel: input.ctaLabel || null,
     ctaUrl: input.ctaUrl || null,
+    preheader: input.preheader || null,
     createdBy: adminUserId,
     createdAt: now,
     updatedAt: now,
@@ -87,6 +90,7 @@ export async function updateBroadcastEmailTemplate(id: string, input: SaveBroadc
     bodyHtml: input.bodyMode === "html" ? input.bodyHtml || "" : null,
     ctaLabel: input.ctaLabel || null,
     ctaUrl: input.ctaUrl || null,
+    preheader: input.preheader || null,
     updatedAt: now,
   };
   const result = await col.findOneAndUpdate(

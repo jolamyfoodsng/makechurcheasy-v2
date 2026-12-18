@@ -283,6 +283,32 @@ const STATUS_BADGE_CLASS: Record<CampaignStatus, string> = {
 
 const FLYER_URL = "https://makechurcheazy.com/live-sessions-flyer.png";
 
+/** "2026-12-18T17:00": the value a date-time box wants, in the viewer's own time zone. */
+function toLocalInputValue(date: Date): string {
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+}
+
+/** A day offset and a time of day, for example tomorrow at 17:00. */
+function atTime(dayOffset: number, hour: number, minute = 0): Date {
+  const date = new Date();
+  date.setDate(date.getDate() + dayOffset);
+  date.setHours(hour, minute, 0, 0);
+  return date;
+}
+
+function describeScheduleTime(date: Date): string {
+  return date.toLocaleString(undefined, {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    hour: "numeric",
+    minute: "2-digit",
+    timeZoneName: "short",
+  });
+}
+
 export default function AdminBroadcastEmailPage() {
   const [form, setForm] = useState(defaultForm);
   const [preview, setPreview] = useState<Preview | null>(null);
@@ -367,20 +393,35 @@ export default function AdminBroadcastEmailPage() {
     setPreview(null);
   }
 
+  // Scheduling needs a real time in the future; without one the button stays off and says why.
+  const scheduleDate = form.scheduledFor ? new Date(form.scheduledFor) : null;
+  const scheduleError =
+    form.scheduleMode !== "schedule_later"
+      ? null
+      : !scheduleDate || Number.isNaN(scheduleDate.getTime())
+        ? "Choose when to send it."
+        : scheduleDate.getTime() <= Date.now() + 60_000
+          ? "That time has already passed. Pick a later time."
+          : null;
+
   // "Email user" on a user's page opens this composer for that one person: /admin/broadcast-email?to=<email>.
   useEffect(() => {
     const to = new URLSearchParams(window.location.search).get("to")?.trim();
     if (to) setForm((current) => ({ ...current, audience: "selected_users", recipientEmails: to }));
   }, []);
 
-  async function load(manual = false) {
-    if (manual) setRefreshing(true);
-    else setLoading(true);
+  /** `silent` is for the background refresh while a send runs: no loading flash, and no re-render when nothing changed. */
+  async function load(manual = false, silent = false) {
+    if (!silent) {
+      if (manual) setRefreshing(true);
+      else setLoading(true);
+    }
     try {
       const res = await fetch("/api/admin/broadcast-emails", { credentials: "include" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(describeAdminError(body.error, res.status, "Campaigns failed to load"));
-      setCampaigns(body.campaigns || []);
+      const next: Campaign[] = body.campaigns || [];
+      setCampaigns((current) => (silent && JSON.stringify(current) === JSON.stringify(next) ? current : next));
       setAppVersionsInUse(body.appVersions || []);
       setLoadError(null);
     } catch (error) {
@@ -566,8 +607,13 @@ export default function AdminBroadcastEmailPage() {
   // While any campaign is still sending, poll the list so stats update live.
   useEffect(() => {
     const hasActiveSend = campaigns.some((c) => c.status === "sending");
+    // A send in batches mostly sits waiting for the next batch (one every 15 minutes), so it is
+    // checked once a minute. Only a batch that is running right now is checked every few seconds.
+    const waitingForNextBatch =
+      hasActiveSend && campaigns.filter((c) => c.status === "sending").every((c) => Boolean((c as { nextBatchAt?: string | null }).nextBatchAt));
+    const everyMs = waitingForNextBatch ? 60_000 : 5_000;
     if (hasActiveSend && !pollRef.current) {
-      pollRef.current = setInterval(() => void load(), 4000);
+      pollRef.current = setInterval(() => void load(false, true), everyMs);
     } else if (!hasActiveSend && pollRef.current) {
       clearInterval(pollRef.current);
       pollRef.current = null;
@@ -603,6 +649,10 @@ export default function AdminBroadcastEmailPage() {
   async function handlePreview() {
     if (!form.subject.trim() || !body) {
       notify("error", "Add a subject and message body first.");
+      return;
+    }
+    if (scheduleError) {
+      notify("error", scheduleError);
       return;
     }
     setPreviewing(true);
@@ -1003,15 +1053,51 @@ export default function AdminBroadcastEmailPage() {
               </button>
             </div>
             {form.scheduleMode === "schedule_later" ? (
-              <div>
-                <label className="adm-label" htmlFor="broadcast-schedule">Send at</label>
+              <div className="space-y-2">
+                <div className="flex flex-wrap gap-2" role="group" aria-label="Quick times">
+                  {(
+                    [
+                      ["In 1 hour", new Date(Date.now() + 60 * 60_000)],
+                      ["Today 5 PM", atTime(0, 17)],
+                      ["Tomorrow 8 AM", atTime(1, 8)],
+                      ["Tomorrow 5 PM", atTime(1, 17)],
+                    ] as Array<[string, Date]>
+                  )
+                    .filter(([, date]) => date.getTime() > Date.now() + 60_000)
+                    .map(([label, date]) => (
+                      <button
+                        key={label}
+                        type="button"
+                        className="adm-btn adm-btn--ghost"
+                        onClick={() => updateForm({ scheduledFor: toLocalInputValue(date) })}
+                      >
+                        {label}
+                      </button>
+                    ))}
+                </div>
+                <label className="adm-label" htmlFor="broadcast-schedule">Or pick a date and time</label>
                 <input
                   id="broadcast-schedule"
                   type="datetime-local"
                   className="adm-input w-full"
                   value={form.scheduledFor}
                   onChange={(e) => updateForm({ scheduledFor: e.target.value })}
+                  // Clicking anywhere in the field opens the calendar, not only the small icon at the right.
+                  onClick={(e) => {
+                    try {
+                      e.currentTarget.showPicker?.();
+                    } catch {
+                      /* the browser has no picker, or it is already open: typing still works */
+                    }
+                  }}
                 />
+                {scheduleError ? (
+                  <p className="adm-hint" role="alert" style={{ color: "var(--mce-admin-danger, #f87171)" }}>{scheduleError}</p>
+                ) : scheduleDate ? (
+                  <p className="adm-hint">
+                    It will be sent on <strong>{describeScheduleTime(scheduleDate)}</strong>, in your time zone. It goes out within 15 minutes after that time.
+                  </p>
+                ) : null}
               </div>
             ) : null}
             <div className="border-t border-[var(--mce-admin-border)] pt-3">
@@ -1061,7 +1147,8 @@ export default function AdminBroadcastEmailPage() {
                 type="button"
                 className="adm-btn adm-btn--primary"
                 onClick={() => void handlePreview()}
-                disabled={previewing || !form.subject.trim() || !body}
+                disabled={previewing || !form.subject.trim() || !body || Boolean(scheduleError)}
+                title={scheduleError ?? undefined}
               >
                 {previewing ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}
                 Review &amp; {form.scheduleMode === "schedule_later" ? "schedule" : "send"}

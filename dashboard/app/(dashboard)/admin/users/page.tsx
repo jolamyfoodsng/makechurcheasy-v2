@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useMemo, useCallback, useRef, type CSSProperties, type MouseEvent as ReactMouseEvent } from "react";
-import { Search, Shield, Crown, ArrowUpDown, Clock, MoreHorizontal, RefreshCw, Download, Phone, Loader2, ChevronDown, SlidersHorizontal } from "lucide-react";
+import { Search, Shield, Crown, ArrowUpDown, Clock, MoreHorizontal, RefreshCw, Download, Phone, Loader2, ChevronDown, SlidersHorizontal, Mail } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
@@ -1455,6 +1455,14 @@ export default function AdminUsersPage() {
     );
   }
 
+  /** Opens the Broadcast Email composer with these people as the recipients (handed over through sessionStorage so big lists fit). */
+  function emailPeople(list: { email?: string }[]) {
+    const emails = [...new Set(list.map((u) => u.email?.trim().toLowerCase()).filter((e): e is string => Boolean(e)))];
+    if (!emails.length) return;
+    try { sessionStorage.setItem("mce-broadcast-recipients", emails.join(",")); } catch { /* composer falls back to empty */ }
+    router.push("/admin/broadcast-email?to=list");
+  }
+
   const headerActions = (
     <>
       <button
@@ -1466,6 +1474,11 @@ export default function AdminUsersPage() {
         {exportingCsv ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
         {selectedIds.size > 0 ? `Export selected (${selectedIds.size})` : `Export CSV (${filtered.length})`}
       </button>
+      {selectedIds.size > 0 ? (
+        <button type="button" onClick={() => emailPeople(selectedUsers as { email?: string }[])} className="adm-btn adm-btn--primary">
+          <Mail className="h-4 w-4" aria-hidden="true" /> Send email ({selectedIds.size})
+        </button>
+      ) : null}
       <button type="button" onClick={() => fetchUsers(true)} disabled={refreshing} className="adm-btn">
         <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
         {refreshing ? "Refreshing…" : "Refresh"}
@@ -1667,6 +1680,11 @@ export default function AdminUsersPage() {
                   )}
                 </div>
                 <p className="adm-hint">Needs a nudge = slipping plus at risk: people who used it before and have gone quiet.</p>
+                {retentionFilter !== "all" && filtered.length > 0 ? (
+                  <button type="button" className="adm-btn" style={{ marginTop: 8 }} onClick={() => emailPeople(filtered as { email?: string }[])}>
+                    <Mail className="h-4 w-4" aria-hidden="true" /> Email these {filtered.length} {filtered.length === 1 ? "person" : "people"}
+                  </button>
+                ) : null}
               </div>
 
               <div>
@@ -1963,6 +1981,9 @@ export default function AdminUsersPage() {
               <span style={{ flex: 1 }} />
               <button type="button" className="adm-btn adm-btn--sm" onClick={() => exportCsv(selectedUsers, "selected")} disabled={exportingCsv}>
                 <Download className="h-3.5 w-3.5" aria-hidden="true" /> Export selected as CSV
+              </button>
+              <button type="button" className="adm-btn adm-btn--sm adm-btn--primary" onClick={() => emailPeople(selectedUsers as { email?: string }[])}>
+                <Mail className="h-3.5 w-3.5" aria-hidden="true" /> Send broadcast email
               </button>
               <button type="button" className="adm-btn adm-btn--ghost adm-btn--sm" onClick={() => setSelectedIds(new Set())}>
                 Clear selection

@@ -743,7 +743,21 @@ export class LmDockService {
 
   // ── Snapshot helpers ─────────────────────────────────────────────────────
 
+  private levelListeners = new Set<(level: number) => void>();
+
+  /** Mic level only, so the meter can move without redrawing the whole page. */
+  subscribeLevel(listener: (level: number) => void): () => void {
+    this.levelListeners.add(listener);
+    listener(this.snapshot.inputLevel);
+    return () => this.levelListeners.delete(listener);
+  }
+
   private notifyListeners(): void {
+    // A hidden window cannot show anything. Updates queue up there and replay all at once
+    // when it comes back (the freeze), so keep only the newest state and show it once.
+    if (typeof document !== "undefined" && document.visibilityState === "hidden") {
+      return;
+    }
     const snapshot = this.getSnapshot();
     for (const listener of this.listeners) {
       listener(snapshot);
@@ -849,6 +863,8 @@ export class LmDockService {
         if (!response.ok) {
           console.warn("[lmDockService] postToRelay HTTP", response.status, response.statusText);
         }
+        // At most about four posts a second; newer snapshots replace the waiting one.
+        if (this.relayPendingPayload) await new Promise((resolve) => setTimeout(resolve, 250));
       }
     } catch (err) {
       console.warn("[lmDockService] postToRelay failed:", err);
@@ -1821,7 +1837,7 @@ export class LmDockService {
             // two a second and only for a real change, so a low-end laptop is not kept busy.
             const levelMoved = Math.abs(level - this.lastLevelValue) >= 0.1 || (level === 0 && this.lastLevelValue !== 0);
             this.lastLevelValue = level;
-            this.notifyListeners();
+            for (const listener of this.levelListeners) listener(level);
             if (levelMoved && now - this.lastLevelRelayAt >= 500) {
               this.lastLevelRelayAt = now;
               this.postToRelay();

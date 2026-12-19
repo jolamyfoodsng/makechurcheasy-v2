@@ -7,7 +7,7 @@ import { getSession } from "../services/authService";
 import { getEffectivePlan } from "../services/licenseService";
 import {
   clearLocalDevPlanOverride,
-  getLocalDevPlanOverride,
+  getLocalDevPlanSelection,
   isLocalDevAdmin,
   LOCAL_DEV_PLAN_OPTIONS,
   LOCAL_DEV_PLAN_OVERRIDE_EVENT,
@@ -26,7 +26,7 @@ export function LocalDevPlanSwitcher() {
   const navigate = useNavigate();
   const { user, setUser } = useAuth();
   const enabled = isLocalDevAdmin(user);
-  const [override, setOverride] = useState<LocalDevPlanId | null>(() => getLocalDevPlanOverride(user));
+  const [override, setOverride] = useState<LocalDevPlanId | null>(() => getLocalDevPlanSelection(user));
 
   useEffect(() => {
     if (!enabled || !user) {
@@ -34,7 +34,7 @@ export function LocalDevPlanSwitcher() {
       return;
     }
 
-    const syncOverride = () => setOverride(getLocalDevPlanOverride(user));
+    const syncOverride = () => setOverride(getLocalDevPlanSelection(user));
     syncOverride();
     window.addEventListener(LOCAL_DEV_PLAN_OVERRIDE_EVENT, syncOverride);
     window.addEventListener("storage", syncOverride);
@@ -52,7 +52,21 @@ export function LocalDevPlanSwitcher() {
   const applyPlan = (plan: LocalDevPlanId) => {
     if (!setLocalDevPlanOverride(user, plan)) return;
     setOverride(plan);
-    const nextUser = { ...user, plan, effectivePlan: plan };
+    // A simulated trial is a Growth account with a trial that ends in 5 days and 12 hours;
+    // every other choice has no trial, so the trial card and banner only show for "trial".
+    const now = Date.now();
+    const simulatedTrial = plan === "trial"
+      ? {
+          active: true,
+          status: "active",
+          startedAt: new Date(now - 8.5 * 86_400_000).toISOString(),
+          endsAt: new Date(now + 5.5 * 86_400_000).toISOString(),
+          durationDays: 14,
+          welcomeShown: true,
+        }
+      : undefined;
+    const tier = plan === "trial" ? "growth" : plan;
+    const nextUser = { ...user, plan: tier, effectivePlan: tier, trial: simulatedTrial };
     // Refresh the AuthContext object so every plan-aware screen re-renders
     // immediately, and hand the same local-only snapshot to the overlay
     // server so the browser Dock updates without a reload.
@@ -77,10 +91,10 @@ export function LocalDevPlanSwitcher() {
         </div>
         <h2 id="local-dev-plan-switcher-title">Test as another plan</h2>
         <p>
-          Switch the local app between Free, Pro, and Growth to test plan-gated features.
+          Switch the local app between Free trial, Free, Basic, and Growth to test plan-gated features.
           This only affects local app, web preview, and Dock behavior. It never changes billing or the account online.
         </p>
-        <span className="local-dev-plan-switcher__scope">Available only for admin@gmail.com in local development</span>
+        <span className="local-dev-plan-switcher__scope">Available only to admin accounts, and only in local development. It is never in a release build.</span>
       </div>
 
       <div className="local-dev-plan-switcher__controls">

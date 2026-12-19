@@ -1,18 +1,18 @@
 import type { AuthUser } from "./authService";
 import type { CanonicalPlanId } from "../lib/subscriptionSourceOfTruth";
 
-export type LocalDevPlanId = Extract<CanonicalPlanId, "free" | "basic" | "growth">;
+/** What the switcher can simulate. "trial" is a Growth-level account with a running free trial. */
+export type LocalDevPlanId = "trial" | Extract<CanonicalPlanId, "free" | "basic" | "growth">;
+
+/** The plan tier an app screen sees. A trial behaves like Growth. */
+export type LocalDevPlanTier = Extract<CanonicalPlanId, "free" | "basic" | "growth">;
 
 export const LOCAL_DEV_PLAN_OVERRIDE_EVENT = "mce-local-dev-plan-override";
 
-/**
- * The product's current middle tier is named Basic internally. Keep the
- * developer-facing label as Pro because that is the three-plan test matrix
- * used while validating the app locally.
- */
 export const LOCAL_DEV_PLAN_OPTIONS = [
+  { id: "trial", label: "Free trial", description: "Growth features with a trial countdown" },
   { id: "free", label: "Free", description: "Free-tier limits" },
-  { id: "basic", label: "Pro", description: "Paid feature limits" },
+  { id: "basic", label: "Basic", description: "Basic plan limits" },
   { id: "growth", label: "Growth", description: "Full Growth limits" },
 ] as const satisfies ReadonlyArray<{
   id: LocalDevPlanId;
@@ -35,9 +35,13 @@ function isLocalHostname(hostname: string): boolean {
 /**
  * Local means both a Vite development build and a loopback/Tauri dev origin.
  * This keeps the switcher out of production builds and hosted previews.
+ *
+ * The build check is what matters: packaged Tauri apps also run on a "localhost" origin,
+ * so the hostname alone would not keep this out of a release. `import.meta.env.DEV` is
+ * false in every `vite build`, and the check also requires PROD to be false.
  */
 export function isLocalDevelopment(options: { dev?: boolean; hostname?: string } = {}): boolean {
-  const isDevBuild = options.dev ?? import.meta.env.DEV;
+  const isDevBuild = options.dev ?? (import.meta.env.DEV === true && import.meta.env.PROD !== true);
   if (!isDevBuild) return false;
 
   const hostname = options.hostname
@@ -45,20 +49,22 @@ export function isLocalDevelopment(options: { dev?: boolean; hostname?: string }
   return isLocalHostname(hostname);
 }
 
+/** The local test account, or any admin account, but only while running in local development. */
 export function isLocalDevAdmin(
-  user: Pick<AuthUser, "email"> | null | undefined,
+  user: Pick<AuthUser, "email"> & { role?: string | null } | null | undefined,
   options?: { dev?: boolean; hostname?: string },
 ): boolean {
-  const email = user?.email?.trim().toLowerCase();
-  return email === LOCAL_DEV_ADMIN_EMAIL
-    && isLocalDevelopment(options);
+  if (!user || !isLocalDevelopment(options)) return false;
+  const email = user.email?.trim().toLowerCase();
+  const role = String(user.role ?? "").trim().toLowerCase();
+  return email === LOCAL_DEV_ADMIN_EMAIL || role === "admin";
 }
 
 /** Normalize the UI value without treating the legacy "pro" alias as Growth. */
 export function normalizeLocalDevPlan(value: unknown): LocalDevPlanId | null {
   const normalized = String(value ?? "").trim().toLowerCase();
   if (normalized === "pro") return "basic";
-  if (normalized === "free" || normalized === "basic" || normalized === "growth") {
+  if (normalized === "trial" || normalized === "free" || normalized === "basic" || normalized === "growth") {
     return normalized;
   }
   return null;
@@ -80,32 +86,46 @@ function readOverrideForUserId(userId: string | null | undefined): LocalDevPlanI
   }
 }
 
-/** Read the override only for the exact local-development admin account. */
-export function getLocalDevPlanOverride(
-  user: Pick<AuthUser, "id" | "email"> | null | undefined,
+/** What the switcher has selected (including "trial"), only for an admin in local development. */
+export function getLocalDevPlanSelection(
+  user: Pick<AuthUser, "id" | "email"> & { role?: string | null } | null | undefined,
   options?: { dev?: boolean; hostname?: string },
 ): LocalDevPlanId | null {
   if (!user || !isLocalDevAdmin(user, options)) return null;
   return readOverrideForUserId(user.id);
 }
 
+/** The plan tier to apply. A simulated trial counts as Growth. */
+export function localDevPlanTier(selection: LocalDevPlanId | null): LocalDevPlanTier | null {
+  if (!selection) return null;
+  return selection === "trial" ? "growth" : selection;
+}
+
+/** Read the override only for an admin account in local development. */
+export function getLocalDevPlanOverride(
+  user: Pick<AuthUser, "id" | "email"> & { role?: string | null } | null | undefined,
+  options?: { dev?: boolean; hostname?: string },
+): LocalDevPlanTier | null {
+  return localDevPlanTier(getLocalDevPlanSelection(user, options));
+}
+
 /**
  * Dock-only reader. The Dock has the authenticated user id but not the full
  * desktop AuthUser object, so it resolves the same user-scoped override.
  */
-export function getStoredLocalDevPlanOverride(): LocalDevPlanId | null {
+export function getStoredLocalDevPlanOverride(): LocalDevPlanTier | null {
   if (!isLocalDevelopment() || typeof window === "undefined") return null;
 
   try {
     const userId = window.localStorage.getItem(DOCK_AUTH_USER_ID_KEY);
-    return readOverrideForUserId(userId);
+    return localDevPlanTier(readOverrideForUserId(userId));
   } catch {
     return null;
   }
 }
 
 export function setLocalDevPlanOverride(
-  user: Pick<AuthUser, "id" | "email"> | null | undefined,
+  user: Pick<AuthUser, "id" | "email"> & { role?: string | null } | null | undefined,
   plan: LocalDevPlanId | null,
 ): boolean {
   if (!user || !isLocalDevAdmin(user)) return false;
@@ -127,7 +147,7 @@ export function setLocalDevPlanOverride(
 }
 
 export function clearLocalDevPlanOverride(
-  user: Pick<AuthUser, "id" | "email"> | null | undefined,
+  user: Pick<AuthUser, "id" | "email"> & { role?: string | null } | null | undefined,
 ): boolean {
   return setLocalDevPlanOverride(user, null);
 }

@@ -1224,7 +1224,6 @@
   "page.mcePreService": "MCE_PreService, MCE Ticker Nsɛm a Wɔka Kyerɛ",
   "page.mceScenes": "MCE Nkyerɛkyerɛmu, MCE Ase Abiɛsa",
   "page.mceSources": "MCE-prefixed sources wɔ wo scenes mu",
-  "page.movePlugin": "Tu Plugin Amanneɛbɔ",
   "page.mvLayouts": "MV: nhyehyɛe ahorow, Kwasida tebea horow",
   "page.noActiveScene": "Wonhuu adeyɛ biara a ɛyɛ nnam wɔ OBS mu",
   "page.notConnectedToObs": "Ɛnyɛ nea ɛfa OBS ho",
@@ -1779,9 +1778,6 @@
   "multiview.slot": "Slot a ɛwɔ hɔ",
   "planner.titleDesc": "Fa kwan kɔ cue ahorow no so na soma wɔn bere a live production rekɔ so",
   "service.loadPlanDesc": "Yi service plan bi na di akyi sɛ live checklist",
-  "dock": {
-    "moveTransition": "Fa nsakrae no kɔ"
-  },
   "multiview.searchScenes": "Hwehwɛ OBS scenes...",
   "multiview.scenePickerHint": "Fa OBS scene nyinaa hyɛ beae yi mu.",
   "multiview.replaceSource": "Sesa source",

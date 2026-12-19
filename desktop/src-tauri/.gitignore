@@ -3,7 +3,6 @@
 /target/
 /resources/models/llm/*.gguf
 /resources/windows-runtime/
-/resources/obs-move-transition/
 /resources/obs-mce-bridge/
 /resources/ffmpeg/
 

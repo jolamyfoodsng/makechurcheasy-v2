@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 
@@ -7,18 +7,15 @@ import { obsService, type ConnectionStatus } from "../services/obsService";
 import { confirmStopVoiceBibleForPresentation } from "../services/voiceBiblePresentationGuard";
 import { OnboardingResumeBanner } from "./OnboardingPage";
 import { getPreferredWorkspace, type PreferredWorkspace } from "../services/workspacePreference";
-import MovePluginInstallModal from "../components/MovePluginInstallModal";
 import {
-  ensureMoveTransition,
-  getObsMovePluginStatus,
-  installObsMovePlugin,
-  isMceBridgeLoaded,
-  isMovePluginLoaded,
+  getObsBridgeStatus,
+  installObsBridge,
   shouldRefreshMceBridge,
-} from "../services/obsMovePlugin";
+} from "../services/obsBridgePlugin";
 import DashboardFeatureDeck from "../components/DashboardFeatureDeck";
 import DashboardHeader from "../components/DashboardHeader";
 import LiveHelpBanner from "../components/LiveHelpBanner";
+import TrialPlanBanner from "../components/TrialPlanBanner";
 import BroadcastHowItWorksModal from "../components/BroadcastHowItWorksModal";
 
 // ── Helpers ────────────────────────────────────────────────────────────────
@@ -61,9 +58,7 @@ export default function ProductionHomePage() {
   const { user } = useAuth();
   // Re-read on mount: coming back from the setup page remounts this one.
   const workspace = useMemo<PreferredWorkspace | null>(() => getPreferredWorkspace(), []);
-  const [showMovePluginPrompt, setShowMovePluginPrompt] = useState(false);
   const [showHowItWorksModal, setShowHowItWorksModal] = useState(false);
-  const moveTransitionEnsureAttempt = useRef(false);
 
   // ── Who is signed in (greeting) ──
   const greetingName = useMemo(() => getGreetingName(user?.name), [user?.name]);
@@ -81,31 +76,17 @@ export default function ProductionHomePage() {
 
   }, [user]);
 
-  // Older installations and users who skipped onboarding still get the
-  // bundled Move plugin offer from the dashboard.
+  // An older OBS dock plugin is refreshed quietly so the built-in OBS dock arrives
+  // without a prompt; it loads the next time OBS starts.
   useEffect(() => {
     let active = true;
-    getObsMovePluginStatus()
+    getObsBridgeStatus()
       .then(async (status) => {
-        if (active && status.bundled && status.bridgeBundled && (!status.installed || !status.bridgeInstalled)) {
-          setShowMovePluginPrompt(true);
-        }
-        // An older bridge is refreshed quietly so the built-in OBS dock arrives
-        // without another prompt; it loads the next time OBS starts.
         if (active && shouldRefreshMceBridge(status)) {
           try {
-            status = await installObsMovePlugin();
+            await installObsBridge();
           } catch (err) {
-            console.warn("[OBS] Could not refresh the MakeChurchEazy OBS bridge:", err);
-          }
-        }
-        if (active && status.installed && status.bridgeInstalled && obsService.isConnected) {
-          const [moveLoaded, bridgeLoaded] = await Promise.all([
-            isMovePluginLoaded(),
-            isMceBridgeLoaded(),
-          ]);
-          if (moveLoaded && bridgeLoaded) {
-            void ensureMoveTransition();
+            console.warn("[OBS] Could not refresh the MakeChurchEazy OBS dock:", err);
           }
         }
       })
@@ -114,20 +95,6 @@ export default function ProductionHomePage() {
       active = false;
     };
   }, []);
-
-  // Apply the bridge once after OBS becomes available. This keeps the setup
-  // automatic without repeatedly replacing a transition during normal use.
-  useEffect(() => {
-    if (obsStatus !== "connected" || moveTransitionEnsureAttempt.current) return;
-    moveTransitionEnsureAttempt.current = true;
-    getObsMovePluginStatus()
-      .then(async (status) => {
-        if (status.installed && status.bridgeInstalled) {
-          await ensureMoveTransition();
-        }
-      })
-      .catch(() => { });
-  }, [obsStatus]);
 
   // ── Subscribe to OBS status ──
   useEffect(() => {
@@ -181,15 +148,14 @@ export default function ProductionHomePage() {
         onHowItWorks={() => setShowHowItWorksModal(true)}
       />
 
+      <TrialPlanBanner />
+
       <BroadcastHowItWorksModal
         open={showHowItWorksModal}
         onClose={() => setShowHowItWorksModal(false)}
         onOpenUpgrade={() => navigate("/credits")}
       />
 
-      {showMovePluginPrompt && (
-        <MovePluginInstallModal onClose={() => setShowMovePluginPrompt(false)} />
-      )}
     </div>
   );
 }

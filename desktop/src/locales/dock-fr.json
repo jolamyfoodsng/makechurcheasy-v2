@@ -1224,7 +1224,6 @@
   "page.mcePreService": "MCE_PreService, scène de téléscripteur MCE",
   "page.mceScenes": "Présentation MCE, Tiers inférieurs MCE",
   "page.mceSources": "Sources avec préfixe MCE dans vos scènes",
-  "page.movePlugin": "Avis de déplacement du plugin",
   "page.mvLayouts": "MV : layouts, scènes du dimanche",
   "page.noActiveScene": "Aucune scène active trouvée dans OBS",
   "page.notConnectedToObs": "Non connecté à OBS",
@@ -1779,9 +1778,6 @@
   "multiview.slot": "Zone",
   "planner.titleDesc": "Naviguez et envoyez les repères du service pendant la production en direct",
   "service.loadPlanDesc": "Sélectionnez un plan de service à suivre comme liste de contrôle en direct",
-  "dock": {
-    "moveTransition": "Déplacer la transition"
-  },
   "multiview.searchScenes": "Rechercher des scènes OBS...",
   "multiview.scenePickerHint": "Utilisez une scène OBS complète dans cette zone.",
   "multiview.replaceSource": "Remplacer la source",

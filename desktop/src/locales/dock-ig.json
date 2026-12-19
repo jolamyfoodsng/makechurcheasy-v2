@@ -1224,7 +1224,6 @@
   "page.mcePreService": "MCE_PreService, MCE Tika Scene",
   "page.mceScenes": "Ihe ngosi MCE, MCE Lower Third",
   "page.mceSources": "Isi mmalite nke prefixed MCE n'ihe nkiri gị",
-  "page.movePlugin": "Bugharịa ọkwa mgbakwunye",
   "page.mvLayouts": "MV: okirikiri nhọrọ ukwuu, ihe nkiri Sunday",
   "page.noActiveScene": "Ọnweghị ihe nkiri na-arụ ọrụ na OBS",
   "page.notConnectedToObs": "Ejikọtaghị OBS",
@@ -1779,9 +1778,6 @@
   "multiview.slot": "Oghere",
   "planner.titleDesc": "Gagharịa ma zipu cue ọrụ n’oge mmepụta ndụ",
   "service.loadPlanDesc": "Họrọ atụmatụ ọrụ ị ga-eso dị ka ndepụta nleba anya ndụ",
-  "dock": {
-    "moveTransition": "Bugharịa transition"
-  },
   "multiview.searchScenes": "Chọọ OBS scenes...",
   "multiview.scenePickerHint": "Jiri OBS scene zuru ezu n’ime mpaghara a.",
   "multiview.replaceSource": "Dochie source",

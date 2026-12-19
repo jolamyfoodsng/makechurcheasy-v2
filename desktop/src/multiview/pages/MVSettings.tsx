@@ -15,6 +15,7 @@ import type { BibleTranslation } from "../../bible/types";
 import { AppLogo } from "../../components/AppLogo";
 import { AccountSummaryCards } from "../../components/AccountSummaryCards";
 import { LocalDevPlanSwitcher } from "../../components/LocalDevPlanSwitcher";
+import { isLocalDevAdmin } from "../../services/localDevPlanOverride";
 import { UpgradeModal } from "../../components/UpgradeModal";
 import { CloudSyncSettingsCard } from "../../components/CloudSyncSettingsCard";
 import { useAuth } from "../../contexts/AuthContext";
@@ -3234,10 +3235,12 @@ export function MVSettings() {
 
 
 
-                  {/* Local Dev Switcher */}
-                  <div className="settings-section" style={{ marginTop: "32px", borderTop: "1px solid var(--border-color)", paddingTop: "20px" }}>
-                    <LocalDevPlanSwitcher />
-                  </div>
+                  {/* Local development only: shown to admin accounts and never in a release build */}
+                  {isLocalDevAdmin(authUser) && (
+                    <div className="settings-section" style={{ marginTop: "32px", borderTop: "1px solid var(--border-color)", paddingTop: "20px" }}>
+                      <LocalDevPlanSwitcher />
+                    </div>
+                  )}
                 </div>
               )}
 

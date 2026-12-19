@@ -455,3 +455,66 @@ html.light .deck-stage {
 .dashboard-feature-deck[data-layout="stack"] .deck-link {
   min-height: 64px;
 }
+
+/* AI time and credits strip at the bottom of the Verse AI card */
+.deck-usage {
+  grid-column: 1 / -1;
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.deck-usage__icon { flex: 0 0 auto; color: var(--accent-blue); }
+
+.deck-usage__time { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+
+.deck-usage__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+
+.deck-usage__label { font-size: 13px; color: var(--text-secondary); }
+
+.deck-usage__value { font-size: 18px; font-weight: 700; color: var(--text-primary); white-space: nowrap; }
+
+.deck-usage__of { font-size: 13px; font-weight: 400; color: var(--text-secondary); }
+
+.deck-usage__bar {
+  height: 8px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-raised);
+  overflow: hidden;
+}
+
+.deck-usage__fill { height: 100%; background: var(--primary); }
+
+.deck-usage__divider { flex: 0 0 1px; align-self: stretch; background: var(--border); }
+
+.deck-usage__credits { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+
+.deck-usage__credit-value { font-size: 18px; font-weight: 700; color: var(--text-primary); white-space: nowrap; }
+
+.deck-usage__add {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: var(--control-height);
+  margin-left: auto;
+  padding: 0 16px;
+  border: 1px solid var(--primary);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--accent-blue);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.deck-usage__add:hover { background: var(--primary); color: #ffffff; }
+.deck-usage__add:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.dashboard-feature-deck[data-layout="stack"] .deck-usage { flex-wrap: wrap; }
+.dashboard-feature-deck[data-layout="stack"] .deck-usage__time { flex-basis: 100%; }
+.dashboard-feature-deck[data-layout="stack"] .deck-usage__divider { display: none; }

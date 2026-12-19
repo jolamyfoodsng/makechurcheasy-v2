@@ -61,7 +61,3 @@ On the Free plan, MakeChurchEazy doesn't create or change anything in OBS. Inste
 2. **Add it once in OBS.** Add a **Browser Source** to your scene, paste the link, and set the size to **1920 × 1080**.
 
 Everything you present then appears in that one source.
-
-## Optional: motion support
-
-Some animated graphics use OBS's Move Transition plugin. If the app offers **Install motion support**, choose it to copy the plugin into OBS, then restart OBS. You can choose **Not now** and install it later.

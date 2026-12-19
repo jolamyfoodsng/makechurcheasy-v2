@@ -36,7 +36,7 @@ import {
   X,
   Zap
 } from "../components/icons/NativeIcons";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import { usePerformanceMonitor } from "../dock/usePerformanceMonitor";
@@ -127,6 +127,72 @@ function formatTimestamp(entry: { startTime?: number }, elapsed: number): string
   const s = Math.floor(seconds % 60);
   return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }
+
+/** Mic meter that follows the level on its own, so the page is not redrawn for it. */
+function useMicLevelPercent(): number {
+  const [level, setLevel] = useState(0);
+  useEffect(() => lmDockService.subscribeLevel(setLevel), []);
+  return Math.round(level * 100);
+}
+
+const MicLevelMeter = memo(function MicLevelMeter({ active }: { active: boolean }) {
+  const percent = useMicLevelPercent();
+  const shown = active ? percent : 0;
+  return (
+    <div className="sts3-sens__meter" title={`Mic Level: ${shown}%`}>
+      <div
+        className="sts3-sens__meter-fill"
+        style={{
+          width: `${shown}%`,
+          backgroundColor: percent > 80 ? "var(--error)" : percent > 50 ? "var(--warning)" : "var(--success)",
+        }}
+      />
+    </div>
+  );
+});
+
+const MicLevelBar = memo(function MicLevelBar() {
+  const percent = useMicLevelPercent();
+  return (
+    <div className="sts3-level-bar">
+      <div
+        className="sts3-level-fill"
+        style={{
+          width: `${percent}%`,
+          background: percent > 80 ? "var(--error)" : percent > 50 ? "var(--warning)" : "var(--success)",
+        }}
+      />
+    </div>
+  );
+});
+
+/** One transcript line. Only redraws when its own line changes. */
+const TranscriptRow = memo(function TranscriptRow({
+  entry, isActive, isCopied, elapsed, copiedLabel, onCopy,
+}: {
+  entry: LmDockSnapshot["entries"][number];
+  isActive: boolean;
+  isCopied: boolean;
+  elapsed: number;
+  copiedLabel: string;
+  onCopy: (id: string, text: string) => void;
+}) {
+  return (
+    <div
+      className={`sts3-transcript-item ${isActive ? "sts3-transcript-item--active" : ""} ${!entry.finalized ? "sts3-transcript-item--interim" : ""}`}
+      onClick={entry.finalized ? () => void onCopy(entry.id, entry.text) : undefined}
+    >
+      <div className="sts3-transcript-time">{formatTimestamp(entry, elapsed)}</div>
+      <div className="sts3-transcript-text-wrap">
+        <div className={`sts3-t-dot ${entry.finalized ? "" : "sts3-t-dot--live"}`} />
+        <div className="sts3-transcript-text">
+          {entry.text}
+          {isCopied && <span className="sts3-copied-badge"><Check size={10} /> {copiedLabel}</span>}
+        </div>
+      </div>
+    </div>
+  );
+});
 
 function loadPreferredMicId(): string {
   const nativeMic = readNativeDockSetting<string>(PREFERRED_MIC_STORAGE_KEY);
@@ -599,7 +665,6 @@ export default function SpeechToScripturePage() {
   const isConnecting = snapshot.status === "requesting-mic" || snapshot.status === "connecting";
   const canStopListening = isListening || isConnecting;
   const isTranscribing = isListening;
-  const levelPercent = Math.round(snapshot.inputLevel * 100);
 
   const handleStop = useCallback(() => {
     if (isConnecting) {
@@ -760,11 +825,16 @@ export default function SpeechToScripturePage() {
     }
   }, [snapshot.status, isOnline]);
 
-  // ── Auto-scroll transcript ──
+  // ── Auto-scroll transcript: only while the reader is at the bottom ──
+  const stickToBottomRef = useRef(true);
+  const handleTranscriptScroll = useCallback(() => {
+    const el = transcriptRef.current;
+    if (!el) return;
+    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
+  }, []);
   useEffect(() => {
-    if (transcriptRef.current) {
-      transcriptRef.current.scrollTop = transcriptRef.current.scrollHeight;
-    }
+    const el = transcriptRef.current;
+    if (el && stickToBottomRef.current) el.scrollTop = el.scrollHeight;
   }, [snapshot.entries]);
 
   // ── Copy / Download transcript ──
@@ -967,7 +1037,7 @@ export default function SpeechToScripturePage() {
     return snapshot.entries.filter((e) => fuzzyMatch(q, e.text));
   }, [snapshot.entries, transcriptSearch]);
 
-  const visibleEntries = useMemo(() => filteredEntries.slice(-250), [filteredEntries]);
+  const visibleEntries = useMemo(() => filteredEntries.slice(-120), [filteredEntries]);
   const hiddenEntryCount = Math.max(0, filteredEntries.length - visibleEntries.length);
 
   // ── Scripture engine active ──
@@ -1268,15 +1338,7 @@ export default function SpeechToScripturePage() {
                   />
                   <span className="sts3-sens__value">{inputGain}%</span>
                 </div>
-                <div className="sts3-sens__meter" title={`Mic Level: ${isListening ? levelPercent : 0}%`}>
-                  <div
-                    className="sts3-sens__meter-fill"
-                    style={{
-                      width: `${isListening ? levelPercent : 0}%`,
-                      backgroundColor: levelPercent > 80 ? "var(--error, #ef4444)" : levelPercent > 50 ? "var(--warning, #f59e0b)" : "var(--success, #10b981)",
-                    }}
-                  />
-                </div>
+                <MicLevelMeter active={isListening} />
               </div>
             </div>
 
@@ -1305,7 +1367,7 @@ export default function SpeechToScripturePage() {
               <ChevronDown size={14} />
             </div>
 
-            <div className={`sts3-transcript-list${transcriptCollapsed ? " sts3-transcript-collapsed" : ""}`} ref={transcriptRef}>
+            <div className={`sts3-transcript-list${transcriptCollapsed ? " sts3-transcript-collapsed" : ""}`} ref={transcriptRef} onScroll={handleTranscriptScroll}>
               {/* Empty state */}
               {filteredEntries.length === 0 && !isListening && (
                 <div className="sts3-transcript-empty">
@@ -1330,26 +1392,17 @@ export default function SpeechToScripturePage() {
                 </div>
               )}
 
-              {visibleEntries.map((entry) => {
-                const isActive = entry === visibleEntries[visibleEntries.length - 1] && entry.finalized;
-                const isCopied = copiedId === entry.id;
-                return (
-                  <div
-                    key={entry.id}
-                    className={`sts3-transcript-item ${isActive ? "sts3-transcript-item--active" : ""} ${!entry.finalized ? "sts3-transcript-item--interim" : ""}`}
-                    onClick={entry.finalized ? () => void handleCopyLine(entry.id, entry.text) : undefined}
-                  >
-                    <div className="sts3-transcript-time">{formatTimestamp(entry, elapsed)}</div>
-                    <div className="sts3-transcript-text-wrap">
-                      <div className={`sts3-t-dot ${entry.finalized ? "" : "sts3-t-dot--live"}`} />
-                      <div className="sts3-transcript-text">
-                        {entry.text}
-                        {isCopied && <span className="sts3-copied-badge"><Check size={10} /> {t("verseAi.copiedLabel")}</span>}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
+              {visibleEntries.map((entry, index) => (
+                <TranscriptRow
+                  key={entry.id}
+                  entry={entry}
+                  isActive={index === visibleEntries.length - 1 && entry.finalized}
+                  isCopied={copiedId === entry.id}
+                  elapsed={entry.startTime ? 0 : elapsed}
+                  copiedLabel={t("verseAi.copiedLabel")}
+                  onCopy={handleCopyLine}
+                />
+              ))}
 
               {/* Listening placeholder */}
               {isListening && (
@@ -1577,15 +1630,7 @@ export default function SpeechToScripturePage() {
 
       {/* ── Audio Level Bar ── */}
       {isListening && (
-        <div className="sts3-level-bar">
-          <div
-            className="sts3-level-fill"
-            style={{
-              width: `${levelPercent}%`,
-              background: levelPercent > 80 ? "var(--error)" : levelPercent > 50 ? "var(--warning)" : "var(--success)",
-            }}
-          />
-        </div>
+        <MicLevelBar />
       )}
 
       {/* ── Search Telemetry (dev mode only) ── */}

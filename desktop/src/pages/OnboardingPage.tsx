@@ -30,20 +30,19 @@ import {
 import { obsService } from "../services/obsService";
 import { useDockBaseUrl } from "../services/overlayUrl";
 import {
-  getObsMovePluginStatus,
-  installObsMovePlugin,
+  getObsBridgeStatus,
+  installObsBridge,
   isMceBridgeLoaded,
   MCE_OBS_BRIDGE_VERSION,
-} from "../services/obsMovePlugin";
+} from "../services/obsBridgePlugin";
 import { getDeviceId } from "../services/authService";
 import { useAuth } from "../contexts/AuthContext";
 import { track } from "../services/analytics";
 import {
   trackEvent as trackProductEvent,
-  trackObsConnected as trackObsConnectedBackend,
 } from "../services/tracking";
-import { getDefaultOBSPort } from "../services/desktopConfig";
-import { persistOBSWebSocketConfig } from "../services/obsConnectionSettings";
+import { ObsConnectFlow, type ObsPhase } from "../components/ObsConnectFlow";
+import { fireMilestone } from "../services/onboardingMilestone";
 import {
   completeWorkspaceOnboarding,
   isOnboardingCompleted,
@@ -181,28 +180,6 @@ function completeOnboarding() {
   }
 }
 
-function fireMilestone(milestone: string) {
-  // Guard: ensure each milestone is only fired once per install
-  const milestoneKey = `mce-milestone-${milestone}`;
-  if (readLocalValue(milestoneKey) === "true") {
-    return;
-  }
-  writeLocalValue(milestoneKey, "true");
-
-  try {
-    const deviceId = getDeviceId();
-    fetch(`${API_BASE}/api/onboarding/milestone`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        ...(deviceId ? { "X-Device-Id": deviceId } : {}),
-      },
-      body: JSON.stringify({ milestone, timestamp: new Date().toISOString() }),
-    }).catch(() => { });
-  } catch {
-    // Not critical
-  }
-}
 
 /**
  * The video guide for a setup step. It is a card: a picture of the video and a Watch button. The video
@@ -290,7 +267,8 @@ export default function OnboardingPage() {
   const navigate = useNavigate();
   const [step, setStep] = useState(() => getSavedStep());
   const [showSkipModal, setShowSkipModal] = useState(false);
-  const showTutorial = step === 2;
+  const [obsPhase, setObsPhase] = useState<ObsPhase>("default");
+  const showTutorial = step === 2 && obsPhase === "failed";
 
   const goNext = useCallback(() => {
     if (step < TOTAL_STEPS) {
@@ -305,6 +283,14 @@ export default function OnboardingPage() {
       });
     }
   }, [step]);
+
+  // The dock is already in OBS, so the separate dock step is not needed.
+  const skipDock = useCallback(() => {
+    setStep(4);
+    saveStep(4);
+    track("onboarding_step_completed", { step: STEP_NAMES[2] ?? "Dock" });
+    trackProductEvent("onboarding_step_completed", { step: STEP_NAMES[2] ?? "Dock" });
+  }, []);
 
   const goPrev = useCallback(() => {
     if (step > 1) {
@@ -446,11 +432,11 @@ export default function OnboardingPage() {
 
       {/* Content */}
       <div className="ob-content">
-        <div className={`ob-layout${showTutorial ? " ob-layout--with-tutorial" : ""}`}>
+        <div className={`ob-layout${showTutorial ? " ob-layout--with-tutorial" : ""}${step === 2 && !showTutorial ? (obsPhase === "success" ? " ob-layout--obs-success" : " ob-layout--obs-center") : ""}`}>
           <main className="ob-step-stage">
             {step === 1 && <StepChooseWorkspace onChoose={chooseWorkspace} />}
             {step === 2 && (
-              <StepConnectOBS onNext={goNext} onBack={goPrev} />
+              <ObsConnectFlow onNext={goNext} onSkipDock={skipDock} onBack={goPrev} onPhaseChange={setObsPhase} />
             )}
             {step === 3 && (
               <StepInstallDock onNext={goNext} onBack={goPrev} />
@@ -541,147 +527,6 @@ function StepChooseWorkspace({ onChoose }: { onChoose: (workspace: PreferredWork
 }
 
 /* ══════════════════════════════════════════════════════════════
-   Step 2 — Connect OBS
-   ══════════════════════════════════════════════════════════════ */
-
-function StepConnectOBS({
-  onNext,
-  onBack,
-}: {
-  onNext: () => void;
-  onBack: () => void;
-}) {
-  const [host, setHost] = useState("localhost");
-  const [port, setPort] = useState(getDefaultOBSPort());
-  const [password, setPassword] = useState("");
-  const [status, setStatus] = useState<
-    "idle" | "checking" | "connected" | "error"
-  >("idle");
-  const [errorMsg, setErrorMsg] = useState("");
-
-  const testConnection = useCallback(async () => {
-    setStatus("checking");
-    setErrorMsg("");
-    try {
-      const url = `ws://${host}:${port}`;
-      await obsService.connect(url, password || undefined);
-      await new Promise((r) => setTimeout(r, 500));
-      if (obsService.isConnected) {
-        await persistOBSWebSocketConfig(url, password || undefined, true);
-        setStatus("connected");
-        trackObsConnectedBackend();
-        fireMilestone("firstDesktopLoginAt");
-      } else {
-        setStatus("error");
-        setErrorMsg(obsService.error || "Connection failed");
-      }
-    } catch (err: unknown) {
-      setStatus("error");
-      setErrorMsg(
-        err instanceof Error ? err.message : "Could not connect to OBS",
-      );
-    }
-  }, [host, port, password]);
-
-  return (
-    <div className="ob-card">
-      <div className="ob-card-header">
-        <div>
-          <h1 className="ob-card-title">Connect OBS Studio</h1>
-          <p className="ob-card-subtitle">
-            Verify that OBS Studio is running on your computer.
-          </p>
-        </div>
-
-        <div className={`ob-status-pill ob-status-pill--${status}`}>
-          <span className="ob-status-dot" />
-          <span>
-            {status === "connected"
-              ? "Connected"
-              : status === "checking"
-                ? "Connecting..."
-                : "Not Connected"}
-          </span>
-        </div>
-      </div>
-
-      {status === "error" && errorMsg && (
-        <div className="ob-status-error-banner">
-          <AlertTriangle size={14} />
-          <span>{errorMsg}</span>
-        </div>
-      )}
-
-      <div className="ob-obs-tip">
-        <strong>In OBS Studio:</strong> Tools → WebSocket Server Settings → Enable WebSocket Server (Port 4455).
-      </div>
-
-      <div className="ob-form">
-        <div className="ob-form-row">
-          <div className="ob-field">
-            <label>Host</label>
-            <input
-              value={host}
-              onChange={(e) => setHost(e.target.value)}
-              placeholder="localhost"
-            />
-          </div>
-          <div className="ob-field">
-            <label>Port</label>
-            <input
-              value={port}
-              onChange={(e) => setPort(e.target.value)}
-              placeholder="4455"
-            />
-          </div>
-        </div>
-        <div className="ob-field">
-          <label>Password (optional)</label>
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Enter OBS WebSocket password if configured"
-          />
-        </div>
-      </div>
-
-      <div className="ob-card-footer">
-        <button className="ob-btn ob-btn--ghost" onClick={onBack} title="Go back">
-          Back
-        </button>
-        <div className="ob-footer-actions">
-          <button
-            className="ob-btn ob-btn--secondary"
-            onClick={testConnection}
-            title="Test Connection"
-          >
-            {status === "checking" ? (
-              <Loader2
-                size={14}
-                style={{ animation: "spin 1s linear infinite" }}
-              />
-            ) : (
-              <Play size={14} />
-            )}
-            <span>Test Connection</span>
-          </button>
-          <button
-            className="ob-btn ob-btn--primary"
-            disabled={status !== "connected"}
-            onClick={onNext}
-            title="Continue"
-          >
-            <span>Continue</span>
-            <ArrowRight size={15} />
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-/* ══════════════════════════════════════════════════════════════
    Step 3 — Add MakeChurchEazy to OBS (built-in dock)
    ══════════════════════════════════════════════════════════════ */
 
@@ -711,14 +556,13 @@ function StepInstallDock({
   const dockUrl = `${base}/dock`;
 
   const refresh = useCallback(async () => {
-    const status = await getObsMovePluginStatus();
-    if (!status.bundled || !status.bridgeBundled) {
+    const status = await getObsBridgeStatus();
+    if (!status.bundled) {
       setState("unavailable");
       setShowManual(true);
       return;
     }
-    const current = status.installed && status.bridgeInstalled
-      && status.bridgeVersion === MCE_OBS_BRIDGE_VERSION;
+    const current = status.installed && status.version === MCE_OBS_BRIDGE_VERSION;
     if (!current) {
       setState((prev) => (prev === "installing" ? prev : "not-installed"));
       return;
@@ -755,7 +599,7 @@ function StepInstallDock({
     setState("installing");
     try {
       needsObsRestart.current = obsService.isConnected;
-      await installObsMovePlugin();
+      await installObsBridge();
       track("onboarding_obs_plugin_installed", {});
       setState("restart");
       void refresh();
@@ -811,7 +655,7 @@ function StepInstallDock({
             <span className="ob-dock-step__num">{installed ? <Check size={13} /> : 1}</span>
             <div className="ob-dock-step__body">
               <p className="ob-dock-step__title">Install the MakeChurchEazy OBS plugin</p>
-              <p className="ob-dock-step__text">Adds our dock and smooth Move transitions to OBS for this computer.</p>
+              <p className="ob-dock-step__text">Adds the MakeChurchEazy dock to OBS for this computer.</p>
             </div>
             {!installed && (
               <button

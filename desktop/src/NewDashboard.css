@@ -3481,3 +3481,140 @@ body.light .sidebar-nav-chevron-btn:hover {
 .workspace-chip--active:hover .workspace-chip__note {
     color: var(--text-secondary);
 }
+
+/* Free trial countdown card in the sidebar */
+.sidebar-trial-card {
+    margin: 0.5rem 0.75rem;
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    border-radius: var(--radius);
+    border: 1px solid var(--primary-soft-border);
+    background: var(--surface);
+}
+
+.sidebar-trial-card__head {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--accent-blue);
+}
+
+.sidebar-trial-card__title {
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    font-weight: 700;
+}
+
+.sidebar-trial-card__left {
+    margin-left: auto;
+    color: var(--text-secondary);
+    font-size: 0.8125rem;
+    white-space: nowrap;
+}
+
+.sidebar-trial-card__bar {
+    height: 6px;
+    border-radius: var(--radius-sm);
+    background: var(--surface-raised);
+    overflow: hidden;
+}
+
+.sidebar-trial-card__fill {
+    height: 100%;
+    background: var(--primary);
+}
+
+.sidebar-trial-card__cta {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    width: 100%;
+    padding: 0.45rem 0;
+    border: 1px solid var(--primary);
+    border-radius: var(--radius);
+    background: var(--primary-soft);
+    color: var(--accent-blue);
+    font: inherit;
+    font-size: 0.8125rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--transition), color var(--transition);
+}
+
+.sidebar-trial-card__cta:hover { background: var(--primary); color: #ffffff; }
+.sidebar-trial-card__cta:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+/* Choose-a-plan banner at the bottom of the dashboard, for people on a free trial */
+.trial-plan-banner {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin-top: 24px;
+    padding: 16px 20px;
+    border: 1px solid var(--primary-soft-border);
+    border-radius: var(--radius-lg);
+    background: var(--primary-soft);
+}
+
+.trial-plan-banner__icon { flex: 0 0 auto; color: var(--accent-blue); }
+
+.trial-plan-banner__copy { flex: 1 1 auto; min-width: 0; }
+
+.trial-plan-banner__title {
+    margin: 0;
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-primary);
+}
+
+.trial-plan-banner__text {
+    margin: 4px 0 0;
+    font-size: 14px;
+    color: var(--text-secondary);
+}
+
+.trial-plan-banner__link {
+    flex: 0 0 auto;
+    padding: 4px 0;
+    background: transparent;
+    border: none;
+    color: var(--text-primary);
+    font: inherit;
+    font-size: 14px;
+    text-decoration: underline;
+    text-underline-offset: 3px;
+    cursor: pointer;
+}
+
+.trial-plan-banner__link:hover { color: var(--accent-blue); }
+
+.trial-plan-banner__cta {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: var(--control-height);
+    padding: 0 20px;
+    border: none;
+    border-radius: var(--radius);
+    background: var(--primary);
+    color: #ffffff;
+    font: inherit;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background var(--transition);
+}
+
+.trial-plan-banner__cta:hover { background: var(--primary-hover); }
+
+.trial-plan-banner__link:focus-visible,
+.trial-plan-banner__cta:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+    .trial-plan-banner { flex-wrap: wrap; }
+    .trial-plan-banner__copy { flex-basis: calc(100% - 48px); }
+}

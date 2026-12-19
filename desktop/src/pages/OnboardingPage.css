@@ -2396,3 +2396,277 @@
   flex-direction: column;
   gap: 12px;
 }
+
+/* ── OBS connect step: one-click setup ── */
+.ob-layout--obs-center {
+  max-width: 520px;
+  padding: 40px 40px 32px;
+}
+
+.ob-obs-center {
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.ob-obs-center .ob-card-title { margin: 0; }
+.ob-obs-center .ob-card-subtitle { max-width: 380px; }
+
+.ob-obs-fade { animation: ob-obs-fade 180ms ease-out; }
+@keyframes ob-obs-fade {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: none; }
+}
+
+.ob-obs-logos {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 4px;
+}
+
+.ob-obs-logo {
+  width: 56px;
+  height: 56px;
+  display: grid;
+  place-items: center;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+}
+
+.ob-obs-logo img { width: 34px; height: 34px; object-fit: contain; }
+
+.ob-obs-dots { display: inline-flex; gap: 5px; }
+.ob-obs-dots i {
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  animation: pulse 1.4s infinite;
+}
+.ob-obs-dots i:nth-child(2) { animation-delay: 0.2s; }
+.ob-obs-dots i:nth-child(3) { animation-delay: 0.4s; }
+
+.ob-obs-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.ob-obs-main-btn { width: 100%; max-width: 320px; justify-content: center; }
+
+.ob-obs-spin { animation: spin 1s linear infinite; color: var(--accent-blue); }
+
+.ob-obs-status {
+  margin: 0;
+  font-size: 13px;
+  color: var(--text-secondary);
+  min-height: 18px;
+}
+
+.ob-obs-progress {
+  width: 100%;
+  max-width: 320px;
+  height: 4px;
+  background: var(--surface-raised);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.ob-obs-progress__fill {
+  height: 100%;
+  background: var(--primary);
+  transition: width var(--transition);
+}
+
+.ob-obs-check__ring {
+  stroke: var(--success);
+  stroke-width: 3;
+  stroke-dasharray: 151;
+  stroke-dashoffset: 151;
+  animation: ob-obs-draw 420ms ease-out forwards;
+}
+
+.ob-obs-check__tick {
+  stroke: var(--success);
+  stroke-width: 4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 40;
+  stroke-dashoffset: 40;
+  animation: ob-obs-draw 300ms ease-out 360ms forwards;
+}
+
+@keyframes ob-obs-draw { to { stroke-dashoffset: 0; } }
+
+.ob-obs-fail-title { display: flex; align-items: center; gap: 8px; color: var(--error); }
+
+.ob-obs-password { position: relative; display: flex; }
+.ob-obs-password input { width: 100%; padding-right: 36px; }
+.ob-obs-eye {
+  position: absolute;
+  right: 4px;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  cursor: pointer;
+}
+.ob-obs-eye:hover { color: var(--text-primary); }
+.ob-obs-eye:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .ob-obs-fade, .ob-obs-dots i, .ob-obs-spin { animation: none; }
+  .ob-obs-check__ring, .ob-obs-check__tick { animation: none; stroke-dashoffset: 0; }
+}
+
+/* ── OBS connect step: success screen with the how-to and a preview ── */
+.ob-layout--obs-success {
+  max-width: 1120px;
+  padding: 32px 40px;
+}
+
+.ob-obs-success {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
+  gap: 32px;
+  align-items: center;
+}
+
+.ob-obs-success__copy {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  align-items: flex-start;
+}
+
+.ob-obs-success__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.ob-obs-success__head .ob-card-title {
+  margin: 0;
+  font-size: 26px;
+}
+
+.ob-obs-success__title {
+  margin: 8px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.ob-obs-steps {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.ob-obs-steps li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+}
+
+.ob-obs-steps__num {
+  flex: 0 0 28px;
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 700;
+}
+
+.ob-obs-steps strong {
+  display: block;
+  font-size: 14px;
+  color: var(--text-primary);
+}
+
+.ob-obs-steps span:not(.ob-obs-steps__num) {
+  display: block;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+
+.ob-obs-success__cta { width: 100%; justify-content: center; }
+
+.ob-obs-success__preview {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  display: block;
+}
+
+.ob-obs-check--small svg { display: block; }
+
+@media (max-width: 820px) {
+  .ob-obs-success { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* "Can't see the dock?" help, collapsed until asked for */
+.ob-obs-help { width: 100%; }
+
+.ob-obs-help__toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 0;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  font-style: italic;
+  cursor: pointer;
+}
+
+.ob-obs-help__toggle:hover { color: var(--text-primary); }
+.ob-obs-help__toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.ob-obs-help__toggle svg { transition: transform var(--transition); }
+.ob-obs-help__toggle.is-open svg { transform: rotate(90deg); }
+
+.ob-obs-help__panel {
+  margin-top: 8px;
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  background: var(--surface-raised);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+.ob-obs-help__panel p { margin: 0; }
+.ob-obs-help__panel strong { color: var(--text-primary); }
+.ob-obs-help__panel img {
+  align-self: flex-start;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.ob-obs-hint { margin: 0; font-size: 12px; color: var(--text-muted); }

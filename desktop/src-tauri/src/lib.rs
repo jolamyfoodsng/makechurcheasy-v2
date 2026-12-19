@@ -29,7 +29,7 @@ mod local_llm;
 mod local_llm_stub;
 mod media_refs;
 mod mobile_companion;
-mod obs_move_plugin;
+mod obs_bridge_plugin;
 mod overlay_relay;
 mod presentation_remote;
 mod sandbox_migration;
@@ -10578,8 +10578,12 @@ pub fn run() {
             local_llm::get_local_llm_runtime_status,
             local_llm::install_local_llm_model,
             local_llm::generate_local_llm_text,
-            obs_move_plugin::get_obs_move_plugin_status,
-            obs_move_plugin::install_obs_move_plugin,
+            obs_bridge_plugin::get_obs_bridge_status,
+            obs_bridge_plugin::install_obs_bridge,
+            obs_bridge_plugin::obs_detect,
+            obs_bridge_plugin::obs_close_gracefully,
+            obs_bridge_plugin::obs_enable_websocket,
+            obs_bridge_plugin::obs_launch,
             get_mobile_pairing_info,
             complete_mobile_command,
             set_mobile_access_policy,

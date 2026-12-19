@@ -33,12 +33,13 @@ import {
   Radio,
   MonitorPlay,
   Cast,
-  Layers, Lock, Star } from "./icons/NativeIcons";
+  Layers, Lock, Star, Clock, ExternalLink } from "./icons/NativeIcons";
 import type { ConnectionStatus } from "../services/obsService";
 
 import { useAuth } from "../contexts/AuthContext";
 import { getEnvConfig } from "../services/envConfig";
-import { getEffectivePlan } from "../services/licenseService";
+import { getEffectivePlan, isInTrial } from "../services/licenseService";
+import { formatTrialTimeLeft, trialProgress } from "../utils/trialCountdown";
 import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
 import { OPEN_SUPPORT_DIALOG_EVENT } from "../services/supportDialog";
 
@@ -66,6 +67,18 @@ export default function DashboardSidebar({
   const { user, logout } = useAuth();
   // Free plan: a FREE badge by the logo, a lock on paid areas, and an upgrade card above the account.
   const isFreePlan = Boolean(user) && getEffectivePlan(user) === "free";
+  // The free trial countdown shows for anyone who has a running trial. It re-checks once a minute.
+  const trialActive = Boolean(user) && isInTrial(user);
+  const [trialNow, setTrialNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!trialActive) return;
+    setTrialNow(Date.now());
+    const timer = window.setInterval(() => setTrialNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [trialActive]);
+  const trialEndMs = user?.trial?.endsAt ? new Date(user.trial.endsAt).getTime() : 0;
+  const trialTimeLeft = formatTrialTimeLeft(trialEndMs - trialNow);
+  const trialUsed = trialProgress(user?.trial, trialNow);
   const { t } = useTranslation();
   const { appName, isTest } = getEnvConfig();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
@@ -465,6 +478,36 @@ export default function DashboardSidebar({
       </div>
 
       <div className="sidebar-section-bottom">
+        {trialActive && !collapsed && (
+          <div className="sidebar-trial-card">
+            <div className="sidebar-trial-card__head">
+              <Clock size={16} aria-hidden="true" />
+              <span className="sidebar-trial-card__title">Free trial</span>
+              <span className="sidebar-trial-card__left">{trialTimeLeft}</span>
+            </div>
+            {trialUsed !== null && (
+              <div
+                className="sidebar-trial-card__bar"
+                role="progressbar"
+                aria-label="Free trial used"
+                aria-valuemin={0}
+                aria-valuemax={100}
+                aria-valuenow={Math.round(trialUsed * 100)}
+              >
+                <div className="sidebar-trial-card__fill" style={{ width: `${Math.max(2, Math.round(trialUsed * 100))}%` }} />
+              </div>
+            )}
+            <button
+              type="button"
+              className="sidebar-trial-card__cta"
+              onClick={() => void openDashboardSubscriptionPlans({ source: "sidebar-trial-card" })}
+            >
+              <span>Upgrade plan</span>
+              <ExternalLink size={14} aria-hidden="true" />
+            </button>
+          </div>
+        )}
+
         {isFreePlan && !collapsed && (
           <div className="sidebar-free-card">
             <div className="sidebar-free-card__head">

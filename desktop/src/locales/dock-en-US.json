@@ -453,9 +453,6 @@
   "countdowns.removeObs": "Stop & Remove",
   "countdowns.pause": "Pause",
   "countdowns.titleLabel": "Title",
-  "dock": {
-    "moveTransition": "Move Transition"
-  },
   "dock.bibleOptions": "Bible Options",
   "dock.bibleVerseFallback": "Bible Verse",
   "dock.bottomToolbar.collapseTooltip": "Collapse toolbar",
@@ -1445,7 +1442,6 @@
   "page.mcePreService": "MCE_PreService, MCE Ticker Scene",
   "page.mceScenes": "MCE Presentation, MCE Lower Thirds",
   "page.mceSources": "MCE-prefixed sources in your scenes",
-  "page.movePlugin": "Move Plugin Notice",
   "page.mvLayouts": "MV: layouts, Sunday scenes",
   "page.noActiveScene": "No active scene found in OBS",
   "page.notConnectedToObs": "Not connected to OBS",

@@ -56,7 +56,6 @@
       "../dist/mce-template-overlay.html",
       "../dist/dock.html",
       "../dist/lm-dock.html",
-      "resources/obs-move-transition/**/*",
       "resources/obs-mce-bridge/**/*",
       "resources/ffmpeg/**/*",
       "resources/app_icons/**/*",

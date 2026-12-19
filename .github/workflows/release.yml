@@ -461,7 +461,6 @@ jobs:
           set -euo pipefail
           plugin_bundles=(
             "src-tauri/resources/obs-mce-bridge/darwin/mce-obs-bridge.plugin"
-            "src-tauri/resources/obs-move-transition/darwin/move-transition.plugin"
           )
           for bundle in "${plugin_bundles[@]}"; do
             test -d "$bundle" || { echo "Expected OBS plugin bundle was not found: $bundle"; exit 1; }

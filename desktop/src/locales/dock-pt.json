@@ -1224,7 +1224,6 @@
   "page.mcePreService": "MCE_PreService, cena do ticker MCE",
   "page.mceScenes": "Apresentação MCE, terços inferiores do MCE",
   "page.mceSources": "Fontes com prefixo MCE em suas cenas",
-  "page.movePlugin": "Aviso de mudança de plug-in",
   "page.mvLayouts": "MV: layouts, cenas de domingo",
   "page.noActiveScene": "Nenhuma cena ativa encontrada no OBS",
   "page.notConnectedToObs": "Não conectado ao OBS",
@@ -1779,9 +1778,6 @@
   "multiview.slot": "Área",
   "planner.titleDesc": "Navegue e envie os cues do culto durante a produção ao vivo",
   "service.loadPlanDesc": "Selecione um plano de culto para seguir como uma lista de verificação ao vivo",
-  "dock": {
-    "moveTransition": "Mover transição"
-  },
   "multiview.searchScenes": "Pesquisar cenas do OBS...",
   "multiview.scenePickerHint": "Use uma cena completa do OBS dentro desta área.",
   "multiview.replaceSource": "Substituir fonte",

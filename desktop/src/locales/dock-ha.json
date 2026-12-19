@@ -1224,7 +1224,6 @@
   "page.mcePreService": "MCE_Sabis, MCE Ticker Scene",
   "page.mceScenes": "Gabatarwar MCE, MCE Ƙananan Uku",
   "page.mceSources": "MCE-kafafen da aka riga aka tsara a cikin fage",
-  "page.movePlugin": "Matsar Sanarwa na Filogi",
   "page.mvLayouts": "MV: shimfidu, al'amuran Lahadi",
   "page.noActiveScene": "Ba a sami fage mai aiki a cikin OBS",
   "page.notConnectedToObs": "Ba a haɗa da OBS ba",
@@ -1779,9 +1778,6 @@
   "multiview.slot": "Wuri",
   "planner.titleDesc": "Kewaya kuma aika alamu na sabis yayin aikin watsa shirye-shirye kai tsaye",
   "service.loadPlanDesc": "Zaɓi tsarin sabis da za ka bi a matsayin jerin dubawa na kai tsaye",
-  "dock": {
-    "moveTransition": "Matsar da transition"
-  },
   "multiview.searchScenes": "Nemi OBS scenes...",
   "multiview.scenePickerHint": "Yi amfani da cikakken OBS scene a cikin wannan wuri.",
   "multiview.replaceSource": "Maye gurbin source",

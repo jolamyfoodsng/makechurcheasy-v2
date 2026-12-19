@@ -1224,7 +1224,6 @@
   "page.mcePreService": "MCE_PreService, escena de teletipo MCE",
   "page.mceScenes": "Presentación MCE, tercios inferiores de MCE",
   "page.mceSources": "Fuentes con prefijo MCE en tus escenas",
-  "page.movePlugin": "Aviso sobre mover complemento",
   "page.mvLayouts": "MV: diseños, escenas dominicales",
   "page.noActiveScene": "No se encontró ninguna escena activa en OBS",
   "page.notConnectedToObs": "No conectado a OBS",
@@ -1779,9 +1778,6 @@
   "multiview.slot": "Espacio",
   "planner.titleDesc": "Navega y envía las indicaciones del servicio durante la producción en vivo",
   "service.loadPlanDesc": "Selecciona un plan de servicio para seguirlo como lista de verificación en vivo",
-  "dock": {
-    "moveTransition": "Mover transición"
-  },
   "multiview.searchScenes": "Buscar escenas de OBS...",
   "multiview.scenePickerHint": "Usa una escena completa de OBS dentro de esta área.",
   "multiview.replaceSource": "Reemplazar fuente",

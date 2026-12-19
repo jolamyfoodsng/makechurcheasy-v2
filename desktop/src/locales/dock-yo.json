@@ -1224,7 +1224,6 @@
   "page.mcePreService": "MCE_PreService, MCE Tika Si nmu",
   "page.mceScenes": "Igbejade MCE, MCE Isalẹ Awọn Ẹkẹta",
   "page.mceSources": "Awọn orisun-iṣaaju MCE ni awọn iwoye rẹ",
-  "page.movePlugin": "Gbigbe Akiyesi Plugin",
   "page.mvLayouts": "MV: ipalemo, Sunday sile",
   "page.noActiveScene": "Ko si iṣẹlẹ ti nṣiṣe lọwọ ti a rii ni OBS",
   "page.notConnectedToObs": "Ko sopọ si OBS",
@@ -1779,9 +1778,6 @@
   "multiview.slot": "Aaye",
   "planner.titleDesc": "Rìn kiri ki o si firanṣẹ awọn cue iṣẹ lakoko iṣelọpọ laaye",
   "service.loadPlanDesc": "Yan eto iṣẹ lati tẹle gẹgẹ bi àtòjọ ayẹwo laaye",
-  "dock": {
-    "moveTransition": "Gbe transition"
-  },
   "multiview.searchScenes": "Wa OBS scenes...",
   "multiview.scenePickerHint": "Lo OBS scene kikun ninu agbegbe yii.",
   "multiview.replaceSource": "Rọpo source",

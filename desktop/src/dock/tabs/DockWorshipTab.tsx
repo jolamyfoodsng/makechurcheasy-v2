@@ -73,7 +73,6 @@ import {
 import Icon from "../DockIcon";
 import ModalDialog from "../../components/ModalDialog";
 import { Hourglass, Trash2 } from "../../components/icons/NativeIcons";
-import DockAiAssistModal from "../components/DockAiAssistModal";
 import { regroupLines } from "../regroupLines";
 import LoadingScreen from "../../components/LoadingScreen";
 import DockBottomToolbar from "../components/DockBottomToolbar";
@@ -3714,7 +3713,6 @@ function DockWorshipTab({
     // Only a new move should show the banner, not a change of the song's sections.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [followState.lastMove]);
-  const [aiSummaryOpen, setAiSummaryOpen] = useState(false);
   const [followStopAsk, setFollowStopAsk] = useState(false);
   useEffect(() => {
     if (!selectedSong) {
@@ -4933,16 +4931,6 @@ function DockWorshipTab({
                     <button
                       type="button"
                       className="dock-shell-icon-btn"
-                      onClick={() => setAiSummaryOpen(true)}
-                      title="AI: summarize this song (uses 1 Verse AI credit)"
-                      aria-label="AI summary"
-                      data-testid="dock-worship-ai-summary"
-                    >
-                      <Icon name="auto_awesome" size={16} />
-                    </button>
-                    <button
-                      type="button"
-                      className="dock-shell-icon-btn"
                       onClick={() => openSongEditor(selectedSong)}
                       title={t('worship.editSong')}
                       aria-label={t('worship.editSong')}
@@ -5059,14 +5047,6 @@ function DockWorshipTab({
                     </span>
                   )}
                 </div>
-              )}
-              {aiSummaryOpen && selectedSong && (
-                <DockAiAssistModal
-                  task="summarize-song"
-                  title={selectedSongDisplayTitle || selectedSong.title}
-                  text={structuredSongText.body}
-                  onClose={() => setAiSummaryOpen(false)}
-                />
               )}
               {followStopAsk && (
                 <ModalDialog

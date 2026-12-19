@@ -16,7 +16,11 @@
  * OBS closes its own browser docks, while the browser is still running.
  */
 
+#if defined(_WIN32)
+#include <windows.h>
+#endif
 #include <stdio.h>
+#include <stdlib.h>
 #include <string>
 
 extern "C" void *mce_lookup_symbol(const char *name);
@@ -68,6 +72,7 @@ static mce_dock mce_docks[] = {
 /* Matches enum obs_frontend_event in obs-frontend-api.h (36 in OBS 31 and later);
  * the bridge's C file checks this against the real header at compile time. */
 #define MCE_FRONTEND_EVENT_SCRIPTING_SHUTDOWN 36
+#define MCE_FRONTEND_EVENT_FINISHED_LOADING 26
 
 typedef obs_module_t *(*get_module_fn)(const char *name);
 typedef void *(*get_module_lib_fn)(obs_module_t *module);
@@ -81,10 +86,17 @@ typedef void (*add_event_callback_fn)(frontend_event_cb callback, void *private_
 static QCef *mce_cef = nullptr;
 static bool mce_registered = false;
 static remove_dock_fn mce_remove_dock = nullptr;
+static add_dock_by_id_fn mce_add_dock_fn = nullptr;
 
+typedef void (*blog_fn)(int level, const char *format, ...);
+
+/* Writes to OBS's own log file (LOG_INFO = 300), and to stderr. */
 static void mce_dock_log(const char *message, const char *title)
 {
 	fprintf(stderr, "[MCE OBS Bridge] %s%s%s\n", message, title ? ": " : "", title ? title : "");
+	static blog_fn blog = (blog_fn)mce_lookup_symbol("blog");
+	if (blog)
+		blog(300, "[MCE OBS Bridge] %s%s%s", message, title ? ": " : "", title ? title : "");
 }
 
 static QCef *mce_create_qcef(void)
@@ -105,9 +117,21 @@ static QCef *mce_create_qcef(void)
 	return create_qcef ? create_qcef() : nullptr;
 }
 
+static void mce_add_dock(add_dock_by_id_fn add_dock, mce_dock &dock);
+
 static void mce_on_frontend_event(int event, void *private_data)
 {
 	(void)private_data;
+	if (event == MCE_FRONTEND_EVENT_FINISHED_LOADING) {
+		mce_dock_log("OBS finished loading", nullptr);
+		if (mce_add_dock_fn && mce_cef) {
+			for (mce_dock &dock : mce_docks) {
+				if (!dock.added)
+					mce_add_dock(mce_add_dock_fn, dock);
+			}
+		}
+		return;
+	}
 	if (event != MCE_FRONTEND_EVENT_SCRIPTING_SHUTDOWN)
 		return;
 	/* Close the docks (and their browsers) before OBS shuts the browser down. OBS
@@ -117,6 +141,70 @@ static void mce_on_frontend_event(int event, void *private_data)
 			mce_remove_dock(dock.id);
 		dock.added = false;
 	}
+}
+
+/* OBS adds plugin docks hidden and floating, and only the saved layout can show them. The
+ * app's one-click setup writes plugin_config/mce-obs-bridge/show-dock; when that file is there
+ * the dock is docked and shown once, then the file is removed so the user's own choice
+ * (for example hiding it) is respected from then on. Everything is looked up at run time:
+ * if a Qt symbol is missing the dock simply stays as OBS added it. */
+static std::string mce_show_dock_marker_path(void)
+{
+#if defined(_WIN32)
+	const char *base = getenv("APPDATA");
+	if (!base)
+		return "";
+	return std::string(base) + "\\obs-studio\\plugin_config\\mce-obs-bridge\\show-dock";
+#else
+	const char *home = getenv("HOME");
+	if (!home)
+		return "";
+	return std::string(home) + "/Library/Application Support/obs-studio/plugin_config/mce-obs-bridge/show-dock";
+#endif
+}
+
+static void *mce_qt_symbol(const char *itanium_name, const char *msvc_name, bool core = false)
+{
+#if defined(_WIN32)
+	(void)itanium_name;
+	HMODULE module = GetModuleHandleW(core ? L"Qt6Core.dll" : L"Qt6Widgets.dll");
+	return module ? (void *)GetProcAddress(module, msvc_name) : nullptr;
+#else
+	(void)msvc_name;
+	(void)core;
+	return mce_lookup_symbol(itanium_name);
+#endif
+}
+
+/* parent() and parentWidget() are inline in Qt, so they cannot be looked up. window() is exported,
+ * and right after obs_frontend_add_dock_by_id the dock is a floating top-level window, so it is
+ * the dock itself. */
+typedef QWidget *(*window_fn)(const QWidget *self);
+typedef void (*set_bool_fn)(QWidget *self, bool value);
+
+/* Docks the widget's dock and makes it visible. Returns true when it was done. */
+static bool mce_show_dock(QWidget *content)
+{
+	window_fn window_of = (window_fn)mce_qt_symbol("_ZNK7QWidget6windowEv", "?window@QWidget@@QEBAPEAV1@XZ");
+	set_bool_fn set_visible = (set_bool_fn)mce_qt_symbol("_ZN7QWidget10setVisibleEb",
+								     "?setVisible@QWidget@@UEAAX_N@Z");
+	set_bool_fn set_floating = (set_bool_fn)mce_qt_symbol("_ZN11QDockWidget11setFloatingEb",
+								      "?setFloating@QDockWidget@@QEAAX_N@Z");
+	if (!window_of || !set_visible) {
+		mce_dock_log("Qt functions for showing the dock were not found", nullptr);
+		return false;
+	}
+	QWidget *dock = window_of(content);
+	if (dock == content)
+		dock = nullptr; /* not inside a dock window */
+	if (!dock) {
+		mce_dock_log("Could not find the dock window to show it", nullptr);
+		return false;
+	}
+	if (set_floating)
+		set_floating(dock, false);
+	set_visible(dock, true);
+	return true;
 }
 
 static void mce_add_dock(add_dock_by_id_fn add_dock, mce_dock &dock)
@@ -136,6 +224,19 @@ static void mce_add_dock(add_dock_by_id_fn add_dock, mce_dock &dock)
 		return;
 	}
 	dock.added = true;
+	mce_dock_log("Added the dock", dock.title);
+
+	std::string marker = mce_show_dock_marker_path();
+	if (!marker.empty()) {
+		FILE *file = fopen(marker.c_str(), "rb");
+		if (file) {
+			fclose(file);
+			if (mce_show_dock((QWidget *)widget)) {
+				remove(marker.c_str());
+				mce_dock_log("Showed the dock", dock.title);
+			}
+		}
+	}
 }
 
 extern "C" void mce_dock_register(void)
@@ -159,8 +260,9 @@ extern "C" void mce_dock_register(void)
 		return;
 	}
 
-	for (mce_dock &dock : mce_docks)
-		mce_add_dock(add_dock, dock);
+	/* The dock itself is added once OBS has finished loading (see mce_on_frontend_event),
+	 * so it is shown on start-up instead of being hidden by an older saved layout. */
+	mce_add_dock_fn = add_dock;
 
 	mce_registered = true;
 	add_event_callback(mce_on_frontend_event, nullptr);

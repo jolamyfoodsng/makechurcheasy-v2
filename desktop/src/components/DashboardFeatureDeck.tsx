@@ -23,6 +23,7 @@ import {
   Music,
   Radio,
 } from "./icons/NativeIcons";
+import DeckAiUsage from "./DeckAiUsage";
 import "./dashboardFeatureDeck.css";
 
 interface DashboardFeatureDeckProps {
@@ -145,7 +146,7 @@ export default function DashboardFeatureDeck({
             <span>The verse is ready.</span>
           </p>
           <p className="deck-hero__description">
-            Verse AI detects Scripture as the pastor speaks. Review the verse and send it to your screen in one click.
+            Detects Scripture as the pastor speaks. Send it to your screen in one click.
           </p>
           <div className="deck-hero__actions">
             <button type="button" className="deck-btn deck-btn--primary" onClick={onOpenVerseAi}>
@@ -175,6 +176,8 @@ export default function DashboardFeatureDeck({
           </div>
           <Waveform bars={WAVE_RIGHT} />
         </div>
+
+        <DeckAiUsage />
       </section>
 
       <section className="deck-graphics" aria-label="Broadcast Graphics">

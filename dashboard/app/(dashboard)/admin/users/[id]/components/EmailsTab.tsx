@@ -1,20 +1,27 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { AdminConfirm, AdminLoadError } from "@/components/admin/AdminUi";
-import EmailPreviewDialog, { type UserEmailRecord } from "./EmailPreviewDialog";
-import { Clock, Mail, Eye, RefreshCw, RotateCw } from "lucide-react";
+import { AdminLoadError } from "@/components/admin/AdminUi";
+import { Clock, Mail, RefreshCw } from "lucide-react";
 import { formatRelativeTime } from "../types";
+
+interface UserEmailRecord {
+  id: string;
+  subject?: string;
+  to?: string;
+  status?: string;
+  provider?: string;
+  error?: string | null;
+  type?: string;
+  typeLabel?: string;
+  createdAt?: string | null;
+}
 
 export default function EmailsTab({ userId, userEmail, onTotal }: { userId: string; userEmail: string; onTotal?: (total: number) => void }) {
   const [userEmails, setUserEmails] = useState<UserEmailRecord[]>([]);
   const [userEmailsLoading, setUserEmailsLoading] = useState(true);
   const [userEmailsTotal, setUserEmailsTotal] = useState<number | null>(null);
   const [loadError, setLoadError] = useState("");
-  const [preview, setPreview] = useState<UserEmailRecord | null>(null);
-  const [resendTarget, setResendTarget] = useState<UserEmailRecord | null>(null);
-  const [resendingEmailId, setResendingEmailId] = useState<string | null>(null);
-  const [resendResults, setResendResults] = useState<Record<string, { ok: boolean; message: string }>>({});
 
   const fetchUserEmails = useCallback(async () => {
     setUserEmailsLoading(true);
@@ -37,31 +44,8 @@ export default function EmailsTab({ userId, userEmail, onTotal }: { userId: stri
     void fetchUserEmails();
   }, [fetchUserEmails]);
 
-  const resendUserEmail = async (emailId: string) => {
-    if (resendingEmailId) return;
-    setResendingEmailId(emailId);
-    try {
-      const res = await fetch(`/api/admin/users/${userId}/emails/${emailId}/resend`, { method: "POST", credentials: "include" });
-      const data = await res.json().catch(() => ({}));
-      setResendResults((prev) => ({
-        ...prev,
-        [emailId]:
-          res.ok && data.ok
-            ? { ok: true, message: `Resent to ${data.to || "the user"}` }
-            : { ok: false, message: data.error || `Resend failed (${res.status})` },
-      }));
-      await fetchUserEmails();
-    } catch (err) {
-      setResendResults((prev) => ({ ...prev, [emailId]: { ok: false, message: err instanceof Error ? err.message : "Resend failed" } }));
-    } finally {
-      setResendingEmailId(null);
-      setResendTarget(null);
-    }
-  };
-
   return (
-    <>
-      <section aria-label="User emails" className="space-y-4">
+    <section aria-label="User emails" className="space-y-4">
         <div className="bg-(--mce-admin-surface) border border-(--mce-admin-border) rounded-2xl p-6">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-(--mce-admin-border)">
             <div className="flex items-center gap-3">
@@ -76,7 +60,7 @@ export default function EmailsTab({ userId, userEmail, onTotal }: { userId: stri
                   </span>
                 </h2>
                 <p className="text-xs text-(--mce-admin-text-secondary)">
-                  All transactional, authentication, billing, and notification emails delivered to this account
+                  The kind of each email delivered to this account (welcome, receipt, sign-in code, …)
                 </p>
               </div>
             </div>
@@ -133,6 +117,9 @@ export default function EmailsTab({ userId, userEmail, onTotal }: { userId: stri
                             {email.provider}
                           </span>
                         )}
+                        <span className="inline-flex items-center text-xs font-semibold text-(--mce-admin-accent-bright) bg-(--mce-admin-accent)/15 border border-(--mce-admin-accent)/50 px-2 py-0.5 rounded-full">
+                          {email.typeLabel || "Other"}
+                        </span>
                         <span className="text-xs text-(--mce-admin-text-secondary) truncate">
                           To: {email.to}
                         </span>
@@ -142,11 +129,6 @@ export default function EmailsTab({ userId, userEmail, onTotal }: { userId: stri
                         {email.subject}
                       </div>
 
-                      {email.previewText && (
-                        <p className="text-xs text-(--mce-admin-text-secondary) truncate max-w-2xl">
-                          {email.previewText}
-                        </p>
-                      )}
 
                       {email.status !== "sent" && email.error && (
                         <p className="text-xs text-(--mce-admin-danger) break-words max-w-2xl">
@@ -154,54 +136,14 @@ export default function EmailsTab({ userId, userEmail, onTotal }: { userId: stri
                         </p>
                       )}
 
-                      {resendResults[email.id] && (
-                        <p
-                          role="status"
-                          className={`text-xs ${resendResults[email.id].ok ? "text-(--mce-admin-success)" : "text-(--mce-admin-danger)"}`}
-                        >
-                          {resendResults[email.id].message}
-                        </p>
-                      )}
                     </div>
 
-                    <div className="shrink-0 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => setResendTarget(email)}
-                        disabled={Boolean(resendingEmailId) || !email.html}
-                        title={email.html ? "Send this email to the user again" : "This email has no saved content"}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-(--mce-admin-text) bg-(--mce-admin-surface-raised) hover:bg-(--mce-admin-surface-hover) border border-(--mce-admin-border) transition disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        <RotateCw className={`w-3.5 h-3.5 text-(--mce-admin-accent-bright) ${resendingEmailId === email.id ? "animate-spin" : ""}`} />
-                        {resendingEmailId === email.id ? "Resending…" : "Resend"}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setPreview(email)}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium text-(--mce-admin-text) bg-(--mce-admin-surface-raised) hover:bg-(--mce-admin-surface-hover) border border-(--mce-admin-border) transition"
-                      >
-                        <Eye className="w-3.5 h-3.5 text-(--mce-admin-accent-bright)" />
-                        Preview Email
-                      </button>
-                    </div>
                   </div>
                 ))}
               </div>
             )}
           </div>
         </div>
-      </section>
-      {preview && <EmailPreviewDialog email={preview} onClose={() => setPreview(null)} />}
-      <AdminConfirm
-        open={!!resendTarget}
-        title="Send this email again?"
-        consequences={["The user receives this email a second time at their address.", "The send is recorded in this list."]}
-        target={`${resendTarget?.subject || "Email"} -> ${resendTarget?.to || userEmail}`}
-        confirmLabel="Resend email"
-        busy={!!resendingEmailId}
-        onConfirm={() => resendTarget && void resendUserEmail(resendTarget.id)}
-        onCancel={() => setResendTarget(null)}
-      />
-    </>
+    </section>
   );
 }

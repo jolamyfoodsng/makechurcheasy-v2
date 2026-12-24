@@ -1,5 +1,6 @@
 "use client";
 
+import { pickImportTarget } from "./importTarget";
 import AutoSyncCard from "./AutoSyncCard";
 import { useEffect, useState } from "react";
 import {
@@ -225,7 +226,22 @@ export default function AdminTutorialsPage() {
         throw new Error("No videos found in this YouTube playlist");
       }
 
-      setForm((current) => ({
+      // "Sync latest" refreshes the open playlist; an import never replaces a different one.
+      const target = urlOverride
+        ? ({ kind: "current" } as const)
+        : pickImportTarget(pl, playlists, { selectedId, youtubePlaylistUrl: form.youtubePlaylistUrl });
+      const base =
+        target.kind === "existing"
+          ? playlistToForm(target.playlist)
+          : target.kind === "new"
+            ? { ...blankForm(), category: importCategory }
+            : null;
+      if (target.kind === "existing") setSelectedId(target.playlist.playlistId);
+      if (target.kind === "new") setSelectedId(null);
+
+      setForm((open) => {
+        const current = base ?? open;
+        return {
         ...current,
         playlistId: current.playlistId || pl.playlistId,
         youtubePlaylistUrl: pl.youtubePlaylistUrl,
@@ -246,13 +262,17 @@ export default function AdminTutorialsPage() {
           enabled: true,
           sortOrder: index,
         })),
-      }));
+        };
+      });
 
       setShowImportModal(false);
       setImportUrl("");
       setToast({
         type: "success",
-        message: `Imported ${pl.videos.length} videos from YouTube! Review and click "Publish changes" to save.`,
+        message:
+          target.kind === "new"
+            ? `Loaded ${pl.videos.length} videos as a new playlist. Click "Publish changes" to add it.`
+            : `Loaded ${pl.videos.length} videos from YouTube. Click "Publish changes" to save.`,
       });
     } catch (error) {
       setToast({

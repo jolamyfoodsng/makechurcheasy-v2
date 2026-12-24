@@ -305,6 +305,71 @@ export function extractYouTubePlaylistId(input: string): string | null {
   return null;
 }
 
+export interface YouTubePlaylistItem {
+  videoId: string;
+  title: string;
+  description: string;
+  publishedAt: string;
+  thumbnailUrl: string;
+}
+
+/**
+ * Reads a playlist with the official YouTube Data API (every video, not just the latest 15 the
+ * public feed gives). Private and deleted videos are left out; unlisted ones are kept, as in the feed.
+ */
+export async function fetchPlaylistFromApi(
+  playlistId: string,
+  apiKey: string,
+): Promise<{ title: string; videos: YouTubePlaylistItem[] }> {
+  const base = "https://www.googleapis.com/youtube/v3";
+  const get = async (path: string, params: Record<string, string>) => {
+    const res = await fetch(`${base}/${path}?${new URLSearchParams({ ...params, key: apiKey })}`);
+    if (!res.ok) {
+      const body = (await res.json().catch(() => null)) as { error?: { errors?: Array<{ reason?: string }> } } | null;
+      const reason = body?.error?.errors?.[0]?.reason;
+      if (res.status === 404) throw new Error("YouTube playlist not found. Make sure it is set to Public or Unlisted on YouTube.");
+      throw new Error(`YouTube API returned ${res.status}${reason ? ` (${reason})` : ""}`);
+    }
+    return res.json();
+  };
+
+  const info = (await get("playlists", { part: "snippet", id: playlistId })) as { items?: Array<{ snippet?: { title?: string } }> };
+  const videos: YouTubePlaylistItem[] = [];
+  let pageToken = "";
+  // 10 pages of 50 is far beyond any tutorial playlist; the cap only stops a runaway loop.
+  for (let page = 0; page < 10; page += 1) {
+    const body = (await get("playlistItems", {
+      part: "snippet,contentDetails,status",
+      maxResults: "50",
+      playlistId,
+      ...(pageToken ? { pageToken } : {}),
+    })) as {
+      nextPageToken?: string;
+      items?: Array<{
+        snippet?: { title?: string; description?: string; publishedAt?: string; thumbnails?: Record<string, { url?: string } | undefined> };
+        contentDetails?: { videoId?: string; videoPublishedAt?: string };
+        status?: { privacyStatus?: string };
+      }>;
+    };
+    for (const item of body.items ?? []) {
+      const videoId = item.contentDetails?.videoId ?? "";
+      const title = (item.snippet?.title ?? "").trim();
+      const privacy = item.status?.privacyStatus;
+      if (!videoId || !title || (privacy !== "public" && privacy !== "unlisted")) continue;
+      videos.push({
+        videoId,
+        title,
+        description: (item.snippet?.description ?? "").trim().slice(0, 1000),
+        publishedAt: item.contentDetails?.videoPublishedAt ?? item.snippet?.publishedAt ?? "",
+        thumbnailUrl: item.snippet?.thumbnails?.high?.url || `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`,
+      });
+    }
+    pageToken = body.nextPageToken ?? "";
+    if (!pageToken) break;
+  }
+  return { title: (info.items?.[0]?.snippet?.title ?? "").trim(), videos };
+}
+
 export async function fetchYouTubePlaylistVideos(urlOrId: string): Promise<{
   playlistId: string;
   youtubePlaylistUrl: string;
@@ -315,6 +380,38 @@ export async function fetchYouTubePlaylistVideos(urlOrId: string): Promise<{
 }> {
   const playlistId = extractYouTubePlaylistId(urlOrId);
   if (!playlistId) throw new Error("Invalid YouTube playlist URL or ID. Please provide a link with ?list=...");
+
+  // The official API first: YouTube's public feed is not a supported service and can go down.
+  const apiKey = process.env.YOUTUBE_API_KEY || "";
+  if (apiKey) {
+    try {
+      const list = await fetchPlaylistFromApi(playlistId, apiKey);
+      if (list.videos.length) {
+        return {
+          playlistId: `playlist-${playlistId.toLowerCase()}`,
+          youtubePlaylistUrl: `https://www.youtube.com/playlist?list=${playlistId}`,
+          title: list.title || "YouTube Playlist",
+          description: `Complete tutorial series (${list.videos.length} videos).`,
+          thumbnailUrl: list.videos[0].thumbnailUrl,
+          videos: list.videos.slice(0, 100).map((v, sortOrder) => ({
+            videoId: v.videoId,
+            title: v.title,
+            description: v.description,
+            youtubeUrl: `https://www.youtube.com/watch?v=${v.videoId}`,
+            thumbnailUrl: v.thumbnailUrl,
+            duration: "",
+            tags: [],
+            release: "current" as const,
+            featured: false,
+            enabled: true,
+            sortOrder,
+          })),
+        };
+      }
+    } catch (error) {
+      console.warn("[tutorials] YouTube API playlist read failed, trying the public feed:", error instanceof Error ? error.message : error);
+    }
+  }
   const feedUrl = `https://www.youtube.com/feeds/videos.xml?playlist_id=${encodeURIComponent(playlistId)}`;
   const res = await fetch(feedUrl, {
     headers: { "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64)" },

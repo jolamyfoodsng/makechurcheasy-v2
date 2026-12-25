@@ -1,0 +1,115 @@
+/* Sits inside .home (homepage.module.css) and uses its colours and headline font. */
+.dialog {
+  margin: auto;
+  padding: 0;
+  width: min(900px, calc(100% - 40px));
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 16px;
+}
+.dialog::backdrop { background: rgb(15 23 42 / 55%); }
+.layout { position: relative; display: grid; grid-template-columns: 1fr 1fr; }
+.content { padding: 44px 40px 36px; }
+
+dialog.dialog h2 { font-size: 34px; line-height: 1.1; letter-spacing: -.035em; margin: 0 0 12px; outline: 0; }
+dialog.dialog h2:focus-visible { outline: 0; }
+dialog.dialog p { margin: 0 0 24px; color: var(--muted); font-size: 16px; line-height: 1.55; }
+.dialog small { display: block; margin-top: 8px; text-align: center; color: var(--muted); font-size: 13px; line-height: 1.5; }
+.dialog small:empty { display: none; }
+
+.dialog label { display: block; margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.dialog input {
+  display: block;
+  width: 100%;
+  height: 48px;
+  margin: 0 0 16px;
+  padding: 0 14px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+  border: 1px solid color-mix(in srgb, var(--muted) 85%, var(--surface));
+  border-radius: 8px;
+}
+.dialog input::placeholder { color: var(--muted); }
+.dialog input:focus-visible { outline: 2px solid var(--copper); outline-offset: 1px; }
+
+.dialog .primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 50px;
+  margin: 20px 0 6px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--copper);
+  color: #FFFFFF;
+  font-size: 16px;
+  font-weight: 600;
+}
+.dialog .primary:hover { background: var(--copper-hover); }
+.dialog .link {
+  display: block;
+  min-height: 40px;
+  margin: 0 auto;
+  color: var(--secondary);
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.dialog small button { min-height: 24px; color: var(--copper); font-weight: 600; }
+.dialog small button:hover, .dialog .link:hover { color: var(--copper-hover); text-decoration: underline; }
+
+.dialog ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
+.dialog li {
+  counter-increment: step;
+  display: flex;
+  gap: 14px;
+  padding: 13px 0;
+  border-bottom: 1px solid var(--line);
+  color: var(--secondary);
+  line-height: 1.45;
+}
+.dialog li::before { content: counter(step); min-width: 14px; color: var(--copper); font-weight: 700; }
+
+.preview {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0;
+  padding: 36px 0 36px 22px;
+  overflow: hidden;
+  background: linear-gradient(#DCE8FF, #F1F5FF);
+}
+.preview img { width: 580px; max-width: none; }
+.preview strong { margin: 14px 36px 4px 14px; font-size: 17px; }
+.preview span { margin: 0 36px 0 14px; color: var(--secondary); font-size: 14px; line-height: 1.5; }
+
+.dialog .close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--secondary);
+}
+.dialog .close:hover { background: var(--elevated); }
+.dialog :is(button, a):focus-visible { outline: 3px solid var(--copper); outline-offset: 2px; }
+
+@media (max-width: 760px) {
+  .layout { grid-template-columns: 1fr; }
+  .preview { display: none; }
+  .content { padding: 44px 22px 24px; }
+  dialog.dialog h2 { font-size: 30px; }
+}

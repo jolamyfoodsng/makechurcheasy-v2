@@ -40,7 +40,7 @@ const SUPPORT_PHONE = "+234 905 454 5286";
 const DEFAULT_WHATSAPP = "https://wa.me/2349054545286";
 /** The community group link that was the WhatsApp default before; treated as "not changed". */
 const OLD_DEFAULT_WHATSAPP = "https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?mode=gi_t";
-const DEFAULT_YOUTUBE = "https://www.youtube.com/playlist?list=PLRua6gJfgC0o";
+const DEFAULT_YOUTUBE = "https://www.youtube.com/playlist?list=PLVJjwjFozP1w";
 const DEFAULT_EMAIL = "support@makechurcheazy.com";
 
 export const DEFAULT_SUPPORT_CHANNELS: SupportChannel[] = [

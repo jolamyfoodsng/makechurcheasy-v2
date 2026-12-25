@@ -886,7 +886,7 @@ export default function AdminTutorialsPage() {
               placeholder="https://www.youtube.com/playlist?list=PL..."
             />
             <span className="adm-hint">
-              Example: <code>https://www.youtube.com/playlist?list=PLRua6gJfgC0o</code>
+              Example: <code>https://www.youtube.com/playlist?list=PLVJjwjFozP1w</code>
             </span>
           </label>
           <label className="block">

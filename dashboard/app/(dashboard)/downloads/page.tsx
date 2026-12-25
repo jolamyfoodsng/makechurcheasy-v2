@@ -7,7 +7,7 @@ import { useEffect, useState } from "react";
 import { HeroLaptop } from "@/components/StudioLaptop";
 
 const REPO = "jolamyfoodsng/makechurcheasy";
-const INSTALL_GUIDE_URL = "https://www.youtube.com/playlist?list=PLRua6gJfgC0o";
+const INSTALL_GUIDE_URL = "https://www.youtube.com/watch?v=RxXiZNvOImk";
 
 interface GitHubAsset {
   name: string;

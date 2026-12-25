@@ -3,7 +3,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager};
 
-const BRIDGE_PLUGIN_VERSION: &str = "1.5.3";
+const BRIDGE_PLUGIN_VERSION: &str = "1.5.4";
 const BRIDGE_PLUGIN_FOLDER: &str = "obs-mce-bridge";
 const BRIDGE_PLUGIN_NAME: &str = "mce-obs-bridge";
 
@@ -281,7 +281,7 @@ fn write_show_dock_marker() -> Result<(), String> {
 }
 
 /// Copies the bundled plugin into the user's OBS plugins folder, replacing any older copy.
-fn install_bridge_from(bridge_source_root: &Path) -> Result<(), String> {
+fn install_bridge_from(bridge_source_root: &Path, show_dock: bool) -> Result<(), String> {
     let bridge_source = if cfg!(target_os = "macos") {
         bridge_source_root.join("mce-obs-bridge.plugin")
     } else {
@@ -309,7 +309,9 @@ fn install_bridge_from(bridge_source_root: &Path) -> Result<(), String> {
     }
 
     // Ask the plugin to show the dock on the next OBS start (OBS adds plugin docks hidden).
-    write_show_dock_marker()?;
+    if show_dock {
+        write_show_dock_marker()?;
+    }
 
     // Confirm it is really there before reporting success.
     if installed_bridge_plugin_path().is_none() {
@@ -319,10 +321,13 @@ fn install_bridge_from(bridge_source_root: &Path) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub(crate) fn install_obs_bridge(app: AppHandle) -> Result<ObsBridgeStatus, String> {
+pub(crate) fn install_obs_bridge(
+    app: AppHandle,
+    show_dock: Option<bool>,
+) -> Result<ObsBridgeStatus, String> {
     let bridge_source_root = bundled_bridge_plugin_path(&app)
         .ok_or_else(|| "The MakeChurchEazy OBS dock is not included in this app build.".to_string())?;
-    install_bridge_from(&bridge_source_root)?;
+    install_bridge_from(&bridge_source_root, show_dock.unwrap_or(true))?;
     Ok(build_status(&app))
 }
 
@@ -577,7 +582,7 @@ mod tests {
             "bundled plugin missing at {}",
             source.display()
         );
-        install_bridge_from(&source).expect("install plugin");
+        install_bridge_from(&source, true).expect("install plugin");
         println!("installed plugin at {:?}", installed_bridge_plugin_path());
 
         let websocket = obs_enable_websocket().expect("enable websocket");

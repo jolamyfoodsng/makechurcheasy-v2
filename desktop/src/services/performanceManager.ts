@@ -399,6 +399,10 @@ export async function init(): Promise<DevicePerformanceProfile> {
   console.log(`[PERF] RAM: ${hw.totalRAMMB}MB total, ${hw.availableRAMMB}MB available`);
   console.log(`[PERF] Polling cap: ${currentProfile.pollingIntervalCap}ms | Max concurrent: ${currentProfile.maxConcurrentRequests} | RPS: ${currentProfile.requestsPerSecondBudget}`);
 
+  // Tell listeners the detected tier. Without this the OBS request queue stays on its
+  // start-up default (8 requests/second) for the whole session.
+  emitChange(currentProfile);
+
   // Start memory monitoring (every 12s via sysinfo — more reliable than performance.memory)
   startMemoryMonitoring();
 

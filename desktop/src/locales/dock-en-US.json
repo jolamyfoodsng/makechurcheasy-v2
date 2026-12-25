@@ -240,6 +240,8 @@
   "bible.lineCountPopoverTitle": "Lines per stage",
   "bible.lineHeight": "Line height",
   "bible.linesPerStage": "Lines per stage",
+  "bible.showingVerses": "Showing {{start}}–{{end}}",
+  "bible.resetToSingleVerse": "Reset to single verse",
   "bible.loadingChapter": "Loading chapter…",
   "bible.lowerThirdTheme": "Lower Third Theme",
   "bible.lt": "LT",

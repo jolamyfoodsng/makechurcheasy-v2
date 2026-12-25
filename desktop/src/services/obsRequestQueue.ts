@@ -28,7 +28,7 @@ export interface RequestOptions {
   replaceExisting?: boolean;
   /** Request priority — high bypasses rate limiter queue, low yields to normal */
   priority?: "high" | "normal" | "low";
-  /** Timeout in ms — defaults to 5000 */
+  /** Timeout in ms — not used per request; see REQUEST_TIMEOUT_MS */
   timeoutMs?: number;
 }
 
@@ -64,44 +64,41 @@ interface LatencyEntry {
 }
 
 // ---------------------------------------------------------------------------
-// Sliding window rate limiter
+// Token bucket rate limiter
 // ---------------------------------------------------------------------------
 
+/**
+ * One click on Send makes 40-60 small requests that OBS answers in about 2 ms each.
+ * The burst lets a click (and the next one) through at once; anything that keeps
+ * sending is still held to the per-second budget, so OBS is never flooded.
+ */
+const BURST_REQUESTS = 150;
+
 class RateLimiter {
-  private timestamps: number[] = [];
+  private tokens = BURST_REQUESTS;
+  private lastRefillAt = Date.now();
 
   constructor(private maxPerSecond: number) { }
 
   updateBudget(maxPerSecond: number): void {
+    this.refill();
     this.maxPerSecond = maxPerSecond;
   }
 
   /** Returns a promise that resolves when it's safe to send a request */
   async waitForSlot(): Promise<void> {
-    const now = Date.now();
-    // Remove timestamps older than 1 second
-    this.timestamps = this.timestamps.filter(t => now - t < 1000);
-
-    if (this.timestamps.length < this.maxPerSecond) {
-      this.timestamps.push(now);
-      return;
-    }
-
-    // Wait until the oldest request in the window expires
-    const oldest = this.timestamps[0];
-    const waitMs = 1000 - (now - oldest) + 10; // +10ms safety margin
-    await sleep(Math.max(0, waitMs));
-
-    // Re-check after waiting
-    const afterWait = Date.now();
-    this.timestamps = this.timestamps.filter(t => afterWait - t < 1000);
-    this.timestamps.push(afterWait);
+    this.refill();
+    // Going below zero books a later slot, so waiting requests are spaced out.
+    this.tokens -= 1;
+    if (this.tokens >= 0) return;
+    await sleep(Math.ceil((-this.tokens / this.maxPerSecond) * 1000));
   }
 
-  /** Current requests in the sliding window */
-  get currentRate(): number {
+  private refill(): void {
     const now = Date.now();
-    return this.timestamps.filter(t => now - t < 1000).length;
+    const elapsedMs = Math.max(0, now - this.lastRefillAt);
+    this.lastRefillAt = now;
+    this.tokens = Math.min(BURST_REQUESTS, this.tokens + (elapsedMs / 1000) * this.maxPerSecond);
   }
 }
 
@@ -163,6 +160,8 @@ const LATENCY_WINDOW = 50;
 const STATS_LOG_INTERVAL_MS = 30_000;
 const BACKOFF_THRESHOLD_P95_MS = 1000;
 const BACKOFF_SUSTAINED_SECONDS = 30;
+/** Generous, so a busy laptop is not cut off. A closed connection fails at once instead. */
+const REQUEST_TIMEOUT_MS = 10_000;
 const BACKOFF_FACTOR = 0.75; // reduce budget by 25%
 
 let totalRequests = 0;
@@ -382,7 +381,7 @@ async function executeRequest(request: QueuedRequest): Promise<void> {
     // Execute the actual OBS call
     const t0 = performance.now();
     try {
-      await withTimeout(request.fn(), 5000);
+      await withTimeout(request.fn(), REQUEST_TIMEOUT_MS);
       const callLatencyMs = performance.now() - t0;
       const totalTime = performance.now() - callStartTime;
 
@@ -400,6 +399,9 @@ async function executeRequest(request: QueuedRequest): Promise<void> {
         failedRequests++;
         recordLatency(totalTime, callLatencyMs);
       }
+      // A request OBS never answers must fail, or everything queued behind it waits
+      // forever. (No effect when the request already settled on its own.)
+      request.reject(err);
     } finally {
       releaseSlot();
       drainQueue();

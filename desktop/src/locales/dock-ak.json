@@ -211,6 +211,8 @@
   "bible.lineCountPopoverTitle": "Ntrɛwmu wɔ ɔfã biara mu",
   "bible.lineHeight": "Ntrɛwmu no sorokɔ",
   "bible.linesPerStage": "Ntrɛwmu wɔ ɔfã biara mu",
+  "bible.showingVerses": "Ɛrekyerɛ {{start}}–{{end}}",
+  "bible.resetToSingleVerse": "San kɔ nkyekyɛmu baako so",
   "bible.loadingChapter": "Loading ti...",
   "bible.lowerThirdTheme": "Asɛmti a Ɛto so Abiɛsa a Ɛwɔ Ase",
   "bible.mostViewed": "Wɔahwɛ no dodow no ara",

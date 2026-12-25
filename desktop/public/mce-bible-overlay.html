@@ -3644,6 +3644,28 @@ video { outline: none; }
       }
 
       /* ═══ EVENT-DRIVEN UPDATE PIPELINE ═══ */
+      // The source's CSS and URL only carry a verse for the moment the page is first
+      // opened. OBS saves them, so after OBS restarts they still hold that old verse.
+      // Never draw it: an empty screen is better than the wrong scripture.
+      const STARTUP_PACKET_MAX_AGE_MS = 2 * 60 * 1000;
+      function isOldStartupPacket(packet, now) {
+        const sentAt = Number(packet && packet.timestamp) || 0;
+        return Boolean(packet && packet.slide && sentAt && now - sentAt > STARTUP_PACKET_MAX_AGE_MS);
+      }
+      // syncOverlayState re-reads the URL many times a second until something is live,
+      // so an ignored one is remembered instead of being decoded again each time.
+      let ignoredUrlData = '';
+      function processUrlPacket(encoded) {
+        if (encoded === ignoredUrlData) return false;
+        if (processStartupPacket(JSON.parse(decodeURIComponent(encoded)))) return true;
+        ignoredUrlData = encoded;
+        return false;
+      }
+      function processStartupPacket(packet) {
+        if (isOldStartupPacket(packet, Date.now())) return false;
+        processOverlayUpdate(packet);
+        return true;
+      }
       function readFromCssVar() {
         try {
           const raw = readInjectedCssVar('--overlay-data') || readComputedCssVar('--overlay-data');
@@ -3651,8 +3673,7 @@ video { outline: none; }
           lastCssOverlayData = raw;
           const normalized = raw.replace(/^['"]|['"]$/g, '');
           if (!normalized) return false;
-          processOverlayUpdate(JSON.parse(decodeURIComponent(normalized)));
-          return true;
+          return processStartupPacket(JSON.parse(decodeURIComponent(normalized)));
         } catch { }
         return false;
       }
@@ -3661,8 +3682,8 @@ video { outline: none; }
       // replace a cached packet that was read earlier; processOverlayUpdate
       // still rejects older revisions, so a stale URL can never roll the
       // overlay backwards.
-      function readFromUrlHash() { try { const h = window.location.hash; if (h && h.startsWith('#data=')) { processOverlayUpdate(JSON.parse(decodeURIComponent(h.slice(6)))); return true; } } catch { } return false; }
-      function readFromUrlSearch() { try { const raw = new URLSearchParams(window.location.search).get('overlayData'); if (raw) { processOverlayUpdate(JSON.parse(decodeURIComponent(raw))); return true; } } catch { } return false; }
+      function readFromUrlHash() { try { const h = window.location.hash; if (h && h.startsWith('#data=')) { return processUrlPacket(h.slice(6)); } } catch { } return false; }
+      function readFromUrlSearch() { try { const raw = new URLSearchParams(window.location.search).get('overlayData'); if (raw) { return processUrlPacket(raw); } } catch { } return false; }
       function readFromLocalStorage() {
         if (hasReceivedLiveOverlayUpdate) return false;
         try {

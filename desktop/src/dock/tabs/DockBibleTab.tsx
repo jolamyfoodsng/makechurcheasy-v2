@@ -15,7 +15,13 @@ import {
 } from "../dockThemeRefresh";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { resolveLineCountAnchorVerse, selectLineCountVerses } from "../dockBibleVerseLines";
+import {
+  dropOldTwoLineDefault,
+  resolveLineCountAnchorVerse,
+  resolveShownVerseRange,
+  selectLineCountVerses,
+  startingVerseLines,
+} from "../dockBibleVerseLines";
 import { orderTypedSearchMatches } from "./typedSearchOrder";
 import { preloadBibleSearch, searchBible, type SearchResult as BibleKeywordResult } from "../../bible/bibleData";
 import { addFavorite, getFavorites, removeFavorite } from "../../bible/bibleDb";
@@ -119,6 +125,7 @@ import {
 } from "../dockQuickSizePresets";
 
 import { ensureObsConnected } from "../obsConnectionGuard";
+import { isObsDisconnectedError, promptIfObsDisconnected } from "../obsConnectPrompt";
 import { trackBiblePresent, trackBibleSearch, trackOverlayModeSwitched } from "../../services/tracking";
 import { loadDockFavoriteBibleThemes } from "../dockThemeData";
 import {
@@ -187,6 +194,7 @@ import HighlightedVerseText from "../HighlightedVerseText";
 import { fitPopover } from "../useKeepInViewport";
 import { useDockWideLayout } from "../useDockWideLayout";
 import "./DockBibleVerseSplit.css";
+import "./DockBibleVerseLines.css";
 
 const DOCK_CACHED_TRANSLATIONS_KEY = "__mce_dock_cached_translations_v1";
 
@@ -429,6 +437,7 @@ interface DockBiblePreferences {
   verseLineCount?: number;
   fullscreenVerseLineCount?: number;
   lowerThirdVerseLineCount?: number;
+  oneLineDefault?: boolean;
   fullscreenThemeId?: string;
   lowerThirdThemeId?: string;
   backgroundPreset?: DockBackgroundPreset;
@@ -1460,7 +1469,7 @@ function buildFullscreenLiveOverridesForQuickSettings(
 }
 
 function loadDockBiblePreferences(): DockBiblePreferences {
-  return readDockPreference<DockBiblePreferences>(DOCK_BIBLE_PREFS_KEY) ?? {};
+  return dropOldTwoLineDefault(readDockPreference<DockBiblePreferences>(DOCK_BIBLE_PREFS_KEY) ?? {});
 }
 
 function readDockBibleOverlayMode(): OverlayMode | null {
@@ -1469,7 +1478,7 @@ function readDockBibleOverlayMode(): OverlayMode | null {
 }
 
 function saveDockBiblePreferences(next: DockBiblePreferences): void {
-  void saveDockPreference(DOCK_BIBLE_PREFS_KEY, next);
+  void saveDockPreference(DOCK_BIBLE_PREFS_KEY, { ...next, oneLineDefault: true });
 }
 
 function saveDockBibleOverlayMode(mode: OverlayMode): void {
@@ -1912,16 +1921,16 @@ function DockBibleTab({
     return stored === "fullscreen" || stored === "lower-third" ? stored : productionDefaults.defaultMode;
   })();
   const [fullscreenVerseLineCount, setFullscreenVerseLineCount] = useState(() =>
-    clampVerseLineCount(initialPrefs.fullscreenVerseLineCount ?? (initialPrefs.overlayMode === "fullscreen" ? initialPrefs.verseLineCount : undefined) ?? 2)
+    clampVerseLineCount(startingVerseLines(initialPrefs).fullscreen)
   );
   const [lowerThirdVerseLineCount, setLowerThirdVerseLineCount] = useState(() =>
-    clampVerseLineCount(initialPrefs.lowerThirdVerseLineCount ?? (initialPrefs.overlayMode === "lower-third" ? initialPrefs.verseLineCount : undefined) ?? 1)
+    clampVerseLineCount(startingVerseLines(initialPrefs).lowerThird)
   );
   const [verseLineCount, setVerseLineCount] = useState(() =>
     clampVerseLineCount(
       initialOverlayMode === "fullscreen"
-        ? (initialPrefs.fullscreenVerseLineCount ?? (initialPrefs.overlayMode === "fullscreen" ? initialPrefs.verseLineCount : undefined) ?? 2)
-        : (initialPrefs.lowerThirdVerseLineCount ?? (initialPrefs.overlayMode === "lower-third" ? initialPrefs.verseLineCount : undefined) ?? 1)
+        ? startingVerseLines(initialPrefs).fullscreen
+        : startingVerseLines(initialPrefs).lowerThird
     )
   );
   const [searchQuery, setSearchQuery] = useState("");
@@ -2553,8 +2562,8 @@ function DockBibleTab({
       // Read IndexedDB before marking the component ready. This prevents the
       // first render's production defaults from being written over a saved
       // style while the durable store is still opening.
-      const prefs = (await loadDockPreference<DockBiblePreferences>(DOCK_BIBLE_PREFS_KEY).catch(() => null))
-        ?? loadDockBiblePreferences();
+      const prefs = dropOldTwoLineDefault((await loadDockPreference<DockBiblePreferences>(DOCK_BIBLE_PREFS_KEY).catch(() => null))
+        ?? loadDockBiblePreferences());
       if (cancelled) return;
 
       const initialBook =
@@ -2594,8 +2603,8 @@ function DockBibleTab({
         ),
       );
       const reloadedOverlayMode = prefs.overlayMode ?? productionDefaults.defaultMode;
-      const reloadedFsLines = clampVerseLineCount(prefs.fullscreenVerseLineCount ?? (prefs.overlayMode === "fullscreen" ? prefs.verseLineCount : undefined) ?? 2);
-      const reloadedLtLines = clampVerseLineCount(prefs.lowerThirdVerseLineCount ?? (prefs.overlayMode === "lower-third" ? prefs.verseLineCount : undefined) ?? 1);
+      const reloadedFsLines = clampVerseLineCount(startingVerseLines(prefs).fullscreen);
+      const reloadedLtLines = clampVerseLineCount(startingVerseLines(prefs).lowerThird);
       setFullscreenVerseLineCount(reloadedFsLines);
       setLowerThirdVerseLineCount(reloadedLtLines);
       setVerseLineCount(reloadedOverlayMode === "fullscreen" ? reloadedFsLines : reloadedLtLines);
@@ -4057,6 +4066,7 @@ function DockBibleTab({
         setPendingVerseRouteConfirm({ book, chapter, verse, options });
         return null;
       }
+      if (!presentationLinkMode) promptIfObsDisconnected();
       void dockObsClient.ensureModuleSourceOpenAndOnTop(
         "bible",
         fullscreenOnlyMode ? "fullscreen" : (options?.overlayMode ?? overlayModeRef.current),
@@ -4963,6 +4973,8 @@ function DockBibleTab({
     }
 
     if (nextLineCount !== null) {
+      // The output is redrawn with whole verses, so a part of a split verse is no longer what's showing.
+      setActiveVersePart(null);
       setVerseLineCount(nextLineCount);
       if (isFullscreen) {
         setFullscreenVerseLineCount(nextLineCount);
@@ -7962,6 +7974,16 @@ function DockBibleTab({
   const compareVerseRows = compareEnabled && !isComparePassageMode
     ? (comparePassageA?.verses ?? activePassage?.verses ?? [])
     : (activePassage?.verses ?? []);
+  // The verses on screen together, starting at the clicked one (null when it is only one).
+  const stagedBible = staged?.type === "bible" ? (staged.data as Record<string, unknown> | undefined) : undefined;
+  const shownVerseRange = isComparePassageMode || (!compareEnabled && activeVersePart?.verse === selectedVerse)
+    ? null
+    : resolveShownVerseRange(
+      compareVerseRows,
+      selectedVerse,
+      verseLineCount,
+      stagedBible?.book === selectedBook && stagedBible?.chapter === selectedChapter ? stagedBible : null,
+    );
   const readerLoading = isComparePassageMode
     ? comparePassagePreviews.some((preview) => preview.loading)
     : compareEnabled ? compareChapterLoading : chapterLoading;
@@ -9232,6 +9254,10 @@ function DockBibleTab({
                   const verseB = comparePassageB?.verses.find((entry) => entry.verse === verse.verse) ?? verseA;
                   const isSelected = selectedVerse === verse.verse;
                   const isHighlighted = highlightVerse === verse.verse;
+                  const startsGroup = isSelected && shownVerseRange !== null;
+                  const isIncluded = shownVerseRange !== null
+                    && verse.verse > shownVerseRange.start
+                    && verse.verse <= shownVerseRange.end;
                   const verseRefString = `${selectedBook} ${selectedChapter}:${verse.verse}`;
                   const isVerseStarred = favoriteRefs.has(verseRefString);
                   const splitMode = compareEnabled ? null : verseSplitMode(verse.verse);
@@ -9242,6 +9268,9 @@ function DockBibleTab({
                     compareEnabled ? "dock-bible-verse-row--compare" : "",
                     isSelected ? "dock-bible-verse-row--selected" : "",
                     isHighlighted ? "dock-bible-verse-row--highlighted" : "",
+                    startsGroup ? "dock-bible-verse-row--group-start" : "",
+                    isIncluded ? "dock-bible-verse-row--included" : "",
+                    isIncluded && verse.verse === shownVerseRange?.end ? "dock-bible-verse-row--group-end" : "",
                   ]
                     .filter(Boolean)
                     .join(" ");
@@ -9287,6 +9316,27 @@ function DockBibleTab({
                           : t("bible.verseAriaLabel", { verse: verse.verse, translation: activeTranslation, text: verse.text })
                       }
                     >
+                      {startsGroup && shownVerseRange && (
+                        <span
+                          className={`dock-bible-verse-showing${compareEnabled && compareLayout !== "side-by-side" ? " dock-bible-verse-showing--inside" : ""}`}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <span>{t("bible.showingVerses", { defaultValue: "Showing {{start}}–{{end}}", ...shownVerseRange })}</span>
+                          <button
+                            type="button"
+                            className="dock-bible-verse-showing__reset"
+                            title={t("bible.resetToSingleVerse", "Reset to single verse")}
+                            aria-label={t("bible.resetToSingleVerse", "Reset to single verse")}
+                            onClick={() => handleBrowserVerseLineCountChange(1, verse.verse)}
+                            onKeyDown={(event) => {
+                              // Enter and Space press this button; they must not also press the verse row.
+                              if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+                            }}
+                          >
+                            <Icon name="undo" size={11} />
+                          </button>
+                        </span>
+                      )}
                       <div className="dock-bible-verse-row__num">
                         {verse.verse}
                         {isVerseStarred && (
@@ -9698,7 +9748,7 @@ function DockBibleTab({
             {searchPlacement === "bottom" && beforeChapterBar}
             {searchPlacement === "bottom" && renderChapterBar()}
 
-            {actionError && (
+            {actionError && !isObsDisconnectedError(actionError) && (
               <div className="dock-action-error dock-action-error--console">
                 <Icon name="warning" size={14} />
                 <span style={{ flex: 1 }}>{actionError}</span>

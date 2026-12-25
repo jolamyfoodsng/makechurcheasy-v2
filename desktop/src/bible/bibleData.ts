@@ -1594,6 +1594,8 @@ function scoreVerseUpperBound(
   return Math.min(1, coverage * 0.64 + pairCoverage * 0.12 + contentCoverage * 0.20 + denseBonus + 0.12);
 }
 
+const SEARCH_SLICE_MS = 12;
+
 async function searchBibleInTranslation(
   query: string,
   translation: BibleTranslation,
@@ -1604,6 +1606,7 @@ async function searchBibleInTranslation(
     aliasReference: null,
     conceptReferences: new Set<string>(),
   },
+  signal?: AbortSignal,
 ): Promise<RankedSearchResult[]> {
   const data = await loadTranslation(translation);
   const corpus = await getBibleCorpus(translation, 3);
@@ -1730,7 +1733,17 @@ async function searchBibleInTranslation(
   const candidates = [...candidateCoverage].sort((a, b) => b[1] - a[1] || a[0] - b[0]);
   let cutoff = minScore;
 
+  // Scoring one long sentence can take seconds on a slow laptop. Done in one go
+  // it froze Verse AI, so a verse reference spoken meanwhile was not looked at
+  // until the search ended. Pause every few milliseconds, and stop when the
+  // caller no longer wants the answer.
+  let sliceStartedAt = performance.now();
   for (const [id, coverage] of candidates) {
+    if (performance.now() - sliceStartedAt > SEARCH_SLICE_MS) {
+      await yieldToMain();
+      if (signal?.aborted) return [];
+      sliceStartedAt = performance.now();
+    }
     const entry = corpus[id];
     if (
       (scopedBook && normalizeSearchScopeBook(entry.book) !== scopedBook) ||
@@ -1843,6 +1856,7 @@ export async function searchBibleRanked(
   limit = 50,
   scope?: BibleSearchScope,
   minScore = 0.42,
+  signal?: AbortSignal,
 ): Promise<RankedSearchResult[]> {
   if (!query.trim() || limit <= 0) return [];
 
@@ -1858,14 +1872,18 @@ export async function searchBibleRanked(
     scope,
     minScore,
     signals,
+    signal,
   );
+  if (signal?.aborted) return [];
   const shouldSearchKjv =
     selectedTranslation !== "KJV" &&
     (primaryResults.length === 0 || primaryResults[0].score < 0.78);
 
   const fallbackResults = shouldSearchKjv
-    ? await searchBibleInTranslation(query, "KJV", limit, scope, minScore, signals)
+    ? await searchBibleInTranslation(query, "KJV", limit, scope, minScore, signals, signal)
     : [];
+  // A search that was cut short has no answer, so it must not be remembered as one.
+  if (signal?.aborted) return [];
 
   const merged = [...primaryResults, ...fallbackResults]
     .reduce<RankedSearchResult[]>((accumulator, candidate) => {

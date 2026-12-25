@@ -33,6 +33,7 @@ import { normalizeOBSWebSocketUrl } from "../services/obsWebSocketUrl";
 import { stripCompatModeCSS } from "../services/performanceManager";
 import * as connTracker from "../services/obsConnectionTracker";
 import * as obsQueue from "../services/obsRequestQueue";
+import { failPendingRequestsOnClose } from "../services/obsPendingRequests";
 import * as browserQueue from "../services/browserUpdateQueue";
 import type { ThemeLike } from "../lowerthirds/themes";
 import { getWorshipLTFavorites } from "../services/favoriteThemes";
@@ -811,9 +812,12 @@ function matchesThemeHints(theme: ThemeLike, hints: string[]): boolean {
 // Client
 // ---------------------------------------------------------------------------
 
+/** Long enough for the send and an OBS transition to finish before asking what is on screen. */
+const BIBLE_OFF_SCREEN_CHECK_MS = 900;
+
 export class DockObsClient {
   private static readonly NO_CLONE_UNDERLAY_CACHE_KEY = "__no-clone__";
-  private obs = new OBSWebSocket();
+  private obs = failPendingRequestsOnClose(new OBSWebSocket());
   private _status: DockObsStatus = "disconnected";
   private _error = "";
   private listeners = new Set<StatusCallback>();
@@ -1307,12 +1311,77 @@ export class DockObsClient {
   private setStatus(s: DockObsStatus, error = "") {
     this._status = s;
     this._error = error;
+    if (s !== "connected") this.resetBibleOffScreen();
     this.listeners.forEach((cb) => cb(s, error));
   }
 
   onStatusChange(cb: StatusCallback): () => void {
     this.listeners.add(cb);
     return () => this.listeners.delete(cb);
+  }
+
+  // ── Is the verse on screen? ──
+  // Sending a verse never changes the live scene, so with a camera scene live the verse
+  // is sent but nobody sees it. The Dock warns about that instead of cutting the scene.
+
+  private bibleOffScreenListeners = new Set<(liveScene: string | null) => void>();
+  private _bibleOffScreenScene: string | null = null;
+  private _bibleOffScreenDismissedScene: string | null = null;
+  private _bibleOffScreenTimer: ReturnType<typeof setTimeout> | null = null;
+  private _bibleOffScreenCheck = 0;
+
+  /** Called with the live scene's name while a sent verse is not on screen, and with null once that ends. */
+  onBibleOffScreenChange(cb: (liveScene: string | null) => void): () => void {
+    this.bibleOffScreenListeners.add(cb);
+    cb(this._bibleOffScreenScene);
+    return () => { this.bibleOffScreenListeners.delete(cb); };
+  }
+
+  /** Close the warning, and keep it closed until another scene goes live. */
+  dismissBibleOffScreen(): void {
+    this._bibleOffScreenDismissedScene = this._bibleOffScreenScene;
+    this.resetBibleOffScreen();
+  }
+
+  private setBibleOffScreen(liveScene: string | null): void {
+    if (this._bibleOffScreenScene === liveScene) return;
+    this._bibleOffScreenScene = liveScene;
+    this.bibleOffScreenListeners.forEach((cb) => cb(liveScene));
+  }
+
+  private resetBibleOffScreen(): void {
+    this._bibleOffScreenCheck += 1;
+    if (this._bibleOffScreenTimer) clearTimeout(this._bibleOffScreenTimer);
+    this._bibleOffScreenTimer = null;
+    this.setBibleOffScreen(null);
+  }
+
+  /** One check after things settle, so a run of quick verses costs a single question to OBS. */
+  private scheduleBibleOffScreenCheck(): void {
+    if (this._bibleOffScreenTimer) clearTimeout(this._bibleOffScreenTimer);
+    this._bibleOffScreenTimer = setTimeout(() => {
+      this._bibleOffScreenTimer = null;
+      void this.checkBibleOffScreen();
+    }, BIBLE_OFF_SCREEN_CHECK_MS);
+  }
+
+  private async checkBibleOffScreen(): Promise<void> {
+    const check = ++this._bibleOffScreenCheck;
+    const sourceName = this._fullscreenSceneDefs["bible"].browserSourceName;
+    let liveScene: string | null = null;
+    try {
+      // "Showing" also covers a projector and the Studio Mode preview, where the verse is seen on purpose.
+      const { videoShowing } = await this.call("GetSourceActive", { sourceName }) as { videoShowing?: boolean };
+      if (videoShowing === false) {
+        const item = await this.getSceneItemBySource(PRESENTATION_SCENE_NAME, sourceName);
+        // Hidden in its own scene means it was cleared or another graphic took its place.
+        if (item?.sceneItemEnabled) liveScene = await this.getCurrentProgramSceneName(true);
+      }
+    } catch {
+      liveScene = null; // OBS could not say, so do not alarm anyone
+    }
+    if (check !== this._bibleOffScreenCheck) return;
+    this.setBibleOffScreen(liveScene && liveScene !== this._bibleOffScreenDismissedScene ? liveScene : null);
   }
 
   // ── Scene collections ──
@@ -1456,7 +1525,7 @@ export class DockObsClient {
       try { await this.obs.disconnect(); } catch { /* ignore */ }
 
       try {
-        this.obs = new OBSWebSocket();
+        this.obs = failPendingRequestsOnClose(new OBSWebSocket());
 
         // Guard: only fire status changes if this is still the current generation
         this.obs.on("ConnectionClosed", () => {
@@ -1495,6 +1564,9 @@ export class DockObsClient {
           this._programSceneCache = { name: sceneName, expiresAt: Date.now() + 30_000 };
           this.rememberLastProgramBackgroundScene(sceneName);
           this.scheduleProgramBackgroundReconcile(sceneName, true);
+          this._bibleOffScreenDismissedScene = null;
+          // Only follow up on a warning. Cutting to the camera on purpose must not raise one.
+          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           this._lastBibleFullscreenSetupSignature = "";
           if (sceneName !== DOCK_PRESENTATION_SCENE) {
             this._lastBibleProgramScenePrepared = "";
@@ -1504,6 +1576,7 @@ export class DockObsClient {
         });
         this.obs.on("CurrentPreviewSceneChanged" as never, (data: { sceneName?: string } | unknown) => {
           if (this._obsGeneration !== gen) return;
+          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           const sceneName = String((data as { sceneName?: string } | undefined)?.sceneName || "").trim();
           if (sceneName && sceneName !== DOCK_PRESENTATION_SCENE) {
             this._lastFastOverlayPrepAtBySource = {};
@@ -1520,6 +1593,7 @@ export class DockObsClient {
         });
         this.obs.on("SceneItemEnableStateChanged" as never, (data: { sceneName?: string; sceneItemId?: number; sceneItemEnabled?: boolean } | unknown) => {
           if (this._obsGeneration !== gen) return;
+          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           const d = data as { sceneName?: string; sceneItemId?: number; sceneItemEnabled?: boolean } | undefined;
           const sceneName = String(d?.sceneName || "").trim();
           if (sceneName) {
@@ -2502,8 +2576,11 @@ export class DockObsClient {
     sceneName: string,
     sourceName: string,
     force = false,
-    options?: { leaveVisibility?: boolean },
+    options?: { leaveVisibility?: boolean; createIfMissing?: boolean },
   ): Promise<void> {
+    // ensureOverlaySource passes `createIfMissing: false`: it has just created the
+    // source, so creating it again here made the two call each other forever
+    // whenever OBS did not list the new source straight away.
     // `leaveVisibility` only stacks the item; it never switches it on. Projection
     // paths use it so a source is not shown before its new content has arrived
     // and before the sources it replaces are hidden. That swap is done in one
@@ -2524,7 +2601,7 @@ export class DockObsClient {
 
       const aliases = this.getSourceAliases(sourceName);
       let item = items.find((i) => i.sourceName === sourceName || aliases.includes(i.sourceName));
-      if (!item) {
+      if (!item && options?.createIfMissing !== false) {
         if (sceneName === PRESENTATION_SCENE_NAME || sceneName === DOCK_PRESENTATION_SCENE) {
           // The ticker is only created by starting it in the Ministry tab.
           if (!isMediaNativeManagedSource(sourceName) && isMcePresentationManagedSource(sourceName) && !isMceTickerSourceName(sourceName)) {
@@ -2643,7 +2720,7 @@ export class DockObsClient {
   async ensureTickerAboveSource(
     sceneName: string,
     sourceName: string,
-    options?: { leaveVisibility?: boolean },
+    options?: { leaveVisibility?: boolean; createIfMissing?: boolean },
   ): Promise<void> {
     return this.ensureSceneItemVisibleAndStacked(sceneName, sourceName, false, options);
   }
@@ -4870,7 +4947,7 @@ export class DockObsClient {
         // Stack only. The `enable` argument (step 4) decides visibility; the
         // stacking helper used to switch a hidden item back on here, which undid
         // enable=false / "keep" and showed the source before its content landed.
-        await this.ensureTickerAboveSource(sceneName, sourceName, { leaveVisibility: true });
+        await this.ensureTickerAboveSource(sceneName, sourceName, { leaveVisibility: true, createIfMissing: false });
       } else {
         this.invalidateSceneItemListCache(sceneName);
         const refreshedItems = await this.getSceneItemListCached(sceneName);
@@ -8321,6 +8398,15 @@ export class DockObsClient {
     data: DockBiblePushData,
     options?: DockOverlayFitOptions,
   ): Promise<DockOverlayFontFitMeasurement | null | undefined> {
+    const result = await this.pushBibleInternal(data, options);
+    if (!data.targetScene) this.scheduleBibleOffScreenCheck();
+    return result;
+  }
+
+  private async pushBibleInternal(
+    data: DockBiblePushData,
+    options?: DockOverlayFitOptions,
+  ): Promise<DockOverlayFontFitMeasurement | null | undefined> {
     return this.runSerializedBibleMutation(async () => {
       const resources = getDockResources();
       if (await this.tryPushRestoredLiveBiblePacket(data)) return;
@@ -8998,12 +9084,7 @@ export class DockObsClient {
     const mode = data.overlayMode || "lower-third";
     this.noteIntendedMceMode(browserSourceName, mode);
 
-    // If the LT/Fullscreen source is not already active in the current mode, use the full push.
-    if (
-      !this._bibleLtInitialized
-      || !this._lastBrowserSourceUrlBySource[browserSourceName]
-    ) {
-      // Fall back to full pushBible — the source hasn't been bootstrapped yet.
+    const pushInFull = () => {
       // Build required fields from available data.
       const verseRange = data.verseRange ?? "1";
       const refText = data.referenceText ?? "";
@@ -9035,6 +9116,15 @@ export class DockObsClient {
         translationA: data.translationA,
         translationB: data.translationB,
       }, options);
+    };
+
+    // If the LT/Fullscreen source is not already active in the current mode, use the
+    // full push: the source hasn't been bootstrapped yet.
+    if (
+      !this._bibleLtInitialized
+      || !this._lastBrowserSourceUrlBySource[browserSourceName]
+    ) {
+      return pushInFull();
     }
 
     // Compare mode needs the full pushBible path — the fast path only handles single verses
@@ -9079,8 +9169,9 @@ export class DockObsClient {
     );
 
     if (!effectiveThemeSettings) {
-      // No theme to update — just skip
-      return;
+      // No design was supplied. The full push shows the verse in the default look;
+      // skipping it here dropped the verse while the operator was told it was sent.
+      return data.verseText?.trim() ? pushInFull() : undefined;
     }
 
     // Keep fast updates on the same latest-update queue as the
@@ -9161,6 +9252,7 @@ export class DockObsClient {
       // the active MCE source. This prevents OBS from revealing the previous
       // verse during the visibility/focus mutation.
       await this.focusMcePresentationModule("bible").catch(() => { });
+      this.scheduleBibleOffScreenCheck();
 
       if (options?.waitForFit) {
         return this.waitForOverlayRenderMeasurement(
@@ -9596,6 +9688,7 @@ export class DockObsClient {
   }
 
   async clearBible(): Promise<void> {
+    this.resetBibleOffScreen();
     return this.runSerializedBibleMutation(async () => {
       const resources = getDockResources();
       const scene = PRESENTATION_SCENE_NAME;
@@ -13183,7 +13276,9 @@ export class DockObsClient {
             },
           });
           this._lastFullscreenSourceSignature[actualInputName] = sourceSignature;
-          void this.refreshBrowserSourceCache(actualInputName);
+          // Refreshing reloads the page too, and wipes a verse or slide sent at the
+          // same moment, so a page that is already the right one is left alone.
+          if (!keepLoadedDocument) void this.refreshBrowserSourceCache(actualInputName);
         }
       }
     } catch { /* empty scene */ }

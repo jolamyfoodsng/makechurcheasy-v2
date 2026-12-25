@@ -12,6 +12,7 @@ import {
   type DockTabContentPushData,
 } from "../dockObsClient";
 import { ensureObsConnected } from "../obsConnectionGuard";
+import { isObsDisconnectedError, promptIfObsDisconnected } from "../obsConnectPrompt";
 import { LOWER_THIRD_SIZE_PRESETS, type BibleTheme } from "../../bible/types";
 import type { DockProductionModuleSettings } from "../../services/productionSettings";
 import {
@@ -1389,6 +1390,7 @@ export default function DockNotesTab({
         setPendingNotesRouteConfirm({ idx, quickSettingsOverride, fitOptions });
         return;
       }
+      if (!presentationLinkMode) promptIfObsDisconnected();
       void dockObsClient.ensureModuleSourceOpenAndOnTop("notes", overlayMode);
       const payload = buildNoteObsPayload(idx, quickSettingsOverride);
       if (!payload) return;
@@ -2848,7 +2850,7 @@ export default function DockNotesTab({
       ) : null}
       </div>
 
-      {actionError && (
+      {actionError && !isObsDisconnectedError(actionError) && (
         <div className="dock-console-error" style={{ padding: "8px 12px", fontSize: 11, color: "var(--error)" }}>
           {actionError}
         </div>

@@ -103,7 +103,6 @@ export function HeardVerseCard({
       aria-selected={selected}
       tabIndex={0}
       aria-label={`${candidate.label}. ${status}. Enter to show, E to edit.`}
-      title="Click to select. Double-click to show. Right-click for more."
       onClick={onSelect}
       onDoubleClick={onShow}
       onKeyDown={handleKeyDown}

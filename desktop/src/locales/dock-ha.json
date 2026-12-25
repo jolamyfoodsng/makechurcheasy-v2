@@ -211,6 +211,8 @@
   "bible.lineCountPopoverTitle": "Layuka a kowane mataki",
   "bible.lineHeight": "Tsayin layi",
   "bible.linesPerStage": "Layukan kowane mataki",
+  "bible.showingVerses": "Ana nuna {{start}}–{{end}}",
+  "bible.resetToSingleVerse": "Koma zuwa aya ɗaya",
   "bible.loadingChapter": "Ana ɗaukar babin…",
   "bible.lowerThirdTheme": "Ƙananan Jigo na Uku",
   "bible.mostViewed": "Mafi Kyawawan kallo",

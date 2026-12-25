@@ -1,3 +1,4 @@
+import { dropOldTwoLineDefault } from "./dockBibleVerseLines";
 import { BUILTIN_THEMES } from "../bible/themes/builtinThemes";
 import { BIBLE_BUILTIN_THEMES } from "../bible/bibleThemes";
 import {
@@ -251,7 +252,7 @@ export function resolveDockBibleReferenceLabels(
 export function loadDockBibleOutputPreferences(): DockBibleOutputPreferences {
   if (typeof localStorage === "undefined") return {};
   const parsed = safeJsonParse<unknown>(readScopedStorage(DOCK_BIBLE_PREFS_KEY), {});
-  return parsed && typeof parsed === "object" ? parsed as DockBibleOutputPreferences : {};
+  return parsed && typeof parsed === "object" ? dropOldTwoLineDefault(parsed as DockBibleOutputPreferences) : {};
 }
 
 const FAINT_REF_HEXES = new Set([

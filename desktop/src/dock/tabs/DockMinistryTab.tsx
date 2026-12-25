@@ -14,6 +14,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
 import { dockObsClient } from "../dockObsClient";
+import { isObsDisconnectedError } from "../obsConnectPrompt";
 import { ensureObsConnected } from "../obsConnectionGuard";
 import type { DockStagedItem } from "../dockTypes";
 import type { DockPresentationOutputTarget } from "../dockPresentationTarget";
@@ -1609,7 +1610,7 @@ export default function DockMinistryTab({
       {showTickerTab && subTab === "ticker" && tickerEntitlement.allowed && (
         <>
           {/* Feedback */}
-          {error && (
+          {error && !isObsDisconnectedError(error) && (
             <div className="dock-mv-tab__feedback dock-mv-tab__feedback--toast dock-mv-tab__feedback--error">
               <Icon name="error" size={14} />
               <span>{error}</span>

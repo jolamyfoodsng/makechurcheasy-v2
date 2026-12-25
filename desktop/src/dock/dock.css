@@ -6319,138 +6319,6 @@ body.dock-modal-open {
   color: var(--error);
 }
 
-/* ── Broadcast: speaker profiles ───────────────────────────────────────────
-   One row per profile. The row itself is the control that switches to it, so
-   there is no second strip under the list saying which one is selected. */
-.dock-broadcast-profiles {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.dock-broadcast-profile {
-  display: flex;
-  align-items: stretch;
-  gap: 2px;
-  border: 1px solid var(--dock-border, var(--border));
-  border-radius: var(--radius, 4px);
-  background: var(--dock-surface-alt, var(--surface-raised));
-  transition: border-color var(--transition, 0.15s ease), background var(--transition, 0.15s ease);
-}
-
-.dock-broadcast-profile:hover {
-  border-color: var(--dock-border-strong, var(--border-strong));
-}
-
-.dock-broadcast-profile--active {
-  border-color: var(--dock-accent, var(--primary));
-  background: var(--dock-accent-soft, var(--primary-soft));
-}
-
-.dock-broadcast-profile--locked {
-  opacity: 0.55;
-}
-
-.dock-broadcast-profile__select {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 8px;
-  border: none;
-  background: transparent;
-  color: inherit;
-  font-family: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-
-.dock-broadcast-profile__select:disabled {
-  cursor: not-allowed;
-}
-
-.dock-broadcast-profile__select:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--primary));
-  outline-offset: -2px;
-}
-
-.dock-broadcast-profile__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.dock-broadcast-profile__dot--live {
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--error) 35%, transparent);
-}
-
-.dock-broadcast-profile__copy {
-  display: flex;
-  flex-direction: column;
-  gap: 1px;
-  min-width: 0;
-}
-
-.dock-broadcast-profile__name {
-  font-size: 12px;
-  font-weight: 600;
-  color: var(--dock-text, var(--text-primary));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dock-broadcast-profile__meta {
-  font-size: 10px;
-  color: var(--dock-text-dim, var(--text-muted));
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.dock-broadcast-profile__actions {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  padding-right: 4px;
-  flex-shrink: 0;
-}
-
-.dock-broadcast-profile__action {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-  border: none;
-  border-radius: var(--radius-sm, 3px);
-  background: transparent;
-  color: var(--dock-text-dim, var(--text-muted));
-  cursor: pointer;
-  transition: background var(--transition, 0.15s ease), color var(--transition, 0.15s ease);
-}
-
-.dock-broadcast-profile__action:hover:not(:disabled) {
-  background: var(--dock-surface-hover, var(--surface-hover));
-  color: var(--dock-text, var(--text-primary));
-}
-
-.dock-broadcast-profile__action:focus-visible {
-  outline: 2px solid var(--focus-ring, var(--primary));
-  outline-offset: -2px;
-}
-
-.dock-broadcast-profile__action:disabled {
-  cursor: not-allowed;
-  opacity: 0.5;
-}
-
-.dock-broadcast-profile__action--danger:hover:not(:disabled) {
-  color: var(--error);
-}
-
 .dock-sidebar-backdrop {
   position: fixed;
   inset: 0;
@@ -11723,6 +11591,26 @@ body.dock-modal-open {
 
 .dock-dialog-field--lyrics {
   width: 100%;
+}
+
+.dock-lyrics-hint {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 6px 0 0;
+  font-size: 11px;
+  line-height: 1.6;
+  color: var(--text-secondary);
+  text-transform: none;
+}
+
+.dock-lyrics-hint kbd {
+  padding: 0 4px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-weight: 600;
+  color: var(--dock-text);
 }
 
 .dock-dialog .dock-input {
@@ -31600,16 +31488,11 @@ body.dock-modal-open {
   gap: 12px;
 }
 
+/* Side by side only when each control has room; otherwise one under the other. */
 .dtb-compare-style-grid {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
   gap: 8px;
-}
-
-@media (max-width: 380px) {
-  .dtb-compare-style-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 .dtb-compare-settings__header {
@@ -43184,6 +43067,16 @@ textarea.dock-lt-field-input {
   background: rgba(255, 255, 255, 0.02) !important;
   border: 1px solid var(--border) !important;
   border-radius: 8px !important;
+  flex-wrap: wrap !important;
+}
+
+/* The label keeps its full width, so the buttons move below it instead of covering it. */
+.dtb-studio__modal--picker .dtb-icon-segmented .dtb-setting-info {
+  min-width: max-content;
+}
+
+.dtb-studio__modal--picker .dtb-icon-segmented .dtb-icon-segmented__options {
+  flex: 1 0 auto;
 }
 
 .dtb-studio__modal--picker .dtb-font-weight-row {
@@ -45735,33 +45628,6 @@ textarea.dock-lt-field-input {
   outline-offset: -1px;
 }
 
-/* Live Broadcast: Start / Stop Live Stream. Full width, wraps in a narrow Dock, shows when OBS is busy. */
-.dock-btn.dock-stream-btn {
-  flex: none;
-  width: 100%;
-  min-height: 42px;
-  padding: 8px 12px;
-  font-size: 13px;
-  font-weight: 700;
-  white-space: normal;
-  text-align: center;
-  line-height: 1.25;
-}
-
-.dock-btn.dock-stream-btn svg {
-  flex: none;
-}
-
-.dock-btn.dock-stream-btn[aria-busy="true"]:disabled {
-  cursor: progress;
-  opacity: 0.85;
-}
-
-.dock-btn.dock-stream-btn:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-}
-
 /* ── Quick camera adjust (single-camera Multi-View looks) ── */
 .dock-mv-camera-adjust {
   margin-top: 8px;
@@ -46797,17 +46663,28 @@ textarea.dock-lt-field-input {
 .verse-ai-card__time--live { color: var(--success); font-weight: 600; }
 
 .verse-ai-card__text {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
   margin: 0;
   font-size: 12px;
   line-height: 1.45;
   color: var(--dock-text-dim);
-  white-space: nowrap;
   overflow: hidden;
-  text-overflow: ellipsis;
 }
 
-.verse-ai-card__text--full {
-  white-space: normal;
+/* Pointing at a card (or tabbing to it) opens up the verse; longer passages stop at four lines with "…". */
+.verse-ai-card:hover .verse-ai-card__text,
+.verse-ai-card:focus-within .verse-ai-card__text {
+  -webkit-line-clamp: 4;
+  line-clamp: 4;
+  color: var(--dock-text);
+}
+
+.verse-ai-card .verse-ai-card__text--full {
+  display: block;
+  overflow: visible;
   color: var(--dock-text);
   user-select: text;
 }
@@ -47236,14 +47113,6 @@ textarea.dock-lt-field-input {
   background: var(--success-bg);
   color: var(--text-primary);
   font-weight: 600;
-}
-
-/* Short "what to do" line under a Dock Broadcast section title. */
-.dock-broadcast-help {
-  margin: 0;
-  font-size: 11px;
-  line-height: 1.45;
-  color: var(--dock-text-dim, var(--text-muted));
 }
 
 /* The AI summary text in its dialog. */

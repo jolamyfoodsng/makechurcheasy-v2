@@ -877,7 +877,7 @@ export default function DockCountdownsTab({
       autoSwitchInFlightRef.current = true;
       void (async () => {
         try {
-          await ensureObsConnected();
+          await ensureObsConnected(undefined, undefined, { background: true });
           if (!dockObsClient.isConnected) {
             throw new Error("OBS is not connected");
           }
@@ -936,7 +936,7 @@ export default function DockCountdownsTab({
   async function loadObsScenes(): Promise<string[]> {
     if (presentationLinkMode) return [];
     try {
-      await ensureObsConnected();
+      await ensureObsConnected(undefined, undefined, { background: true });
       if (!dockObsClient.isConnected) return [];
       const result = await dockObsClient.call("GetSceneList", {}) as { scenes: Array<{ sceneName: string }> };
       return result.scenes.map((s) => s.sceneName);

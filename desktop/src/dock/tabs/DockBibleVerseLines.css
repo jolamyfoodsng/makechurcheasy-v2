@@ -1,0 +1,71 @@
+/* Lines per stage above 1: which verses go on screen with the clicked one (Bible Dock). */
+.dock-bible-verse-row--group-start,
+.dock-bible-verse-row--included { --verse-line: 3px solid var(--dock-accent); }
+
+.dock-bible-verse-row--included { border-radius: 0; }
+.dock-bible-verse-row--included:not(.dock-bible-verse-row--selected):not(.dock-bible-verse-row--highlighted) {
+  /* Always lighter than the active verse, which uses the full --dock-accent-soft. */
+  background: color-mix(in srgb, var(--dock-accent-soft) 60%, transparent);
+}
+:root .dock-bible-verse-row--included:not(.dock-bible-verse-row--selected):not(.dock-bible-verse-row--highlighted):hover {
+  background: var(--dock-accent-soft);
+}
+
+/* One unbroken line down the left. It reaches over the borders and the gap under the active verse. */
+.dock-bible-verse-row--group-start::before,
+.dock-bible-verse-row--included::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: -1px;
+  left: 0;
+  border-left: var(--verse-line);
+  pointer-events: none;
+}
+.dock-bible-verse-row--group-start::before { top: -1.5px; bottom: -5px; left: -1.5px; }
+.dock-bible-verse-row--group-end::before { bottom: 0; }
+
+/* Sits on the card's top edge, in the padding above the text, so the card keeps its height. */
+.dock-bible-verse-showing {
+  position: absolute;
+  top: -5px;
+  right: 8px;
+  z-index: 1;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 14px;
+  padding: 0 4px 0 6px;
+  box-sizing: border-box;
+  border: 1px solid var(--dock-accent);
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--dock-accent) 22%, var(--dock-surface));
+  color: var(--dock-text);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: default;
+  user-select: none;
+}
+/* Two versions, one under the other: the line with the version name has room. */
+.dock-bible-verse-showing--inside { top: 5px; height: 18px; font-size: 11px; }
+
+.dock-bible-verse-showing__reset {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  opacity: 1;
+  border-radius: 2px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+/* A larger area to click than the small icon. */
+.dock-bible-verse-showing__reset::after { content: ""; position: absolute; inset: -3px -7px -6px -4px; }
+.dock-bible-verse-showing__reset svg { stroke-width: 2.75; }
+.dock-bible-verse-showing__reset:hover { color: var(--dock-accent); }
+.dock-bible-verse-showing__reset:focus-visible { outline: 2px solid var(--dock-accent); outline-offset: 1px; }

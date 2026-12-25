@@ -211,6 +211,8 @@
   "bible.lineCountPopoverTitle": "Awọn ila fun ipele",
   "bible.lineHeight": "Igi ila",
   "bible.linesPerStage": "Awọn ila fun ipele",
+  "bible.showingVerses": "Ó ń fi {{start}}–{{end}} hàn",
+  "bible.resetToSingleVerse": "Padà sí ẹsẹ kan",
   "bible.loadingChapter": "Abala ikojọpọ…",
   "bible.lowerThirdTheme": "Isalẹ Kẹta Akori",
   "bible.mostViewed": "Julọ Wo",

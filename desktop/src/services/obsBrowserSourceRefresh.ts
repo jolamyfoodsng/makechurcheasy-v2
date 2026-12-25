@@ -10,6 +10,8 @@
  *
  * It is built not to disturb a live show:
  *  - it never runs while OBS is streaming, recording, or running the virtual camera;
+ *  - it leaves a source alone while it is on screen (Program), so a church that only
+ *    uses a projector never sees a verse or name disappear and come back;
  *  - it runs once per app session, shortly after OBS connects, not on every reconnect;
  *  - it only touches browser sources that point at the MakeChurchEazy overlay server,
  *    never the church's own browser sources (chat, widgets, and so on);
@@ -93,6 +95,20 @@ async function isObsOutputLive(request: ObsRequest): Promise<boolean | null> {
   return answers.some((answer) => answer?.outputActive === true);
 }
 
+/**
+ * True while OBS is showing this source on Program. Reloading it then blanks what
+ * people are looking at for about a second. If the page really is empty, the next
+ * send reloads it.
+ */
+async function isOnScreen(request: ObsRequest, sourceName: string): Promise<boolean> {
+  try {
+    const answer = (await request("GetSourceActive", { sourceName })) as { videoActive?: boolean } | null;
+    return answer?.videoActive === true;
+  } catch {
+    return false;
+  }
+}
+
 /** Wait (briefly) until the overlay server answers. Never blocks the refresh for long. */
 async function waitForOverlayServer(baseUrl: string): Promise<void> {
   if (typeof fetch !== "function") return;
@@ -149,6 +165,7 @@ export async function refreshMceBrowserSources(
       if (refreshed.length > 0 && (await isObsOutputLive(request)) === true) {
         return { refreshed, skipped: "live" };
       }
+      if (await isOnScreen(request, inputName)) continue;
       try {
         await request("PressInputPropertiesButton", { inputName, propertyName: "refreshnocache" });
         refreshed.push(inputName);

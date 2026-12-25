@@ -7,6 +7,7 @@
  */
 
 import { dockObsClient } from "./dockObsClient";
+import { promptIfObsDisconnected } from "./obsConnectPrompt";
 
 let inFlightPromise: Promise<void> | null = null;
 
@@ -21,12 +22,20 @@ let inFlightPromise: Promise<void> | null = null;
  * @param url      Optional OBS WebSocket URL. If omitted, auto-resolves
  *                 from URL query → localStorage → default (ws://localhost:4455).
  * @param password Optional password for the OBS WebSocket server.
+ * @param options  `background: true` for work nobody clicked for, so it never opens
+ *                 the "OBS is not connected" dialog.
  */
-export async function ensureObsConnected(url?: string, password?: string): Promise<void> {
+export async function ensureObsConnected(
+  url?: string,
+  password?: string,
+  options?: { background?: boolean },
+): Promise<void> {
   // Already connected — nothing to do
   if (dockObsClient.isConnected) {
     return;
   }
+
+  if (!options?.background) promptIfObsDisconnected();
 
   // If a connection attempt is already in flight and we don't need a specific
   // URL, just wait for it. If a specific URL is requested, force a new attempt.

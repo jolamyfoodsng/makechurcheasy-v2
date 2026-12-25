@@ -211,6 +211,8 @@
   "bible.lineCountPopoverTitle": "Lignes par étape",
   "bible.lineHeight": "Hauteur de ligne",
   "bible.linesPerStage": "Lignes par étape",
+  "bible.showingVerses": "Affichés : {{start}}–{{end}}",
+  "bible.resetToSingleVerse": "Revenir à un seul verset",
   "bible.loadingChapter": "Chargement du chapitre…",
   "bible.lowerThirdTheme": "Troisième thème inférieur",
   "bible.mostViewed": "Les plus consultés",

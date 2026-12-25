@@ -51,3 +51,53 @@ export function selectLineCountVerses<T extends { verse: number }>(
       : verses.slice(startIndex, startIndex + safeLineCount);
   return { startVerse: targetVerse, selection };
 }
+
+/**
+ * The verses on screen together, for the highlight in the verse list. Null when only one
+ * verse shows. `sent` is what last went out in this chapter: a typed range such as 1–10 can
+ * be longer than the line count, so what was sent wins while it is still for this verse.
+ */
+export function resolveShownVerseRange(
+  verses: readonly { verse: number }[],
+  selectedVerse: number | null | undefined,
+  lineCount: number,
+  sent?: { verse?: unknown; verseEnd?: unknown; lineCount?: unknown } | null,
+): { start: number; end: number } | null {
+  if (!selectedVerse || !verses.some((entry) => entry.verse === selectedVerse)) return null;
+  const sentEnd = sent?.verse === selectedVerse && sent.lineCount === lineCount && typeof sent.verseEnd === "number"
+    ? sent.verseEnd
+    : null;
+  const selection = selectLineCountVerses(verses, selectedVerse, lineCount, sentEnd)?.selection ?? [];
+  const end = selection[selection.length - 1]?.verse ?? selectedVerse;
+  return end > selectedVerse ? { start: selectedVerse, end } : null;
+}
+
+export interface SavedVerseLines {
+  overlayMode?: string;
+  verseLineCount?: number;
+  fullscreenVerseLineCount?: number;
+  lowerThirdVerseLineCount?: number;
+  /** Set on every save since full screen started at one line. */
+  oneLineDefault?: boolean;
+}
+
+/**
+ * Full screen used to start at 2 lines, and the Dock saved that 2 even when nobody picked it.
+ * Drops it once, so full screen starts at 1 like the lower third. A 2 picked after that is kept.
+ */
+export function dropOldTwoLineDefault<T extends SavedVerseLines>(prefs: T): T {
+  if (prefs.oneLineDefault) return prefs;
+  const next = { ...prefs };
+  if (next.fullscreenVerseLineCount === 2) next.fullscreenVerseLineCount = 1;
+  if (next.overlayMode !== "lower-third" && next.verseLineCount === 2) next.verseLineCount = 1;
+  return next;
+}
+
+/** The lines each view starts with: the church's saved choice, otherwise one. */
+export function startingVerseLines(prefs: SavedVerseLines): { fullscreen: number; lowerThird: number } {
+  const older = (mode: string) => (prefs.overlayMode === mode ? prefs.verseLineCount : undefined);
+  return {
+    fullscreen: prefs.fullscreenVerseLineCount ?? older("fullscreen") ?? 1,
+    lowerThird: prefs.lowerThirdVerseLineCount ?? older("lower-third") ?? 1,
+  };
+}

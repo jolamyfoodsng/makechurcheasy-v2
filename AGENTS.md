@@ -49,3 +49,7 @@ Importing (EasyWorship, files, bulk import) is free on every plan, but **the pla
 - AI agents must preserve the current updater source and automatic update-check behavior. Never change, disable, remove, or reroute them unless the user explicitly requests that change.
 - Never configure update checks or user downloads to use `jolamyfoodsng/makechurcheasy-v2`, including as a fallback. Do not add it to an updater source list.
 - Before editing updater or release-feed code, verify that the manifest and signed updater asset URLs point only to an approved public source. Do not change release publishing or repository settings unless the user asks.
+
+## 🎙️ Transcripts: always use AssemblyAI
+- Transcribe videos and audio with AssemblyAI, never a local or small speech model. Run `python3 scripts/transcribe-assemblyai.py OUT_DIR FILE...`.
+- The key is `VITE_ASSEMBLYAI_API_KEYS` in `desktop/.env`. Never print, commit or paste it.

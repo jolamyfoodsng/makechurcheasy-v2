@@ -5,7 +5,7 @@ import { getEmailProviderStatus } from "@/lib/emailProvider";
 /**
  * GET /api/admin/email-status
  *
- * Which email providers are active (SMTP first when configured, then Cloudflare) and
+ * Which email providers are active (Cloudflare first, then the SMTP mailbox as backup) and
  * whether the SMTP mailbox accepts our login. Never returns the password.
  */
 export async function GET(req: NextRequest) {

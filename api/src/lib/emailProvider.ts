@@ -46,13 +46,15 @@ function isSesConfigured(env: NodeJS.ProcessEnv): boolean {
 }
 
 /**
- * Order: SMTP mailbox, Cloudflare, then Amazon SES as the last fallback.
+ * Order: Cloudflare, SMTP mailbox, then Amazon SES as the last fallback.
  * Set EMAIL_PRIMARY_PROVIDER="ses" to try SES first instead.
  */
 export function getEmailProviderChain(env: NodeJS.ProcessEnv = process.env): EmailProviderName[] {
   const chain: EmailProviderName[] = [];
-  if (isSmtpConfigured(env)) chain.push("smtp");
+  // Cloudflare Email Service sends from the dedicated notifications domain, which keeps the main
+  // domain's reputation safe. The SMTP mailbox is the backup if Cloudflare fails.
   if (isCloudflareConfigured(env)) chain.push("cloudflare");
+  if (isSmtpConfigured(env)) chain.push("smtp");
   if (isSesConfigured(env)) {
     if (env.EMAIL_PRIMARY_PROVIDER?.trim().toLowerCase() === "ses") chain.unshift("ses");
     else chain.push("ses");

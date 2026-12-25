@@ -26,10 +26,9 @@ export function DownloadDialog({ dismiss, start }: {
     if (started) doneTitle.current?.focus();
   }, [started]);
 
-  async function begin(request?: SetupRequest) {
+  async function begin(request: SetupRequest) {
     setStarted(true);
     const sent = await start(request);
-    if (!request) return;
     setEmailNote(sent
       ? `We’ve emailed these steps to ${request.email}.`
       : "We couldn’t email the steps, but your download isn’t affected.");
@@ -57,8 +56,6 @@ export function DownloadDialog({ dismiss, start }: {
               <button type="submit" className={styles.primary}>
                 <Download size={18} aria-hidden /> Download for free
               </button>
-              <button type="button" className={styles.link} onClick={() => void begin()}>Skip, just download</button>
-              <small>Setup tips only. Unsubscribe any time.</small>
             </form>
           ) : (
             <>

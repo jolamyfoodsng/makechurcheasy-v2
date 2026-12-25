@@ -53,18 +53,8 @@ dialog.dialog p { margin: 0 0 24px; color: var(--muted); font-size: 16px; line-h
   font-weight: 600;
 }
 .dialog .primary:hover { background: var(--copper-hover); }
-.dialog .link {
-  display: block;
-  min-height: 40px;
-  margin: 0 auto;
-  color: var(--secondary);
-  font-size: 14px;
-  font-weight: 600;
-  text-decoration: underline;
-  text-underline-offset: 3px;
-}
 .dialog small button { min-height: 24px; color: var(--copper); font-weight: 600; }
-.dialog small button:hover, .dialog .link:hover { color: var(--copper-hover); text-decoration: underline; }
+.dialog small button:hover { color: var(--copper-hover); text-decoration: underline; }
 
 .dialog ol { margin: 0; padding: 0; list-style: none; counter-reset: step; }
 .dialog li {

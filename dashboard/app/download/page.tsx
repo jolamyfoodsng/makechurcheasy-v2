@@ -230,13 +230,13 @@ export default function DownloadPage() {
           <div className="text-center max-w-3xl mx-auto mb-12">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-blue-50 border border-blue-200/80 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-blue-700 mb-4">
               <Sparkles size={13} className="text-blue-600" />
-              <span>Native OBS Studio Dock · Free Download</span>
+              <span>Works with OBS and vMix · Free Download</span>
             </span>
             <h1 className="text-4xl sm:text-5xl lg:text-6xl font-extrabold text-[#0F172A] tracking-tight leading-[1.1] mb-5">
               Download MakeChurchEazy
             </h1>
             <p className="text-lg sm:text-xl text-[#475569] leading-relaxed">
-              Bible presentation, worship lyrics, live media, and AI scripture detection — all unified directly inside OBS Studio. No account required to download.
+              Bible presentation, worship lyrics, live media, and AI scripture detection — all in one place, with OBS Studio, vMix or on its own. No account required to download.
             </p>
           </div>
 
@@ -253,7 +253,7 @@ export default function DownloadPage() {
                   Ready for your next service
                 </h2>
                 <p className="text-sm sm:text-base text-[#64748B] max-w-xl">
-                  Get the complete church presentation dock. Connects seamlessly with OBS Studio, supports multi-monitor output, and works with dual displays.
+                  Get the complete church presentation dock. Connects with OBS Studio and vMix, supports multi-monitor output, and works with dual displays.
                 </p>
                 <div className="flex flex-wrap items-center justify-center lg:justify-start gap-x-6 gap-y-2 pt-2 text-xs text-[#64748B]">
                   <span>Already have the app? <Link href="/login" className="font-semibold text-blue-600 hover:underline">Log in</Link></span>
@@ -493,9 +493,9 @@ export default function DownloadPage() {
                         4
                       </span>
                       <div>
-                        <p className="font-semibold text-[#0F172A]">Launch &amp; connect to OBS</p>
+                        <p className="font-semibold text-[#0F172A]">Launch &amp; connect to OBS or vMix</p>
                         <p className="text-xs text-[#64748B] mt-0.5">
-                          Start MakeChurchEazy alongside OBS Studio to start projecting Bible passages and worship setlists.
+                          Open MakeChurchEazy and choose OBS Studio, vMix or MakeChurchEazy Studio to start projecting Bible passages and worship setlists.
                         </p>
                       </div>
                     </li>
@@ -566,7 +566,7 @@ export default function DownloadPage() {
                     { label: "Operating System", value: "Windows 10 / 11 or macOS 13+ (Ventura, Sonoma, Sequoia)" },
                     { label: "Memory (RAM)", value: "4 GB minimum (8 GB recommended for video)" },
                     { label: "Disk Space", value: "500 MB free space for local Bibles & themes" },
-                    { label: "OBS Studio", value: "OBS Studio 30.0 or later recommended" },
+                    { label: "Streaming software (optional)", value: "OBS Studio 30.0 or later, or vMix on Windows" },
                     { label: "Network", value: "Required for cloud sync, AI detection, and activation" },
                   ].map((r) => (
                     <li key={r.label} className="flex items-start gap-2.5 text-xs sm:text-sm text-[#334155] border-b border-[#F8FAFC] pb-2 last:border-b-0">

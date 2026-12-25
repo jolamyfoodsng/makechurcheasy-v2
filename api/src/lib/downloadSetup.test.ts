@@ -27,6 +27,7 @@ describe("download emails", () => {
     expect(html).toContain("Samuel!</span>");
     expect(html).toContain("watch?v=RxXiZNvOImk");
     expect(html).toContain("follow the steps on screen");
+    expect(html).toContain("Connect OBS or vMix");
     expect(html).toContain('/download"');
     const token = html.match(/unsubscribe\?token=([^"]+)/)?.[1];
     expect(verifyUnsubscribeToken(token)).toBe("setup-" + updateOne.mock.calls[0][0]._id);

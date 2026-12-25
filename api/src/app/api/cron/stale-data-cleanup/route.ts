@@ -1,8 +1,7 @@
 /**
  * GET|POST /api/cron/stale-data-cleanup
  *
- * Purges error_logs older than 180 days and audit_events older than 365 days,
- * and strips any leftover stored HTML body from email_logs.
+ * Purges error_logs older than 180 days and audit_events older than 365 days.
  * Returns counts only. Dry run by default — add ?apply=true to actually delete.
  * Protected by CRON_SECRET.
  */

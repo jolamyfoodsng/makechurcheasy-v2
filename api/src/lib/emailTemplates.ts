@@ -1053,7 +1053,7 @@ export function activationRequiredWelcomeEmail(params: {
       `
         ${heading("Let's get your first presentation running")}
         ${customWelcomeIntro(userName, custom) ?? ""}
-        ${paragraph(`Hi ${escapeEmailText(userName)}, your MakeChurchEazy account is ready. Your Growth access starts when you connect OBS, so your trial time is reserved for when you can actually use the product.`)}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, your MakeChurchEazy account is ready. Your Growth access starts when you connect OBS or present for the first time, so your trial time is reserved for when you can actually use the product.`)}
         ${card([
           ["First step", "Open MakeChurchEazy Desktop"],
           ["Then", "Connect OBS or vMix and present one verse"],

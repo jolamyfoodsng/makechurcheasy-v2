@@ -17,6 +17,8 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { DownloadDialog, type SetupRequest } from "./DownloadDialog";
+import { recordDownload } from "@/lib/api";
+import { getUserId } from "@/lib/userId";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MarketingHeader, MarketingFooter } from "../marketing-shell";
@@ -198,6 +200,9 @@ export default function DownloadPage() {
     a.click();
     document.body.removeChild(a);
     setTimeout(() => setStatus("downloaded"), 1000);
+    // Signed in: tick off "download the app" in their dashboard setup steps.
+    const userId = getUserId();
+    if (userId && version) recordDownload(userId, version).catch(() => {});
     if (!request) return true;
     try {
       const response = await fetch("/api/downloads/setup", {

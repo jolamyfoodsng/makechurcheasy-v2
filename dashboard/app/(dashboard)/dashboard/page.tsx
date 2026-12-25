@@ -309,7 +309,7 @@ export default function Overview() {
                     <Download className="h-5 w-5" aria-hidden="true" />
                     Download Studio
                   </Link>
-                  <a href="https://www.youtube.com/watch?v=NmneQhxY2jQ&t=2s" target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
+                  <a href="https://www.youtube.com/watch?v=xaxjdEGEr0o" target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
                     <CirclePlay className="h-5 w-5" aria-hidden="true" />
                     Watch 2-min demo
                   </a>

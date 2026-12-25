@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { getAuthUserFromRequest } from "@/lib/auth";
+import { sendSetupTutorials } from "@/lib/downloadSetup";
 import { recordActivationEvent } from "@/lib/activation";
 import { recordGraphicUsage } from "@/lib/broadcastGraphicUsage";
 
@@ -177,6 +178,13 @@ export async function POST(req: NextRequest) {
 
     const client = await clientPromise;
     const db = client.db();
+
+    // Only the authenticated account can trigger mail, never a tracking payload ID.
+    if (event === "onboarding_completed" && req.headers.get("x-device-secret") && authUser?.mongoUser?._id) {
+      await sendSetupTutorials(db, authUser.mongoUser).catch(() => {
+        console.warn("[tracking] Tutorial email could not be delivered");
+      });
+    }
 
     // Fire-and-forget: update daily_metrics
     updateDailyMetrics(db, event, resolvedUserId || undefined).catch(() => { });

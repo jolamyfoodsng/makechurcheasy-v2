@@ -8,7 +8,7 @@ import { homepageFaq } from "../homepage-faq";
 import { usePricingData } from "../pricing/pricing-data";
 import styles from "./new-landing.module.css";
 
-const DEMO_ID = "NmneQhxY2jQ";
+const DEMO_ID = "xaxjdEGEr0o";
 
 /** One download label, detected once, used by every download button on the page. */
 function useDownloadLabel() {

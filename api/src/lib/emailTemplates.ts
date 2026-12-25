@@ -460,7 +460,7 @@ function unsubscribeFooter(url: string): string {
 
 // ─── Auth Email Templates ───────────────────────────────────────────────────
 
-export function loginCodeEmail(code: string): SendEmailOptions {
+export function loginCodeEmail(code: string, expiresIn = "one minute"): SendEmailOptions {
   return {
     to: "", // set by caller
     subject: "Your MakeChurchEazy sign-in code",
@@ -468,7 +468,7 @@ export function loginCodeEmail(code: string): SendEmailOptions {
       "Login verification",
       `
         ${heading("Your sign-in code")}
-        ${paragraph("Use this code to sign in to MakeChurchEazy. It expires in one minute. Please keep it private.")}
+        ${paragraph(`Use this code to sign in to MakeChurchEazy. It expires in ${expiresIn}. Please keep it private.`)}
         ${codeBlock(code)}
         ${paragraph("If you didn't request this, you can ignore this email.", { color: "#94a3b8", mt: 8 })}
       `
@@ -2058,5 +2058,157 @@ export function liveHelpReminderEmail(params: {
         ${paragraph("Can't make it? You can change or cancel your booking any time from your dashboard.", { color: "#94a3b8" })}
       `
     ),
+  };
+}
+
+/** Videos on our YouTube channel that the download emails point to. */
+const SETUP_GUIDE_URL = "https://www.youtube.com/watch?v=RxXiZNvOImk";
+const TUTORIALS_URL = "https://www.youtube.com/playlist?list=PLVJjwjFozP1w";
+const SETUP_VIDEOS = [
+  { id: "xDelpK04B1U", image: "video-bible.jpg", title: "Put a Bible verse on screen", length: "4 min" },
+  { id: "-q-0o-wSUbw", image: "video-worship.jpg", title: "Add your worship songs", length: "10 min" },
+  { id: "-e6eqdLt8ww", image: "video-notes.jpg", title: "Show sermon notes and countdowns", length: "7 min" },
+];
+
+/** Light, centred layout shared by the two download emails: logo, picture, steps, one wide button. */
+function setupLayout(params: {
+  preheader: string;
+  hero?: string;
+  title: string;
+  intro: string;
+  rows: string[];
+  cta: { href: string; label: string };
+  secondary?: { href: string; label: string };
+  unsubscribeUrl: string;
+}): string {
+  const { preheader, hero, title, intro, rows, cta, secondary, unsubscribeUrl } = params;
+  const rule = `border-top:1px solid ${C.border};`;
+  const link = "color:{{brand.primaryColor}};";
+  return `
+    <!doctype html>
+    <html lang="en" xmlns="http://www.w3.org/1999/xhtml">
+      <head>
+        <meta charset="utf-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1">
+        <meta name="x-apple-disable-message-reformatting">
+        <meta name="color-scheme" content="light">
+        <meta name="supported-color-schemes" content="light">
+        <title>${preheader}</title>
+        <style>
+          a:focus-visible {outline:2px solid ${C.text};outline-offset:3px;}
+          @media only screen and (max-width:620px) {
+            .su-pad {padding-left:20px !important;padding-right:20px !important;}
+            .su-title {font-size:27px !important;}
+            .su-video {width:124px !important;}
+            .su-video img {width:112px !important;}
+          }
+        </style>
+      </head>
+      <body style="margin:0;padding:0;background:${C.page};font-family:${FONT};-webkit-font-smoothing:antialiased;">
+        <div style="display:none;max-height:0;overflow:hidden;color:transparent;opacity:0;">${preheader}</div>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:${C.page};border-collapse:collapse;">
+          <tr><td align="center">
+            <table role="presentation" width="600" cellpadding="0" cellspacing="0" style="width:100%;max-width:600px;border-collapse:collapse;">
+              <tr><td align="center" style="padding:24px 20px 22px;">${wordmark("markUrl", C.text, 24)}</td></tr>
+              ${hero ? `<tr><td style="font-size:0;line-height:0;"><img src="${EMAIL_ASSET_BASE}/${hero}" width="600" alt="MakeChurchEazy running inside OBS Studio on a laptop" style="display:block;width:100%;max-width:600px;height:auto;border:0;"></td></tr>` : ""}
+              <tr><td class="su-pad" style="padding:${hero ? 32 : 12}px 28px 28px;">
+                <h1 class="su-title" style="margin:0 0 10px;font-family:${FONT};font-size:33px;font-weight:800;line-height:1.15;letter-spacing:-0.035em;color:${C.text};text-align:center;">${title}</h1>
+                <p style="margin:0 0 28px;font-family:${FONT};font-size:17px;line-height:1.5;color:${C.body};text-align:center;">${intro}</p>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">
+                  ${rows.map((row) => `<tr><td style="${rule}padding:18px 0;">${row}</td></tr>`).join("")}
+                </table>
+                <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;margin:10px 0 0;">
+                  <tr><td align="center" style="border-radius:4px;background:{{brand.primaryColor}};">
+                    <a href="${cta.href}" target="_blank" style="display:block;padding:17px 16px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.2;color:#FFFFFF;text-decoration:none;border-radius:4px;"><span style="font-size:15px;">&#9654;&#xFE0E;</span>&nbsp;&nbsp;${cta.label}</a>
+                  </td></tr>
+                </table>
+                ${secondary ? `<p style="margin:18px 0 0;font-family:${FONT};font-size:16px;line-height:1.5;text-align:center;"><a href="${secondary.href}" target="_blank" style="${link}font-weight:700;text-decoration:none;">${secondary.label}</a></p>` : ""}
+                <div style="${rule}margin:26px 0 18px;height:0;line-height:0;font-size:0;">&nbsp;</div>
+                <p style="margin:0 0 8px;font-family:${FONT};font-size:15px;line-height:1.5;color:${C.muted};text-align:center;">Need help? <a href="mailto:{{brand.supportEmail}}" style="${link}text-decoration:underline;">Contact support</a></p>
+                <p style="margin:0;font-family:${FONT};font-size:14px;line-height:1.5;text-align:center;"><a href="${unsubscribeUrl}" style="color:${C.muted};text-decoration:underline;">Unsubscribe</a></p>
+              </td></tr>
+            </table>
+          </td></tr>
+        </table>
+      </body>
+    </html>
+  `.trim();
+}
+
+function setupTitle(greeting: string, name: string, end: string): string {
+  return name
+    ? `${greeting}, <span style="color:{{brand.primaryColor}};">${escapeEmailText(name)}${end}</span>`
+    : `${greeting}${end}`;
+}
+
+/** One-click unsubscribe in the mail app itself, beside the link in the email. */
+function unsubscribeHeaders(url: string): Record<string, string> {
+  return { "List-Unsubscribe": `<${url}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" };
+}
+
+/** Sent straight after someone fills in the form on the download page. */
+export function downloadThanksEmail(params: { email: string; name: string; unsubscribeUrl: string }): SendEmailOptions {
+  const { email, name, unsubscribeUrl } = params;
+  const step = (number: number, title: string, text: string) => `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>
+      <td width="70" style="width:70px;vertical-align:top;">
+        <div style="width:48px;height:48px;line-height:48px;background:#DBEAFE;border-radius:4px;text-align:center;font-family:${FONT};font-size:25px;font-weight:800;color:{{brand.primaryColor}};">${number}</div>
+      </td>
+      <td style="vertical-align:middle;">
+        <p style="margin:0 0 2px;font-family:${FONT};font-size:19px;font-weight:700;line-height:1.3;color:${C.text};">${title}</p>
+        <p style="margin:0;font-family:${FONT};font-size:16px;line-height:1.45;color:${C.body};">${text}</p>
+      </td>
+    </tr></table>`;
+  return {
+    to: email,
+    subject: "Thanks for downloading MakeChurchEazy",
+    headers: unsubscribeHeaders(unsubscribeUrl),
+    metadata: { lifecycle: "download_steps", emailType: "download_steps" },
+    html: setupLayout({
+      preheader: "You’re just three steps away from your first presentation.",
+      hero: "download-hero.jpg",
+      title: setupTitle("Thanks for downloading", name, "!"),
+      intro: "You’re just three steps away from your first presentation.",
+      rows: [
+        step(1, "Install MakeChurchEazy", "Open the file you downloaded and run the installer."),
+        step(2, "Sign in with this email", "Enter the 6-digit code we send you."),
+        step(3, "Connect to OBS", "Open OBS Studio and select Connect to OBS in MakeChurchEazy."),
+      ],
+      cta: { href: SETUP_GUIDE_URL, label: "Watch the setup guide" },
+      secondary: { href: `${APP_URL}/download`, label: "Download again" },
+      unsubscribeUrl,
+    }),
+  };
+}
+
+/** Sent once, when someone finishes onboarding in the app. */
+export function setupTutorialsEmail(params: { email: string; name: string; unsubscribeUrl: string }): SendEmailOptions {
+  const { email, name, unsubscribeUrl } = params;
+  const rows = SETUP_VIDEOS.map(({ id, image, title, length }) => {
+    const href = `https://www.youtube.com/watch?v=${id}`;
+    return `
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;"><tr>
+      <td class="su-video" width="220" style="width:220px;vertical-align:middle;">
+        <a href="${href}" target="_blank" style="text-decoration:none;"><img src="${EMAIL_ASSET_BASE}/${image}" width="200" alt="" style="display:block;width:200px;height:auto;border:0;border-radius:4px;"></a>
+      </td>
+      <td style="vertical-align:middle;">
+        <p style="margin:0 0 4px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.3;"><a href="${href}" target="_blank" style="color:${C.text};text-decoration:none;">${title}</a></p>
+        <p style="margin:0;font-family:${FONT};font-size:15px;line-height:1.45;color:${C.muted};">${length} video</p>
+      </td>
+    </tr></table>`;
+  });
+  return {
+    to: email,
+    subject: "You’re all set. Watch this next",
+    headers: unsubscribeHeaders(unsubscribeUrl),
+    metadata: { lifecycle: "setup_tutorials", emailType: "setup_tutorials" },
+    html: setupLayout({
+      preheader: "Three short videos to get you ready for Sunday.",
+      title: setupTitle("You’re all set", name, "!"),
+      intro: "Three short videos to get you ready for Sunday.",
+      rows,
+      cta: { href: TUTORIALS_URL, label: "Watch all the tutorials" },
+      unsubscribeUrl,
+    }),
   };
 }

@@ -44,7 +44,7 @@ export const DEFAULT_EMAIL_BRANDING: EmailBrandingSettings = {
     facebookUrl: "",
     instagramUrl: "",
     linkedinUrl: "",
-    youtubeUrl: "https://www.youtube.com/playlist?list=PLRua6gJfgC0o",
+    youtubeUrl: "https://www.youtube.com/playlist?list=PLVJjwjFozP1w",
     whatsappUrl: "https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?mode=gi_t",
     tiktokUrl: "",
   },

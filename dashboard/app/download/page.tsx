@@ -16,6 +16,7 @@ import {
   Sparkles,
   ArrowRight,
 } from "lucide-react";
+import { DownloadDialog, type SetupRequest } from "./DownloadDialog";
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { MarketingHeader, MarketingFooter } from "../marketing-shell";
@@ -180,17 +181,35 @@ export default function DownloadPage() {
       ? windowsAsset
       : undefined;
 
+  const [pending, setPending] = useState<GitHubAsset>();
+
   function handleDownload(asset?: GitHubAsset) {
-    const target = asset || primaryAsset;
-    if (!target) return;
+    setPending(asset);
+  }
+
+  /** Starts the file, and asks for the setup email. False means the email could not be sent. */
+  async function startDownload(request?: SetupRequest): Promise<boolean> {
+    if (!pending) return false;
     setStatus("downloading");
     const a = document.createElement("a");
-    a.href = `/api/releases/download/${encodeURIComponent(target.name)}`;
-    a.download = target.name;
+    a.href = `/api/releases/download/${encodeURIComponent(pending.name)}`;
+    a.download = pending.name;
     document.body.appendChild(a);
     a.click();
     document.body.removeChild(a);
     setTimeout(() => setStatus("downloaded"), 1000);
+    if (!request) return true;
+    try {
+      const response = await fetch("/api/downloads/setup", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(request),
+        keepalive: true,
+      });
+      return response.ok;
+    } catch {
+      return false;
+    }
   }
 
   const primaryLabel =
@@ -203,6 +222,7 @@ export default function DownloadPage() {
   return (
     <div className={`${styles.home} min-h-screen flex flex-col bg-[#F8FAFC]`}>
       <MarketingHeader />
+      {pending && <DownloadDialog dismiss={() => setPending(undefined)} start={startDownload} />}
 
       <main className="flex-1 py-12 md:py-16">
         <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8">
@@ -296,7 +316,7 @@ export default function DownloadPage() {
                 {status === "downloaded" && (
                   <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-xs text-emerald-800 flex items-center gap-2 max-w-sm text-left">
                     <CheckCircle className="h-4 w-4 shrink-0 text-emerald-600" />
-                    <span>Download started! Run installer, then open OBS Studio.</span>
+                    <span>Download started! Install and open MakeChurchEazy.</span>
                   </div>
                 )}
               </div>

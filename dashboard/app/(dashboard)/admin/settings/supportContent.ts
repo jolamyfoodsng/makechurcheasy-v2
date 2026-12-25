@@ -66,7 +66,7 @@ const OLD_DEFAULT_WHATSAPP = "https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?m
 
 export const DEFAULT_SUPPORT_CONTENT: SupportContent = {
   whatsappUrl: "https://wa.me/2349054545286",
-  youtubeUrl: "https://www.youtube.com/playlist?list=PLRua6gJfgC0o",
+  youtubeUrl: "https://www.youtube.com/playlist?list=PLVJjwjFozP1w",
   supportEmail: "support@makechurcheazy.com",
   title: "Get help",
   subtitle: "We're here to help Sunday run smoothly.",
@@ -76,7 +76,7 @@ export const DEFAULT_SUPPORT_CONTENT: SupportContent = {
     { id: "whatsapp", kind: "whatsapp", label: "Chat on WhatsApp", description: "Message our support team directly.", value: "https://wa.me/2349054545286", enabled: true },
     { id: "telegram", kind: "telegram", label: "Telegram", description: "Chat with us at @makechurcheazy.", value: "https://t.me/makechurcheazy", enabled: true },
     { id: "email", kind: "email", label: "Email", description: "We reply within one working day.", value: "support@makechurcheazy.com", enabled: true },
-    { id: "videos", kind: "youtube", label: "Help videos", description: "Step-by-step tutorials on YouTube.", value: "https://www.youtube.com/playlist?list=PLRua6gJfgC0o", enabled: true },
+    { id: "videos", kind: "youtube", label: "Help videos", description: "Step-by-step tutorials on YouTube.", value: "https://www.youtube.com/playlist?list=PLVJjwjFozP1w", enabled: true },
   ],
   emergency: {
     enabled: true,

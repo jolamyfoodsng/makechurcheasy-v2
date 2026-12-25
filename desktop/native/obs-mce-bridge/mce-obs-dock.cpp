@@ -19,6 +19,7 @@
 #if defined(_WIN32)
 #include <windows.h>
 #endif
+#include <stddef.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string>
@@ -61,12 +62,14 @@ struct mce_dock {
 	const char *title;
 	const char *url;
 	bool added;
+	QWidget *content; /* the browser panel inside the dock; the dock owns it */
+	QWidget *window; /* the QDockWidget OBS wraps around the browser; OBS owns it */
 };
 
 /* The app serves the Dock on a fixed loopback port so the link never changes.
  * Verse AI lives inside this Dock (top of the Bible tab), so there is one dock. */
 static mce_dock mce_docks[] = {
-	{"mce_makechurcheazy_dock", "MakeChurchEazy", "http://127.0.0.1:45678/dock?source=obs-plugin", false},
+	{"mce_makechurcheazy_dock", "MakeChurchEazy", "http://127.0.0.1:45678/dock?source=obs-plugin", false, nullptr, nullptr},
 };
 
 /* Matches enum obs_frontend_event in obs-frontend-api.h (36 in OBS 31 and later);
@@ -86,7 +89,6 @@ typedef void (*add_event_callback_fn)(frontend_event_cb callback, void *private_
 static QCef *mce_cef = nullptr;
 static bool mce_registered = false;
 static remove_dock_fn mce_remove_dock = nullptr;
-static add_dock_by_id_fn mce_add_dock_fn = nullptr;
 
 typedef void (*blog_fn)(int level, const char *format, ...);
 
@@ -117,18 +119,19 @@ static QCef *mce_create_qcef(void)
 	return create_qcef ? create_qcef() : nullptr;
 }
 
-static void mce_add_dock(add_dock_by_id_fn add_dock, mce_dock &dock);
+static void mce_show_dock_if_requested(mce_dock &dock);
+static void mce_close_dock_browser(mce_dock &dock);
+static void mce_watch_qt_events(bool watch);
 
 static void mce_on_frontend_event(int event, void *private_data)
 {
 	(void)private_data;
 	if (event == MCE_FRONTEND_EVENT_FINISHED_LOADING) {
 		mce_dock_log("OBS finished loading", nullptr);
-		if (mce_add_dock_fn && mce_cef) {
-			for (mce_dock &dock : mce_docks) {
-				if (!dock.added)
-					mce_add_dock(mce_add_dock_fn, dock);
-			}
+		/* The saved layout has been restored by now, so this can't be undone by it. */
+		for (mce_dock &dock : mce_docks) {
+			if (dock.added)
+				mce_show_dock_if_requested(dock);
 		}
 		return;
 	}
@@ -136,10 +139,14 @@ static void mce_on_frontend_event(int event, void *private_data)
 		return;
 	/* Close the docks (and their browsers) before OBS shuts the browser down. OBS
 	 * has already saved the dock layout by this point. */
+	mce_watch_qt_events(false);
 	for (mce_dock &dock : mce_docks) {
-		if (dock.added && mce_remove_dock)
+		if (dock.added && mce_remove_dock) {
+			mce_close_dock_browser(dock);
 			mce_remove_dock(dock.id);
+		}
 		dock.added = false;
+		dock.window = nullptr;
 	}
 }
 
@@ -176,35 +183,163 @@ static void *mce_qt_symbol(const char *itanium_name, const char *msvc_name, bool
 #endif
 }
 
-/* parent() and parentWidget() are inline in Qt, so they cannot be looked up. window() is exported,
- * and right after obs_frontend_add_dock_by_id the dock is a floating top-level window, so it is
- * the dock itself. */
 typedef QWidget *(*window_fn)(const QWidget *self);
 typedef void (*set_bool_fn)(QWidget *self, bool value);
 
-/* Docks the widget's dock and makes it visible. Returns true when it was done. */
-static bool mce_show_dock(QWidget *content)
+/* Finds the dock OBS wrapped around the browser. parent() and parentWidget() are inline in Qt, so
+ * they cannot be looked up; window() is exported. Only call this right after
+ * obs_frontend_add_dock_by_id, while the dock is still a floating top-level window: once the saved
+ * layout has docked it, window() is the OBS main window instead. */
+static QWidget *mce_find_dock_window(QWidget *content)
 {
 	window_fn window_of = (window_fn)mce_qt_symbol("_ZNK7QWidget6windowEv", "?window@QWidget@@QEBAPEAV1@XZ");
+	QWidget *window = window_of ? window_of(content) : nullptr;
+	return window == content ? nullptr : window;
+}
+
+/* Gives the dock its own column on the left of the OBS window at a usable size. Just un-floating it
+ * would put it wherever OBS last had it, often under other docks and squashed to its title bar. */
+static void mce_place_dock_on_left(QWidget *dock)
+{
+	/* The memory layout of Qt 6's QList: owner (none here), first item, item count. */
+	struct list_view {
+		void *owner;
+		const void *items;
+		ptrdiff_t count;
+	};
+	typedef void *(*get_main_window_fn)(void);
+	typedef void (*add_dock_widget_fn)(void *main_window, int area, QWidget *dock);
+	typedef void (*resize_docks_fn)(void *main_window, const list_view &docks, const list_view &sizes,
+					int orientation);
+	const int left_area = 1, horizontal = 1, vertical = 2;
+
+	get_main_window_fn get_main_window =
+		(get_main_window_fn)mce_lookup_symbol("obs_frontend_get_main_window");
+	add_dock_widget_fn add_dock_widget = (add_dock_widget_fn)mce_qt_symbol(
+		"_ZN11QMainWindow13addDockWidgetEN2Qt14DockWidgetAreaEP11QDockWidget",
+		"?addDockWidget@QMainWindow@@QEAAXW4DockWidgetArea@Qt@@PEAVQDockWidget@@@Z");
+	resize_docks_fn resize_docks = (resize_docks_fn)mce_qt_symbol(
+		"_ZN11QMainWindow11resizeDocksERK5QListIP11QDockWidgetERKS0_IiEN2Qt11OrientationE",
+		"?resizeDocks@QMainWindow@@QEAAXAEBV?$QList@PEAVQDockWidget@@@@AEBV?$QList@H@@W4Orientation@Qt@@@Z");
+	void *main_window = get_main_window ? get_main_window() : nullptr;
+	if (!main_window || !add_dock_widget)
+		return;
+	add_dock_widget(main_window, left_area, dock);
+	if (!resize_docks)
+		return;
+	QWidget *docks[] = {dock};
+	const int width[] = {420}, height[] = {700};
+	resize_docks(main_window, {nullptr, docks, 1}, {nullptr, width, 1}, horizontal);
+	resize_docks(main_window, {nullptr, docks, 1}, {nullptr, height, 1}, vertical);
+}
+
+/* Docks the dock on the left and makes it visible. Returns true when it was done. */
+static bool mce_show_dock(QWidget *dock)
+{
 	set_bool_fn set_visible = (set_bool_fn)mce_qt_symbol("_ZN7QWidget10setVisibleEb",
-								     "?setVisible@QWidget@@UEAAX_N@Z");
+							     "?setVisible@QWidget@@UEAAX_N@Z");
 	set_bool_fn set_floating = (set_bool_fn)mce_qt_symbol("_ZN11QDockWidget11setFloatingEb",
-								      "?setFloating@QDockWidget@@QEAAX_N@Z");
-	if (!window_of || !set_visible) {
-		mce_dock_log("Qt functions for showing the dock were not found", nullptr);
-		return false;
-	}
-	QWidget *dock = window_of(content);
-	if (dock == content)
-		dock = nullptr; /* not inside a dock window */
-	if (!dock) {
+							      "?setFloating@QDockWidget@@QEAAX_N@Z");
+	if (!dock || !set_visible) {
 		mce_dock_log("Could not find the dock window to show it", nullptr);
 		return false;
 	}
 	if (set_floating)
 		set_floating(dock, false);
 	set_visible(dock, true);
+	mce_place_dock_on_left(dock);
 	return true;
+}
+
+/* Deletes the browser panel while the dock around it still exists, the order OBS uses for its own
+ * browser docks. Left to OBS, removing a floating dock destroys its window first, and closing the
+ * browser then uses a window that is gone, which crashes OBS as it quits. */
+static void mce_close_dock_browser(mce_dock &dock)
+{
+	typedef void (*delete_later_fn)(QWidget *self);
+	typedef void (*send_posted_events_fn)(QWidget *receiver, int event_type);
+	const int deferred_delete = 52; /* QEvent::DeferredDelete */
+
+	delete_later_fn delete_later = (delete_later_fn)mce_qt_symbol("_ZN7QObject11deleteLaterEv",
+								      "?deleteLater@QObject@@QEAAXXZ", true);
+	send_posted_events_fn send_posted_events = (send_posted_events_fn)mce_qt_symbol(
+		"_ZN16QCoreApplication16sendPostedEventsEP7QObjecti",
+		"?sendPostedEvents@QCoreApplication@@SAXPEAVQObject@@H@Z", true);
+	if (!dock.content || !delete_later || !send_posted_events)
+		return;
+	QWidget *content = dock.content;
+	dock.content = nullptr;
+	delete_later(content);
+	send_posted_events(content, deferred_delete);
+}
+
+/* A floating dock's window goes away as soon as it is closed, which also happens when OBS quits
+ * (macOS closes every window first). OBS then sends the browser panel a "dock closed" event so it
+ * can be shut down in time, as OBS does for its own browser docks. The closed dock is left empty
+ * and gets a new panel if it is shown again. Docked panels stay as they are.
+ *
+ * This is called for every Qt event, so anything else must return straight away. The event type is
+ * the first field of QEvent, after its vtable pointer, in every Qt 6 release. */
+static bool mce_on_qt_event(void **data)
+{
+	const unsigned short show = 17;               /* QEvent::Show */
+	const unsigned short dock_closed = 1000 + 19; /* QEvent::User + QEvent::Close, from OBSDock */
+	for (mce_dock &dock : mce_docks) {
+		if (!dock.added || !dock.window)
+			continue;
+		bool to_content = dock.content && data[0] == (void *)dock.content;
+		bool to_empty_dock = !dock.content && data[0] == (void *)dock.window;
+		if (!to_content && !to_empty_dock)
+			continue;
+
+		unsigned short type = *(const unsigned short *)((const char *)data[1] + sizeof(void *));
+		if (to_content && type == dock_closed && mce_find_dock_window(dock.content) == dock.window) {
+			mce_close_dock_browser(dock);
+			return !dock.content; /* the panel this was sent to is gone */
+		}
+		if (to_empty_dock && type == show) {
+			typedef void (*set_widget_fn)(QWidget *dock, QWidget *content);
+			set_widget_fn set_widget = (set_widget_fn)mce_qt_symbol(
+				"_ZN11QDockWidget9setWidgetEP7QWidget",
+				"?setWidget@QDockWidget@@QEAAXPEAVQWidget@@@Z");
+			QWidget *fresh = set_widget ? (QWidget *)mce_cef->create_widget(nullptr, dock.url, nullptr)
+						    : nullptr;
+			if (fresh) {
+				dock.content = fresh;
+				set_widget(dock.window, fresh);
+			}
+		}
+		return false;
+	}
+	return false;
+}
+
+/* QInternal::EventNotifyCallback */
+static void mce_watch_qt_events(bool watch)
+{
+	typedef bool (*callback_fn)(int kind, bool (*callback)(void **));
+	callback_fn change = watch
+		? (callback_fn)mce_qt_symbol("_ZN9QInternal16registerCallbackENS_8CallbackEPFbPPvE",
+					     "?registerCallback@QInternal@@SA_NW4Callback@1@P6A_NPEAPEAX@Z@Z", true)
+		: (callback_fn)mce_qt_symbol("_ZN9QInternal18unregisterCallbackENS_8CallbackEPFbPPvE",
+					     "?unregisterCallback@QInternal@@SA_NW4Callback@1@P6A_NPEAPEAX@Z@Z", true);
+	if (change)
+		change(0, mce_on_qt_event);
+}
+
+static void mce_show_dock_if_requested(mce_dock &dock)
+{
+	std::string marker = mce_show_dock_marker_path();
+	if (marker.empty())
+		return;
+	FILE *file = fopen(marker.c_str(), "rb");
+	if (!file)
+		return;
+	fclose(file);
+	if (mce_show_dock(dock.window)) {
+		remove(marker.c_str());
+		mce_dock_log("Showed the dock", dock.title);
+	}
 }
 
 static void mce_add_dock(add_dock_by_id_fn add_dock, mce_dock &dock)
@@ -224,19 +359,9 @@ static void mce_add_dock(add_dock_by_id_fn add_dock, mce_dock &dock)
 		return;
 	}
 	dock.added = true;
+	dock.content = (QWidget *)widget;
+	dock.window = mce_find_dock_window(dock.content);
 	mce_dock_log("Added the dock", dock.title);
-
-	std::string marker = mce_show_dock_marker_path();
-	if (!marker.empty()) {
-		FILE *file = fopen(marker.c_str(), "rb");
-		if (file) {
-			fclose(file);
-			if (mce_show_dock((QWidget *)widget)) {
-				remove(marker.c_str());
-				mce_dock_log("Showed the dock", dock.title);
-			}
-		}
-	}
 }
 
 extern "C" void mce_dock_register(void)
@@ -260,9 +385,11 @@ extern "C" void mce_dock_register(void)
 		return;
 	}
 
-	/* The dock itself is added once OBS has finished loading (see mce_on_frontend_event),
-	 * so it is shown on start-up instead of being hidden by an older saved layout. */
-	mce_add_dock_fn = add_dock;
+	/* Add the dock now, before OBS restores the saved layout. OBS only places docks that
+	 * exist at that moment; one added later stays hidden and loses its saved position. */
+	for (mce_dock &dock : mce_docks)
+		mce_add_dock(add_dock, dock);
+	mce_watch_qt_events(true);
 
 	mce_registered = true;
 	add_event_callback(mce_on_frontend_event, nullptr);

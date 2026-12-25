@@ -41,7 +41,7 @@ import ForceUpdateModal from "./components/ForceUpdateModal";
 import ForcedUpdateGate from "./components/ForcedUpdateGate";
 import TrialModal, { hasTrialWelcomeBeenShown, markTrialWelcomeAsShown } from "./components/TrialModal";
 import VerificationGate from "./components/VerificationGate";
-import { getDeviceId } from "./services/authService";
+import { getDeviceId, isProfileSetupPending } from "./services/authService";
 import Icon from "./components/Icon";
 import { checkForUpdate, getVersionAge, type UpdateCheckResult } from "./services/updateService";
 import {
@@ -1774,8 +1774,8 @@ function App() {
 
       {!splashVisible && user && <DesktopReceiverNotification />}
 
-      {/* 5. Trial welcome modal — overlays app after auth */}
-      {showTrialModal && user?.trial?.endsAt && (
+      {/* 5. Trial welcome modal — overlays app after auth, once a new account has given its name */}
+      {showTrialModal && user?.trial?.endsAt && !isProfileSetupPending(user.id) && (
         <TrialModal
           trialDays={user.trial?.durationDays || 30}
           trialEndsAt={user.trial.endsAt}
@@ -1801,7 +1801,7 @@ function App() {
         <div className="app-global-media-uploading">{t("library.mediaTab.addModal.saving")}...</div>
       )}
 
-      <AnnouncementModalHost />
+      {!isProfileSetupPending(user?.id) && <AnnouncementModalHost />}
       <VoiceAiInactivityModal />
       <LiveBroadcastNotice />
       {!splashVisible && <UpdateDownloadingBanner />}

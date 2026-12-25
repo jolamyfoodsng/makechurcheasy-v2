@@ -21,6 +21,7 @@ export type TrialClaimSource =
   | "google_callback"
   | "verify_login_code"
   | "email_login"
+  | "email_code"
   | "pairing_authorize"
   | "pairing_redeem"
   | "migration"

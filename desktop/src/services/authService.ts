@@ -850,6 +850,36 @@ export async function createPairingCode(
   }
 }
 
+/** The account as the sign-in endpoints send it, in the shape the app keeps. */
+function authUserFromServer(user: any): AuthUser {
+  return {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    avatar: user.avatar || "",
+    appId: user.appId || "",
+    churchName: user.churchName || "",
+    createdAt: user.createdAt || "",
+    role: user.role || "user",
+    plan: user.plan || "free",
+    effectivePlan: resolveEffectivePlan({
+      plan: user.plan || "free",
+      role: user.role || "user",
+      trial: user.trial || undefined,
+      ambassador: user.ambassador || undefined,
+      adminTemporaryPlan: user.adminTemporaryPlan || undefined,
+      adminManagedSubscription: user.adminManagedSubscription || undefined,
+      subscriptionExpiresAt: user.subscriptionExpiresAt || undefined,
+    }) as PlanTier,
+    ambassador: user.ambassador || null,
+    adminTemporaryPlan: user.adminTemporaryPlan || null,
+    adminManagedSubscription: user.adminManagedSubscription || null,
+    subscriptionExpiresAt: user.subscriptionExpiresAt || null,
+    trial: user.trial || undefined,
+    trialEligibility: user.trialEligibility ?? null,
+  };
+}
+
 /**
  * Redeem a pairing code directly — no browser round-trip.
  *
@@ -900,32 +930,7 @@ export async function redeemPairingCode(
       return { success: false, error: data.error || "Failed to pair device. Please try again." };
     }
 
-    const authUser: AuthUser = {
-      id: data.user.id,
-      name: data.user.name,
-      email: data.user.email,
-      avatar: data.user.avatar || "",
-      appId: data.user.appId || "",
-      churchName: data.user.churchName || "",
-      createdAt: data.user.createdAt || "",
-      role: data.user.role || "user",
-      plan: data.user.plan || "free",
-      effectivePlan: resolveEffectivePlan({
-        plan: data.user.plan || "free",
-        role: data.user.role || "user",
-        trial: data.user.trial || undefined,
-        ambassador: data.user.ambassador || undefined,
-        adminTemporaryPlan: data.user.adminTemporaryPlan || undefined,
-        adminManagedSubscription: data.user.adminManagedSubscription || undefined,
-        subscriptionExpiresAt: data.user.subscriptionExpiresAt || undefined,
-      }) as PlanTier,
-      ambassador: data.user.ambassador || null,
-      adminTemporaryPlan: data.user.adminTemporaryPlan || null,
-      adminManagedSubscription: data.user.adminManagedSubscription || null,
-      subscriptionExpiresAt: data.user.subscriptionExpiresAt || null,
-      trial: data.user.trial || undefined,
-      trialEligibility: data.user.trialEligibility ?? null,
-    };
+    const authUser = authUserFromServer(data.user);
 
     await saveSession({
       user: authUser,
@@ -941,6 +946,139 @@ export async function redeemPairingCode(
     return { success: true, user: authUser, deviceId: data.deviceId };
   } catch {
     return { success: false, error: "Connection failed. Is the server running?" };
+  }
+}
+
+/** Stable identity of this computer, for trials and device limits. Empty outside the desktop app. */
+async function getDeviceIdentity(): Promise<{ installationId?: string; fingerprintHash?: string }> {
+  try {
+    const { invoke } = await import("@tauri-apps/api/core");
+    const fp = await invoke<{ installationId: string; fingerprintHash: string }>("get_device_fingerprint");
+    return { installationId: fp.installationId, fingerprintHash: fp.fingerprintHash };
+  } catch {
+    return {};
+  }
+}
+
+const EMAIL_SIGN_IN_OFFLINE = "We couldn't reach MakeChurchEazy. Check your internet connection and try again.";
+const EMAIL_SIGN_IN_FAILED = "Email sign-in isn't working right now. Try again, or choose Continue in browser.";
+
+export interface EmailSignInRequest {
+  email: string;
+  requestId: string;
+  /** The server that sent the code; only that one can check it. */
+  apiBase: string;
+}
+
+/** Email a 6-digit sign-in code. The answer never says whether the address has an account. */
+export async function requestEmailCode(
+  email: string,
+): Promise<{ success: true; request: EmailSignInRequest } | { success: false; error: string }> {
+  try {
+    const { response, apiBase } = await fetchAuthApi("/api/auth/email-code/request", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-App-Version": APP_VERSION },
+      body: JSON.stringify({ email }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.requestId) return { success: false, error: data.message || EMAIL_SIGN_IN_FAILED };
+    return { success: true, request: { email, requestId: data.requestId, apiBase } };
+  } catch {
+    return { success: false, error: EMAIL_SIGN_IN_OFFLINE };
+  }
+}
+
+export type EmailCodeResult =
+  | { status: "signed_in"; user: AuthUser; needsProfile: boolean }
+  | { status: "two_factor" }
+  | { status: "error"; error: string; code?: string };
+
+/** Exchange the emailed code (and the authenticator code, when asked) for a desktop session. */
+export async function verifyEmailCode(
+  request: EmailSignInRequest,
+  code: string,
+  twoFactorCode?: string,
+): Promise<EmailCodeResult> {
+  try {
+    const { response } = await fetchAuthApi("/api/auth/email-code/verify", {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-App-Version": APP_VERSION },
+      body: JSON.stringify({
+        email: request.email,
+        requestId: request.requestId,
+        code,
+        twoFactorCode,
+        deviceName: detectOS(),
+        ...(await getDeviceIdentity()),
+      }),
+    }, [request.apiBase]);
+    const data = await response.json().catch(() => ({}));
+    if (response.ok && data.requiresTwoFactor) return { status: "two_factor" };
+    if (!response.ok || !data.user || !data.deviceId) {
+      return { status: "error", error: data.message || EMAIL_SIGN_IN_FAILED, code: data.error };
+    }
+
+    const user = authUserFromServer(data.user);
+    await saveSession({
+      user,
+      deviceId: data.deviceId,
+      deviceSecret: data.deviceSecret || undefined,
+      apiBase: request.apiBase,
+      expiresAt: Date.now() + 30 * 24 * 60 * 60 * 1000, // 30 days
+    });
+    setProfileSetupPending(data.needsProfile === true ? user.id : null);
+    return { status: "signed_in", user, needsProfile: data.needsProfile === true };
+  } catch {
+    return { status: "error", error: EMAIL_SIGN_IN_OFFLINE };
+  }
+}
+
+// A new account still owes us a name. Kept on disk so closing the app halfway asks again next time.
+const PROFILE_SETUP_KEY = "mce-profile-setup-pending";
+
+function setProfileSetupPending(userId: string | null): void {
+  try {
+    if (userId) localStorage.setItem(PROFILE_SETUP_KEY, userId);
+    else localStorage.removeItem(PROFILE_SETUP_KEY);
+  } catch { /* the name can still be set on the website */ }
+}
+
+export function isProfileSetupPending(userId: string | undefined): boolean {
+  try {
+    return Boolean(userId) && localStorage.getItem(PROFILE_SETUP_KEY) === userId;
+  } catch {
+    return false;
+  }
+}
+
+/** Save the name (and church, unless skipped) of a new account. */
+export async function saveAccountSetup(
+  details: { name: string; churchName?: string; city?: string },
+): Promise<{ success: true; user: AuthUser } | { success: false; error: string }> {
+  const session = _session;
+  if (!session) return { success: false, error: "Please sign in again." };
+  try {
+    const response = await fetch(`${getSessionApiBase()}/api/device/account-setup`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "X-App-Version": APP_VERSION,
+        "X-Device-Id": session.deviceId,
+        "X-Device-Secret": session.deviceSecret || "",
+      },
+      body: JSON.stringify(details),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok || !data.success) {
+      return { success: false, error: data.message || "We couldn't save that. Please try again." };
+    }
+    const latest = _session ?? session;
+    const user = { ...latest.user, name: data.name, churchName: data.churchName };
+    await saveSession({ ...latest, user });
+    setProfileSetupPending(null);
+    return { success: true, user };
+  } catch {
+    return { success: false, error: EMAIL_SIGN_IN_OFFLINE };
   }
 }
 

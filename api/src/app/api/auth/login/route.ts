@@ -77,7 +77,9 @@ export async function POST(req: NextRequest) {
         {
           code: "ACCOUNT_USES_PROVIDER",
           provider,
-          error: `This account was created using ${provider === "google" ? "Google Sign-In" : provider}. Please use that method to sign in.`,
+          error: provider === "email" || provider === "credentials"
+            ? "This account has no password yet. Choose \"Forgot password\" and we'll email you a link to set one."
+            : `This account was created using ${provider === "google" ? "Google Sign-In" : provider}. Please use that method to sign in.`,
         },
         { status: 400 }
       );

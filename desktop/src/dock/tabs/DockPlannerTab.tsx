@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import i18next from "i18next";
 import { dockClient, type DockStateMessage } from "../../services/dockBridge";
 import { dockObsClient } from "../dockObsClient";
+import { isObsDisconnectedError, promptIfObsDisconnected } from "../obsConnectPrompt";
 import {
   DOCK_SELECT_BIBLE_VERSE_EVENT,
   extractBibleVerseFromPayload,
@@ -239,6 +240,7 @@ export default function DockPlannerTab({ staged: _staged, onStage, initialSnapsh
     setSending(true);
     try {
       if (!dockObsClient.isConnected) {
+        promptIfObsDisconnected();
         await dockObsClient.connect();
       }
       const payload = cue.payloadSnapshot ?? {};
@@ -504,7 +506,7 @@ export default function DockPlannerTab({ staged: _staged, onStage, initialSnapsh
             {t("common.add")}
           </button>
         </div>
-        {actionError && <div className="dock-error-msg">{actionError}</div>}
+        {actionError && !isObsDisconnectedError(actionError) && <div className="dock-error-msg">{actionError}</div>}
         {actionNotice && <div className="dock-planner-notice">{actionNotice}</div>}
         {sending && <div className="dock-planner-sending">{t("planner.sendingCue")}</div>}
       </div>

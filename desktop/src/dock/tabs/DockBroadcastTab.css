@@ -1,0 +1,922 @@
+/* DockBroadcastTab.css — Multi-Stream in the OBS Dock (300px and wider).
+   Class names with "pill", "dot" and "avatar" keep their round shape under the app's 4px corner rule. */
+
+.dock-ms {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 12px 12px 0;
+  /* Keeps a focused control clear of the footer that stays in view. */
+  scroll-padding-bottom: 148px;
+  overflow-y: auto;
+  color: var(--dock-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dock-ms button {
+  font-family: inherit;
+}
+
+.dock-ms button:disabled {
+  cursor: not-allowed;
+}
+
+.dock-ms button:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* Header */
+.dock-ms__header,
+.dock-ms__section-head,
+.dock-ms__connection {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.dock-ms__title {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--dock-text);
+}
+
+.dock-ms__icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  margin-right: -4px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.dock-ms__icon-btn--slim {
+  width: 24px;
+}
+
+.dock-ms__icon-btn:hover:not(:disabled),
+.dock-ms__icon-btn[aria-expanded="true"] {
+  background: var(--surface-hover);
+}
+
+.dock-ms__icon-btn:disabled {
+  opacity: 0.4;
+}
+
+.dock-ms__connection {
+  padding: 8px 0 12px;
+  border-bottom: 1px solid var(--border-strong);
+  font-weight: 500;
+}
+
+.dock-ms__connection-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.dock-ms__status-dot,
+.dock-ms__live-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--error);
+}
+
+.dock-ms__status-dot--on {
+  background: var(--success);
+}
+
+.dock-ms__hours {
+  color: var(--dock-text-dim);
+  white-space: nowrap;
+}
+
+.dock-ms__hours--out {
+  color: var(--error);
+}
+
+.dock-ms__link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-blue);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dock-ms__link:hover:not(:disabled) span,
+.dock-ms__link:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.dock-ms__link:disabled {
+  opacity: 0.4;
+}
+
+.dock-ms__link--center {
+  align-self: center;
+}
+
+/* Profile */
+.dock-ms__section {
+  padding-top: 12px;
+}
+
+.dock-ms__section--channels {
+  padding-top: 16px;
+  padding-bottom: 16px;
+}
+
+.dock-ms__label {
+  display: block;
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.dock-ms__picker,
+.dock-ms__menu-anchor {
+  position: relative;
+}
+
+.dock-ms__picker-btn {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.dock-ms__picker-btn:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.dock-ms__picker-btn[aria-expanded="true"] {
+  border-color: var(--primary);
+}
+
+.dock-ms__picker-btn:disabled {
+  opacity: 0.6;
+}
+
+.dock-ms__picker-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.dock-ms-avatar {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.dock-ms-avatar--large {
+  width: 40px;
+  height: 40px;
+  font-size: 14px;
+}
+
+/* Channels */
+.dock-ms__section-title {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dock-text);
+}
+
+.dock-ms__channels {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dock-ms__channel {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  box-sizing: border-box;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border-strong);
+}
+
+.dock-ms__channel-icon {
+  flex: none;
+  display: inline-flex;
+}
+
+.dock-ms__channel--off .dock-ms__channel-icon {
+  opacity: 0.5;
+}
+
+.dock-ms__channel--off .dock-ms__channel-name {
+  color: var(--dock-text-dim);
+}
+
+.dock-ms__channel-copy {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+}
+
+.dock-ms__channel-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.dock-ms__channel-note,
+.dock-ms__key-link {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.dock-ms__channel-note--live { color: var(--success); }
+.dock-ms__channel-note--error { color: var(--error); }
+.dock-ms__channel-note--muted { color: var(--dock-text-dim); }
+
+.dock-ms__key-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--warning);
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.dock-ms__key-link:disabled {
+  opacity: 0.5;
+}
+
+.dock-ms__switch-pill {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  width: 36px;
+  height: 20px;
+  padding: 2px;
+  border: 0;
+  border-radius: var(--radius-full);
+  background: var(--text-disabled);
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.dock-ms__switch-pill[aria-checked="true"] {
+  background: var(--primary);
+}
+
+.dock-ms__switch-pill:disabled {
+  opacity: 0.5;
+}
+
+.dock-ms__switch-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: #ffffff;
+  transition: transform var(--transition);
+}
+
+.dock-ms__switch-pill[aria-checked="true"] .dock-ms__switch-dot {
+  transform: translateX(16px);
+}
+
+.dock-ms__empty {
+  margin: 8px 0 0;
+  color: var(--dock-text-dim);
+  font-size: 12px;
+}
+
+/* Pop-up lists */
+.dock-ms-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 60;
+  display: flex;
+  flex-direction: column;
+  width: max-content;
+  min-width: 200px;
+  max-width: 260px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.dock-ms-menu--up {
+  top: auto;
+  bottom: calc(100% + 4px);
+}
+
+.dock-ms-menu--full {
+  left: 0;
+  width: auto;
+  max-width: none;
+  max-height: 280px;
+  overflow-y: auto;
+}
+
+.dock-ms-menu__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text);
+  font-size: 12px;
+  font-weight: 500;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dock-ms-menu__row > span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.dock-ms-menu__row > svg {
+  flex: none;
+}
+
+.dock-ms-menu__row:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.dock-ms-menu__row:disabled {
+  opacity: 0.45;
+}
+
+.dock-ms .dock-ms-menu__row:focus-visible {
+  outline-offset: -2px;
+}
+
+.dock-ms-menu__row--danger {
+  color: var(--error);
+}
+
+.dock-ms-menu__copy {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+.dock-ms-menu__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+}
+
+.dock-ms-menu__meta,
+.dock-ms-menu__hint {
+  color: var(--dock-text-dim);
+  font-size: 11px;
+}
+
+.dock-ms-menu__hint {
+  margin: 4px 0 0;
+  padding: 8px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Footer: stays in view while a long channel list scrolls under it. */
+.dock-ms__footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: auto;
+  padding: 12px 0;
+  border-top: 1px solid var(--border-strong);
+  background: var(--dock-bg);
+}
+
+@media (max-height: 440px) {
+  .dock-ms {
+    scroll-padding-bottom: 16px;
+  }
+
+  .dock-ms__footer {
+    position: static;
+  }
+}
+
+.dock-ms__summary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.dock-ms__summary > svg {
+  flex: none;
+}
+
+.dock-ms__summary--ok > svg { color: var(--success); }
+.dock-ms__summary--warning > svg { color: var(--warning); }
+.dock-ms__summary--idle { color: var(--dock-text-dim); }
+
+.dock-ms__detail {
+  margin: 0;
+  color: var(--dock-text-dim);
+  font-size: 11px;
+  text-align: center;
+}
+
+.dock-ms__primary {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 40px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.25;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+.dock-ms__primary > svg {
+  flex: none;
+}
+
+.dock-ms__primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}
+
+.dock-ms__primary--stop {
+  background: var(--error-pressed);
+}
+
+.dock-ms__primary--stop:hover:not(:disabled) {
+  background: var(--error-pressed);
+  filter: brightness(1.12);
+}
+
+.dock-ms__primary:disabled {
+  opacity: 0.5;
+}
+
+.dock-ms .dock-ms__primary[aria-busy="true"] {
+  opacity: 0.85;
+  cursor: progress;
+}
+
+.dock-ms__sync {
+  align-self: center;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 28px;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text-dim);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background var(--transition), color var(--transition);
+}
+
+.dock-ms__sync:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--dock-text);
+}
+
+.dock-ms__sync--due {
+  color: var(--accent-blue);
+}
+
+.dock-ms__sync:disabled {
+  opacity: 0.5;
+}
+
+.dock-ms__message {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 12px;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+  color: var(--dock-text);
+  font-size: 12px;
+}
+
+.dock-ms__message > svg {
+  flex: none;
+  margin-top: 1px;
+  color: var(--accent-blue);
+}
+
+.dock-ms__message--success { background: var(--success-bg); border-color: var(--success-border); }
+.dock-ms__message--success > svg { color: var(--success); }
+.dock-ms__message--error { background: var(--error-bg); border-color: var(--error-border); }
+.dock-ms__message--error > svg { color: var(--error); }
+
+/* Dialogs (drawn outside .dock-ms, on the page body). Forms read from the left, so the shared
+   dialog's centred title and full-width buttons are laid out as title / fields / Cancel + Save. */
+.mce-modal.dock-ms-dialog {
+  font-family: var(--font-body);
+  align-items: stretch;
+  scroll-padding-bottom: 92px;
+  max-height: calc(100vh - 24px);
+  max-height: calc(100dvh - 24px);
+  padding: 16px;
+  overflow-y: auto;
+  text-align: left;
+}
+
+.dock-ms-dialog .mce-modal__title {
+  margin: 0 40px 12px 0;
+  font-size: 14px;
+  line-height: 1.2;
+}
+
+.dock-ms-dialog .mce-modal__close {
+  width: 32px;
+  height: 32px;
+  color: var(--text-primary);
+}
+
+.dock-ms-dialog .mce-modal__close svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* Cancel and Save stay in view while the fields scroll in a short dock. */
+.dock-ms-dialog .mce-modal__actions {
+  position: sticky;
+  bottom: -16px;
+  z-index: 1;
+  justify-content: flex-end;
+  margin: 0 -16px -16px;
+  padding: 16px;
+  width: auto;
+  background: var(--mce-modal-bg);
+}
+
+.dock-ms-dialog .mce-modal__btn {
+  flex: 0 1 auto;
+  min-height: 36px;
+  font-size: 12px;
+}
+
+.dock-ms-dialog .mce-modal__btn--primary {
+  min-width: 50%;
+}
+
+.dock-ms-dialog .mce-modal__btn--ghost,
+.dock-ms-dialog .mce-modal__btn--ghost:hover:not(:disabled) {
+  border-color: transparent;
+}
+
+.dock-ms-dialog .mce-modal__btn--ghost:not(:hover) {
+  background: transparent;
+}
+
+.dock-ms-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: var(--text-primary);
+}
+
+.dock-ms-form__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.dock-ms-form__label {
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dock-ms-form input,
+.dock-ms-form select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.dock-ms-form input::placeholder {
+  color: var(--text-muted);
+}
+
+.dock-ms-form .dock-ms-form__mono {
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.dock-ms-form .dock-ms-form__mono::placeholder {
+  font-family: var(--font-body);
+}
+
+.dock-ms-form input:focus-visible,
+.dock-ms-form select:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+  box-shadow: none;
+}
+
+.dock-ms-form input[aria-invalid="true"] {
+  border-color: var(--error);
+}
+
+.dock-ms-form__error {
+  margin: 0;
+  color: var(--error);
+  font-size: 11px;
+}
+
+.dock-ms-form__platform,
+.dock-ms-form__key {
+  position: relative;
+}
+
+.dock-ms-form .dock-ms-form__platform select {
+  height: 40px;
+  padding: 0 36px 0 48px;
+  appearance: none;
+  -webkit-appearance: none;
+  background-image: none;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dock-ms-form__platform-icon,
+.dock-ms-form__chevron {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  pointer-events: none;
+}
+
+.dock-ms-form__platform-icon { left: 16px; }
+.dock-ms-form__chevron { right: 12px; }
+
+.dock-ms-form .dock-ms-form__key input {
+  padding-right: 48px;
+}
+
+.dock-ms-form__eye {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 32px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-primary);
+  cursor: pointer;
+}
+
+.dock-ms-form__eye:hover {
+  background: var(--surface-hover);
+}
+
+.dock-ms-form__help,
+.dock-ms-form__advanced {
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+}
+
+.dock-ms-form__help {
+  border-color: var(--primary-soft-border);
+  background: var(--primary-soft);
+}
+
+.dock-ms-form__fold {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dock-ms-form__help .dock-ms-form__fold > span {
+  color: var(--accent-blue);
+}
+
+.dock-ms-form__advanced .dock-ms-form__fold:hover {
+  background: var(--surface-hover);
+}
+
+.dock-ms-form__help-body,
+.dock-ms-form__advanced-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 4px 12px 16px;
+  font-size: 12px;
+}
+
+.dock-ms-form__help-body p {
+  margin: 0;
+}
+
+.dock-ms-form__open {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 36px;
+  padding: 8px 12px;
+  border: 1px solid var(--accent-blue);
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.dock-ms-form__open:hover {
+  background: var(--primary-soft);
+}
+
+.dock-ms-form__steps {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.dock-ms-form__steps li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.dock-ms-form__step-dot {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-blue);
+  color: var(--surface);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.dock-ms-form__colors {
+  display: flex;
+  gap: 12px;
+  padding: 4px;
+}
+
+.dock-ms-form__color-dot {
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  cursor: pointer;
+}
+
+.dock-ms-form__color-dot[aria-checked="true"] {
+  outline: 2px solid var(--text-primary);
+  outline-offset: 2px;
+}
+
+.dock-ms-form__eye:focus-visible,
+.dock-ms-form__fold:focus-visible,
+.dock-ms-form__open:focus-visible,
+.dock-ms-form__color-dot:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.dock-ms-switch {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  padding: 8px 0;
+  color: var(--text-muted);
+}
+
+.dock-ms-switch__side {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 112px;
+  color: var(--text-primary);
+  font-size: 12px;
+  font-weight: 600;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.dock-ms-switch__side .dock-ms-avatar {
+  color: #ffffff;
+}
+
+.dock-ms-switch__remember {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+  cursor: pointer;
+}

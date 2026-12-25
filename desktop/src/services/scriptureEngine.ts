@@ -1204,6 +1204,7 @@ export class ScriptureDetectionEngine {
           5,
           undefined,
           useClosestFallback ? CLOSEST_QUOTE_SEARCH_MIN_SCORE : undefined,
+          signal,
         );
         rankedSearchResults = globalRankedResults;
         if (signal.aborted) return [];
@@ -1233,6 +1234,7 @@ export class ScriptureDetectionEngine {
             5,
             searchScope,
             useClosestFallback ? CLOSEST_QUOTE_SEARCH_MIN_SCORE : undefined,
+            signal,
           );
           rankedSearchResults = scopedRankedResults.length > 0 ? scopedRankedResults : globalRankedResults;
           if (signal.aborted) return [];

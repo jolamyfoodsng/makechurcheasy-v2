@@ -19,6 +19,7 @@ import {
   DOCK_MEDIA_AUDIO_SOURCE,
   getSceneMediaSourceName,
 } from "../dockObsClient";
+import { isObsDisconnectedError } from "../obsConnectPrompt";
 import { ensureObsConnected } from "../obsConnectionGuard";
 import { dockClient } from "../../services/dockBridge";
 import type { DockStagedItem } from "../dockTypes";
@@ -5386,7 +5387,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                         </button>
                       </div>
                     )}
-                    {sendError && (
+                    {sendError && !isObsDisconnectedError(sendError) && (
                       <div className="dock-media-send-error">
                         <Icon name="error_outline" size={13} />
                         <span>{sendError}</span>
@@ -5475,7 +5476,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                 </button>
               </div>
             )}
-            {sendError && (
+            {sendError && !isObsDisconnectedError(sendError) && (
               <div className="dock-media-send-error">
                 <Icon name="error_outline" size={13} />
                 <span>{sendError}</span>

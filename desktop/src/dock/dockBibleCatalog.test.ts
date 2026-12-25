@@ -144,6 +144,22 @@ describe("dockBibleCatalog — getTranslationDirectiveSuggestions", () => {
   });
 });
 
+describe("dockBibleCatalog — curated list", () => {
+  // These ids once pointed at Bibles the live catalog does not have, so every download failed.
+  it("does not offer catalog ids that no longer exist", () => {
+    const missing = [
+      "53a1fe73-671c-300e-362c-fa94d8bc0734", "d31317ae-8547-5e92-3c87-897ea4f9c522",
+      "a68f6bf2-628a-7c9c-2fe1-24891b29a286", "1b0337b5-22d7-b7d6-7c0b-33c94d03e945",
+      "1cb0616b-ebcc-d88e-61c0-eb26c483d3e3", "3d9f3794-2790-2508-3cfc-5b6531393630",
+      "8f7bfa69-1c9f-3a05-a827-84bc46313b5e", "9b36d0bc-5221-508b-aa58-54c34a2e5d7a",
+      "211832bc-2234-582d-a2f0-f942ba6017b2",
+    ];
+    const ids = POPULAR_CATALOG_BIBLES.map((bible) => bible.id);
+    expect(ids.filter((id) => missing.includes(id))).toEqual([]);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+});
+
 describe("dockBibleCatalog — TPT (English Passion Bible) search", () => {
   const tpt = { abbr: "TPT", name: "The Passion Translation", language: "English" };
 

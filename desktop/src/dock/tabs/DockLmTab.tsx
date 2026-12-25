@@ -8,6 +8,7 @@ import { Copy, Edit2, MonitorUp, Check, StickyNote, MoreHorizontal, X, MicOff, S
 import ModalDialog, { ModalPanel } from "../../components/ModalDialog";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { dockObsClient, type DockObsStatus } from "../dockObsClient";
+import { promptIfObsDisconnected } from "../obsConnectPrompt";
 import {
   dockClient,
   DOCK_BIBLE_LIVE_THEME_KEY,
@@ -963,8 +964,10 @@ export default function DockLmTab({
     // Open the Bible browser source and put it on top first, exactly as a click in the Bible tab does.
     // Without this a verse could be written to a source that OBS still had hidden or buried under others,
     // so it showed in the app but never on the output.
+    // Not awaited: it holds the source hidden until this verse has been delivered, so waiting for it
+    // here made the first verse after a clear or a Dock reload three seconds late.
     if (!presentationLinkMode) {
-      await dockObsClient.ensureModuleSourceOpenAndOnTop("bible", overlayMode).catch(() => { });
+      void dockObsClient.ensureModuleSourceOpenAndOnTop("bible", overlayMode).catch(() => { });
     }
 
     if (presentationLinkMode) {
@@ -1119,6 +1122,7 @@ export default function DockLmTab({
     // reconnect. If OBS looks disconnected, try to reconnect once before giving up, so the button
     // keeps working instead of being greyed out with no explanation.
     if (!presentationLinkMode && !dockObsClient.isConnected) {
+      promptIfObsDisconnected();
       try {
         await dockObsClient.connect();
       } catch {
@@ -1190,6 +1194,7 @@ export default function DockLmTab({
     // Same as the verse buttons: check the live connection and try to reconnect, rather than trusting
     // a possibly stale copy of the status.
     if (!presentationLinkMode && !dockObsClient.isConnected) {
+      promptIfObsDisconnected();
       try {
         await dockObsClient.connect();
       } catch {

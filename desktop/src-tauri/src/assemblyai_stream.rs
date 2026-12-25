@@ -95,7 +95,10 @@ const TARGET_RATE: u32 = 16_000;
 const CHUNK_MS: u64 = 50;
 const WS_CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 const WS_HEARTBEAT_INTERVAL: Duration = Duration::from_secs(5);
-const WS_IDLE_TIMEOUT: Duration = Duration::from_secs(60);
+// A ping goes out every 5 s and the service answers each one, also while nobody
+// speaks, so 20 s without a single message means the connection is dead. At 60 s
+// a lost internet connection cost a minute of missed verses before reconnecting.
+const WS_IDLE_TIMEOUT: Duration = Duration::from_secs(20);
 const WS_WRITE_TIMEOUT: Duration = Duration::from_secs(5);
 const WS_CLOSE_TIMEOUT: Duration = Duration::from_secs(2);
 /// Longest the stop command waits for the speech task before ending it.
@@ -209,6 +212,20 @@ const REALTIME_KEYTERMS: &[&str] = &[
 struct StreamBox(Option<cpal::Stream>);
 unsafe impl Send for StreamBox {}
 unsafe impl Sync for StreamBox {}
+
+impl StreamBox {
+    /// Stop the microphone, then drop it. Dropping alone is not enough: for a microphone that is
+    /// not the system default, cpal 0.15 on macOS keeps a second handle to the stream, so it goes
+    /// on calling back. Those leftover callbacks share this thread's audio buffer and keep emptying
+    /// it, so the next session hears nothing.
+    fn release(&mut self) {
+        if let Some(stream) = self.0.take() {
+            if let Err(error) = stream.pause() {
+                eprintln!("[Voice Stream] could not stop the microphone: {error}");
+            }
+        }
+    }
+}
 
 #[derive(Clone, Copy)]
 struct RealtimeProfile {
@@ -481,6 +498,7 @@ pub async fn start_assemblyai_stream(
     // Store stream and state.
     {
         let mut s = state.stream.lock().map_err(|e| e.to_string())?;
+        s.release();
         s.0 = Some(stream);
     }
     {
@@ -545,7 +563,7 @@ pub async fn start_assemblyai_stream(
         // A network close can end the WebSocket without an explicit stop command.
         // Release the microphone and start guard so the UI can reconnect immediately.
         if let Ok(mut stream) = task_stream.lock() {
-            stream.0 = None;
+            stream.release();
         }
         if let Ok(mut is_streaming) = task_is_streaming.lock() {
             *is_streaming = false;
@@ -1094,7 +1112,7 @@ pub async fn stop_assemblyai_stream(state: State<'_, AssemblyAiStreamState>) -> 
     // Drop the mic stream — stops cpal callbacks immediately.
     {
         let mut s = state.stream.lock().map_err(|e| e.to_string())?;
-        s.0 = None;
+        s.release();
     }
 
     // Signal the WS task to shut down.

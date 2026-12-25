@@ -274,7 +274,7 @@ export default function BibleLibrary({
       lang: string,
       filesize: number
     ) => {
-      const isInstalled = isCatalogBibleInstalled(installed, catalogId, abbr);
+      const isInstalled = isCatalogBibleInstalled(installed, catalogId, abbr, { name, language: lang });
       if (isInstalled) return;
 
       const existing = downloads.get(catalogId);
@@ -363,8 +363,8 @@ export default function BibleLibrary({
     setDownloads((prev) => {
       let changed = false;
       const next = new Map(prev);
-      for (const [catalogId, state] of next) {
-        if (isCatalogBibleInstalled(installed, catalogId, state.abbr)) {
+      for (const catalogId of next.keys()) {
+        if (installed.some((entry) => entry.id === catalogId)) {
           next.delete(catalogId);
           changed = true;
         }
@@ -759,7 +759,7 @@ export default function BibleLibrary({
               <div className="bible-library-list">
                 {catalogResult.items.map((bible) => {
                   const abbr = deriveBibleAbbr(bible);
-                  const isInst = isCatalogBibleInstalled(installed, bible.id, abbr);
+                  const isInst = isCatalogBibleInstalled(installed, bible.id, abbr, bible);
                   const dl = downloads.get(bible.id);
 
                   return (

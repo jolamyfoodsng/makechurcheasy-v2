@@ -65,7 +65,7 @@ export const AUTO_DOWNLOAD_BIBLES: { id: string; abbr: string; name: string }[] 
   { id: "837ae1f9-fc5c-8398-88f9-6a14476aff0f", abbr: "KJV", name: "King James Version" },
   { id: "2824e81a-64f2-5cb7-d095-da69082bb75d", abbr: "ASV", name: "American Standard Version" },
   { id: "6a3d46ba-f05a-8a56-ced9-f71e3abd6683", abbr: "NKJV", name: "New King James Version" },
-  { id: "db71260d-d438-0a7d-d546-f7b07d45a98e", abbr: "ERV", name: "English Revised Version" },
+  { id: "db71260d-d438-0a7d-d546-f7b07d45a98e", abbr: "ERV", name: "Easy-to-Read Version" },
 ];
 
 // ---------------------------------------------------------------------------

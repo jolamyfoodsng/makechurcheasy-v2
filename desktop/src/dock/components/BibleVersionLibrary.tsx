@@ -272,7 +272,7 @@ export default function BibleVersionLibrary({
       }));
 
       try {
-        await downloadBibleInDock(
+        const record = await downloadBibleInDock(
           item,
           availableTranslations.length,
           (progress, status) => {
@@ -289,7 +289,7 @@ export default function BibleVersionLibrary({
         }));
 
         await onTranslationsReload?.();
-        onVersionChange(item.abbr);
+        onVersionChange(record.abbr);
 
         setTimeout(() => {
           setIsOpen(false);

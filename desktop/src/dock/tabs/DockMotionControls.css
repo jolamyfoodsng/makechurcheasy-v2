@@ -1,0 +1,285 @@
+/* Style & timing: the one folding section of the Dock lower-third editor, and its action buttons. */
+
+.dock-lt-style {
+  margin-top: 8px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: var(--dock-surface);
+  color: var(--dock-text);
+}
+
+.dock-lt-style__head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+}
+
+.dock-lt-style__head > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.dock-lt-style__head:hover {
+  background: var(--dock-surface-hover);
+}
+
+.dock-lt-style--open .dock-lt-style__head {
+  border-bottom: 2px solid var(--dock-accent);
+  border-radius: var(--radius) var(--radius) 0 0;
+}
+
+.dock-lt-style__body {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+  align-items: end;
+  padding: 12px;
+}
+
+.dock-lt-style__wide {
+  grid-column: 1 / -1;
+}
+
+.dock-lt-style__speaker {
+  margin-top: 8px;
+}
+
+.dock-lt-style__body label:not(.dock-lt-style__colour),
+.dock-lt-style__speaker label {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--dock-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.dock-lt-style__body select,
+.dock-lt-style__body input[type="number"],
+.dock-lt-style__speaker select {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background-color: var(--dock-input-bg);
+  color: var(--dock-text);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.dock-lt-style__body .dock-lt-style__custom {
+  margin-top: 4px;
+}
+
+.dock-lt-style__scale-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.dock-lt-style__body input[type="range"] {
+  display: block;
+  width: 100%;
+  margin: 0;
+  accent-color: var(--dock-accent);
+}
+
+.dock-lt-style__hint {
+  margin: -4px 0 0;
+  color: var(--dock-text-dim);
+  font-size: 12px;
+}
+
+.dock-lt-style__colours {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--dock-border);
+}
+
+.dock-lt-style__colour {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  min-height: 36px;
+  padding: 4px 8px;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 1.2;
+  cursor: pointer;
+}
+
+.dock-lt-style__colour:hover {
+  background: var(--dock-surface-hover);
+}
+
+.dock-lt-style__colour > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.dock-lt-style__colour input[type="color"] {
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 1px solid var(--dock-text-dim);
+  border-radius: var(--radius);
+  background: none;
+  cursor: pointer;
+}
+
+.dock-lt-style__colour input[type="color"]::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.dock-lt-style__colour input[type="color"]::-webkit-color-swatch {
+  border: 0;
+  border-radius: 3px;
+}
+
+/* Apply to: This slot | All slots */
+.dock-lt-scope {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.dock-lt-scope__label {
+  color: var(--dock-text);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.dock-lt-scope__options {
+  display: flex;
+  flex: 0 1 200px;
+  min-width: 0;
+  border: 1px solid var(--dock-border);
+  border-radius: var(--radius);
+  background: var(--dock-input-bg);
+}
+
+.dock-lt-scope__option {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--dock-text-dim);
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.dock-lt-scope__option:hover {
+  color: var(--dock-text);
+}
+
+.dock-lt-scope__option[aria-checked="true"] {
+  background: var(--dock-accent);
+  color: #ffffff;
+}
+
+.dock-lt-style__head:focus-visible,
+.dock-lt-scope__option:focus-visible,
+.dock-lt-style__colour:focus-within,
+.dock-lt-style__body select:focus-visible,
+.dock-lt-style__body input:focus-visible,
+.dock-lt-style__speaker select:focus-visible {
+  outline: 2px solid var(--dock-accent);
+  outline-offset: 1px;
+}
+
+/* Reach the list's edge, past its 8px padding, so scrolling fields never peek out under the buttons. */
+.dock-mv-tab__list .dock-lt-editor-layout > .dock-lt-editor-layout__bar {
+  bottom: -8px;
+}
+
+/* Send to OBS, then Animate out under it, both full width. */
+.dock-lt-editor-layout__bar > .dock-lt-send-btn,
+.dock-lt-editor-layout__bar > .dock-lt-out-btn {
+  min-height: 40px;
+  font-size: 14px;
+  gap: 8px;
+}
+
+.dock-lt-editor-layout__bar > .dock-lt-preview-btn {
+  width: 40px;
+  min-height: 40px;
+  padding: 0;
+}
+
+.dock-lt-editor-layout__bar > .dock-lt-out-btn {
+  flex: 1 1 100%;
+  background: transparent;
+}
+
+.dock-lt-editor-layout__bar > .dock-lt-out-btn:hover:not(:disabled) {
+  background: var(--dock-surface-hover);
+}
+
+/* Sent to another scene: the scene name shortens, so the button always fits a narrow dock. */
+.dock-lt-editor-layout__bar > .dock-lt-send-btn {
+  min-width: 0;
+}
+
+.dock-lt-send-btn > * {
+  flex: none;
+}
+
+.dock-lt-send-btn > .dock-scene-route-send-btn__route-badge {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+/* A short dock gets shorter buttons, side by side when both fit, so the text boxes keep their room. */
+@media (max-height: 560px) {
+  .dock-lt-editor-layout__bar > .dock-lt-send-btn,
+  .dock-lt-editor-layout__bar > .dock-lt-preview-btn,
+  .dock-lt-editor-layout__bar > .dock-lt-out-btn {
+    min-height: 32px;
+    font-size: 12px;
+  }
+}
+
+@media (max-height: 560px) and (min-width: 340px) {
+  .dock-lt-editor-layout__bar > .dock-lt-out-btn {
+    flex: 1 1 0;
+  }
+
+  /* The scene name needs the room: Send keeps its own row and Animate out goes below. */
+  .dock-lt-editor-layout__bar > .dock-lt-send-btn.dock-scene-route-send-btn--routed {
+    flex-basis: calc(100% - 48px) !important;
+  }
+}

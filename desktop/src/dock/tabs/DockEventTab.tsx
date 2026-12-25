@@ -9,6 +9,7 @@ import { useState, useCallback, useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { DockStagedItem, DockEvent } from "../dockTypes";
 import { dockObsClient, type DockLTThemeRef } from "../dockObsClient";
+import { promptIfObsDisconnected } from "../obsConnectPrompt";
 import DockLTThemePicker from "../components/DockLTThemePicker";
 import Icon from "../DockIcon";
 import { requireEntitlement } from "../dockEntitlement";
@@ -65,6 +66,7 @@ export default function DockEventTab({ staged, onStage }: Props) {
 
     // Auto-reconnect if not connected
     if (!dockObsClient.isConnected) {
+      promptIfObsDisconnected();
       await dockObsClient.connect();
     }
     if (!dockObsClient.isConnected) return;

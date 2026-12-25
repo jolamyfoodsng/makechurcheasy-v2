@@ -1852,6 +1852,16 @@ export interface BroadcastDiscount {
 }
 
 /** The email an admin sends from Admin > Broadcast Email to a chosen audience. */
+/**
+ * Preview text for inboxes and phone notifications. Some mail apps skip anything marked
+ * `display:none`, so this is squeezed to no height instead. The blank characters after it
+ * fill the rest of the preview, so the body of the email does not run on behind it.
+ */
+function previewTextBlock(text: string): string {
+  const filler = "&#847;&zwnj;&nbsp;".repeat(120);
+  return `<div style="max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${C.page};">${escapeEmailText(text)}${filler}</div>`;
+}
+
 export function adminBroadcastEmail(params: AdminBroadcastEmailParams): SendEmailOptions {
   const { toEmail, subject, bodyText, bodyHtml, unsubscribeUrl, discount } = params;
   // A discount email always ends with a button that opens the plans page with the code applied.
@@ -1885,8 +1895,8 @@ export function adminBroadcastEmail(params: AdminBroadcastEmailParams): SendEmai
   return {
     to: toEmail,
     subject,
-    // The hidden first line of the email is what inboxes show as the preview text.
-    html: preheader ? html.replace(`{{brand.appName}} - ${subject}`, () => escapeEmailText(preheader)) : html,
+    // The unseen first line of the email is what inboxes show as the preview text.
+    html: preheader ? html.replace(/<div style="display:none;[^>]*>[\s\S]*?<\/div>/, () => previewTextBlock(preheader)) : html,
   };
 }
 

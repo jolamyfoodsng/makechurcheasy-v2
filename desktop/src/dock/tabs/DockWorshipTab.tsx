@@ -17,6 +17,7 @@ import {
   type DockTabContentPushData,
 } from "../dockObsClient";
 import { ensureObsConnected } from "../obsConnectionGuard";
+import { isObsDisconnectedError, promptIfObsDisconnected } from "../obsConnectPrompt";
 import { BUILTIN_THEMES } from "../../bible/themes/builtinThemes";
 import {
   DOCK_THEME_SYNC_EVENT,
@@ -1043,6 +1044,19 @@ function DockWorshipSlideEditorDialog({
     handleKeyDown: handleUndoRedoKeyDown,
   } = useTextUndoRedo(initialText);
 
+  // A blank line starts a new slide, so space inside a slide is a line holding an
+  // invisible character (U+2800) that the splitter does not treat as blank.
+  const insertSpaceLine = () => {
+    const box = document.getElementById("dock-worship-slide-text") as HTMLTextAreaElement | null;
+    if (!box) return;
+    box.focus();
+    const { selectionStart, selectionEnd, value } = box;
+    const before = selectionStart === 0 || value[selectionStart - 1] === "\n" ? "" : "\n";
+    const after = value[selectionEnd] === "\n" ? "" : "\n";
+    // insertText keeps the box's own cursor and undo behaviour.
+    document.execCommand("insertText", false, `${before}\u2800${after}`);
+  };
+
   const handleFormat = useCallback((action: LyricsFormatAction) => {
     setText(applyLyricsFormat(text, action), true);
   }, [text, setText]);
@@ -1085,6 +1099,14 @@ function DockWorshipSlideEditorDialog({
                 title={t("common.redo")}
                 aria-label={t("common.redo")}>
                 <Icon name="redo" size={12} />
+              </button>
+              <button
+                type="button"
+                className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--case"
+                onClick={insertSpaceLine}
+                title={t("worship.addSpaceHint", "Add space inside this slide (Shift+Enter)")}
+                aria-label={t("worship.addSpaceHint", "Add space inside this slide (Shift+Enter)")}>
+                <span>{t("worship.addSpace", "Add space")}</span>
               </button>
               <button type="button" className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--icon" onClick={() => handleFormat("clean")} title={t("worship.cleanText")} aria-label={t("worship.cleanText")}>
                 <Icon name="auto_fix_high" size={12} />
@@ -1131,9 +1153,17 @@ function DockWorshipSlideEditorDialog({
               onKeyDown={(event) => {
                 handleUndoRedoKeyDown(event);
                 if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+                if (event.key === "Enter" && event.shiftKey) {
+                  event.preventDefault();
+                  insertSpaceLine();
+                }
               }}
               onChange={setText}
             />
+            <p className="dock-lyrics-hint">
+              <span><kbd>Enter</kbd> <kbd>Enter</kbd> {t("worship.hintNewSlide", "starts a new slide")}</span>
+              <span><kbd>Shift</kbd> + <kbd>Enter</kbd> {t("worship.hintSpace", "adds space on the same slide")}</span>
+            </p>
           </div>
         </div>
         <div className="dock-dialog__footer">
@@ -2983,6 +3013,7 @@ function DockWorshipTab({
         setPendingWorshipRouteConfirm({ idx, options });
         return;
       }
+      if (!presentationLinkMode) promptIfObsDisconnected();
       void dockObsClient.ensureModuleSourceOpenAndOnTop("worship", fullscreenOnlyMode ? "fullscreen" : overlayMode);
       const payload = buildSectionPayload(idx, options);
       if (!payload) return;
@@ -5463,7 +5494,7 @@ function DockWorshipTab({
               {/* Output Controls */}
               {selectedSong && (
                 <section className="dock-console-panel dock-console-panel--deck dock-console-panel--deck-static dock-console-panel--deck-worship">
-                  {actionError && (
+                  {actionError && !isObsDisconnectedError(actionError) && (
                     <div className="dock-action-error dock-action-error--console">
                       <Icon name="warning" size={14} />
                       <span style={{ flex: 1 }}>{actionError}</span>

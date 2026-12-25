@@ -1677,7 +1677,9 @@ export class LmDockService {
     this.snapshot = {
       status: "requesting-mic",
       candidates: [],
-      queue: [],
+      // A reconnect is the same service: the verses already heard must stay on
+      // the operator's list, not vanish because the internet blinked.
+      queue: options.reconnect ? this.snapshot.queue : [],
       suggestions: [],
       latestMatch: null,
       matching: false,

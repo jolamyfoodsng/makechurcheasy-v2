@@ -287,8 +287,20 @@
 
 .dock-btm-toolbar__row--centered {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The side groups never shrink below their buttons; the middle button gives way instead. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
+}
+
+.dock-btm-toolbar__center > button {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.dock-btm-toolbar__center .dock-bible-reader__quick-edit-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dock-btm-toolbar__row--centered .dock-btm-segmented {

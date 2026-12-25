@@ -333,6 +333,15 @@
   flex: none;
 }
 
+.dock-verse-off-screen-notice .dock-display-output-notice__text {
+  overflow-wrap: anywhere;
+}
+
+/* Both use the same spot. A display message lasts a few seconds, then the verse warning is back. */
+.dock-display-output-notice:not(.dock-verse-off-screen-notice) ~ .dock-verse-off-screen-notice {
+  display: none;
+}
+
 .dock-display-output-notice.is-info {
   border-color: color-mix(in srgb, var(--dock-accent) 45%, var(--dock-border));
 }

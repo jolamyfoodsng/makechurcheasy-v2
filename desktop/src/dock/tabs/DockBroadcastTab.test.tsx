@@ -1,8 +1,8 @@
-import { describe, expect, it, vi, beforeEach } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import DockBroadcastTab from "./DockBroadcastTab";
+import { ChannelDialog } from "./DockBroadcastDialogs";
 
-// Mock dockObsClient
 vi.mock("../dockObsClient", () => ({
   dockObsClient: {
     isConnected: true,
@@ -13,50 +13,70 @@ vi.mock("../dockObsClient", () => ({
   },
 }));
 
-describe("DockBroadcastTab UI & Visual Leading", () => {
-  beforeEach(() => {
-    vi.clearAllMocks();
-  });
+describe("DockBroadcastTab", () => {
+  const html = renderToStaticMarkup(<DockBroadcastTab />);
 
-  it("renders with Step 1 (Profile), Step 2 (Channels), and Step 3 (Broadcast action)", () => {
-    const html = renderToStaticMarkup(<DockBroadcastTab />);
-    
-    // Step 1: Profile section
-    expect(html).toContain("Profile");
-    // Profiles are added on the Broadcast page of the app, not in the dock.
-    expect(html).not.toContain("New Profile");
+  it("shows the connection, the profile, its channels and one main button", () => {
+    expect(html).toContain("Multi-Stream");
+    expect(html).toContain("OBS connected");
     expect(html).toContain("Sunday");
-
-    // Step 2: Channels section
-    expect(html).toContain("Channels");
-    expect(html).toContain("Add Channel");
     expect(html).toContain("Church Main YouTube");
-    expect(html).toContain("YouTube Live • Primary YouTube ingest server");
-
-    // Step 3: Broadcast Master Action
-    expect(html).toContain("OBS Connected");
-    expect(html).toContain("Enter Stream Key to Start");
+    expect(html).toContain("Church Facebook Page");
+    expect(html).toContain("Add a stream key to go live");
+    expect(html.match(/dock-ms__primary/g)).toHaveLength(1);
+    expect(html).toContain("Sync with OBS");
   });
 
-  it("strictly enforces zero occurrences of the forbidden word", () => {
-    const html = renderToStaticMarkup(<DockBroadcastTab />);
-    expect(html.toLowerCase()).not.toContain("sanctuary");
+  it("asks for a stream key on each channel that has none", () => {
+    expect(html).toContain('aria-label="Add stream key for Church Main YouTube"');
+    expect(html).toContain('aria-label="Add stream key for Church Facebook Page"');
   });
 
-  it("renders sleek multi-streaming quota badge in header instead of bulky card", () => {
-    const html = renderToStaticMarkup(<DockBroadcastTab />);
-    // Bulky card has been removed in favor of sleek header badge
-    expect(html).not.toContain("OBS Multistream");
-    // Free plan shows 1 channel badge
+  it("shows the Free plan's one channel, and leaves adding profiles to the app", () => {
     expect(html).toContain("1 channel");
+    expect(html).not.toContain("New Profile");
   });
 
-  it("does not render ugly raw socket URLs or fraction counters", () => {
-    const html = renderToStaticMarkup(<DockBroadcastTab />);
-    // Fraction counters like (2/2) should be gone
-    expect(html).not.toContain("(2/2)");
-    expect(html).not.toContain("(1/1)");
-    // Raw rtmp URLs should not appear in visible channel subtitle
-    expect(html).not.toContain("rtmps://live-api-s.facebook.com:443/rtmp/");
+  it("never shows server addresses, vendor names or the forbidden word", () => {
+    expect(html).not.toContain("rtmp");
+    expect(html.toLowerCase()).not.toContain("cloudflare");
+    expect(html.toLowerCase()).not.toContain(["sanc", "tuary"].join(""));
+  });
+
+  it("hides the stream key in the channel form until Show is pressed", () => {
+    const form = renderToStaticMarkup(
+      <ChannelDialog
+        channel={{ id: "c", name: "Main", platform: "youtube", streamKey: "abcd", serverUrl: "auto", enabled: true }}
+        focusKey
+        onSave={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(form).toContain('type="password"');
+    expect(form).toContain("Show stream key");
+    // The key is already there, so the help starts folded; Advanced settings always does.
+    expect(form).not.toContain("Open YouTube Studio");
+    expect(form).toContain("Advanced settings");
+  });
+
+  it("never blocks Save because of an address that was saved earlier", () => {
+    const form = renderToStaticMarkup(
+      <ChannelDialog
+        channel={{ id: "c", name: "Main", platform: "custom", streamKey: "k", serverUrl: "live.example.com/app", enabled: true }}
+        onSave={() => undefined}
+        onClose={() => undefined}
+      />,
+    );
+    expect(form).toContain("live.example.com/app");
+    expect(form).not.toMatch(/disabled=""/);
+    expect(form).not.toContain("Start the address with");
+  });
+
+  it("walks a new channel through finding its key", () => {
+    const form = renderToStaticMarkup(<ChannelDialog channel={null} onSave={() => undefined} onClose={() => undefined} />);
+    expect(form).toContain("Add channel");
+    expect(form).toContain("Where do I find my key?");
+    expect(form).toContain("Open YouTube Studio");
+    expect(form).toContain("Copy the stream key and paste it above.");
   });
 });

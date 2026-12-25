@@ -65,6 +65,8 @@ import { triggerTabSearchInput } from "../utils/searchShortcut";
 import { useDockDragDrop } from "./useDockDragDrop";
 import { useDockUpload } from "./useDockUpload";
 import { ensureObsConnected } from "./obsConnectionGuard";
+import { openObsConnectPrompt } from "./obsConnectPrompt";
+import DockObsConnectModal from "./components/DockObsConnectModal";
 import {
   getDeviceProfile,
   getRecommendedPollingInterval,
@@ -76,6 +78,7 @@ import { normalizeOBSWebSocketUrl } from "../services/obsWebSocketUrl";
 import DockDropOverlay from "./DockDropOverlay";
 import DockUploadToasts from "./DockUploadToasts";
 import DockDisplayOutputNotice from "./components/DockDisplayOutputNotice";
+import DockVerseOffScreenNotice from "./components/DockVerseOffScreenNotice";
 import { DockUpgradeModal } from "./components/DockUpgradeModal";
 import LoadingScreen from "../components/LoadingScreen";
 import DockBrowserZoomWarning from "./components/DockBrowserZoomWarning";
@@ -1613,7 +1616,8 @@ function DockPageContent({
                     className="dock-sidebar__item"
                     onClick={() => {
                       setShowSettingsMenu(false);
-                      setShowReconnectModal(true);
+                      if (obsConnected) setShowReconnectModal(true);
+                      else openObsConnectPrompt();
                     }}
                     title={t('page.connection')}>
                     <Icon name="link" size={16} />
@@ -2272,6 +2276,8 @@ function DockPageContent({
           </ModalDialog>
         )}
 
+        {!presentationLinkMode && <DockObsConnectModal />}
+
         {!presentationLinkMode && showReconnectModal && (
           <div className="dock-dialog-backdrop" onClick={() => setShowReconnectModal(false)}>
             <div className="dock-dialog dock-dialog--compact" onClick={(e) => e.stopPropagation()}>
@@ -2676,6 +2682,7 @@ function DockPageContent({
 
       {/* ── "Send to a display" problems (display missing or unplugged) ── */}
       <DockDisplayOutputNotice />
+      <DockVerseOffScreenNotice />
 
       {dockSaveFeedback && (
         <div className="dock-feedback-toast-stack" aria-live="polite" aria-atomic="true">

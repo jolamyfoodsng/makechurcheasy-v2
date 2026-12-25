@@ -14,6 +14,7 @@ import { getDefaultOBSUrl } from "./desktopConfig";
 import { resolveOBSWebSocketConfig } from "./obsConnectionSettings";
 import * as connTracker from "./obsConnectionTracker";
 import * as obsQueue from "./obsRequestQueue";
+import { failPendingRequestsOnClose } from "./obsPendingRequests";
 import {
   registerScene,
   registerInput,
@@ -132,7 +133,7 @@ class OBSService {
   private static MAX_RECONNECT_ATTEMPTS = 50;
 
   constructor() {
-    this.obs = new OBSWebSocket();
+    this.obs = failPendingRequestsOnClose(new OBSWebSocket());
 
     // When OBS closes the connection (e.g. brief network hiccup or OBS restart),
     // debounce before declaring disconnected — gives time for reconnect to succeed.

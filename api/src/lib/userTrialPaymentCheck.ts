@@ -6,7 +6,6 @@ import {
   trialEndingSoonEmail,
   trial1DayRemainingEmail,
   trialExpiredEmail,
-  subscriptionExpiringSoonEmail,
 } from "./emailTemplates";
 import {
   notifyTrialEndingSoon,
@@ -257,50 +256,14 @@ export async function runNearPaymentChecks(): Promise<UserTrialPaymentCheckResul
 
         if (!user || !user.email) continue;
 
+        // In-app notification only. The daily subscription-lifecycle job is the
+        // single sender of the expiry email; sending here too duplicated it.
         const planName = String(sub.plan || "Paid").toUpperCase();
         const hasReusableAuth = Boolean(sub.paystackAuthorizationReusable && sub.paystackAuthorizationCode);
 
-        if (hasReusableAuth && sub.autoRenew !== false) {
-          // Normal auto-renewal coming up
-          await sendEmail(
-            subscriptionExpiringSoonEmail({
-              userName: user.name || "there",
-              userEmail: user.email,
-              planName,
-              expiresAt: new Date(sub.currentPeriodEnd).toLocaleDateString("en-US", {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              }),
-              daysLeft,
-              plan: sub.plan,
-              billingCycle: sub.billingCycle,
-            })
-          ).catch((e) => console.warn("[runNearPaymentChecks] Send renewal reminder error:", e));
-
-          await notifySubscriptionExpiring(userId, planName, daysLeft);
-          stats.remindersSent++;
-        } else {
-          // Manual payment needed or autoRenew disabled — warn user access will revert to Free
-          await sendEmail(
-            subscriptionExpiringSoonEmail({
-              userName: user.name || "there",
-              userEmail: user.email,
-              planName,
-              expiresAt: new Date(sub.currentPeriodEnd).toLocaleDateString("en-US", {
-                month: "long",
-                day: "numeric",
-                year: "numeric",
-              }),
-              daysLeft,
-              plan: sub.plan,
-              billingCycle: sub.billingCycle,
-            })
-          ).catch((e) => console.warn("[runNearPaymentChecks] Send expiry warning error:", e));
-
-          await notifySubscriptionExpiring(userId, planName, daysLeft);
-          stats.warningsSent++;
-        }
+        await notifySubscriptionExpiring(userId, planName, daysLeft);
+        if (hasReusableAuth && sub.autoRenew !== false) stats.remindersSent++;
+        else stats.warningsSent++;
 
         await db.collection("subscriptions").updateOne(
           { _id: sub._id },

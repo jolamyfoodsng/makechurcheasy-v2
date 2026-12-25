@@ -1,11 +1,11 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("./mongodb", () => ({ default: Promise.resolve({}) }));
 vi.mock("./announcements", () => ({ createAnnouncement: vi.fn() }));
 vi.mock("./broadcastEmail", () => ({ createBroadcastCampaign: vi.fn() }));
 vi.mock("./db", () => ({ COLLECTIONS: {}, ensureIndexes: vi.fn() }));
 
-import { formatIsoDuration, parsePlaylistFeed, tutorialVideoKey, videoIdFromUrl } from "./tutorialSync";
+import { fetchPlaylistVideos, formatIsoDuration, parsePlaylistFeed, tutorialVideoKey, videoIdFromUrl } from "./tutorialSync";
 
 const FEED = `<feed><title>Bible Dock</title>
 <entry><yt:videoId>AbC_123-xYz</yt:videoId><title>Search &amp; project</title><published>2026-12-10T09:00:00+00:00</published>
@@ -32,5 +32,45 @@ describe("tutorial sync helpers", () => {
     expect(formatIsoDuration("PT4M5S")).toBe("4:05");
     expect(formatIsoDuration("PT1H2M3S")).toBe("1:02:03");
     expect(formatIsoDuration("")).toBe("");
+  });
+});
+
+describe("reading a playlist", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const item = (videoId: string, privacyStatus = "public") => ({
+    snippet: { title: `Video ${videoId}`, description: "d", publishedAt: "2026-12-20T00:00:00Z" },
+    contentDetails: { videoId, videoPublishedAt: "2026-12-10T00:00:00Z" },
+    status: { privacyStatus },
+  });
+
+  it("uses the API across pages, without private videos, and never touches the feed", async () => {
+    const fetchMock = vi.fn(async (input: string) => {
+      const url = new URL(input);
+      if (url.hostname === "www.youtube.com") return new Response("", { status: 503 });
+      if (url.pathname.endsWith("/playlists")) return json({ items: [{ snippet: { title: "Getting Started" } }] });
+      return url.searchParams.get("pageToken")
+        ? json({ items: [item("ccccccccccc")] })
+        : json({ nextPageToken: "p2", items: [item("aaaaaaaaaaa"), item("bbbbbbbbbbb", "private")] });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const videos = await fetchPlaylistVideos("PL1", "key");
+    expect(videos.map((v) => v.videoId)).toEqual(["aaaaaaaaaaa", "ccccccccccc"]);
+    expect(videos[0].publishedAt).toBe("2026-12-10T00:00:00Z");
+    expect(fetchMock.mock.calls.some(([u]) => String(u).includes("feeds/videos.xml"))).toBe(false);
+  });
+
+  it("falls back to the feed when the API fails", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string) =>
+      input.includes("feeds/videos.xml") ? new Response(FEED) : json({ error: {} }, 500)));
+    expect(await fetchPlaylistVideos("PL1", "key")).toHaveLength(2);
+  });
+
+  it("reports the API's reason, without the key, when both fail", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (input: string) =>
+      input.includes("feeds/videos.xml")
+        ? new Response("", { status: 503 })
+        : json({ error: { errors: [{ reason: "quotaExceeded" }] } }, 403)));
+    await expect(fetchPlaylistVideos("PL1", "secret-key")).rejects.toThrow("YouTube API returned 403 (quotaExceeded)");
   });
 });

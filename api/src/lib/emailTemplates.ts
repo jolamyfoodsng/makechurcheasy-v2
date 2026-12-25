@@ -170,61 +170,6 @@ export async function sendEmail(options: SendEmailOptions): Promise<boolean> {
   return true;
 }
 
-/**
- * Re-send an email exactly as it was stored in `email_logs` (the HTML there is
- * already rendered, so it is not wrapped again). Used by the admin "Resend"
- * button. Logs a new email_logs entry linked to the original.
- */
-export async function resendLoggedEmail(options: {
-  to: string;
-  subject: string;
-  html: string;
-  userId?: string | null;
-  metadata?: Record<string, unknown>;
-}): Promise<{ sent: boolean; provider: string; error?: string; logId: string | null }> {
-  const { to, subject, html, userId, metadata } = options;
-  const useDevTransport = process.env.NODE_ENV === "development" && process.env.EMAIL_DEV_SEND_REAL !== "true";
-
-  let sent = false;
-  let provider = "transactional";
-  let error: string | undefined;
-
-  if (useDevTransport) {
-    try {
-      await getDevTransporter().sendMail({ from: formatEmailFrom(), to, subject, html });
-      sent = true;
-      provider = "maildev-smtp";
-    } catch (err) {
-      sent = false;
-      provider = "maildev-smtp";
-      error = err instanceof Error ? err.message : String(err);
-    }
-  } else {
-    const result = await sendTransactionalEmail({
-      from: resolveTransactionalSender({ email: EMAIL_FROM, name: EMAIL_FROM_NAME }),
-      to: [to],
-      subject,
-      html,
-      category: "transactional",
-    });
-    sent = result.sent;
-    provider = result.provider || "transactional";
-    error = result.sent ? undefined : result.error || "Provider failed to send email";
-  }
-
-  const logId = await logEmailEvent({
-    to,
-    userId: userId ?? null,
-    subject,
-    html,
-    status: sent ? "sent" : "failed",
-    provider,
-    error,
-    metadata,
-  });
-  return { sent, provider, error, logId };
-}
-
 // ─── Layout & Components ────────────────────────────────────────────────────
 //
 // Email design system (follows docs/DESIGN.md):
@@ -1907,6 +1852,16 @@ export interface BroadcastDiscount {
 }
 
 /** The email an admin sends from Admin > Broadcast Email to a chosen audience. */
+/**
+ * Preview text for inboxes and phone notifications. Some mail apps skip anything marked
+ * `display:none`, so this is squeezed to no height instead. The blank characters after it
+ * fill the rest of the preview, so the body of the email does not run on behind it.
+ */
+function previewTextBlock(text: string): string {
+  const filler = "&#847;&zwnj;&nbsp;".repeat(120);
+  return `<div style="max-height:0;overflow:hidden;mso-hide:all;font-size:1px;line-height:1px;color:${C.page};">${escapeEmailText(text)}${filler}</div>`;
+}
+
 export function adminBroadcastEmail(params: AdminBroadcastEmailParams): SendEmailOptions {
   const { toEmail, subject, bodyText, bodyHtml, unsubscribeUrl, discount } = params;
   // A discount email always ends with a button that opens the plans page with the code applied.
@@ -1940,8 +1895,8 @@ export function adminBroadcastEmail(params: AdminBroadcastEmailParams): SendEmai
   return {
     to: toEmail,
     subject,
-    // The hidden first line of the email is what inboxes show as the preview text.
-    html: preheader ? html.replace(`{{brand.appName}} - ${subject}`, () => escapeEmailText(preheader)) : html,
+    // The unseen first line of the email is what inboxes show as the preview text.
+    html: preheader ? html.replace(/<div style="display:none;[^>]*>[\s\S]*?<\/div>/, () => previewTextBlock(preheader)) : html,
   };
 }
 

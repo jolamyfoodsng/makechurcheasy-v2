@@ -14,6 +14,7 @@ import clientPromise from "./mongodb";
 import { COLLECTIONS, ensureIndexes } from "./db";
 import {
   extractYouTubePlaylistId,
+  fetchPlaylistFromApi,
   unescapeXml,
   type TutorialPlaylistDocument,
   type TutorialVideoDocument,
@@ -140,6 +141,24 @@ async function fetchFeed(playlistId: string): Promise<FeedVideo[]> {
   return parsePlaylistFeed(await res.text());
 }
 
+/**
+ * The playlist's videos: from the official API when a key is set, otherwise (or if that fails) from
+ * YouTube's public feed, which has no uptime promise and has returned 503 for every playlist.
+ */
+export async function fetchPlaylistVideos(playlistId: string, apiKey: string): Promise<FeedVideo[]> {
+  if (!apiKey) return fetchFeed(playlistId);
+  try {
+    return (await fetchPlaylistFromApi(playlistId, apiKey)).videos;
+  } catch (apiError) {
+    try {
+      return await fetchFeed(playlistId);
+    } catch {
+      // The API's reason is the useful one: it is the route we rely on.
+      throw apiError;
+    }
+  }
+}
+
 /** Which of these videos are public and finished processing, with their lengths. Needs YOUTUBE_API_KEY. */
 async function checkPublic(ids: string[], apiKey: string): Promise<Map<string, { duration: string }>> {
   const result = new Map<string, { duration: string }>();
@@ -258,7 +277,7 @@ export async function runTutorialSync(options: { force?: boolean; dryRun?: boole
     result.playlistsChecked += 1;
     try {
       const known = new Set(playlist.videos.map((v) => videoIdFromUrl(v.youtubeUrl)).filter(Boolean) as string[]);
-      const fresh = (await fetchFeed(listId)).filter((v) => !known.has(v.videoId));
+      const fresh = (await fetchPlaylistVideos(listId, apiKey)).filter((v) => !known.has(v.videoId));
       if (!fresh.length) continue;
 
       // Only public, finished videos are added. Without an API key we cannot tell unlisted from public.

@@ -2116,7 +2116,7 @@ export function downloadThanksEmail(params: { email: string; name: string; unsub
       intro: "You’re just three steps away from your first presentation.",
       rows: [
         step(1, "Install MakeChurchEazy", "Open the file you downloaded and run the installer."),
-        step(2, "Sign in with this email", "Enter the 6-digit code we send you."),
+        step(2, "Sign in with this email", "Open the app and follow the steps on screen."),
         step(3, "Connect to OBS", "Open OBS Studio and select Connect to OBS in MakeChurchEazy."),
       ],
       cta: { href: SETUP_GUIDE_URL, label: "Watch the setup guide" },

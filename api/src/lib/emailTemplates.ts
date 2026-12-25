@@ -539,10 +539,10 @@ function steps(items: string[]): string {
   return `<ol style="margin:0 0 16px;padding-left:22px;">${li}</ol>`;
 }
 
-/** The reassurance we repeat in the setup emails: MakeChurchEazy looks after OBS scenes and sources. */
-function obsSetupNote(): string {
+/** The reassurance we repeat in the setup emails: MakeChurchEazy sets up OBS or vMix itself. */
+function setupNote(): string {
   return paragraph(
-    `<strong>Good to know:</strong> you do not need to create scenes or sources in OBS. {{brand.appName}} creates them and keeps them updated for you.`,
+    `<strong>Good to know:</strong> you do not need to build anything in OBS or vMix. {{brand.appName}} adds what it needs and keeps it updated for you.`,
   );
 }
 
@@ -577,10 +577,10 @@ export function welcomeEmail(params: {
       "You’re in.",
       `
         ${customWelcomeIntro(userName, custom) ?? paragraph(`Hi ${escapeEmailText(userName)}, welcome to {{brand.appName}}. Let’s get one Bible verse on your screen today. That’s the whole job.`)}
-        ${obsSetupNote()}
+        ${setupNote()}
         ${paragraph(`<strong>Do this:</strong>`)}
         ${steps([
-          "Open OBS, then open the {{brand.appName}} dock. Wait for it to say <strong>Connected</strong>.",
+          "Open OBS or vMix, then open the {{brand.appName}} dock. Wait for it to say <strong>Connected</strong>.",
           "Click the <strong>Bible</strong> tab and type <strong>psalm 23</strong>.",
           "Click any verse. It goes live on your screen straight away.",
         ])}
@@ -1056,7 +1056,7 @@ export function activationRequiredWelcomeEmail(params: {
         ${paragraph(`Hi ${escapeEmailText(userName)}, your MakeChurchEazy account is ready. Your Growth access starts when you connect OBS, so your trial time is reserved for when you can actually use the product.`)}
         ${card([
           ["First step", "Open MakeChurchEazy Desktop"],
-          ["Then", "Connect OBS and present one verse"],
+          ["Then", "Connect OBS or vMix and present one verse"],
           ["Trial", `${trialDays} days after activation`],
         ])}
         ${button(`${APP_URL}/dashboard`, "Continue Setup")}
@@ -1082,12 +1082,12 @@ export function trialDay1ActivationEmail(params: TrialEmailParams): SendEmailOpt
         ${paragraph(`Most lyrics problems show up when service has already started: the song is not there, or the words are too small to read from the back.`)}
         ${paragraph(`Do this before the choir starts, or the day before:`)}
         ${steps([
-          "Open OBS and MakeChurchEazy. Make sure it shows <strong>Connected</strong>.",
+          "Open OBS or vMix, and MakeChurchEazy. Make sure it shows <strong>Connected</strong>.",
           "Go to the <strong>Worship</strong> tab and add a new song. Paste the lyrics, or search for them online.",
-          "Click the first slide. The lyrics appear on your OBS screen.",
+          "Click the first slide. The lyrics appear on your screen.",
           "Ask someone to stand at the back and read it. If they squint, make the text bigger.",
         ])}
-        ${obsSetupNote()}
+        ${setupNote()}
         ${button(`${APP_URL}/dashboard`, "Open MakeChurchEazy")}
         ${paragraph(`<strong>P.S.</strong> Tomorrow: what to do when the pastor calls a verse you did not plan.`)}
         ${trialLeftLine(trialEndsAt)}
@@ -1111,8 +1111,8 @@ export function activationNudgeEmail(params: {
       "Activation reminder",
       `
         ${heading("Let's get your first result")}
-        ${paragraph(`Hi ${escapeEmailText(userName)}, the fastest way to see MakeChurchEazy's value is to connect OBS and present one Bible verse. ${activationRequired ? `Your ${trialDays}-day trial starts after that first activation, so you have the full window to test it.` : "Your trial is already running, so this is a good time to try it."}`)}
-        ${paragraph("1. Open MakeChurchEazy Desktop<br>2. Connect OBS<br>3. Open Bible and push one verse to OBS")}
+        ${paragraph(`Hi ${escapeEmailText(userName)}, the fastest way to see MakeChurchEazy's value is to connect OBS or vMix and present one Bible verse. ${activationRequired ? `Your ${trialDays}-day trial starts when you first use it, so you have the full window to test it.` : "Your trial is already running, so this is a good time to try it."}`)}
+        ${paragraph("1. Open MakeChurchEazy Desktop<br>2. Connect OBS or vMix<br>3. Open Bible and put one verse on screen")}
         ${button(`${APP_URL}/dashboard`, "Continue Setup")}
         ${paragraph(`If something stopped you, <a href="${APP_URL}/dashboard?activationSurvey=1" style="color:{{brand.primaryColor}};font-weight:600;">tell us what happened</a>.`, { color: "#94a3b8" })}
       `,
@@ -1133,14 +1133,14 @@ export function firstVerseNudgeEmail(params: {
     // Not the welcome subject: the welcome retry matches on that one.
     subject: "Put your first Bible verse on screen",
     html: wrap(
-      "Three steps. No OBS scenes or sources to set up.",
+      "Three steps. Nothing to build in OBS or vMix.",
       `
         ${paragraph(`Hi ${escapeEmailText(userName)},`)}
         ${paragraph(`Let's get one Bible verse on your screen today. That's the whole job.`)}
-        ${paragraph(`You don't need to create scenes or sources in OBS. MakeChurchEazy sets those up and keeps them updated for you.`)}
+        ${paragraph(`You don't need to build anything in OBS or vMix. MakeChurchEazy adds what it needs and keeps it updated for you.`)}
         ${paragraph(`<strong>Do this:</strong>`)}
         ${steps([
-          "Open OBS, then open the MakeChurchEazy dock. Wait for it to say <strong>Connected</strong>.",
+          "Open OBS or vMix, then open the MakeChurchEazy dock. Wait for it to say <strong>Connected</strong>.",
           "Click the <strong>Bible</strong> tab and type <strong>psalm 23</strong>.",
           "Click any verse. It goes live on your screen straight away.",
         ])}
@@ -1317,7 +1317,7 @@ export function inactiveNudgeEmail(
         ${paragraph(`It’s been ${daysAway} days since you last opened MakeChurchEazy. That’s normal. Sunday is busy.`)}
         ${paragraph(`If nothing showed on the screen, check these:`)}
         ${steps([
-          "OBS is open, and MakeChurchEazy shows <strong>Connected</strong>.",
+          "OBS or vMix is open, and MakeChurchEazy shows <strong>Connected</strong>.",
           "In the <strong>Bible</strong> tab, search a verse and click it.",
           `Still blank? <a href="mailto:${SUPPORT_EMAIL}">Reply to this email</a> with one line and we will help you fix it.`,
         ])}
@@ -1354,10 +1354,10 @@ export function churchProblemsNewsletterEmail(params: {
       "Does your church laptop hang on Sunday?",
       `
         ${paragraph(`Hi ${escapeEmailText(userName)},`)}
-        ${paragraph(`You are in the middle of service. The Bible is open in one window, the lyrics in another, and OBS in a third. You switch, the laptop freezes, and the whole church is watching a stuck screen.`)}
+        ${paragraph(`You are in the middle of service. The Bible is open in one window, the lyrics in another, and OBS or vMix in a third. You switch, the laptop freezes, and the whole church is watching a stuck screen.`)}
         ${story}
-        ${paragraph(`That is why MakeChurchEazy was built. It puts the Bible, praise and worship lyrics, lower thirds, countdowns and announcements in one place, right inside OBS, so your team stops switching between apps.`)}
-        ${paragraph(`It also sets up and updates its own sources in OBS, so you do not build scenes by hand.`)}
+        ${paragraph(`That is why MakeChurchEazy was built. It puts the Bible, praise and worship lyrics, lower thirds, countdowns and announcements in one place, beside OBS or vMix, so your team stops switching between apps.`)}
+        ${paragraph(`It also adds and updates what it needs in OBS or vMix, so you do not build anything by hand.`)}
         ${button(`${APP_URL}/downloads`, "See how it works")}
         ${unsubscribeUrl ? unsubscribeFooter(unsubscribeUrl) : ""}
       `,
@@ -2172,7 +2172,7 @@ export function downloadThanksEmail(params: { email: string; name: string; unsub
       rows: [
         step(1, "Install MakeChurchEazy", "Open the file you downloaded and run the installer."),
         step(2, "Sign in with this email", "Open the app and follow the steps on screen."),
-        step(3, "Connect to OBS", "Open OBS Studio and select Connect to OBS in MakeChurchEazy."),
+        step(3, "Connect OBS or vMix", "Choose the one you use when the app asks. Don’t use either? Choose MakeChurchEazy Studio."),
       ],
       cta: { href: SETUP_GUIDE_URL, label: "Watch the setup guide" },
       secondary: { href: `${APP_URL}/download`, label: "Download again" },

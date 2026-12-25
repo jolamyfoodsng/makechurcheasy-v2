@@ -66,8 +66,8 @@ export function DownloadDialog({ dismiss, start }: {
               <p>While it finishes, here’s what to do next.</p>
               <ol>
                 <li>Open the file and install MakeChurchEazy.</li>
-                <li>Sign in with your email. We’ll send you a code.</li>
-                <li>Open OBS Studio and connect it to MakeChurchEazy.</li>
+                <li>Open the app and sign in with your email.</li>
+                <li>Connect OBS or vMix, or use MakeChurchEazy Studio on its own.</li>
               </ol>
               <a className={styles.primary} href={TUTORIALS_URL} target="_blank" rel="noopener noreferrer">
                 <Play size={18} aria-hidden /> Watch the tutorials
@@ -79,8 +79,8 @@ export function DownloadDialog({ dismiss, start }: {
         </div>
         <div className={styles.preview} aria-hidden>
           <img src="/homepage/bible-obs-live.webp" alt="" />
-          <strong>Bible verses, live in OBS</strong>
-          <span>Pick a verse and it goes straight to your screen.</span>
+          <strong>Bible verses, live on screen</strong>
+          <span>Works with OBS and vMix, or on its own.</span>
         </div>
         <button type="button" className={styles.close} aria-label="Close" onClick={dismiss}><X size={20} aria-hidden /></button>
       </div>

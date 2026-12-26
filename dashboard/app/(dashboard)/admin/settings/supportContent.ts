@@ -32,7 +32,7 @@ export const SUPPORT_CHANNEL_KINDS: Array<{ value: SupportChannelKind; label: st
   { value: "whatsapp", label: "WhatsApp", valueLabel: "WhatsApp number or link", placeholder: "+234 905 454 5286" },
   { value: "telegram", label: "Telegram", valueLabel: "Telegram link", placeholder: "https://t.me/…" },
   { value: "email", label: "Email", valueLabel: "Email address", placeholder: "support@makechurcheazy.com" },
-  { value: "phone", label: "Phone", valueLabel: "Phone number", placeholder: "+234 906 945 5406" },
+  { value: "phone", label: "Phone", valueLabel: "Phone number", placeholder: "+234 905 454 5286" },
   { value: "youtube", label: "YouTube", valueLabel: "YouTube link", placeholder: "https://www.youtube.com/…" },
   { value: "website", label: "Website / other link", valueLabel: "Link", placeholder: "https://…" },
 ];
@@ -44,7 +44,7 @@ export function supportValueProblem(kind: SupportChannelKind, value: string): st
   const v = value.trim();
   if (!v) return "Add a link or number, or switch this channel off.";
   if (kind === "email") return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v) ? "" : "Enter an email address.";
-  if (kind === "phone") return /^\+?[0-9 ()-]{5,25}$/.test(v) ? "" : "Enter a phone number, e.g. +234 906 945 5406.";
+  if (kind === "phone") return /^\+?[0-9 ()-]{5,25}$/.test(v) ? "" : "Enter a phone number, e.g. +234 905 454 5286.";
   if (kind === "whatsapp" && !/^https?:\/\//i.test(v)) {
     return whatsappChatLink(v) ? "" : "Enter the number with its country code (e.g. +234 905 454 5286), or a WhatsApp link.";
   }
@@ -82,7 +82,7 @@ export const DEFAULT_SUPPORT_CONTENT: SupportContent = {
     enabled: true,
     title: "Sunday emergency hotline",
     description: "Something stopped working during the service? Message us on WhatsApp.",
-    phone: "+234 906 945 5406",
+    phone: "+234 905 454 5286",
   },
 };
 

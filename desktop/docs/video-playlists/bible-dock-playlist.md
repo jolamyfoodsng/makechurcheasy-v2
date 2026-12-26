@@ -3,7 +3,7 @@
 **Playlist title:** Make Church Eazy: The Bible Dock, Made Simple
 **Audience:** A volunteer or media operator who has never used the app. No tech words.
 **Style rules:** One job per video. Say what we'll do, do it on screen, say what we just did. Every video ends with "Next up…". Add chapter markers (the timestamps below) in the YouTube description.
-**Vocabulary:** Say "church screens", "live stream", "congregation". Never "sanctuary".
+**Vocabulary:** Use “church screens,” “live stream,” and “congregation.”
 **Out of scope:** Creating a theme from scratch. That is the next playlist.
 
 ---
@@ -22,11 +22,11 @@
 | 8 | Shortcut Words (Macros) | ~3 min | Type one word, get a full passage |
 | 9 | Schedule a Bible Verse | ~4 min | Prepare ahead and click to return to a verse |
 | 10 | History and Favorites | ~3 min | Bring back any verse you showed before |
-| 11 | Send the Bible to Another OBS Scene | ~5 min | Choose which OBS scene the verse appears on |
+| 11 | Send the Bible to Another Scene or Screen | ~6 min | Choose where the verse appears: OBS scene or projector |
 
 **Core path:** 1 → 2 → 3. Everything after is "when you're ready".
 
-*Changes in this version:* Video 1 now merges the old Video 1 and Video 3 (lines per verse and split). Added Verse AI (4) and Move Faster (5). Sending to a projector or second monitor has been removed from the app, so Video 11 covers OBS scenes only.
+*Changes in this version:* Video 1 now merges the old Video 1 and Video 3 (lines per verse and split). Added Verse AI (4), Move Faster (5), and display output inside Video 11.
 
 ---
 
@@ -307,13 +307,13 @@
 
 ---
 
-## Video 11 — Send the Bible to Another OBS Scene
+## Video 11 — Send the Bible to Another Scene or Screen
 
 **Cold open**
-> "You have a scene for the live stream and a scene for the church screens. The verse must go to the right one."
+> "You have a scene for the live stream and a screen for the congregation. The verse must go to the right place."
 
 **Part 1 — Why outputs matter (0:20)**
-- Diagram: Dock → OBS Scene A (live stream) / OBS Scene B (church screens).
+- Diagram: Dock → OBS Scene A (live stream) / OBS Scene B / a projector or second monitor.
 
 **Part 2 — Choose an OBS scene (1:00)**
 - Show: scene routing control, choose a scene, present.
@@ -321,13 +321,17 @@
 **Part 3 — Confirm before sending (2:00)**
 - Show: the confirmation prompt.
 
-**Part 4 — Different looks per scene (2:45)**
+**Part 4 — Send to a display (2:45)**
+- Show: choose a projector, TV or second monitor plugged into this computer.
+- VO: "This works alongside your scenes. One projector per display. Choose Full Screen for a projector, or Lower Third if you prefer."
+
+**Part 5 — Different looks per output (3:45)**
 - VO: "Full Screen on the church screens, Lower Third on the live stream."
 
-**Part 5 — Troubleshooting (3:30)**
-- "Verse not showing? Check: OBS connected, correct scene, Clear wasn't pressed."
+**Part 6 — Troubleshooting (4:30)**
+- "Verse not showing? Check: OBS connected, correct scene, display plugged in and chosen, Clear wasn't pressed."
 
-**Part 6 — Sunday checklist (4:15)**
+**Part 7 — Sunday checklist (5:15)**
 - Before: OBS connected · version downloaded · scenes chosen · schedule ready.
 - During: find → present → clear.
 - After: check History.
@@ -343,4 +347,4 @@
 - Pin the next-video link in the first comment.
 
 ## Verify on screen before recording
-Written from the code, not the running app. Check: Present / Clear button names, where Quick Edits opens, the Verse AI start steps and microphone notes, keyboard shortcut keys, the Schedule "add verse" path, the maximum lines-per-verse number, and each plan's Bible-version limit.
+Written from the code, not the running app. Check: Present / Clear button names, where Quick Edits opens, the Verse AI start steps and microphone notes, keyboard shortcut keys, the Schedule "add verse" path, the display-output settings, the maximum lines-per-verse number, and each plan's Bible-version limit.

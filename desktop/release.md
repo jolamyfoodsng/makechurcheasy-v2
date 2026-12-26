@@ -1,13 +1,19 @@
-# MakeChurchEazy Release Highlights (v4.3.20)
+# MakeChurchEazy Release Highlights (v4.3.25)
 
-## Account access
-- Invalid or expired referral codes no longer block email or Google sign-up.
-- Clarified that sign-up and sign-in take place on the MakeChurchEazy website.
+## Bible in the Dock
+- See which verses will show on screen when Lines per stage is above 1, and go back to a single verse in one click.
+- Full screen now starts with one verse at a time, like the lower third.
+- Get a notice when a verse is sent while another scene is live.
 
-## Bible and broadcast
-- Added a vertical list of the last 10 Bible searches in Dock.
-- Verse line-count selections now begin at the selected verse.
-- Refined lower thirds, multiview scripture, and Studio graphics workflows.
+## OBS and the Dock
+- The Dock keeps its place when OBS restarts.
+- A clear message appears when you send something and OBS is not connected.
+- Sending works again after OBS closes or loses its connection.
 
-## Support
-- Updated customer-support content and removed Telegram from default support options.
+## Multi-Stream and lower thirds
+- A new Multi-Stream panel in the Dock for your channels and stream keys.
+- Tidier lower-third text boxes and style settings.
+
+## Verse AI and sign-in
+- Verse AI reconnects faster after the internet drops, and switching microphones on a Mac is more reliable.
+- Sign in to the desktop app with a code sent to your email.

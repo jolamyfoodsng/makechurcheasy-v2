@@ -14,7 +14,7 @@ describe("Support window content", () => {
     expect(byKind.email.value).toBe("help@church.org");
     expect(byKind.telegram).toBeUndefined();
     expect(content.title).toBe(DEFAULT_SUPPORT_CONTENT.title);
-    expect(content.emergency.phone).toBe("+234 906 945 5406");
+    expect(content.emergency.phone).toBe("+234 905 454 5286");
   });
 
   it("keeps what the admin saved, cleans bad values and hides channels that can't be opened", () => {
@@ -66,12 +66,12 @@ describe("Support window content", () => {
   });
 
   it("turns a WhatsApp number into a chat link, and needs the country code", () => {
-    expect(whatsappChatLink("+234 906 945 5406")).toBe("https://wa.me/2349069455406");
-    expect(whatsappChatLink("09069455406")).toBe("");
+    expect(whatsappChatLink("+234 905 454 5286")).toBe("https://wa.me/2349054545286");
+    expect(whatsappChatLink("09054545286")).toBe("");
     const content = normalizeSupportContent({
       channels: [
         { id: "wa", kind: "whatsapp", label: "WhatsApp", value: "+44 (20) 7946-0958", enabled: true },
-        { id: "local", kind: "whatsapp", label: "Local", value: "0906 945 5406", enabled: true },
+        { id: "local", kind: "whatsapp", label: "Local", value: "0905 454 5286", enabled: true },
       ],
     });
     expect(content.channels.map((c) => [c.value, c.enabled])).toEqual([

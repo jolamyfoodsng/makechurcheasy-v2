@@ -362,10 +362,15 @@ html.light .deck-stage {
   border-color: var(--border-strong);
 }
 
-/* Secondary, same look as the outline button: Open Verse AI is the page's one filled button. */
 .deck-btn--soft {
-  border-color: var(--border-strong);
-  background: transparent;
+  border-color: var(--primary-soft-border);
+  background: var(--primary-soft);
+  color: var(--accent-blue);
+}
+
+.deck-btn--soft:hover {
+  border-color: var(--primary);
+  background: var(--primary-soft);
 }
 
 .deck-icon-btn {

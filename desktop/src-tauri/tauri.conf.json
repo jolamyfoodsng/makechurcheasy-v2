@@ -58,15 +58,11 @@
       "resources/obs-mce-bridge/**/*",
       "resources/ffmpeg/**/*",
       "resources/app_icons/**/*",
-      "../dist/app_icons/**/*",
       "../dist/animated-lower-thirds/**/*",
       "../dist/mobile/index.html",
       "../dist/kinetic/**/*",
       "../dist/tailwind.min.css",
-      "../dist/theme-renderer.js",
-      "../dist/logos/**/*",
-      "../dist/templates/**/*",
-      "../dist/lower_thirds_images/**/*"
+      "../dist/theme-renderer.js"
     ],
     "windows": {
       "nsis": {

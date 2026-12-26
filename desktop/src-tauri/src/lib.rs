@@ -1229,7 +1229,8 @@ fn overlay_content_type_for_extension(extension: Option<&str>) -> &'static str {
     match extension {
         Some("html") => "text/html; charset=utf-8",
         Some("css") => "text/css; charset=utf-8",
-        Some("js") => "application/javascript; charset=utf-8",
+        Some("js" | "mjs") => "application/javascript; charset=utf-8",
+        Some("wasm") => "application/wasm",
         Some("json") => "application/json; charset=utf-8",
         Some("png") => "image/png",
         Some("jpg") | Some("jpeg") => "image/jpeg",
@@ -1496,7 +1497,7 @@ fn respond_overlay_file_request(request: tiny_http::Request, file_path: &Path, c
     }
 }
 
-/// Heavy screen files (scripts, fonts, the phone remote, the KJV text) are
+/// Heavy screen files (scripts, fonts, images, the phone remote, the KJV text) are
 /// already packed inside the program for the main window, so the installer does
 /// not carry a second copy. The overlay server reads them from there.
 /// HTML pages stay on disk and are never served from here.
@@ -1504,7 +1505,17 @@ static EMBEDDED_OVERLAY_ASSETS: OnceLock<(tauri::AppHandle, HashSet<String>)> = 
 
 fn is_embedded_overlay_path(path: &str) -> bool {
     let shared = path == "bible-kjv.json"
-        || ["assets/", "fonts/", "mobile/"].iter().any(|prefix| path.starts_with(prefix));
+        || [
+            "assets/",
+            "fonts/",
+            "mobile/",
+            "logos/",
+            "templates/",
+            "lower_thirds_images/",
+            "app_icons/",
+        ]
+        .iter()
+        .any(|prefix| path.starts_with(prefix));
     shared && !path.to_ascii_lowercase().ends_with(".html") && is_safe_relative_path(Path::new(path))
 }
 
@@ -10751,7 +10762,7 @@ mod smaller_app_tests {
 
     #[test]
     fn only_shared_heavy_files_come_from_inside_the_app() {
-        for path in ["assets/a.js", "fonts/CMG Sans/a.ttf", "mobile/main.dart.js", "bible-kjv.json"] {
+        for path in ["assets/a.js", "fonts/CMG Sans/a.ttf", "mobile/main.dart.js", "logos/a.png", "bible-kjv.json"] {
             assert!(is_embedded_overlay_path(path), "{path}");
         }
         for path in ["index.html", "mobile/index.html", "assets/../secret.js", "tmp-quotes.json", "uploads/a.png"] {

@@ -46,6 +46,7 @@ on:
         options:
           - all
           - windows-only
+          - macos-arm64-only
 
 permissions:
   contents: write
@@ -62,7 +63,7 @@ env:
 jobs:
   # ── 1) Windows first ─────────────────────────────────────────────────────
   publish-windows:
-    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && github.event.inputs.platform != 'macos-arm64-only' }}
     name: Build + Release (Windows-x64 first)
     runs-on: windows-latest
     defaults:
@@ -295,7 +296,7 @@ jobs:
   publish-other:
     name: Build + Release (${{ matrix.label }})
     needs: publish-windows
-    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && needs.publish-windows.result == 'success' && (github.event_name != 'workflow_dispatch' || github.event.inputs.platform != 'windows-only') }}
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && !cancelled() && (needs.publish-windows.result == 'success' || github.event.inputs.platform == 'macos-arm64-only') && github.event.inputs.platform != 'windows-only' }}
     strategy:
       fail-fast: false
       # tauri-action updates the shared release/latest.json asset.
@@ -303,13 +304,13 @@ jobs:
       # and cause 404s when one job deletes/recreates an asset mid-upload.
       max-parallel: 1
       matrix:
-        include:
-          - platform: macos-latest
-            target: aarch64-apple-darwin
-            label: macOS-arm64
-          - platform: macos-latest
-            target: x86_64-apple-darwin
-            label: macOS-x64
+        # Apple Silicon asks for macos-26 by name: macos-latest is the same
+        # image, but its queue ran out of machines during v4.3.26.
+        # "macos-arm64-only" rebuilds just that one for an existing release.
+        include: >-
+          ${{ fromJSON(github.event.inputs.platform == 'macos-arm64-only'
+          && '[{"platform":"macos-26","target":"aarch64-apple-darwin","label":"macOS-arm64"}]'
+          || '[{"platform":"macos-26","target":"aarch64-apple-darwin","label":"macOS-arm64"},{"platform":"macos-latest","target":"x86_64-apple-darwin","label":"macOS-x64"}]') }}
 
     runs-on: ${{ matrix.platform }}
     defaults:
@@ -557,7 +558,7 @@ jobs:
     needs:
       - publish-windows
       - publish-other
-    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && always() && needs.publish-windows.result == 'success' && (needs.publish-other.result == 'success' || needs.publish-other.result == 'skipped') }}
+    if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' && always() && (needs.publish-windows.result == 'success' || github.event.inputs.platform == 'macos-arm64-only') && (needs.publish-other.result == 'success' || needs.publish-other.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:

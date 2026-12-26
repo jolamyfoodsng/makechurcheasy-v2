@@ -180,10 +180,10 @@
       "hasAccount": "Ṣe o ti ni akọọlẹ tẹlẹ?",
       "logIn": "Wọle",
       "emailAlreadyRegistered": "Imeeli yii ti forukọsilẹ tẹlẹ. Jọwọ wọle pẹlu ọrọ igbaniwọle rẹ, tabi lo \"Gbagbe ọrọ igbaniwọle?\" lati tun.",
-      "passwordMinLength": "Ọrọigbaniwọle gbọdọ jẹ o kere ju awọn ohun kikọ 6",
+      "passwordMinLength": "Ọrọigbaniwọle gbọdọ jẹ o kere ju awọn ohun kikọ 8",
       "namePlaceholder": "John Doe",
       "churchPlaceholder": "Grace Community",
-      "passwordPlaceholder": "6+ ohun kikọ",
+      "passwordPlaceholder": "8+ ohun kikọ",
       "emailPlaceholder": "adirẹsi imeeli",
       "accountCreated": "Akọọlẹ ti a ṣẹda ni aṣeyọri!"
     },

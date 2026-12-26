@@ -277,7 +277,7 @@ export default function AdminDiscountsPage() {
                       const revoked = d.status === "archived";
                       return (
                         <tr key={d._id}>
-                          <td style={{ fontFamily: "monospace", fontWeight: 600 }}>{d.offerCode}</td>
+                          <td style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{d.offerCode}</td>
                           <td>
                             <span className={`adm-badge ${status.badge}`}>{status.label}</span>
                           </td>
@@ -360,7 +360,7 @@ export default function AdminDiscountsPage() {
                   <tbody>
                     {redemptions.map((r) => (
                       <tr key={r._id}>
-                        <td style={{ fontFamily: "monospace", fontWeight: 600 }}>{r.code}</td>
+                        <td style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{r.code}</td>
                         <td style={{ textTransform: "capitalize" }}>
                           {r.plan} ({r.billingCycle})
                         </td>
@@ -433,7 +433,7 @@ export default function AdminDiscountsPage() {
                 Direct claim link
               </label>
               <div style={{ display: "flex", gap: 8 }}>
-                <input id="created-claim-url" readOnly value={createdClaimUrl} className={fieldClass} style={{ fontFamily: "monospace" }} />
+                <input id="created-claim-url" readOnly value={createdClaimUrl} className={fieldClass} style={{ fontVariantNumeric: "tabular-nums" }} />
                 <button type="button" className="adm-btn adm-btn--primary" onClick={() => handleCopyLink(createdClaimUrl, "created")}>
                   {copiedId === "created" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
                   {copiedId === "created" ? "Copied" : "Copy"}
@@ -486,7 +486,7 @@ export default function AdminDiscountsPage() {
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
                   className={fieldClass}
-                  style={{ fontFamily: "monospace", textTransform: "uppercase" }}
+                  style={{ fontVariantNumeric: "tabular-nums", textTransform: "uppercase" }}
                 />
               </label>
               <label>

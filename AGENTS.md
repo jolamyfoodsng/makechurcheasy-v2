@@ -29,6 +29,7 @@ When referring to in-person spaces, church venues, or physical displays:
 
 - Use the app's CSS tokens (`var(--surface)`, `var(--text-secondary)`, `var(--border)`, `var(--primary)` …) — never hard-coded colours, fonts or Tailwind classes. Users change dark/light mode, the accent colour and the interface font in Settings → Appearance, and new UI must follow those choices.
 - Reuse the shared components (`ModalDialog` for every dialog, `.app-btn`, `.app-banner`, `.app-surface`, `NativeIcons`) instead of inventing new styles.
+- The dashboard and website (`dashboard/`) use two fonts only: Open Sans for text (`var(--font-sans)`) and Sora for headings (`var(--font-heading)`). Never add another; `npm run check:fonts` in `dashboard/` blocks it, including in builds.
 - Check new UI in dark **and** light mode, and with a non-blue accent, before calling it done.
 
 ## 💳 Plan limits apply to everything users bring in

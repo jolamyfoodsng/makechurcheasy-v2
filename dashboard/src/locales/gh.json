@@ -180,10 +180,10 @@
       "hasAccount": "Wowɔ akontaabu dedaw?",
       "logIn": "Kɔ mu",
       "emailAlreadyRegistered": "Wɔakyerɛw saa email yi din dedaw. Yɛsrɛ wo fa wo password hyɛ mu, anaa fa \"Wo werɛ afi password?\" sɛ wobɛsan de asi hɔ.",
-      "passwordMinLength": "Ɛsɛ sɛ anyɛ yiye koraa no, asɛmfua no yɛ nkyerɛwde 6",
+      "passwordMinLength": "Ɛsɛ sɛ anyɛ yiye koraa no, asɛmfua no yɛ nkyerɛwde 8",
       "namePlaceholder": "John Doe na ɔkyerɛwee",
       "churchPlaceholder": "Adom Mpɔtam",
-      "passwordPlaceholder": "6+ nkyerɛwde",
+      "passwordPlaceholder": "8+ nkyerɛwde",
       "emailPlaceholder": "Email address",
       "accountCreated": "Akontaabu a wɔayɛ no yiye!"
     },

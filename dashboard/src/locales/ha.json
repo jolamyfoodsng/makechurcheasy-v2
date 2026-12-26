@@ -180,10 +180,10 @@
       "hasAccount": "Kuna da asusu?",
       "logIn": "Shiga",
       "emailAlreadyRegistered": "Wannan imel ɗin an riga an yi rajista. Da fatan za a shiga da kalmar sirrinku, ko amfani da \"Forgot kalmar sirri?\" don sake saita shi.",
-      "passwordMinLength": "Dole ne kalmar wucewa ta zama aƙalla haruffa 6",
+      "passwordMinLength": "Dole ne kalmar wucewa ta zama aƙalla haruffa 8",
       "namePlaceholder": "John Doe",
       "churchPlaceholder": "Al'ummar Alheri",
-      "passwordPlaceholder": "6+ haruffa",
+      "passwordPlaceholder": "8+ haruffa",
       "emailPlaceholder": "Adireshin imel",
       "accountCreated": "An ƙirƙiri asusu cikin nasara!"
     },

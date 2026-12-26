@@ -326,11 +326,14 @@ export async function upsertChurchProfile(
   // Two-way binding: push church profile ID into user's churchProfileId
   if (profile?._id) {
     const profileId = profile._id.toString();
+    // Sign-up no longer asks for the church name, so the account gets it from here. Admin lists,
+    // the dashboard and emails read it from the account. A blank name never clears it.
+    const churchName = typeof data.churchName === "string" ? data.churchName.trim() : "";
     await db
       .collection("users")
       .updateOne(
         { _id: new (await import("mongodb")).ObjectId(userId) },
-        { $set: { churchProfileId: profileId } }
+        { $set: { churchProfileId: profileId, ...(churchName ? { churchName } : {}) } }
       );
   }
 

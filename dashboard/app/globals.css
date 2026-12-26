@@ -1,25 +1,17 @@
 @import "tailwindcss";
 
-@font-face {
-    font-family: "CMG Sans";
-    src: url("/fonts/cmg-sans/CMGSans-Regular.ttf") format("truetype");
-    font-weight: 400;
-    font-style: normal;
-    font-display: swap;
-}
-
-@font-face {
-    font-family: "CMG Sans";
-    src: url("/fonts/cmg-sans/CMGSans-Black.ttf") format("truetype");
-    font-weight: 800 900;
-    font-style: normal;
-    font-display: swap;
-}
-
-@theme {
-    --font-sans: var(--font-open-sans), "Open Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
-    --font-display: var(--font-open-sans), "Open Sans", ui-sans-serif, system-ui, sans-serif;
-    --font-open-sans: var(--font-open-sans), "Open Sans", ui-sans-serif, system-ui, sans-serif;
+@theme static {
+/* The only two fonts on the site (loaded in app/layout.tsx):
+       text = Open Sans, headings = Sora. Every other name points at one of them, so
+       font-mono, font-serif and so on can never bring in a third.
+       scripts/check-fonts.mjs fails the build when a page uses anything else. */
+    --font-sans: var(--font-face-text), sans-serif;
+    --font-heading: var(--font-face-heading), sans-serif;
+    --font-display: var(--font-heading);
+    --font-serif: var(--font-heading);
+    --font-body: var(--font-sans);
+    --font-mono: var(--font-sans);
+    --font-open-sans: var(--font-sans);
 
     /* ── Brand Colors (sampled from logo: #0238E9 vivid royal blue) ─────── */
     --color-brand-blue: #0238E9;
@@ -64,11 +56,21 @@
 body {
     background-color: #F8FAFC;
     color: #0F172A;
-    font-family: var(--font-body), var(--font-sans), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-sans);
 }
 
 h1, h2, h3, .font-display {
-    font-family: var(--font-display), var(--font-body), ui-sans-serif, system-ui, sans-serif;
+    font-family: var(--font-heading);
+}
+
+/* Browsers give these a code font of their own. */
+code, kbd, pre, samp {
+    font-family: inherit;
+}
+
+/* Codes, IDs and amounts still line up in columns. */
+.font-mono, code, kbd, pre, samp {
+    font-variant-numeric: tabular-nums;
 }
 
 /* ── MakeChurchEazy visual language ────────────────────────────────────── */
@@ -584,7 +586,7 @@ textarea.adm-input {
 }
 
 .adm-code {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-family: var(--font-sans);
     font-size: 12px;
     line-height: 18px;
     tab-size: 2;

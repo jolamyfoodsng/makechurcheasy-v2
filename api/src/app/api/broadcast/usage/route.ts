@@ -5,7 +5,8 @@ import { getAuthUserFromRequest } from "@/lib/auth";
 import { getMultistreamQuota, quotaExhaustedMessage } from "@/lib/multistreamQuota";
 
 const STALE_SESSION_MS = 90_000;
-const MAX_HEARTBEAT_SECONDS = 45;
+// Hidden windows report about once a minute, so any gap shorter than a stale session counts in full.
+const MAX_HEARTBEAT_SECONDS = STALE_SESSION_MS / 1000;
 
 type ChannelSummary = { name: string; platform: string };
 

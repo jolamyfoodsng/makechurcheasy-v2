@@ -1,7 +1,7 @@
 .journal { min-height: 100vh; background: #fff; color: #0f172a; }
 .journal :where(a, button, input):focus-visible { outline: 3px solid #1d4ed8; outline-offset: 5px; }
 .journal .masthead { max-width: 1240px; margin: auto; padding: 80px 32px 56px; border-bottom: 1px solid #e2e8f0; }
-.journal .eyebrow { font-family: var(--font-body), sans-serif; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #1d4ed8; }
+.journal .eyebrow { font-family: var(--font-sans); font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; color: #1d4ed8; }
 .journal .masthead h1 { max-width: 950px; margin: 20px 0; font-size: clamp(40px, 5.7vw, 76px); line-height: 1.08; letter-spacing: -.045em; text-wrap: balance; }
 .journal .intro { max-width: 670px; font-size: 20px; line-height: 1.65; color: #64748b; }
 .feed { max-width: 1240px; margin: auto; padding: 36px 32px 100px; }
@@ -62,15 +62,15 @@
 .articleCover { margin: 0 0 48px; }
 .articleCover img { width: 100%; height: auto; border-radius: 4px; }
 .journal .body { color: #334155; overflow-wrap: anywhere; }
-.journal .body :is(p,ul,ol,blockquote) { font: 21px/1.85 Georgia, 'Times New Roman', serif; color: #334155; margin: 1.4em 0; letter-spacing: 0; }
-.journal .body :is(h1,h2,h3) { color: #0f172a; font-family: var(--font-body), sans-serif; line-height: 1.3; letter-spacing: -.02em; margin: 2em 0 .7em; }
+.journal .body :is(p,ul,ol,blockquote) { font: 18px/1.8 var(--font-sans); color: #334155; margin: 1.4em 0; letter-spacing: 0; }
+.journal .body :is(h1,h2,h3) { color: #0f172a; font-family: var(--font-heading); line-height: 1.3; letter-spacing: -.02em; margin: 2em 0 .7em; }
 .journal .body :is(h1,h2) { font-size: 30px; }
 .journal .body h3 { font-size: 24px; }
 .journal .body :is(strong,em) { color: inherit; }
 .journal .body a { color: #1d4ed8; text-decoration: underline; text-underline-offset: 4px; }
 .journal .body blockquote { border-left: 3px solid #1d4ed8; padding: 8px 24px; background: #f8fafc; }
 .journal .body img { max-height: none; border: 0; box-shadow: none; border-radius: 4px; }
-.journal .body figcaption { font: 14px/1.6 var(--font-body), sans-serif; color: #64748b; }
+.journal .body figcaption { font: 14px/1.6 var(--font-sans); color: #64748b; }
 .journal .body :not(pre)>code { color: #1d4ed8; background: #eff6ff; border-color: #e2e8f0; }
 .articleEnd { border-top: 1px solid #e2e8f0; margin-top: 48px; padding-top: 32px; }
 .journal .articleEnd h2 { font-size: 22px; line-height: 1.4; margin: 24px 0 12px; }

@@ -102,7 +102,9 @@ Button rules: one primary action per view; secondary actions are neutral (`--sur
 
 ## 6. Other surfaces
 
-New work on the dashboard (`dashboard/`), website pages, docs and emails should use the same look: neutral surfaces, the System Blue accent `#0067C0` (hover `#005BAA`), 4px radius, borders over shadows, system font stack. Copy the token values from §3 rather than inventing new ones; where those projects have their own CSS variables, map them to these values.
+New work on the dashboard (`dashboard/`), website pages, docs and emails should use the same look: neutral surfaces, the System Blue accent `#0067C0` (hover `#005BAA`), 4px radius, borders over shadows. Copy the token values from §3 rather than inventing new ones; where those projects have their own CSS variables, map them to these values.
+
+**Dashboard and website fonts:** two only, Open Sans for text (`var(--font-sans)`) and Sora for headings (`var(--font-heading)`). `dashboard/scripts/check-fonts.mjs` fails the build for anything else, so never name a font on a page.
 
 ## 7. Checklist before you ship UI
 

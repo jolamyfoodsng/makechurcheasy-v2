@@ -1837,7 +1837,7 @@ export default function AdminUsersPage() {
                               <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", columnGap: 8, fontSize: 12, ...MUTED }}>
                                 <span style={{ wordBreak: "break-all" }}>{user.email}</span>
                                 {user.phone && (
-                                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontFamily: "monospace", color: "var(--mce-admin-success)" }}>
+                                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, fontVariantNumeric: "tabular-nums", color: "var(--mce-admin-success)" }}>
                                     <Phone className="h-3 w-3" aria-hidden="true" />
                                     {user.phone}
                                   </span>

@@ -204,7 +204,7 @@ export function MarkdownRenderer({ content, className = "" }: MarkdownRendererPr
         parsedBlocks.push(
           <blockquote
             key={`quote-${i}`}
-            className="my-7 border-l-4 border-indigo-500 pl-5 py-1 italic font-serif text-lg md:text-xl text-slate-300 leading-relaxed bg-slate-900/30 rounded-r-lg"
+            className="my-7 border-l-4 border-indigo-500 pl-5 py-1 italic text-lg md:text-xl text-slate-300 leading-relaxed bg-slate-900/30 rounded-r-lg"
           >
             {quoteLines.map((ql, qIdx) => (
               <p key={qIdx} className={qIdx > 0 ? "mt-2" : ""}>

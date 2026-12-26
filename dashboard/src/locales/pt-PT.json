@@ -180,10 +180,10 @@
       "hasAccount": "Já tem uma conta?",
       "logIn": "Faça login",
       "emailAlreadyRegistered": "Este e-mail já está cadastrado. Faça login com sua senha ou use \"Esqueceu a senha?\" para redefini-lo.",
-      "passwordMinLength": "A senha deve ter pelo menos 6 caracteres",
+      "passwordMinLength": "A senha deve ter pelo menos 8 caracteres",
       "namePlaceholder": "John Doe",
       "churchPlaceholder": "Comunidade Graça",
-      "passwordPlaceholder": "6+ caracteres",
+      "passwordPlaceholder": "8+ caracteres",
       "emailPlaceholder": "Endereço de e-mail",
       "accountCreated": "Conta criada com sucesso!"
     },

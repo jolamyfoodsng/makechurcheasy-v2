@@ -1,5 +1,5 @@
-/* Layout and accessibility follow docs/DESIGN.md. The current Dock tokens and
-   CMG Sans take precedence for the requested visual match to the live product. */
+/* Layout and accessibility follow docs/DESIGN.md. The current Dock tokens take
+   precedence for the requested visual match to the live product. */
 .home {
   --paper: #F8FAFC;
   --surface: #FFFFFF;
@@ -14,7 +14,7 @@
   --charcoal: #0F172A;
   background: var(--surface);
   color: var(--ink);
-  font-family: var(--font-body), "Inter", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-sans);
   font-size: 16px;
   line-height: 1.6;
   -webkit-font-smoothing: antialiased;
@@ -55,7 +55,7 @@
 .home h1,
 .home h2,
 .home h3 {
-  font-family: var(--font-open-sans), "Open Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-heading);
   font-weight: 800;
   line-height: 1.08;
   letter-spacing: -.04em;
@@ -117,7 +117,7 @@
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  font-family: var(--font-open-sans), "Open Sans", ui-sans-serif, system-ui, sans-serif;
+  font-family: var(--font-heading);
   font-size: 21px;
   font-weight: 800;
   line-height: 1;

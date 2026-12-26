@@ -4,13 +4,15 @@
   "version": "0.0.0",
   "scripts": {
     "dev": "next dev -p 4000",
+    "check:fonts": "node scripts/check-fonts.mjs",
+    "prebuild": "node scripts/check-fonts.mjs",
     "build": "next build --webpack",
     "build:cloudflare": "opennextjs-cloudflare build",
     "preview:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy:cloudflare": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
     "start": "next start",
-    "lint": "tsc --noEmit",
+    "lint": "node scripts/check-fonts.mjs && tsc --noEmit",
     "check:locales": "node ../scripts/check-locales.cjs"
   },
   "dependencies": {

@@ -76,7 +76,7 @@ export function LiveAnnouncementPreview({ data }: { data: PreviewData }) {
     ) : (
       <div className="flex aspect-[16/9] w-full flex-col items-center justify-center gap-2 rounded-2xl border border-dashed border-white/20 text-[13px] text-white/50">
         <ImageIcon className="h-6 w-6" />
-        Upload an image to preview it
+        Drag an image here to preview it
       </div>
     );
   } else if (data.layout === "custom") {

@@ -4,7 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Gift, Loader2, SkipForward } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
-import { AuthShell } from "@/components/AuthLayout";
+import { AuthCentered } from "@/components/AuthLayout";
 import { useReferralCodeCheck } from "@/hooks/useReferralCodeCheck";
 import { applyReferralCode, dismissReferralPrompt, getReferrals } from "@/lib/api";
 
@@ -24,7 +24,7 @@ export default function SignupReferralPage() {
   return (
     <Suspense
       fallback={
-        <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+        <div className="min-h-screen bg-white flex items-center justify-center">
           <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
         </div>
       }
@@ -128,15 +128,15 @@ function ReferralStep() {
 
   if (authLoading || !mongoUser || !ready) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center">
+      <div className="min-h-screen bg-white flex items-center justify-center">
         <Loader2 className="w-6 h-6 animate-spin text-slate-400" />
       </div>
     );
   }
 
   return (
-    <AuthShell>
-      <div className="bg-white rounded-2xl border border-slate-200/90 shadow-sm p-6 sm:p-8">
+    <AuthCentered>
+      <div className="bg-white rounded-lg border border-slate-300 p-6 sm:p-8">
         <div className="flex items-center gap-3.5 mb-5">
           <div className="w-11 h-11 rounded-xl bg-blue-50 border border-blue-100 flex items-center justify-center shrink-0">
             <Gift className="w-5 h-5 text-blue-600" />
@@ -217,7 +217,7 @@ function ReferralStep() {
             type="button"
             onClick={handleSkip}
             disabled={submitting || skipping}
-            className="h-12 rounded-xl border-2 border-slate-900 bg-white text-sm font-bold text-slate-900 transition-all hover:bg-slate-900 hover:text-white active:bg-slate-800 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer"
+            className="flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white text-base font-semibold text-slate-950 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
           >
             {skipping ? <Loader2 className="w-4 h-4 animate-spin" /> : <SkipForward className="w-4 h-4" />}
             {skipping ? "Skipping…" : "I don't have a code — skip this step"}
@@ -225,6 +225,6 @@ function ReferralStep() {
         </form>
 
       </div>
-    </AuthShell>
+    </AuthCentered>
   );
 }

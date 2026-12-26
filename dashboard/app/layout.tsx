@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { socialPreview, socialTitle, socialDescription } from "@/lib/social-preview";
-import { Inter, Sora, Open_Sans } from "next/font/google";
+import { Open_Sans, Sora } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import "./globals.css";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -93,22 +93,17 @@ export const metadata: Metadata = {
   },
 };
 
-const bodyFont = Inter({
+// The only two fonts on the site. See the note at the top of globals.css.
+const headingFont = Sora({
   subsets: ["latin"],
-  variable: "--font-body",
-  display: "swap",
-});
-
-const displayFont = Sora({
-  subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-face-heading",
   weight: ["400", "600", "700", "800"],
   display: "swap",
 });
 
-const openSans = Open_Sans({
+const textFont = Open_Sans({
   subsets: ["latin"],
-  variable: "--font-open-sans",
+  variable: "--font-face-text",
   weight: ["400", "500", "600", "700", "800"],
   display: "swap",
 });
@@ -177,7 +172,7 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang={locale} className={`dark ${bodyFont.variable} ${displayFont.variable} ${openSans.variable}`} suppressHydrationWarning>
+    <html lang={locale} className={`dark ${headingFont.variable} ${textFont.variable}`} suppressHydrationWarning>
       <head>
         <script
           dangerouslySetInnerHTML={{
@@ -191,7 +186,7 @@ export default async function RootLayout({
           }}
         />
       </head>
-      <body className="min-h-screen bg-slate-50 dark:bg-slate-900 font-sans text-slate-900 dark:text-white antialiased" style={{ fontFamily: "var(--font-body), var(--font-sans), ui-sans-serif, system-ui, sans-serif" }}>
+      <body className="min-h-screen bg-slate-50 dark:bg-slate-900 font-sans text-slate-900 dark:text-white antialiased">
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{

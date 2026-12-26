@@ -180,10 +180,10 @@
       "hasAccount": "Vous avez déjà un compte ?",
       "logIn": "Se connecter",
       "emailAlreadyRegistered": "Cet email est déjà enregistré. Veuillez vous connecter avec votre mot de passe ou utiliser « Mot de passe oublié ? » pour le réinitialiser.",
-      "passwordMinLength": "Le mot de passe doit contenir au moins 6 caractères",
+      "passwordMinLength": "Le mot de passe doit contenir au moins 8 caractères",
       "namePlaceholder": "John Doe",
       "churchPlaceholder": "Communauté Grâce",
-      "passwordPlaceholder": "6+ caractères",
+      "passwordPlaceholder": "8+ caractères",
       "emailPlaceholder": "Adresse e-mail",
       "accountCreated": "Compte créé avec succès !"
     },

@@ -180,10 +180,10 @@
       "hasAccount": "Ị nwere akaụntụ?",
       "logIn": "Banye",
       "emailAlreadyRegistered": "Edebanyelarị email a. Biko jiri paswọọdụ gị wee banye, ma ọ bụ jiri \"Echefuru paswọọdụ?\" iji tọgharịa ya.",
-      "passwordMinLength": "Okwuntughe ga-abụrịrị opekata mpe mkpụrụedemede 6",
+      "passwordMinLength": "Okwuntughe ga-abụrịrị opekata mpe mkpụrụedemede 8",
       "namePlaceholder": "John Doe",
       "churchPlaceholder": "Ogbe Grace",
-      "passwordPlaceholder": "6+ characters",
+      "passwordPlaceholder": "8+ characters",
       "emailPlaceholder": "adreesị ozi-e",
       "accountCreated": "Akaụntụ emepụtara nke ọma!"
     },

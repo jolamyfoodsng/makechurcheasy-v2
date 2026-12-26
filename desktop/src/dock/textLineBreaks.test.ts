@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { normalizeDockMultilineText } from "./textLineBreaks";
+import { SPACE_LINE } from "../worship/spaceLine";
+import { generateSlides } from "../worship/slideEngine";
 
 const noteOverlay = readFileSync(new URL("../../public/mce-note.html", import.meta.url), "utf8");
 const worshipOverlay = readFileSync(new URL("../../public/mce-worship-overlay.html", import.meta.url), "utf8");
@@ -24,6 +26,16 @@ describe("Dock multiline text", () => {
     expect(normalizeDockMultilineText("1. First\r\n2. Second\r3. Third")).toBe(
       "1. First\n2. Second\n3. Third",
     );
+  });
+
+  it("keeps added space on the same slide, and never sends the old character that showed as six dots", () => {
+    for (const line of [SPACE_LINE, "\u2800"]) {
+      const lyrics = `testing.\n${line}\nhello world`;
+      expect(normalizeDockMultilineText(lyrics)).toBe(`testing.\n${SPACE_LINE}\nhello world`);
+      const slides = generateSlides(lyrics, 4, false);
+      expect(slides).toHaveLength(1);
+      expect(slides[0].content).toBe(`testing.\n${SPACE_LINE}\nhello world`);
+    }
   });
 
   it("configures both OBS text layers to render the preserved breaks", () => {

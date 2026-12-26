@@ -104,7 +104,9 @@ import {
   mergeRemoteLowerThirdThemes,
   type RemoteProductionTheme,
 } from "../../services/remoteProductionThemes";
-import { loadDockSceneRoute, useDockSceneRoute } from "../dockSceneRouting";
+import { loadDockSceneRoute, useDockSceneRoute, type DockSceneRoute } from "../dockSceneRouting";
+import { runRouteSends, settleRouteSends } from "../routeSends";
+import { useApplySavedRoute } from "../useApplySavedRoute";
 import DockSceneRouteSendControl from "../components/DockSceneRouteSendControl";
 import { fitPopover } from "../useKeepInViewport";
 
@@ -893,6 +895,87 @@ export default function DockMinistryTab({
     // What is on screen stays where it is; the next Show uses the new choice.
     setLiveLtTabIds([]);
   }, []);
+  type LowerThirdContent =
+    | { url: string; exitDuration: number }
+    | { bible: Parameters<typeof dockObsClient.pushBible>[0] };
+  /** What was last sent, so a Save in Output can send it to the new outputs. */
+  const lastLtSentRef = useRef<LowerThirdContent | null>(null);
+
+  const bibleLowerThirdSends = (data: Parameters<typeof dockObsClient.pushBible>[0], route: DockSceneRoute) => [
+    ...route.targets.map((target) => ({
+      name: target.sceneName,
+      run: () => dockObsClient.pushBibleToScene(data, target.sceneName, "lower-third"),
+    })),
+    ...(route.syncPresentation ? [{ name: "MCE Presentation", run: () => dockObsClient.pushBible(data) }] : []),
+  ];
+
+  /**
+   * Send a lower third to MCE Presentation (`route` null) or to every output of the route at once.
+   * Returns what failed when some outputs were updated, and throws when none were.
+   */
+  const sendLowerThird = async (
+    content: LowerThirdContent,
+    route: DockSceneRoute | null,
+    replaceLive: boolean,
+  ): Promise<string | null> => {
+    const presentationOnly = !route || !route.enabled || route.targets.length === 0;
+    const routed: DockSceneRoute = presentationOnly
+      ? { enabled: false, sceneName: "", targets: [], syncPresentation: true }
+      : route;
+    let sends: Array<{ name: string; run: () => Promise<unknown> }>;
+    if ("bible" in content) {
+      sends = bibleLowerThirdSends(content.bible, routed);
+    } else {
+      const { url, exitDuration } = content;
+      // Keep the OBS browser viewport stable. The selected size is rendered by
+      // lower-third-overlay.html, so it also works when the live source is reused.
+      const sourceSize = { sourceWidth: 1920, sourceHeight: 1080 };
+      const sourceOptions = { ...sourceSize, sourceName: activeLtSource() };
+      sends = [
+        ...routed.targets.map((target) => ({
+          name: target.sceneName,
+          run: () => dockObsClient.pushLowerThirdOverlayUrlToScene(url, target.sceneName, { ...sourceSize, replaceLive }),
+        })),
+        ...(routed.syncPresentation ? [{
+          name: "MCE Presentation",
+          run: async () => {
+            // Something already on this source (from any tab, or left from before the Dock
+            // reloaded) plays out first, then the new one comes in.
+            if (replaceLive || await dockObsClient.isLowerThirdSourceShowing(sourceOptions.sourceName)) {
+              await dockObsClient.replaceLiveLowerThirdOverlayUrl(url, sourceOptions, exitDuration);
+            } else {
+              await dockObsClient.pushLowerThirdOverlayUrl(url, sourceOptions);
+            }
+          },
+        }] : []),
+      ];
+    }
+    if (presentationOnly) {
+      // One output: its own message is clear without naming it.
+      await sends[0].run();
+      lastLtSentRef.current = content;
+      return null;
+    }
+    const { sent, error: failed } = await dockObsClient.liveSend(() => settleRouteSends(sends));
+    if (sent.length === 0 && failed) throw new Error(failed);
+    lastLtSentRef.current = content;
+    return failed;
+  };
+
+  const onLowerThirdRouteSaved = useApplySavedRoute("lower-third", lowerThirdSceneRoute, {
+    apply: async ({ added }) => {
+      const content = lastLtSentRef.current;
+      if (!content || !ltLive || !added) return;
+      try {
+        const failed = await sendLowerThird(content, added, false);
+        if (failed) throw new Error(failed);
+      } catch (err) {
+        setLtFeedbackTone("error");
+        setLtFeedback(err instanceof Error ? err.message : t("ministry.sendFailed"));
+      }
+    },
+  });
+
   const ltSize: LTSize = activeLtTab.size ?? loadMinistryLtSize();
   const commitLtTabs = useCallback((next: { tabs: MinistryLtTab[]; activeId: string }) => {
     ltTabsTouchedRef.current = true;
@@ -1151,7 +1234,7 @@ export default function DockMinistryTab({
   }, [editingId, editText]);
 
   // ── Push ticker to OBS ──
-  const handlePush = useCallback(async () => {
+  const handlePush = useCallback(async (tickerRoute: DockSceneRoute = tickerSceneRoute) => {
     if (!(await requireEntitlement("tickers", 0))) return;
     if (activeMessages.length === 0) {
       setError(t("ministry.addAtLeastOne"));
@@ -1208,19 +1291,21 @@ export default function DockMinistryTab({
       const dataUrl = "data:text/html;charset=utf-8," + encodeURIComponent(html);
       const presentationSceneName = "MCE Presentation";
       const scenes = await dockObsClient.call("GetSceneList") as { scenes: Array<{ sceneName: string }> };
-      const targets = hasTickerSceneRoute
+      const routed = tickerRoute.enabled && tickerRoute.targets.length > 0;
+      const targets = routed
         ? [
-          ...tickerSceneRoute.targets.map((target) => ({
+          ...tickerRoute.targets.map((target) => ({
             sceneName: target.sceneName,
             sourceName: dockObsClient.getSceneRouteSourceName("ticker", target.sceneName),
           })),
-          ...(tickerSceneRoute.syncPresentation
+          ...(tickerRoute.syncPresentation
             ? [{ sceneName: presentationSceneName, sourceName: "MCE Ticker" }]
             : []),
         ]
         : [{ sceneName: presentationSceneName, sourceName: "MCE Ticker" }];
 
-      for (const { sceneName: targetScene, sourceName } of targets) {
+      // Every output starts at the same moment; one that fails does not stop the others.
+      const sendToTarget = async ({ sceneName: targetScene, sourceName }: { sceneName: string; sourceName: string }) => {
         const sceneExists = scenes.scenes.some((scene) => scene.sceneName === targetScene);
         if (!sceneExists) {
           if (targetScene !== presentationSceneName) {
@@ -1282,7 +1367,12 @@ export default function DockMinistryTab({
         if (targetScene === presentationSceneName) {
           await dockObsClient.syncLowerThirdTickerClearance(targetScene).catch(() => { });
         }
-      }
+      };
+      const { sent, error: failed } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
+        name: target.sceneName,
+        run: () => sendToTarget(target),
+      }))));
+      if (sent.length === 0 && failed) throw new Error(failed);
 
       const projectionSettings = loadProjectionSettings();
       if (projectionSettings.tickerLayerPriority !== "ticker-above") {
@@ -1298,18 +1388,24 @@ export default function DockMinistryTab({
 
       setRunning(true);
       setIsPaused(false);
-      setSuccess(t("ministry.tickerLive"));
+      if (failed) setError(failed);
+      else setSuccess(t("ministry.tickerLive"));
     } catch (err) {
       console.warn("[DockMinistry] Push failed:", err);
       setError(err instanceof Error ? err.message : t("ministry.pushFailed"));
     } finally {
       setSending(false);
     }
-  }, [activeMessages, hasTickerSceneRoute, obsFontFamily, presentationLinkMode, selectedTickerTheme, settings, t, tickerBrandLogoUrl, tickerBrandName, tickerColors, tickerSceneRoute.targets, tickerSceneRoute.syncPresentation]);
+  }, [activeMessages, obsFontFamily, presentationLinkMode, selectedTickerTheme, settings, t, tickerBrandLogoUrl, tickerBrandName, tickerColors, tickerSceneRoute]);
 
   // ── Live sync: while the ticker is on air, setting changes update OBS right away ──
   const handlePushRef = useRef(handlePush);
   handlePushRef.current = handlePush;
+  const onTickerRouteSaved = useApplySavedRoute("ticker", tickerSceneRoute, {
+    apply: ({ added }) => {
+      if (running && added) return handlePushRef.current(added);
+    },
+  });
   const liveSyncKeyRef = useRef("");
   const liveSyncPositionRef = useRef(settings.position);
   const liveSyncKey = JSON.stringify([
@@ -1571,6 +1667,7 @@ export default function DockMinistryTab({
               module="ticker"
               route={tickerSceneRoute}
               onRouteChange={updateTickerSceneRoute}
+              onSaved={onTickerRouteSaved}
               disabled={presentationLinkMode}
               title={t("sceneRouting.tickerOutput", "Ticker output")}
             />
@@ -1580,6 +1677,7 @@ export default function DockMinistryTab({
               module="lower-third"
               route={lowerThirdSceneRoute}
               onRouteChange={updateLowerThirdSceneRoute}
+              onSaved={onLowerThirdRouteSaved}
               disabled={presentationLinkMode}
               title={t("sceneRouting.lowerThirdOutput", "Lower-third output")}
             />
@@ -2041,7 +2139,7 @@ export default function DockMinistryTab({
                 <button
                   type="button"
                   className={`dock-btn dock-btn--sm ${sending ? "dock-btn--loading" : "dock-btn--primary"}`}
-                  onClick={handlePush}
+                  onClick={() => void handlePush()}
                   disabled={sending || activeMessages.length === 0 || (!obsConnected && !presentationLinkMode)}
                   style={{ flex: 1 }}
                   title={t("common.sendToObs", "Send to OBS")}>
@@ -2438,47 +2536,18 @@ export default function DockMinistryTab({
                       return;
                     }
                     await ensureObsConnected();
-                    // Keep the OBS browser viewport stable. The selected
-                    // size is rendered by lower-third-overlay.html so it
-                    // also works when the live source is reused.
-                    const sourceSize = {
-                      sourceWidth: 1920,
-                      sourceHeight: 1080,
-                    };
-                    const ltSourceOptions = { ...sourceSize, sourceName: activeLtSource() };
                     const currentRoute = loadDockSceneRoute("lower-third");
                     const useSceneRoute = !options?.bypassSceneRoute && currentRoute.enabled && currentRoute.targets.length > 0;
-                    if (useSceneRoute) {
-                      await Promise.all(currentRoute.targets.map((target) => (
-                        dockObsClient.pushLowerThirdOverlayUrlToScene(url, target.sceneName, sourceSize)
+                    if (options?.bypassSceneRoute && currentRoute.targets.length > 0) {
+                      await Promise.allSettled(currentRoute.targets.map((target) => (
+                        dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)
                       )));
-                      if (currentRoute.syncPresentation) {
-                        // Something already on this source plays out first, then the new one comes in.
-                        if (ltLive || await dockObsClient.isLowerThirdSourceShowing(ltSourceOptions.sourceName)) {
-                          const exitDuration = ((ltSelectedEntry?.theme as LowerThirdTheme)?.exitAnimation?.duration ?? 800) + 100;
-                          await dockObsClient.replaceLiveLowerThirdOverlayUrl(url, ltSourceOptions, exitDuration);
-                        } else {
-                          await dockObsClient.pushLowerThirdOverlayUrl(url, ltSourceOptions);
-                        }
-                      }
-                    } else {
-                      if (options?.bypassSceneRoute && currentRoute.targets.length > 0) {
-                        await Promise.allSettled(currentRoute.targets.map((target) => (
-                          dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)
-                        )));
-                      }
-                      // Something already on this source (from any tab, or left from before the
-                      // Dock reloaded) plays out first, then the new one comes in.
-                      if (ltLive || await dockObsClient.isLowerThirdSourceShowing(ltSourceOptions.sourceName)) {
-                        const exitDuration = ((ltSelectedEntry?.theme as LowerThirdTheme)?.exitAnimation?.duration ?? 800) + 100;
-                        await dockObsClient.replaceLiveLowerThirdOverlayUrl(url, ltSourceOptions, exitDuration);
-                      } else {
-                        await dockObsClient.pushLowerThirdOverlayUrl(url, ltSourceOptions);
-                      }
                     }
+                    const exitDuration = ((ltSelectedEntry?.theme as LowerThirdTheme)?.exitAnimation?.duration ?? 800) + 100;
+                    const failed = await sendLowerThird({ url, exitDuration }, useSceneRoute ? currentRoute : null, ltLive);
                     setLtLive(true);
-                    setLtFeedbackTone("success");
-                    setLtFeedback(options?.bypassSceneRoute ? t("ministry.routingDisabledSent", "Scene routing disabled. Sent to OBS") : t("ministry.lowerThirdLive"));
+                    setLtFeedbackTone(failed ? "error" : "success");
+                    setLtFeedback(failed ?? (options?.bypassSceneRoute ? t("ministry.routingDisabledSent", "Scene routing disabled. Sent to OBS") : t("ministry.lowerThirdLive")));
                     if (ltSelectedEntry?.kind === "lt") {
                       const ltEntry = ltSelectedEntry as LTThemeEntry;
                       trackGraphicUsage("shown", ltEntry.templateId || ltEntry.theme?.id, ltEntry.theme?.name);
@@ -2507,16 +2576,21 @@ export default function DockMinistryTab({
                     }
                     await ensureObsConnected();
                     if (hasLowerThirdSceneRoute) {
-                      await Promise.all(lowerThirdSceneRoute.targets.map((target) => (
-                        dockObsClient.pushLowerThirdOverlayUrlToScene(url, target.sceneName)
-                      )));
-                      await new Promise((resolve) => setTimeout(resolve, exitDuration));
-                      await Promise.all(lowerThirdSceneRoute.targets.map((target) => (
-                        dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)
-                      )));
-                      if (lowerThirdSceneRoute.syncPresentation) {
-                        await dockObsClient.animateLowerThirdOverlayUrlOut(url, exitDuration, { sourceName: activeLtSource() });
-                      }
+                      // Every output plays its exit at the same moment.
+                      await runRouteSends([
+                        ...lowerThirdSceneRoute.targets.map((target) => ({
+                          name: target.sceneName,
+                          run: async () => {
+                            await dockObsClient.pushLowerThirdOverlayUrlToScene(url, target.sceneName);
+                            await new Promise((resolve) => setTimeout(resolve, exitDuration));
+                            await dockObsClient.clearSceneRouteSource("lower-third", target.sceneName);
+                          },
+                        })),
+                        ...(lowerThirdSceneRoute.syncPresentation ? [{
+                          name: "MCE Presentation",
+                          run: () => dockObsClient.animateLowerThirdOverlayUrlOut(url, exitDuration, { sourceName: activeLtSource() }),
+                        }] : []),
+                      ]);
                     } else {
                       await dockObsClient.animateLowerThirdOverlayUrlOut(url, exitDuration, { sourceName: activeLtSource() });
                     }
@@ -2547,16 +2621,21 @@ export default function DockMinistryTab({
                     }
                     await ensureObsConnected();
                     if (hasLowerThirdSceneRoute) {
-                      await Promise.all(lowerThirdSceneRoute.targets.map((target) => (
-                        dockObsClient.pushLowerThirdOverlayUrlToScene(url, target.sceneName)
-                      )));
-                      await new Promise((resolve) => setTimeout(resolve, exitDuration));
-                      await Promise.all(lowerThirdSceneRoute.targets.map((target) => (
-                        dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)
-                      )));
-                      if (lowerThirdSceneRoute.syncPresentation) {
-                        await dockObsClient.animateLowerThirdOverlayUrlOut(url, exitDuration, { sourceName: activeLtSource() });
-                      }
+                      // Every output plays its exit at the same moment.
+                      await runRouteSends([
+                        ...lowerThirdSceneRoute.targets.map((target) => ({
+                          name: target.sceneName,
+                          run: async () => {
+                            await dockObsClient.pushLowerThirdOverlayUrlToScene(url, target.sceneName);
+                            await new Promise((resolve) => setTimeout(resolve, exitDuration));
+                            await dockObsClient.clearSceneRouteSource("lower-third", target.sceneName);
+                          },
+                        })),
+                        ...(lowerThirdSceneRoute.syncPresentation ? [{
+                          name: "MCE Presentation",
+                          run: () => dockObsClient.animateLowerThirdOverlayUrlOut(url, exitDuration, { sourceName: activeLtSource() }),
+                        }] : []),
+                      ]);
                     } else {
                       await dockObsClient.animateLowerThirdOverlayUrlOut(url, exitDuration, { sourceName: activeLtSource() });
                     }
@@ -2711,24 +2790,15 @@ export default function DockMinistryTab({
                         } as const;
                         const currentRoute = loadDockSceneRoute("lower-third");
                         const useSceneRoute = !options?.bypassSceneRoute && currentRoute.enabled && currentRoute.targets.length > 0;
-                        if (useSceneRoute) {
-                          await Promise.all(currentRoute.targets.map((target) => (
-                            dockObsClient.pushBibleToScene(bibleLowerThirdData, target.sceneName, "lower-third")
+                        if (options?.bypassSceneRoute && currentRoute.targets.length > 0) {
+                          await Promise.allSettled(currentRoute.targets.map((target) => (
+                            dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)
                           )));
-                          if (currentRoute.syncPresentation) {
-                            await dockObsClient.pushBible(bibleLowerThirdData);
-                          }
-                        } else {
-                          if (options?.bypassSceneRoute && currentRoute.targets.length > 0) {
-                            await Promise.allSettled(currentRoute.targets.map((target) => (
-                              dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)
-                            )));
-                          }
-                          await dockObsClient.pushBible(bibleLowerThirdData);
                         }
+                        const failed = await sendLowerThird({ bible: bibleLowerThirdData }, useSceneRoute ? currentRoute : null, ltLive);
                         setLtLive(true);
-                          setLtFeedbackTone("success");
-                        setLtFeedback(options?.bypassSceneRoute ? t("ministry.routingDisabledSent", "Scene routing disabled. Sent to OBS") : t("ministry.lowerThirdLive"));
+                        setLtFeedbackTone(failed ? "error" : "success");
+                        setLtFeedback(failed ?? (options?.bypassSceneRoute ? t("ministry.routingDisabledSent", "Scene routing disabled. Sent to OBS") : t("ministry.lowerThirdLive")));
                       } catch (err) {
                         setLtFeedbackTone("error");
                         setLtFeedback(err instanceof Error ? err.message : t("ministry.sendFailed"));
@@ -2763,12 +2833,7 @@ export default function DockMinistryTab({
                             bibleThemeSettings: selectedBibleLtEffectiveSettings,
                           } as const;
                           if (hasLowerThirdSceneRoute) {
-                            await Promise.all(lowerThirdSceneRoute.targets.map((target) => (
-                              dockObsClient.pushBibleToScene(bibleLowerThirdData, target.sceneName, "lower-third")
-                            )));
-                            if (lowerThirdSceneRoute.syncPresentation) {
-                              await dockObsClient.pushBible(bibleLowerThirdData);
-                            }
+                            await runRouteSends(bibleLowerThirdSends(bibleLowerThirdData, lowerThirdSceneRoute));
                           } else {
                             await dockObsClient.pushBible(bibleLowerThirdData);
                           }
@@ -2776,10 +2841,10 @@ export default function DockMinistryTab({
                           const animDuration = selectedBibleLtAnimationDuration;
                           await new Promise((r) => setTimeout(r, animDuration + 100));
                           if (hasLowerThirdSceneRoute) {
-                            await Promise.all(lowerThirdSceneRoute.targets.map((target) => (
-                              dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)
-                            )));
-                            if (lowerThirdSceneRoute.syncPresentation) await dockObsClient.clearBible();
+                            await Promise.all([
+                              ...lowerThirdSceneRoute.targets.map((target) => dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)),
+                              ...(lowerThirdSceneRoute.syncPresentation ? [dockObsClient.clearBible()] : []),
+                            ]);
                           } else {
                             await dockObsClient.clearBible();
                           }
@@ -2826,12 +2891,7 @@ export default function DockMinistryTab({
                           bibleThemeSettings: selectedBibleLtEffectiveSettings,
                         } as const;
                         if (hasLowerThirdSceneRoute) {
-                          await Promise.all(lowerThirdSceneRoute.targets.map((target) => (
-                            dockObsClient.pushBibleToScene(bibleLowerThirdData, target.sceneName, "lower-third")
-                          )));
-                          if (lowerThirdSceneRoute.syncPresentation) {
-                            await dockObsClient.pushBible(bibleLowerThirdData);
-                          }
+                          await runRouteSends(bibleLowerThirdSends(bibleLowerThirdData, lowerThirdSceneRoute));
                         } else {
                           await dockObsClient.pushBible(bibleLowerThirdData);
                         }
@@ -2839,10 +2899,10 @@ export default function DockMinistryTab({
                         const animDuration = selectedBibleLtAnimationDuration;
                         await new Promise((r) => setTimeout(r, animDuration + 100));
                         if (hasLowerThirdSceneRoute) {
-                          await Promise.all(lowerThirdSceneRoute.targets.map((target) => (
-                            dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)
-                          )));
-                          if (lowerThirdSceneRoute.syncPresentation) await dockObsClient.clearBible();
+                          await Promise.all([
+                            ...lowerThirdSceneRoute.targets.map((target) => dockObsClient.clearSceneRouteSource("lower-third", target.sceneName)),
+                            ...(lowerThirdSceneRoute.syncPresentation ? [dockObsClient.clearBible()] : []),
+                          ]);
                         } else {
                           await dockObsClient.clearBible();
                         }

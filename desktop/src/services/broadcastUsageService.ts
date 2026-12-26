@@ -368,6 +368,17 @@ export function recordMultistreamElapsed(deltaSeconds: number, planHours: number
   return info;
 }
 
+/** Matches the server, which treats a session as over after 90 silent seconds. */
+const MAX_HEARTBEAT_GAP_MS = 90_000;
+
+/** The stream stopped (or is not using hours): the next beat must not count the time in between. */
+export function endMultistreamHeartbeat(): void {
+  const state = loadMultistreamUsage();
+  if (!state.lastHeartbeat) return;
+  delete state.lastHeartbeat;
+  saveMultistreamUsage(state);
+}
+
 /**
  * Deduplicated stream heartbeat for polling loops (Dock + Main App).
  * Prevents double-counting when both the OBS Dock and Main Desktop App are open.
@@ -381,8 +392,9 @@ export function recordMultistreamHeartbeat(planHours: number = 20): MultistreamU
     return getMultistreamUsageInfo(planHours);
   }
 
-  // If last heartbeat was within 6 seconds, delta is real elapsed; otherwise treat as initial pulse (2s)
-  const deltaSeconds = state.lastHeartbeat && (now - state.lastHeartbeat) <= 6000
+  // Hidden windows are slowed to about one check a minute, so gaps up to MAX_HEARTBEAT_GAP_MS
+  // are real stream time. Anything longer (or the first beat) counts as an initial pulse (2s).
+  const deltaSeconds = state.lastHeartbeat && (now - state.lastHeartbeat) <= MAX_HEARTBEAT_GAP_MS
     ? Math.max(1, Math.round((now - state.lastHeartbeat) / 1000))
     : 2;
 

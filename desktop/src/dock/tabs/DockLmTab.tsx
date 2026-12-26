@@ -55,6 +55,7 @@ import { getRecommendedPollingInterval } from "../../services/performanceManager
 import DockNotesTextTools from "../components/DockNotesTextTools";
 import { formatNoteText, type NoteTextToolAction } from "../noteTextTools";
 import { loadDockSceneRoute } from "../dockSceneRouting";
+import { runRouteSends } from "../routeSends";
 import { fitPopover } from "../useKeepInViewport";
 
 type LmStatus = "idle" | "requesting-mic" | "connecting" | "listening" | "error";
@@ -1035,11 +1036,16 @@ export default function DockLmTab({
 
     const bibleSceneRoute = loadDockSceneRoute("bible");
     if (bibleSceneRoute.enabled && bibleSceneRoute.targets.length > 0) {
-      await Promise.all(bibleSceneRoute.targets.map((target) => dockObsClient.pushBibleToScene(
-        target.mode === "inherit" ? stageData : { ...stageData, overlayMode: target.mode },
-        target.sceneName,
-      )));
-      if (bibleSceneRoute.syncPresentation) await pushLive();
+      await runRouteSends([
+        ...bibleSceneRoute.targets.map((target) => ({
+          name: target.sceneName,
+          run: () => dockObsClient.pushBibleToScene(
+            target.mode === "inherit" ? stageData : { ...stageData, overlayMode: target.mode },
+            target.sceneName,
+          ),
+        })),
+        ...(bibleSceneRoute.syncPresentation ? [{ name: "MCE Presentation", run: pushLive }] : []),
+      ]);
       return candidate;
     }
 
@@ -1242,13 +1248,18 @@ export default function DockLmTab({
 
       const notesSceneRoute = loadDockSceneRoute("notes");
       if (notesSceneRoute.enabled && notesSceneRoute.targets.length > 0) {
-        await Promise.all(notesSceneRoute.targets.map((target) => dockObsClient.pushNotesToScene(
-          target.mode === "inherit" ? obsData : { ...obsData, overlayMode: target.mode },
-          target.sceneName,
-        )));
-        if (notesSceneRoute.syncPresentation) {
-          await dockObsClient.pushNotesOverlayFast(obsData);
-        }
+        await runRouteSends([
+          ...notesSceneRoute.targets.map((target) => ({
+            name: target.sceneName,
+            run: () => dockObsClient.pushNotesToScene(
+              target.mode === "inherit" ? obsData : { ...obsData, overlayMode: target.mode },
+              target.sceneName,
+            ),
+          })),
+          ...(notesSceneRoute.syncPresentation
+            ? [{ name: "MCE Presentation", run: () => dockObsClient.pushNotesOverlayFast(obsData) }]
+            : []),
+        ]);
         showToast("Pushed to OBS");
         return;
       }

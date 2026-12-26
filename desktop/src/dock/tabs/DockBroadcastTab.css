@@ -102,11 +102,51 @@
 }
 
 .dock-ms__hours {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
   color: var(--dock-text-dim);
+  font-size: 12px;
+  font-weight: 500;
   white-space: nowrap;
+  cursor: pointer;
 }
 
-.dock-ms__hours--out {
+.dock-ms__hours:hover,
+.dock-ms__hours[aria-expanded="true"] {
+  color: var(--dock-text);
+}
+
+.dock-ms-help {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 60;
+  box-sizing: border-box;
+  width: 240px;
+  padding: 12px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--dock-text);
+  font-weight: 400;
+}
+
+.dock-ms-help p {
+  margin: 4px 0 0;
+}
+
+.dock-ms-help .dock-ms-help__left {
+  margin-top: 8px;
+  color: var(--dock-text-dim);
+}
+
+.dock-ms__hours--out,
+.dock-ms__hours--out:hover,
+.dock-ms__hours--out[aria-expanded="true"] {
   color: var(--error);
 }
 

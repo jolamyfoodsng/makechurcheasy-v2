@@ -32117,7 +32117,10 @@ body.dock-modal-open {
 
 .dock-ministry-tab {
   display: flex;
+  flex: 1 1 0;
+  min-width: 0;
   align-items: center;
+  justify-content: center;
   gap: 4px;
   padding: 8px 12px;
   font-size: 12px;
@@ -32128,7 +32131,6 @@ body.dock-modal-open {
   border-bottom: 2px solid transparent;
   cursor: pointer;
   white-space: nowrap;
-  flex-shrink: 0;
   transition: color 0.15s, border-color 0.15s;
 }
 
@@ -48338,4 +48340,75 @@ textarea.dock-lt-field-input {
   width: 100%;
   border-radius: 2px;
   background: var(--accent-blue);
+}
+
+/* Pen buttons on the countdown and clock cards: accent-coloured, so it is clear the name and time can be edited. */
+.dock-edit-pen {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+  color: var(--accent-blue);
+  cursor: pointer;
+  transition: background-color var(--transition), color var(--transition), border-color var(--transition);
+}
+
+.dock-edit-pen:hover:not(:disabled) {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.dock-edit-pen:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.dock-edit-pen:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+/* Text size row on a countdown card */
+.dock-cd-size {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+  margin-top: 4px;
+}
+
+.dock-cd-size__label {
+  color: var(--dock-text-dim, var(--text-muted));
+  font-size: 11px;
+}
+
+.dock-cd-size__options {
+  display: flex;
+  flex: 1 1 200px;
+  gap: 4px;
+}
+
+.dock-cd-size__btn {
+  flex: 1 1 auto;
+  min-height: 26px;
+  padding: 4px 8px;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.dock-cd-size__btn.dock-time-mode-btn--active {
+  background: color-mix(in srgb, var(--primary) 20%, transparent);
+  box-shadow: none;
+}
+
+.dock-cd-size__btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
 }

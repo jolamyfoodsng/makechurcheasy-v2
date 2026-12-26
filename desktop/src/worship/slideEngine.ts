@@ -2,6 +2,7 @@
  * slideEngine.ts — Worship slide generation utilities
  */
 
+import { replaceOldSpaceLines } from "./spaceLine";
 import type { LyricSection, Slide } from "./types";
 
 /**
@@ -9,7 +10,7 @@ import type { LyricSection, Slide } from "./types";
  * or output surface. Internal line breaks remain part of the lyric layout.
  */
 export function normalizeWorshipDisplayText(value: string): string {
-  return value
+  return replaceOldSpaceLines(value)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/\r\n?/g, "\n")
     .trim();
@@ -194,7 +195,7 @@ export interface StructuredTextDocument {
  * so normal bracketed lyric text remains untouched.
  */
 export function extractStructuredTextTitle(rawText: string): StructuredTextDocument {
-  const normalized = rawText.replace(/\r\n?/g, "\n");
+  const normalized = replaceOldSpaceLines(rawText).replace(/\r\n?/g, "\n");
   const lines = normalized.split("\n");
   const firstContentIndex = lines.findIndex((line) => line.trim().length > 0);
   if (firstContentIndex < 0) return { title: null, body: "" };

@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
-import DockBroadcastTab from "./DockBroadcastTab";
+import DockBroadcastTab, { HoursHelp } from "./DockBroadcastTab";
+import { getMultistreamUsageInfo } from "../../services/broadcastUsageService";
 import { ChannelDialog } from "./DockBroadcastDialogs";
 
 vi.mock("../dockObsClient", () => ({
@@ -35,6 +36,17 @@ describe("DockBroadcastTab", () => {
   it("shows the Free plan's one channel, and leaves adding profiles to the app", () => {
     expect(html).toContain("1 channel");
     expect(html).not.toContain("New Profile");
+  });
+
+  it("explains when hours are used, once the label is clicked", () => {
+    const usage = getMultistreamUsageInfo(20);
+    const closed = renderToStaticMarkup(<HoursHelp state="unused" usage={usage} open={false} onToggle={() => undefined} />);
+    expect(closed).toContain("Not using hours");
+    expect(closed).not.toContain("two or more channels");
+    const open = renderToStaticMarkup(<HoursHelp state="unused" usage={usage} open onToggle={() => undefined} />);
+    expect(open).toContain("This stream uses no hours");
+    expect(open).toContain("two or more channels");
+    expect(open).toContain("of 20h left this month");
   });
 
   it("never shows server addresses, vendor names or the forbidden word", () => {

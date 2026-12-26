@@ -81,6 +81,29 @@ export function getDockPlan(): string {
 }
 
 /**
+ * Has the desktop app confirmed that the signed-in church is on Free, with no trial running?
+ *
+ * `isDockFreePlan()` also says "free" when no plan is known (signed out, still starting, storage
+ * cleared). That is right for limits, but not for removing things from OBS, which cannot be undone.
+ * Any missing or unclear answer here means no.
+ */
+export async function isDockFreePlanConfirmed(): Promise<boolean> {
+  if (!isDockFreePlan()) return false;
+  try {
+    const res = await fetch("/api/auth/status", { cache: "no-store" });
+    if (!res.ok) return false;
+    const data = await res.json();
+    const user = data?.user;
+    if (data?.authenticated !== true || !user?.id) return false;
+    // Compared as written: normalizePlanId turns a missing or unknown plan into "free".
+    const reportedPlan = String(user.effectivePlan || user.plan || "").trim().toLowerCase();
+    return reportedPlan === "free" && resolveCanonicalPlan(user) === "free" && !isActiveTrial(user);
+  } catch {
+    return false;
+  }
+}
+
+/**
  * Read cached entitlements from localStorage.
  */
 function getStoredEntitlements(): Record<string, number | boolean> | null {

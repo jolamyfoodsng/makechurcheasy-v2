@@ -972,7 +972,9 @@ video { outline: none; }
       function renderCountdownLayer(item) {
         const payload = item.countdown || {};
         const style = getStyle(item);
-        const zoom = getPresentationZoom(item) * getOutputViewportScale();
+        // Text size chosen in the Dock (Normal / Large / Extra large).
+        const textScale = { large: 1.25, xlarge: 1.5 }[(payload.sourceConfig || {}).textSize] || 1;
+        const zoom = getPresentationZoom(item) * getOutputViewportScale() * textScale;
         const bgImage = getContentUrl(style.backgroundImage);
         const bgVideo = getContentUrl(style.backgroundVideo);
         const bgPattern = getContentUrl(style.backgroundPattern);

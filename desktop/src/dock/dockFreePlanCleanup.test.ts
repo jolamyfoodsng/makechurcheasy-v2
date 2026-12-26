@@ -132,7 +132,41 @@ describe("Dock Free Plan Cleanup & Source Filtering", () => {
   });
 
   describe("clearMCESourcesForFreePlan", () => {
+    const answer = (body: unknown, ok = true) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok, json: async () => body })));
+    const signedIn = (user: Record<string, unknown>) => ({ authenticated: true, user: { id: "u1", ...user } });
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+
+    it.each([
+      ["signed out or still starting", { authenticated: false, deviceId: null }],
+      ["no user in the answer", { authenticated: true }],
+      ["no plan in the answer", signedIn({})],
+      ["a plan this version does not know", signedIn({ plan: "platinum" })],
+      ["a paid plan while the Dock still has Free saved", signedIn({ plan: "growth" })],
+      ["a running trial", signedIn({ plan: "free", trial: { status: "active", endsAt: tomorrow } })],
+      ["an ambassador", signedIn({ plan: "free", ambassador: { active: true } })],
+    ])("touches nothing in OBS: %s", async (_case, body) => {
+      memoryStorage.setItem("ocs-dock-plan", "free");
+      answer(body);
+      const client = new DockObsClient();
+      vi.spyOn(client, "isConnected", "get").mockReturnValue(true);
+      const call = vi.spyOn(client, "call").mockResolvedValue({ inputs: [{ inputName: "MCE Ticker" }] });
+      expect(await client.clearMCESourcesForFreePlan()).toEqual({ cleanedSources: 0 });
+      expect(call).not.toHaveBeenCalled();
+    });
+
+    it("touches nothing in OBS when the app does not answer", async () => {
+      const client = new DockObsClient();
+      vi.spyOn(client, "isConnected", "get").mockReturnValue(true);
+      const call = vi.spyOn(client, "call").mockResolvedValue({});
+      vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+      await client.clearMCESourcesForFreePlan();
+      answer({}, false);
+      await client.clearMCESourcesForFreePlan();
+      expect(call).not.toHaveBeenCalled();
+    });
+
     it("removes MCE inputs and scene items without deleting scenes or user sources", async () => {
+      answer(signedIn({ plan: "free" }));
       const client = new DockObsClient();
 
       // Mock client methods

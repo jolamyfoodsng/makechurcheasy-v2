@@ -15,13 +15,16 @@ import { isPresentationLinkTarget } from "../dockPresentationTarget";
 import Icon from "../DockIcon";
 import DockSceneRoutingControl from "../components/DockSceneRoutingControl";
 import { useDockSceneRoute } from "../dockSceneRouting";
-import type { CountdownConfig, BackgroundSettings, BackgroundType, ImageFit, MessageSettings, OBSSettings, OverlaySyncState, CountdownOverlayPayload } from "../../countdowns/types";
+import { settleRouteSends } from "../routeSends";
+import { useApplySavedRoute } from "../useApplySavedRoute";
+import type { CountdownConfig, BackgroundSettings, BackgroundType, CountdownTextSize, ImageFit, MessageSettings, OBSSettings, OverlaySyncState, CountdownOverlayPayload } from "../../countdowns/types";
 // countdownDefaults removed — editBg initialized inline
 import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
 import ThemeLayoutPreview from "../../themes/layout/ThemeLayoutPreview";
 import { createLayoutCountdown } from "../../countdowns/countdownDefaults";
 import { RETIRED_PRESET_IDS, COUNTDOWN_PRESETS } from "../../countdowns/layouts/presets";
 import { attachLayoutMode, isLayoutDesign } from "../../countdowns/layoutMode";
+import { COUNTDOWN_TEXT_SIZES, isCountdownTextSize, layoutAtTextSize } from "../../countdowns/textSize";
 import { buildCountdownContent } from "../../countdowns/countdownTime";
 import { getTextTheme, loadTextThemeFont } from "../../countdowns/textThemes";
 import { validateMediaFile, backgroundFileAccept } from "../../countdowns/mediaValidation";
@@ -53,6 +56,7 @@ function removeSavedCountdowns(ids: string[]) {
   dockClient.sendCommand({ type: "countdown:delete", payload: { ids }, timestamp: Date.now(), commandId: `dock-countdown-delete-${ids.join(",")}` });
 }
 import type { MediaItem } from "../../library/libraryTypes";
+import { describeTargets, newSessionId, readCountdownSession, sendCountdownUpdate, sessionFor, writeCountdownSession } from "./countdownLiveSession";
 import { trackOutputShown } from "../../services/tracking";
 import {
   DOCK_COUNTDOWN_BG_SOURCE_NAME,
@@ -116,6 +120,27 @@ async function loadSavedDesigns(): Promise<CountdownConfig[] | null> {
     return null;
   }
 }
+
+// ── Text size ──────────────────────────────────────────────────────────────
+
+// Kept here by countdown id: the ready-made cards are rebuilt on every open, and the saved ones are
+// re-read from the app's file, so neither could hold the choice itself.
+const TEXT_SIZES_KEY = "mce-dock-countdown-text-sizes";
+type TextSizes = Record<string, CountdownTextSize>;
+
+function readTextSizes(): TextSizes {
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(TEXT_SIZES_KEY) || "{}");
+    if (!raw || typeof raw !== "object") return {};
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, CountdownTextSize] => isCountdownTextSize(entry[1])));
+  } catch { return {}; }
+}
+
+function writeTextSizes(sizes: TextSizes): void {
+  try { localStorage.setItem(TEXT_SIZES_KEY, JSON.stringify(sizes)); } catch { /* ignore */ }
+}
+
+const TEXT_SIZE_LABELS: Record<CountdownTextSize, string> = { normal: "Normal", large: "Large", xlarge: "Extra large" };
 
 // ── Live persist helpers ───────────────────────────────────────────────────
 
@@ -216,7 +241,7 @@ function DesignThumb({ cd, seconds }: { cd: CountdownConfig & { layout: NonNulla
   );
   return (
     <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 6, overflow: "hidden", background: "#000", position: "relative", marginBottom: 2 }}>
-      <ThemeLayoutPreview layout={cd.layout} content={content} />
+      <ThemeLayoutPreview layout={layoutAtTextSize(cd.layout, cd.textSize)} content={content} />
     </div>
   );
 }
@@ -236,6 +261,7 @@ function CountdownCard({
   onAdjustTime,
   onSetTime,
   onSetTitle,
+  onSetTextSize,
   onShowObs,
   onPause,
   onResume,
@@ -256,6 +282,7 @@ function CountdownCard({
   onAdjustTime: (deltaSeconds: number) => void;
   onSetTime: (seconds: number) => void;
   onSetTitle: (title: string) => void;
+  onSetTextSize: (size: CountdownTextSize) => void;
   onShowObs: () => void;
   onPause: () => void;
   onResume: () => void;
@@ -425,7 +452,7 @@ function CountdownCard({
                 disabled={isLive}
                 title={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : t("countdowns.editTitle", "Edit countdown title")}
                 aria-label={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : t("countdowns.editTitle", "Edit countdown title")}
-                style={{ background: "rgba(255,255,255,0.06)", border: "none", borderRadius: 4, padding: "4px 6px", cursor: isLive ? "not-allowed" : "pointer", color: "var(--dock-text-dim)", opacity: isLive ? 0.4 : 1, display: "flex", alignItems: "center", flexShrink: 0 }}
+                className="dock-edit-pen"
               >
                 <Icon name="edit" size={13} />
               </button>
@@ -575,7 +602,7 @@ function CountdownCard({
               disabled={isLive}
               title={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : t("countdowns.editTime", "Edit countdown time")}
               aria-label={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : t("countdowns.editTime", "Edit countdown time")}
-              style={{ background: "rgba(255,255,255,0.06)", border: "none", borderRadius: 4, padding: isCompact ? "3px 4px" : "5px 6px", cursor: isLive ? "not-allowed" : "pointer", color: "var(--dock-text-dim)", opacity: isLive ? 0.4 : 1, display: "flex", alignItems: "center", flexShrink: 0 }}
+              className="dock-edit-pen"
             >
               <Icon name="edit" size={isCompact ? 12 : 14} />
             </button>
@@ -589,6 +616,27 @@ function CountdownCard({
         <button type="button" className="dock-btn dock-btn--small" onClick={(e) => { e.stopPropagation(); onAdjustTime(-10); }} title={t("countdowns.minusTenSeconds", "-10 seconds")} style={{ fontSize: isCompact ? 9 : 10, fontWeight: 700, padding: isCompact ? "2px 4px" : "4px 5px", minWidth: 0 }}><Icon name="fast_rewind" size={isCompact ? 9 : 10} /></button>
         <button type="button" className="dock-btn dock-btn--small" onClick={(e) => { e.stopPropagation(); onAdjustTime(10); }} title={t("countdowns.plusTenSeconds", "+10 seconds")} style={{ fontSize: isCompact ? 9 : 10, fontWeight: 700, padding: isCompact ? "2px 4px" : "4px 5px", minWidth: 0 }}><Icon name="fast_forward" size={isCompact ? 9 : 10} /></button>
         <button type="button" className="dock-btn dock-btn--small" onClick={(e) => { e.stopPropagation(); onAdjustTime(60); }} title={t("countdowns.plusOneMinute", "+1 minute")} style={{ fontSize: isCompact ? 9 : 10, fontWeight: 700, padding: isCompact ? "2px 4px" : "4px 5px", minWidth: 0 }}>+1m</button>
+      </div>
+
+      {/* Text size: works while live too, so it can be fixed when the room says it is too small */}
+      <div className="dock-cd-size">
+        <span className="dock-cd-size__label">{t("countdowns.textSize", "Text size")}</span>
+        <div className="dock-cd-size__options" role="group" aria-label={t("countdowns.textSize", "Text size")}>
+          {COUNTDOWN_TEXT_SIZES.map((size) => {
+            const active = (cd.textSize ?? "normal") === size;
+            return (
+              <button
+                key={size}
+                type="button"
+                className={`dock-time-mode-btn dock-cd-size__btn${active ? " dock-time-mode-btn--active" : ""}`}
+                aria-pressed={active}
+                onClick={(e) => { e.stopPropagation(); if (!active) onSetTextSize(size); }}
+              >
+                {t(`countdowns.textSizes.${size}`, TEXT_SIZE_LABELS[size])}
+              </button>
+            );
+          })}
+        </div>
       </div>
 
       {/* Push & Start / Pause / Stop */}
@@ -686,9 +734,15 @@ export default function DockCountdownsTab({
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const [sceneRoute, updateSceneRoute] = useDockSceneRoute("countdown");
-  const hasSceneRoute = sceneRoute.enabled && sceneRoute.targets.length > 0;
-  const [countdowns, setCountdowns] = useState<CountdownConfig[]>(ALL_DESIGN_COUNTDOWNS);
+  const [storedCountdowns, setCountdowns] = useState<CountdownConfig[]>(ALL_DESIGN_COUNTDOWNS);
+  const [textSizes, setTextSizes] = useState<TextSizes>(readTextSizes);
+  const countdowns = useMemo(
+    () => storedCountdowns.map((cd) => (cd.textSize === textSizes[cd.id] ? cd : { ...cd, textSize: textSizes[cd.id] })),
+    [storedCountdowns, textSizes],
+  );
   const [confirmClearEmpty, setConfirmClearEmpty] = useState(false);
+  /** Which output could not be updated, and why. */
+  const [outputError, setOutputError] = useState("");
   const [liveCountdownId, setLiveCountdownId] = useState<string | null>(() => readLivePersistState()?.id ?? null);
   const livePersistRef = useRef<LivePersistState | null>(readLivePersistState());
   const restoredRef = useRef(false);
@@ -907,8 +961,8 @@ export default function DockCountdownsTab({
   const COUNTDOWN_SOURCE = DOCK_COUNTDOWN_SOURCE_NAME;
   const BG_SOURCE = DOCK_COUNTDOWN_BG_SOURCE_NAME;
 
-  const getObsTargets = useCallback((cd: CountdownConfig) => {
-    if (!hasSceneRoute) {
+  const getObsTargets = useCallback((cd: CountdownConfig, route = sceneRoute) => {
+    if (!route.enabled || route.targets.length === 0) {
       return [{
         sceneName: resolveCountdownTargetScene(cd.obs.sceneName),
         contentSourceName: COUNTDOWN_SOURCE,
@@ -916,12 +970,12 @@ export default function DockCountdownsTab({
       }];
     }
 
-    const selectedTargets = sceneRoute.targets.map((target) => ({
+    const selectedTargets = route.targets.map((target) => ({
       sceneName: target.sceneName,
       contentSourceName: dockObsClient.getSceneRouteSourceName("countdown", target.sceneName),
       backgroundSourceName: dockObsClient.getSceneRouteSourceName("countdown", target.sceneName, "Background"),
     }));
-    if (!sceneRoute.syncPresentation) return selectedTargets;
+    if (!route.syncPresentation) return selectedTargets;
 
     return [
       ...selectedTargets,
@@ -931,7 +985,7 @@ export default function DockCountdownsTab({
         backgroundSourceName: BG_SOURCE,
       },
     ];
-  }, [hasSceneRoute, sceneRoute.targets, sceneRoute.syncPresentation]);
+  }, [sceneRoute]);
 
   async function loadObsScenes(): Promise<string[]> {
     if (presentationLinkMode) return [];
@@ -1027,6 +1081,34 @@ export default function DockCountdownsTab({
     }
   }
 
+  type ObsTarget = ReturnType<typeof getObsTargets>[number];
+
+  const isPresentationCountdown = (target: ObsTarget) => (
+    target.sceneName === DOCK_PRESENTATION_SCENE_NAME && target.contentSourceName === COUNTDOWN_SOURCE
+  );
+
+  /** Background first, then the countdown, on one output. */
+  async function showOnTarget(target: ObsTarget, cd: CountdownConfig, contentUrl: () => string): Promise<void> {
+    // Hide any old countdown text before preparing the new background.
+    // This prevents the previous text from appearing over a still-loading background.
+    // A design with its own scene (routing off) may still create it, as before.
+    if (target.contentSourceName !== COUNTDOWN_SOURCE) await dockObsClient.requireRouteScene(target.sceneName);
+    await hideObsSource(target.contentSourceName, target.sceneName).catch(() => { });
+    if (isLayoutDesign(cd)) {
+      // Layer designs draw their own background: make sure no old picture/video source shows behind them.
+      await hideObsSource(target.backgroundSourceName, target.sceneName).catch(() => { });
+    } else {
+      const baseUrl = getOverlayBaseUrlSync();
+      const bgPayload = { config: cd, baseUrl, timestamp: Date.now() };
+      const bgUrl = `${baseUrl}/countdown-bg-overlay.html#data=${encodeURIComponent(JSON.stringify(bgPayload))}`;
+      await ensureObsSource(target.backgroundSourceName, bgUrl, target.sceneName, { setTransform: true });
+      // Give OBS a frame to paint the background before enabling the text source.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 280));
+    }
+    await ensureObsSource(target.contentSourceName, contentUrl(), target.sceneName, { setTransform: true });
+    if (isPresentationCountdown(target)) await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
+  }
+
   const pushToObs = useCallback(async (cd: CountdownConfig, sync?: OverlaySyncState) => {
     if (presentationLinkMode) {
       await publishCountdownToPresentation(cd);
@@ -1036,22 +1118,31 @@ export default function DockCountdownsTab({
     await ensureObsConnected();
     if (!dockObsClient.isConnected) return;
 
+    setOutputError("");
     try {
       const baseUrl = getOverlayBaseUrlSync();
       const payload: CountdownOverlayPayload = attachLayoutMode({ config: cd, baseUrl, timestamp: Date.now(), sync, reveal: false });
-      const url = `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
       const targets = getObsTargets(cd);
-      for (const target of targets) {
-        await ensureObsSource(target.contentSourceName, url, target.sceneName);
-      }
-      if (targets.some((target) => (
-        target.sceneName === DOCK_PRESENTATION_SCENE_NAME
-        && target.contentSourceName === COUNTDOWN_SOURCE
-      ))) {
-        await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
-      }
+      // Already on screen: hand the change to the open page. A new address would make OBS reload it,
+      // and the countdown would go off and come back on air.
+      const open = sessionFor(cd.id, targets);
+      if (open && await sendCountdownUpdate((type, data) => dockObsClient.call(type as never, data as never), open.session, payload)) return;
+      const session = newSessionId();
+      payload.session = session;
+      const url = `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
+      const { sent, error } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
+        name: target.sceneName,
+        run: async () => {
+          await ensureObsSource(target.contentSourceName, url, target.sceneName);
+          if (isPresentationCountdown(target)) await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
+        },
+      }))));
+      // Nothing showed: leave no session, so the next change is pushed properly again.
+      writeCountdownSession(sent.length ? { session, countdownId: cd.id, targets: describeTargets(targets) } : null);
+      if (error) setOutputError(error);
     } catch (err) {
       console.warn("[DockCountdowns] Failed to push to OBS:", err);
+      setOutputError(err instanceof Error ? err.message : String(err));
     }
   }, [getObsTargets, presentationLinkMode]);
 
@@ -1077,62 +1168,76 @@ export default function DockCountdownsTab({
     if (!dockObsClient.isConnected) return;
 
     try {
-      // 1. Push BG first, then countdown overlay ONCE with running state
       const baseUrl = getOverlayBaseUrlSync();
       const targets = getObsTargets(cd);
-
-      // Hide any old countdown text before preparing the new background.
-      // This prevents the previous text from appearing over a still-loading background.
-      for (const target of targets) {
-        await hideObsSource(target.contentSourceName, target.sceneName);
-      }
-
-      if (isLayoutDesign(cd)) {
-        // Layer designs draw their own background: make sure no old picture/video source shows behind them.
-        for (const target of targets) {
-          await hideObsSource(target.backgroundSourceName, target.sceneName);
-        }
-      } else {
-        const bgPayload = { config: cd, baseUrl, timestamp: Date.now() };
-        const bgUrl = `${baseUrl}/countdown-bg-overlay.html#data=${encodeURIComponent(JSON.stringify(bgPayload))}`;
-        for (const target of targets) {
-          await ensureObsSource(target.backgroundSourceName, bgUrl, target.sceneName, { setTransform: true });
-        }
-
-        // Give OBS a frame to paint the background before enabling the text source.
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 280));
-      }
-
-      setActiveId(cd.id);
-      setPlaybackState("running");
-      obsControlArmedRef.current = true;
-      autoSwitchTriggeredRef.current = false;
-      autoSwitchInFlightRef.current = false;
-
+      const session = newSessionId();
       // Use config's durationSeconds (reflects any inline edits via handleSetTime)
       const remaining = Math.floor(cd.timer.durationSeconds);
-      writeLivePersistState({ id: cd.id, remaining, running: true, savedAt: Date.now() });
-      setLiveCountdownId(cd.id);
+      const contentUrl = () => {
+        const sync: OverlaySyncState = { paused: false, remaining };
+        const payload: CountdownOverlayPayload = attachLayoutMode({ config: cd, baseUrl, timestamp: Date.now(), sync, reveal: true });
+        payload.session = session;
+        return `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
+      };
 
-      const sync: OverlaySyncState = { paused: false, remaining };
-      const payload: CountdownOverlayPayload = attachLayoutMode({ config: cd, baseUrl, timestamp: Date.now(), sync, reveal: true });
-      const contentUrl = `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
-      for (const target of targets) {
-        await ensureObsSource(target.contentSourceName, contentUrl, target.sceneName, { setTransform: true });
-      }
-      if (targets.some((target) => (
-        target.sceneName === DOCK_PRESENTATION_SCENE_NAME
-        && target.contentSourceName === COUNTDOWN_SOURCE
-      ))) {
-        await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
-      }
+      // The Dock's own clock starts with the first output that shows, so a slow scene cannot hold it back.
+      let started = false;
+      const markLive = () => {
+        if (started) return;
+        started = true;
+        setActiveId(cd.id);
+        setPlaybackState("running");
+        obsControlArmedRef.current = true;
+        autoSwitchTriggeredRef.current = false;
+        autoSwitchInFlightRef.current = false;
+        writeLivePersistState({ id: cd.id, remaining, running: true, savedAt: Date.now() });
+        setLiveCountdownId(cd.id);
+        writeCountdownSession({ session, countdownId: cd.id, targets: describeTargets(targets) });
+        trackOutputShown("countdown_shown");
+        timer.start();
+      };
 
-      trackOutputShown("countdown_shown");
-      timer.start();
+      // Every output starts at the same moment; one that fails does not stop the others.
+      setOutputError("");
+      const { error } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
+        name: target.sceneName,
+        run: async () => {
+          await showOnTarget(target, cd, contentUrl);
+          markLive();
+        },
+      }))));
+      if (error) setOutputError(error);
     } catch (err) {
       console.warn("[DockCountdowns] Failed to show in OBS:", err);
+      setOutputError(err instanceof Error ? err.message : String(err));
     }
   }, [getObsTargets, presentationLinkMode, timer]);
+
+  const onRouteSaved = useApplySavedRoute("countdown", sceneRoute, {
+    apply: async ({ added }) => {
+      const cd = countdowns.find((item) => item.id === liveCountdownId);
+      if (presentationLinkMode || !cd) return;
+      setOutputError("");
+      const open = readCountdownSession();
+      const session = open?.countdownId === cd.id ? open.session : newSessionId();
+      const baseUrl = getOverlayBaseUrlSync();
+      const contentUrl = () => {
+        const sync: OverlaySyncState = { paused: !timer.isRunning, remaining: Math.floor(timer.remaining) };
+        const payload: CountdownOverlayPayload = attachLayoutMode({ config: cd, baseUrl, timestamp: Date.now(), sync, reveal: true });
+        payload.session = session;
+        return `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
+      };
+      const { error } = await dockObsClient.liveSend(() => settleRouteSends((added ? getObsTargets(cd, added) : []).map((target) => ({
+        name: target.sceneName,
+        run: () => showOnTarget(target, cd, contentUrl),
+      }))));
+      // The pages that were already open keep their id, so later changes still reach every output in place.
+      if (open?.countdownId === cd.id) {
+        writeCountdownSession({ session, countdownId: cd.id, targets: describeTargets(getObsTargets(cd)) });
+      }
+      if (error) setOutputError(error);
+    },
+  });
 
   const handlePause = useCallback(async (cd: CountdownConfig) => {
     const currentRemaining = timer.pause();
@@ -1167,6 +1272,7 @@ export default function DockCountdownsTab({
     obsControlArmedRef.current = true;
     setActiveId(null);
     setPlaybackState("running");
+    writeCountdownSession(null);
     const targets = getObsTargets(cd);
     try {
       if (presentationLinkMode) {
@@ -1175,10 +1281,10 @@ export default function DockCountdownsTab({
         await ensureObsConnected();
       }
       if (!presentationLinkMode && dockObsClient.isConnected) {
-        for (const target of targets) {
-          await hideObsSource(target.backgroundSourceName, target.sceneName);
-          await hideObsSource(target.contentSourceName, target.sceneName);
-        }
+        await Promise.allSettled(targets.flatMap((target) => [
+          hideObsSource(target.backgroundSourceName, target.sceneName),
+          hideObsSource(target.contentSourceName, target.sceneName),
+        ]));
       }
     } catch (err) {
       console.warn("[DockCountdowns] Failed to hide OBS sources:", err);
@@ -1200,7 +1306,8 @@ export default function DockCountdownsTab({
         writeLivePersistState({ id: cd.id, remaining: newRemaining, running: timer.isRunning, savedAt: Date.now() });
       }
       const sync: OverlaySyncState = { paused: !timer.isRunning, remaining: Math.floor(newRemaining) };
-      await pushToObs(updatedCd, sync);
+      // Only when it is on screen: changing the time of a card must not put it on air.
+      if (liveCountdownId === cd.id || readCountdownSession()?.countdownId === cd.id) await pushToObs(updatedCd, sync);
     }
   }, [timer, pushToObs, liveCountdownId, activeId]);
 
@@ -1229,6 +1336,21 @@ export default function DockCountdownsTab({
       c.id === cd.id ? updatedCd : c,
     ));
   }, []);
+
+  const handleSetTextSize = useCallback(async (cd: CountdownConfig, size: CountdownTextSize) => {
+    const next = { ...textSizes };
+    if (size === "normal") delete next[cd.id];
+    else next[cd.id] = size;
+    setTextSizes(next);
+    writeTextSizes(next);
+    if (liveCountdownId !== cd.id) return;
+    // On screen now: redraw it at the new size, carrying on from the same second.
+    const remaining = Math.floor(timer.remaining);
+    await pushToObs(
+      { ...cd, textSize: next[cd.id], timer: { ...cd.timer, durationSeconds: presentationLinkMode ? remaining : cd.timer.durationSeconds } },
+      { paused: !timer.isRunning, remaining },
+    );
+  }, [textSizes, liveCountdownId, timer, pushToObs, presentationLinkMode]);
 
   // ── Render ──────────────────────────────────────────────────────────────
 
@@ -1268,10 +1390,19 @@ export default function DockCountdownsTab({
           module="countdown"
           route={sceneRoute}
           onRouteChange={updateSceneRoute}
+          onSaved={onRouteSaved}
           disabled={presentationLinkMode}
           title={t("sceneRouting.countdownOutput", "Countdown output")}
         />
       </div>
+      {outputError && (
+        <div
+          role="alert"
+          style={{ margin: "8px 12px 0", padding: "7px 8px", border: "1px solid var(--error-border)", borderRadius: 4, background: "var(--error-bg)", color: "var(--danger-text)", fontSize: 11, lineHeight: 1.35, flexShrink: 0 }}
+        >
+          {outputError}
+        </div>
+      )}
 
       {/* Countdown list */}
       <div style={{ flex: 1, overflowY: "auto", padding: isUltraCompactHeight ? "6px 8px" : 10 }}>
@@ -1294,6 +1425,7 @@ export default function DockCountdownsTab({
                 onAdjustTime={(delta) => handleAdjustTime(cd, delta)}
                 onSetTime={(secs) => handleSetTime(cd, secs)}
                 onSetTitle={(title) => handleSetTitle(cd, title)}
+                onSetTextSize={(size) => handleSetTextSize(cd, size)}
                 onShowObs={() => handleShowInObs(cd)}
                 onPause={() => handlePause(cd)}
                 onResume={() => handleResume(cd)}

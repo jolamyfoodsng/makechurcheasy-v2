@@ -1,7 +1,8 @@
-import { describe, it, expect, beforeEach } from "vitest";
+import { describe, it, expect, beforeEach, afterEach, vi } from "vitest";
 import {
   formatHoursAndMinutes,
   getMultistreamUsageInfo,
+  endMultistreamHeartbeat,
   recordMultistreamElapsed,
   recordMultistreamHeartbeat,
   resetMultistreamUsage,
@@ -67,5 +68,27 @@ describe("broadcastUsageService", () => {
     // Immediate second heartbeat (within 1.5s, e.g. from second window) is ignored
     const second = recordMultistreamHeartbeat(20);
     expect(second.usedSeconds).toBe(2);
+  });
+
+  describe("over time", () => {
+    beforeEach(() => vi.useFakeTimers({ now: new Date("2026-12-10T10:00:00Z") }));
+    afterEach(() => vi.useRealTimers());
+
+    it("counts all the time when a hidden window only checks once a minute", () => {
+      recordMultistreamHeartbeat(20);
+      for (let i = 0; i < 24; i += 1) {
+        vi.advanceTimersByTime(60_000);
+        recordMultistreamHeartbeat(20);
+      }
+      expect(getMultistreamUsageInfo(20).usedSeconds).toBe(2 + 24 * 60);
+      expect(getMultistreamUsageInfo(20).formattedRemaining).toBe("19h 35m");
+    });
+
+    it("does not count the time between two streams", () => {
+      recordMultistreamHeartbeat(20);
+      endMultistreamHeartbeat();
+      vi.advanceTimersByTime(60_000);
+      expect(recordMultistreamHeartbeat(20).usedSeconds).toBe(4);
+    });
   });
 });

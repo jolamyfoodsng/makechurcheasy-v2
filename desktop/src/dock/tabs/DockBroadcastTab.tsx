@@ -38,15 +38,14 @@ import {
   syncProfileToObs,
 } from "../../services/broadcastObsSyncService";
 import {
+  getLastServerMultistreamQuota,
   getMultistreamUsageInfo,
-  recordMultistreamHeartbeat,
   reportMultistreamError,
-  reportMultistreamStatus,
   subscribeMultistreamUsage,
   MULTISTREAM_EXHAUSTED_EVENT,
   type MultistreamUsageInfo,
 } from "../../services/broadcastUsageService";
-import { getMultistreamTarget, isCloudTargetFor } from "../../services/multistreamState";
+import { meterMultistream } from "../../services/multistreamMeter";
 import { ChannelDialog, ProfileDialog, type ChannelFormValues, type ProfileFormValues } from "./DockBroadcastDialogs";
 import { PlatformBadgeIcon } from "./DockBroadcastPlatformIcon";
 import { getBroadcastStatus, getChannelNote, getReadyChannels } from "./dockBroadcastStatus";
@@ -120,6 +119,59 @@ function MenuList({ label, items, onDone, up = false }: { label: string; items: 
           <span>{item.label}</span>
         </button>
       ))}
+    </div>
+  );
+}
+
+const HOURS_HELP = {
+  counting: {
+    title: "How multi-stream hours work",
+    body: "Hours count down only while you are live on two or more channels at once. Streaming to one channel uses none.",
+  },
+  unused: {
+    title: "This stream uses no hours",
+    body: "OBS is sending it straight to one channel. Hours count down only while you are live on two or more channels at once.",
+  },
+  out: {
+    title: "This month's hours are used up",
+    body: "You can still stream to one channel at a time, which uses no hours.",
+  },
+} as const;
+
+/** The time left this month. Click it for a short note on when hours are used. */
+export function HoursHelp({ state, usage, open, onToggle }: {
+  state: keyof typeof HOURS_HELP;
+  usage: MultistreamUsageInfo;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const label = state === "unused" ? "Not using hours" : state === "out" ? "No hours left" : `${usage.formattedRemaining} left`;
+  const periodEnd = getLastServerMultistreamQuota()?.periodEnd;
+  const renews = periodEnd
+    ? new Date(periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })
+    : null;
+  return (
+    <div className="dock-ms__menu-anchor" data-ms-menu>
+      <button
+        type="button"
+        className={`dock-ms__hours${state === "out" ? " dock-ms__hours--out" : ""}`}
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls="dock-ms-hours-help"
+        title="What does this mean?"
+      >
+        {label}
+        <Icon name="info" size={14} />
+      </button>
+      {open && (
+        <div className="dock-ms-help" id="dock-ms-hours-help" role="note">
+          <strong>{HOURS_HELP[state].title}</strong>
+          <p>{HOURS_HELP[state].body}</p>
+          <p className="dock-ms-help__left">
+            {usage.formattedRemaining} of {usage.totalHours}h left this month.{renews ? ` Renews on ${renews}.` : ""}
+          </p>
+        </div>
+      )}
     </div>
   );
 }
@@ -273,19 +325,9 @@ export default function DockBroadcastTab() {
             return prev;
           });
 
-          // Count multi-stream time only while OBS is really going through the cloud engine.
-          const target = getMultistreamTarget();
-          const cloudLive = active && Boolean(target && isCloudTargetFor(target.profileId, target));
-          const liveDestinations = cloudLive && target ? target.destinations.filter((d) => d.ok) : [];
-          void reportMultistreamStatus({
-            active: cloudLive,
-            profileName: target?.profileName || "",
-            channels: liveDestinations.map((d) => ({ name: d.name, platform: d.platform })),
-          });
-          if (cloudLive && allocation.allowed) {
-            const updated = recordMultistreamHeartbeat(allocation.hours);
-            setUsageInfo(updated);
-          }
+          // Counts only while OBS is really going through the multi-stream engine.
+          const updated = meterMultistream(active, allocation.hours, allocation.allowed);
+          if (updated) setUsageInfo(updated);
         }
       } catch {
         if (mounted) setIsStreaming(false);
@@ -558,13 +600,14 @@ export default function DockBroadcastTab() {
       </button>
     );
   } else {
+    const direct = isStreaming && target?.mode === "direct";
     hours = (
-      <span
-        className={`dock-ms__hours${usageInfo.isExhausted ? " dock-ms__hours--out" : ""}`}
-        title={`${usageInfo.formattedRemaining} of ${usageInfo.totalHours}h multi-stream time left this month`}
-      >
-        {usageInfo.isExhausted ? "No hours left" : `${usageInfo.formattedRemaining} left`}
-      </span>
+      <HoursHelp
+        state={direct ? "unused" : usageInfo.isExhausted ? "out" : "counting"}
+        usage={usageInfo}
+        open={openMenu === "hours"}
+        onToggle={() => toggleMenu("hours")}
+      />
     );
   }
 

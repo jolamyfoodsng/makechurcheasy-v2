@@ -86,4 +86,15 @@ describe("DockSceneRoutingControl", () => {
     expect(html).toContain("2 outputs");
     expect(html.toLowerCase()).not.toContain("sanctuary");
   });
+
+  it("says where the content is on screen, with a count only when there is more than one place", () => {
+    const route: DockSceneRoute = { enabled: true, sceneName: "A", targets: [{ sceneName: "A", mode: "inherit" }], syncPresentation: true };
+    const draw = (onScreenIn: string[]) => renderToStaticMarkup(
+      <DockSceneRoutingControl module="bible" route={route} onRouteChange={vi.fn()} onScreenIn={onScreenIn} />,
+    );
+    expect(draw(["MCE Presentation", "A"])).toContain('title="On screen: MCE Presentation, A"');
+    expect(draw(["MCE Presentation", "A"])).toContain('on-screen-count">2<');
+    expect(draw(["A"])).not.toContain("on-screen-count");
+    expect(draw(["A"])).not.toContain("route-badge");
+  });
 });

@@ -157,6 +157,9 @@ export interface MessageSettings {
   position?: "above" | "below";
 }
 
+/** How big the countdown's text is drawn (see countdowns/textSize.ts). */
+export type CountdownTextSize = "normal" | "large" | "xlarge";
+
 // ── Main Countdown Record ──────────────────────────────────────────────────
 
 export interface CountdownConfig {
@@ -182,6 +185,8 @@ export interface CountdownConfig {
   /** Layer designs: turn yellow / red at this many seconds left (0 = off). */
   warnYellowSeconds?: number;
   warnRedSeconds?: number;
+  /** Text size chosen in the Dock. Unset = the design's own size. */
+  textSize?: CountdownTextSize;
   createdAt: string;
   updatedAt: string;
 }
@@ -213,6 +218,8 @@ export interface CountdownOverlayPayload {
   rundown?: import("./rundownTypes").RundownOverlayExtras;
   /** Layer-design mode: set by attachLayoutMode() when config.layout exists. */
   layoutMode?: CountdownLayoutMode;
+  /** Set by the Dock: updates sent to the open page carry the same id (see countdownLiveSession.ts). */
+  session?: string;
 }
 
 /** What countdown-overlay.html needs to draw a layer design and keep its own time. */

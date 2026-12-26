@@ -31,14 +31,13 @@ import {
 } from "../services/broadcastObsSyncService";
 import {
   getMultistreamUsageInfo,
-  recordMultistreamHeartbeat,
   reportMultistreamError,
-  reportMultistreamStatus,
   subscribeMultistreamUsage,
   MULTISTREAM_EXHAUSTED_EVENT,
   type MultistreamUsageInfo,
 } from "../services/broadcastUsageService";
-import { getMultistreamTarget, getTargetFreshness, isCloudTargetFor } from "../services/multistreamState";
+import { meterMultistream } from "../services/multistreamMeter";
+import { getTargetFreshness } from "../services/multistreamState";
 import { MultistreamStatusPanel, useMultistreamTarget } from "../components/MultistreamStatusPanel";
 import { dockObsClient } from "../dock/dockObsClient";
 import { getStoredUser } from "../services/authService";
@@ -416,19 +415,9 @@ export default function BroadcastPage() {
             return prev;
           });
 
-          // Count multi-stream time only while OBS is really going through the cloud engine.
-          const target = getMultistreamTarget();
-          const cloudLive = streaming && Boolean(target && isCloudTargetFor(target.profileId, target));
-          const liveDestinations = cloudLive && target ? target.destinations.filter((d) => d.ok) : [];
-          void reportMultistreamStatus({
-            active: cloudLive,
-            profileName: target?.profileName || "",
-            channels: liveDestinations.map((d) => ({ name: d.name, platform: d.platform })),
-          });
-          if (cloudLive && allocation.allowed) {
-            const updated = recordMultistreamHeartbeat(allocation.hours);
-            setUsageInfo(updated);
-          }
+          // Counts only while OBS is really going through the multi-stream engine.
+          const updated = meterMultistream(streaming, allocation.hours, allocation.allowed);
+          if (updated) setUsageInfo(updated);
         }
       } catch {
         if (mounted) setIsStreaming(false);

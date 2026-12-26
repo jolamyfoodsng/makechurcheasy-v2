@@ -41,6 +41,7 @@ import {
 } from "./dockOutputSoftware";
 import { useAppTheme } from "../hooks/useAppTheme";
 import { useLiveBroadcast } from "../hooks/useLiveBroadcast";
+import { useMultistreamMeter } from "../hooks/useMultistreamMeter";
 import { isLowMemoryDockDevice, nextVisitedDockTabs } from "./dockMountedTabs";
 import {
   APP_APPEARANCE_PALETTES,
@@ -1333,6 +1334,7 @@ function DockPageContent({
   // Who is on air. The stream is often started from OBS itself rather than from here,
   // so this is read back out of OBS instead of assumed from what this machine synced.
   const liveBroadcast = useLiveBroadcast();
+  useMultistreamMeter();
   // The live stream tab is not on the bottom rail, so once you are on it there is no way
   // back except the menu. Remember the tab you came from and offer it as a Back button.
   const tabBeforeBroadcastRef = useRef<DockTab>("bible");

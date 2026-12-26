@@ -5,6 +5,8 @@ import Icon from "../DockIcon";
 import { dockObsClient } from "../dockObsClient";
 import { isPresentationLinkTarget, type DockPresentationOutputTarget } from "../dockPresentationTarget";
 import { useDockSceneRoute } from "../dockSceneRouting";
+import { settleRouteSends } from "../routeSends";
+import { useApplySavedRoute } from "../useApplySavedRoute";
 import { ensureObsConnected } from "../obsConnectionGuard";
 import { readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
 import DockCountdownsTab from "./DockCountdownsTab";
@@ -685,7 +687,7 @@ function ClockCard({
           </button>
           <button
             type="button"
-            className="dock-clock-card__icon-btn"
+            className="dock-edit-pen"
             onClick={startEdit}
             title={t("time.editClockTime", "Choose automatic time or set a time")}
             aria-label={t("time.editClockTime", "Choose automatic time or set a time")}
@@ -884,7 +886,8 @@ export default function DockTimeTab({
     });
   }, []);
 
-  const getOutputTargets = useCallback((mode: DockTimeDisplayMode): TimeOutputTarget[] => {
+  const getOutputTargets = useCallback((mode: DockTimeDisplayMode, route = sceneRoute): TimeOutputTarget[] => {
+    const routed = route.enabled && route.targets.length > 0;
     const result: TimeOutputTarget[] = [];
     const addTarget = (target: TimeOutputTarget) => {
       if (!result.some((item) => item.sceneName === target.sceneName && item.sourceName === target.sourceName)) {
@@ -892,8 +895,8 @@ export default function DockTimeTab({
       }
     };
 
-    if (hasSceneRoute) {
-      for (const target of sceneRoute.targets) {
+    if (routed) {
+      for (const target of route.targets) {
         if (!target.sceneName.trim()) continue;
         addTarget({
           sceneName: target.sceneName,
@@ -903,7 +906,7 @@ export default function DockTimeTab({
       }
     }
 
-    if (!hasSceneRoute || sceneRoute.syncPresentation) {
+    if (!routed || route.syncPresentation) {
       addTarget({
         sceneName: DOCK_PRESENTATION_SCENE_NAME,
         sourceName: getDockTimeSourceName(mode),
@@ -912,7 +915,7 @@ export default function DockTimeTab({
     }
 
     return result;
-  }, [hasSceneRoute, sceneRoute.syncPresentation, sceneRoute.targets]);
+  }, [sceneRoute]);
 
   const buildPacket = useCallback((tool: DockTimeTool, timer = settings.timer, clock = settings.clock): DockTimeOverlayData => ({
     tool,
@@ -937,6 +940,7 @@ export default function DockTimeTab({
     tool: DockTimeTool,
     timerOverride?: TimerSettings,
     clockOverride?: ClockSettings,
+    route?: typeof sceneRoute,
   ) => {
     if (presentationLinkMode) {
       setError(t("time.obsRequired", "Time cards are available when the Dock is connected to OBS."));
@@ -944,7 +948,7 @@ export default function DockTimeTab({
     }
 
     const packet = buildPacket(tool, timerOverride ?? settings.timer, clockOverride ?? settings.clock);
-    const targets = getOutputTargets(packet.mode);
+    const targets = getOutputTargets(packet.mode, route);
     setSending(true);
     setError("");
     setNotice("");
@@ -953,21 +957,23 @@ export default function DockTimeTab({
       await ensureObsConnected();
       if (!dockObsClient.isConnected) throw new Error("OBS is not connected.");
 
-      const presentationTarget = targets.find((target) => target.sceneName === DOCK_PRESENTATION_SCENE_NAME);
-      if (presentationTarget) {
-        await hideInactivePresentationTimeSource(presentationTarget.sourceName);
-      }
-
-      for (const target of targets) {
-        const targetPacket = target.mode === packet.mode
-          ? packet
-          : { ...packet, mode: target.mode, timestamp: Date.now() };
-        await dockObsClient.pushTimeOverlayToScene(targetPacket, target.sceneName, {
-          sourceName: target.sourceName,
-        });
-      }
-
-      setLiveTool(tool);
+      // Every output starts at the same moment; one that fails does not stop the others.
+      const { sent, error: failed } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
+        name: target.sceneName,
+        run: async () => {
+          if (target.sceneName === DOCK_PRESENTATION_SCENE_NAME) {
+            await hideInactivePresentationTimeSource(target.sourceName);
+          }
+          const targetPacket = target.mode === packet.mode
+            ? packet
+            : { ...packet, mode: target.mode, timestamp: Date.now() };
+          await dockObsClient.pushTimeOverlayToScene(targetPacket, target.sceneName, {
+            sourceName: target.sourceName,
+          });
+        },
+      }))));
+      if (sent.length > 0) setLiveTool(tool);
+      if (failed) throw new Error(failed);
       setNotice(t("time.sent", "Time card is live in OBS."));
     } catch (publishError) {
       setError(publishError instanceof Error ? publishError.message : t("time.sendFailed", "Could not send the time card to OBS."));
@@ -975,6 +981,12 @@ export default function DockTimeTab({
       setSending(false);
     }
   }, [buildPacket, getOutputTargets, hideInactivePresentationTimeSource, presentationLinkMode, settings.clock, settings.timer, t]);
+
+  const onRouteSaved = useApplySavedRoute("time", sceneRoute, {
+    apply: ({ added }) => {
+      if (liveTool && added) return publish(liveTool, undefined, undefined, added);
+    },
+  });
 
   const clearTime = useCallback(async () => {
     if (presentationLinkMode) return;
@@ -1041,6 +1053,7 @@ export default function DockTimeTab({
             module="time"
             route={sceneRoute}
             onRouteChange={updateSceneRoute}
+            onSaved={onRouteSaved}
             disabled={presentationLinkMode}
             title={t("sceneRouting.timeOutput", "Output")}
             placement="below"

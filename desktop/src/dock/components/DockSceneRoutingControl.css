@@ -166,6 +166,12 @@
   white-space: nowrap;
 }
 
+.dock-scene-routing-control__missing {
+  flex: 0 0 auto;
+  color: var(--warning);
+  font-size: 11px;
+}
+
 .dock-scene-routing-control__mode-select {
   flex: 0 0 116px;
   min-width: 0;

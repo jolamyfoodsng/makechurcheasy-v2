@@ -39,6 +39,10 @@ interface Props {
   iconName?: string;
   itemLabel?: string;
   onSend?: (options?: { bypassSceneRoute?: boolean }) => void | Promise<void>;
+  /** Called after Save with the route before it, so the tab can apply the change to what is live. */
+  onSaved?: (previous: DockSceneRoute) => void;
+  /** Set by DockOnScreenButton: where the content is showing. The button then says so, with a count. */
+  onScreenIn?: string[];
 }
 
 /** OBS scene routing ("Output → Send to another scene"). Hidden when the Dock drives the Presentation link / Studio. */
@@ -59,11 +63,15 @@ function DockSceneRoutingControlInner({
   iconName = "settings",
   itemLabel,
   onSend,
+  onSaved,
+  onScreenIn,
 }: Props) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [showAdvancedSettings, setShowAdvancedSettings] = useState(false);
   const [scenes, setScenes] = useState<string[]>([]);
+  /** Every scene name in OBS, or null until OBS has answered. */
+  const [obsSceneNames, setObsSceneNames] = useState<string[] | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const controlRef = useRef<HTMLDivElement | null>(null);
@@ -95,6 +103,7 @@ function DockSceneRoutingControlInner({
       dockObsClient.clearSceneRouteSource(module, t.sceneName)
     )));
     if (onSend) void onSend({ bypassSceneRoute: true });
+    else onSaved?.(route);
   };
 
   const handleOpenAdvanced = () => {
@@ -122,6 +131,7 @@ function DockSceneRoutingControlInner({
           return a.localeCompare(b);
         });
       setScenes(choices);
+      setObsSceneNames((sceneList.scenes ?? []).map((scene) => String(scene.sceneName || "").trim()));
       if (route.enabled && route.targets.length === 0 && choices[0]) {
         onRouteChange({
           sceneName: choices[0],
@@ -244,6 +254,12 @@ function DockSceneRoutingControlInner({
   const label = title ?? t("sceneRouting.title", "Scene output");
   const selectedTargets = draftRoute.targets;
   const selectedTargetByScene = new Map(selectedTargets.map((target) => [target.sceneName, target]));
+  // Chosen scenes that were deleted, renamed or are in another scene collection. Without a row here
+  // they could not be unticked. Taken from the saved route too, so an unticked one stays until Save.
+  const missingScenes = obsSceneNames
+    ? [...new Set([...route.targets, ...selectedTargets].map((target) => target.sceneName))]
+      .filter((name) => name && !obsSceneNames.includes(name))
+    : [];
   const supportsFormatOverrides = module === "bible" || module === "worship" || module === "notes";
   const formatOptions: Array<{ value: DockSceneOutputMode; label: string }> = [
     { value: "inherit", label: t("sceneRouting.followTab", "Follow tab") },
@@ -322,6 +338,7 @@ function DockSceneRoutingControlInner({
   const handleSave = () => {
     onRouteChange(draftRoute);
     setOpen(false);
+    onSaved?.(route);
   };
   const handleCancel = () => {
     setDraftRoute(route);
@@ -336,24 +353,31 @@ function DockSceneRoutingControlInner({
     ? `${sceneSummary} + ${route.display.monitorName || t("sceneRouting.display", "display")}`
     : sceneSummary;
 
+  const onScreenLabel = onScreenIn
+    ? t("sceneRouting.onScreen", "On screen: {{places}}", { places: onScreenIn.join(", ") })
+    : "";
+
   return (
     <div ref={controlRef} style={{ position: "relative", display: "inline-flex", width: showLabel ? "100%" : undefined }}>
       <button
         type="button"
         ref={triggerRef}
-        className={`dock-btm-toolbar__icon-btn${route.enabled || displayOn ? " dock-btm-toolbar__icon-btn--active" : ""}${showLabel ? " dock-scene-routing-control__trigger--labelled" : ""}${hasActiveRoute ? " dock-scene-route-send-btn--routed" : ""}`}
+        className={onScreenIn ? "dock-btm-toolbar__icon-btn dock-btm-toolbar__on-screen" : `dock-btm-toolbar__icon-btn${route.enabled || displayOn ? " dock-btm-toolbar__icon-btn--active" : ""}${showLabel ? " dock-scene-routing-control__trigger--labelled" : ""}${hasActiveRoute ? " dock-scene-route-send-btn--routed" : ""}`}
         onClick={() => {
           setShowAdvancedSettings(false);
           setOpen((value) => !value);
         }}
-        aria-label={label}
+        aria-label={onScreenLabel || label}
         aria-expanded={open}
         aria-haspopup="dialog"
-        title={`${label}: ${summary}`}
+        title={onScreenLabel || `${label}: ${summary}`}
       >
-        <Icon name={iconName} size={14} />
+        <Icon name={iconName} size={onScreenIn ? 16 : 14} />
+        {onScreenIn && onScreenIn.length > 1 && (
+          <span className="dock-btm-toolbar__on-screen-count">{onScreenIn.length}</span>
+        )}
         {showLabel && <span>{label}</span>}
-        {hasActiveRoute && (
+        {hasActiveRoute && !onScreenIn && (
           <>
             <span className="dock-scene-route-send-btn__route-badge" title={targetSummary}>
               <Icon name="alt_route" size={11} />
@@ -455,12 +479,13 @@ function DockSceneRoutingControlInner({
                   <span className="dock-scene-routing-control__count">{selectedTargets.length}</span>
                 </div>
                 <div className="dock-scene-routing-control__scene-list" role="group" aria-label={t("sceneRouting.targetScenes", "Target scenes")}>
-                  {scenes.length === 0 ? (
+                  {scenes.length + missingScenes.length === 0 ? (
                     <div className="dock-scene-routing-control__empty">
                       {loading ? t("media.loadingScenes", "Loading scenes…") : t("media.noScenesAvailable", "No scenes available")}
                     </div>
-                  ) : scenes.map((sceneName) => {
+                  ) : [...scenes, ...missingScenes].map((sceneName) => {
                     const target = selectedTargetByScene.get(sceneName);
+                    const missing = missingScenes.includes(sceneName);
                     return (
                       <div key={sceneName} className={`dock-scene-routing-control__scene-row${target ? " is-selected" : ""}`}>
                         <label className="dock-scene-routing-control__scene-check">
@@ -473,7 +498,10 @@ function DockSceneRoutingControlInner({
                           />
                           <span title={sceneName}>{sceneName}</span>
                         </label>
-                        {supportsFormatOverrides && target && (
+                        {missing && (
+                          <small className="dock-scene-routing-control__missing">{t("sceneRouting.notInObs", "Not in OBS")}</small>
+                        )}
+                        {supportsFormatOverrides && target && !missing && (
                           <select
                             className="dock-scene-routing-control__mode-select"
                             value={target.mode}

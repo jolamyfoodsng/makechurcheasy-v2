@@ -71,7 +71,8 @@ function isReady(target) {
   return fs.existsSync(marker)
     && fs.readFileSync(marker, "utf8").trim() === `${ffmpegVersion}:${releaseTag}`
     && fs.existsSync(path.join(dir, "bin", `ffmpeg${binaryExtension}`))
-    && fs.existsSync(path.join(dir, "bin", `ffprobe${binaryExtension}`))
+    // The app only uses ffmpeg; a leftover ffprobe would add 32 MB.
+    && !fs.existsSync(path.join(dir, "bin", `ffprobe${binaryExtension}`))
     && fs.existsSync(path.join(dir, "LICENSES", "COPYING.LGPLv2.1"))
     && fs.existsSync(path.join(dir, "BUILDINFO.txt"));
 }
@@ -201,7 +202,7 @@ async function stageMac(architecture) {
     resetDirectory(destination);
     const binDir = path.join(destination, "bin");
     fs.mkdirSync(binDir, { recursive: true });
-    for (const name of ["ffmpeg", "ffprobe"]) {
+    for (const name of ["ffmpeg"]) {
       fs.copyFileSync(path.join(extracted, name), path.join(binDir, name));
       fs.chmodSync(path.join(binDir, name), 0o755);
     }
@@ -233,7 +234,7 @@ async function stageWindows() {
     resetDirectory(destination);
     const binDir = path.join(destination, "bin");
     fs.mkdirSync(binDir, { recursive: true });
-    for (const name of ["ffmpeg.exe", "ffprobe.exe"]) {
+    for (const name of ["ffmpeg.exe"]) {
       const binary = path.join(extracted, name);
       if (!fs.existsSync(binary)) throw new Error(`The Windows FFmpeg package is missing ${name}.`);
       fs.copyFileSync(binary, path.join(binDir, name));

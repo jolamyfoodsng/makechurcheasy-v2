@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "vite",
     "test": "vitest run",
-    "build": "npm run build:theme-renderer && tsc && vite build",
+    "build": "npm run build:theme-renderer && tsc && vite build && node scripts/slim-dist.cjs",
     "build:theme-renderer": "node scripts/build-theme-renderer.mjs",
     "preview": "vite preview",
     "tauri": "tauri",

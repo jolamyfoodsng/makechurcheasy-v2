@@ -1,4 +1,16 @@
-# MakeChurchEazy Release Highlights (v4.3.25)
+# MakeChurchEazy Release Highlights (v4.3.26)
+
+## New in the Dock
+- An icon in Worship and Bible shows when your slide or verse is on screen. Hover to see where, or click it to open Output.
+- Changes you save in Output take effect at once.
+- Scenes you chose that are no longer in OBS are marked, so you can remove them.
+- Countdown has larger text sizes and updates without blinking.
+- Multi-Stream shows your remaining time as it counts down.
+
+## Fixes
+- A scene set to Full screen no longer shows as a lower third.
+- Shift+Enter adds a blank line without putting an icon on the slide.
+- Your OBS sources stay in place when your plan can't be checked.
 
 ## Bible in the Dock
 - See which verses will show on screen when Lines per stage is above 1, and go back to a single verse in one click.

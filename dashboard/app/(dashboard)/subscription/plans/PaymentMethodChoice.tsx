@@ -13,12 +13,15 @@ type MethodCopy = {
 
 /**
  * Flutterwave is the default everywhere except Kenya, where Kenyan churches have
- * had trouble getting through Flutterwave's checkout and Paystack works better.
+ * had trouble getting through Flutterwave's checkout and Paystack works better,
+ * and the USA, which starts on Bachs.io (it charges in USD).
  */
 const PAYSTACK_FIRST_COUNTRIES = new Set(["KE"]);
+const BACHS_FIRST_COUNTRIES = new Set(["US"]);
 
 export function defaultPaymentMethod(countryCode?: string): PaymentMethod {
   const country = String(countryCode || "").toUpperCase();
+  if (BACHS_FIRST_COUNTRIES.has(country)) return "bachs";
   return PAYSTACK_FIRST_COUNTRIES.has(country) ? "paystack" : "flutterwave";
 }
 

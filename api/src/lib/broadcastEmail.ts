@@ -8,7 +8,13 @@
  * dispatcher instead of the original admin request.
  */
 
-import { WEEKEND_AUDIENCE, loadWeekendUserIds } from "@/lib/weekendAudience";
+import {
+  WEEKEND_AUDIENCE,
+  lastDaysRange,
+  loadActiveUserIds,
+  loadWeekendUserIds,
+  parseLastDaysAudience,
+} from "@/lib/weekendAudience";
 import { personalizeAnnouncementLinks } from "@/lib/announcementPersonalize";
 import { ObjectId } from "mongodb";
 import clientPromise from "./mongodb";
@@ -200,7 +206,13 @@ async function scanAudience(
   const userFilter: Record<string, unknown> = selectedEmails
     ? { email: { $in: selectedEmails.map((e) => new RegExp(`^${escapeRegex(e)}$`, "i")) }, status: { $ne: "deleted" } }
     : { email: { $exists: true, $ne: null }, status: { $ne: "deleted" } };
-  const weekendUsers = target.audience === WEEKEND_AUDIENCE ? await loadWeekendUserIds() : null;
+  const lastDays = parseLastDaysAudience(target.audience);
+  // A half-typed number must never fall through to a wider audience.
+  if (target.audience.startsWith("last_") && !lastDays) throw new BroadcastTargetError("Enter a number of days from 1 to 365.");
+  // Audiences picked from recorded activity rather than matched one person at a time.
+  const activeUsers = target.audience === WEEKEND_AUDIENCE
+    ? await loadWeekendUserIds()
+    : lastDays ? await loadActiveUserIds(lastDaysRange(lastDays)) : null;
   const cursor = db.collection("users").find(userFilter, { projection: USER_PROJECTION }).batchSize(500);
   const foundEmails = new Set<string>();
   let skippedIneligible = 0;
@@ -237,8 +249,8 @@ async function scanAudience(
       const versions = userVersions.get(String(user._id)) || [];
       if (!versions.some((v) => versionMatches(v, versionFilters))) continue;
     }
-    if (weekendUsers) {
-      if (!weekendUsers.has(String(user._id))) continue;
+    if (activeUsers) {
+      if (!activeUsers.has(String(user._id))) continue;
     } else if ((await userMatchesAnnouncement(fakeAnnouncement, user)) === Boolean(inverse)) {
       continue;
     }

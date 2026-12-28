@@ -333,24 +333,13 @@ pub async fn copy_media_reference_into_library(id: String) -> Result<MediaRefere
     Ok(info)
 }
 
-fn probe_with_ffmpeg(ffmpeg: &Path, ffprobe: &Path, input: &Path, is_video: bool) -> MediaReferenceProbe {
+fn probe_with_ffmpeg(ffmpeg: &Path, input: &Path, is_video: bool) -> MediaReferenceProbe {
     let mut probe = MediaReferenceProbe::default();
-    if let Ok(output) = crate::studio_ffmpeg_command(ffprobe)
-        .args(["-v", "error", "-select_streams", "v:0", "-show_entries", "stream=width,height:format=duration", "-of", "json"])
-        .arg(input)
-        .output()
-    {
-        if let Ok(json) = serde_json::from_slice::<serde_json::Value>(&output.stdout) {
-            let stream = json.get("streams").and_then(|streams| streams.get(0));
-            probe.width = stream.and_then(|s| s.get("width")).and_then(serde_json::Value::as_u64).map(|v| v as u32);
-            probe.height = stream.and_then(|s| s.get("height")).and_then(serde_json::Value::as_u64).map(|v| v as u32);
-            if is_video {
-                probe.duration_sec = json
-                    .get("format")
-                    .and_then(|format| format.get("duration"))
-                    .and_then(serde_json::Value::as_str)
-                    .and_then(|value| value.parse::<f64>().ok());
-            }
+    if let Some(media) = crate::read_media_summary(ffmpeg, input) {
+        probe.width = media.width;
+        probe.height = media.height;
+        if is_video {
+            probe.duration_sec = media.duration_sec;
         }
     }
 
@@ -391,8 +380,7 @@ pub async fn probe_media_reference(app: tauri::AppHandle, id: String) -> Result<
     }
     let is_video = VIDEO_EXTENSIONS.contains(&extension.as_str());
     let ffmpeg = crate::studio_ffmpeg_path(&app, if cfg!(target_os = "windows") { "ffmpeg.exe" } else { "ffmpeg" })?;
-    let ffprobe = crate::studio_ffmpeg_path(&app, if cfg!(target_os = "windows") { "ffprobe.exe" } else { "ffprobe" })?;
-    tauri::async_runtime::spawn_blocking(move || probe_with_ffmpeg(&ffmpeg, &ffprobe, &path, is_video))
+    tauri::async_runtime::spawn_blocking(move || probe_with_ffmpeg(&ffmpeg, &path, is_video))
         .await
         .map_err(|error| format!("Media probe stopped unexpectedly: {error}"))
 }

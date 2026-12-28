@@ -1,4 +1,9 @@
-# MakeChurchEazy Release Highlights (v4.3.26)
+# MakeChurchEazy Release Highlights (v4.3.27)
+
+## Smaller and ready offline
+- The app is much smaller, so it downloads and installs faster.
+- Fonts and icons in the app and Dock no longer need the internet.
+- The phone remote opens over your church Wi-Fi, even when the internet is down.
 
 ## New in the Dock
 - An icon in Worship and Bible shows when your slide or verse is on screen. Hover to see where, or click it to open Output.

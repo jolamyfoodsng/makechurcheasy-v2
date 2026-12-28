@@ -11,7 +11,11 @@ const outputRoot = path.join(projectRoot, "src-tauri", "resources", "ffmpeg");
 const cacheRoot = path.join(os.homedir(), ".cache", "makechurcheasy", "ffmpeg");
 const ffmpegVersion = "8.0.3";
 const releaseTag = "ffmpeg-8.0.3-build4";
-const releaseBase = `https://github.com/jolamyfoodsng/makechurcheasy-v2/releases/download/${releaseTag}`;
+const releaseRepo = "jolamyfoodsng/makechurcheasy-v2";
+const releaseBase = `https://github.com/${releaseRepo}/releases/download/${releaseTag}`;
+// The release repository is private, so downloads must be signed in. GitHub
+// Actions passes its own short-lived token; on a computer, set GH_TOKEN.
+const releaseToken = process.env.MCE_RELEASE_TOKEN || process.env.GITHUB_TOKEN || process.env.GH_TOKEN || "";
 const licenseUrl = `${releaseBase}/COPYING.LGPLv2.1`;
 const licenseSha256 = "246041b6ecf9bc32d718a62c57877c78b5eb397b6467e74ed7ae2626ab189c30";
 
@@ -67,15 +71,48 @@ function isReady(target) {
   return fs.existsSync(marker)
     && fs.readFileSync(marker, "utf8").trim() === `${ffmpegVersion}:${releaseTag}`
     && fs.existsSync(path.join(dir, "bin", `ffmpeg${binaryExtension}`))
-    && fs.existsSync(path.join(dir, "bin", `ffprobe${binaryExtension}`))
+    // The app only uses ffmpeg; a leftover ffprobe would add 32 MB.
+    && !fs.existsSync(path.join(dir, "bin", `ffprobe${binaryExtension}`))
     && fs.existsSync(path.join(dir, "LICENSES", "COPYING.LGPLv2.1"))
     && fs.existsSync(path.join(dir, "BUILDINFO.txt"));
 }
 
+let releaseAssetsPromise = null;
+
+function releaseApiHeaders(accept) {
+  return {
+    Accept: accept,
+    Authorization: `Bearer ${releaseToken}`,
+    "User-Agent": "MakeChurchEasy-BundlePrep/1.0",
+  };
+}
+
+function getReleaseAssets() {
+  releaseAssetsPromise ??= (async () => {
+    const response = await fetch(`https://api.github.com/repos/${releaseRepo}/releases/tags/${releaseTag}`, {
+      headers: releaseApiHeaders("application/vnd.github+json"),
+    });
+    if (!response.ok) {
+      throw new Error(`Could not open the FFmpeg release ${releaseTag} (${response.status}). Check that the token can read ${releaseRepo}.`);
+    }
+    return (await response.json()).assets;
+  })();
+  return releaseAssetsPromise;
+}
+
 async function downloadFile(url, destination) {
-  const response = await fetch(url, { redirect: "follow" });
+  if (!releaseToken) {
+    throw new Error(`FFmpeg is stored in the private ${releaseRepo} repository. Set GH_TOKEN to a token that can read it, then try again.`);
+  }
+  const name = path.basename(new URL(url).pathname);
+  const asset = (await getReleaseAssets()).find((entry) => entry.name === name);
+  if (!asset) throw new Error(`The FFmpeg release ${releaseTag} has no file named ${name}.`);
+  const response = await fetch(asset.url, {
+    headers: releaseApiHeaders("application/octet-stream"),
+    redirect: "follow",
+  });
   if (!response.ok || !response.body) {
-    throw new Error(`FFmpeg download failed (${response.status}): ${url}`);
+    throw new Error(`FFmpeg download failed (${response.status}): ${name}`);
   }
   await pipeline(Readable.fromWeb(response.body), fs.createWriteStream(destination));
 }
@@ -165,7 +202,7 @@ async function stageMac(architecture) {
     resetDirectory(destination);
     const binDir = path.join(destination, "bin");
     fs.mkdirSync(binDir, { recursive: true });
-    for (const name of ["ffmpeg", "ffprobe"]) {
+    for (const name of ["ffmpeg"]) {
       fs.copyFileSync(path.join(extracted, name), path.join(binDir, name));
       fs.chmodSync(path.join(binDir, name), 0o755);
     }
@@ -197,7 +234,7 @@ async function stageWindows() {
     resetDirectory(destination);
     const binDir = path.join(destination, "bin");
     fs.mkdirSync(binDir, { recursive: true });
-    for (const name of ["ffmpeg.exe", "ffprobe.exe"]) {
+    for (const name of ["ffmpeg.exe"]) {
       const binary = path.join(extracted, name);
       if (!fs.existsSync(binary)) throw new Error(`The Windows FFmpeg package is missing ${name}.`);
       fs.copyFileSync(binary, path.join(binDir, name));

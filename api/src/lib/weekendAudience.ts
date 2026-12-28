@@ -21,8 +21,23 @@ export function lastWeekendRange(now: Date = new Date()): { start: Date; end: Da
  * the email is sent soon after the weekend.
  */
 export async function loadWeekendUserIds(now: Date = new Date()): Promise<Set<string>> {
+  return loadActiveUserIds(lastWeekendRange(now));
+}
+
+export const MAX_ACTIVE_DAYS = 365;
+
+/** "last_4d" means active in the last 4 days. Returns null for any other audience. */
+export function parseLastDaysAudience(audience: string): number | null {
+  const days = Number(/^last_(\d+)d$/.exec(audience)?.[1]);
+  return days >= 1 && days <= MAX_ACTIVE_DAYS ? days : null;
+}
+
+export function lastDaysRange(days: number, now: Date = new Date()): { start: Date; end: Date } {
+  return { start: new Date(now.getTime() - days * DAY_MS), end: new Date(now.getTime() + 1) };
+}
+
+export async function loadActiveUserIds({ start, end }: { start: Date; end: Date }): Promise<Set<string>> {
   const db = (await clientPromise).db();
-  const { start, end } = lastWeekendRange(now);
   const iso = { $gte: start.toISOString(), $lt: end.toISOString() };
 
   const [events, sessions, users] = await Promise.all([

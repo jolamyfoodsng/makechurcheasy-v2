@@ -36,9 +36,19 @@ if (!window._flutter) {
 _flutter.buildConfig = {"engineRevision":"3452d735bd38224ef2db85ca763d862d6326b17f","builds":[{"compileTarget":"dart2js","renderer":"canvaskit","mainJsPath":"main.dart.js"},{}]};
 
 
+// Keep the phone remote working with no internet: use the engine and the main
+// font that ship with the app instead of fetching them from Google.
+const robotoUrl = "https://fonts.gstatic.com/s/roboto/v32/KFOmCnqEu92Fr1Me4GZLCzYlKw.woff2";
+const originalFetch = window.fetch.bind(window);
+window.fetch = (input, init) => {
+  const url = typeof input === "string" ? input : (input && input.url) || String(input);
+  return url === robotoUrl ? originalFetch("fallback-fonts/roboto.woff2", init) : originalFetch(input, init);
+};
+
 // Keep the PWA cache, but never let service-worker installation block the
 // first usable frame for several seconds on a fresh browser session.
 _flutter.loader.load({
+  config: { canvasKitBaseUrl: "canvaskit/" },
   serviceWorkerSettings: {
     serviceWorkerVersion: "2826873109" /* Flutter's service worker is deprecated and will be removed in a future Flutter release. */,
     timeoutMillis: 800,

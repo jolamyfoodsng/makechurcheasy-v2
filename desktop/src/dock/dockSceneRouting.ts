@@ -153,6 +153,40 @@ export function getDockOutputDestinations(route: DockSceneRoute): DockOutputDest
   return destinations;
 }
 
+/** What a Save in the Output dialog changed. */
+export interface SavedRouteChange {
+  /** Scenes that no longer get this content. */
+  removed: string[];
+  /** Only the outputs that are new (or have a new format), as a route to send to. Null when there are none. */
+  added: DockSceneRoute | null;
+}
+
+export function diffSavedRoute(previous: DockSceneRoute, next: DockSceneRoute): SavedRouteChange {
+  const scenesOf = (route: DockSceneRoute) => (route.enabled ? getDockSceneRouteTargets(route) : []);
+  const reachesPresentation = (route: DockSceneRoute) => scenesOf(route).length === 0 || route.syncPresentation;
+  const before = scenesOf(previous);
+  const after = scenesOf(next);
+  const newTargets = after.filter((target) => (
+    !before.some((old) => old.sceneName === target.sceneName && old.mode === target.mode)
+  ));
+  const presentationIsNew = reachesPresentation(next) && !reachesPresentation(previous);
+  const display = next.display;
+  const displayIsNew = Boolean(display?.enabled)
+    && JSON.stringify(display) !== JSON.stringify(previous.display);
+
+  const added = newTargets.length > 0
+    ? { ...next, sceneName: newTargets[0].sceneName, targets: newTargets, syncPresentation: presentationIsNew }
+    : presentationIsNew || displayIsNew
+      // No new scene: with routing off a send reaches MCE Presentation (and the display).
+      ? { ...next, enabled: false, sceneName: "", targets: [] }
+      : null;
+  return {
+    removed: before.map((target) => target.sceneName)
+      .filter((name) => !after.some((target) => target.sceneName === name)),
+    added,
+  };
+}
+
 /** "MCE Presentation only": turn off the scenes and the display, keeping their saved choices. */
 export function presentationOnlyRoutePatch(route: DockSceneRoute): Partial<DockSceneRoute> {
   return route.display

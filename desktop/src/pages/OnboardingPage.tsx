@@ -41,6 +41,7 @@ import { track } from "../services/analytics";
 import {
   trackEvent as trackProductEvent,
 } from "../services/tracking";
+import { trackObsDockInstalled, trackProblem } from "@/services/activityTracking";
 import { ObsConnectFlow, type ObsPhase } from "../components/ObsConnectFlow";
 import { fireMilestone } from "../services/onboardingMilestone";
 import {
@@ -344,8 +345,8 @@ export default function OnboardingPage() {
     if (hasFinishedRef.current) return;
     hasFinishedRef.current = true;
     if (choice === "vmix") {
-      // The Dock window walks through the rest (vMix's Web Controller, then
-      // "Set up vMix"), so setup ends here.
+      // The Dock window and the setup page behind it both show the vMix steps
+      // for this church's plan, so first-time setup ends here.
       const alreadyReported = readLocalValue("mce-onboarding-completed-reported") === "true";
       if (!alreadyReported) {
         writeLocalValue("mce-onboarding-completed-reported", "true");
@@ -354,8 +355,11 @@ export default function OnboardingPage() {
         trackProductEvent("onboarding_completed", { workspace: "vmix" });
       }
       completeOnboarding();
-      navigate("/", { replace: true });
-      void openVmixDockWindow().catch((error) => console.warn("[Onboarding] Could not open the vMix Dock:", error));
+      navigate("/setup?software=vmix", { replace: true });
+      void openVmixDockWindow().catch((error) => {
+        console.warn("[Onboarding] Could not open the vMix Dock:", error);
+        trackProblem("vmix_dock", error, { step: "Opening the vMix Dock window" });
+      });
       return;
     }
     markStudioWelcomePending();
@@ -601,10 +605,12 @@ function StepInstallDock({
       needsObsRestart.current = obsService.isConnected;
       await installObsBridge();
       track("onboarding_obs_plugin_installed", {});
+      trackObsDockInstalled();
       setState("restart");
       void refresh();
     } catch (err) {
       needsObsRestart.current = false;
+      trackProblem("obs_dock", err || "Could not install the OBS plugin.", { step: "Installing the dock in OBS" });
       setError(err instanceof Error ? err.message : String(err || "Could not install the OBS plugin."));
       setState("not-installed");
     }

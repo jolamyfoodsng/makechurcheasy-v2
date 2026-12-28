@@ -25,6 +25,18 @@ struct StreamBox(Option<cpal::Stream>);
 unsafe impl Send for StreamBox {}
 unsafe impl Sync for StreamBox {}
 
+impl StreamBox {
+    /// Stop the microphone, then drop it; cpal 0.15 on macOS keeps a non-default microphone
+    /// running if the stream is only dropped.
+    fn release(&mut self) {
+        if let Some(stream) = self.0.take() {
+            if let Err(error) = stream.pause() {
+                eprintln!("[AudioCapture] could not stop the microphone: {error}");
+            }
+        }
+    }
+}
+
 // ── State ────────────────────────────────────────────────────────────────────
 
 pub struct AudioCaptureState {
@@ -208,6 +220,7 @@ pub fn start_audio_capture(
 
     {
         let mut s = state.stream.lock().map_err(|e| e.to_string())?;
+        s.release();
         s.0 = Some(stream);
     }
     {
@@ -223,7 +236,7 @@ pub fn start_audio_capture(
 pub fn stop_audio_capture(state: State<'_, AudioCaptureState>) -> Result<(), String> {
     {
         let mut s = state.stream.lock().map_err(|e| e.to_string())?;
-        s.0 = None;
+        s.release();
     }
     {
         let mut c = state.is_capturing.lock().map_err(|e| e.to_string())?;

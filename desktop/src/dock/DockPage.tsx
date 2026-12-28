@@ -5,6 +5,7 @@
  */
 
 import { setUsagePage } from "../services/usageTracker";
+import { trackProblem } from "../services/activityTracking";
 import { Suspense, useState, useEffect, useCallback, useMemo, useRef, type CSSProperties, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
@@ -20,6 +21,8 @@ import {
 import type { VerseAiActivity, VerseAiControl } from "./tabs/DockLmTab";
 import { DockVerseAiBar, DockVerseAiSuggestions, DockVerseAiToast } from "./tabs/DockVerseAiBar";
 import { dockObsClient, type DockObsStatus } from "./dockObsClient";
+import { findLiveTimer } from "./tabs/countdownResume";
+import { readLiveTimer } from "./tabs/stageTimer";
 import { useSceneCollectionLooks } from "./useSceneCollectionLooks";
 import {
   DOCK_TABS,
@@ -41,6 +44,7 @@ import {
 } from "./dockOutputSoftware";
 import { useAppTheme } from "../hooks/useAppTheme";
 import { useLiveBroadcast } from "../hooks/useLiveBroadcast";
+import { useMultistreamMeter } from "../hooks/useMultistreamMeter";
 import { isLowMemoryDockDevice, nextVisitedDockTabs } from "./dockMountedTabs";
 import {
   APP_APPEARANCE_PALETTES,
@@ -60,11 +64,14 @@ import { useDockAutoFit } from "./dockAutoFit";
 import { DOCK_THREE_COLUMN_MIN_WIDTH, DockWideLayoutContext, useMeasureDockWideLayout } from "./useDockWideLayout";
 import { loadDockFavoriteBibleThemes } from "./dockThemeData";
 import { announceDockThemesRefreshed } from "./dockThemeRefresh";
+import { loadDockPreferenceList } from "../services/dockPreferenceStorage";
 import { useKeyboardShortcuts, type ShortcutDefinition, type ShortcutCategory, formatShortcut } from "./useKeyboardShortcuts";
 import { triggerTabSearchInput } from "../utils/searchShortcut";
 import { useDockDragDrop } from "./useDockDragDrop";
 import { useDockUpload } from "./useDockUpload";
 import { ensureObsConnected } from "./obsConnectionGuard";
+import { openObsConnectPrompt } from "./obsConnectPrompt";
+import DockObsConnectModal from "./components/DockObsConnectModal";
 import {
   getDeviceProfile,
   getRecommendedPollingInterval,
@@ -76,12 +83,15 @@ import { normalizeOBSWebSocketUrl } from "../services/obsWebSocketUrl";
 import DockDropOverlay from "./DockDropOverlay";
 import DockUploadToasts from "./DockUploadToasts";
 import DockDisplayOutputNotice from "./components/DockDisplayOutputNotice";
+import DockVerseOffScreenNotice from "./components/DockVerseOffScreenNotice";
 import { DockUpgradeModal } from "./components/DockUpgradeModal";
 import LoadingScreen from "../components/LoadingScreen";
 import DockBrowserZoomWarning from "./components/DockBrowserZoomWarning";
 import DockPresentationLinkCard from "./components/DockPresentationLinkCard";
 import DockFreePlanBadge from "./components/DockFreePlanBadge";
 import DockVmixCard from "./components/DockVmixCard";
+import DockVmixFreeCard from "./components/DockVmixFreeCard";
+import { startDockTourIfPending } from "./components/DockOnboardingTour";
 import DockPresentationLinkModal from "./components/DockPresentationLinkModal";
 import DockScheduleIntroModal from "./components/DockScheduleIntroModal";
 import { getDockPlan, isDockFreePlan, registerUpgradeModal, showUpgradeModal, startPlanRefresh } from "./dockEntitlement";
@@ -173,6 +183,7 @@ const DOCK_TAB_PRELOADERS: Partial<Record<DockTab, () => Promise<unknown>>> = {
   ministry: loadDockMinistryTab,
   broadcast: loadDockBroadcastTab,
 };
+
 
 const DOCK_TAB_SHORTCUTS = [
   { key: "1", tab: "bible" as DockTab, labelKey: "page.shortcutTabBible" },
@@ -364,6 +375,8 @@ function DockPageContent({
   );
   const isFreePlan = isDockFreePlan();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
+  // Free uses the presentation link for both programs, but vMix needs its own link and steps.
+  const freeVmix = isFreePlan && presentationLinkMode && !requestedPresentationOutputTarget && outputSoftware === "vmix";
   // Synchronous config reader (reads from cache, falls back to defaults)
   const cfg = readDesktopConfigCache() || DEFAULT_DESKTOP_CONFIG;
 
@@ -413,6 +426,12 @@ function DockPageContent({
   const [obsConnected, setObsConnected] = useState(false);
   const sceneCollectionLooks = useSceneCollectionLooks(dockObsClient, obsConnected && !presentationLinkMode);
   const [obsError, setObsError] = useState("");
+  // OBS often needs a few seconds after it starts; only a connection that stays broken is reported.
+  useEffect(() => {
+    if (!obsError || outputSoftware === "vmix") return;
+    const timer = window.setTimeout(() => trackProblem("obs_connect", obsError, { step: "Connecting the Dock to OBS" }), 30_000);
+    return () => window.clearTimeout(timer);
+  }, [obsError, outputSoftware]);
   const [staged, setStaged] = useState<DockStagedItem | null>(() => loadDockStagedItem());
   const [appConnected, setAppConnected] = useState(false);
   const [obsUrlInput, setObsUrlInput] = useState(getDefaultOBSUrl());
@@ -533,6 +552,7 @@ function DockPageContent({
     rememberProgramBackgroundAsked();
     setAskProgramBackground(false);
     updateProjectionSceneMode(on ? "auto-duplicate" : "no-clone");
+    startDockTourIfPending();
   }, [updateProjectionSceneMode]);
 
   const updateKeywordMatchDirectPush = useCallback((enabled: boolean) => {
@@ -565,7 +585,8 @@ function DockPageContent({
   }, []);
 
   useEffect(() => {
-    if (!isFreePlan || !presentationLinkMode) return;
+    // In vMix the free card already shows the link and its steps.
+    if (!isFreePlan || !presentationLinkMode || freeVmix) return;
 
     const modalKey = getUserScopedKey("ocs-dock-free-presentation-modal-shown-v1");
     try {
@@ -575,7 +596,7 @@ function DockPageContent({
       // Storage unavailable
     }
     setShowPresentationLinkModal(true);
-  }, [isFreePlan, presentationLinkMode]);
+  }, [isFreePlan, presentationLinkMode, freeVmix]);
 
   useEffect(() => {
     registerUpgradeModal((msg) => setUpgradeModalMsg(msg));
@@ -778,8 +799,32 @@ function DockPageContent({
     setActiveTab(fallback);
   }, [activeTab, visibleDockTabs]);
 
+  // A Multi-View card that makes room for verses must be ready before its tab is ever opened.
+  useEffect(() => {
+    void loadDockPreferenceList<{ autoVerse?: { enabled?: boolean } }>("dock-mv-saved").then((cards) => {
+      if (!cards?.some((card) => card.autoVerse?.enabled)) return;
+      setVisitedTabs((current) => (current.has("multiview") ? current : new Set([...current, "multiview" as DockTab])));
+    });
+  }, []);
+
+  // OBS or the app was closed with a countdown on screen: its clock and scene switch must carry on
+  // before anyone opens its tab.
+  useEffect(() => {
+    let looked = false;
+    const look = async () => {
+      if (looked || (!readLiveTimer() && !dockObsClient.isConnected)) return;
+      looked = true;
+      if (!await findLiveTimer((type, data) => dockObsClient.call(type, data))) return;
+      setVisitedTabs((current) => (current.has("ministry") ? current : new Set([...current, "ministry" as DockTab])));
+    };
+    void look();
+    return dockObsClient.onStatusChange(() => { void look(); });
+  }, []);
+
   const mountedDockTabs = useMemo(() => {
     const mounted = new Set([...visitedTabs, renderedTab]);
+    // Never put away while a countdown is on screen: its scene switch runs in there.
+    if (readLiveTimer()) mounted.add("ministry");
     if (isFreePlan) {
       for (const tab of FREE_PLAN_HIDDEN_DOCK_TABS) mounted.delete(tab);
     }
@@ -1330,6 +1375,7 @@ function DockPageContent({
   // Who is on air. The stream is often started from OBS itself rather than from here,
   // so this is read back out of OBS instead of assumed from what this machine synced.
   const liveBroadcast = useLiveBroadcast();
+  useMultistreamMeter();
   // The live stream tab is not on the bottom rail, so once you are on it there is no way
   // back except the menu. Remember the tab you came from and offer it as a Back button.
   const tabBeforeBroadcastRef = useRef<DockTab>("bible");
@@ -1613,7 +1659,8 @@ function DockPageContent({
                     className="dock-sidebar__item"
                     onClick={() => {
                       setShowSettingsMenu(false);
-                      setShowReconnectModal(true);
+                      if (obsConnected) setShowReconnectModal(true);
+                      else openObsConnectPrompt();
                     }}
                     title={t('page.connection')}>
                     <Icon name="link" size={16} />
@@ -2272,6 +2319,8 @@ function DockPageContent({
           </ModalDialog>
         )}
 
+        {!presentationLinkMode && <DockObsConnectModal />}
+
         {!presentationLinkMode && showReconnectModal && (
           <div className="dock-dialog-backdrop" onClick={() => setShowReconnectModal(false)}>
             <div className="dock-dialog dock-dialog--compact" onClick={(e) => e.stopPropagation()}>
@@ -2333,7 +2382,8 @@ function DockPageContent({
 
 
         <main id="dock-main-content" tabIndex={-1} className="dock-content">
-          {isFreePlan && presentationLinkMode && !hidePresentationLinkCard && (
+          {freeVmix && !hidePresentationLinkCard && <DockVmixFreeCard />}
+          {isFreePlan && presentationLinkMode && !freeVmix && !hidePresentationLinkCard && (
             <DockPresentationLinkCard onOpenHelp={() => setShowPresentationLinkModal(true)} />
           )}
           {isFreePlan && !presentationLinkMode && <DockFreePlanBadge variant="strip" />}
@@ -2676,6 +2726,7 @@ function DockPageContent({
 
       {/* ── "Send to a display" problems (display missing or unplugged) ── */}
       <DockDisplayOutputNotice />
+      <DockVerseOffScreenNotice />
 
       {dockSaveFeedback && (
         <div className="dock-feedback-toast-stack" aria-live="polite" aria-atomic="true">
@@ -2711,7 +2762,10 @@ function DockPageContent({
       {/* ── Free Plan OBS Setup modal ── */}
       <DockPresentationLinkModal
         open={showPresentationLinkModal}
-        onClose={() => setShowPresentationLinkModal(false)}
+        onClose={() => {
+          setShowPresentationLinkModal(false);
+          startDockTourIfPending();
+        }}
       />
 
       {/* ── Schedule & History Intro / Guide modal (Root Level) ── */}
@@ -2755,7 +2809,8 @@ function DockPageContent({
           <p>{t('dock.changeLanguageConfirm', { language: pendingLanguage }) || `Change interface language to ${pendingLanguage}?`}</p>
         </ModalDialog>
       )}
-      {askProgramBackground && (
+      {/* Program scenes are OBS only: not asked in vMix or on the Free plan's link. */}
+      {askProgramBackground && !presentationLinkMode && (
         <ModalDialog
           tone="brand"
           icon={<Layers size={26} />}

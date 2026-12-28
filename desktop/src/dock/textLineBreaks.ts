@@ -1,3 +1,5 @@
+import { replaceOldSpaceLines } from "../worship/spaceLine";
+
 /**
  * Keep operator-entered line breaks intact across the Dock and OBS overlay.
  *
@@ -5,7 +7,7 @@
  * notation to a newline before the text is split, displayed, or sent to OBS.
  */
 export function normalizeDockMultilineText(value: string): string {
-  return value
+  return replaceOldSpaceLines(value)
     .replace(/<br\s*\/?>/gi, "\n")
     .replace(/\r\n?/g, "\n");
 }

@@ -254,7 +254,9 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
         <div className="section-header">
           <h3 className="section-title">vMix Dock</h3>
           <p className="section-desc">
-            A small window that sits beside vMix. Set up the MakeChurchEazy inputs and pick your own titles there.
+            {isFreePlan
+              ? "A small window that sits beside vMix. It has the link to add to vMix and the steps."
+              : "A small window that sits beside vMix. Set up the MakeChurchEazy inputs and pick your own titles there."}
           </p>
         </div>
         <div className="settings-card">

@@ -157,6 +157,9 @@ export interface MessageSettings {
   position?: "above" | "below";
 }
 
+/** How big the countdown's text is drawn (see countdowns/textSize.ts). */
+export type CountdownTextSize = "normal" | "large" | "xlarge";
+
 // ── Main Countdown Record ──────────────────────────────────────────────────
 
 export interface CountdownConfig {
@@ -182,6 +185,16 @@ export interface CountdownConfig {
   /** Layer designs: turn yellow / red at this many seconds left (0 = off). */
   warnYellowSeconds?: number;
   warnRedSeconds?: number;
+  /** Text size chosen in the Dock. Unset = the design's own size. */
+  textSize?: CountdownTextSize;
+  /** Carry on below zero when the time runs out (red, with the overtime label). Off = stop at 00:00. */
+  overtime?: boolean;
+  /** The word shown above the time in overtime. */
+  overtimeLabel?: string;
+  /** With overtime: from 00:00 big blinking words take the middle and the overtime counts under them. */
+  timeUp?: boolean;
+  /** Those words. */
+  timeUpLabel?: string;
   createdAt: string;
   updatedAt: string;
 }
@@ -213,6 +226,8 @@ export interface CountdownOverlayPayload {
   rundown?: import("./rundownTypes").RundownOverlayExtras;
   /** Layer-design mode: set by attachLayoutMode() when config.layout exists. */
   layoutMode?: CountdownLayoutMode;
+  /** Set by the Dock: updates sent to the open page carry the same id (see countdownLiveSession.ts). */
+  session?: string;
 }
 
 /** What countdown-overlay.html needs to draw a layer design and keep its own time. */
@@ -230,6 +245,10 @@ export interface CountdownLayoutMode {
   message: string;
   /** Rundown timers keep counting below zero; plain countdowns stop at 0. */
   overtime: boolean;
+  /** Set for countdowns that count overtime: below zero the design turns red with this label (see overtime.ts). */
+  overtimeLabel?: string;
+  /** Set when "Time up" is chosen: replaces the overtime look from 00:00 on (see timeUpLayout). */
+  timeUpLabel?: string;
   hour12: boolean;
 }
 

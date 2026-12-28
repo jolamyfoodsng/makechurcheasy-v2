@@ -307,6 +307,10 @@ export interface UserDetail {
   insights?: UserInsights;
   activity?: Array<{
     event: string;
+    /** Plain-language text from the server. Missing for events it has no words for. */
+    title?: string;
+    detail?: string;
+    tone?: "problem" | "setup" | "use" | "account" | "money" | "info";
     properties: Record<string, unknown>;
     timestamp: string | null;
   }>;

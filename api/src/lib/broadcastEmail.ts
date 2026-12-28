@@ -8,6 +8,14 @@
  * dispatcher instead of the original admin request.
  */
 
+import {
+  WEEKEND_AUDIENCE,
+  lastDaysRange,
+  loadActiveUserIds,
+  loadWeekendUserIds,
+  parseLastDaysAudience,
+} from "@/lib/weekendAudience";
+import { personalizeAnnouncementLinks } from "@/lib/announcementPersonalize";
 import { ObjectId } from "mongodb";
 import clientPromise from "./mongodb";
 import { COLLECTIONS } from "./db";
@@ -198,6 +206,13 @@ async function scanAudience(
   const userFilter: Record<string, unknown> = selectedEmails
     ? { email: { $in: selectedEmails.map((e) => new RegExp(`^${escapeRegex(e)}$`, "i")) }, status: { $ne: "deleted" } }
     : { email: { $exists: true, $ne: null }, status: { $ne: "deleted" } };
+  const lastDays = parseLastDaysAudience(target.audience);
+  // A half-typed number must never fall through to a wider audience.
+  if (target.audience.startsWith("last_") && !lastDays) throw new BroadcastTargetError("Enter a number of days from 1 to 365.");
+  // Audiences picked from recorded activity rather than matched one person at a time.
+  const activeUsers = target.audience === WEEKEND_AUDIENCE
+    ? await loadWeekendUserIds()
+    : lastDays ? await loadActiveUserIds(lastDaysRange(lastDays)) : null;
   const cursor = db.collection("users").find(userFilter, { projection: USER_PROJECTION }).batchSize(500);
   const foundEmails = new Set<string>();
   let skippedIneligible = 0;
@@ -234,7 +249,11 @@ async function scanAudience(
       const versions = userVersions.get(String(user._id)) || [];
       if (!versions.some((v) => versionMatches(v, versionFilters))) continue;
     }
-    if ((await userMatchesAnnouncement(fakeAnnouncement, user)) === Boolean(inverse)) continue;
+    if (activeUsers) {
+      if (!activeUsers.has(String(user._id))) continue;
+    } else if ((await userMatchesAnnouncement(fakeAnnouncement, user)) === Boolean(inverse)) {
+      continue;
+    }
     if (discountAnnouncement && !(await userMatchesAnnouncement(discountAnnouncement, user))) continue;
     if (!(await shouldSendEmail(user, "admin_broadcast"))) {
       skippedOptOut += 1;
@@ -494,13 +513,17 @@ export async function runBroadcastCampaign(campaignId: string, opts: { claimed?:
   const sendOne = async (recipient: { id: string; email: string }) => {
     try {
       const unsubscribeUrl = buildUnsubscribeUrl(recipient.id);
+      const links = personalizeAnnouncementLinks(
+        { ctaUrl: campaign.ctaUrl, bodyHtml: campaign.bodyHtml },
+        recipient.email,
+      );
       const message = adminBroadcastEmail({
         toEmail: recipient.email,
         subject: campaign.subject,
         bodyText: campaign.bodyText,
-        bodyHtml: campaign.bodyHtml || undefined,
+        bodyHtml: links.bodyHtml || undefined,
         ctaLabel: campaign.ctaLabel || undefined,
-        ctaUrl: campaign.ctaUrl || undefined,
+        ctaUrl: links.ctaUrl || undefined,
         preheader: campaign.preheader || undefined,
         unsubscribeUrl,
         discount,

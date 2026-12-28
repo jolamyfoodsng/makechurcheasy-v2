@@ -287,8 +287,20 @@
 
 .dock-btm-toolbar__row--centered {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  /* The side groups never shrink below their buttons; the middle button gives way instead. */
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) minmax(max-content, 1fr);
   align-items: center;
+}
+
+.dock-btm-toolbar__center > button {
+  max-width: 100%;
+  overflow: hidden;
+}
+
+.dock-btm-toolbar__center .dock-bible-reader__quick-edit-label {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .dock-btm-toolbar__row--centered .dock-btm-segmented {
@@ -941,4 +953,38 @@
   justify-content: flex-end;
   gap: 4px;
   min-width: 0;
+}
+
+/* On-screen icon: there only while this tab's content is showing. The long selectors beat the
+   per-tab icon button rules in dock.css. */
+.dock-btm-toolbar .dock_bottom_bar .dock-btm-toolbar__icon-btn.dock-btm-toolbar__on-screen,
+.dock-btm-toolbar.dock-btm-toolbar--collapsed .dock-btm-toolbar__icon-btn.dock-btm-toolbar__on-screen {
+  position: relative;
+  margin-left: 0;
+  background: var(--dock-accent, var(--primary));
+  border-color: var(--dock-accent, var(--primary));
+  color: #ffffff;
+}
+
+.dock-btm-toolbar__on-screen-count {
+  position: absolute;
+  top: -6px;
+  right: -5px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 3px;
+  box-sizing: border-box;
+  border: 1px solid var(--dock-accent, var(--primary));
+  border-radius: 8px;
+  background: #ffffff;
+  color: color-mix(in srgb, var(--dock-accent, var(--primary)) 70%, #000000);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 13px;
+  text-align: center;
+}
+
+/* With the on-screen icon there is no room for the Quick Edits words on a narrow dock: its pencil stays. */
+.dock-btm-toolbar--narrow .dock-btm-toolbar__row:has(.dock-btm-toolbar__on-screen) .dock-bible-reader__quick-edit-label {
+  display: none;
 }

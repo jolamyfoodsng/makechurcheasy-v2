@@ -1,0 +1,80 @@
+/* Kept short for a small OBS dock; on a very short one it scrolls inside itself. */
+.mce-modal.dock-obs-connect {
+  padding: 16px;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+.dock-obs-connect .mce-modal__title,
+.dock-obs-connect .mce-modal__extra,
+.dock-obs-connect .mce-modal__actions {
+  flex-shrink: 0;
+}
+
+.dock-obs-connect__steps {
+  margin: 0;
+  padding-left: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.dock-obs-connect__steps strong {
+  color: var(--text-primary);
+  font-weight: 600;
+}
+
+.dock-obs-connect__form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.dock-obs-connect__fields {
+  display: grid;
+  grid-template-columns: 3fr 2fr;
+  gap: 8px;
+}
+
+.dock-obs-connect__field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.dock-obs-connect__field input {
+  box-sizing: border-box;
+  width: 100%;
+  height: var(--control-height);
+  padding: 0 8px;
+  border: 1px solid var(--input-border);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+}
+
+.dock-obs-connect__field input::placeholder {
+  color: var(--text-muted);
+}
+
+.dock-obs-connect__field input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 0;
+}
+
+.dock-obs-connect__field input:disabled {
+  opacity: 0.6;
+}
+
+.dock-obs-connect .mce-modal__extra {
+  margin-bottom: 8px;
+}

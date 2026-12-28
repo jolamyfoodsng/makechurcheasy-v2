@@ -9,6 +9,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { ObjectId } from "mongodb";
 import clientPromise from "@/lib/mongodb";
+import { setupRecords } from "@/lib/downloadSetup";
 import { verifyUnsubscribeToken } from "@/lib/emailUnsubscribe";
 
 function page(title: string, body: string, form?: { token: string }): NextResponse {
@@ -26,7 +27,11 @@ button{background:#4f46e5;color:#fff;border:0;border-radius:10px;padding:12px 24
 
 export async function GET(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token") || "";
-  if (!verifyUnsubscribeToken(token)) {
+  const id = verifyUnsubscribeToken(token);
+  if (id?.startsWith("setup-")) {
+    return page("Stop setup emails?", "You won’t receive more setup steps or tutorials.", { token });
+  }
+  if (!id) {
     return page("This link isn't valid", "The unsubscribe link looks incomplete. Please use the link from the latest email, or reply to it and we'll help.");
   }
   return page(
@@ -39,6 +44,12 @@ export async function GET(req: NextRequest) {
 export async function POST(req: NextRequest) {
   const token = req.nextUrl.searchParams.get("token") || "";
   const userId = verifyUnsubscribeToken(token);
+  if (userId && /^setup-[a-f0-9]{64}$/.test(userId)) {
+    await setupRecords((await clientPromise).db()).updateOne(
+      { _id: userId.slice(6) }, { $set: { stoppedAt: new Date() } },
+    );
+    return page("You’re unsubscribed", "You won’t receive more setup emails.");
+  }
   if (!userId || !ObjectId.isValid(userId)) {
     return page("This link isn't valid", "The unsubscribe link looks incomplete. Please use the link from the latest email.");
   }

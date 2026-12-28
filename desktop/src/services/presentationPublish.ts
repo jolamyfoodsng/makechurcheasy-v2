@@ -1,4 +1,4 @@
-import type { CountdownConfig } from "../countdowns/types";
+import type { CountdownConfig, OverlaySyncState } from "../countdowns/types";
 import type { MediaItem } from "../library/libraryTypes";
 import { toStoredOverlayAssetUrl } from "./overlayUrl";
 import { emitStudioDockEvent } from "../studio/studioDockSink";
@@ -260,8 +260,12 @@ export async function publishTextOverlayToPresentation(payload: {
   });
 }
 
-export async function publishCountdownToPresentation(countdown: CountdownConfig): Promise<void> {
+/** `sync` is where the countdown is now; without it the countdown starts from its full time. */
+export async function publishCountdownToPresentation(countdown: CountdownConfig, sync?: OverlaySyncState): Promise<void> {
   const now = new Date().toISOString();
+  const durationSeconds = Math.max(0, Math.floor(countdown.timer.durationSeconds || 0));
+  // The page works from a start time, so a countdown part way through gets one in the past.
+  const startedAt = sync ? new Date(Date.now() - (durationSeconds - sync.remaining) * 1000).toISOString() : now;
   const subtitle = countdown.timer.mode === "fixed-duration"
     ? `${Math.floor(countdown.timer.durationSeconds / 60)} min`
     : countdown.timer.endAt || "Countdown";
@@ -294,9 +298,10 @@ export async function publishCountdownToPresentation(countdown: CountdownConfig)
     countdown: {
       title: countdown.title || "Countdown",
       mode: countdown.timer.mode === "end-at-time" ? "time" : "duration",
-      status: "running",
-      durationSeconds: Math.max(0, Math.floor(countdown.timer.durationSeconds || 0)),
-      startedAt: now,
+      status: sync?.paused ? "paused" : "running",
+      durationSeconds,
+      startedAt,
+      ...(sync?.paused ? { pausedRemainingSeconds: sync.remaining } : {}),
       endsAt: countdown.timer.endAt,
       completionMessage: countdown.message?.text || "",
       soundEnabled: false,

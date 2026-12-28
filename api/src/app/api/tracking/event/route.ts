@@ -12,6 +12,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import { getAuthUserFromRequest } from "@/lib/auth";
+import { sendSetupTutorials } from "@/lib/downloadSetup";
 import { recordActivationEvent } from "@/lib/activation";
 import { recordGraphicUsage } from "@/lib/broadcastGraphicUsage";
 
@@ -32,7 +33,8 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
-// Valid event names the system accepts
+// Known event names. A reference list: other names are stored too, so an older server never drops
+// events from a newer app. Say what a new one means in lib/activityDescribe.ts.
 const VALID_EVENTS = new Set([
   // Auth
   "user_signup",
@@ -90,6 +92,16 @@ const VALID_EVENTS = new Set([
   "payment_completed",
   "payment_failed",
   "feature_used",
+  // Setup, Studio and problems (desktop/src/services/activityTracking.ts)
+  "obs_setup_completed",
+  "obs_dock_installed",
+  "obs_dock_opened",
+  "vmix_dock_opened",
+  "vmix_connected",
+  "vmix_setup_completed",
+  "studio_opened",
+  "studio_output_opened",
+  "app_problem",
 ]);
 
 function getCorsHeaders(req: NextRequest): Record<string, string> {
@@ -177,6 +189,13 @@ export async function POST(req: NextRequest) {
 
     const client = await clientPromise;
     const db = client.db();
+
+    // Only the authenticated account can trigger mail, never a tracking payload ID.
+    if (event === "onboarding_completed" && req.headers.get("x-device-secret") && authUser?.mongoUser?._id) {
+      await sendSetupTutorials(db, authUser.mongoUser).catch(() => {
+        console.warn("[tracking] Tutorial email could not be delivered");
+      });
+    }
 
     // Fire-and-forget: update daily_metrics
     updateDailyMetrics(db, event, resolvedUserId || undefined).catch(() => { });

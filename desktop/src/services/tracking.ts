@@ -15,6 +15,7 @@ import {
   getSession,
   getSessionApiBase,
 } from "./authService";
+import { readDockOutputSoftware } from "../dock/dockOutputSoftware";
 
 const FIRST_PRESENTATION_KEY = "mce_first_presentation_done";
 const FIRST_APP_OPEN_KEY = "mce_first_app_open_done";
@@ -254,9 +255,11 @@ export async function flushUseEventQueue(): Promise<void> {
 }
 
 /** Send a use event now, or keep it for later when the app is offline. */
-function trackUseEvent(event: string, properties: Record<string, unknown> = {}): void {
+export function trackUseEvent(event: string, properties: Record<string, unknown> = {}): void {
   try {
-    const item: QueuedUseEvent = { event, properties, timestamp: new Date().toISOString() };
+    // The Dock drives OBS or vMix; say which one this went to.
+    const props = properties.source === "dock" ? { ...properties, output: readDockOutputSoftware() } : properties;
+    const item: QueuedUseEvent = { event, properties: props, timestamp: new Date().toISOString() };
     void sendTrackingEvent(item).then((sent) => {
       if (sent) {
         void flushUseEventQueue();
@@ -338,11 +341,11 @@ function activateTrial(
 // ── Auth Events ────────────────────────────────────────────────────────────
 
 export function trackSignup(method: string = "unknown"): void {
-  trackEvent("user_signup", { method });
+  trackEvent("user_signup", { method, via: "desktop_app" });
 }
 
 export function trackLogin(method: string = "unknown"): void {
-  trackEvent("user_login", { method });
+  trackEvent("user_login", { method, via: "desktop_app" });
 }
 
 export function trackDevicePaired(): void {
@@ -352,7 +355,7 @@ export function trackDevicePaired(): void {
 // ── Bible Events ───────────────────────────────────────────────────────────
 
 /** Where an action came from, so the admin can see phone-remote and voice use. */
-export type TrackingSource = "dock" | "mobile_remote" | "voice" | "app";
+export type TrackingSource = "dock" | "mobile_remote" | "voice" | "app" | "studio";
 
 export function trackBibleSearch(version?: string, source: TrackingSource = "dock"): void {
   trackUseEvent("bible_search", { version, source });

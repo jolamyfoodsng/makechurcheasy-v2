@@ -4,6 +4,7 @@
  * Dense operator console for song browsing, lyric cueing, and live transport.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { lazy, Suspense, memo, useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, startTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -17,6 +18,7 @@ import {
   type DockTabContentPushData,
 } from "../dockObsClient";
 import { ensureObsConnected } from "../obsConnectionGuard";
+import { isObsDisconnectedError, promptIfObsDisconnected } from "../obsConnectPrompt";
 import { BUILTIN_THEMES } from "../../bible/themes/builtinThemes";
 import {
   DOCK_THEME_SYNC_EVENT,
@@ -77,6 +79,7 @@ import { regroupLines } from "../regroupLines";
 import LoadingScreen from "../../components/LoadingScreen";
 import DockBottomToolbar from "../components/DockBottomToolbar";
 import DockBottomSearchPanel from "../components/DockBottomSearchPanel";
+import DockOnScreenButton from "../components/DockOnScreenButton";
 import DockSceneRoutingControl from "../components/DockSceneRoutingControl";
 import DockSceneRouteConfirmDialog from "../components/DockSceneRouteConfirmDialog";
 import DockThemeSettingsModal from "../components/DockThemeSettingsModal";
@@ -115,7 +118,9 @@ import {
   type DockThemesRefreshedDetail,
 } from "../dockThemeRefresh";
 import { normalizeCompareThemeSettings } from "../compareThemeConfig";
-import { presentationOnlyRoutePatch, useDockSceneRoute } from "../dockSceneRouting";
+import { presentationOnlyRoutePatch, useDockSceneRoute, type DockSceneRoute } from "../dockSceneRouting";
+import { runRouteSends, sendToPresentationAndScenes } from "../routeSends";
+import { useApplySavedRoute } from "../useApplySavedRoute";
 import { useDockDisplayOutput } from "../useDockDisplayOutput";
 import { isDockTabVisible } from "../dockTabVisibility";
 import DockNotesTab from "./DockNotesTab";
@@ -125,6 +130,7 @@ import {
   normalizeDockTranslationOrder,
 } from "../dockTranslation";
 import { normalizeDockMultilineText } from "../textLineBreaks";
+import { SPACE_LINE } from "../../worship/spaceLine";
 import {
   DOCK_QUICK_SIZE_OPTIONS_FULLSCREEN,
   DOCK_QUICK_SIZE_OPTIONS_LOWER_THIRD,
@@ -1043,6 +1049,19 @@ function DockWorshipSlideEditorDialog({
     handleKeyDown: handleUndoRedoKeyDown,
   } = useTextUndoRedo(initialText);
 
+  // A blank line starts a new slide, so space inside a slide is a line holding an
+  // invisible character (SPACE_LINE) that the splitter does not treat as blank.
+  const insertSpaceLine = () => {
+    const box = document.getElementById("dock-worship-slide-text") as HTMLTextAreaElement | null;
+    if (!box) return;
+    box.focus();
+    const { selectionStart, selectionEnd, value } = box;
+    const before = selectionStart === 0 || value[selectionStart - 1] === "\n" ? "" : "\n";
+    const after = value[selectionEnd] === "\n" ? "" : "\n";
+    // insertText keeps the box's own cursor and undo behaviour.
+    document.execCommand("insertText", false, `${before}${SPACE_LINE}${after}`);
+  };
+
   const handleFormat = useCallback((action: LyricsFormatAction) => {
     setText(applyLyricsFormat(text, action), true);
   }, [text, setText]);
@@ -1085,6 +1104,14 @@ function DockWorshipSlideEditorDialog({
                 title={t("common.redo")}
                 aria-label={t("common.redo")}>
                 <Icon name="redo" size={12} />
+              </button>
+              <button
+                type="button"
+                className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--case"
+                onClick={insertSpaceLine}
+                title={t("worship.addSpaceHint", "Add space inside this slide (Shift+Enter)")}
+                aria-label={t("worship.addSpaceHint", "Add space inside this slide (Shift+Enter)")}>
+                <span>{t("worship.addSpace", "Add space")}</span>
               </button>
               <button type="button" className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--icon" onClick={() => handleFormat("clean")} title={t("worship.cleanText")} aria-label={t("worship.cleanText")}>
                 <Icon name="auto_fix_high" size={12} />
@@ -1131,9 +1158,17 @@ function DockWorshipSlideEditorDialog({
               onKeyDown={(event) => {
                 handleUndoRedoKeyDown(event);
                 if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+                if (event.key === "Enter" && event.shiftKey) {
+                  event.preventDefault();
+                  insertSpaceLine();
+                }
               }}
               onChange={setText}
             />
+            <p className="dock-lyrics-hint">
+              <span><kbd>Enter</kbd> <kbd>Enter</kbd> {t("worship.hintNewSlide", "starts a new slide")}</span>
+              <span><kbd>Shift</kbd> + <kbd>Enter</kbd> {t("worship.hintSpace", "adds space on the same slide")}</span>
+            </p>
           </div>
         </div>
         <div className="dock-dialog__footer">
@@ -1631,46 +1666,43 @@ function DockWorshipTab({
     worshipSceneRouteConfirmedRef.current = false;
   }, [sceneRouteTargetsKey]);
 
+  /** What this tab last put on screen, so a Save in Output can send it to the new outputs. */
+  const lastSentRef = useRef<DockTabContentPushData | null>(null);
+
   const pushWorshipToConfiguredOutput = useCallback(async (
     data: DockTabContentPushData,
     options?: DockOverlayFitOptions,
-    pushOptions?: { bypassSceneRoute?: boolean },
+    pushOptions?: { bypassSceneRoute?: boolean; route?: DockSceneRoute },
   ) => {
+    lastSentRef.current = data;
+    const route = pushOptions?.route ?? sceneRoute;
     // "Send to a display" runs beside OBS (with or without scene targets) and never holds it up.
     sendToDisplay(data, {
       fullscreen: liveFullscreenThemeSettingsRef.current,
       lowerThird: liveLowerThirdThemeSettingsRef.current,
     });
-    if (!hasSceneRoute || pushOptions?.bypassSceneRoute) {
+    if (!route.enabled || route.targets.length === 0 || pushOptions?.bypassSceneRoute) {
       return dockObsClient.pushWorshipLyrics(data, options);
     }
-    // MCE Presentation (the church screens) goes out first and is awaited before the scenes: the
-    // send queues keep only the newest waiting update, so starting both together drops one.
-    let presentationResult: Awaited<ReturnType<typeof dockObsClient.pushWorshipLyrics>> | null = null;
-    let presentationError: { error: unknown } | null = null;
-    if (sceneRoute.syncPresentation) {
-      try { presentationResult = await dockObsClient.pushWorshipLyrics(data, options); } catch (error) { presentationError = { error }; }
-    }
-    await Promise.all(sceneRoute.targets.map((target) => {
-      if (target.mode === "inherit") {
-        return dockObsClient.pushWorshipToScene(data, target.sceneName);
-      }
-
-      const targetThemeSettings = target.mode === "fullscreen"
-        ? (liveFullscreenThemeSettingsRef.current ?? data.bibleThemeSettings)
-        : (liveLowerThirdThemeSettingsRef.current ?? data.bibleThemeSettings);
-      return dockObsClient.pushWorshipToScene({
-        ...data,
-        overlayMode: target.mode,
-        bibleThemeSettings: targetThemeSettings,
-      }, target.sceneName);
-    }));
-    if (presentationError) throw presentationError.error;
-    return presentationResult;
-  }, [hasSceneRoute, sceneRoute.targets, sceneRoute.syncPresentation, sendToDisplay]);
+    // MCE Presentation and every scene start together. Each has its own line to OBS.
+    return sendToPresentationAndScenes({
+      presentation: route.syncPresentation ? () => dockObsClient.pushWorshipLyrics(data, options) : undefined,
+      onSceneError: setActionError,
+      scenes: () => runRouteSends(route.targets.map((target) => {
+        const themeSettings = target.mode === "fullscreen"
+          ? liveFullscreenThemeSettingsRef.current
+          : liveLowerThirdThemeSettingsRef.current;
+        const sceneData = target.mode === "inherit"
+          ? data
+          : { ...data, overlayMode: target.mode, bibleThemeSettings: themeSettings ?? data.bibleThemeSettings };
+        return { name: target.sceneName, run: () => dockObsClient.pushWorshipToScene(sceneData, target.sceneName) };
+      })),
+    });
+  }, [sceneRoute, sendToDisplay]);
 
   /** The lower-third fast path skips pushWorshipToConfiguredOutput, so it feeds the display itself. */
   const pushWorshipLowerThirdFast = useCallback((data: DockTabContentPushData, fitOptions?: DockOverlayFitOptions) => {
+    lastSentRef.current = data;
     sendToDisplay(data, {
       fullscreen: liveFullscreenThemeSettingsRef.current,
       lowerThird: liveLowerThirdThemeSettingsRef.current,
@@ -1678,16 +1710,31 @@ function DockWorshipTab({
     return dockObsClient.pushWorshipOverlayFast(data, fitOptions);
   }, [sendToDisplay]);
 
+  const onRouteSaved = useApplySavedRoute("worship", sceneRoute, {
+    // Save is the operator's go-ahead: the next click must not ask again.
+    onSaved: () => { setActionError(""); worshipSceneRouteConfirmedRef.current = true; },
+    apply: async ({ added }) => {
+      const live = lastSentRef.current;
+      if (!live || !added) return;
+      try {
+        await pushWorshipToConfiguredOutput(live, undefined, { route: added });
+      } catch (error) {
+        setActionError(error instanceof Error ? error.message : String(error));
+      }
+    },
+  });
+
   const clearWorshipFromConfiguredOutput = useCallback(async () => {
+    lastSentRef.current = null;
     clearDisplay();
     if (!hasSceneRoute) {
       await dockObsClient.clearWorshipLyrics();
       return;
     }
-    await Promise.all(sceneRoute.targets.map((target) => (
-      dockObsClient.clearSceneRouteSource("worship", target.sceneName)
-    )));
-    if (sceneRoute.syncPresentation) await dockObsClient.clearWorshipLyrics();
+    await Promise.all([
+      ...sceneRoute.targets.map((target) => dockObsClient.clearSceneRouteSource("worship", target.sceneName)),
+      ...(sceneRoute.syncPresentation ? [dockObsClient.clearWorshipLyrics()] : []),
+    ]);
   }, [clearDisplay, hasSceneRoute, sceneRoute.targets, sceneRoute.syncPresentation]);
   // The Dock settings database has already been hydrated by DockAuthGate.
   // Show the last local song snapshot immediately while the main app bridge
@@ -1815,6 +1862,7 @@ function DockWorshipTab({
   const [lowerThirdQuickThemeSettingsLinkedToFullscreen, setLowerThirdQuickThemeSettingsLinkedToFullscreen] =
     useState(false);
   const [actionError, setActionError] = useState("");
+  useReportedProblem("dock", actionError, "Showing song words from the Dock");
   const [songEditor, setSongEditor] = useState<DockSong | null>(null);
   const [songDraft, setSongDraft] = useState<DockSongDraft>({ title: "", artist: "", lyrics: "" });
   const [newSongDraft, setNewSongDraft] = useState<DockSongDraft>({ title: "", artist: "", lyrics: "" });
@@ -2983,6 +3031,7 @@ function DockWorshipTab({
         setPendingWorshipRouteConfirm({ idx, options });
         return;
       }
+      if (!presentationLinkMode) promptIfObsDisconnected();
       void dockObsClient.ensureModuleSourceOpenAndOnTop("worship", fullscreenOnlyMode ? "fullscreen" : overlayMode);
       const payload = buildSectionPayload(idx, options);
       if (!payload) return;
@@ -5463,7 +5512,7 @@ function DockWorshipTab({
               {/* Output Controls */}
               {selectedSong && (
                 <section className="dock-console-panel dock-console-panel--deck dock-console-panel--deck-static dock-console-panel--deck-worship">
-                  {actionError && (
+                  {actionError && !isObsDisconnectedError(actionError) && (
                     <div className="dock-action-error dock-action-error--console">
                       <Icon name="warning" size={14} />
                       <span style={{ flex: 1 }}>{actionError}</span>
@@ -5483,6 +5532,28 @@ function DockWorshipTab({
                       onModeChange={handleOverlayModeChange}
                       hideOverlayModeToggle={fullscreenOnlyMode}
                       overlayModeToggleDisabled={autoAdvanceActive}
+                      onScreenAction={
+                        <DockOnScreenButton
+                          module="worship"
+                          route={sceneRoute}
+                          onRouteChange={updateSceneRoute}
+                          onSaved={onRouteSaved}
+                          title={t("sceneRouting.bible", "Output")}
+                          itemLabel={t("worship.song", "worship slide")}
+                          onSend={(opts) => {
+                            if (selectedSong && activeSectionIndex !== null && activeSectionIndex >= 0) {
+                              if (opts?.bypassSceneRoute) {
+                                worshipSceneRouteConfirmedRef.current = false;
+                              } else {
+                                worshipSceneRouteConfirmedRef.current = true;
+                              }
+                              void goLiveSection(activeSectionIndex, {
+                                bypassSceneRoute: opts?.bypassSceneRoute,
+                              });
+                            }
+                          }}
+                        />
+                      }
                       centerAction={
                         <button
                           type="button"
@@ -5537,6 +5608,7 @@ function DockWorshipTab({
                         module="worship"
                         route={sceneRoute}
                         onRouteChange={updateSceneRoute}
+                        onSaved={onRouteSaved}
                         title={t("sceneRouting.bible", "Output")}
                         placement="above"
                         showLabel

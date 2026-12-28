@@ -176,6 +176,7 @@ import {
   type ProjectorFeed,
   type StudioMonitor,
 } from "../studio/studioOutputWindow";
+import { trackProblem, trackStudioOpened, trackStudioOutputOpened, trackStudioShown } from "../services/activityTracking";
 import "./StudioPage.css";
 import "./StudioShell.css";
 
@@ -515,7 +516,11 @@ export default function StudioPage() {
     const id = window.setTimeout(() => setMessage(null), 4500);
     return () => window.clearTimeout(id);
   }, [message]);
-  const say = useCallback((text: string, tone: "info" | "error" = "info") => setMessage({ text, tone }), []);
+  const say = useCallback((text: string, tone: "info" | "error" = "info") => {
+    setMessage({ text, tone });
+    if (tone === "error") trackProblem("studio", text);
+  }, []);
+  useEffect(() => { trackStudioOpened(); }, []);
 
   // ── Library ──
   const bible = useStudioBible();
@@ -1048,6 +1053,7 @@ export default function StudioPage() {
       say(`Couldn't show “${slideName(slide)}” on the screen: ${getLastOutputError() || "the output did not answer"}.`, "error");
       return false;
     }
+    trackStudioShown(slide.module, displayMode, slide.media?.kind);
     if (slide.media?.kind === "audio") {
       setAudioSlide(slide);
       setAudioCtl({ ...DEFAULT_MEDIA_CONTROL, loop: slide.media.loop, muted: slide.media.muted });
@@ -2176,6 +2182,7 @@ export default function StudioPage() {
         closingOutputRef.current = true;
       }
       const opened = await openProjector(feed, target);
+      if (!opened.reused) trackStudioOutputOpened(feed, opened.monitorKey ? "screen" : "window");
       const what = feed === "program" ? "Output" : feed === "alt" ? "Alternate output" : "Preview";
       if (opened.reused) say(`${what} is already open${opened.monitorKey ? ` on ${opened.where}` : " in a window"}.`);
       else say(opened.monitorKey ? `${what} is on ${opened.where}. Press Esc on it to close it.` : `${what} opened in a window.`);

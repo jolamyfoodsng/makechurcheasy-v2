@@ -22,7 +22,30 @@ export function isFreeDockPlan(): boolean {
   return isDockFreePlan();
 }
 
-export function assertDockObsMutationAllowed(requestType: string): void {
+/** Scenes the Dock's Multi-View owns. Free includes its "Full" layout, so these may change on Free. */
+export function isMultiviewSceneName(sceneName: unknown): boolean {
+  return /^MV: Multiview \d+$/.test(String(sceneName ?? ""));
+}
+
+const FREE_MULTIVIEW_REQUESTS = new Set([
+  "CreateScene",
+  "CreateSceneItem",
+  "RemoveSceneItem",
+  "SetSceneItemTransform",
+  "SetSceneItemIndex",
+  "SetSceneItemLocked",
+  "SetSceneItemEnabled",
+  "SetCurrentPreviewScene",
+]);
+
+/** Placing existing scenes inside a Multi-View scene. Never sources, filters or any other scene. */
+export function isFreeMultiviewRequest(requestType: string, requestData?: Record<string, unknown>): boolean {
+  return FREE_MULTIVIEW_REQUESTS.has(requestType) && isMultiviewSceneName(requestData?.sceneName);
+}
+
+export function assertDockObsMutationAllowed(requestType: string, requestData?: Record<string, unknown>): void {
+  // "Sleep" only paces a batch; it changes nothing in OBS.
+  if (requestType === "Sleep" || isFreeMultiviewRequest(requestType, requestData)) return;
   if (isFreeDockPlan() && isDockObsMutationRequest(requestType)) {
     const error = new Error(FREE_DOCK_OBS_MUTATION_MESSAGE);
     error.name = "FreeDockObsMutationBlocked";

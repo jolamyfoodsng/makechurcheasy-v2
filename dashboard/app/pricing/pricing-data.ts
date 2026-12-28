@@ -131,6 +131,7 @@ export const PRICING_PLANS = [
       "5 Bible versions",
       "30-minute speech-to-scripture trial",
       "Free EW / ProPresenter import",
+      "Multi-View: Full layout",
     ],
   },
   {
@@ -148,6 +149,7 @@ export const PRICING_PLANS = [
       "Automatic OBS scenes & sources",
       "OBS Multistream (10 hrs/mo — no extra plugin needed)",
       "4 speech-to-scripture hours / month",
+      "Multi-View: 5 layouts",
     ],
   },
   {
@@ -166,6 +168,7 @@ export const PRICING_PLANS = [
       "Mobile control app",
       "Sermon notes export",
       "10 speech-to-scripture hours / month",
+      "Multi-View: all layouts, draw your own & saved moments",
       "Priority support",
     ],
   },
@@ -245,6 +248,8 @@ export function usePricingData(initialCountryCode?: string | null) {
     { label: "Lower Thirds", values: ["Limited", "Unlimited", "Unlimited"] },
     { label: "Cloud Storage", values: [false, "5 GB", "20 GB"] },
     { label: "Auto Scene / Source Creation", values: ["Manual only", "Automatic", "Automatic"] },
+    { label: "Multi-View Layouts", values: ["Full only", "5 layouts", "All 19 + your own"] },
+    { label: "Multi-View Saved Moments & Automatic Verse Layout", values: [false, false, true] },
     { label: "OBS Multistreaming (No Extra Plugins)", values: ["1 destination", "10 Hours/mo", "20 Hours/mo"] },
     { label: "Speech-to-Scripture Hours", values: ["30 min trial", "4 Hours/mo", "10 Hours/mo"] },
     { label: "Hour Top-Ups", values: [false, true, true] },

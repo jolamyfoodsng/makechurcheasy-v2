@@ -166,6 +166,12 @@
   white-space: nowrap;
 }
 
+.dock-scene-routing-control__missing {
+  flex: 0 0 auto;
+  color: var(--warning);
+  font-size: 11px;
+}
+
 .dock-scene-routing-control__mode-select {
   flex: 0 0 116px;
   min-width: 0;
@@ -331,6 +337,15 @@
 
 .dock-scene-routing-control__display-row .dock-scene-routing-control__mode-select {
   flex: none;
+}
+
+.dock-verse-off-screen-notice .dock-display-output-notice__text {
+  overflow-wrap: anywhere;
+}
+
+/* Both use the same spot. A display message lasts a few seconds, then the verse warning is back. */
+.dock-display-output-notice:not(.dock-verse-off-screen-notice) ~ .dock-verse-off-screen-notice {
+  display: none;
 }
 
 .dock-display-output-notice.is-info {

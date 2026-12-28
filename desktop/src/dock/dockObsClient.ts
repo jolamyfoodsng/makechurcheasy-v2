@@ -33,6 +33,7 @@ import { normalizeOBSWebSocketUrl } from "../services/obsWebSocketUrl";
 import { stripCompatModeCSS } from "../services/performanceManager";
 import * as connTracker from "../services/obsConnectionTracker";
 import * as obsQueue from "../services/obsRequestQueue";
+import { failPendingRequestsOnClose } from "../services/obsPendingRequests";
 import * as browserQueue from "../services/browserUpdateQueue";
 import type { ThemeLike } from "../lowerthirds/themes";
 import { getWorshipLTFavorites } from "../services/favoriteThemes";
@@ -64,16 +65,22 @@ import type { DockTranslationOrder } from "./dockTranslation";
 import { buildVlcPlaylistItems } from "./vlcPlaylist";
 import type { EditableTemplate } from "../templates/editableTemplateCatalog";
 import type { DockTimeOverlayData } from "./timeOverlay";
+import { DOCK_TIME_LOWER_THIRD_SOURCE_NAME, DOCK_TIME_SOURCE_NAME } from "./timeOverlay";
 import {
   assertDockObsMutationAllowed,
+  isMultiviewSceneName,
   isFreeDockPlan,
   isPresentationLinkUrl,
 } from "./dockMutationPolicy";
 import { scheduleMceBrowserSourceRefresh } from "../services/obsBrowserSourceRefresh";
+import { isDockFreePlanConfirmed } from "./dockEntitlement";
 import { scheduleRetiredMceSourceCleanup } from "../services/retiredMceSources";
 import { recordPresentationHistory } from "./dockScheduleService";
 import { hasHeading } from "../themes/layout/heading";
 import { isThemeLayout } from "../themes/layout/types";
+import { runRouteSends } from "./routeSends";
+import { getDockSceneRouteTargets, type DockSceneRoute } from "./dockSceneRouting";
+import { DOCK_COUNTDOWN_SOURCE_NAME } from "./tabs/dockCountdownScene";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -811,9 +818,12 @@ function matchesThemeHints(theme: ThemeLike, hints: string[]): boolean {
 // Client
 // ---------------------------------------------------------------------------
 
+/** Long enough for the send and an OBS transition to finish before asking what is on screen. */
+const BIBLE_OFF_SCREEN_CHECK_MS = 900;
+
 export class DockObsClient {
   private static readonly NO_CLONE_UNDERLAY_CACHE_KEY = "__no-clone__";
-  private obs = new OBSWebSocket();
+  private obs = failPendingRequestsOnClose(new OBSWebSocket());
   private _status: DockObsStatus = "disconnected";
   private _error = "";
   private listeners = new Set<StatusCallback>();
@@ -920,6 +930,8 @@ export class DockObsClient {
   private _notesMutationTail: Promise<void> = Promise.resolve();
   private _lastNotesPushSignature = "";
   private _notesMutationCounter = 0;
+  private _liveSends = 0;
+  private _sceneRouteMutations = new Map<string, { tail: Promise<void>; counter: number }>();
   private _notesInitialized = false;
   /**
    * Worship and Notes share ONE OBS browser source. This is the module that
@@ -1307,12 +1319,113 @@ export class DockObsClient {
   private setStatus(s: DockObsStatus, error = "") {
     this._status = s;
     this._error = error;
+    if (s !== "connected") this.resetBibleOffScreen();
     this.listeners.forEach((cb) => cb(s, error));
+  }
+
+  private readonly _sceneContentListeners = new Set<() => void>();
+
+  /** Called when OBS shows, hides, adds or removes something in a scene. */
+  onSceneContentChange(cb: () => void): () => void {
+    this._sceneContentListeners.add(cb);
+    return () => this._sceneContentListeners.delete(cb);
+  }
+
+  private emitSceneContentChange(): void {
+    this._sceneContentListeners.forEach((cb) => cb());
   }
 
   onStatusChange(cb: StatusCallback): () => void {
     this.listeners.add(cb);
     return () => this.listeners.delete(cb);
+  }
+
+  // ── Verse shown / cleared ──
+  // Multi-View makes room for a verse with this, whichever tab sent it.
+
+  private bibleShownListeners = new Set<(shown: boolean) => void>();
+  private _bibleShown = false;
+
+  /** Called when a verse goes up and on every clear, not for each new verse in between. */
+  onBibleShownChange(cb: (shown: boolean) => void): () => void {
+    this.bibleShownListeners.add(cb);
+    if (this._bibleShown) cb(true);
+    return () => { this.bibleShownListeners.delete(cb); };
+  }
+
+  private setBibleShown(shown: boolean, fromElsewhere = false): void {
+    const changed = this._bibleShown !== shown;
+    this._bibleShown = shown;
+    // A clear always counts: after a reload this Dock does not know a verse was up.
+    if (changed || !shown) this.bibleShownListeners.forEach((cb) => cb(shown));
+    // The app sends the phone's verses itself, so the Dock hears about them through OBS.
+    if (!fromElsewhere && (changed || !shown) && this.isConnected) {
+      void this.call("BroadcastCustomEvent", { eventData: { mceBibleShown: shown } }).catch(() => { });
+    }
+  }
+
+  // ── Is the verse on screen? ──
+  // Sending a verse never changes the live scene, so with a camera scene live the verse
+  // is sent but nobody sees it. The Dock warns about that instead of cutting the scene.
+
+  private bibleOffScreenListeners = new Set<(liveScene: string | null) => void>();
+  private _bibleOffScreenScene: string | null = null;
+  private _bibleOffScreenDismissedScene: string | null = null;
+  private _bibleOffScreenTimer: ReturnType<typeof setTimeout> | null = null;
+  private _bibleOffScreenCheck = 0;
+
+  /** Called with the live scene's name while a sent verse is not on screen, and with null once that ends. */
+  onBibleOffScreenChange(cb: (liveScene: string | null) => void): () => void {
+    this.bibleOffScreenListeners.add(cb);
+    cb(this._bibleOffScreenScene);
+    return () => { this.bibleOffScreenListeners.delete(cb); };
+  }
+
+  /** Close the warning, and keep it closed until another scene goes live. */
+  dismissBibleOffScreen(): void {
+    this._bibleOffScreenDismissedScene = this._bibleOffScreenScene;
+    this.resetBibleOffScreen();
+  }
+
+  private setBibleOffScreen(liveScene: string | null): void {
+    if (this._bibleOffScreenScene === liveScene) return;
+    this._bibleOffScreenScene = liveScene;
+    this.bibleOffScreenListeners.forEach((cb) => cb(liveScene));
+  }
+
+  private resetBibleOffScreen(): void {
+    this._bibleOffScreenCheck += 1;
+    if (this._bibleOffScreenTimer) clearTimeout(this._bibleOffScreenTimer);
+    this._bibleOffScreenTimer = null;
+    this.setBibleOffScreen(null);
+  }
+
+  /** One check after things settle, so a run of quick verses costs a single question to OBS. */
+  private scheduleBibleOffScreenCheck(): void {
+    if (this._bibleOffScreenTimer) clearTimeout(this._bibleOffScreenTimer);
+    this._bibleOffScreenTimer = setTimeout(() => {
+      this._bibleOffScreenTimer = null;
+      void this.checkBibleOffScreen();
+    }, BIBLE_OFF_SCREEN_CHECK_MS);
+  }
+
+  private async checkBibleOffScreen(): Promise<void> {
+    const check = ++this._bibleOffScreenCheck;
+    const sourceName = this._fullscreenSceneDefs["bible"].browserSourceName;
+    let liveScene: string | null = null;
+    try {
+      // "Showing" also covers a projector and the Studio Mode preview, where the verse is seen on purpose.
+      const { videoShowing } = await this.call("GetSourceActive", { sourceName }) as { videoShowing?: boolean };
+      if (videoShowing === false) {
+        const item = await this.getSceneItemBySource(PRESENTATION_SCENE_NAME, sourceName);
+        // Hidden in its own scene means it was cleared or another graphic took its place.
+        if (item?.sceneItemEnabled) liveScene = await this.getCurrentProgramSceneName(true);
+      }
+    } catch {
+      liveScene = null; // OBS could not say, so do not alarm anyone
+    }
+    if (check !== this._bibleOffScreenCheck) return;
+    this.setBibleOffScreen(liveScene && liveScene !== this._bibleOffScreenDismissedScene ? liveScene : null);
   }
 
   // ── Scene collections ──
@@ -1456,7 +1569,7 @@ export class DockObsClient {
       try { await this.obs.disconnect(); } catch { /* ignore */ }
 
       try {
-        this.obs = new OBSWebSocket();
+        this.obs = failPendingRequestsOnClose(new OBSWebSocket());
 
         // Guard: only fire status changes if this is still the current generation
         this.obs.on("ConnectionClosed", () => {
@@ -1495,6 +1608,9 @@ export class DockObsClient {
           this._programSceneCache = { name: sceneName, expiresAt: Date.now() + 30_000 };
           this.rememberLastProgramBackgroundScene(sceneName);
           this.scheduleProgramBackgroundReconcile(sceneName, true);
+          this._bibleOffScreenDismissedScene = null;
+          // Only follow up on a warning. Cutting to the camera on purpose must not raise one.
+          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           this._lastBibleFullscreenSetupSignature = "";
           if (sceneName !== DOCK_PRESENTATION_SCENE) {
             this._lastBibleProgramScenePrepared = "";
@@ -1504,6 +1620,7 @@ export class DockObsClient {
         });
         this.obs.on("CurrentPreviewSceneChanged" as never, (data: { sceneName?: string } | unknown) => {
           if (this._obsGeneration !== gen) return;
+          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           const sceneName = String((data as { sceneName?: string } | undefined)?.sceneName || "").trim();
           if (sceneName && sceneName !== DOCK_PRESENTATION_SCENE) {
             this._lastFastOverlayPrepAtBySource = {};
@@ -1518,8 +1635,17 @@ export class DockObsClient {
             this.invalidateActiveMceOverlayState(sceneName);
           }
         });
+        this.obs.on("CustomEvent" as never, (data: { mceBibleShown?: unknown } | unknown) => {
+          if (this._obsGeneration !== gen) return;
+          const message = data as { mceBibleShown?: unknown; eventData?: { mceBibleShown?: unknown } } | undefined;
+          const shown = message?.mceBibleShown ?? message?.eventData?.mceBibleShown;
+          // This client hears its own message too; only a change is news.
+          if (typeof shown === "boolean" && shown !== this._bibleShown) this.setBibleShown(shown, true);
+        });
         this.obs.on("SceneItemEnableStateChanged" as never, (data: { sceneName?: string; sceneItemId?: number; sceneItemEnabled?: boolean } | unknown) => {
           if (this._obsGeneration !== gen) return;
+          this.emitSceneContentChange();
+          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           const d = data as { sceneName?: string; sceneItemId?: number; sceneItemEnabled?: boolean } | undefined;
           const sceneName = String(d?.sceneName || "").trim();
           if (sceneName) {
@@ -1540,6 +1666,7 @@ export class DockObsClient {
         });
         this.obs.on("SceneItemCreated" as never, (data: { sceneName?: string } | unknown) => {
           if (this._obsGeneration !== gen) return;
+          this.emitSceneContentChange();
           const sceneName = String((data as { sceneName?: string } | undefined)?.sceneName || "").trim();
           if (sceneName) {
             this.invalidateSceneItemListCache(sceneName);
@@ -1548,6 +1675,7 @@ export class DockObsClient {
         });
         this.obs.on("SceneItemRemoved" as never, (data: { sceneName?: string } | unknown) => {
           if (this._obsGeneration !== gen) return;
+          this.emitSceneContentChange();
           const sceneName = String((data as { sceneName?: string } | undefined)?.sceneName || "").trim();
           if (sceneName) {
             this.invalidateSceneItemListCache(sceneName);
@@ -1556,6 +1684,7 @@ export class DockObsClient {
         });
         this.obs.on("SceneRemoved" as never, (data: { sceneName?: string } | unknown) => {
           if (this._obsGeneration !== gen) return;
+          this.emitSceneContentChange();
           const sceneName = String((data as { sceneName?: string } | undefined)?.sceneName || "").trim();
           if (!sceneName) return;
           this._knownScenes.delete(sceneName);
@@ -1572,6 +1701,7 @@ export class DockObsClient {
         // nothing cached about the old one can be trusted.
         this.obs.on("CurrentSceneCollectionChanged" as never, (data: { sceneCollectionName?: string } | unknown) => {
           if (this._obsGeneration !== gen) return;
+          this.emitSceneContentChange();
           const name = String((data as { sceneCollectionName?: string } | undefined)?.sceneCollectionName || "").trim();
           this.resetObsStateCaches();
           this.startProgramBackgroundWatcher();
@@ -1805,6 +1935,21 @@ export class DockObsClient {
 
   // ── OBS API helpers ──
 
+  /**
+   * Run a send the operator just asked for. Putting one countdown on three outputs takes about fifty
+   * small requests, so after a few clicks the per-second limit (meant for background work) let them
+   * through only a few at a time and the outputs changed seconds apart. While a send runs, its
+   * requests go straight out, like the live text packets already do.
+   */
+  async liveSend<T>(task: () => Promise<T>): Promise<T> {
+    this._liveSends += 1;
+    try {
+      return await task();
+    } finally {
+      this._liveSends -= 1;
+    }
+  }
+
   async call(
     requestType: string,
     requestData?: Record<string, unknown>,
@@ -1813,7 +1958,7 @@ export class DockObsClient {
     // Check before auto-reconnecting. A Free-plan Dock must not even open an
     // OBS mutation path that could later create or update a scene/source.
     if (!options.bypassFreeMutationGate) {
-      assertDockObsMutationAllowed(requestType);
+      assertDockObsMutationAllowed(requestType, requestData);
     }
 
     // Auto-reconnect if not connected
@@ -1873,13 +2018,13 @@ export class DockObsClient {
           // account was downgraded while this request was reconnecting or
           // waiting in the OBS queue.
           if (!options.bypassFreeMutationGate) {
-            assertDockObsMutationAllowed(requestType);
+            assertDockObsMutationAllowed(requestType, requestData);
           }
           return this.obs.call(requestType as never, requestData as never);
         },
         {
           dedupeKey: requestData?.sceneName ? `${requestType}:${requestData.sceneName}` : undefined,
-          priority: options.priority,
+          priority: options.priority ?? (this._liveSends > 0 ? "high" : undefined),
         },
       );
 
@@ -1914,7 +2059,7 @@ export class DockObsClient {
     executionType: 0 | 1 | 2 = 2, // default: Parallel
   ): Promise<Array<{ requestData?: unknown; requestStatus?: { code: number; comment?: string } }>> {
     for (const request of requests) {
-      assertDockObsMutationAllowed(request.requestType);
+      assertDockObsMutationAllowed(request.requestType, request.requestData);
     }
 
     if (!this.isConnected) {
@@ -1933,7 +2078,7 @@ export class DockObsClient {
         requestData: r.requestData as never,
       }));
       for (const request of requests) {
-        assertDockObsMutationAllowed(request.requestType);
+        assertDockObsMutationAllowed(request.requestType, request.requestData);
       }
       const results = await this.obs.callBatch(batch, { executionType });
       for (const request of requests) {
@@ -2288,6 +2433,27 @@ export class DockObsClient {
     );
   }
 
+  /**
+   * One latest-only line per scene source. Scenes used to share a line with each other and with MCE
+   * Presentation, so sending to two scenes at once dropped all but the last, and each output had to
+   * wait for the one before it.
+   */
+  private runSerializedSceneRouteMutation<T>(sourceName: string, task: () => Promise<T>): Promise<T> {
+    let line = this._sceneRouteMutations.get(sourceName);
+    if (!line) {
+      line = { tail: Promise.resolve(), counter: 0 };
+      this._sceneRouteMutations.set(sourceName, line);
+    }
+    const current = line;
+    return this.liveSend(() => this.runCollapsingQueueMutation(
+      () => current.tail,
+      (tail) => { current.tail = tail; },
+      () => current.counter,
+      () => ++current.counter,
+      task,
+    ));
+  }
+
   private async runSerializedMediaMutation<T>(task: () => Promise<T>): Promise<T> {
     return this.runCollapsingQueueMutation(
       () => this._mediaMutationTail,
@@ -2502,8 +2668,11 @@ export class DockObsClient {
     sceneName: string,
     sourceName: string,
     force = false,
-    options?: { leaveVisibility?: boolean },
+    options?: { leaveVisibility?: boolean; createIfMissing?: boolean },
   ): Promise<void> {
+    // ensureOverlaySource passes `createIfMissing: false`: it has just created the
+    // source, so creating it again here made the two call each other forever
+    // whenever OBS did not list the new source straight away.
     // `leaveVisibility` only stacks the item; it never switches it on. Projection
     // paths use it so a source is not shown before its new content has arrived
     // and before the sources it replaces are hidden. That swap is done in one
@@ -2523,8 +2692,8 @@ export class DockObsClient {
       if (!items.length && sceneName !== PRESENTATION_SCENE_NAME && sceneName !== DOCK_PRESENTATION_SCENE) return;
 
       const aliases = this.getSourceAliases(sourceName);
-      let item = items.find((i) => i.sourceName === sourceName || aliases.includes(i.sourceName));
-      if (!item) {
+      let item = items.find((i) => i.sourceName === sourceName) ?? items.find((i) => aliases.includes(i.sourceName));
+      if (!item && options?.createIfMissing !== false) {
         if (sceneName === PRESENTATION_SCENE_NAME || sceneName === DOCK_PRESENTATION_SCENE) {
           // The ticker is only created by starting it in the Ministry tab.
           if (!isMediaNativeManagedSource(sourceName) && isMcePresentationManagedSource(sourceName) && !isMceTickerSourceName(sourceName)) {
@@ -2643,7 +2812,7 @@ export class DockObsClient {
   async ensureTickerAboveSource(
     sceneName: string,
     sourceName: string,
-    options?: { leaveVisibility?: boolean },
+    options?: { leaveVisibility?: boolean; createIfMissing?: boolean },
   ): Promise<void> {
     return this.ensureSceneItemVisibleAndStacked(sceneName, sourceName, false, options);
   }
@@ -4646,6 +4815,8 @@ export class DockObsClient {
     enable: boolean | "keep" = true,
     initialPacket?: Record<string, unknown>,
     initialCss?: string,
+    /** The page (with its first content) a brand new source opens with. `created` is set when it was used. */
+    firstPage?: { url: string; css: string; created?: boolean },
   ): Promise<number> {
     // Ensure the target scene exists before querying it
     if (sceneName === DOCK_PRESENTATION_SCENE) {
@@ -4683,8 +4854,9 @@ export class DockObsClient {
     }
 
     let sceneItemId: number | null = null;
-    const aliases = this.getSourceAliases(sourceName);
-    const existing = items.find((i) => i.sourceName === sourceName || aliases.includes(i.sourceName));
+    // A routed page (firstPage) only answers to its own name: an older source is never a stand-in for it.
+    const aliases = firstPage ? [] : this.getSourceAliases(sourceName);
+    const existing = items.find((i) => i.sourceName === sourceName) ?? items.find((i) => aliases.includes(i.sourceName));
     let createdSceneItem = false;
     const modeManagedSourceNames = new Set([
       this._fullscreenSceneDefs["bible"]?.browserSourceName,
@@ -4747,7 +4919,7 @@ export class DockObsClient {
             const defaultUrl = this.getDefaultOverlayUrlForSource(sourceName);
             const initialUrl = initialPacket
               ? `${defaultUrl}#data=${encodeURIComponent(JSON.stringify(initialPacket))}`
-              : defaultUrl;
+              : (firstPage?.url ?? defaultUrl);
             const created = await this.call("CreateInput", {
               sceneName,
               inputName: sourceName,
@@ -4756,7 +4928,7 @@ export class DockObsClient {
                 url: initialUrl,
                 width: sourceWidth,
                 height: sourceHeight,
-                css: initialCss || "",
+                css: initialCss || firstPage?.css || "",
                 bgcolor: "#00000000",
                 shutdown: false,
                 restart_when_active: false,
@@ -4770,6 +4942,9 @@ export class DockObsClient {
               this._lastCssOverlayPacketBySource[sourceName] = initialPacket;
               this._lastCssOverlayBaseUrlBySource[sourceName] = defaultUrl;
               this._lastCssOverlayThemeCssBySource[sourceName] = initialCss || "";
+            } else if (firstPage) {
+              this._lastBrowserSourceUrlBySource[sourceName] = firstPage.url;
+              firstPage.created = true;
             }
           }
           lastError = null;
@@ -4870,7 +5045,7 @@ export class DockObsClient {
         // Stack only. The `enable` argument (step 4) decides visibility; the
         // stacking helper used to switch a hidden item back on here, which undid
         // enable=false / "keep" and showed the source before its content landed.
-        await this.ensureTickerAboveSource(sceneName, sourceName, { leaveVisibility: true });
+        await this.ensureTickerAboveSource(sceneName, sourceName, { leaveVisibility: true, createIfMissing: false });
       } else {
         this.invalidateSceneItemListCache(sceneName);
         const refreshedItems = await this.getSceneItemListCached(sceneName);
@@ -5340,6 +5515,7 @@ export class DockObsClient {
   /**
    * Remove all MCE/MCA-created sources from OBS for free plan users (after free trial).
    * Leaves user scenes, MCE scenes, and all non-MCE sources completely intact.
+   * Does nothing until the desktop app confirms the Free plan: removed sources cannot be brought back.
    */
   async clearMCESourcesForFreePlan(): Promise<{ cleanedSources: number }> {
     if (!this.isConnected || this._isCleaningMceSources) {
@@ -5349,6 +5525,8 @@ export class DockObsClient {
     let cleanedSources = 0;
 
     try {
+      if (!await isDockFreePlanConfirmed() || !this.isConnected) return { cleanedSources: 0 };
+
       // 1. Remove all MCE-created inputs globally (removes them from all scenes and audio mixer)
       const inputListResp = await this.call("GetInputList", undefined, { bypassFreeMutationGate: true }).catch(() => null) as {
         inputs?: Array<{ inputName: string; inputKind: string }>;
@@ -5381,6 +5559,8 @@ export class DockObsClient {
       // NOTE: Scenes themselves are kept intact, only MCE sources within them are removed.
       const sceneNames = await this.getObsSceneNames().catch(() => []);
       for (const scene of sceneNames) {
+        // Free includes Multi-View's Full layout, so the scene placed in it stays.
+        if (isMultiviewSceneName(scene)) continue;
         try {
           const resp = await this.call("GetSceneItemList", { sceneName: scene }, { bypassFreeMutationGate: true }).catch(() => null) as {
             sceneItems?: Array<{ sceneItemId: number; sourceName?: string }>;
@@ -6211,7 +6391,11 @@ export class DockObsClient {
     this._lastCssOverlayPacketBySource[inputName] = packet;
     this._lastCssOverlayBaseUrlBySource[inputName] = baseUrl;
     this._lastCssOverlayThemeCssBySource[inputName] = themeCss || "";
-    if (tabType) this._lastCssOverlayTabBySource[inputName] = tabType;
+    if (tabType && this._lastCssOverlayTabBySource[inputName] !== tabType) {
+      this._lastCssOverlayTabBySource[inputName] = tabType;
+      // Worship and Notes take turns on one source, which OBS does not report as a change.
+      this.emitSceneContentChange();
+    }
     // Any delivery (fast, restored or prime paths) makes the full-path
     // "same content as last push" signature stale; otherwise a repeat click
     // could replay an older cached packet. The full paths set the signature
@@ -7850,6 +8034,27 @@ export class DockObsClient {
     return `${labelByModule[module]}${suffix} - MCE ${safeScene}`;
   }
 
+  /**
+   * A chosen scene that was deleted or renamed must say so. Making a new scene with the old name would
+   * look like a success while the scene on air shows nothing.
+   */
+  async requireRouteScene(sceneName: string): Promise<void> {
+    if (sceneName === PRESENTATION_SCENE_NAME || await this.hasObsScene(sceneName)) return;
+    throw new Error("this scene is no longer in OBS. Choose another one in Output.");
+  }
+
+  /**
+   * Earlier versions named a scene's source "MCE Bible - Scene" instead of "Bible - MCE Scene".
+   * That page does not listen to today's sends, so it would keep showing its last verse in its old
+   * format. Hide it, and let the new source take its place. It is not deleted.
+   */
+  private async hideOldRouteSource(sceneName: string, sourceName: string): Promise<void> {
+    const parts = sourceName.match(/^(.+?) - MCE (.+)$/);
+    if (!parts) return;
+    this.invalidateSceneItemListCache(sceneName);
+    await this.hideOverlaySource(sceneName, `MCE ${parts[1]} - ${parts[2]}`);
+  }
+
   private async pushSceneRouteBrowserSource(options: {
     module: DockSceneRouteModule;
     sceneName: string;
@@ -7878,52 +8083,48 @@ export class DockObsClient {
       stableSourceUrl,
     );
     const needsRouteReconciliation = !routeWasRecentlyPrepared || !hasStableLoadedDocument;
+
+    // Content first: a page that is already open shows it now, and the source check below never
+    // holds it up. With no open page the packet goes nowhere, and the page gets its content below.
+    const emitted = options.overlayPacket && options.overlayTab
+      ? await this.emitBrowserOverlayPacket(options.overlayTab, options.overlayPacket, options.css ?? "", sourceName)
+      : false;
+
+    // A page that has to load carries its content in its address and CSS, so its first picture is
+    // already right. A packet sent while the page is still opening is lost: OBS accepts it, but
+    // nothing is listening yet. That is why the first send to a new scene used to show nothing.
+    const pageWithContent = options.overlayPacket
+      ? this.buildOverlayUrlFromPayload(this.addOverlayDocumentSessionToken(stableSourceUrl), options.overlayPacket)
+      : stableSourceUrl;
+    const firstPage: { url: string; css: string; created?: boolean } = { url: pageWithContent, css: options.css ?? "" };
     if (needsRouteReconciliation) {
-      await this.ensureOverlaySource(sceneName, sourceName, options.width, options.height, true);
+      await this.requireRouteScene(sceneName);
+      await this.hideOldRouteSource(sceneName, sourceName);
+      await this.ensureOverlaySource(
+        sceneName, sourceName, options.width, options.height, true, undefined, undefined, firstPage,
+      );
     }
 
     // A routed overlay is a long-lived browser document. Rewriting its source
     // settings for every verse makes OBS restart CEF repeatedly, which turns
     // a normal slide change into a growing multi-minute queue. Only bootstrap
     // or repair the document when the URL itself actually changed; every
-    // routine update below is an in-place obs-browser packet.
+    // routine update is an in-place obs-browser packet.
     const documentNeedsLoad = needsRouteReconciliation
       ? await this.hasBrowserSourceUrlChanged(sourceName, stableSourceUrl)
       : false;
-    const sourceUrl = documentNeedsLoad && sourceWasNotTracked && options.overlayPacket
-      ? this.addOverlayDocumentSessionToken(stableSourceUrl)
-      : stableSourceUrl;
-    // OBS CEF can retain a document with a changed URL hash but never apply
-    // the encoded packet, leaving a blank routed source. Keep one small,
-    // stable document and target the live packet to this source instead.
-    if (documentNeedsLoad) {
-      await this.setBrowserSourceUrl(
-        sourceName,
-        sourceUrl,
-        false,
-        options.css,
-      );
+    if (documentNeedsLoad || (options.overlayPacket && !emitted && !firstPage.created)) {
+      // Forced, so two outputs opening their pages do not take turns in the shared page-load budget.
+      // The second case is the fallback for OBS builds without obs-browser events.
+      await this.setBrowserSourceUrl(sourceName, pageWithContent, true, options.css);
     }
-    if (options.overlayPacket && options.overlayTab) {
-      // A source created or reloaded by SetInputSettings needs time to attach
-      // the event listener before OBS dispatches the first packet. Established
-      // route sources do not reload, so they must not pay this delay per verse.
-      if (documentNeedsLoad) await this.sleep(220);
-      const emitted = await this.emitBrowserOverlayPacket(
-        options.overlayTab,
-        options.overlayPacket,
-        options.css ?? "",
-        sourceName,
-      );
-      if (!emitted) {
-          // Compatibility fallback for OBS builds without obs-browser events.
-          await this.setBrowserSourceUrl(
-            sourceName,
-            this.buildOverlayUrlFromPayload(stableSourceUrl, options.overlayPacket),
-            false,
-            options.css,
-        );
-      }
+    // Repeat the newest packet while a page may still be opening, in case the operator clicked again
+    // meanwhile. A lower third would play its entrance again, so it relies on its address alone.
+    if (
+      options.overlayPacket && options.overlayTab && options.overlayTab !== "lower-third"
+      && (firstPage.created || documentNeedsLoad || sourceWasNotTracked)
+    ) {
+      this.scheduleLatestPacketRedelivery(sourceName, options.overlayTab);
     }
     // Always ensure the source is visible and correctly stacked in the target scene
     await this.ensureSceneItemVisibleAndStacked(sceneName, sourceName).catch(() => { });
@@ -7937,8 +8138,71 @@ export class DockObsClient {
     const target = sceneName.trim();
     if (!target) return;
     const sourceName = this.getSceneRouteSourceName(module, target, variant);
-    if (module === "lower-third") await this.emptyLowerThirdPage(sourceName);
-    await this.hideOverlaySource(target, sourceName).catch(() => { });
+    await this.runSerializedSceneRouteMutation(sourceName, async () => {
+      if (module === "lower-third") await this.emptyLowerThirdPage(sourceName);
+      await this.hideOverlaySource(target, sourceName).catch(() => { });
+      await this.hideOldRouteSource(target, sourceName);
+    });
+    if (module === "bible") this.setBibleShown(false);
+  }
+
+  /**
+   * Is this tab's content switched on in any output of `route` right now? OBS is asked, because
+   * another tab (or Clear) may have taken it off since this tab sent it.
+   */
+  async isRouteContentShowing(module: DockSceneRouteModule, route: DockSceneRoute): Promise<boolean> {
+    return (await this.getScenesShowing(module, route)).length > 0;
+  }
+
+  /** Every output this tab's content is on right now, by the name the operator knows. */
+  async getOutputsShowing(module: DockSceneRouteModule, route: DockSceneRoute): Promise<string[]> {
+    const scenes = await this.getScenesShowing(module, route);
+    // A display gets every send too, but OBS cannot say what it shows.
+    return scenes.length > 0 && route.display?.enabled
+      ? [...scenes, route.display.monitorName || "Display"]
+      : scenes;
+  }
+
+  private async getScenesShowing(module: DockSceneRouteModule, route: DockSceneRoute): Promise<string[]> {
+    if (!this.isConnected) return [];
+    const scenes = route.enabled ? getDockSceneRouteTargets(route) : [];
+    const resources = getDockResources();
+    const presentationSources: Record<DockSceneRouteModule, string[]> = {
+      bible: [this._fullscreenSceneDefs.bible.browserSourceName],
+      worship: [resources.worshipSource],
+      notes: [resources.notesSource],
+      ticker: ["MCE Ticker", DOCK_TICKER_SOURCE],
+      "lower-third": [resources.ltSource],
+      countdown: [DOCK_COUNTDOWN_SOURCE_NAME],
+      time: [DOCK_TIME_SOURCE_NAME, DOCK_TIME_LOWER_THIRD_SOURCE_NAME],
+    };
+    const checks = scenes.map((target) => ({
+      sceneName: target.sceneName,
+      matches: (name: string) => name === this.getSceneRouteSourceName(module, target.sceneName),
+    }));
+    if (scenes.length === 0 || route.syncPresentation) {
+      checks.unshift({
+        sceneName: PRESENTATION_SCENE_NAME,
+        matches: (name) => {
+          if (module === "lower-third" && name.startsWith("MCE LT: Tab ")) return true;
+          if (!presentationSources[module].includes(name)) return false;
+          // Worship and Notes can share one source: whoever sent last is the one showing.
+          const lastTab = this._lastCssOverlayTabBySource[name];
+          return !lastTab || (module !== "worship" && module !== "notes") || lastTab === module;
+        },
+      });
+    }
+    const results = await Promise.all(checks.map(async ({ sceneName, matches }) => {
+      try {
+        const { sceneItems } = await this.call("GetSceneItemList", { sceneName }) as {
+          sceneItems: Array<{ sourceName: string; sceneItemEnabled: boolean }>;
+        };
+        return sceneItems.some((item) => item.sceneItemEnabled && matches(item.sourceName));
+      } catch {
+        return false;
+      }
+    }));
+    return checks.filter((_, index) => results[index]).map(({ sceneName }) => sceneName);
   }
 
   /** Ministry lower-third tabs: one shared OBS source (the default) or a source for each tab. */
@@ -7989,14 +8253,16 @@ export class DockObsClient {
     sceneName: string,
     sourceModule: "bible" | "lower-third" = "bible",
   ): Promise<void> {
-    return this.runSerializedBibleMutation(() => this.pushBibleToSceneInternal(data, sceneName, sourceModule));
+    return this.runSerializedSceneRouteMutation(
+      this.getSceneRouteSourceName(sourceModule, sceneName),
+      async () => {
+        await this.pushBibleToSceneInternal(data, sceneName, sourceModule);
+        if (sourceModule === "bible" && !data.backgroundOnly) this.setBibleShown(true);
+      },
+    );
   }
 
-  /**
-   * Push routed Bible targets as one latest-only mutation. Calling
-   * pushBibleToScene once per target in parallel would make the shared
-   * latest-update queue discard every target except the last one.
-   */
+  /** Push to every routed Bible scene at once. Each scene keeps only its own newest verse. */
   async pushBibleToScenes(
     targets: Array<{
       data: DockBiblePushData;
@@ -8004,12 +8270,10 @@ export class DockObsClient {
       sourceModule?: "bible" | "lower-third";
     }>,
   ): Promise<void> {
-    if (targets.length === 0) return;
-    return this.runSerializedBibleMutation(async () => {
-      for (const target of targets) {
-        await this.pushBibleToSceneInternal(target.data, target.sceneName, target.sourceModule ?? "bible");
-      }
-    });
+    await runRouteSends(targets.map((target) => ({
+      name: target.sceneName,
+      run: () => this.pushBibleToScene(target.data, target.sceneName, target.sourceModule ?? "bible"),
+    })));
   }
 
   private async pushBibleToSceneInternal(
@@ -8221,21 +8485,35 @@ export class DockObsClient {
   }
 
   async pushWorshipToScene(data: DockTabContentPushData, sceneName: string): Promise<void> {
-    return this.runSerializedWorshipMutation(() => this.pushTabContentToScene(data, "worship", sceneName));
+    return this.runSerializedSceneRouteMutation(
+      this.getSceneRouteSourceName("worship", sceneName),
+      () => this.pushTabContentToScene(data, "worship", sceneName),
+    );
   }
 
   async pushNotesToScene(data: DockTabContentPushData, sceneName: string): Promise<void> {
-    return this.runSerializedNotesMutation(() => this.pushTabContentToScene(data, "notes", sceneName));
+    return this.runSerializedSceneRouteMutation(
+      this.getSceneRouteSourceName("notes", sceneName),
+      () => this.pushTabContentToScene(data, "notes", sceneName),
+    );
   }
 
   async pushLowerThirdOverlayUrlToScene(
     url: string,
     sceneName: string,
-    options?: { sourceWidth?: number; sourceHeight?: number },
+    options?: {
+      sourceWidth?: number;
+      sourceHeight?: number;
+      /** Something is on this source: play it out first, as MCE Presentation does, so both change together. */
+      replaceLive?: boolean;
+    },
   ): Promise<void> {
     const parsed = this.parseOverlayPayloadUrl(url);
     if (parsed) {
       const sourceName = this.getSceneRouteSourceName("lower-third", sceneName);
+      if (options?.replaceLive) {
+        await this.emitBrowserOverlayPacket("lower-third", { action: "animate-out", timestamp: Date.now() }, "", sourceName);
+      }
       await this.pushSceneRouteBrowserSource({
         module: "lower-third",
         sceneName,
@@ -8290,6 +8568,7 @@ export class DockObsClient {
       width: canvas.width,
       height: canvas.height,
     });
+    this.rememberCssOverlayTransport(sourceName, { ...packet }, this.buildOverlayHtmlUrl("time-overlay.html"), "", "time");
 
     if (targetScene === PRESENTATION_SCENE_NAME) {
       await this.applyMcePresentationSourceVisibility(source).catch(() => { });
@@ -8318,6 +8597,16 @@ export class DockObsClient {
    * scene (lightweight, no background needed).
    */
   async pushBible(
+    data: DockBiblePushData,
+    options?: DockOverlayFitOptions,
+  ): Promise<DockOverlayFontFitMeasurement | null | undefined> {
+    const result = await this.pushBibleInternal(data, options);
+    if (!data.targetScene) this.scheduleBibleOffScreenCheck();
+    if (!data.backgroundOnly) this.setBibleShown(true);
+    return result;
+  }
+
+  private async pushBibleInternal(
     data: DockBiblePushData,
     options?: DockOverlayFitOptions,
   ): Promise<DockOverlayFontFitMeasurement | null | undefined> {
@@ -8998,12 +9287,7 @@ export class DockObsClient {
     const mode = data.overlayMode || "lower-third";
     this.noteIntendedMceMode(browserSourceName, mode);
 
-    // If the LT/Fullscreen source is not already active in the current mode, use the full push.
-    if (
-      !this._bibleLtInitialized
-      || !this._lastBrowserSourceUrlBySource[browserSourceName]
-    ) {
-      // Fall back to full pushBible — the source hasn't been bootstrapped yet.
+    const pushInFull = () => {
       // Build required fields from available data.
       const verseRange = data.verseRange ?? "1";
       const refText = data.referenceText ?? "";
@@ -9035,6 +9319,15 @@ export class DockObsClient {
         translationA: data.translationA,
         translationB: data.translationB,
       }, options);
+    };
+
+    // If the LT/Fullscreen source is not already active in the current mode, use the
+    // full push: the source hasn't been bootstrapped yet.
+    if (
+      !this._bibleLtInitialized
+      || !this._lastBrowserSourceUrlBySource[browserSourceName]
+    ) {
+      return pushInFull();
     }
 
     // Compare mode needs the full pushBible path — the fast path only handles single verses
@@ -9079,8 +9372,9 @@ export class DockObsClient {
     );
 
     if (!effectiveThemeSettings) {
-      // No theme to update — just skip
-      return;
+      // No design was supplied. The full push shows the verse in the default look;
+      // skipping it here dropped the verse while the operator was told it was sent.
+      return data.verseText?.trim() ? pushInFull() : undefined;
     }
 
     // Keep fast updates on the same latest-update queue as the
@@ -9161,6 +9455,8 @@ export class DockObsClient {
       // the active MCE source. This prevents OBS from revealing the previous
       // verse during the visibility/focus mutation.
       await this.focusMcePresentationModule("bible").catch(() => { });
+      this.scheduleBibleOffScreenCheck();
+      this.setBibleShown(true);
 
       if (options?.waitForFit) {
         return this.waitForOverlayRenderMeasurement(
@@ -9596,6 +9892,12 @@ export class DockObsClient {
   }
 
   async clearBible(): Promise<void> {
+    await this.clearBibleSources();
+    this.setBibleShown(false);
+  }
+
+  private async clearBibleSources(): Promise<void> {
+    this.resetBibleOffScreen();
     return this.runSerializedBibleMutation(async () => {
       const resources = getDockResources();
       const scene = PRESENTATION_SCENE_NAME;
@@ -9667,7 +9969,6 @@ export class DockObsClient {
 
       // Restore Program scene to what it was before Bible was pushed
       await this.restoreProgramSceneBeforePush("bible");
-
     });
   }
 
@@ -10923,6 +11224,14 @@ export class DockObsClient {
    * IDs via the scene-item cache, then sends one batched WebSocket frame.
    */
   async clearWorshipLyrics(): Promise<void> {
+    await this.clearWorshipSources();
+    // Lyrics that replaced a verse are gone too: is the verse still up?
+    if (!this._bibleShown) return;
+    const item = await this.getSceneItemBySource(PRESENTATION_SCENE_NAME, this._fullscreenSceneDefs["bible"].browserSourceName).catch(() => null);
+    if (item && !item.sceneItemEnabled) this.setBibleShown(false);
+  }
+
+  private async clearWorshipSources(): Promise<void> {
     return this.runSerializedWorshipMutation(async () => {
       this._lastWorshipPushSignature = "";
       // Notes are on air on the shared source: clearing Worship leaves them there.
@@ -13183,7 +13492,9 @@ export class DockObsClient {
             },
           });
           this._lastFullscreenSourceSignature[actualInputName] = sourceSignature;
-          void this.refreshBrowserSourceCache(actualInputName);
+          // Refreshing reloads the page too, and wipes a verse or slide sent at the
+          // same moment, so a page that is already the right one is left alone.
+          if (!keepLoadedDocument) void this.refreshBrowserSourceCache(actualInputName);
         }
       }
     } catch { /* empty scene */ }

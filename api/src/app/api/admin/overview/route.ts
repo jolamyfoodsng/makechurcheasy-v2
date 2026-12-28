@@ -11,6 +11,7 @@ import clientPromise from "@/lib/mongodb";
 import { getPlanConfig } from "@/lib/db";
 import { getGatewayPaymentAnalytics } from "@/lib/paymentAnalytics";
 import { ObjectId } from "mongodb";
+import { afterName, describeActivityOrName } from "@/lib/activityDescribe";
 import {
   buildCountryAliases,
   churchKey,
@@ -95,12 +96,13 @@ export async function GET(req: NextRequest) {
       signupChart.push({ date: label, signups: doc?.signups || 0 });
     }
 
-    // ── Activity feed (last 20 events) ───────────────────────────────────
+    // ── Activity feed (last 30 rows) ───────────────────────────────────
 
     const recentEvents = await eventsCol
-      .find({ userId: { $ne: null }, timestamp: { $ne: null } })
+      // Closing the app and linking a computer (sent with every sign-in) would only push out useful rows.
+      .find({ userId: { $ne: null }, timestamp: { $ne: null }, event: { $nin: ["app_closed", "device_paired"] } })
       .sort({ timestamp: -1 })
-      .limit(20)
+      .limit(120)
       .toArray();
 
     // Batch-fetch user names for the events
@@ -120,53 +122,31 @@ export async function GET(req: NextRequest) {
       }
     }
 
-    const EVENT_LABELS: Record<string, string> = {
-      user_signup: "signed up for MakeChurchEazy",
-      user_login: "logged in",
-      device_paired: "paired a device",
-      bible_search: "searched the Bible",
-      bible_present: "presented a Bible verse",
-      worship_song_created: "created a worship song",
-      worship_song_imported: "imported a worship song",
-      worship_song_presented: "presented worship lyrics",
-      media_uploaded: "uploaded media",
-      media_presented: "presented media",
-      voice_session_started: "started a voice session",
-      voice_session_completed: "completed a voice session",
-      transcript_created: "created a transcript",
-      transcript_exported: "exported a transcript",
-      translation_generated: "generated a translation",
-      theme_created: "created a theme",
-      theme_applied: "applied a theme",
-      app_started: "opened the app",
-      obs_connected: "connected to OBS",
-    };
-
-    const EVENT_TYPES: Record<string, "signup" | "usage" | "export" | "theme" | "song" | "transcript"> = {
-      user_signup: "signup",
-      bible_search: "usage",
-      bible_present: "usage",
-      worship_song_created: "song",
-      worship_song_imported: "song",
-      worship_song_presented: "song",
-      media_uploaded: "usage",
-      media_presented: "usage",
-      voice_session_started: "usage",
-      voice_session_completed: "usage",
-      transcript_created: "transcript",
-      transcript_exported: "export",
-      translation_generated: "export",
-      theme_created: "theme",
-      theme_applied: "theme",
-    };
-
-    const activity = recentEvents.map((e, i) => ({
-      id: e._id?.toString() || `evt-${i}`,
-      userId: String(e.userId),
-      message: `${userMap[e.userId] || "Someone"} ${EVENT_LABELS[e.event] || e.event}`,
-      timestamp: e.timestamp?.toISOString?.() || String(e.timestamp),
-      type: EVENT_TYPES[e.event] || "usage",
-    }));
+    const activity: Array<{ id: string; userId: string; name: string; message: string; detail: string; tone: string; timestamp: string }> = [];
+    let repeats = 1;
+    for (const e of recentEvents) {
+      const what = describeActivityOrName(String(e.event || ""), e.properties);
+      const name = userMap[e.userId] || "Someone";
+      const message = `${name} ${afterName(what.title)}`;
+      const previous = activity[activity.length - 1];
+      // One person showing twenty verses in a row is one row, so other people stay visible.
+      if (previous && what.tone === "use" && previous.userId === String(e.userId) && previous.message === message) {
+        repeats += 1;
+        previous.detail = `${repeats} times in a row`;
+        continue;
+      }
+      if (activity.length === 30) break;
+      repeats = 1;
+      activity.push({
+        id: e._id?.toString() || `evt-${activity.length}`,
+        userId: String(e.userId),
+        name,
+        message,
+        detail: what.detail,
+        tone: what.tone,
+        timestamp: e.timestamp?.toISOString?.() || String(e.timestamp),
+      });
+    }
 
     const paymentAnalytics = await paymentAnalyticsPromise;
 

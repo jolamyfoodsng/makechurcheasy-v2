@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Go live note</title><style>
+html,body{margin:0;background:transparent;overflow:hidden}
+.stage{width:1920px;height:1080px;position:relative}
+.banner{position:absolute;left:50%;bottom:84px;width:1300px;box-sizing:border-box;display:flex;align-items:center;gap:30px;padding:30px 36px 30px 30px;background:#18181B;border:2px solid #36363B;border-left:8px solid #0067C0;border-radius:8px;color:#fff;font-family:-apple-system,"Segoe UI",Inter,Arial,sans-serif;box-shadow:0 14px 36px rgba(0,0,0,.45)}
+.logo{width:104px;height:104px;border-radius:22px;flex:none}
+.text{flex:1;min-width:0}
+h2{margin:0 0 12px;font-size:46px;font-weight:700;line-height:1.1;letter-spacing:-.4px;white-space:nowrap}
+p{margin:0;font-size:29px;line-height:1.3;color:#D1D1D6;white-space:nowrap}
+.icons{display:grid;grid-template-columns:repeat(2,72px);gap:12px;flex:none}
+.i{width:72px;height:72px;border-radius:8px;display:grid;place-items:center}
+.i svg{width:44px;height:44px;display:block}
+</style></head><body><div class="stage"><div class="banner" id="b">
+<img class="logo" src="../channels-lower-third/logo_icon.png" alt="">
+<div class="text"><h2 id="t">Last step: click Go live</h2><p id="s">Do it on both YouTube and Facebook, once your video appears</p></div>
+<div class="icons">
+<div class="i" style="background:#FF0000"><svg viewBox="0 0 24 24" fill="#fff"><path d="M23.498 6.186a3.016 3.016 0 0 0-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 0 0 .502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 0 0 2.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 0 0 2.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg></div>
+<div class="i" style="background:#0866FF"><svg viewBox="0 0 24 24" fill="#fff"><path d="M14 24V13.5h3.6l.6-4.2H14V6.7c0-1.2.5-2.3 2.4-2.3h1.9V.8S16.600 .5 15 .5c-3.400 0-5.500 2-5.500 5.700v3.100H5.700v4.200h3.800V24z"/></svg></div>
+</div></div></div><script>
+const c=x=>Math.min(Math.max(x,0),1),out=x=>1-(1-c(x))**4,$=i=>document.getElementById(i);
+function render(t){const a=out(t/.6),o=c((t-5.6)/.4)**3;$('b').style.opacity=c(t/.3)*(1-o);$('b').style.transform=`translateX(-50%) translateY(${(1-a)*70+o*40}px)`;
+[$('t'),$('s')].forEach((e,i)=>{const v=out((t-.2-i*.12)/.5);e.style.opacity=v;e.style.transform=`translateX(${(1-v)*-24}px)`});
+document.querySelectorAll('.i').forEach((e,i)=>{const v=out((t-.5-i*.12)/.45);e.style.opacity=v;e.style.transform=`scale(${.6+.4*v})`})}
+if(new URLSearchParams(location.search).has('capture'))render(3);else{const s=performance.now();(function f(){render(((performance.now()-s)/1000)%7);requestAnimationFrame(f)})()}
+</script></body></html>

@@ -8,7 +8,6 @@
  */
 
 import { useEffect, useRef, useCallback, useState, type PointerEvent as ReactPointerEvent } from "react";
-import { useNavigate } from "react-router-dom";
 import { useBroadcastStore } from "../hooks/useBroadcastStore";
 import { ContentLibraryPanel } from "./ContentLibraryPanel";
 import { PreviewProgramPanel } from "./PreviewProgramPanel";
@@ -32,7 +31,6 @@ const MIN_CENTER = 400;
 
 export function BroadcastLayout({ onDisconnect }: Props) {
     const { state, updateSystem } = useBroadcastStore();
-    const navigate = useNavigate();
     const [library, setLibrary] = useState<ContentItem[]>([]);
     const pollRef = useRef<ReturnType<typeof setTimeout> | null>(null);
     const streamSampleRef = useRef<{
@@ -292,13 +290,6 @@ export function BroadcastLayout({ onDisconnect }: Props) {
                             {state.system.streamHealth.toUpperCase()}
                         </span>
                     )}
-                    <button
-                        className="broadcast-mv-btn"
-                        onClick={() => navigate("/")}
-                        title="Open Multi-View Editor"
-                    >
-                        <Icon name="grid_view" size={16} />
-                    </button>
                     <button
                         className="broadcast-disconnect-btn"
                         onClick={onDisconnect}

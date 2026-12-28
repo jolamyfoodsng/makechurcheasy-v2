@@ -5,6 +5,7 @@
  * Resolves straight into a fast chapter reader with stage / live actions per verse.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -15,7 +16,13 @@ import {
 } from "../dockThemeRefresh";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
-import { resolveLineCountAnchorVerse, selectLineCountVerses } from "../dockBibleVerseLines";
+import {
+  dropOldTwoLineDefault,
+  resolveLineCountAnchorVerse,
+  resolveShownVerseRange,
+  selectLineCountVerses,
+  startingVerseLines,
+} from "../dockBibleVerseLines";
 import { orderTypedSearchMatches } from "./typedSearchOrder";
 import { preloadBibleSearch, searchBible, type SearchResult as BibleKeywordResult } from "../../bible/bibleData";
 import { addFavorite, getFavorites, removeFavorite } from "../../bible/bibleDb";
@@ -82,6 +89,7 @@ import {
 } from "../dockConsoleTheme";
 import Icon from "../DockIcon";
 import DockBottomToolbar from "../components/DockBottomToolbar";
+import DockOnScreenButton from "../components/DockOnScreenButton";
 import DockSceneRoutingControl from "../components/DockSceneRoutingControl";
 import DockSceneRouteConfirmDialog from "../components/DockSceneRouteConfirmDialog";
 import DockSceneRouteSendControl from "../components/DockSceneRouteSendControl";
@@ -119,6 +127,7 @@ import {
 } from "../dockQuickSizePresets";
 
 import { ensureObsConnected } from "../obsConnectionGuard";
+import { isObsDisconnectedError, promptIfObsDisconnected } from "../obsConnectPrompt";
 import { trackBiblePresent, trackBibleSearch, trackOverlayModeSwitched } from "../../services/tracking";
 import { loadDockFavoriteBibleThemes } from "../dockThemeData";
 import {
@@ -142,7 +151,9 @@ import {
 } from "../../services/dockPreferenceStorage";
 import { invoke } from "@tauri-apps/api/core";
 import { dockObsClient, type DockBiblePushData, type DockOverlayFitOptions } from "../dockObsClient";
-import { presentationOnlyRoutePatch, useDockSceneRoute } from "../dockSceneRouting";
+import { presentationOnlyRoutePatch, useDockSceneRoute, type DockSceneRoute } from "../dockSceneRouting";
+import { sendToPresentationAndScenes } from "../routeSends";
+import { useApplySavedRoute } from "../useApplySavedRoute";
 import { isDockTabVisible } from "../dockTabVisibility";
 import { themeSupportsBibleOverlayMode } from "../../bible/themeVariantSupport";
 import {
@@ -187,6 +198,7 @@ import HighlightedVerseText from "../HighlightedVerseText";
 import { fitPopover } from "../useKeepInViewport";
 import { useDockWideLayout } from "../useDockWideLayout";
 import "./DockBibleVerseSplit.css";
+import "./DockBibleVerseLines.css";
 
 const DOCK_CACHED_TRANSLATIONS_KEY = "__mce_dock_cached_translations_v1";
 
@@ -429,6 +441,7 @@ interface DockBiblePreferences {
   verseLineCount?: number;
   fullscreenVerseLineCount?: number;
   lowerThirdVerseLineCount?: number;
+  oneLineDefault?: boolean;
   fullscreenThemeId?: string;
   lowerThirdThemeId?: string;
   backgroundPreset?: DockBackgroundPreset;
@@ -1460,7 +1473,7 @@ function buildFullscreenLiveOverridesForQuickSettings(
 }
 
 function loadDockBiblePreferences(): DockBiblePreferences {
-  return readDockPreference<DockBiblePreferences>(DOCK_BIBLE_PREFS_KEY) ?? {};
+  return dropOldTwoLineDefault(readDockPreference<DockBiblePreferences>(DOCK_BIBLE_PREFS_KEY) ?? {});
 }
 
 function readDockBibleOverlayMode(): OverlayMode | null {
@@ -1469,7 +1482,7 @@ function readDockBibleOverlayMode(): OverlayMode | null {
 }
 
 function saveDockBiblePreferences(next: DockBiblePreferences): void {
-  void saveDockPreference(DOCK_BIBLE_PREFS_KEY, next);
+  void saveDockPreference(DOCK_BIBLE_PREFS_KEY, { ...next, oneLineDefault: true });
 }
 
 function saveDockBibleOverlayMode(mode: OverlayMode): void {
@@ -1757,26 +1770,25 @@ function DockBibleTab({
     bibleSceneRouteConfirmedRef.current = false;
   }, [sceneRouteTargetsKey]);
 
+  /** What this tab last put on screen, so a Save in Output can send it to the new outputs. */
+  const lastSentRef = useRef<DockBiblePushData | null>(null);
+
   const pushBibleToConfiguredOutput = useCallback(async (
     data: DockBiblePushData,
     options?: DockOverlayFitOptions,
-    pushOptions?: { bypassSceneRoute?: boolean },
+    pushOptions?: { bypassSceneRoute?: boolean; route?: DockSceneRoute },
   ) => {
     // Free users are presentation-link only. Keep this guard at the output
     // boundary so a future action cannot accidentally touch the MCE Bible
     // source even if it forgets an earlier presentation-mode branch.
     if (presentationLinkMode) return null;
-    if (!hasSceneRoute || pushOptions?.bypassSceneRoute) {
+    lastSentRef.current = data;
+    const route = pushOptions?.route ?? sceneRoute;
+    if (!route.enabled || route.targets.length === 0 || pushOptions?.bypassSceneRoute) {
       return dockObsClient.pushBible(data, options);
     }
-    // MCE Presentation (the church screens) goes out first and is awaited before the scenes: the
-    // send queues keep only the newest waiting update, so starting both together drops one.
-    let presentationResult: Awaited<ReturnType<typeof dockObsClient.pushBible>> | null = null;
-    let presentationError: { error: unknown } | null = null;
-    if (sceneRoute.syncPresentation) {
-      try { presentationResult = await dockObsClient.pushBible(data, options); } catch (error) { presentationError = { error }; }
-    }
-    await dockObsClient.pushBibleToScenes(sceneRoute.targets.map((target) => {
+    // MCE Presentation and every scene start together. Each has its own line to OBS.
+    const sceneSends = route.targets.map((target) => {
       const outputMode = target.mode === "inherit"
         ? (data.overlayMode === "lower-third" ? "lower-third" : "fullscreen")
         : target.mode;
@@ -1802,30 +1814,49 @@ function DockBibleTab({
         },
         sceneName: target.sceneName,
       };
-    }));
-    if (presentationError) throw presentationError.error;
-    return presentationResult;
-  }, [hasSceneRoute, presentationLinkMode, sceneRoute.targets, sceneRoute.syncPresentation]);
+    });
+    return sendToPresentationAndScenes({
+      presentation: route.syncPresentation ? () => dockObsClient.pushBible(data, options) : undefined,
+      scenes: () => dockObsClient.pushBibleToScenes(sceneSends),
+      onSceneError: setActionError,
+    });
+  }, [presentationLinkMode, sceneRoute]);
 
   /** The lower-third fast path skips pushBibleToConfiguredOutput. */
   const pushBibleLowerThirdFast = useCallback((
     payload: Parameters<typeof dockObsClient.pushBibleOverlayFast>[0],
-    _displayData: object,
+    liveData: object,
     fitOptions?: DockOverlayFitOptions,
   ) => {
+    lastSentRef.current = liveData as DockBiblePushData;
     return dockObsClient.pushBibleOverlayFast(payload, fitOptions);
   }, []);
 
+  const onRouteSaved = useApplySavedRoute("bible", sceneRoute, {
+    // Save is the operator's go-ahead: the next click must not ask again.
+    onSaved: () => { setActionError(""); bibleSceneRouteConfirmedRef.current = true; },
+    apply: async ({ added }) => {
+      const live = lastSentRef.current;
+      if (!live || !added) return;
+      try {
+        await pushBibleToConfiguredOutput(live, undefined, { route: added });
+      } catch (error) {
+        setActionError(error instanceof Error ? error.message : String(error));
+      }
+    },
+  });
+
   const clearBibleFromConfiguredOutput = useCallback(async () => {
+    lastSentRef.current = null;
     if (presentationLinkMode) return;
     if (!hasSceneRoute) {
       await dockObsClient.clearBible();
       return;
     }
-    await Promise.all(sceneRoute.targets.map((target) => (
-      dockObsClient.clearSceneRouteSource("bible", target.sceneName)
-    )));
-    if (sceneRoute.syncPresentation) await dockObsClient.clearBible();
+    await Promise.all([
+      ...sceneRoute.targets.map((target) => dockObsClient.clearSceneRouteSource("bible", target.sceneName)),
+      ...(sceneRoute.syncPresentation ? [dockObsClient.clearBible()] : []),
+    ]);
   }, [hasSceneRoute, presentationLinkMode, sceneRoute.targets, sceneRoute.syncPresentation]);
   const initialPrefsRef = useRef<DockBiblePreferences | null>(null);
   if (initialPrefsRef.current === null) {
@@ -1912,16 +1943,16 @@ function DockBibleTab({
     return stored === "fullscreen" || stored === "lower-third" ? stored : productionDefaults.defaultMode;
   })();
   const [fullscreenVerseLineCount, setFullscreenVerseLineCount] = useState(() =>
-    clampVerseLineCount(initialPrefs.fullscreenVerseLineCount ?? (initialPrefs.overlayMode === "fullscreen" ? initialPrefs.verseLineCount : undefined) ?? 2)
+    clampVerseLineCount(startingVerseLines(initialPrefs).fullscreen)
   );
   const [lowerThirdVerseLineCount, setLowerThirdVerseLineCount] = useState(() =>
-    clampVerseLineCount(initialPrefs.lowerThirdVerseLineCount ?? (initialPrefs.overlayMode === "lower-third" ? initialPrefs.verseLineCount : undefined) ?? 1)
+    clampVerseLineCount(startingVerseLines(initialPrefs).lowerThird)
   );
   const [verseLineCount, setVerseLineCount] = useState(() =>
     clampVerseLineCount(
       initialOverlayMode === "fullscreen"
-        ? (initialPrefs.fullscreenVerseLineCount ?? (initialPrefs.overlayMode === "fullscreen" ? initialPrefs.verseLineCount : undefined) ?? 2)
-        : (initialPrefs.lowerThirdVerseLineCount ?? (initialPrefs.overlayMode === "lower-third" ? initialPrefs.verseLineCount : undefined) ?? 1)
+        ? startingVerseLines(initialPrefs).fullscreen
+        : startingVerseLines(initialPrefs).lowerThird
     )
   );
   const [searchQuery, setSearchQuery] = useState("");
@@ -2015,6 +2046,7 @@ function DockBibleTab({
     });
   }, []);
   const [actionError, setActionError] = useState("");
+  useReportedProblem("dock", actionError, "Showing a Bible verse from the Dock");
   const [backgroundPreset, setBackgroundPreset] = useState<DockBackgroundPreset>(
     initialPrefs.backgroundPreset ?? "theme",
   );
@@ -2553,8 +2585,8 @@ function DockBibleTab({
       // Read IndexedDB before marking the component ready. This prevents the
       // first render's production defaults from being written over a saved
       // style while the durable store is still opening.
-      const prefs = (await loadDockPreference<DockBiblePreferences>(DOCK_BIBLE_PREFS_KEY).catch(() => null))
-        ?? loadDockBiblePreferences();
+      const prefs = dropOldTwoLineDefault((await loadDockPreference<DockBiblePreferences>(DOCK_BIBLE_PREFS_KEY).catch(() => null))
+        ?? loadDockBiblePreferences());
       if (cancelled) return;
 
       const initialBook =
@@ -2594,8 +2626,8 @@ function DockBibleTab({
         ),
       );
       const reloadedOverlayMode = prefs.overlayMode ?? productionDefaults.defaultMode;
-      const reloadedFsLines = clampVerseLineCount(prefs.fullscreenVerseLineCount ?? (prefs.overlayMode === "fullscreen" ? prefs.verseLineCount : undefined) ?? 2);
-      const reloadedLtLines = clampVerseLineCount(prefs.lowerThirdVerseLineCount ?? (prefs.overlayMode === "lower-third" ? prefs.verseLineCount : undefined) ?? 1);
+      const reloadedFsLines = clampVerseLineCount(startingVerseLines(prefs).fullscreen);
+      const reloadedLtLines = clampVerseLineCount(startingVerseLines(prefs).lowerThird);
       setFullscreenVerseLineCount(reloadedFsLines);
       setLowerThirdVerseLineCount(reloadedLtLines);
       setVerseLineCount(reloadedOverlayMode === "fullscreen" ? reloadedFsLines : reloadedLtLines);
@@ -4057,6 +4089,7 @@ function DockBibleTab({
         setPendingVerseRouteConfirm({ book, chapter, verse, options });
         return null;
       }
+      if (!presentationLinkMode) promptIfObsDisconnected();
       void dockObsClient.ensureModuleSourceOpenAndOnTop(
         "bible",
         fullscreenOnlyMode ? "fullscreen" : (options?.overlayMode ?? overlayModeRef.current),
@@ -4963,6 +4996,8 @@ function DockBibleTab({
     }
 
     if (nextLineCount !== null) {
+      // The output is redrawn with whole verses, so a part of a split verse is no longer what's showing.
+      setActiveVersePart(null);
       setVerseLineCount(nextLineCount);
       if (isFullscreen) {
         setFullscreenVerseLineCount(nextLineCount);
@@ -7962,6 +7997,16 @@ function DockBibleTab({
   const compareVerseRows = compareEnabled && !isComparePassageMode
     ? (comparePassageA?.verses ?? activePassage?.verses ?? [])
     : (activePassage?.verses ?? []);
+  // The verses on screen together, starting at the clicked one (null when it is only one).
+  const stagedBible = staged?.type === "bible" ? (staged.data as Record<string, unknown> | undefined) : undefined;
+  const shownVerseRange = isComparePassageMode || (!compareEnabled && activeVersePart?.verse === selectedVerse)
+    ? null
+    : resolveShownVerseRange(
+      compareVerseRows,
+      selectedVerse,
+      verseLineCount,
+      stagedBible?.book === selectedBook && stagedBible?.chapter === selectedChapter ? stagedBible : null,
+    );
   const readerLoading = isComparePassageMode
     ? comparePassagePreviews.some((preview) => preview.loading)
     : compareEnabled ? compareChapterLoading : chapterLoading;
@@ -9232,6 +9277,10 @@ function DockBibleTab({
                   const verseB = comparePassageB?.verses.find((entry) => entry.verse === verse.verse) ?? verseA;
                   const isSelected = selectedVerse === verse.verse;
                   const isHighlighted = highlightVerse === verse.verse;
+                  const startsGroup = isSelected && shownVerseRange !== null;
+                  const isIncluded = shownVerseRange !== null
+                    && verse.verse > shownVerseRange.start
+                    && verse.verse <= shownVerseRange.end;
                   const verseRefString = `${selectedBook} ${selectedChapter}:${verse.verse}`;
                   const isVerseStarred = favoriteRefs.has(verseRefString);
                   const splitMode = compareEnabled ? null : verseSplitMode(verse.verse);
@@ -9242,6 +9291,9 @@ function DockBibleTab({
                     compareEnabled ? "dock-bible-verse-row--compare" : "",
                     isSelected ? "dock-bible-verse-row--selected" : "",
                     isHighlighted ? "dock-bible-verse-row--highlighted" : "",
+                    startsGroup ? "dock-bible-verse-row--group-start" : "",
+                    isIncluded ? "dock-bible-verse-row--included" : "",
+                    isIncluded && verse.verse === shownVerseRange?.end ? "dock-bible-verse-row--group-end" : "",
                   ]
                     .filter(Boolean)
                     .join(" ");
@@ -9287,6 +9339,27 @@ function DockBibleTab({
                           : t("bible.verseAriaLabel", { verse: verse.verse, translation: activeTranslation, text: verse.text })
                       }
                     >
+                      {startsGroup && shownVerseRange && (
+                        <span
+                          className={`dock-bible-verse-showing${compareEnabled && compareLayout !== "side-by-side" ? " dock-bible-verse-showing--inside" : ""}`}
+                          onClick={(event) => event.stopPropagation()}
+                        >
+                          <span>{t("bible.showingVerses", { defaultValue: "Showing {{start}}–{{end}}", ...shownVerseRange })}</span>
+                          <button
+                            type="button"
+                            className="dock-bible-verse-showing__reset"
+                            title={t("bible.resetToSingleVerse", "Reset to single verse")}
+                            aria-label={t("bible.resetToSingleVerse", "Reset to single verse")}
+                            onClick={() => handleBrowserVerseLineCountChange(1, verse.verse)}
+                            onKeyDown={(event) => {
+                              // Enter and Space press this button; they must not also press the verse row.
+                              if (event.key === "Enter" || event.key === " ") event.stopPropagation();
+                            }}
+                          >
+                            <Icon name="undo" size={11} />
+                          </button>
+                        </span>
+                      )}
                       <div className="dock-bible-verse-row__num">
                         {verse.verse}
                         {isVerseStarred && (
@@ -9698,7 +9771,7 @@ function DockBibleTab({
             {searchPlacement === "bottom" && beforeChapterBar}
             {searchPlacement === "bottom" && renderChapterBar()}
 
-            {actionError && (
+            {actionError && !isObsDisconnectedError(actionError) && (
               <div className="dock-action-error dock-action-error--console">
                 <Icon name="warning" size={14} />
                 <span style={{ flex: 1 }}>{actionError}</span>
@@ -9718,6 +9791,28 @@ function DockBibleTab({
               onModeChange={handleOverlayModeChange}
               displayMode={displayMode}
               onDisplayModeChange={handleDisplayModeChange}
+              onScreenAction={
+                <DockOnScreenButton
+                  module="bible"
+                  route={sceneRoute}
+                  onRouteChange={updateSceneRoute}
+                  onSaved={onRouteSaved}
+                  title={t("sceneRouting.bible", "Output")}
+                  itemLabel={t("bible.scripture", "scripture")}
+                  onSend={(opts) => {
+                    if (selectedBook && selectedChapter) {
+                      if (opts?.bypassSceneRoute) {
+                        bibleSceneRouteConfirmedRef.current = false;
+                      } else {
+                        bibleSceneRouteConfirmedRef.current = true;
+                      }
+                      void goLiveVerse(selectedBook, selectedChapter, selectedVerse ?? 1, {
+                        bypassSceneRoute: opts?.bypassSceneRoute,
+                      });
+                    }
+                  }}
+                />
+              }
               centerAction={
                 <button
                   type="button"
@@ -9750,6 +9845,7 @@ function DockBibleTab({
                   module="bible"
                   route={sceneRoute}
                   onRouteChange={updateSceneRoute}
+                  onSaved={onRouteSaved}
                   title={t("sceneRouting.bible", "Output")}
                   placement="above"
                   showLabel

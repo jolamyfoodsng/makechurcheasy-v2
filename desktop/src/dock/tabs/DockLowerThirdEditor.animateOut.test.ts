@@ -26,8 +26,8 @@ describe("Dock lower-third animate out wiring", () => {
   });
 
   it("replaces a live Ministry lower third without reloading the OBS browser URL", () => {
-    const replaceIndex = ministrySource.indexOf("await dockObsClient.replaceLiveLowerThirdOverlayUrl(url, ltSourceOptions, exitDuration);");
-    const firstPushIndex = ministrySource.indexOf("await dockObsClient.pushLowerThirdOverlayUrl(url, ltSourceOptions);");
+    const replaceIndex = ministrySource.indexOf("await dockObsClient.replaceLiveLowerThirdOverlayUrl(url, sourceOptions, exitDuration);");
+    const firstPushIndex = ministrySource.indexOf("await dockObsClient.pushLowerThirdOverlayUrl(url, sourceOptions);");
     expect(replaceIndex).toBeGreaterThan(-1);
     expect(firstPushIndex).toBeGreaterThan(-1);
     expect(replaceIndex).toBeLessThan(firstPushIndex);
@@ -117,8 +117,8 @@ describe("Dock lower-third animate out wiring", () => {
 
 describe("Ministry lower-third tabs in OBS", () => {
   it("checks OBS for a lower third already on screen and plays it out before the new one", () => {
-    expect(ministrySource).toContain("if (ltLive || await dockObsClient.isLowerThirdSourceShowing(ltSourceOptions.sourceName)) {");
-    expect(ministrySource).toContain("await dockObsClient.replaceLiveLowerThirdOverlayUrl(url, ltSourceOptions, exitDuration);");
+    expect(ministrySource).toContain("if (replaceLive || await dockObsClient.isLowerThirdSourceShowing(sourceOptions.sourceName)) {");
+    expect(ministrySource).toContain("await dockObsClient.replaceLiveLowerThirdOverlayUrl(url, sourceOptions, exitDuration);");
   });
 
   it("offers one shared source or a source per tab, and remembers the choice", () => {

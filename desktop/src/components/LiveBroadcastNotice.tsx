@@ -10,10 +10,12 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { Radio, ChevronRight } from "./icons/NativeIcons";
 import { useLiveBroadcast } from "../hooks/useLiveBroadcast";
+import { useMultistreamMeter } from "../hooks/useMultistreamMeter";
 import "./live-broadcast-notice.css";
 
 export function LiveBroadcastNotice() {
   const live = useLiveBroadcast();
+  useMultistreamMeter();
   const navigate = useNavigate();
   const location = useLocation();
 

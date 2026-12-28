@@ -152,7 +152,7 @@ export default function DashboardHeader({
     if (workspace === "vmix") {
       return {
         label: t("dashboard.header.openVmixDock", "Open vMix Dock"),
-        title: t("dashboard.header.openVmixDockHint", "Opens the Dock beside vMix. It adds MakeChurchEazy's inputs to vMix and shows verses, lyrics and lower thirds over your cameras."),
+        title: t("dashboard.header.openVmixDockHint", "Opens the Dock beside vMix. It has the setup steps, and shows verses, lyrics and lower thirds over your cameras."),
         external: true,
         run: () => {
           setActionError("");

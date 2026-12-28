@@ -3,15 +3,21 @@
  *
  * Records all emails dispatched by the system (transactional, notifications,
  * receipts, lifecycle) in the `email_logs` collection.
+ *
+ * The email body is NOT stored (it was ~10 kB per email and filled the database).
+ * Each row keeps the subject, recipient, status, a short preview and a `type` tag
+ * such as "welcome" or "payment_receipt".
  */
 
 import clientPromise from "./mongodb";
+import { classifyEmail } from "./emailType";
 
 export interface EmailLogEvent {
   to: string;
   userId?: string | null;
   subject: string;
-  html: string;
+  /** Used only to build the short preview text; never saved. */
+  html?: string;
   previewText?: string;
   status: "sent" | "failed";
   provider?: string;
@@ -63,13 +69,16 @@ export async function logEmailEvent(event: EmailLogEvent): Promise<string | null
       (event.metadata?.emailKey as string) ||
       `email:${Date.now()}:${Math.random().toString(36).slice(2, 10)}`;
 
+    const { type, label } = classifyEmail(event.subject, event.metadata);
+
     const doc = {
       emailKey,
       to: normalizedTo,
       recipientEmail: normalizedTo,
       userId: resolvedUserId,
       subject: event.subject || "(No Subject)",
-      html: event.html || "",
+      type,
+      typeLabel: label,
       previewText: event.previewText || extractPlainText(event.html || ""),
       status: event.status,
       deliveryStatus: event.status === "sent" ? "delivered" : "failed",
@@ -126,8 +135,9 @@ export async function getUserEmailLogs(
     to: item.to || item.recipientEmail || "",
     userId: item.userId,
     subject: item.subject || "(No Subject)",
-    previewText: item.previewText || extractPlainText(item.html || ""),
-    html: item.html || "",
+    previewText: item.previewText || "",
+    type: item.type || classifyEmail(item.subject, item.metadata).type,
+    typeLabel: item.typeLabel || classifyEmail(item.subject, item.metadata).label,
     status: item.status || (item.deliveryStatus === "delivered" ? "sent" : item.deliveryStatus) || "sent",
     provider: item.provider || "system",
     error: item.error || null,

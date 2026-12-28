@@ -1214,17 +1214,6 @@ a {
     font-weight: 600;
 }
 
-.beta-tag {
-    background: var(--primary-soft);
-    color: var(--accent-blue);
-    font-size: 10px;
-    padding: 2px 6px;
-    border-radius: 4px;
-    text-transform: uppercase;
-    font-weight: 600;
-    font-family: var(--font-mono);
-}
-
 .detail-content {
     flex: 1;
     display: flex;

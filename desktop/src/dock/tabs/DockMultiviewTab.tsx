@@ -9,6 +9,7 @@
  *   - No detail pages, no back buttons, everything on one screen
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useState, useEffect, useCallback, useRef, useMemo, type ChangeEvent, type DragEvent } from "react";
 import { createPortal } from "react-dom";
@@ -17,10 +18,10 @@ import { dockObsClient } from "../dockObsClient";
 import { ensureObsConnected } from "../obsConnectionGuard";
 import { useDockObsReady } from "../useDockObsReady";
 import Icon from "../DockIcon";
-import { requireEntitlement, getDockPlan, showUpgradeModal } from "../dockEntitlement";
-import { checkEntitlementSync } from "../../services/entitlementClient";
+import { getDockPlan, isDockTrialActive, showUpgradeModal } from "../dockEntitlement";
+import { CardRow, LayoutPanel, StyleSettings, TransitionSettings, transitionSummary, type QuickPanelActions } from "../components/MultiviewQuickPanel";
 import { loadDockPreferenceList, readDockPreferenceList, saveDockPreferenceList } from "../../services/dockPreferenceStorage";
-import { GALLERY_LAYOUTS, type GalleryLayout, type GallerySlot } from "../../multiview/galleryLayouts";
+import { GALLERY_LAYOUTS, type GalleryLayout, type GallerySlot, type SlotShape } from "../../multiview/galleryLayouts";
 import { BACKGROUND_PATTERNS } from "../../library/backgroundAssets";
 import {
   areAddedLayoutIdsEqual,
@@ -104,20 +105,61 @@ import {
   customLookLayoutId,
   customLookSceneName,
   getCustomLookCameraScene,
-  isCustomLookLayoutId,
   loadCustomLookCameraScenesFromDockData,
   parseCustomLookLayoutId,
   saveCustomLookCameraScene,
 } from "../../multiview/customLookLook";
 import { fitPopover } from "../useKeepInViewport";
+import {
+  DEFAULT_GLIDE_MS,
+  SHADOW_PADDING,
+  buildOwnLayout,
+  captureMoment,
+  findBibleScene,
+  getQuickLayout,
+  glideToLayout,
+  hasShapes,
+  hideVerseLayout,
+  layoutPlan,
+  planHasLayout,
+  planHasMoments,
+  type LayoutPlan,
+  isTextScene,
+  keepShape,
+  mainBoxIndex,
+  makeBoxBig,
+  moveScenesToLayout,
+  closeEmptyVerse,
+  scenesOnCard,
+  shapeClip,
+  shapePath,
+  squareRect,
+  showVerseLayout,
+  type AutoReturn,
+  type AutoVerse,
+  type GlideStyle,
+  type GlideTarget,
+  type OwnLayout,
+  type ServiceMoment,
+  type WaitingScene,
+} from "../../multiview/superSource";
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
 
 const STORAGE_KEY = "dock-mv-saved";
+const OWN_LAYOUTS_KEY = "dock-mv-own-layouts";
+/** The Dock has this many Multi-Views, each with its own OBS scene. They cannot be added or deleted. */
+const MULTIVIEW_COUNT = 2;
+/** Cards from when there could be more. Kept so nothing a church set up is lost. */
+const RETIRED_CARDS_KEY = "dock-mv-retired";
+const FRAME_SOURCE_NAME = "MCE · Frames";
+const SHADOW_SOURCE_NAME = "MCE · Box Shadow";
+const CORNER_FILTER_NAME = "MCE Rounded Corners";
 const CANVAS_W = 1920;
 const CANVAS_H = 1080;
+const WHOLE_SCREEN = { x: 0, y: 0, width: CANVAS_W, height: CANVAS_H };
 const DEFAULT_SLOT_FRAMING = { displayMode: "fit" as const, zoom: 1, focalX: 0.5, focalY: 0.5 };
 const BACKGROUND_IMAGE_EXTENSIONS = new Set(["png", "jpg", "jpeg", "gif", "webp", "bmp", "svg"]);
 const BACKGROUND_VIDEO_EXTENSIONS = new Set(["mp4", "mov", "m4v", "avi", "mkv", "webm", "wmv", "flv"]);
@@ -211,6 +253,22 @@ interface SavedMultiView {
   /** Inner spacing/gap between adjacent layout slots in pixels (0-60, default 5) */
   slotGap: number;
   customSpacing?: boolean;
+  /** Scenes with no box in the current layout; they return when a bigger layout is chosen */
+  waitingScenes?: WaitingScene[];
+  /** Scenes the card last put in its OBS scene, so ones no longer used can be taken out */
+  placedScenes?: string[];
+  /** How long the boxes take to glide to a new layout (0 = no animation, default 700) */
+  glideMs?: number;
+  glideStyle?: GlideStyle;
+  /** Never stretch pictures. On by default for quick and own layouts, off for older templates. */
+  keepShape?: boolean;
+  /** Rounded corners in canvas pixels (0 = square) */
+  cornerRadius?: number;
+  boxShadow?: boolean;
+  moments?: ServiceMoment[];
+  autoVerse?: AutoVerse;
+  /** Set while a verse has moved the boxes: where they go back to */
+  autoReturn?: AutoReturn;
   createdAt: string;
   updatedAt: string;
 }
@@ -438,6 +496,7 @@ function drawFrameLayers(
   cornerRadiusOverride: number,
   opacity: number,
   colorOverride: string,
+  shape?: SlotShape,
 ) {
   const alpha = opacity / 100;
   for (const layer of frame.layers) {
@@ -455,6 +514,11 @@ function drawFrameLayers(
     ctx.lineWidth = t;
     ctx.globalAlpha = alpha;
 
+    if (shape) {
+      ctx.stroke(new Path2D(shapePath(shape, { x: lx, y: ly, width: lw, height: lh })));
+      ctx.restore();
+      continue;
+    }
     if (r > 0) {
       drawRoundedRect(ctx, lx, ly, lw, lh, r);
     } else {
@@ -482,9 +546,9 @@ async function generateCompositeFramePng(
     const frame = resolveFrame(effectiveFrameId);
     const eff = calculateMultiviewMarginSlotRect(slot, margin, slotGap);
     return frame
-      ? { rect: { x: eff.x, y: eff.y, w: eff.width, h: eff.height }, frame }
+      ? { rect: { x: eff.x, y: eff.y, w: eff.width, h: eff.height }, frame, shape: slot.shape }
       : null;
-  }).filter((entry): entry is { rect: { x: number; y: number; w: number; h: number }; frame: MultiviewFrame } => Boolean(entry));
+  }).filter((entry): entry is { rect: { x: number; y: number; w: number; h: number }; frame: MultiviewFrame; shape: SlotShape | undefined } => Boolean(entry));
 
   if (slotDefs.length === 0) return null;
 
@@ -496,8 +560,8 @@ async function generateCompositeFramePng(
 
   const scale = thickness / 2; // 2 = base, slider range 1-16
 
-  for (const { rect, frame } of slotDefs) {
-    drawFrameLayers(ctx, frame, rect.x, rect.y, rect.w, rect.h, scale, cornerRadius, opacity, color);
+  for (const { rect, frame, shape } of slotDefs) {
+    drawFrameLayers(ctx, frame, rect.x, rect.y, rect.w, rect.h, scale, cornerRadius, opacity, color, shape);
   }
 
   // Export as PNG bytes
@@ -509,8 +573,78 @@ async function generateCompositeFramePng(
   });
 }
 
-async function saveFramePngToDisk(bytes: Uint8Array): Promise<string | null> {
-  const safeName = `mv-frame-${Date.now()}.png`;
+/** Pictures already written this session, so moving between the same layouts writes nothing. */
+const savedPictures = new Map<string, string>();
+
+async function savePicture(name: string, width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void): Promise<string | undefined> {
+  const saved = savedPictures.get(name);
+  if (saved) return saved;
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return undefined;
+  draw(ctx);
+  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/png"));
+  const file = blob && await saveFramePngToDisk(new Uint8Array(await blob.arrayBuffer()), name);
+  if (file) savedPictures.set(name, file);
+  return file || undefined;
+}
+
+/** A soft shadow around an empty middle, so see-through text never gets a dark box behind it. */
+function saveShadowPicture(): Promise<string | undefined> {
+  return savePicture("mv-box-shadow.png", 960, 540, (ctx) => {
+    const x = 960 * SHADOW_PADDING;
+    const y = 540 * SHADOW_PADDING;
+    const [w, h] = [960 - 2 * x, 540 - 2 * y];
+    ctx.shadowColor = "rgba(0, 0, 0, 0.75)";
+    ctx.shadowBlur = 26;
+    // The shape itself is drawn off the picture, so only its blur is kept and no dark edge shows at round corners.
+    ctx.shadowOffsetX = 2000;
+    ctx.shadowOffsetY = 5;
+    drawRoundedRect(ctx, x - 2000, y, w, h, 24);
+    ctx.fill();
+    ctx.clearRect(x + w * 0.03, y + h * 0.03, w * 0.94, h * 0.94);
+  });
+}
+
+/** The part of a scene its box shows, with round corners that look even once the scene is scaled into the box. */
+function saveCornerMask(source: SourceSize, transform: Record<string, unknown>, radius: number): Promise<string | undefined> {
+  const value = (key: string) => Number(transform[key] ?? 0);
+  const left = value("cropLeft");
+  const top = value("cropTop");
+  const width = source.width - left - value("cropRight");
+  const height = source.height - top - value("cropBottom");
+  const rx = Math.min(width / 2, Math.round(radius / value("scaleX")));
+  const ry = Math.min(height / 2, Math.round(radius / value("scaleY")));
+  const name = `mv-corners-${[source.width, source.height, left, top, width, height, rx, ry].map(Math.round).join("-")}.png`;
+  return savePicture(name, source.width, source.height, (ctx) => {
+    ctx.fillStyle = "#fff";
+    ctx.beginPath();
+    ctx.moveTo(left + rx, top);
+    for (const [cx, cy, start] of [
+      [left + width - rx, top + ry, -0.5], [left + width - rx, top + height - ry, 0],
+      [left + rx, top + height - ry, 0.5], [left + rx, top + ry, 1],
+    ]) ctx.ellipse(cx, cy, rx, ry, 0, start * Math.PI, (start + 0.5) * Math.PI);
+    ctx.fill();
+  });
+}
+
+/** The circle or diagonal of a box, drawn where that part of the scene lands. */
+function saveShapeMask(source: SourceSize, transform: Record<string, unknown>, shape: SlotShape, rect: { x: number; y: number; width: number; height: number }): Promise<string | undefined> {
+  const value = (key: string) => Number(transform[key] ?? 0);
+  const [scaleX, scaleY] = [value("scaleX"), value("scaleY")];
+  const left = value("cropLeft") - value("positionX") / scaleX;
+  const top = value("cropTop") - value("positionY") / scaleY;
+  const sizes = [source.width, source.height, rect.x, rect.y, rect.width, rect.height, left, top, scaleX * 1000, scaleY * 1000];
+  return savePicture(`mv-${shape}-${sizes.map(Math.round).join("-")}.png`, source.width, source.height, (ctx) => {
+    ctx.setTransform(1 / scaleX, 0, 0, 1 / scaleY, left, top);
+    ctx.fillStyle = "#fff";
+    ctx.fill(new Path2D(shapePath(shape, rect)));
+  });
+}
+
+async function saveFramePngToDisk(bytes: Uint8Array, safeName = `mv-frame-${Date.now()}.png`): Promise<string | null> {
   try {
     const { invoke } = await import("@tauri-apps/api/core");
     const result = await invoke<string>("save_upload_file", {
@@ -548,11 +682,6 @@ function buildMultiviewPatternBrowserUrl(patternSrc: string): string {
 
 function genId(): string {
   return `mv_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 7)}`;
-}
-
-/** Short display ID like MV-001 based on index */
-function shortId(index: number): string {
-  return `MV-${String(index + 1).padStart(3, "0")}`;
 }
 
 /** Pick the next unused OBS scene name (e.g. "MV: Multiview 3") */
@@ -708,6 +837,30 @@ function isSelectableBackgroundMediaItem(item: MediaItem, type: "image" | "video
   return item.type === type && item.source !== "document-conversion";
 }
 
+/**
+ * The scene that sits in the box. Rounded corners need a helper scene around it:
+ * a filter on the church's own scene would round it everywhere it is used.
+ */
+function boxSceneName(mv: SavedMultiView, sceneName: string): string {
+  return mv.cornerRadius || hasShapes(mv.layoutId) ? helperSceneName(mv, sceneName) : sceneName;
+}
+
+/** Cut-outs are filters, so they go on a scene of their own and never on the church's scene. */
+function helperSceneName(mv: SavedMultiView, sceneName: string): string {
+  return `${mv.obsSceneName} box - ${sceneName}`;
+}
+
+function keepsShape(mv: SavedMultiView): boolean {
+  return mv.keepShape ?? /^(quick|own):/.test(mv.layoutId);
+}
+
+function slotLook(mv: SavedMultiView, slotId: string, aspect = CANVAS_W / CANVAS_H) {
+  // A circle or diagonal has to be filled, or the picture would stop short of its edge.
+  const shaped = getQuickLayout(mv.layoutId)?.slots.find(slot => slot.id === slotId)?.shape;
+  const framing = mv.slotFraming?.[slotId] ?? DEFAULT_SLOT_FRAMING;
+  return keepsShape(mv) || shaped ? keepShape(mv.assignments[slotId] ?? "", framing, aspect) : { framing, shape: undefined };
+}
+
 function isMultiviewManagedSceneName(sceneName: string): boolean {
   return /^MV:\s*Multiview\b/i.test(sceneName.trim());
 }
@@ -828,8 +981,11 @@ async function captureMvSourceThumbnails(sourceNames: string[]): Promise<Map<str
 /** Looks up a real GalleryLayout, or — for a Scripture Circle synthetic id — the lightweight
  *  display-only stub carried in `extraLayouts` (the Dock's `addedLayouts`, which always includes
  *  one stub per saved Scripture Circle theme). */
+/** Layouts the church drew, shared by every card. */
+let ownLayouts: GalleryLayout[] = [];
+
 function resolveLayout(layoutId: string, extraLayouts?: GalleryLayout[]): GalleryLayout | undefined {
-  return GALLERY_LAYOUTS.find(l => l.id === layoutId) ?? extraLayouts?.find(l => l.id === layoutId);
+  return getQuickLayout(layoutId) ?? ownLayouts.find(l => l.id === layoutId) ?? GALLERY_LAYOUTS.find(l => l.id === layoutId) ?? extraLayouts?.find(l => l.id === layoutId);
 }
 
 function cssColorToObsInt(cssColor: string): number {
@@ -854,6 +1010,16 @@ function formatMvContentLabel(value: string): string {
   if (/^MCE(?: Browser)?\s*-\s*Bible$/i.test(clean) || /^MCE Bible$/i.test(clean)) return "Bible";
   if (/^MCE Presentation$/i.test(clean)) return "Presentation";
   return clean.replace(/^MCE(?: Browser)?\s*-\s*/i, "").replace(/^MCE\s+/i, "");
+}
+
+function currentPlan(): string {
+  return isDockTrialActive() ? "growth" : getDockPlan();
+}
+
+/** Free places one plain scene: frames, backgrounds, corners and shadows need sources Free cannot add. */
+function plainOnFree(mv: SavedMultiView): SavedMultiView {
+  if (currentPlan() !== "free") return mv;
+  return { ...mv, background: DEFAULT_MV_BG, layoutFrameId: null, slotFrames: {}, cornerRadius: 0, boxShadow: false, margin: 0 };
 }
 
 function getMvBg(mv: SavedMultiView): MVBackground {
@@ -1057,8 +1223,16 @@ const LayoutMiniPreview = memo(function LayoutMiniPreview({
   affectBackground = false,
   slotGap = 0,
   background,
+  look,
+  onTapBox,
+  sceneNames,
 }: {
   layout: GalleryLayout;
+  /** Set on a card, so a box without a picture says which scene it holds. */
+  sceneNames?: Record<string, string>;
+  /** How a box shows its scene, when the card keeps pictures in shape. */
+  look?: (slotId: string) => ReturnType<typeof slotLook>;
+  onTapBox?: (slotId: string) => void;
   thumbnails?: Record<string, string>;
   slotFraming?: SavedMultiView["slotFraming"];
   frameId?: string | null;
@@ -1072,6 +1246,7 @@ const LayoutMiniPreview = memo(function LayoutMiniPreview({
   slotGap?: number;
   background?: MVBackground;
 }) {
+  const { t } = useTranslation();
   const m = margin > 0 ? Math.min(margin, 200) : 0;
   const hasThumbs = thumbnails && Object.keys(thumbnails).length > 0;
 
@@ -1136,17 +1311,18 @@ const LayoutMiniPreview = memo(function LayoutMiniPreview({
       {hasThumbs && layout.slots.map((slot) => {
         const thumb = thumbnails?.[slot.id];
         if (!thumb) return null;
-        const eff = calculateMultiviewMarginSlotRect(slot, margin, slotGap);
-        const { x: effX, y: effY, width: effW, height: effH } = eff;
+        const boxLook = look?.(slot.id);
+        const box = calculateMultiviewMarginSlotRect(slot, margin, slotGap);
+        const { x: effX, y: effY, width: effW, height: effH } = boxLook?.shape?.(box) ?? box;
 
-        const framing = slotFraming?.[slot.id] ?? DEFAULT_SLOT_FRAMING;
+        const framing = boxLook?.framing ?? slotFraming?.[slot.id] ?? DEFAULT_SLOT_FRAMING;
         const tx = calculateSlotTransform(
           320,
           180,
           { x: effX, y: effY, width: effW, height: effH },
           { mode: framing.displayMode, focalX: framing.focalX ?? 0.5, focalY: framing.focalY ?? 0.5, zoom: framing.zoom ?? 1 },
         );
-        return (
+        const picture = (
           <div key={slot.id}
             style={{
               position: "absolute",
@@ -1169,14 +1345,16 @@ const LayoutMiniPreview = memo(function LayoutMiniPreview({
               }} />
           </div>
         );
+        return slot.shape
+          ? <div key={slot.id} style={{ position: "absolute", inset: 0, clipPath: shapeClip(slot.shape, box, WHOLE_SCREEN) }}>{picture}</div>
+          : picture;
       })}
 
       {/* SVG overlay: unassigned slot outlines + frame layer borders */}
       <svg viewBox={`0 0 ${CANVAS_W} ${CANVAS_H}`} style={{ position: "absolute", inset: 0, pointerEvents: "none" }}>
         {/* Frame layers for assigned slots */}
         {hasThumbs && slotFramesResolved.map(({ slot, frame }) => {
-          const t = frameThickness ?? 2;
-          const scale = t / 2;
+          const scale = (frameThickness ?? 2) / 2;
           const alpha = (frameOpacity ?? 100) / 100;
           const rOverride = frameCornerRadius ?? 0;
           const eff = calculateMultiviewMarginSlotRect(slot, margin, slotGap);
@@ -1188,6 +1366,14 @@ const LayoutMiniPreview = memo(function LayoutMiniPreview({
                 const lw = Math.max(0.5, layer.thickness * scale);
                 const inset = layer.inset;
                 const r = rOverride > 0 ? rOverride : Math.max(0, layer.radius - inset);
+                if (slot.shape) {
+                  return (
+                    <path key={li}
+                      d={shapePath(slot.shape, { x: effX + inset, y: effY + inset, width: effW - inset * 2, height: effH - inset * 2 })}
+                      fill="none" stroke={frameColor || layer.color} strokeWidth={lw} opacity={alpha}
+                    />
+                  );
+                }
                 return (
                   <rect key={li}
                     x={effX + inset} y={effY + inset}
@@ -1202,7 +1388,7 @@ const LayoutMiniPreview = memo(function LayoutMiniPreview({
         })}
         {/* Unassigned slots */}
         {layout.slots.map((slot) => {
-          if (thumbnails?.[slot.id]) return null;
+          if (sceneNames || thumbnails?.[slot.id]) return null;
           const info = CONTENT_TYPE_INFO[slot.contentType] || CONTENT_TYPE_INFO.camera;
           const eff = calculateMultiviewMarginSlotRect(slot, margin, slotGap);
           const { x: effX, y: effY, width: effW, height: effH } = eff;
@@ -1214,6 +1400,38 @@ const LayoutMiniPreview = memo(function LayoutMiniPreview({
           );
         })}
       </svg>
+      {sceneNames && layout.slots.filter((slot) => !thumbnails?.[slot.id]).map((slot) => {
+        const box = calculateMultiviewMarginSlotRect(slot, margin, slotGap);
+        return (
+          <div
+            key={`empty-${slot.id}`}
+            className="dock-mv-layout-preview__empty"
+            style={{
+              left: `${(box.x / CANVAS_W) * 100}%`, top: `${(box.y / CANVAS_H) * 100}%`,
+              width: `${(box.width / CANVAS_W) * 100}%`, height: `${(box.height / CANVAS_H) * 100}%`,
+              clipPath: slot.shape && shapeClip(slot.shape, box, box),
+            }}
+          >
+            <Icon name={sceneNames[slot.id] ? "videocam_off" : "add"} size={18} />
+            <span>{sceneNames[slot.id] ? formatMvContentLabel(sceneNames[slot.id]) : t("multiview.chooseScene", "Choose a scene")}</span>
+          </div>
+        );
+      })}
+      {onTapBox && layout.slots.length > 1 && [...layout.slots].sort((a, b) => a.zIndex - b.zIndex).map((slot) => (
+        <button
+          key={slot.id}
+          type="button"
+          className="dock-mv-layout-preview__tap"
+          style={{
+            left: `${(slot.x / CANVAS_W) * 100}%`, top: `${(slot.y / CANVAS_H) * 100}%`,
+            width: `${(slot.width / CANVAS_W) * 100}%`, height: `${(slot.height / CANVAS_H) * 100}%`,
+            clipPath: slot.shape && shapeClip(slot.shape, slot, slot),
+          }}
+          onClick={() => onTapBox(slot.id)}
+          aria-label={`${t("multiview.makeBig", "Make this box big")}: ${slot.label}`}
+          title={t("multiview.makeBig", "Make this box big")}
+        />
+      ))}
     </div>
   );
 });
@@ -1229,7 +1447,11 @@ function ContentPicker({
   onSelect,
   onClose,
   excludeScenes,
+  onAdjust,
+  onRemove,
 }: {
+  onAdjust?: () => void;
+  onRemove?: () => void;
   open: boolean;
   obsScenes: string[];
   loading: boolean;
@@ -1243,7 +1465,7 @@ function ContentPicker({
   if (!open) return null;
 
   const exclude = new Set(excludeScenes ?? []);
-  const scenes = fuzzyFilter(obsScenes.filter(s => !exclude.has(s)), query, (s) => s);
+  const scenes = fuzzyFilter(obsScenes.filter(s => !exclude.has(s) && !/^MV: Multiview \d+ box - /.test(s)), query, (s) => s);
 
   const modalContent = (
     <div className="dock-mv-modal-overlay" onClick={onClose}>
@@ -1303,6 +1525,22 @@ function ContentPicker({
             ))
           )}
         </div>
+        {(onAdjust || onRemove) && (
+          <div className="dock-mv-content-picker__tools">
+            {onAdjust && (
+              <button type="button" className="dock-btn dock-btn--sm" onClick={onAdjust}>
+                <Icon name="crop" size={13} />
+                <span>{t('multiview.adjustFraming')}</span>
+              </button>
+            )}
+            {onRemove && (
+              <button type="button" className="dock-btn dock-btn--sm" onClick={onRemove}>
+                <Icon name="delete_outline" size={13} />
+                <span>{t("multiview.removeContent", "Remove Scene")}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
     </div>
   );
@@ -1374,7 +1612,7 @@ async function getSceneItemSourceSize(sceneName: string, sceneItemId: number): P
 }
 
 export function calculateMultiviewMarginSlotRect(
-  slot: { x: number; y: number; width: number; height: number },
+  slot: { x: number; y: number; width: number; height: number; shape?: SlotShape },
   margin: number,
   slotGap: number = 0,
   canvasW: number = CANVAS_W,
@@ -1421,12 +1659,13 @@ export function calculateMultiviewMarginSlotRect(
     rh = Math.max(10, (canvasH - m) - ry);
   }
 
-  return {
+  const rect = {
     x: rx,
     y: ry,
     width: Math.max(10, rw),
     height: Math.max(10, rh),
   };
+  return slot.shape === "circle" ? squareRect(rect) : rect;
 }
 
 export function calculateMultiviewBackgroundRect(
@@ -1504,6 +1743,31 @@ export function calculateSlotTransform(
   };
 }
 
+/** The OBS transform that fills a box (in OBS canvas pixels) with a scene. */
+export function buildSlotItemTransform(
+  source: SourceSize,
+  rect: SlotRect,
+  framing: { displayMode: "fill" | "fit" | "custom"; zoom: number; focalX: number; focalY: number },
+): Record<string, unknown> {
+  const tx = calculateSlotTransform(
+    source.width, source.height, rect,
+    { mode: framing.displayMode, focalX: framing.focalX ?? 0.5, focalY: framing.focalY ?? 0.5, zoom: framing.zoom ?? 1 },
+  );
+  const hasCrop = tx.cropLeft > 0 || tx.cropRight > 0 || tx.cropTop > 0 || tx.cropBottom > 0;
+  return {
+    positionX: hasCrop ? rect.x : tx.positionX,
+    positionY: hasCrop ? rect.y : tx.positionY,
+    scaleX: tx.scaleX,
+    scaleY: tx.scaleY,
+    rotation: 0,
+    boundsType: "OBS_BOUNDS_NONE",
+    cropLeft: Math.round(tx.cropLeft),
+    cropRight: Math.round(tx.cropRight),
+    cropTop: Math.round(tx.cropTop),
+    cropBottom: Math.round(tx.cropBottom),
+  };
+}
+
 function FramingEditor({
   open,
   initialFraming,
@@ -1529,6 +1793,7 @@ function FramingEditor({
   const [previewSize, setPreviewSize] = useState<SourceSize>(() => normalizeSourceSize());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useReportedProblem("dock", error, "Using Multi-View in the Dock");
   const [dragging, setDragging] = useState(false);
   const [showCustomHint, setShowCustomHint] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; startFocalX: number; startFocalY: number } | null>(null);
@@ -1956,6 +2221,7 @@ function ImageSlotControl({
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState("");
   const [error, setError] = useState("");
+  useReportedProblem("dock", error, "Editing a Multi-View screen in the Dock");
   const [resolvingMediaId, setResolvingMediaId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 
@@ -2206,76 +2472,24 @@ function ImageSlotControl({
   );
 }
 
+/** Image, web page and text slots of older templates. Scene slots are rows in the card itself. */
 function SlotControl({
   slot,
   slotIndex,
   value,
-  mode,
-  framing,
   onSelect,
   onChange,
-  onFramingChange,
   onRemove,
-  obsScenes,
-  obsSources,
 }: {
   slot: GallerySlot;
   slotIndex: number;
   value: string;
-  mode: "scene" | "source";
-  framing: { displayMode: "fill" | "fit" | "custom"; zoom: number; focalX: number; focalY: number };
   onSelect: () => void;
   onChange: (val: string, m: "scene" | "source") => void;
-  onFramingChange: (f: { displayMode: "fill" | "fit" | "custom"; zoom: number; focalX: number; focalY: number }) => void;
   onRemove: () => void;
-  obsScenes: string[];
-  obsSources: string[];
 }) {
   const { t } = useTranslation();
-
   const hasValue = Boolean(value);
-  const isLegacySource = mode === "source";
-  const valueExistsInObs = hasValue && (mode === "scene" ? obsScenes.includes(value) : obsSources.includes(value));
-  const displayValue = formatMvContentLabel(value);
-
-  if (isSceneType(slot.contentType)) {
-    return (
-      <div className="dock-mv-slot-row">
-        <div className="dock-mv-slot-row__main">
-          <SlotTypeIcon contentType={slot.contentType} />
-          <span className="dock-mv-slot-row__name">{slot.label || t('multiview.contentN', { n: slotIndex + 1 })}</span>
-          <div className="dock-mv-slot-row__spacer" />
-          {!hasValue && (
-            <button type="button" className="dock-mv-slot-row__add-btn" onClick={onSelect} title={t('multiview.addContent')}>
-              <Icon name="add" size={14} />
-            </button>
-          )}
-          {hasValue && (
-            <>
-              <span
-                className={`dock-mv-slot-row__selected-name${valueExistsInObs ? "" : " dock-mv-slot-row__selected-name--unknown"}`}
-                title={valueExistsInObs ? value : `${value} (${t('multiview.notSeenInObs', 'not seen in current OBS scan')})`}
-              >
-                {displayValue}
-              </span>
-              {!isLegacySource && (
-                <button
-                  type="button"
-                  className="dock-mv-slot-row__framing-btn"
-                  onClick={() => onFramingChange(framing)}
-                  title={t('multiview.adjustFraming')}
-                  aria-label={t('multiview.adjustFraming')}
-                >
-                  <Icon name="crop" size={14} />
-                </button>
-              )}
-              <SlotContentMenu onSelect={onSelect} onRemove={onRemove} />
-            </>
-          )}
-        </div>
-      </div>
-    );
-  }
 
   if (slot.contentType === "image") {
     return (
@@ -2339,61 +2553,6 @@ function SlotControl({
       </div>
     </div>
   );
-}
-
-// ---------------------------------------------------------------------------
-// Delete Confirmation Modal
-// ---------------------------------------------------------------------------
-
-function DeleteModal({
-  mvName,
-  onConfirm,
-  onCancel,
-}: {
-  mvName: string;
-  onConfirm: (deleteObsScene: boolean) => void;
-  onCancel: () => void;
-}) {
-  const { t } = useTranslation();
-  const [deleteObs, setDeleteObs] = useState(false);
-
-  const modalContent = (
-    <div className="dock-mv-modal-overlay" onClick={onCancel}>
-      <div className="dock-mv-modal" onClick={(e) => e.stopPropagation()}>
-        <div className="dock-mv-modal__header">
-          <Icon name="warning" size={16} />
-          <span className="dock-mv-modal__title">{t('multiview.deleteLayout')}</span>
-        </div>
-        <p className="dock-mv-modal__body">
-          {t('multiview.areYouSure')} <strong>{mvName}</strong>?
-          <br />
-          <span style={{ color: "var(--dock-text-dim)", fontSize: 10 }}>{t('multiview.deleteConfirm')}</span>
-        </p>
-        <label className="dock-mv-modal__checkbox">
-          <input
-            type="checkbox"
-            checked={deleteObs}
-            onChange={(e) => setDeleteObs(e.target.checked)}
-          />
-          <span>{t('multiview.alsoDeleteScene')}</span>
-        </label>
-        <div className="dock-mv-modal__actions">
-          <button type="button" className="dock-btn dock-btn--sm" onClick={onCancel} title={t('common.cancel')}>
-            {t('common.cancel')}
-          </button>
-          <button
-            type="button"
-            className="dock-btn dock-btn--sm dock-btn--danger"
-            onClick={() => onConfirm(deleteObs)}
-            title={t('common.delete')}>
-            {t('common.delete')}
-          </button>
-        </div>
-      </div>
-    </div>
-  );
-
-  return typeof document !== "undefined" ? createPortal(modalContent, document.body) : modalContent;
 }
 
 // ---------------------------------------------------------------------------
@@ -3168,236 +3327,6 @@ function FramePicker({
 }
 
 // ---------------------------------------------------------------------------
-// MV Template Dropdown — custom dropdown with reload button & hover-to-delete
-// ---------------------------------------------------------------------------
-
-function MVTemplateDropdown({
-  value,
-  layout,
-  addedLayouts,
-  onSelect,
-  onReloadTemplates,
-  onDeleteTemplate,
-  isReloading = false,
-}: {
-  value: string;
-  layout?: GalleryLayout;
-  addedLayouts: GalleryLayout[];
-  onSelect: (layoutId: string) => void;
-  onReloadTemplates?: () => void;
-  onDeleteTemplate?: (layoutId: string) => void;
-  isReloading?: boolean;
-}) {
-  const { t } = useTranslation();
-  const [isOpen, setIsOpen] = useState(false);
-  const triggerRef = useRef<HTMLButtonElement>(null);
-  const menuRef = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState({ top: 0, left: 0, width: 200 });
-
-  const allTemplates = useMemo(() => {
-    if (layout && !addedLayouts.some((l) => l.id === layout.id)) {
-      return [layout, ...addedLayouts];
-    }
-    return addedLayouts;
-  }, [addedLayouts, layout]);
-
-  const selectedLayout = useMemo(() => {
-    return allTemplates.find((l) => l.id === value);
-  }, [allTemplates, value]);
-
-  const updatePosition = useCallback(() => {
-    const trigger = triggerRef.current;
-    if (!trigger) return;
-
-    const rect = trigger.getBoundingClientRect();
-    const width = Math.max(rect.width, 240);
-    const estimatedHeight = Math.min(320, 52 + (allTemplates.length + 1) * 32);
-    const fitsBelow = rect.bottom + estimatedHeight + 8 <= window.innerHeight;
-    const top = fitsBelow
-      ? rect.bottom + 4
-      : Math.max(8, rect.top - estimatedHeight - 4);
-    const left = Math.max(
-      8,
-      Math.min(rect.left, window.innerWidth - width - 8),
-    );
-    setPosition({ top, left, width });
-  }, [allTemplates.length]);
-
-  useEffect(() => {
-    if (!isOpen) return;
-
-    updatePosition();
-    const handleOutsidePointer = (event: PointerEvent) => {
-      const target = event.target;
-      if (!(target instanceof Node)) return;
-      if (!triggerRef.current?.contains(target) && !menuRef.current?.contains(target)) {
-        setIsOpen(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setIsOpen(false);
-      }
-    };
-    const handleViewportChange = () => updatePosition();
-
-    document.addEventListener("pointerdown", handleOutsidePointer);
-    document.addEventListener("keydown", handleKeyDown);
-    window.addEventListener("resize", handleViewportChange);
-    document.addEventListener("scroll", handleViewportChange, true);
-
-    return () => {
-      document.removeEventListener("pointerdown", handleOutsidePointer);
-      document.removeEventListener("keydown", handleKeyDown);
-      window.removeEventListener("resize", handleViewportChange);
-      document.removeEventListener("scroll", handleViewportChange, true);
-    };
-  }, [isOpen, updatePosition]);
-
-  return (
-    <div className="dock-mv-property">
-      <div className="dock-mv-property__header">
-        <span className="dock-mv-property__label">{t('multiview.template')}</span>
-        {onReloadTemplates && (
-          <button
-            type="button"
-            className="dock-mv-property__reload-btn"
-            onClick={onReloadTemplates}
-            title={t('multiview.reloadTemplates', 'Reload templates')}
-            aria-label={t('multiview.reloadTemplates', 'Reload templates')}
-            disabled={isReloading}
-          >
-            <Icon name="refresh" size={13} className={isReloading ? "dock-mv-spin" : ""} />
-          </button>
-        )}
-      </div>
-
-      <button
-        ref={triggerRef}
-        type="button"
-        className={`dock-mv-property__select dock-mv-property__select--visible dock-mv-template-trigger ${isOpen ? "dock-mv-template-trigger--open" : ""}`}
-        onClick={() => setIsOpen((prev) => !prev)}
-        aria-haspopup="listbox"
-        aria-expanded={isOpen}
-      >
-        {selectedLayout && (
-          <span className="dock-mv-template-trigger__preview" aria-hidden="true">
-            <LayoutMiniPreview layout={selectedLayout} />
-          </span>
-        )}
-        <span className={`dock-mv-template-trigger__label ${!selectedLayout ? "dock-mv-template-trigger__label--empty" : ""}`}>
-          {selectedLayout?.name ?? `— ${t('multiview.selectTemplate')} —`}
-        </span>
-        <Icon name={isOpen ? "expand_less" : "expand_more"} size={14} className="dock-mv-template-trigger__chevron" />
-      </button>
-
-      {isOpen && typeof document !== "undefined" && createPortal(
-        <div
-          ref={menuRef}
-          className="dock-mv-template-dropdown"
-          style={{
-            top: position.top,
-            left: position.left,
-            width: position.width,
-          }}
-          role="listbox"
-        >
-          {onReloadTemplates && (
-            <>
-              <div className="dock-mv-template-dropdown__action-bar">
-                <span className="dock-mv-template-dropdown__count">
-                  {allTemplates.length} {allTemplates.length === 1 ? "template" : "templates"}
-                </span>
-                <button
-                  type="button"
-                  className="dock-mv-template-dropdown__action-reload"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    onReloadTemplates();
-                  }}
-                  title={t('multiview.reloadTemplates', 'Reload templates')}
-                  disabled={isReloading}
-                >
-                  <Icon name="refresh" size={12} className={isReloading ? "dock-mv-spin" : ""} />
-                  <span>{t('common.reload', 'Reload')}</span>
-                </button>
-              </div>
-              <div className="dock-mv-slot-row__dropdown-divider" />
-            </>
-          )}
-
-          <div className="dock-mv-template-dropdown__list">
-            <div
-              className={`dock-mv-template-item ${!value ? "dock-mv-template-item--selected" : ""}`}
-              onClick={() => {
-                onSelect("");
-                setIsOpen(false);
-              }}
-              role="option"
-              aria-selected={!value}
-            >
-              <span className="dock-mv-template-item__check">
-                {!value && <Icon name="check" size={13} />}
-              </span>
-              <span className="dock-mv-template-item__preview dock-mv-template-item__preview--muted" aria-hidden="true">
-                <span className="dock-mv-template-item__preview-placeholder">
-                  <Icon name="apps" size={13} />
-                </span>
-              </span>
-              <span className="dock-mv-template-item__name dock-mv-template-item__name--muted">
-                — {t('multiview.selectTemplate')} —
-              </span>
-            </div>
-
-            {allTemplates.map((l) => {
-              const isSelected = value === l.id;
-              return (
-                <div
-                  key={l.id}
-                  className={`dock-mv-template-item ${isSelected ? "dock-mv-template-item--selected" : ""}`}
-                  onClick={() => {
-                    onSelect(l.id);
-                    setIsOpen(false);
-                  }}
-                  role="option"
-                  aria-selected={isSelected}
-                >
-                  <span className="dock-mv-template-item__check">
-                    {isSelected && <Icon name="check" size={13} />}
-                  </span>
-                  <span className="dock-mv-template-item__preview" aria-hidden="true">
-                    <LayoutMiniPreview layout={l} />
-                  </span>
-                  <span className="dock-mv-template-item__name">{l.name}</span>
-                  {onDeleteTemplate && !isScriptureCircleLayoutId(l.id) && !isScriptureArchLayoutId(l.id) && !isScriptureGoldCircleLayoutId(l.id) && !isScriptureGoldFrameLayoutId(l.id) && !isCustomLookLayoutId(l.id) && (
-                    <button
-                      type="button"
-                      className="dock-mv-template-item__delete-btn"
-                      title={t('multiview.deleteTemplate', 'Delete template')}
-                      aria-label={t('multiview.deleteTemplate', 'Delete template')}
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        if (value === l.id) {
-                          onSelect("");
-                        }
-                        onDeleteTemplate(l.id);
-                      }}
-                    >
-                      <Icon name="delete_outline" size={14} />
-                    </button>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>,
-        document.body,
-      )}
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
 // MV Card — one independent card per saved Multi-View
 // ---------------------------------------------------------------------------
 
@@ -3618,7 +3547,6 @@ function LookCameraAdjust({
 
 const MVCard = memo(function MVCard({
   mv,
-  index,
   isActive,
   obsScenes,
   obsSources,
@@ -3629,7 +3557,6 @@ const MVCard = memo(function MVCard({
   onPush,
   onClear,
   onUpdateName,
-  onUpdateLayout,
   onUpdateBackground,
   onAssign,
   onAssignSlotFraming,
@@ -3650,14 +3577,20 @@ const MVCard = memo(function MVCard({
   onUpdateMargin,
   onUpdateAffectBackground,
   onUpdateSlotGap,
-  onDuplicate,
-  onDelete,
-  onReloadTemplates,
-  onDeleteTemplate,
-  isReloadingTemplates,
+  isGliding,
+  ownLayoutList,
+  plan,
+  quickActions,
+  onTapBox,
+  onSwap,
 }: {
+  onSwap: (id: string) => void;
+  isGliding: boolean;
+  ownLayoutList: GalleryLayout[];
+  plan: string;
+  quickActions: (id: string) => QuickPanelActions;
+  onTapBox: (id: string, slotId: string) => void;
   mv: SavedMultiView;
-  index: number;
   isActive: boolean;
   obsScenes: string[];
   obsSources: string[];
@@ -3668,7 +3601,6 @@ const MVCard = memo(function MVCard({
   onPush: (mv: SavedMultiView) => void;
   onClear: (mv: SavedMultiView) => void;
   onUpdateName: (id: string, name: string) => void;
-  onUpdateLayout: (id: string, layoutId: string) => void;
   onUpdateBackground: (id: string, bg: MVBackground) => void;
   onAssign: (id: string, slotId: string, val: string, mode: "scene" | "source") => void;
   onAssignSlotFraming: (id: string, slotId: string, framing: { displayMode: "fill" | "fit" | "custom"; zoom: number; focalX: number; focalY: number }) => void;
@@ -3689,11 +3621,6 @@ const MVCard = memo(function MVCard({
   onUpdateMargin: (id: string, margin: number) => void;
   onUpdateAffectBackground: (id: string, affectBackground: boolean) => void;
   onUpdateSlotGap: (id: string, slotGap: number) => void;
-  onDuplicate: (id: string) => void;
-  onDelete: (id: string) => void;
-  onReloadTemplates?: () => void;
-  onDeleteTemplate?: (layoutId: string) => void;
-  isReloadingTemplates?: boolean;
 }) {
   const { t } = useTranslation();
   const [pickerSlot, setPickerSlot] = useState<string | null>(null);
@@ -3705,7 +3632,7 @@ const MVCard = memo(function MVCard({
   const [showFramePicker, setShowFramePicker] = useState(false);
   const [showFrameSettings, setShowFrameSettings] = useState(false);
   const [showSpacingModal, setShowSpacingModal] = useState(false);
-  const [propertiesOpen, setPropertiesOpen] = useState(true);
+  const [savingMoment, setSavingMoment] = useState(false);
   const frameSettingsRef = useRef<HTMLDivElement>(null);
   const layout = resolveLayout(mv.layoutId, addedLayouts);
   const isScriptureCircle = isScriptureCircleLayoutId(mv.layoutId);
@@ -3763,6 +3690,121 @@ const MVCard = memo(function MVCard({
     setFramingSlot(null);
   };
 
+  /** The one camera scene of a complete-look template. */
+  const lookCamera = isScriptureCircle
+    ? { value: mv.scriptureCircleCameraSceneName, scenes: scriptureCircleScenes, assign: onAssignScriptureCircleCamera }
+    : isScriptureArch
+      ? { value: mv.scriptureArchCameraSceneName, scenes: scriptureArchScenes, assign: onAssignScriptureArchCamera }
+      : isScriptureGoldCircle
+        ? { value: mv.scriptureGoldCircleCameraSceneName, scenes: scriptureGoldCircleScenes, assign: onAssignScriptureGoldCircleCamera }
+        : isScriptureGoldFrame
+          ? { value: mv.scriptureGoldFrameCameraSceneName, scenes: scriptureGoldFrameScenes, assign: onAssignScriptureGoldFrameCamera }
+          : isCustomLook
+            ? { value: mv.customLookCameraSceneName, scenes: customLookScenes, assign: onAssignCustomLookCamera }
+            : null;
+
+  /** "Main" and "Side" when one box is clearly the biggest, otherwise "Box 1", "Box 2". */
+  const boxLabel = (slot: GallerySlot, index: number): string => {
+    if (!layout || !/^(quick|own):/.test(layout.id)) return slot.label || t('multiview.contentN', { n: index + 1 });
+    const area = (box: GallerySlot) => box.width * box.height;
+    const main = layout.slots[mainBoxIndex(layout)];
+    const others = layout.slots.filter((box) => box !== main);
+    if (others.some((box) => area(box) > area(main) * 0.95)) return t("multiview.boxNumber", "Box {{number}}", { number: index + 1 });
+    if (slot === main) return t("multiview.mainBox", "Main");
+    return others.length === 1 ? t("multiview.sideBox", "Side") : t("multiview.sideBoxNumber", "Side {{number}}", { number: others.indexOf(slot) + 1 });
+  };
+
+  const sources = layout && (
+    <div className="dock-mv-sources">
+      <div className="dock-mv-section-head">
+        <span>{t("multiview.sources", "Sources")}</span>
+        {!lookCamera && layout.slots.length > 1 && (
+          <button type="button" className="dock-mv-section-head__action" disabled={assignedCount < 2} onClick={() => onSwap(mv.id)}>
+            <Icon name="swap_horiz" size={15} />
+            <span>{t("multiview.swap", "Swap")}</span>
+          </button>
+        )}
+      </div>
+      {lookCamera && (
+        <>
+          <label className="dock-mv-source">
+            <Icon name="videocam" size={17} />
+            <span className="dock-mv-source__label">{t("multiview.camera", "Camera")}</span>
+            <select className="dock-mv-source__pick" value={lookCamera.value ?? ""} onChange={(event) => lookCamera.assign(mv.id, event.target.value)}>
+              <option value="">{isCustomLook ? t("multiview.chooseCamera", "Choose a camera scene") : t("multiview.themeCamera", "The theme's camera scene")}</option>
+              {lookCamera.scenes.map((name) => <option key={name} value={name}>{name}</option>)}
+            </select>
+          </label>
+          <LookCameraAdjust
+            framing={mv.lookCameraFraming ?? resolveLookCamera(mv)?.baseFraming ?? DEFAULT_LOOK_CAMERA_FRAMING}
+            customised={Boolean(mv.lookCameraFraming)}
+            onChange={(framing) => onUpdateLookCameraFraming(mv.id, framing)}
+            onReset={() => onUpdateLookCameraFraming(mv.id, null)}
+          />
+        </>
+      )}
+      {!lookCamera && layout.slots.map((slot, slotIdx) => {
+        const val = mv.assignments[slot.id] ?? "";
+        const mode = mv.slotModes?.[slot.id] ?? "scene";
+        const framing = mv.slotFraming?.[slot.id] ?? DEFAULT_SLOT_FRAMING;
+        const missing = Boolean(val) && !obsContentLoading && !(mode === "scene" ? obsScenes : obsSources).includes(val);
+        return (
+          <div key={slot.id}>
+            {isSceneType(slot.contentType) ? (
+              <div className="dock-mv-source">
+                <Icon name={isTextScene(val) ? "monitor" : "videocam"} size={17} />
+                <span className="dock-mv-source__label">{boxLabel(slot, slotIdx)}</span>
+                <button
+                  type="button"
+                  className={`dock-mv-source__pick${val ? "" : " dock-mv-source__pick--empty"}${missing ? " dock-mv-source__pick--missing" : ""}`}
+                  aria-haspopup="dialog"
+                  title={missing ? `${val} (${t('multiview.notSeenInObs', 'not seen in current OBS scan')})` : val || undefined}
+                  onClick={() => setPickerSlot(slot.id)}
+                >
+                  <span>{val ? formatMvContentLabel(val) : t("multiview.chooseScene", "Choose a scene")}</span>
+                  <Icon name="expand_more" size={14} />
+                </button>
+              </div>
+            ) : (
+              <SlotControl
+                slot={slot}
+                slotIndex={slotIdx}
+                value={val}
+                onSelect={() => setPickerSlot(slot.id)}
+                onChange={(v) => handleContentSelect(slot.id, v)}
+                onRemove={() => onClearSlot(mv.id, slot.id)}
+              />
+            )}
+            {pickerSlot === slot.id && (
+              <ContentPicker
+                open
+                obsScenes={obsScenes}
+                loading={obsContentLoading}
+                onSelect={(v) => handleContentSelect(slot.id, v)}
+                onClose={() => setPickerSlot(null)}
+                excludeScenes={[mv.obsSceneName]}
+                onAdjust={val && mode === "scene" && isSceneType(slot.contentType) ? () => { setPickerSlot(null); setFramingSlot(slot.id); } : undefined}
+                onRemove={val ? () => { setPickerSlot(null); onClearSlot(mv.id, slot.id); } : undefined}
+              />
+            )}
+            {framingSlot === slot.id && (
+              <FramingEditor
+                open
+                initialFraming={framing}
+                slotWidth={slot.width}
+                slotHeight={slot.height}
+                selectedContentName={val}
+                selectedContentMode={mode}
+                onSave={(f) => handleFramingChange(slot.id, f)}
+                onClose={() => setFramingSlot(null)}
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+
   return (
     <div className="dock-mv-card">
       {/* Card Header */}
@@ -3800,13 +3842,23 @@ const MVCard = memo(function MVCard({
             </form>
           ) : (
             <span className="dock-mv-card__name">
-              {mv.name}
-              {isActive && <span className="dock-mv-card__badge">{t('multiview.on')}</span>}
+              <span className="dock-mv-card__name-text">{mv.name}</span>
+              {isActive && <span className="dock-mv-card__badge">{t('multiview.onBadge', 'On')}</span>}
             </span>
           )}
-          <span className="dock-mv-card__id">{shortId(index)}</span>
         </div>
         <div className="dock-mv-card__menu-wrap" ref={cardMenuRef}>
+          {!isSingleCameraLook && (
+            <button
+              type="button"
+              className="dock-mv-card__menu-btn"
+              onClick={() => (planHasMoments(plan) ? setSavingMoment(true) : quickActions(mv.id).onLocked("growth"))}
+              title={t("multiview.saveMoment", "Save as moment")}
+              aria-label={`${t("multiview.saveMoment", "Save as moment")}: ${mv.name}`}
+            >
+              <Icon name="bookmark_add" size={16} />
+            </button>
+          )}
           <button
             type="button"
             className="dock-mv-card__menu-btn"
@@ -3833,46 +3885,10 @@ const MVCard = memo(function MVCard({
                 <Icon name="edit" size={13} />
                 <span>{t("common.rename", t("multiview.rename"))}</span>
               </button>
-              <button
-                type="button"
-                role="menuitem"
-                className="dock-mv-card__menu-item"
-                onClick={() => {
-                  setCardMenuOpen(false);
-                  onDuplicate(mv.id);
-                }}
-              >
-                <Icon name="content_copy" size={13} />
-                <span>{t("multiview.copy")}</span>
-              </button>
-              <div className="dock-mv-card__menu-divider" />
-              <button
-                type="button"
-                role="menuitem"
-                className="dock-mv-card__menu-item dock-mv-card__menu-item--danger"
-                onClick={() => {
-                  setCardMenuOpen(false);
-                  onDelete(mv.id);
-                }}
-              >
-                <Icon name="delete_outline" size={13} />
-                <span>{t("common.delete")}</span>
-              </button>
             </div>
           )}
         </div>
       </div>
-
-      {/* Template — custom dropdown with reload & hover-to-delete */}
-      <MVTemplateDropdown
-        value={mv.layoutId}
-        layout={layout}
-        addedLayouts={addedLayouts}
-        onSelect={(layoutId) => onUpdateLayout(mv.id, layoutId)}
-        onReloadTemplates={onReloadTemplates}
-        onDeleteTemplate={onDeleteTemplate}
-        isReloading={isReloadingTemplates}
-      />
 
       {/* Layout Preview — shown below template */}
       {layout && isSingleCameraLook && (() => {
@@ -3900,39 +3916,45 @@ const MVCard = memo(function MVCard({
           affectBackground={Boolean(mv.affectBackground)}
           slotGap={mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP}
           background={getMvBg(mv)}
+          look={(slotId) => slotLook(mv, slotId)}
+          sceneNames={mv.assignments}
+          onTapBox={(slotId) => onTapBox(mv.id, slotId)}
         />
       )}
 
-      {/* Studio Properties (Frame, Background, Spacing) — a complete-look template (Scripture
-          Circle/Arch/Gold Circle) is a single fixed OBS scene, not a slot grid, so none of the
-          generic frame/background/spacing styling applies to it; only the single camera-scene
-          picker above is relevant. */}
-      {!isSingleCameraLook && (
-      <div className="dock-mv-properties-group">
-        <button
-          type="button"
-          className={`dock-mv-properties-group__header ${propertiesOpen ? "dock-mv-properties-group__header--open" : ""}`}
-          onClick={() => setPropertiesOpen((prev) => !prev)}
-          aria-expanded={propertiesOpen}
-        >
-          <div className="dock-mv-properties-group__header-left">
-            <Icon name="palette" size={12} />
-            <span className="dock-mv-properties-group__title">
-              {t('multiview.styling', 'Styling & Spacing')}
-            </span>
-            {!propertiesOpen && (
-              <span className="dock-mv-properties-group__summary">
-                {mv.layoutFrameId ? (resolveFrame(mv.layoutFrameId)?.name ?? "Frame") : t('multiview.noFrame', 'No frame')}
-                {" · "}
-                {`${mv.margin ?? DEFAULT_MULTIVIEW_MARGIN}px margin · ${mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP}px gap`}
-              </span>
-            )}
-          </div>
-          <Icon name={propertiesOpen ? "expand_less" : "expand_more"} size={14} className="dock-mv-properties-group__chevron" />
-        </button>
+      <LayoutPanel
+        card={mv}
+        sceneCount={assignedCount + (mv.waitingScenes?.length ?? 0)}
+        ownLayouts={ownLayoutList}
+        plan={plan}
+        currentName={layout?.name}
+        busy={isGliding || isPushing}
+        canSaveMoment={!isSingleCameraLook && assignedCount > 0}
+        savingMoment={savingMoment}
+        onSavingMoment={setSavingMoment}
+        actions={quickActions(mv.id)}
+      />
 
-        {propertiesOpen && (
-          <div className="dock-mv-properties-group__body">
+      {sources}
+
+      {/* A complete-look template is one fixed OBS scene, so movement and styling do not apply to it. */}
+      {!isSingleCameraLook && (
+        <div className="dock-mv-rows">
+          <CardRow icon="fast_forward" label={t("multiview.transition", "Transition")} value={transitionSummary(mv, t)}>
+            <TransitionSettings
+              card={mv}
+              plan={plan}
+              ownLayouts={ownLayoutList}
+              bibleScenes={[...new Set([...(mv.autoVerse?.sceneName ? [mv.autoVerse.sceneName] : []), ...obsScenes.filter((name) => !/^MV:/i.test(name))])]}
+              actions={quickActions(mv.id)}
+            />
+          </CardRow>
+          <CardRow
+            icon="tune"
+            label={t("multiview.styleSpacing", "Style & spacing")}
+            onLocked={plan === "free" ? () => showUpgradeModal(t("multiview.styleNeedsBasic", "Frames, backgrounds and corners are on the Basic plan. Upgrade to use them.")) : undefined}
+            value={mv.layoutFrameId ? (resolveFrame(mv.layoutFrameId)?.name ?? t('multiview.frame', 'Frame')) : t('multiview.noFrame', 'No frame')}
+          >
             {/* Frames */}
             <div className="dock-mv-property">
               <span className="dock-mv-property__label">{t('multiview.frame', 'Frame')}</span>
@@ -4037,9 +4059,9 @@ const MVCard = memo(function MVCard({
                 </button>
               </div>
             </div>
-          </div>
-        )}
-      </div>
+            <StyleSettings card={mv} keepShape={keepsShape(mv)} actions={quickActions(mv.id)} />
+          </CardRow>
+        </div>
       )}
 
       <SpacingModal
@@ -4053,173 +4075,6 @@ const MVCard = memo(function MVCard({
         onClose={() => setShowSpacingModal(false)}
       />
 
-      {layout && isScriptureCircle && (
-        <div className="dock-mv-assign-section">
-          <div className="dock-mv-assign-header">
-            <Icon name="videocam" size={13} />
-            <span>{t('multiview.sceneAssignments')}</span>
-          </div>
-          <div className="dock-mv-property">
-            <span className="dock-mv-property__label">Camera scene</span>
-            <select
-              className="dock-mv-property__select dock-mv-property__select--visible"
-              value={mv.scriptureCircleCameraSceneName ?? ""}
-              onChange={(e) => onAssignScriptureCircleCamera(mv.id, e.target.value)}
-            >
-              <option value="">Use the theme's saved camera scene</option>
-              {scriptureCircleScenes.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </div>
-        </div>
-      )}
-
-      {layout && isScriptureArch && (
-        <div className="dock-mv-assign-section">
-          <div className="dock-mv-assign-header">
-            <Icon name="videocam" size={13} />
-            <span>{t('multiview.sceneAssignments')}</span>
-          </div>
-          <div className="dock-mv-property">
-            <span className="dock-mv-property__label">Camera scene</span>
-            <select
-              className="dock-mv-property__select dock-mv-property__select--visible"
-              value={mv.scriptureArchCameraSceneName ?? ""}
-              onChange={(e) => onAssignScriptureArchCamera(mv.id, e.target.value)}
-            >
-              <option value="">Use the theme's saved camera scene</option>
-              {scriptureArchScenes.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </div>
-        </div>
-      )}
-
-      {layout && isScriptureGoldCircle && (
-        <div className="dock-mv-assign-section">
-          <div className="dock-mv-assign-header">
-            <Icon name="videocam" size={13} />
-            <span>{t('multiview.sceneAssignments')}</span>
-          </div>
-          <div className="dock-mv-property">
-            <span className="dock-mv-property__label">Camera scene</span>
-            <select
-              className="dock-mv-property__select dock-mv-property__select--visible"
-              value={mv.scriptureGoldCircleCameraSceneName ?? ""}
-              onChange={(e) => onAssignScriptureGoldCircleCamera(mv.id, e.target.value)}
-            >
-              <option value="">Use the theme's saved camera scene</option>
-              {scriptureGoldCircleScenes.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </div>
-        </div>
-      )}
-
-      {layout && isScriptureGoldFrame && (
-        <div className="dock-mv-assign-section">
-          <div className="dock-mv-assign-header">
-            <Icon name="videocam" size={13} />
-            <span>{t('multiview.sceneAssignments')}</span>
-          </div>
-          <div className="dock-mv-property">
-            <span className="dock-mv-property__label">Camera scene</span>
-            <select
-              className="dock-mv-property__select dock-mv-property__select--visible"
-              value={mv.scriptureGoldFrameCameraSceneName ?? ""}
-              onChange={(e) => onAssignScriptureGoldFrameCamera(mv.id, e.target.value)}
-            >
-              <option value="">Use the theme's saved camera scene</option>
-              {scriptureGoldFrameScenes.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </div>
-        </div>
-      )}
-
-      {layout && isCustomLook && (
-        <div className="dock-mv-assign-section">
-          <div className="dock-mv-assign-header">
-            <Icon name="videocam" size={13} />
-            <span>{t('multiview.sceneAssignments')}</span>
-          </div>
-          <div className="dock-mv-property">
-            <span className="dock-mv-property__label">Camera scene</span>
-            <select
-              className="dock-mv-property__select dock-mv-property__select--visible"
-              value={mv.customLookCameraSceneName ?? ""}
-              onChange={(e) => onAssignCustomLookCamera(mv.id, e.target.value)}
-            >
-              <option value="">Choose a camera scene…</option>
-              {customLookScenes.map((name) => <option key={name} value={name}>{name}</option>)}
-            </select>
-          </div>
-        </div>
-      )}
-
-      {layout && isSingleCameraLook && (
-        <LookCameraAdjust
-          framing={mv.lookCameraFraming ?? resolveLookCamera(mv)?.baseFraming ?? DEFAULT_LOOK_CAMERA_FRAMING}
-          customised={Boolean(mv.lookCameraFraming)}
-          onChange={(framing) => onUpdateLookCameraFraming(mv.id, framing)}
-          onReset={() => onUpdateLookCameraFraming(mv.id, null)}
-        />
-      )}
-
-      {layout && !isSingleCameraLook && (<><div className="dock-mv-assign-section">
-        <div className="dock-mv-assign-header">
-          <Icon name="videocam" size={13} />
-          <span>{t('multiview.sceneAssignments')}</span>
-          <span className="dock-mv-assign-count">
-            {assignedCount}/{layout.slots.length}
-          </span>
-        </div>
-        {layout.slots.map((slot, slotIdx) => {
-          const val = mv.assignments[slot.id] ?? "";
-          const mode = mv.slotModes?.[slot.id] ?? "scene";
-          const framing = mv.slotFraming?.[slot.id] ?? DEFAULT_SLOT_FRAMING;
-          return (
-            <div key={slot.id}>
-              <SlotControl
-                slot={slot}
-                slotIndex={slotIdx}
-                value={val}
-                mode={mode}
-                framing={framing}
-                onSelect={() => setPickerSlot(slot.id)}
-                onChange={(v) => handleContentSelect(slot.id, v)}
-                onFramingChange={(_f) => setFramingSlot(slot.id)}
-                onRemove={() => onClearSlot(mv.id, slot.id)}
-                obsScenes={obsScenes}
-                obsSources={obsSources}
-              />
-              {/* Content Picker for this slot */}
-              {pickerSlot === slot.id && (
-                <ContentPicker
-                  open
-                  obsScenes={obsScenes}
-                  loading={obsContentLoading}
-                  onSelect={(v) => handleContentSelect(slot.id, v)}
-                  onClose={() => setPickerSlot(null)}
-                  excludeScenes={[mv.obsSceneName]}
-                />
-              )}
-              {/* Framing Editor for this slot */}
-              {framingSlot === slot.id && (
-                <FramingEditor
-                  open
-                  initialFraming={framing}
-                  slotWidth={slot.width}
-                  slotHeight={slot.height}
-                  selectedContentName={val}
-                  selectedContentMode={mode}
-                  onSave={(f) => handleFramingChange(slot.id, f)}
-                  onClose={() => setFramingSlot(null)}
-                />
-              )}
-            </div>
-          );
-        })}
-      </div>
-      </>
-      )}
-
       {/* Preview in OBS — per card */}
       <div className="dock-mv-card__actions">
         <button
@@ -4227,27 +4082,19 @@ const MVCard = memo(function MVCard({
           className={`dock-btn dock-btn--sm ${isPushing ? "dock-btn--loading" : "dock-btn--primary"}`}
           onClick={() => onPush(mv)}
           disabled={isPushing || isClearing || !allSlotsFilled}
-          style={{ flex: 1 }}
           title={isPushing ? t('multiview.previewing', 'Previewing…') : t('common.preview', 'Preview')}>
-          <Icon name="cast" size={14} />
+          <Icon name="visibility" size={16} />
           <span>{isPushing ? t('multiview.previewing', 'Previewing…') : t('common.preview', 'Preview')}</span>
         </button>
-        {isActive && (
-          <button
-            type="button"
-            className={`dock-btn dock-btn--sm ${isClearing ? "dock-btn--loading" : ""}`}
-            onClick={() => onClear(mv)}
-            disabled={isClearing || isPushing}
-            style={{
-              background: "transparent",
-              border: "1px solid var(--dock-border)",
-              color: "var(--dock-text-dim)",
-            }}
-            title={t('multiview.clearing')}>
-            <Icon name="visibility_off" size={14} />
-            <span>{isClearing ? t('multiview.clearing') : t('common.clear')}</span>
-          </button>
-        )}
+        <button
+          type="button"
+          className={`dock-btn dock-btn--sm dock-mv-card__clear${isClearing ? " dock-btn--loading" : ""}`}
+          onClick={() => onClear(mv)}
+          disabled={!isActive || isClearing || isPushing}
+        >
+          <Icon name="cleaning" size={16} />
+          <span>{isClearing ? t('multiview.clearing') : t('common.clear')}</span>
+        </button>
       </div>
     </div>
   );
@@ -4258,8 +4105,16 @@ const MVCard = memo(function MVCard({
 // ---------------------------------------------------------------------------
 
 function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
+  const [glidingId, setGlidingId] = useState<string | null>(null);
+  const glideBusyRef = useRef(false);
+  /** Cards waiting to move, and whether the move was asked for by a tap (a verse never rebuilds a scene). */
+  const glideNextRef = useRef(new Map<string, { quiet: boolean; done?: (moved: boolean) => void }>());
+  const [ownLayoutItems, setOwnLayoutItems] = useState<OwnLayout[]>([]);
+  const verseShownRef = useRef(false);
+  /** Background each card was last built with, to know when a layout change needs a rebuild. */
+  const builtStyleRef = useRef(new Map<string, string>());
   const { t } = useTranslation();
-  const [dockPlan, setDockPlan] = useState<string>(() => getDockPlan());
+  const [dockPlan, setDockPlan] = useState<string>(currentPlan);
   const [savedList, setSavedList] = useState<SavedMultiView[]>([]);
   const [obsScenes, setObsScenes] = useState<string[]>([]);
   const [obsSources, setObsSources] = useState<string[]>([]);
@@ -4268,7 +4123,6 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [pushingId, setPushingId] = useState<string | null>(null);
   const [clearingId, setClearingId] = useState<string | null>(null);
-  const [deleteTargetId, setDeleteTargetId] = useState<string | null>(null);
   const mountedRef = useRef(true);
   const feedbackTimer = useRef<ReturnType<typeof setTimeout>>(null);
   const obsScanBusyRef = useRef(false);
@@ -4281,8 +4135,8 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
 
   useEffect(() => {
     if (!isActive) return;
-    setDockPlan(getDockPlan());
-    const interval = window.setInterval(() => setDockPlan(getDockPlan()), 30_000);
+    setDockPlan(currentPlan());
+    const interval = window.setInterval(() => setDockPlan(currentPlan()), 30_000);
     return () => window.clearInterval(interval);
   }, [isActive]);
 
@@ -4595,10 +4449,15 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     let cancelled = false;
 
     const hydrate = async () => {
+      const own = readDockPreferenceList<OwnLayout>(OWN_LAYOUTS_KEY) ?? await loadDockPreferenceList<OwnLayout>(OWN_LAYOUTS_KEY) ?? [];
+      if (cancelled) return;
+      ownLayouts = own.map(buildOwnLayout);
+      setOwnLayoutItems(own);
+
       let snapshot = loadSavedSnapshot();
 
       // If the fast local copy is missing, give the durable user-scoped copy a
-      // chance to restore the cards before creating the first three defaults.
+      // chance to restore the cards before creating the defaults.
       if (!snapshot.hasStoredValue) {
         const durableItems = await loadDockPreferenceList<SavedMultiView>(STORAGE_KEY);
         if (cancelled) return;
@@ -4651,18 +4510,23 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       });
 
       const now = new Date().toISOString();
-      const cards: SavedMultiView[] = [...list];
-      // Seed only a brand-new store. If the user deliberately has an empty
-      // stored list, keep it empty. Never truncate saved cards to the first 3.
-      const shouldSeedDefaults = !snapshot.hasStoredValue || cards.length > 0;
-      while (shouldSeedDefaults && cards.length < 3) {
+      const cardNumber = (mv: SavedMultiView) => Number(/(\d+)$/.exec(mv.obsSceneName)?.[1] ?? Infinity);
+      const ordered = [...list].sort((a, b) => cardNumber(a) - cardNumber(b));
+      const cards = ordered.slice(0, MULTIVIEW_COUNT);
+      const retired = ordered.slice(MULTIVIEW_COUNT);
+      if (retired.length > 0 && snapshot.canPersist) {
+        const before = await loadDockPreferenceList<SavedMultiView>(RETIRED_CARDS_KEY) ?? [];
+        await saveDockPreferenceList(RETIRED_CARDS_KEY, [...before.filter((old) => !retired.some((mv) => mv.id === old.id)), ...retired]);
+        changed = true;
+      }
+      while (cards.length < MULTIVIEW_COUNT) {
         const n = cards.length + 1;
         const obsSceneName = nextObsSceneName(cards);
         cards.push({
           id: genId(),
           name: `${t('multiview.title')} ${n}`,
           obsSceneName,
-          layoutId: GALLERY_LAYOUTS[0]?.id ?? "",
+          layoutId: "quick:full",
           assignments: {},
           slotModes: {},
           slotFraming: {},
@@ -4889,28 +4753,6 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     commitSavedList(next);
   }, [commitSavedList]);
 
-  const handleUpdateLayout = useCallback((id: string, layoutId: string) => {
-    const selectedLayout = resolveLayout(layoutId, addedLayouts);
-    const next = savedListRef.current.map(m => m.id === id ? {
-      ...m,
-      layoutId,
-      assignments: {},
-      slotModes: {},
-      slotFraming: {},
-      slotThumbnails: {},
-      scriptureCircleCameraSceneName: undefined,
-      scriptureArchCameraSceneName: undefined,
-      scriptureGoldCircleCameraSceneName: undefined,
-      scriptureGoldFrameCameraSceneName: undefined,
-      customLookCameraSceneName: undefined,
-      lookCameraFraming: undefined,
-      layoutFrameId: selectedLayout?.defaultFrameId ?? null,
-      slotFrames: { ...(selectedLayout?.defaultSlotFrames ?? {}) },
-      updatedAt: new Date().toISOString(),
-    } : m);
-    commitSavedList(next);
-  }, [commitSavedList, addedLayouts]);
-
   const handleAssignScriptureCircleCamera = useCallback((id: string, sceneName: string) => {
     const next = savedListRef.current.map(m => m.id === id ? {
       ...m,
@@ -5079,92 +4921,6 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     commitSavedList(next);
   }, [commitSavedList]);
 
-  const handleDuplicate = useCallback((id: string) => {
-    const current = savedListRef.current;
-    const src = current.find(m => m.id === id);
-    if (!src) return;
-    const now = new Date().toISOString();
-    const dupe: SavedMultiView = {
-      ...src,
-      id: genId(),
-      name: `${src.name} (${t('multiview.copy')})`,
-      obsSceneName: nextObsSceneName(current),
-      assignments: { ...src.assignments },
-      background: { ...(src.background ?? DEFAULT_MV_BG) },
-      margin: src.margin ?? DEFAULT_MULTIVIEW_MARGIN,
-      affectBackground: Boolean(src.affectBackground),
-      slotGap: src.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP,
-      customSpacing: src.customSpacing,
-      createdAt: now,
-      updatedAt: now,
-    };
-    const next = [dupe, ...current];
-    commitSavedList(next);
-    showFeedback("success", `"${dupe.name}" created`);
-  }, [commitSavedList, showFeedback, t]);
-
-  const handleDeleteConfirmed = useCallback((id: string, deleteObsScene: boolean) => {
-    const current = savedListRef.current;
-    const mv = current.find(m => m.id === id);
-    const next = current.filter(m => m.id !== id);
-    commitSavedList(next);
-    setDeleteTargetId(null);
-
-    if (deleteObsScene && mv && dockObsClient.isConnected) {
-      dockObsClient.call("RemoveScene", { sceneName: mv.obsSceneName }).catch(() => { });
-    }
-
-    showFeedback("success", t('common.delete'));
-  }, [commitSavedList, showFeedback, t]);
-
-  const handleDelete = useCallback((id: string) => {
-    setDeleteTargetId(id);
-  }, []);
-
-  const [isReloadingTemplates, setIsReloadingTemplates] = useState(false);
-
-  const handleReloadLayouts = useCallback(async () => {
-    setIsReloadingTemplates(true);
-    try {
-      const remoteIds = await loadAddedLayoutIdsFromDockData();
-      const localIds = loadLocalAddedLayoutIds();
-      const merged = mergeAddedLayoutIds(localIds, remoteIds);
-      setAddedLayoutIds(merged);
-      saveLocalAddedLayoutIds(merged);
-      await refreshScriptureCircleThemes();
-      await refreshScriptureArchThemes();
-      await refreshScriptureGoldCircleThemes();
-      await refreshScriptureGoldFrameThemes();
-      void refreshObsScenes({ forceThumbnails: true });
-    } finally {
-      setTimeout(() => setIsReloadingTemplates(false), 400);
-    }
-  }, [refreshObsScenes, refreshScriptureCircleThemes, refreshScriptureArchThemes, refreshScriptureGoldCircleThemes, refreshScriptureGoldFrameThemes]);
-
-  const handleDeleteTemplate = useCallback((layoutId: string) => {
-    const currentLocal = loadLocalAddedLayoutIds();
-    currentLocal.delete(layoutId);
-    saveLocalAddedLayoutIds(currentLocal);
-    saveAddedLayoutIdsToDockData(currentLocal).catch(() => {});
-    setAddedLayoutIds(new Set(currentLocal));
-
-    const next = savedListRef.current.map((item) => {
-      if (item.layoutId !== layoutId) return item;
-      return {
-        ...item,
-        layoutId: "",
-        assignments: {},
-        slotModes: {},
-        slotFraming: {},
-        slotThumbnails: {},
-        layoutFrameId: null,
-        slotFrames: {},
-        updatedAt: new Date().toISOString(),
-      };
-    });
-    commitSavedList(next);
-  }, [commitSavedList]);
-
   // ════════════════════════════════════════════════════════════════════════
   // OBS Operations
   // ════════════════════════════════════════════════════════════════════════
@@ -5273,8 +5029,142 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     }, 80);
   }, [commitSavedList, resolveLookCamera, obsReady]);
 
+  // ── Moving the boxes ──
+  /** The scene to put in a box, with its round-corner helper scene made ready when the card uses one. */
+  const prepareBoxScene = useCallback(async (mv: SavedMultiView, sceneName: string): Promise<string> => {
+    const boxName = boxSceneName(mv, sceneName);
+    if (boxName === sceneName) return sceneName;
+    const inside = await dockObsClient.call("GetSceneItemList", { sceneName: boxName })
+      .catch(async () => {
+        await dockObsClient.call("CreateScene", { sceneName: boxName });
+        return { sceneItems: [] };
+      }) as { sceneItems?: unknown[] };
+    if (!inside.sceneItems?.length) await dockObsClient.call("CreateSceneItem", { sceneName: boxName, sourceName: sceneName, sceneItemEnabled: true });
+    const { filters } = await dockObsClient.call("GetSourceFilterList", { sourceName: boxName }) as { filters?: Array<{ filterName: string }> };
+    if (!filters?.some(filter => filter.filterName === CORNER_FILTER_NAME)) {
+      await dockObsClient.call("CreateSourceFilter", {
+        sourceName: boxName, filterName: CORNER_FILTER_NAME, filterKind: "mask_filter_v2",
+        filterSettings: { type: "mask_alpha_filter.effect", stretch: true, opacity: 1 },
+      });
+      await dockObsClient.call("SetSourceFilterEnabled", { sourceName: boxName, filterName: CORNER_FILTER_NAME, filterEnabled: false });
+    }
+    return boxName;
+  }, []);
+
+  /** Moves the boxes in OBS to match the card. False when the scene has to be built first. */
+  const arrangeCard = useCallback(async (mv: SavedMultiView, layout: GalleryLayout, durationMs: number): Promise<boolean> => {
+    mv = plainOnFree(mv);
+    const sceneName = mv.obsSceneName;
+    const bg = getMvBg(mv);
+    const size = await dockObsClient.getCanvasSize();
+    const canvas = { width: size.width || CANVAS_W, height: size.height || CANVAS_H };
+    const scaleX = canvas.width / CANVAS_W;
+    const scaleY = canvas.height / CANVAS_H;
+    const margin = mv.margin ?? DEFAULT_MULTIVIEW_MARGIN;
+    const slotGap = mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP;
+
+    const boxes: GlideTarget["boxes"] = [];
+    for (const slot of layout.slots) {
+      const assigned = mv.assignments[slot.id];
+      if (!assigned) continue;
+      const eff = calculateMultiviewMarginSlotRect(slot, margin, slotGap);
+      const rect = {
+        x: Math.round(eff.x * scaleX), y: Math.round(eff.y * scaleY),
+        width: Math.round(eff.width * scaleX), height: Math.round(eff.height * scaleY),
+      };
+      const boxName = await prepareBoxScene(mv, assigned);
+      const box = {
+        sceneName: boxName,
+        twinName: boxName === assigned ? helperSceneName(mv, assigned) : assigned,
+        rect, zIndex: slot.zIndex, ...slotLook(mv, slot.id, canvas.width / canvas.height),
+      };
+      if (boxName === assigned) {
+        boxes.push(box);
+        continue;
+      }
+      const landed = buildSlotItemTransform(canvas, box.shape?.(rect) ?? rect, box.framing);
+      const square = !mv.cornerRadius || rect.width >= canvas.width && rect.height >= canvas.height;
+      boxes.push({
+        ...box,
+        mask: {
+          sourceName: box.sceneName,
+          filterName: CORNER_FILTER_NAME,
+          file: slot.shape
+            ? await saveShapeMask(canvas, landed, slot.shape, rect)
+            : square ? undefined : await saveCornerMask(canvas, landed, (mv.cornerRadius ?? 0) * scaleX),
+          shaped: Boolean(slot.shape),
+          cropped: ["cropLeft", "cropRight", "cropTop", "cropBottom"].some(key => Number(landed[key]) > 0),
+        },
+      });
+    }
+    const used = boxes.map(box => box.sceneName);
+    const waiting = (mv.waitingScenes ?? []).map(scene => boxSceneName(mv, scene.sceneName));
+
+    const moved = await glideToLayout(dockObsClient, {
+      sceneName,
+      boxes,
+      waiting,
+      removed: (mv.placedScenes ?? []).filter(name => !used.includes(name) && !waiting.includes(name)),
+      backgroundSceneName: bg.type === "scene" ? bg.sceneName : undefined,
+      backgroundSourceName: `${mv.id}::BACKGROUND`,
+      frameSourceName: FRAME_SOURCE_NAME,
+      shadowSourceName: SHADOW_SOURCE_NAME,
+      shadowFile: mv.boxShadow ? await saveShadowPicture() : undefined,
+      style: mv.glideStyle,
+      canvas,
+      durationMs,
+      transform: buildSlotItemTransform,
+    });
+    if (!moved) return false;
+    commitSavedList(savedListRef.current.map(m => m.id === mv.id ? { ...m, placedScenes: [...used, ...waiting] } : m));
+
+    // The frames are one picture for the whole layout: redraw it now the boxes have landed.
+    const png = await generateCompositeFramePng(
+      layout, mv.layoutFrameId, mv.slotFrames, mv.frameThickness ?? 2, mv.frameCornerRadius ?? 0,
+      mv.frameOpacity ?? 100, mv.frameColor ?? "", margin, slotGap,
+    );
+    const file = png ? await saveFramePngToDisk(png) : null;
+    if (!file) return true;
+    let frameItemId = await dockObsClient.call("GetSceneItemId", { sceneName, sourceName: FRAME_SOURCE_NAME })
+      .then((item) => (item as { sceneItemId: number }).sceneItemId, () => null);
+    if (frameItemId === null) {
+      const settings = { inputName: FRAME_SOURCE_NAME, inputSettings: { file } };
+      frameItemId = await dockObsClient.call("CreateInput", { ...settings, sceneName, inputKind: "image_source", sceneItemEnabled: false })
+        .catch(async () => {
+          await dockObsClient.call("SetInputSettings", settings);
+          return dockObsClient.call("CreateSceneItem", { sceneName, sourceName: FRAME_SOURCE_NAME, sceneItemEnabled: false });
+        })
+        .then((item) => (item as { sceneItemId: number }).sceneItemId);
+    } else {
+      await dockObsClient.call("SetInputSettings", { inputName: FRAME_SOURCE_NAME, inputSettings: { file } });
+    }
+    await dockObsClient.callBatch([
+      {
+        requestType: "SetSceneItemTransform",
+        requestData: {
+          sceneName, sceneItemId: frameItemId,
+          sceneItemTransform: {
+            positionX: 0, positionY: 0, scaleX: 1, scaleY: 1, rotation: 0,
+            boundsType: "OBS_BOUNDS_STRETCH", boundsWidth: canvas.width, boundsHeight: canvas.height,
+            boundsAlignment: 0, cropLeft: 0, cropTop: 0, cropRight: 0, cropBottom: 0,
+          },
+        },
+      },
+      { requestType: "SetSceneItemLocked", requestData: { sceneName, sceneItemId: frameItemId, sceneItemLocked: true } },
+      { requestType: "SetSceneItemEnabled", requestData: { sceneName, sceneItemId: frameItemId, sceneItemEnabled: true } },
+    ], 0);
+    return true;
+  }, [commitSavedList, prepareBoxScene]);
+
+  const showLocked = useCallback((needs: LayoutPlan) => {
+    showUpgradeModal(needs === "growth"
+      ? t("multiview.needsGrowth", "This part of Multi-View is on the Growth plan. Upgrade to use it.")
+      : t("multiview.needsBasic", "Free includes the Full layout. Upgrade to Basic to put two scenes together."));
+  }, [t]);
+
   const handlePush = useCallback(async (mv: SavedMultiView) => {
-    if (!(await requireEntitlement("multiview", 0))) return;
+    if (!planHasLayout(currentPlan(), mv.layoutId)) { showLocked(layoutPlan(mv.layoutId)); return; }
+    mv = plainOnFree(mv);
     await ensureObsConnected();
     if (!dockObsClient.isConnected) return;
 
@@ -5528,7 +5418,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         const assignedMode = mv.slotModes?.[slot.id] ?? "scene";
         try {
           const created = await dockObsClient.call("CreateSceneItem", {
-            sceneName, sourceName: assigned, sceneItemEnabled: true,
+            sceneName, sourceName: await prepareBoxScene(mv, assigned), sceneItemEnabled: true,
           }) as { sceneItemId: number };
           if (created.sceneItemId >= 0) {
             const sourceSize = await getSceneItemSourceSize(sceneName, created.sceneItemId);
@@ -5540,7 +5430,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       }
 
       // ── Phase 1.5: Generate composite frame overlay (one transparent PNG with all frames) ──
-      const frameSourceName = "MCE · Frames";
+      const frameSourceName = FRAME_SOURCE_NAME;
       const pngBytes = await generateCompositeFramePng(
         layout,
         mv.layoutFrameId,
@@ -5620,27 +5510,10 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
           const effY = Math.round(eff.y * scaleY);
           const effW = Math.round(eff.width * scaleX);
           const effH = Math.round(eff.height * scaleY);
-          const tx = calculateSlotTransform(
-            sourceSize.width, sourceSize.height,
-            { x: effX, y: effY, width: effW, height: effH },
-            { mode: framing.displayMode, focalX: framing.focalX ?? 0.5, focalY: framing.focalY ?? 0.5, zoom: framing.zoom ?? 1 },
-          );
-          const hasCrop = (tx.cropLeft ?? 0) > 0 || (tx.cropRight ?? 0) > 0 || (tx.cropTop ?? 0) > 0 || (tx.cropBottom ?? 0) > 0;
           await dockObsClient.call("SetSceneItemTransform", {
             sceneName,
             sceneItemId: entry.sceneItemId,
-            sceneItemTransform: {
-              positionX: hasCrop ? effX : tx.positionX,
-              positionY: hasCrop ? effY : tx.positionY,
-              scaleX: tx.scaleX ?? tx.scale,
-              scaleY: tx.scaleY ?? tx.scale,
-              rotation: 0,
-              boundsType: "OBS_BOUNDS_NONE",
-              cropLeft: Math.round(tx.cropLeft ?? 0),
-              cropRight: Math.round(tx.cropRight ?? 0),
-              cropTop: Math.round(tx.cropTop ?? 0),
-              cropBottom: Math.round(tx.cropBottom ?? 0),
-            },
+            sceneItemTransform: buildSlotItemTransform(sourceSize, { x: effX, y: effY, width: effW, height: effH }, framing),
           });
         }
       }
@@ -5676,6 +5549,15 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
 
       try { await dockObsClient.call("SetCurrentPreviewScene", { sceneName }); } catch { }
 
+      if (keepsShape(mv) || hasShapes(mv.layoutId) || mv.cornerRadius || mv.boxShadow) await arrangeCard(mv, layout, 0);
+      const placedScenes = Object.values(mv.assignments).filter(Boolean).map(name => boxSceneName(mv, name));
+      commitSavedList(savedListRef.current.map(m => m.id === mv.id ? { ...m, placedScenes } : m));
+      // Helper scenes for boxes this card no longer has.
+      const kept = new Set([...placedScenes, ...(mv.waitingScenes ?? []).map(scene => boxSceneName(mv, scene.sceneName))]);
+      for (const old of mv.placedScenes ?? []) {
+        if (old.startsWith(`${mv.obsSceneName} box - `) && !kept.has(old)) await dockObsClient.call("RemoveScene", { sceneName: old }).catch(() => { });
+      }
+      builtStyleRef.current.set(mv.id, JSON.stringify([getMvBg(mv), mv.affectBackground]));
       showFeedback("success", `"${sceneName}" previewed in OBS`);
       refreshObsScenes({ forceThumbnails: true });
     } catch (err) {
@@ -5683,7 +5565,203 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     } finally {
       if (mountedRef.current) setPushingId(null);
     }
-  }, [ensureScene, refreshObsScenes, showFeedback, t, addedLayouts, scriptureCircleThemes, scriptureArchThemes, scriptureGoldCircleThemes, scriptureGoldFrameThemes, customLooks, customLookCameraScenes]);
+  }, [ensureScene, showLocked, prepareBoxScene, arrangeCard, refreshObsScenes, showFeedback, commitSavedList, t, addedLayouts, scriptureCircleThemes, scriptureArchThemes, scriptureGoldCircleThemes, scriptureGoldFrameThemes, customLooks, customLookCameraScenes]);
+
+  /** Saves the card and moves its boxes. One move at a time; during a move only the last request is kept. */
+  const moveCard = useCallback((next: SavedMultiView, quiet = false, done?: (moved: boolean) => void) => {
+    commitSavedList(savedListRef.current.map(m => m.id === next.id ? { ...next, updatedAt: new Date().toISOString() } : m));
+    glideNextRef.current.set(next.id, { quiet, done });
+    if (glideBusyRef.current) return;
+    glideBusyRef.current = true;
+    void (async () => {
+      const queue = glideNextRef.current;
+      try {
+        while (queue.size > 0) {
+          const [id, request] = [...queue][0];
+          queue.delete(id);
+          const card = savedListRef.current.find(m => m.id === id);
+          const layout = card && resolveLayout(card.layoutId, addedLayouts);
+          if (!card || !layout) continue;
+          setGlidingId(id);
+          if (!planHasLayout(currentPlan(), card.layoutId)) continue;
+          if (request.quiet) {
+            if (!dockObsClient.isConnected) continue;
+          } else {
+            await ensureObsConnected();
+            if (!dockObsClient.isConnected) continue;
+          }
+          const built = await dockObsClient.call("GetSceneItemList", { sceneName: card.obsSceneName })
+            .then((list) => ((list as { sceneItems?: unknown[] }).sceneItems?.length ?? 0) > 0, () => false);
+          const style = builtStyleRef.current.get(id);
+          const sameStyle = request.quiet || style === undefined || style === JSON.stringify([getMvBg(card), card.affectBackground]);
+          const moved = built && sameStyle && await arrangeCard(card, layout, card.glideMs ?? DEFAULT_GLIDE_MS);
+          // First time, or the background changed: the scene has to be built.
+          if (!moved && !request.quiet) await handlePush(card);
+          request.done?.(moved);
+        }
+      } catch (err) {
+        queue.clear();
+        showFeedback("error", err instanceof Error ? err.message : t("multiview.previewFailed", "Preview failed"));
+      } finally {
+        glideBusyRef.current = false;
+        setGlidingId(null);
+      }
+    })();
+  }, [addedLayouts, arrangeCard, commitSavedList, handlePush, showFeedback, t]);
+
+  /** A move the operator asked for. It also ends any automatic move, so clearing the verse leaves it alone. */
+  const moveByHand = useCallback((next: SavedMultiView) => {
+    if (!planHasLayout(currentPlan(), next.layoutId)) { showLocked(layoutPlan(next.layoutId)); return; }
+    const card = { ...next, autoReturn: undefined };
+    const layout = resolveLayout(card.layoutId, addedLayouts);
+    const missing = (layout?.slots.length ?? 0) - Object.values(card.assignments).filter(Boolean).length;
+    if (missing > 0) {
+      commitSavedList(savedListRef.current.map(m => m.id === card.id ? card : m));
+      showFeedback("error", t("multiview.quickNeedsScenes", "Scenes still to choose for this layout: {{count}}. The screen has not changed.", { count: missing }));
+      return;
+    }
+    moveCard(card);
+  }, [addedLayouts, commitSavedList, moveCard, showFeedback, showLocked, t]);
+
+  const ownLayoutList = useMemo(() => ownLayoutItems.map(buildOwnLayout), [ownLayoutItems]);
+
+  const handleQuickLayout = useCallback((id: string, layoutId: string) => {
+    const layout = resolveLayout(layoutId, addedLayouts);
+    const mv = savedListRef.current.find(m => m.id === id);
+    if (!layout || !mv) return;
+    moveByHand({ ...mv, ...moveScenesToLayout(mv, resolveLayout(mv.layoutId, addedLayouts), layout) });
+  }, [addedLayouts, moveByHand]);
+
+  const handleTapBox = useCallback((id: string, slotId: string) => {
+    const mv = savedListRef.current.find(m => m.id === id);
+    const layout = mv && resolveLayout(mv.layoutId, addedLayouts);
+    const next = mv && layout && makeBoxBig(mv, layout, slotId);
+    if (next) moveByHand(next);
+  }, [addedLayouts, moveByHand]);
+
+  /** Two boxes trade places. With more, the next scene moves into the first box. */
+  const handleSwap = useCallback((id: string) => {
+    const mv = savedListRef.current.find(m => m.id === id);
+    const layout = mv && resolveLayout(mv.layoutId, addedLayouts);
+    if (!mv || !layout) return;
+    const [first, ...rest] = scenesOnCard({ ...mv, waitingScenes: undefined }, layout);
+    if (rest.length > 0) moveByHand({ ...mv, ...moveScenesToLayout(mv, layout, layout, [...rest, first]) });
+  }, [addedLayouts, moveByHand]);
+
+  const handleMoment = useCallback((id: string, momentId: string) => {
+    const mv = savedListRef.current.find(m => m.id === id);
+    if (!planHasMoments(currentPlan())) { showLocked("growth"); return; }
+    const moment = mv?.moments?.find(entry => entry.id === momentId);
+    const layout = moment && resolveLayout(moment.layoutId, addedLayouts);
+    if (!mv || !moment || !layout) return;
+    const gone = obsContentLoaded ? moment.scenes.find(scene => !obsScenes.includes(scene.sceneName)) : undefined;
+    if (gone) {
+      showFeedback("error", t("multiview.momentSceneGone", "The scene \"{{scene}}\" is no longer in OBS. The screen has not changed.", { scene: gone.sceneName }));
+      return;
+    }
+    moveByHand({ ...mv, ...moveScenesToLayout(mv, resolveLayout(mv.layoutId, addedLayouts), layout, moment.scenes) });
+  }, [addedLayouts, moveByHand, obsContentLoaded, obsScenes, showFeedback, showLocked, t]);
+
+  const quickActions = useCallback((id: string): QuickPanelActions => {
+    const card = () => savedListRef.current.find(m => m.id === id);
+    const save = (change: Partial<SavedMultiView>) => {
+      commitSavedList(savedListRef.current.map(m => m.id === id ? { ...m, ...change, updatedAt: new Date().toISOString() } : m));
+    };
+    return {
+      onLocked: showLocked,
+      onLayout: (layoutId) => handleQuickLayout(id, layoutId),
+      onMoment: (momentId) => handleMoment(id, momentId),
+      onSettings: (settings) => {
+        const mv = card();
+        if (!mv) return;
+        const changesPicture = "keepShape" in settings || "cornerRadius" in settings || "boxShadow" in settings;
+        if (!changesPicture) { save(settings); return; }
+        moveCard({ ...mv, ...settings }, true, (moved) => {
+          if (!moved) showFeedback("success", t("multiview.previewToApply", "Saved. Press Preview to use it."));
+        });
+      },
+      onAutoVerse: (change) => {
+        const mv = card();
+        if (!mv) return;
+        const scenes = scenesOnCard(mv, resolveLayout(mv.layoutId, addedLayouts));
+        const usable = obsScenes.filter(name => !/^MV:/i.test(name)).map(sceneName => ({ sceneName }));
+        const autoVerse = { enabled: false, ...mv.autoVerse, ...change };
+        autoVerse.sceneName ||= findBibleScene(scenes) ?? findBibleScene(usable);
+        const missing = autoVerse.enabled && autoVerse.sceneName && !scenes.some(scene => scene.sceneName === autoVerse.sceneName);
+        const next = {
+          ...mv,
+          autoVerse,
+          ...(missing ? { waitingScenes: [...(mv.waitingScenes ?? []), { sceneName: autoVerse.sceneName! }] } : {}),
+        };
+        save(next);
+        if (!autoVerse.enabled || !mv.placedScenes?.length) return;
+        // Use the new choice now, not at the next verse: open for the verse that is up, or close the empty Bible box.
+        const find = (layoutId: string) => (planHasLayout(currentPlan(), layoutId) ? resolveLayout(layoutId, addedLayouts) : undefined);
+        const moved = verseShownRef.current
+          ? showVerseLayout(hideVerseLayout(next, find) ?? next, find)
+          : closeEmptyVerse(next, find);
+        if (moved) moveCard(moved, true);
+      },
+      onSaveMoment: (name) => {
+        const mv = card();
+        const layout = mv && resolveLayout(mv.layoutId, addedLayouts);
+        if (!mv || !layout || !Object.values(mv.assignments).some(Boolean)) {
+          showFeedback("error", t("multiview.assignBeforePush"));
+          return;
+        }
+        const moments = mv.moments ?? [];
+        const same = moments.find(entry => entry.name.toLowerCase() === name.toLowerCase());
+        const moment = captureMoment(same?.id ?? `moment:${genId()}`, name, mv, layout);
+        save({ moments: same ? moments.map(entry => entry === same ? moment : entry) : [...moments, moment] });
+        showFeedback("success", t("multiview.momentSaved", "\"{{name}}\" saved", { name }));
+      },
+      onDeleteMoment: (momentId) => save({ moments: card()?.moments?.filter(entry => entry.id !== momentId) }),
+      onSaveOwn: async (own) => {
+        const editing = ownLayoutItems.some(entry => entry.id === own.id);
+        if (!planHasLayout(currentPlan(), "own:")) { showLocked("growth"); return false; }
+        const next = editing ? ownLayoutItems.map(entry => entry.id === own.id ? own : entry) : [...ownLayoutItems, own];
+        ownLayouts = next.map(buildOwnLayout);
+        setOwnLayoutItems(next);
+        await saveDockPreferenceList(OWN_LAYOUTS_KEY, next);
+        return true;
+      },
+      onDeleteOwn: (layoutId) => {
+        const user = savedListRef.current.find(m => m.layoutId === layoutId || m.autoReturn?.layoutId === layoutId
+          || m.autoVerse?.layoutId === layoutId || m.moments?.some(entry => entry.layoutId === layoutId));
+        if (user) {
+          showFeedback("error", t("multiview.ownLayoutInUse", "\"{{name}}\" still uses this layout. Choose another there first.", { name: user.name }));
+          return;
+        }
+        const next = ownLayoutItems.filter(entry => `own:${entry.id}` !== layoutId);
+        ownLayouts = next.map(buildOwnLayout);
+        setOwnLayoutItems(next);
+        void saveDockPreferenceList(OWN_LAYOUTS_KEY, next);
+      },
+    };
+  }, [addedLayouts, commitSavedList, handleMoment, handleQuickLayout, moveCard, obsScenes, ownLayoutItems, showFeedback, showLocked, t]);
+
+  // ── Make room when a verse shows, and close up again when it is cleared ──
+  const cardsReady = savedList.length > 0;
+  const syncVerseRef = useRef<() => void>(() => { });
+  syncVerseRef.current = () => {
+    const find = (layoutId: string) => (planHasLayout(currentPlan(), layoutId) ? resolveLayout(layoutId, addedLayouts) : undefined);
+    // Without Growth nothing opens for a verse, but a card that is already open still closes.
+    if (verseShownRef.current && !planHasMoments(currentPlan())) return;
+    for (const { id } of savedListRef.current.filter(m => m.autoVerse?.enabled || m.autoReturn)) {
+      const card = savedListRef.current.find(m => m.id === id);
+      // A card that was never put in OBS stays as it is.
+      if (!card?.placedScenes?.length) continue;
+      const next = verseShownRef.current ? showVerseLayout(card, find) : hideVerseLayout(card, find);
+      if (next) moveCard(next, true);
+    }
+  };
+  useEffect(() => {
+    if (!cardsReady) return;
+    return dockObsClient.onBibleShownChange((shown) => {
+      verseShownRef.current = shown;
+      syncVerseRef.current();
+    });
+  }, [cardsReady]);
 
   const handleClear = useCallback(async (mv: SavedMultiView) => {
     await ensureObsConnected();
@@ -5721,32 +5799,9 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   // Render
   // ════════════════════════════════════════════════════════════════════════
 
-  const deleteTarget = deleteTargetId ? savedList.find(m => m.id === deleteTargetId) : null;
-  const multiviewEntitlement = checkEntitlementSync("multiview", dockPlan);
-
-  if (!multiviewEntitlement.allowed) {
-    return (
-      <div className="dock-mv-tab" role="status">
-        <div style={{ padding: "32px 20px", textAlign: "center" }}>
-          <Icon name="lock" size={36} />
-          <div style={{ fontSize: 14, fontWeight: 700, margin: "14px 0 8px" }}>
-            {t("upgrade.multiviewRequired", "Multi-View requires Basic plan or higher")}
-          </div>
-          <div style={{ fontSize: 11, color: "var(--dock-text-dim)", lineHeight: 1.5, marginBottom: 18 }}>
-            {t("upgrade.multiviewDescription", "Build broadcast layouts with multiple camera, scripture, and media views.")}
-          </div>
-          <button
-            type="button"
-            className="dock-btn dock-btn--primary dock-btn--sm dock-upgrade-plan-btn"
-            onClick={() => showUpgradeModal(t("upgrade.multiviewRequiredMessage", "Upgrade to Basic or higher to enable Multi-View."))}
-          >
-            <Icon name="upgrade" size={14} />
-            <span>{t("upgrade.upgradePlan", "Upgrade Plan")}</span>
-          </button>
-        </div>
-      </div>
-    );
-  }
+  // dockPlan: the cards are drawn again when the plan changes.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const shownCards = useMemo(() => savedList.map(plainOnFree), [savedList, dockPlan]);
 
   return (
     <div className="dock-mv-tab">
@@ -5763,11 +5818,10 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
 
       {/* ── Cards ── */}
       <div className="dock-mv-tab__list">
-        {savedList.map((mv, idx) => (
+        {shownCards.map((mv) => (
           <MVCard
             key={mv.id}
             mv={mv}
-            index={idx}
             isActive={obsScenes.includes(mv.obsSceneName)}
             obsScenes={obsScenes}
             obsSources={obsSources}
@@ -5778,7 +5832,6 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
             onPush={handlePush}
             onClear={handleClear}
             onUpdateName={handleUpdateName}
-            onUpdateLayout={handleUpdateLayout}
             onUpdateBackground={handleUpdateBackground}
             onAssign={handleAssign}
             onAssignSlotFraming={handleAssignSlotFraming}
@@ -5799,23 +5852,15 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
             onUpdateMargin={handleUpdateMargin}
             onUpdateSlotGap={handleUpdateSlotGap}
             onUpdateAffectBackground={handleUpdateAffectBackground}
-            onDuplicate={handleDuplicate}
-            onDelete={handleDelete}
-            onReloadTemplates={handleReloadLayouts}
-            onDeleteTemplate={handleDeleteTemplate}
-            isReloadingTemplates={isReloadingTemplates}
+            isGliding={glidingId === mv.id}
+            ownLayoutList={ownLayoutList}
+            plan={dockPlan}
+            quickActions={quickActions}
+            onTapBox={handleTapBox}
+            onSwap={handleSwap}
           />
         ))}
       </div>
-
-      {/* ── Delete Confirmation Modal ── */}
-      {deleteTarget && (
-        <DeleteModal
-          mvName={deleteTarget.name}
-          onConfirm={(deleteObs) => handleDeleteConfirmed(deleteTarget.id, deleteObs)}
-          onCancel={() => setDeleteTargetId(null)}
-        />
-      )}
     </div>
   );
 }

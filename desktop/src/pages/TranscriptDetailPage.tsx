@@ -1362,7 +1362,6 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
         {/* Tabs */}
         <div className="detail-tabs">
           <button className="tab-btn active" title="Transcript">Transcript</button>
-          <button className="tab-btn" title="Summary BETA">Summary <span className="beta-tag">BETA</span></button>
         </div>
       </div>
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { resolveLineCountAnchorVerse, selectLineCountVerses } from "./dockBibleVerseLines";
+import { dropOldTwoLineDefault, resolveLineCountAnchorVerse, resolveShownVerseRange, selectLineCountVerses, startingVerseLines } from "./dockBibleVerseLines";
 
 const chapter = (count: number) =>
   Array.from({ length: count }, (_, index) => ({ verse: index + 1, text: `v${index + 1}` }));
@@ -52,5 +52,57 @@ describe("selectLineCountVerses", () => {
 
   it("returns null for an empty chapter", () => {
     expect(selectLineCountVerses([], 4, 2)).toBeNull();
+  });
+});
+
+describe("starting lines", () => {
+  it("starts both views at one line", () => {
+    expect(startingVerseLines({})).toEqual({ fullscreen: 1, lowerThird: 1 });
+    expect(startingVerseLines({ overlayMode: "fullscreen" })).toEqual({ fullscreen: 1, lowerThird: 1 });
+  });
+
+  it("drops the old two-line full screen default once", () => {
+    const old = { overlayMode: "fullscreen", verseLineCount: 2, fullscreenVerseLineCount: 2, lowerThirdVerseLineCount: 1 };
+    expect(startingVerseLines(dropOldTwoLineDefault(old))).toEqual({ fullscreen: 1, lowerThird: 1 });
+    expect(startingVerseLines(dropOldTwoLineDefault({ overlayMode: "fullscreen", verseLineCount: 2 })).fullscreen).toBe(1);
+  });
+
+  it("keeps two lines when the church picks it afterwards", () => {
+    const picked = { fullscreenVerseLineCount: 2, oneLineDefault: true };
+    expect(startingVerseLines(dropOldTwoLineDefault(picked)).fullscreen).toBe(2);
+  });
+
+  it("keeps every other saved choice", () => {
+    const saved = { overlayMode: "lower-third", verseLineCount: 2, fullscreenVerseLineCount: 3, lowerThirdVerseLineCount: 2 };
+    expect(startingVerseLines(dropOldTwoLineDefault(saved))).toEqual({ fullscreen: 3, lowerThird: 2 });
+  });
+});
+
+describe("resolveShownVerseRange", () => {
+  const verses = chapter(11);
+
+  it("follows the clicked verse and the line count", () => {
+    expect(resolveShownVerseRange(verses, 2, 1)).toBeNull();
+    expect(resolveShownVerseRange(verses, 2, 2)).toEqual({ start: 2, end: 3 });
+    expect(resolveShownVerseRange(verses, 2, 3)).toEqual({ start: 2, end: 4 });
+    expect(resolveShownVerseRange(verses, 7, 3)).toEqual({ start: 7, end: 9 });
+  });
+
+  it("stops at the last verse of the chapter", () => {
+    expect(resolveShownVerseRange(verses, 10, 4)).toEqual({ start: 10, end: 11 });
+    expect(resolveShownVerseRange(verses, 11, 3)).toBeNull();
+  });
+
+  it("shows nothing when no verse in this chapter is clicked", () => {
+    expect(resolveShownVerseRange(verses, null, 3)).toBeNull();
+    expect(resolveShownVerseRange(verses, 40, 3)).toBeNull();
+    expect(resolveShownVerseRange([], 2, 3)).toBeNull();
+  });
+
+  it("covers a typed range longer than the line count, until the verse or count changes", () => {
+    const sent = { verse: 1, verseEnd: 10, lineCount: 4 };
+    expect(resolveShownVerseRange(verses, 1, 4, sent)).toEqual({ start: 1, end: 10 });
+    expect(resolveShownVerseRange(verses, 2, 4, sent)).toEqual({ start: 2, end: 5 });
+    expect(resolveShownVerseRange(verses, 1, 1, sent)).toBeNull();
   });
 });

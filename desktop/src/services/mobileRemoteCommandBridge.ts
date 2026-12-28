@@ -3,6 +3,7 @@ import { obsService } from "./obsService";
 import { BUILTIN_THEMES } from "../bible/themes/builtinThemes";
 import type { BibleTheme, BibleTranslation } from "../bible/types";
 import { dockObsClient } from "../dock/dockObsClient";
+import { runRouteSends } from "../dock/routeSends";
 import { lowerThirdObsService } from "../lowerthirds/lowerThirdObsService";
 import { LT_THEMES } from "../lowerthirds/themes";
 import { getChapter, searchBible } from "../bible/bibleData";
@@ -1726,12 +1727,13 @@ async function handleLowerThirdCommand(command: Extract<MobileCommand, { type: "
   ));
 
   if (validTargets.length > 0) {
-    await Promise.all(validTargets.map((target) => (
-      lowerThirdObsService.pushToScene(target.sceneName, theme, values, true, false, size)
-    )));
-    if (route.syncPresentation && !validTargets.some((target) => target.sceneName === "MCE Presentation")) {
-      await lowerThirdObsService.pushToScene("MCE Presentation", theme, values, true, false, size);
-    }
+    // The chosen scenes and MCE Presentation change together, and one that fails does not stop the others.
+    const sceneNames = new Set(validTargets.map((target) => target.sceneName));
+    if (route.syncPresentation) sceneNames.add("MCE Presentation");
+    await runRouteSends([...sceneNames].map((sceneName) => ({
+      name: sceneName,
+      run: () => lowerThirdObsService.pushToScene(sceneName, theme, values, true, false, size),
+    })));
     return;
   }
 

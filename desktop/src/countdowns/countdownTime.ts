@@ -140,7 +140,8 @@ export function buildLive(input: CountdownContentInput): ThemeLive {
   // What a dial needs to run on its own to the end of the second (see themes/layout/dial.ts).
   if (duration > 0 && kind !== "timeofday") live.step = 1 / duration;
   if (input.paused) live.paused = true;
-  if (kind === "countup") live.countsUp = true;
+  // Below zero the time grows, so sub-second digits run upwards too.
+  if (kind === "countup" || (kind === "countdown" && input.value < 0)) live.countsUp = true;
   if (hasWarn) {
     live.level = warnLevel(kind, input.value, duration, yellow, red) as WarnLevel;
   }

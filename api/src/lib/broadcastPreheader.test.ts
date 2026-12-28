@@ -17,4 +17,15 @@ describe("broadcast preview text", () => {
     const { html } = adminBroadcastEmail(base);
     expect(html).toContain("{{brand.appName}} - Free live Q&A");
   });
+
+  it("is still found by mail apps that skip hidden parts, with blanks before the body", () => {
+    const { html } = adminBroadcastEmail({ ...base, preheader: "Thank you for serving" });
+    const body = html.slice(html.indexOf("<body"));
+    const read = body
+      .replace(/<div style="[^"]*(display:none|opacity:0|visibility:hidden)[^"]*"[^>]*>[\s\S]*?<\/div>/g, "")
+      .replace(/<[^>]+>/g, "")
+      .trim();
+    expect(read.startsWith("Thank you for serving&#847;")).toBe(true);
+    expect(read.indexOf("Hi")).toBeGreaterThan(300);
+  });
 });

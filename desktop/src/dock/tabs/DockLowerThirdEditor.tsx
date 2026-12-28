@@ -58,7 +58,7 @@ import {
   refreshChurchInfo,
   refreshMinistry,
 } from "../../services/ministryStore";
-import { describeField } from "../../lowerthirds/fieldGuide";
+import { describeField, isMainTextField } from "../../lowerthirds/fieldGuide";
 import { looksLikeLongTextField } from "../../lowerthirds/graphicPackages";
 import type { ChurchThemeLike } from "../../lowerthirds/churchDefaults";
 import { applyChurchDefaults, churchAwareDefaults, sameValues } from "../../lowerthirds/churchDefaults";
@@ -66,7 +66,7 @@ import { speakerValuesFor } from "../../lowerthirds/speakerFill";
 import { getSafeFileName, saveToDisk } from "../dockUploadService";
 import GivingBankFields, { hasGivingBankFields, isGivingBankFieldKey } from "../components/GivingBankFields";
 import Icon from "../DockIcon";
-import DockMotionControls, { DockSlotScopeToggle } from "./DockMotionControls";
+import DockMotionControls, { DockSlotScopeToggle, isStyleSelect } from "./DockMotionControls";
 import { PER_KEY, isCycleTheme } from "../../lowerthirds/cycleSet";
 import DockGraphicPreviewModal from "../components/DockGraphicPreviewModal";
 import DockSceneRouteSendControl from "../components/DockSceneRouteSendControl";
@@ -200,6 +200,12 @@ function isKineticTheme(theme: LowerThirdTheme): boolean {
 // fields (giving lines, links, timers), so each field is shown with its own label.
 function isGraphicsTheme(theme: LowerThirdTheme): boolean {
   return Array.isArray(theme.tags) && theme.tags.includes("Graphics");
+}
+
+/** Short messages get a small box; long ones (Scripture, quotes) grow up to 8 lines, then scroll. */
+function textBoxRows(text: string): number {
+  const lines = text.split("\n").reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 34)), 0);
+  return Math.min(8, Math.max(3, lines));
 }
 
 const dockFieldLabelStyle: React.CSSProperties = {
@@ -1204,15 +1210,16 @@ export default function DockLowerThirdEditor({
                     const guide = describeField(v);
                     const resetTo = themeDefaultValues[v.key] ?? "";
                     const canReset = (variableValues[v.key] ?? "") !== resetTo;
+                    const hideLabel = isMainTextField(v);
                     const isLongTextField = !!v.multiline
                       || looksLikeLongTextField(v.key, v.label || "")
                       || (variableValues[v.key] ?? "").length > 60;
                     return (
                       <div className="dock-lt-field-row" key={v.key} style={{ display: "block" }}>
-                        <div style={dockFieldHeadStyle}>
-                          <label style={{ ...dockFieldLabelStyle, margin: 0 }} htmlFor={`dock-lt-field-${v.key}`} title={guide.hint || undefined}>
+                        {(!hideLabel || canReset) && <div style={hideLabel ? { ...dockFieldHeadStyle, justifyContent: "flex-end" } : dockFieldHeadStyle}>
+                          {!hideLabel && <label style={{ ...dockFieldLabelStyle, margin: 0 }} htmlFor={`dock-lt-field-${v.key}`} title={guide.hint || undefined}>
                             {guide.heading}
-                          </label>
+                          </label>}
                           <span style={{ display: "inline-flex", alignItems: "center", gap: 6, minWidth: 0 }}>
                             {canReset && (
                               <button
@@ -1225,13 +1232,14 @@ export default function DockLowerThirdEditor({
                               </button>
                             )}
                           </span>
-                        </div>
+                        </div>}
                         {isLongTextField ? (
                           <textarea
                             id={`dock-lt-field-${v.key}`}
+                            aria-label={hideLabel ? guide.heading : undefined}
                             className="dock-lt-field-input"
-                            rows={6}
-                            style={{ width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit", lineHeight: 1.45, minHeight: 130 }}
+                            rows={textBoxRows(variableValues[v.key] ?? "")}
+                            style={{ width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit", lineHeight: 1.45, minHeight: 0 }}
                             value={variableValues[v.key] ?? ""}
                             onChange={(e) => setVariableValues((prev) => ({ ...prev, [v.key]: e.target.value }))}
                             placeholder={guide.heading}
@@ -1267,9 +1275,10 @@ export default function DockLowerThirdEditor({
                       </div>
                     );
                   })}
-                {/* Select-type variables as dropdowns (skip internal animation controls) */}
+                {/* Select-type variables as dropdowns (skip internal animation controls). Motion graphics
+                    keep only the content ones here; alignment, text size… are in Style & timing. */}
                 {theme.variables
-                  .filter((v) => v.type === "select" && v.key !== "state" && v.key !== "animMode")
+                  .filter((v) => v.type === "select" && v.key !== "state" && v.key !== "animMode" && !(kineticTheme && isStyleSelect(v)))
                   .map((v) => (
                     <div className="dock-lt-field-row" key={v.key} style={graphicsTheme ? { display: "block" } : undefined}>
                       {graphicsTheme && (
@@ -1496,15 +1505,16 @@ export default function DockLowerThirdEditor({
           className="dock-btn dock-btn--sm dock-lt-preview-btn"
           onClick={() => setShowPreview(true)}
           title="Preview this lower third with your text and styles (nothing is sent to OBS) · P"
+          aria-label="Preview"
         >
-          <Icon name="visibility" size={14} />
-          <span>Preview</span>
+          <Icon name="visibility" size={16} />
         </button>
         <DockSceneRouteSendControl
           route={sceneRoute}
           onRouteChange={onUpdateSceneRoute}
           onSend={handleSend}
           sending={sending}
+          iconName="send"
           disabled={sending}
           className="dock-btn dock-btn--sm dock-btn--primary dock-lt-send-btn"
           shortcutHint={`${PRIMARY_KEY_LABEL}+Enter`}
@@ -1513,11 +1523,11 @@ export default function DockLowerThirdEditor({
         {onAnimateOut && (
           <button
             type="button"
-            className={`dock-btn dock-btn--sm ${sending ? "dock-btn--loading" : ""}`}
+            className={`dock-btn dock-btn--sm dock-lt-out-btn ${sending ? "dock-btn--loading" : ""}`}
             onClick={handleAnimateOut}
             disabled={sending}
             title={`${t("lowerThird.animateOut")} · ${PRIMARY_KEY_LABEL}+Shift+Enter`}>
-            <Icon name="animation" size={14} />
+            <Icon name="movie" size={16} />
             <span>{t("lowerThird.animateOut")}</span>
           </button>
         )}

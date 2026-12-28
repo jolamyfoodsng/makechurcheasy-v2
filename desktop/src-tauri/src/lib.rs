@@ -47,7 +47,7 @@ use quick_xml::de::from_str as from_xml_str;
 use scraper::{Html, Selector};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fs::{self, File};
 use std::io::{Read, Seek, SeekFrom, Write};
 use std::net::{SocketAddr, TcpStream, UdpSocket};
@@ -1229,7 +1229,8 @@ fn overlay_content_type_for_extension(extension: Option<&str>) -> &'static str {
     match extension {
         Some("html") => "text/html; charset=utf-8",
         Some("css") => "text/css; charset=utf-8",
-        Some("js") => "application/javascript; charset=utf-8",
+        Some("js" | "mjs") => "application/javascript; charset=utf-8",
+        Some("wasm") => "application/wasm",
         Some("json") => "application/json; charset=utf-8",
         Some("png") => "image/png",
         Some("jpg") | Some("jpeg") => "image/jpeg",
@@ -1477,36 +1478,88 @@ fn parse_byte_range(range_header: &str, file_size: u64) -> Result<(u64, u64), ()
     Ok((start, end))
 }
 
+fn respond_overlay_internal_error(request: tiny_http::Request) {
+    let _ = request.respond(
+        tiny_http::Response::from_string("Internal Server Error")
+            .with_status_code(500)
+            .with_header(overlay_header("Access-Control-Allow-Origin", "*")),
+    );
+}
+
 fn respond_overlay_file_request(request: tiny_http::Request, file_path: &Path, content_type: &str) {
+    let opened = File::open(file_path).and_then(|file| {
+        let size = file.metadata()?.len();
+        Ok((file, size))
+    });
+    match opened {
+        Ok((file, size)) => respond_overlay_stream(request, file, size, content_type),
+        Err(_) => respond_overlay_internal_error(request),
+    }
+}
+
+/// Heavy screen files (scripts, fonts, images, the phone remote, the KJV text) are
+/// already packed inside the program for the main window, so the installer does
+/// not carry a second copy. The overlay server reads them from there.
+/// HTML pages stay on disk and are never served from here.
+static EMBEDDED_OVERLAY_ASSETS: OnceLock<(tauri::AppHandle, HashSet<String>)> = OnceLock::new();
+
+fn is_embedded_overlay_path(path: &str) -> bool {
+    let shared = path == "bible-kjv.json"
+        || [
+            "assets/",
+            "fonts/",
+            "mobile/",
+            "logos/",
+            "templates/",
+            "lower_thirds_images/",
+            "app_icons/",
+        ]
+        .iter()
+        .any(|prefix| path.starts_with(prefix));
+    shared && !path.to_ascii_lowercase().ends_with(".html") && is_safe_relative_path(Path::new(path))
+}
+
+fn init_embedded_overlay_assets(app: &tauri::AppHandle) {
+    // Empty in dev, where Vite serves these files.
+    let paths: HashSet<String> = app
+        .asset_resolver()
+        .iter()
+        .map(|(path, _)| path.trim_start_matches('/').to_string())
+        .filter(|path| is_embedded_overlay_path(path))
+        .collect();
+    println!("[Overlay Server] {} shared files available inside the app", paths.len());
+    let _ = EMBEDDED_OVERLAY_ASSETS.set((app.clone(), paths));
+}
+
+/// The packed file for a request path, or None when the app does not contain it.
+fn embedded_overlay_asset_path(clean: &str) -> Option<String> {
+    let decoded = urlencoding::decode(clean).ok()?.into_owned();
+    let (_, paths) = EMBEDDED_OVERLAY_ASSETS.get()?;
+    (is_embedded_overlay_path(&decoded) && paths.contains(&decoded)).then_some(decoded)
+}
+
+fn respond_embedded_overlay_asset(request: tiny_http::Request, path: String) {
+    let content_type =
+        overlay_content_type_for_extension(Path::new(&path).extension().and_then(|e| e.to_str()));
+    let asset = EMBEDDED_OVERLAY_ASSETS
+        .get()
+        .and_then(|(app, _)| app.asset_resolver().get(path));
+    match asset {
+        Some(asset) => {
+            let size = asset.bytes.len() as u64;
+            respond_overlay_stream(request, std::io::Cursor::new(asset.bytes), size, content_type);
+        }
+        None => respond_overlay_internal_error(request),
+    }
+}
+
+fn respond_overlay_stream<R: Read + Seek + Send + 'static>(
+    request: tiny_http::Request,
+    file: R,
+    file_size: u64,
+    content_type: &str,
+) {
     let range_header = overlay_header_value(&request, "Range");
-    let file = match File::open(file_path) {
-        Ok(file) => file,
-        Err(_) => {
-            let _ = request.respond(
-                tiny_http::Response::from_string("Internal Server Error")
-                    .with_status_code(500)
-                    .with_header(
-                        tiny_http::Header::from_bytes("Access-Control-Allow-Origin", "*").unwrap(),
-                    ),
-            );
-            return;
-        }
-    };
-
-    let file_size = match file.metadata() {
-        Ok(metadata) => metadata.len(),
-        Err(_) => {
-            let _ = request.respond(
-                tiny_http::Response::from_string("Internal Server Error")
-                    .with_status_code(500)
-                    .with_header(
-                        tiny_http::Header::from_bytes("Access-Control-Allow-Origin", "*").unwrap(),
-                    ),
-            );
-            return;
-        }
-    };
-
     if let Some(range_header) = range_header {
         match parse_byte_range(&range_header, file_size) {
             Ok((start, end)) => {
@@ -1588,7 +1641,13 @@ fn respond_overlay_file_request(request: tiny_http::Request, file_path: &Path, c
         return;
     }
 
-    let response = tiny_http::Response::from_file(file)
+    let response = tiny_http::Response::new(
+        tiny_http::StatusCode(200),
+        Vec::new(),
+        file,
+        usize::try_from(file_size).ok(),
+        None,
+    )
         .with_header(overlay_header("Content-Type", content_type))
         .with_header(overlay_header("Accept-Ranges", "bytes"))
         .with_header(overlay_header("Access-Control-Allow-Origin", "*"))
@@ -1812,49 +1871,120 @@ fn studio_ffmpeg_command(executable: &Path) -> std::process::Command {
     std::process::Command::new(executable)
 }
 
-fn studio_video_is_browser_compatible(ffprobe: &Path, input: &Path) -> bool {
-    let output = match studio_ffmpeg_command(ffprobe)
-        .args([
-            "-v", "error", "-show_entries", "format=format_name:stream=codec_type,codec_name,pix_fmt",
-            "-of", "json",
-        ])
+/// What `ffmpeg -i` reports about a media file. Reading it from FFmpeg itself
+/// means the app does not have to ship FFprobe as a second 32 MB program.
+#[derive(Debug, Default, PartialEq)]
+pub(crate) struct MediaSummary {
+    pub container: String,
+    pub duration_sec: Option<f64>,
+    pub video_codec: Option<String>,
+    pub pixel_format: Option<String>,
+    pub width: Option<u32>,
+    pub height: Option<u32>,
+    pub audio_codec: Option<String>,
+}
+
+pub(crate) fn read_media_summary(ffmpeg: &Path, input: &Path) -> Option<MediaSummary> {
+    // With no output file FFmpeg prints the details and then exits with an
+    // error, so the exit status says nothing; a missing "Input #0" does.
+    let output = studio_ffmpeg_command(ffmpeg)
+        .args(["-hide_banner", "-nostdin", "-i"])
         .arg(input)
         .output()
-    {
-        Ok(output) if output.status.success() => output,
-        _ => return false,
-    };
+        .ok()?;
+    parse_media_summary(&String::from_utf8_lossy(&output.stderr))
+}
 
-    let Ok(metadata) = serde_json::from_slice::<serde_json::Value>(&output.stdout) else {
+fn parse_media_summary(report: &str) -> Option<MediaSummary> {
+    let mut summary = MediaSummary::default();
+    let mut found_input = false;
+    for line in report.lines() {
+        if let Some(rest) = line.strip_prefix("Input #0, ") {
+            summary.container = rest.split(", from '").next().unwrap_or_default().to_string();
+            found_input = true;
+            continue;
+        }
+        if !found_input {
+            continue;
+        }
+        let line = line.trim_start();
+        if let Some(rest) = line.strip_prefix("Duration: ") {
+            summary.duration_sec = rest.split(',').next().and_then(parse_ffmpeg_duration);
+        } else if line.starts_with("Stream #0:") {
+            if let Some((_, details)) = line.split_once(": Video: ") {
+                if summary.video_codec.is_none() {
+                    let fields = split_outside_brackets(details);
+                    summary.video_codec = first_word(fields.first());
+                    summary.pixel_format = first_word(fields.get(1));
+                    if let Some((width, height)) = fields.iter().skip(1).find_map(|field| parse_frame_size(field)) {
+                        summary.width = Some(width);
+                        summary.height = Some(height);
+                    }
+                }
+            } else if let Some((_, details)) = line.split_once(": Audio: ") {
+                if summary.audio_codec.is_none() {
+                    summary.audio_codec = first_word(split_outside_brackets(details).first());
+                }
+            }
+        }
+    }
+    found_input.then_some(summary)
+}
+
+fn first_word(field: Option<&String>) -> Option<String> {
+    field?
+        .split(|c: char| c.is_whitespace() || c == '(')
+        .find(|word| !word.is_empty())
+        .map(str::to_string)
+}
+
+/// Split on commas, ignoring those inside () and [], e.g. "yuv420p(tv, bt709)".
+fn split_outside_brackets(text: &str) -> Vec<String> {
+    let mut parts = vec![String::new()];
+    let mut depth = 0i32;
+    for c in text.chars() {
+        match c {
+            '(' | '[' => depth += 1,
+            ')' | ']' => depth -= 1,
+            _ => {}
+        }
+        if c == ',' && depth <= 0 {
+            parts.push(String::new());
+        } else if let Some(part) = parts.last_mut() {
+            part.push(c);
+        }
+    }
+    parts.into_iter().map(|part| part.trim().to_string()).collect()
+}
+
+fn parse_frame_size(field: &str) -> Option<(u32, u32)> {
+    let (width, height) = field.split_whitespace().next()?.split_once('x')?;
+    Some((width.parse().ok()?, height.parse().ok()?))
+}
+
+fn parse_ffmpeg_duration(value: &str) -> Option<f64> {
+    let mut parts = value.trim().splitn(3, ':');
+    let hours: f64 = parts.next()?.parse().ok()?;
+    let minutes: f64 = parts.next()?.parse().ok()?;
+    let seconds: f64 = parts.next()?.parse().ok()?;
+    Some(hours * 3600.0 + minutes * 60.0 + seconds)
+}
+
+fn studio_video_is_browser_compatible(ffmpeg: &Path, input: &Path) -> bool {
+    let Some(media) = read_media_summary(ffmpeg, input) else {
         return false;
     };
-    let format = metadata
-        .get("format")
-        .and_then(|value| value.get("format_name"))
-        .and_then(serde_json::Value::as_str)
-        .unwrap_or_default();
     // MP4/MOV, WebM and Matroska containers all play directly in the webview.
-    let is_mp4 = format
+    let is_mp4 = media
+        .container
         .split(',')
         .any(|name| matches!(name, "mp4" | "webm" | "matroska"));
-    let streams = metadata.get("streams").and_then(serde_json::Value::as_array);
-    let Some(streams) = streams else { return false };
-    let video = streams.iter().find(|stream| {
-        stream.get("codec_type").and_then(serde_json::Value::as_str) == Some("video")
-    });
-    let audio = streams.iter().find(|stream| {
-        stream.get("codec_type").and_then(serde_json::Value::as_str) == Some("audio")
-    });
-    let Some(video) = video else { return false };
-    let video_codec = video.get("codec_name").and_then(serde_json::Value::as_str);
-    let pixel_format = video.get("pix_fmt").and_then(serde_json::Value::as_str);
-    let audio_supported = audio
-        .map(|stream| {
-            matches!(
-                stream.get("codec_name").and_then(serde_json::Value::as_str),
-                Some("aac" | "mp3" | "opus" | "vorbis" | "flac")
-            )
-        })
+    let video_codec = media.video_codec.as_deref();
+    let pixel_format = media.pixel_format.as_deref();
+    let audio_supported = media
+        .audio_codec
+        .as_deref()
+        .map(|codec| matches!(codec, "aac" | "mp3" | "opus" | "vorbis" | "flac"))
         .unwrap_or(true);
 
     is_mp4
@@ -1870,7 +2000,6 @@ fn prepare_studio_video(
     uploads_dir: &Path,
     file_name: &str,
     ffmpeg: &Path,
-    ffprobe: &Path,
 ) -> Result<StudioVideoPreparation, String> {
     let input = if media_refs::is_reference_name(file_name) {
         media_refs::resolve_reference_name(file_name).ok_or_else(|| {
@@ -1882,7 +2011,7 @@ fn prepare_studio_video(
     if !input.is_file() {
         return Err("The selected video file is no longer in the media library. Import it again, then try once more.".to_string());
     }
-    if studio_video_is_browser_compatible(ffprobe, &input) {
+    if studio_video_is_browser_compatible(ffmpeg, &input) {
         return Ok(StudioVideoPreparation { file_name: file_name.to_string(), converted: false });
     }
 
@@ -1945,10 +2074,9 @@ async fn prepare_studio_video_for_program(
     let safe_file_name = validate_upload_basename(&file_name)?;
     let uploads_dir = app_dir()?.join("uploads");
     let ffmpeg = studio_ffmpeg_path(&app, if cfg!(target_os = "windows") { "ffmpeg.exe" } else { "ffmpeg" })?;
-    let ffprobe = studio_ffmpeg_path(&app, if cfg!(target_os = "windows") { "ffprobe.exe" } else { "ffprobe" })?;
 
     tauri::async_runtime::spawn_blocking(move || {
-        prepare_studio_video(&uploads_dir, &safe_file_name, &ffmpeg, &ffprobe)
+        prepare_studio_video(&uploads_dir, &safe_file_name, &ffmpeg)
     })
     .await
     .map_err(|error| format!("Studio video preparation stopped unexpectedly: {error}"))?
@@ -9454,6 +9582,13 @@ fn start_overlay_server(resource_dir: std::path::PathBuf) -> u16 {
                 resource_dir.join(clean)
             };
 
+            if !file_path.is_file() {
+                if let Some(path) = embedded_overlay_asset_path(clean) {
+                    std::thread::spawn(move || respond_embedded_overlay_asset(request, path));
+                    continue;
+                }
+            }
+
             // Flutter's client-side routes must resolve back to the PWA entry
             // point when opened directly from Safari or from a Home Screen
             // shortcut (for example /mobile/connection).
@@ -10280,6 +10415,7 @@ pub fn run() {
                 }
             }
 
+            init_embedded_overlay_assets(app.handle());
             let overlay_port = start_overlay_server(serve_dir);
             println!("[Tauri] Overlay server started on port {}", overlay_port);
 
@@ -10598,4 +10734,39 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod smaller_app_tests {
+    use super::*;
+
+    #[test]
+    fn reads_an_mp4_report() {
+        let report = "Input #0, mov,mp4,m4a,3gp,3g2,mj2, from '/tmp/a, from b.mp4':\n  Duration: 00:01:02.50, start: 0.000000, bitrate: 1205 kb/s\n  Stream #0:0[0x1](und): Video: h264 (High) (avc1 / 0x31637661), yuv420p(tv, bt709, progressive), 1920x1080 [SAR 1:1 DAR 16:9], 1200 kb/s, 30 fps\n  Stream #0:1[0x2](und): Audio: aac (LC) (mp4a / 0x6134706D), 48000 Hz, stereo, fltp\nAt least one output file must be specified\n";
+        let media = parse_media_summary(report).unwrap();
+        assert_eq!(media.container, "mov,mp4,m4a,3gp,3g2,mj2");
+        assert_eq!(media.duration_sec, Some(62.5));
+        assert_eq!(media.video_codec.as_deref(), Some("h264"));
+        assert_eq!(media.pixel_format.as_deref(), Some("yuv420p"));
+        assert_eq!((media.width, media.height), (Some(1920), Some(1080)));
+        assert_eq!(media.audio_codec.as_deref(), Some("aac"));
+    }
+
+    #[test]
+    fn handles_missing_details_and_unreadable_files() {
+        let media = parse_media_summary("Input #0, png_pipe, from 'x.png':\n  Duration: N/A, bitrate: N/A\n  Stream #0:0: Video: png, rgba(pc), 800x600, 25 fps\n").unwrap();
+        assert_eq!(media.duration_sec, None);
+        assert_eq!((media.width, media.height), (Some(800), Some(600)));
+        assert_eq!(parse_media_summary("x.mp4: Invalid data found when processing input\n"), None);
+    }
+
+    #[test]
+    fn only_shared_heavy_files_come_from_inside_the_app() {
+        for path in ["assets/a.js", "fonts/CMG Sans/a.ttf", "mobile/main.dart.js", "logos/a.png", "bible-kjv.json"] {
+            assert!(is_embedded_overlay_path(path), "{path}");
+        }
+        for path in ["index.html", "mobile/index.html", "assets/../secret.js", "tmp-quotes.json", "uploads/a.png"] {
+            assert!(!is_embedded_overlay_path(path), "{path}");
+        }
+    }
 }

@@ -4,6 +4,27 @@ import Icon from "../DockIcon";
 export const DOCK_ONBOARDING_KEY = "mce_dock_onboarding_completed_v1";
 export const DOCK_ONBOARDING_COMPLETED_EVENT = "mce-dock-onboarding-completed";
 
+/** Put on anything the tour must wait for (setup steps). */
+export const DOCK_TOUR_WAIT_ATTRIBUTE = "data-dock-tour-wait";
+const START_TOUR_EVENT = "mce-start-dock-tour";
+
+/** A dialog or setup steps are on screen: the tour must not open on top of them. */
+function isDockTourBlocked(): boolean {
+  return document.querySelector(`[aria-modal="true"], [${DOCK_TOUR_WAIT_ATTRIBUTE}]`) !== null;
+}
+
+/** Call when a dialog or setup steps close: starts the tour if it was waiting for them. */
+export function startDockTourIfPending(): void {
+  window.setTimeout(() => {
+    try {
+      if (localStorage.getItem(DOCK_ONBOARDING_KEY) === "true") return;
+    } catch {
+      return;
+    }
+    if (!isDockTourBlocked()) window.dispatchEvent(new CustomEvent(START_TOUR_EVENT));
+  }, 300);
+}
+
 interface TourStep {
   targetSelector: string;
   title: string;
@@ -39,7 +60,7 @@ export const DockOnboardingTour: React.FC = () => {
       if (completed !== "true") {
         // Small delay so dock UI finishes mounting
         const timer = setTimeout(() => {
-          setIsOpen(true);
+          if (!isDockTourBlocked()) setIsOpen(true);
         }, 600);
         return () => clearTimeout(timer);
       }
@@ -54,8 +75,8 @@ export const DockOnboardingTour: React.FC = () => {
       setCurrentStep(0);
       setIsOpen(true);
     };
-    window.addEventListener("mce-start-dock-tour", handleReplay);
-    return () => window.removeEventListener("mce-start-dock-tour", handleReplay);
+    window.addEventListener(START_TOUR_EVENT, handleReplay);
+    return () => window.removeEventListener(START_TOUR_EVENT, handleReplay);
   }, []);
 
   // Update target rect on step change, resize, scroll

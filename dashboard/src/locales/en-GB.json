@@ -181,10 +181,10 @@
       "hasAccount": "Already have an account?",
       "logIn": "Log in",
       "emailAlreadyRegistered": "This email is already registered. Please sign in with your password, or use \"Forgot password?\" to reset it.",
-      "passwordMinLength": "Password must be at least 6 characters",
+      "passwordMinLength": "Password must be at least 8 characters",
       "namePlaceholder": "John Doe",
       "churchPlaceholder": "Grace Community",
-      "passwordPlaceholder": "6+ characters",
+      "passwordPlaceholder": "8+ characters",
       "emailPlaceholder": "Email address",
       "accountCreated": "Account created successfully!"
     },

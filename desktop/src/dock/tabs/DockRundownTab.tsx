@@ -13,6 +13,9 @@ import { dockObsClient } from "../dockObsClient";
 import { ensureObsConnected } from "../obsConnectionGuard";
 import { isPresentationLinkTarget, type DockPresentationOutputTarget } from "../dockPresentationTarget";
 import { useDockSceneRoute } from "../dockSceneRouting";
+import { settleRouteSends } from "../routeSends";
+import { DOCK_COUNTDOWN_SOURCE_NAME } from "./dockCountdownScene";
+import { describeTargets, newSessionId, sendCountdownUpdate } from "./countdownLiveSession";
 import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
 import {
   MESSAGE_COLORS,
@@ -133,6 +136,8 @@ export default function DockRundownTab({
   const rundownsRef = useRef(rundowns);
   const sceneRouteRef = useRef(sceneRoute);
   const pushChainRef = useRef<Promise<void>>(Promise.resolve());
+  /** The page that is open in the output, so time and message changes update it instead of reloading it. */
+  const openPageRef = useRef<{ session: string; targets: string } | null>(null);
   liveRef.current = live;
   onStreamRef.current = onStream;
   designsRef.current = designs;
@@ -177,16 +182,32 @@ export default function DockRundownTab({
         const design = resolveDesign(state.timer.designId, designsRef.current);
         const baseUrl = getOverlayBaseUrlSync();
         const targets = resolveRundownTargets(sceneRouteRef.current, design.obs.sceneName);
-        if (mode === "show") {
-          for (const t of targets) await hideRundownSource(t.contentSourceName, t.sceneName).catch(() => { });
-          const bgUrl = rundownBackgroundUrl(design, baseUrl, Date.now());
-          for (const t of targets) await ensureRundownSource(t.backgroundSourceName, bgUrl, t.sceneName, { setTransform: true });
-          await sleep(280);
-        }
         const payload = buildRundownPayload(state, design, baseUrl, { reveal: mode === "show", now: Date.now() });
-        const url = rundownOverlayUrl(payload, baseUrl);
-        for (const t of targets) await ensureRundownSource(t.contentSourceName, url, t.sceneName, { setTransform: mode === "show" });
-        if (targetsIncludePresentationContent(targets)) await applyPresentationVisibility();
+        const open = openPageRef.current;
+        if (
+          mode === "update" && open && open.targets === describeTargets(targets)
+          && await sendCountdownUpdate((type, data) => dockObsClient.call(type as never, data as never), open.session, payload)
+        ) return;
+
+        const session = newSessionId();
+        const url = rundownOverlayUrl({ ...payload, session }, baseUrl);
+        const bgUrl = rundownBackgroundUrl(design, baseUrl, Date.now());
+        // Every output starts at the same moment; one that fails does not stop the others.
+        const { error } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
+          name: target.sceneName,
+          run: async () => {
+            if (target.contentSourceName !== DOCK_COUNTDOWN_SOURCE_NAME) await dockObsClient.requireRouteScene(target.sceneName);
+            if (mode === "show") {
+              await hideRundownSource(target.contentSourceName, target.sceneName).catch(() => { });
+              await ensureRundownSource(target.backgroundSourceName, bgUrl, target.sceneName, { setTransform: true });
+              await sleep(280);
+            }
+            await ensureRundownSource(target.contentSourceName, url, target.sceneName, { setTransform: mode === "show" });
+            if (targetsIncludePresentationContent([target])) await applyPresentationVisibility();
+          },
+        }))));
+        openPageRef.current = { session, targets: describeTargets(targets) };
+        if (error) setNotice(error);
       } catch (err) {
         console.warn("[DockRundown] Failed to push to OBS:", err);
         setNotice("Could not update OBS.");
@@ -202,10 +223,11 @@ export default function DockRundownTab({
         if (!dockObsClient.isConnected) return;
         const design = resolveDesign(state?.timer?.designId, designsRef.current);
         const targets = resolveRundownTargets(sceneRouteRef.current, design.obs.sceneName);
-        for (const t of targets) {
-          await hideRundownSource(t.backgroundSourceName, t.sceneName).catch(() => { });
-          await hideRundownSource(t.contentSourceName, t.sceneName).catch(() => { });
-        }
+        openPageRef.current = null;
+        await Promise.all(targets.flatMap((target) => [
+          hideRundownSource(target.backgroundSourceName, target.sceneName).catch(() => { }),
+          hideRundownSource(target.contentSourceName, target.sceneName).catch(() => { }),
+        ]));
       } catch (err) {
         console.warn("[DockRundown] Failed to hide from OBS:", err);
       }

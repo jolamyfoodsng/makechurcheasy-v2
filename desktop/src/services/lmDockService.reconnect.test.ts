@@ -155,6 +155,26 @@ describe("LmDockService reconnection and connection watchdog", () => {
     expect(snap.inactivityPrompt ?? null).toBeNull();
   });
 
+  it("keeps the verses already heard through a reconnect, and clears them for a new session", async () => {
+    const first = service.startListening();
+    await vi.advanceTimersByTimeAsync(100);
+    await first;
+    const harness = service as unknown as { snapshot: LmDockSnapshot };
+    const heard = [{ book: "John", chapter: 3, verse: 16 }] as unknown as LmDockSnapshot["queue"];
+    harness.snapshot = { ...harness.snapshot, queue: heard };
+
+    const reconnect = service.startListening(undefined, { reconnect: true });
+    await vi.advanceTimersByTimeAsync(100);
+    await reconnect;
+    expect(service.getSnapshot().queue).toEqual(heard);
+
+    service.stopListening();
+    const again = service.startListening();
+    await vi.advanceTimersByTimeAsync(8_000);
+    await again;
+    expect(service.getSnapshot().queue).toEqual([]);
+  });
+
   describe("catches a session that goes quiet while it says listening", () => {
     type Cb<T> = (event: { payload: T }) => void;
     let onLevel: Cb<{ level: number }>;

@@ -26,6 +26,8 @@ type Audience =
   | "expired_trials"
   | "inactive_7d"
   | "inactive_30d"
+  | "used_weekend"
+  | `last_${string}d`
   | "active_7d"
   | "active_30d"
   | "never_opened_app"
@@ -43,12 +45,19 @@ const AUDIENCES: Array<{ value: Audience; label: string; hint: string }> = [
   { value: "just_subscribed", label: "New subscribers", hint: "Subscribed in the last 14 days" },
   { value: "cancelled_users", label: "Cancelled", hint: "Users who cancelled their subscription" },
   { value: "expired_trials", label: "Expired trials", hint: "Trial ended without upgrading" },
+  { value: "used_weekend", label: "Used the app this weekend", hint: "Activity on the latest Saturday or Sunday" },
+  { value: "last_4d", label: "Active in the last… days", hint: "Choose the number of days below" },
   { value: "active_7d", label: "Active in the last 7 days", hint: "Signed in or used the app in the last week" },
   { value: "active_30d", label: "Active in the last 30 days", hint: "Signed in or used the app in the last month" },
   { value: "inactive_7d", label: "Inactive for 7 days", hint: "No activity in the last week" },
   { value: "inactive_30d", label: "Inactive for 30 days", hint: "No activity in the last month" },
   { value: "never_opened_app", label: "Never opened the app", hint: "Signed up but never opened the desktop app" },
 ];
+
+/** Any `last_<n>d` value is the one "last… days" choice, whatever number is in it. */
+function findAudience(value: string) {
+  return AUDIENCES.find((a) => a.value === (value.startsWith("last_") ? "last_4d" : value));
+}
 
 type BodyMode = "text" | "html";
 
@@ -737,7 +746,8 @@ export default function AdminBroadcastEmailPage() {
     }
   }
 
-  const audienceEntry = AUDIENCES.find((a) => a.value === form.audience);
+  const audienceEntry = findAudience(form.audience);
+  const lastDays = form.audience.startsWith("last_") ? form.audience.slice(5, -1) : null;
   const isSelectedUsers = form.audience === "selected_users";
   const selectedVersions = isSelectedUsers ? [] : parseVersionList(form.appVersions);
   const selectedEmails = parseEmailList(form.recipientEmails);
@@ -966,14 +976,32 @@ export default function AdminBroadcastEmailPage() {
             <select
               id="broadcast-audience"
               className="adm-input w-full"
-              value={form.audience}
+              value={lastDays === null ? form.audience : "last_4d"}
               onChange={(e) => updateForm({ audience: e.target.value as Audience })}
             >
               {AUDIENCES.map((a) => (
                 <option key={a.value} value={a.value}>{a.label}</option>
               ))}
             </select>
-            {audienceEntry ? <p className="adm-hint">{audienceEntry.hint}</p> : null}
+            {lastDays !== null ? (
+              <div className="mt-2">
+                <label className="adm-label" htmlFor="broadcast-days">Number of days</label>
+                <input
+                  id="broadcast-days"
+                  type="number"
+                  min={1}
+                  max={365}
+                  className="adm-input w-full"
+                  value={lastDays}
+                  onChange={(e) => updateForm({ audience: `last_${e.target.value.replace(/\D/g, "").slice(0, 3)}d` })}
+                />
+                <p className="adm-hint">
+                  {Number(lastDays) >= 1 && Number(lastDays) <= 365
+                    ? `People who used the app in the last ${lastDays} day(s)`
+                    : "Enter a number from 1 to 365"}
+                </p>
+              </div>
+            ) : audienceEntry ? <p className="adm-hint">{audienceEntry.hint}</p> : null}
             {!isSelectedUsers ? (
               <p className="adm-hint">
                 Not sure yet?{" "}
@@ -1197,7 +1225,9 @@ export default function AdminBroadcastEmailPage() {
                     <span>
                       {c.audience === "selected_users"
                         ? (c.recipientEmails || []).slice(0, 2).join(", ") + ((c.recipientEmails?.length || 0) > 2 ? ` +${(c.recipientEmails?.length || 0) - 2}` : "")
-                        : AUDIENCES.find((a) => a.value === c.audience)?.label || c.audience}
+                        : c.audience.startsWith("last_")
+                        ? `Active in the last ${c.audience.slice(5, -1)} day(s)`
+                        : findAudience(c.audience)?.label || c.audience}
                     </span>
                   </div>
                   <div className="mt-2.5 grid grid-cols-3 gap-2">
@@ -1310,7 +1340,7 @@ export default function AdminBroadcastEmailPage() {
           <div className="mt-3 space-y-1.5 rounded-lg border border-[var(--mce-admin-border)] p-3.5 text-[13px]">
             <p>
               <span className="text-[var(--mce-admin-text-muted)]">Audience:</span>{" "}
-              <span className="font-medium text-[var(--mce-admin-text)]">{isSelectedUsers ? selectedEmails.join(", ") : audienceEntry?.label}</span>
+              <span className="font-medium text-[var(--mce-admin-text)]">{isSelectedUsers ? selectedEmails.join(", ") : lastDays !== null ? `Active in the last ${lastDays} day(s)` : audienceEntry?.label}</span>
             </p>
             {selectedVersions.length ? (
               <p><span className="text-[var(--mce-admin-text-muted)]">App versions:</span> <span className="font-medium text-[var(--mce-admin-text)]">{selectedVersions.join(", ")}</span></p>

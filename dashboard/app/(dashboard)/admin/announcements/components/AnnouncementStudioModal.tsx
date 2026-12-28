@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -122,6 +122,40 @@ export function AnnouncementStudioModal({
   const layout = form.layout;
   const isPromo = layout === "promo";
   const tones = isPromo ? PROMO_TONES : STANDARD_TONES;
+
+  const [dragging, setDragging] = useState(false);
+  const canDropImage = layout !== "custom" && !imageUploading && !submitting && !confirmPublish && !pendingTemplate;
+  const dropActive = dragging && canDropImage;
+
+  // The whole window takes the drop, so missing the box never makes the browser
+  // leave the page to open the file and lose what was typed.
+  useEffect(() => {
+    const hasFiles = (event: DragEvent) => Boolean(event.dataTransfer?.types.includes("Files"));
+    const onDragOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = canDropImage ? "copy" : "none";
+      setDragging(true);
+    };
+    const onDragLeave = (event: DragEvent) => {
+      if (!event.relatedTarget) setDragging(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      setDragging(false);
+      const file = event.dataTransfer?.files[0];
+      if (file && canDropImage) void onUploadImage(file);
+    };
+    window.addEventListener("dragover", onDragOver);
+    window.addEventListener("dragleave", onDragLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      window.removeEventListener("dragover", onDragOver);
+      window.removeEventListener("dragleave", onDragLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, [canDropImage, onUploadImage]);
 
   function setLayout(next: AnnouncementLayout) {
     const patch: Partial<AnnouncementForm> = { layout: next };
@@ -357,10 +391,10 @@ export function AnnouncementStudioModal({
                     }}
                   />
                   {form.imageUrl ? (
-                    <div className="flex items-center gap-3 rounded-lg border border-[var(--mce-admin-border-strong)] p-2.5">
+                    <div className={`flex items-center gap-3 rounded-lg border p-2.5 ${dropActive ? "border-dashed border-[var(--mce-admin-accent)] bg-[var(--mce-admin-accent-soft)]" : "border-[var(--mce-admin-border-strong)]"}`}>
                       {/* eslint-disable-next-line @next/next/no-img-element */}
                       <img src={form.imageUrl} alt="" className="h-14 w-24 rounded-md object-cover" />
-                      <div className="flex-1 text-[12px] text-[var(--mce-admin-text-muted)]">Image added</div>
+                      <div className="flex-1 text-[12px] text-[var(--mce-admin-text-muted)]">{imageUploading ? "Uploading…" : dropActive ? "Drop to replace the image" : "Image added"}</div>
                       <button type="button" className="adm-btn adm-btn--sm" onClick={() => fileRef.current?.click()} disabled={imageUploading}>
                         Replace
                       </button>
@@ -373,10 +407,10 @@ export function AnnouncementStudioModal({
                       type="button"
                       onClick={() => fileRef.current?.click()}
                       disabled={imageUploading}
-                      className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-[var(--mce-admin-border-strong)] py-5 text-[13px] text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-raised)]"
+                      className={`flex w-full items-center justify-center gap-2 rounded-lg border border-dashed py-5 text-[13px] ${dropActive ? "border-[var(--mce-admin-accent)] bg-[var(--mce-admin-accent-soft)] text-[var(--mce-admin-text)]" : "border-[var(--mce-admin-border-strong)] text-[var(--mce-admin-text-secondary)] hover:bg-[var(--mce-admin-surface-raised)]"}`}
                     >
                       {imageUploading ? <Loader2 className="h-4 w-4 animate-spin" /> : <UploadCloud className="h-4 w-4" />}
-                      Upload an image
+                      {imageUploading ? "Uploading…" : dropActive ? "Drop the image here" : "Drag an image here, or click to choose"}
                     </button>
                   )}
                   <p className="adm-hint">PNG, JPG, WebP or GIF, up to 5 MB.{layout === "image_only" ? " 16:9 works best." : ""}</p>

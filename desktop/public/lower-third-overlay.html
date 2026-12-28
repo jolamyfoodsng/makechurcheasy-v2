@@ -2168,10 +2168,31 @@
     // Listen for hash changes (OBS updates the URL)
     window.addEventListener("hashchange", onHashChange);
 
+    // OBS saves this page's URL and CSS, and after a crash it reopens with whatever it saved
+    // last, which can be a graphic from much earlier in the service. A graphic that takes
+    // itself off after a few seconds is long finished by then, so it is never drawn again.
+    // Graphics meant to stay on (no auto-out, looping, or part of a layout) still come back.
+    const STARTUP_GRAPHIC_GRACE_MS = 2 * 60 * 1000;
+    function isFinishedStartupGraphic(data, now) {
+      const sentAt = Number(data && data.timestamp) || 0;
+      if (!sentAt || data.blanked || !/class=["'][^"']*\bkx-root\b/.test(String(data.html || ""))) return false;
+      const values = data.values || {};
+      if (String(values.kxLoop) === "1") return false;
+      const given = (raw, fallback) => {
+        const n = raw == null || String(raw).trim() === "" ? fallback : parseFloat(raw);
+        return isFinite(n) ? n : fallback;
+      };
+      // Graphics that cycle through a set count in cycles instead (0 = keep looping). How long
+      // a cycle takes is only known once it runs, so allow a generous minute for each.
+      const cycles = given(values.kxCycles, NaN);
+      const seconds = isNaN(cycles) ? given(values.kxAutoOut, 5) : cycles * 60;
+      return seconds > 0 && now - sentAt > STARTUP_GRAPHIC_GRACE_MS + seconds * 1000;
+    }
+
     // Initial load
     window.addEventListener("DOMContentLoaded", () => {
       const data = newerThemePayload(parseHashData(), readCssOverlayData());
-      if (data) {
+      if (data && !isFinishedStartupGraphic(data, Date.now())) {
         applyTheme(data);
       }
     });

@@ -135,6 +135,37 @@
       font-size: clamp(22px, 4.5vw, 90px);
     }
 
+    /* ── Overtime (countdowns that carry on below zero) ── */
+    .timer-display.overtime { color: #ff4d4d; }
+    .overtime-label {
+      display: none;
+      margin-bottom: clamp(8px, 1.2vw, 24px);
+      padding: clamp(4px, 0.6vw, 12px) clamp(12px, 2vw, 40px);
+      border-radius: clamp(4px, 0.7vw, 14px);
+      background: #3d0c0f;
+      color: #ff5c5c;
+      font: 800 clamp(26px, 4.4vw, 84px)/1.2 Inter, SF Pro Display, Arial, sans-serif;
+      letter-spacing: 0.06em;
+    }
+    .overtime-label.on { display: block; }
+    html.lm-on .overtime-label { display: none; }
+    /* "Time up": the words blink in the middle, the overtime counts under them. */
+    .overtime-label.time-up {
+      max-width: 94%;
+      padding: 0;
+      background: none;
+      color: #ff4d4d;
+      font-size: clamp(56px, 15vw, 288px);
+      line-height: 1.05;
+      letter-spacing: 0;
+      text-align: center;
+      text-shadow: 0 2px 16px rgba(0, 0, 0, 0.6);
+      animation: time-up-blink 1.6s ease-in-out infinite;
+    }
+    .overtime-label.time-up.held { animation: none; }
+    .timer-display.time-up { font-size: clamp(40px, 10vw, 192px) !important; }
+    @keyframes time-up-blink { 0%, 100% { opacity: 1; } 44%, 56% { opacity: 0; } }
+
     .message-display.flash { animation: rundown-flash 0.9s steps(1, end) infinite; }
 
     @keyframes rundown-flash {
@@ -151,7 +182,7 @@
     #lm-host { position: fixed; inset: 0; z-index: 50; pointer-events: none; }
 
     @media (prefers-reduced-motion: reduce) {
-      .message-display.flash { animation: none !important; }
+      .message-display.flash, .overtime-label.time-up { animation: none !important; }
     }
 
     @media (prefers-reduced-motion: reduce) {
@@ -180,6 +211,7 @@ video { outline: none; }
 
 <body>
   <div id="countdown-container">
+    <div id="overtime-label" class="overtime-label"></div>
     <div id="timer" class="timer-display"></div>
     <div id="progress" class="progress-track"><div id="progress-fill" class="progress-fill"></div></div>
     <div id="message" class="message-display hidden"></div>
@@ -196,6 +228,7 @@ video { outline: none; }
 
     const timerEl = document.getElementById("timer");
     const messageEl = document.getElementById("message");
+    const overtimeEl = document.getElementById("overtime-label");
     const progressEl = document.getElementById("progress");
     const progressFillEl = document.getElementById("progress-fill");
     // Rundown mode (set from payload.rundown; null = classic countdown behaviour)
@@ -310,16 +343,24 @@ video { outline: none; }
     function tick() {
       if (rd) { rundownTick(); return; }
       const elapsed = Math.floor((Date.now() - startedAt) / 1000);
-      const remaining = Math.max(0, totalDuration - elapsed);
+      const left = totalDuration - elapsed;
+      const remaining = currentCfg.overtime ? left : Math.max(0, left);
+      const over = remaining < 0;
+      const up = !!currentCfg.overtime && !!currentCfg.timeUp && remaining <= 0;
+      timerEl.classList.toggle("overtime", over || up);
+      timerEl.classList.toggle("time-up", up);
+      overtimeEl.classList.toggle("on", over || up);
+      overtimeEl.classList.toggle("time-up", up);
+      overtimeEl.classList.toggle("held", !!(lastSyncState && lastSyncState.paused));
 
-      timerEl.textContent = formatTime(
-        remaining,
+      timerEl.textContent = (over ? "-" : "") + formatTime(
+        Math.abs(remaining),
         currentCfg.timer.showHours,
         currentCfg.timer.showMinutes,
         currentCfg.timer.showSeconds,
       );
 
-      if (remaining <= 0 && countdownTimer) {
+      if (remaining <= 0 && !currentCfg.overtime && countdownTimer) {
         clearInterval(countdownTimer);
         countdownTimer = null;
         handleAutoAction();
@@ -348,7 +389,7 @@ video { outline: none; }
         messageEl.classList.remove("visible");
         // Position: above or below timer
         if (msg.position === "above") {
-          container.insertBefore(messageEl, timerEl);
+          container.insertBefore(messageEl, overtimeEl);
         } else {
           container.insertBefore(timerEl, messageEl);
           container.appendChild(messageEl);
@@ -357,6 +398,18 @@ video { outline: none; }
         messageEl.classList.remove("visible");
         messageEl.classList.add("hidden");
       }
+    }
+
+    // Text size chosen in the Dock (Normal / Large / Extra large), kept inside the screen width.
+    function applyTextSize() {
+      const scale = { large: 1.25, xlarge: 1.5 }[currentCfg.textSize] || 1;
+      timerEl.style.fontSize = "";
+      messageEl.style.fontSize = "";
+      if (scale === 1) return;
+      const base = parseFloat(getComputedStyle(timerEl).fontSize) || 0;
+      const fit = timerEl.offsetWidth ? (window.innerWidth * 0.94) / timerEl.offsetWidth : scale;
+      timerEl.style.fontSize = base * Math.max(1, Math.min(scale, fit)) + "px";
+      messageEl.style.fontSize = (parseFloat(getComputedStyle(messageEl).fontSize) || 0) * scale + "px";
     }
 
     function showTextImmediately() {
@@ -403,6 +456,7 @@ video { outline: none; }
     let lmStartedAt = 0;
     let lmTimer = null;
     let lmInstant = false;
+    let lmLook = "";
 
     function stopLayoutMode() {
       if (lmTimer) { clearInterval(lmTimer); lmTimer = null; }
@@ -410,6 +464,7 @@ video { outline: none; }
       if (lmHost) { lmHost.remove(); lmHost = null; }
       lm = null;
       lmShown = false;
+      lmLook = "";
       lmLayoutKey = "";
       document.documentElement.classList.remove("lm-on");
     }
@@ -445,6 +500,16 @@ video { outline: none; }
     function lmTick() {
       if (!lm || !lmRenderer) return;
       const content = lmContent();
+      // Crossing zero swaps the design for its red, labelled look (and back when time is added).
+      // "Time up" takes over from 00:00 itself. The look holds its words, so new wording is drawn again too.
+      const left = lm.kind === "countdown" ? lmValue() : 1;
+      const up = !!lm.timeUpLabel && left <= 0 && !!window.MCETimeUpLayout;
+      const over = !up && !!lm.overtimeLabel && left < 0 && !!window.MCEOvertimeLayout;
+      const look = up ? "up:" + lm.timeUpLabel : over ? "over:" + lm.overtimeLabel : "";
+      if (look !== lmLook) {
+        lmLook = look;
+        lmRenderer.setLayout(up ? window.MCETimeUpLayout(lm.layout, lm.timeUpLabel) : over ? window.MCEOvertimeLayout(lm.layout, lm.overtimeLabel) : lm.layout);
+      }
       if (!lmShown) { lmShown = true; if (lmInstant) lmRenderer.showInstant(content); else lmRenderer.show(content); }
       else lmRenderer.updateLive(content);
       if (!lm.overtime && lm.kind === "countdown" && lmValue() <= 0 && lmTimer) {
@@ -457,16 +522,26 @@ video { outline: none; }
     function startLayoutMode(payload) {
       const next = payload.layoutMode;
       const key = JSON.stringify(next.layout);
-      if (lmRenderer && key !== lmLayoutKey) stopLayoutMode();
+      if (lmRenderer && key !== lmLayoutKey) {
+        // Already on screen (a new text size): redraw it in place, so it never goes off.
+        if (payload.inPlace) { lmRenderer.setLayout(next.layout); lmLayoutKey = key; lmLook = ""; }
+        else stopLayoutMode();
+      }
       if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
       if (lmTimer) { clearInterval(lmTimer); lmTimer = null; }
       const sync = payload.sync;
+      // Keep the beat of the running second, so only the digits that changed move.
+      let beat = 0;
+      if (payload.inPlace && lm && !lmPaused && lm.kind === "countdown" && sync && !sync.paused) {
+        const now = lmBase - (Date.now() - lmStartedAt) / 1000;
+        if (now > 0 || lm.overtime) beat = Math.ceil(now) - now;
+      }
       lm = next;
       lmInstant = payload.reveal === false;
       currentCfg = payload.config || {};
       lmPaused = !!(sync && sync.paused);
       lmStartedAt = Date.now();
-      if (sync && typeof sync.remaining === "number") lmBase = sync.remaining;
+      if (sync && typeof sync.remaining === "number") lmBase = sync.remaining - beat;
       else if (lm.kind === "countdown") lmBase = lm.durationSeconds || 0;
       else lmBase = 0;
       document.documentElement.classList.add("lm-on");
@@ -491,14 +566,52 @@ video { outline: none; }
         });
         lmRenderer.setLayout(next.layout);
         lmLayoutKey = key;
+        lmLook = "";
         lmShown = false;
       }
       lmTick();
       if (!lmPaused || lm.kind === "timeofday") lmTimer = setInterval(lmTick, 250);
     }
 
-    function render() {
-      const payload = parsePayload();
+    // ── Changes sent to this open page (time, pause, text size) ──
+    // They arrive as an event instead of a new address, because OBS reloads a page whose address changes.
+    const LAST_UPDATE_KEY = "mce-countdown-last-update";
+    const pageSession = (parsePayload() || {}).session || "";
+
+    function applyUpdate(event) {
+      const detail = event && event.detail;
+      const mine = (parsePayload() || {}).session || "";
+      if (!detail || !detail.payload || !mine || detail.session !== mine) return;
+      try { localStorage.setItem(LAST_UPDATE_KEY, JSON.stringify(detail)); } catch { }
+      render(Object.assign({}, detail.payload, { inPlace: true, reveal: false }));
+    }
+
+    // The page was reloaded (its address still holds the first state): carry on from the last change.
+    function passedSince(p, minSeconds) {
+      if (p.sync && !p.sync.paused && p.timestamp) {
+        const passed = Math.floor((Date.now() - p.timestamp) / 1000);
+        // An address left from an earlier service is not a running countdown any more.
+        if (passed >= minSeconds && passed < 12 * 3600) {
+          const left = p.sync.remaining - passed;
+          p.sync = { paused: false, remaining: p.config && p.config.overtime ? left : Math.max(0, left) };
+        }
+      }
+      return p;
+    }
+
+    function lastUpdate() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(LAST_UPDATE_KEY) || "null");
+        if (!pageSession) return null;
+        if (saved && saved.session === pageSession) return Object.assign(passedSince(saved.payload, 0), { reveal: false });
+        // Nothing was changed since it started, but the page was loaded again: carry on, do not start over.
+        const first = parsePayload();
+        return first && first.sync && Date.now() - first.timestamp > 5000 ? passedSince(first, 5) : null;
+      } catch { return null; }
+    }
+
+    function render(given) {
+      const payload = given || parsePayload();
       if (!payload || !payload.config) return;
 
       if (payload.layoutMode && payload.layoutMode.layout && window.MCEThemeRenderer && window.MCECountdownContent) {
@@ -519,6 +632,10 @@ video { outline: none; }
 
       // ── Rundown mode: value/paused come from sync, kind-specific rendering ──
       if (payload.rundown) {
+        overtimeEl.classList.remove("on");
+        timerEl.classList.remove("overtime", "time-up");
+        timerEl.style.fontSize = "";
+        messageEl.style.fontSize = "";
         rd = payload.rundown;
         rdPaused = !!(sync && sync.paused);
         rdBase = sync && typeof sync.remaining === "number" ? sync.remaining : 0;
@@ -543,6 +660,7 @@ video { outline: none; }
         return;
       }
       rd = null;
+      overtimeEl.textContent = currentCfg.overtime && currentCfg.timeUp ? currentCfg.timeUpLabel || "TIME'S UP" : currentCfg.overtimeLabel || "OVERTIME";
       timerEl.style.fontFamily = "";
       timerEl.style.fontWeight = "";
       timerEl.style.textShadow = "";
@@ -555,7 +673,8 @@ video { outline: none; }
       // If sync state provided, use remaining directly instead of calculating
       if (sync && typeof sync.remaining === "number") {
         totalDuration = sync.remaining;
-        startedAt = Date.now();
+        // In place: keep the beat of the running second.
+        startedAt = Date.now() - (payload.inPlace && startedAt && !sync.paused && !(lastSyncState && lastSyncState.paused) ? (Date.now() - startedAt) % 1000 : 0);
 
         if (sync.paused) {
           paused = true;
@@ -574,14 +693,16 @@ video { outline: none; }
       lastSyncState = sync || null;
       tick();
       renderMessage();
+      applyTextSize();
       if (payload.reveal === false) showTextImmediately();
       else scheduleTextReveal();
       if (paused) return;
       countdownTimer = setInterval(tick, 250);
     }
 
-    window.addEventListener("hashchange", render);
-    render();
+    window.addEventListener("hashchange", function () { render(); });
+    window.addEventListener("mce-countdown-update", applyUpdate);
+    render(lastUpdate());
   </script>
 </body>
 

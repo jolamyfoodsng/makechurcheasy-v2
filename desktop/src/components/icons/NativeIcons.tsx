@@ -61,6 +61,7 @@ import { ArrowRepeatAllRegular } from "@fluentui/react-icons/headless/svg/arrow-
 import { ArrowRepeatAllFilled } from "@fluentui/react-icons/headless/svg/arrow-repeat-all";
 import { ArrowRightRegular } from "@fluentui/react-icons/headless/svg/arrow-right";
 import { ArrowRightFilled } from "@fluentui/react-icons/headless/svg/arrow-right";
+import { ArrowCounterclockwiseRegular, ArrowCounterclockwiseFilled } from "@fluentui/react-icons/headless/svg/arrow-counterclockwise";
 import { ArrowRotateClockwiseRegular } from "@fluentui/react-icons/headless/svg/arrow-rotate-clockwise";
 import { ArrowRotateClockwiseFilled } from "@fluentui/react-icons/headless/svg/arrow-rotate-clockwise";
 import { ArrowRotateCounterclockwiseRegular } from "@fluentui/react-icons/headless/svg/arrow-rotate-counterclockwise";
@@ -95,6 +96,8 @@ import { BoardRegular } from "@fluentui/react-icons/headless/svg/board";
 import { BoardFilled } from "@fluentui/react-icons/headless/svg/board";
 import { BookOpenRegular } from "@fluentui/react-icons/headless/svg/book-open";
 import { BookOpenFilled } from "@fluentui/react-icons/headless/svg/book-open";
+import { BroomRegular, BroomFilled } from "@fluentui/react-icons/headless/svg/broom";
+import { BookmarkAddRegular, BookmarkAddFilled } from "@fluentui/react-icons/headless/svg/bookmark-add";
 import { BookmarkRegular } from "@fluentui/react-icons/headless/svg/bookmark";
 import { BookmarkFilled } from "@fluentui/react-icons/headless/svg/bookmark";
 import { BoxRegular } from "@fluentui/react-icons/headless/svg/box";
@@ -582,6 +585,8 @@ export const Bell = /* @__PURE__ */ nativeIcon("Bell", AlertRegular, AlertFilled
 export const Bold = /* @__PURE__ */ nativeIcon("Bold", TextBoldRegular, TextBoldFilled);
 export const Bolt = /* @__PURE__ */ nativeIcon("Bolt", FlashRegular, FlashFilled);
 export const BookOpen = /* @__PURE__ */ nativeIcon("BookOpen", BookOpenRegular, BookOpenFilled);
+export const Broom = /* @__PURE__ */ nativeIcon("Broom", BroomRegular, BroomFilled);
+export const BookmarkAdd = /* @__PURE__ */ nativeIcon("BookmarkAdd", BookmarkAddRegular, BookmarkAddFilled);
 export const Bookmark = /* @__PURE__ */ nativeIcon("Bookmark", BookmarkRegular, BookmarkFilled);
 export const Brush = /* @__PURE__ */ nativeIcon("Brush", PaintBrushRegular, PaintBrushFilled);
 export const Building = /* @__PURE__ */ nativeIcon("Building", BuildingRegular, BuildingFilled);
@@ -780,6 +785,7 @@ export const Redo2 = /* @__PURE__ */ nativeIcon("Redo2", ArrowRedoRegular, Arrow
 export const RefreshCw = /* @__PURE__ */ nativeIcon("RefreshCw", ArrowSyncRegular, ArrowSyncFilled);
 export const Repeat = /* @__PURE__ */ nativeIcon("Repeat", ArrowRepeatAllRegular, ArrowRepeatAllFilled);
 export const Rocket = /* @__PURE__ */ nativeIcon("Rocket", RocketRegular, RocketFilled);
+export const Reset = /* @__PURE__ */ nativeIcon("Reset", ArrowCounterclockwiseRegular, ArrowCounterclockwiseFilled);
 export const RotateCcw = /* @__PURE__ */ nativeIcon("RotateCcw", ArrowRotateCounterclockwiseRegular, ArrowRotateCounterclockwiseFilled);
 export const RotateCw = /* @__PURE__ */ nativeIcon("RotateCw", ArrowRotateClockwiseRegular, ArrowRotateClockwiseFilled);
 export const Router = /* @__PURE__ */ nativeIcon("Router", RouterRegular, RouterFilled);

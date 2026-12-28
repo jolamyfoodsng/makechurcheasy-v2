@@ -22,10 +22,17 @@ function guide(heading: string, hint: string): FieldGuide {
   return { heading, hint };
 }
 
+const WRAP_NOTE = /\s*\(wraps on its own[^)]*\)/i;
+
+/** The design's main text box. Its placeholder already says what to type, so it needs no label above it. */
+export function isMainTextField(variable: FieldGuideInput): boolean {
+  return WRAP_NOTE.test(variable.label ?? "");
+}
+
 export function describeField(variable: FieldGuideInput): FieldGuide {
   const key = String(variable.key || "").trim();
   const keyL = key.toLowerCase();
-  const label = String(variable.label || key).replace(/\s*\(comma list\)/i, "").trim() || key;
+  const label = String(variable.label || key).replace(/\s*\(comma list\)/i, "").replace(WRAP_NOTE, "").trim() || key;
   const labelL = label.toLowerCase();
 
   // Item rows on giving / information graphics: "Item 2 – label", "Item 2 – detail"

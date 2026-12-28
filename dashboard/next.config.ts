@@ -19,6 +19,13 @@ const nextConfig: NextConfig = {
         destination: "/pricing",
         permanent: true,
       },
+      // One download page: the old signed-in page now opens the public one.
+      // The live server matches capitals exactly, so every letter allows both cases.
+      {
+        source: "/:page([dD][oO][wW][nN][lL][oO][aA][dD][sS])/:path*",
+        destination: "/download",
+        permanent: true,
+      },
       // Old docs pages, renamed when the docs moved to task-based Markdown pages.
       { source: "/docs/scripture-engine", destination: "/docs/bible", permanent: true },
       { source: "/docs/worship-lyrics", destination: "/docs/worship", permanent: true },

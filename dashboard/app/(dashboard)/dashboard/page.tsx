@@ -7,6 +7,7 @@ import {
   type Device,
 } from "@/lib/api";
 import { useSubscription } from "@/lib/useSubscription";
+import { useAuth } from "@/contexts/AuthContext";
 import { getUserId } from "@/lib/userId";
 import {
   AlertTriangle,
@@ -28,6 +29,7 @@ import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Badge, CardSkeleton } from "@/components/ui";
 import { getAmbassadorInfo } from "@/lib/ambassadorUtils";
+import { ChurchNameReminder } from "@/components/ChurchNameReminder";
 import LiveHelpBanner from "@/components/LiveHelpBanner";
 import { HeroLaptop } from "@/components/StudioLaptop";
 
@@ -155,6 +157,7 @@ export default function Overview() {
     trialEndsAt,
     loading: subLoading,
   } = useSubscription();
+  const { mongoUser: account, refreshMongoUser } = useAuth();
 
   const [recentTx, setRecentTx] = useState<CreditTransaction[]>([]);
   const [devices, setDevices] = useState<Device[]>([]);
@@ -206,7 +209,7 @@ export default function Overview() {
     ? mongoUser?.trialEligibility ?? null
     : null;
   const firstName = user?.name?.split(" ")[0] || "there";
-  const churchName = user?.churchName || "";
+  const churchName = account?.churchName || user?.churchName || "";
   const ambassadorInfo = getAmbassadorInfo(mongoUser?.ambassador || (user as any)?.ambassador, mongoUser?.role || user?.role);
   const now = Date.now();
   const onlineDevicesCount = devices.filter((d) => now - new Date(d.lastSeen).getTime() < 5 * 60 * 1000).length;
@@ -309,7 +312,7 @@ export default function Overview() {
                     <Download className="h-5 w-5" aria-hidden="true" />
                     Download Studio
                   </Link>
-                  <a href="https://www.youtube.com/watch?v=NmneQhxY2jQ&t=2s" target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
+                  <a href="https://www.youtube.com/watch?v=xaxjdEGEr0o" target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
                     <CirclePlay className="h-5 w-5" aria-hidden="true" />
                     Watch 2-min demo
                   </a>
@@ -323,6 +326,10 @@ export default function Overview() {
             </div>
           </div>
         </section>
+      )}
+
+      {account?._id && (
+        <ChurchNameReminder userId={String(account._id)} churchName={account.churchName} onSaved={refreshMongoUser} />
       )}
 
       {notice && (

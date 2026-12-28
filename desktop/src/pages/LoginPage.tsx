@@ -1,5 +1,11 @@
-import { Settings, QrCode, LoaderCircle, Mail } from "../components/icons/NativeIcons";
+/**
+ * LoginPage — sign in with an emailed code, without leaving the app, or in the browser
+ * (Google, passkey, password). QR and pairing codes sit behind "Continue in browser".
+ * A new email address gets an account; AuthGate then shows ProfileSetupDialog.
+ */
 import { AppLogo } from "@/components/AppLogo";
+import ModalDialog from "@/components/ModalDialog";
+import { ExternalLink, Mail, Settings, Wifi, WifiOff } from "@/components/icons/NativeIcons";
 import { useAuth } from "@/contexts/AuthContext";
 import {
   createPairingCode,
@@ -7,123 +13,215 @@ import {
   getDashboardBaseForAuth,
   normalizePairingCode,
   redeemPairingCode,
+  requestEmailCode,
   resetPairingApiBase,
-  watchPairingStatus
+  verifyEmailCode,
+  watchPairingStatus,
+  type AuthUser,
+  type EmailSignInRequest,
 } from "@/services/authService";
 import { DEFAULT_DESKTOP_CONFIG, readDesktopConfigCache } from "@/services/desktopConfig";
 import { trackDevicePaired, trackLogin } from "@/services/tracking";
+import { trackProblem } from "@/services/activityTracking";
 import QRCode from "qrcode";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
+import "./LoginPage.css";
+
+type View = "email" | "code" | "twoFactor" | "browser" | "qr" | "manual";
+
+const SIGN_IN_STEP: Partial<Record<View, string>> = {
+  email: "Asking for a sign-in code",
+  code: "Entering the emailed code",
+  twoFactor: "Entering the authenticator code",
+  browser: "Signing in through the browser",
+  qr: "Signing in with a QR code",
+  manual: "Typing a pairing code",
+};
+
+const LAST_EMAIL_KEY = "mce-last-sign-in-email";
+const RESEND_SECONDS = 30;
+const PAIRING_SECONDS = 300;
+
+function readLastEmail(): string {
+  try {
+    return localStorage.getItem(LAST_EMAIL_KEY) || "";
+  } catch {
+    return "";
+  }
+}
 
 function detectOS(): string {
   const ua = navigator.userAgent;
   if (/mac os/i.test(ua)) return "macOS";
   if (/windows/i.test(ua)) return "Windows";
   if (/linux/i.test(ua)) return "Linux";
-  if (/android/i.test(ua)) return "Android";
-  if (/iphone|ipad|ipod/i.test(ua)) return "iOS";
   return "Unknown OS";
 }
 
-type View = "initial" | "pairing" | "manual" | "qr";
+function formatCountdown(seconds: number): string {
+  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+/** Bring the app back in front of the browser once it is signed in. */
+async function focusAppWindow(): Promise<void> {
+  try {
+    const { getCurrentWindow } = await import("@tauri-apps/api/window");
+    const win = getCurrentWindow();
+    await win.unminimize().catch(() => {});
+    await win.show().catch(() => {});
+    await win.setFocus();
+  } catch { /* not in the desktop app */ }
+}
 
 export default function LoginPage() {
   const { t } = useTranslation();
-  const { setUser, user, authenticated } = useAuth();
-  const [view, setView] = useState<View>("initial");
-  const [code, setCode] = useState("");
-  const displayPairingCode = formatPairingCodeForDisplay(code);
-  const [manualCode, setManualCode] = useState("");
-  const displayCode = formatPairingCodeForDisplay(manualCode);
-  const [countdown, setCountdown] = useState(300);
+  const { setUser } = useAuth();
+  const [view, setView] = useState<View>("email");
   const [error, setError] = useState("");
-  const [welcomeBack, setWelcomeBack] = useState(false);
-  const [copied, setCopied] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [online, setOnline] = useState(() => navigator.onLine);
+
+  // Email code
+  const [email, setEmail] = useState(readLastEmail);
+  const [request, setRequest] = useState<EmailSignInRequest | null>(null);
+  const [code, setCode] = useState("");
+  const [twoFactorCode, setTwoFactorCode] = useState("");
+  const [resendIn, setResendIn] = useState(0);
+
+  // Browser, QR and pairing code
+  const [pairingCode, setPairingCode] = useState("");
+  const [pairingLeft, setPairingLeft] = useState(0);
   const [qrDataUrl, setQrDataUrl] = useState("");
-  const [redeeming, setRedeeming] = useState(false);
+  const [manualCode, setManualCode] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [unverified, setUnverified] = useState<{ email: string; message: string } | null>(null);
+  const stopWatchingRef = useRef<(() => void) | null>(null);
+  // Goes up whenever the person moves on, so a slow answer can't pull them back.
+  const attemptRef = useRef(0);
 
-  // Email verification modal state
-  const [showVerificationModal, setShowVerificationModal] = useState(false);
-  const [verificationEmail, setVerificationEmail] = useState("");
-  const [verificationName, setVerificationName] = useState("");
-  const [verificationMessage, setVerificationMessage] = useState("");
-  const [resendStatus, setResendStatus] = useState<"idle" | "sending" | "sent" | "error">("idle");
-  const [checkStatus, setCheckStatus] = useState<"idle" | "checking" | "verified" | "not_verified" | "error">("idle");
+  useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => {
+      window.removeEventListener("online", update);
+      window.removeEventListener("offline", update);
+      attemptRef.current += 1;
+      stopWatchingRef.current?.();
+    };
+  }, []);
 
-  const [regenError, setRegenError] = useState("");
-  const [regenerating, setRegenerating] = useState(false);
+  // The admin sees when people cannot get in (never the address they typed).
+  useEffect(() => {
+    if (error) trackProblem("sign_in", error, { step: SIGN_IN_STEP[view] ?? "" });
+  }, [error, view]);
 
-  const cleanupRef = useRef<(() => void) | null>(null);
-  const welcomeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const counting = resendIn > 0 || pairingLeft > 0;
+  useEffect(() => {
+    if (!counting) return;
+    const timer = setInterval(() => {
+      setResendIn((s) => Math.max(0, s - 1));
+      setPairingLeft((s) => Math.max(0, s - 1));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [counting]);
 
-  if (authenticated && user) {
-    console.log("[LoginPage] authenticated && user → returning null (showing dashboard)");
-    return null;
+  function stopPairing() {
+    stopWatchingRef.current?.();
+    stopWatchingRef.current = null;
+    setPairingCode("");
+    setQrDataUrl("");
+    setPairingLeft(0);
   }
 
-  console.log("[LoginPage] render — authenticated:", authenticated, "user:", !!user, "view:", view);
-
-  async function generateQrDataUrl(pairCode: string): Promise<string> {
-    const pairUrl = `${getDashboardBaseForAuth()}/pair/mobile?code=${pairCode}`;
-    return QRCode.toDataURL(pairUrl, {
-      width: 240,
-      margin: 2,
-      // Black squares on white: every scanner reads this. (Reversed white-on-dark codes fail in some.)
-      color: { dark: "#000000", light: "#FFFFFF" },
-    });
-  }
-
-  async function startQrLogin() {
+  function show(next: View) {
+    attemptRef.current += 1;
+    stopPairing();
+    setBusy(false);
     setError("");
-    resetPairingApiBase();
-    const result = await createPairingCode("MakeChurchEazy");
-    if ("error" in result) {
+    setCode("");
+    setTwoFactorCode("");
+    setManualCode("");
+    setView(next);
+  }
+
+  function signedIn(user: AuthUser, method: "email_code" | "pairing") {
+    trackLogin(method);
+    trackDevicePaired();
+    if (method === "pairing") void focusAppWindow();
+    try {
+      localStorage.setItem(LAST_EMAIL_KEY, user.email);
+    } catch { /* the address just won't be filled in next time */ }
+    setUser(user);
+  }
+
+  // ── Email code ──
+
+  async function sendCode(event?: FormEvent) {
+    event?.preventDefault();
+    if (busy || !online) return;
+    const address = email.trim();
+    if (!/^\S+@\S+\.\S+$/.test(address)) {
+      setError(t("login.email.invalid", "Enter a full email address, like name@church.org."));
+      return;
+    }
+    const attempt = ++attemptRef.current;
+    setBusy(true);
+    setError("");
+    const result = await requestEmailCode(address);
+    if (attempt !== attemptRef.current) return;
+    setBusy(false);
+    if (!result.success) {
       setError(result.error);
       return;
     }
-    setCode(result.code);
-    const dataUrl = await generateQrDataUrl(result.code);
-    setQrDataUrl(dataUrl);
-    setCountdown(300);
-    setView("qr");
-    startWatching(result.code);
+    setRequest(result.request);
+    setCode("");
+    setResendIn(RESEND_SECONDS);
+    setView("code");
   }
 
-  async function handleRegenerate() {
-    cleanupRef.current?.();
-    cleanupRef.current = null;
-    setRegenerating(true);
-    setRegenError("");
-    setCode("");
-    setQrDataUrl("");
-    resetPairingApiBase();
-
-    const result = await createPairingCode("MakeChurchEazy");
-    if ("error" in result) {
-      setRegenError(result.error);
-      setRegenerating(false);
+  async function submitCode(digits: string, authenticatorCode?: string) {
+    if (busy || !request) return;
+    const attempt = ++attemptRef.current;
+    setBusy(true);
+    setError("");
+    const result = await verifyEmailCode(request, digits, authenticatorCode);
+    // The session is already saved by now, so a finished sign-in always goes through.
+    if (result.status === "signed_in") {
+      signedIn(result.user, "email_code");
       return;
     }
-
-    setCode(result.code);
-    setRegenerating(false);
-    setCountdown(300);
-    startWatching(result.code);
-
-    if (view === "qr") {
-      const dataUrl = await generateQrDataUrl(result.code).catch(() => "");
-      setQrDataUrl(dataUrl);
-    } else {
-      await openPairingInBrowser(result.code);
+    if (attempt !== attemptRef.current) return;
+    setBusy(false);
+    if (result.status === "two_factor") {
+      setView("twoFactor");
+      return;
+    }
+    setError(result.error);
+    if (result.code === "wrong_two_factor") {
+      setTwoFactorCode("");
+    } else if (result.code) {
+      // A used-up code can't be retried from the authenticator step: go back for a new one.
+      setCode("");
+      setView("code");
+      if (result.code !== "wrong_code") setResendIn(0);
     }
   }
 
-  async function openPairingInBrowser(targetCode: string) {
-    const os = detectOS();
-    const params = new URLSearchParams();
-    if (targetCode) params.set("code", targetCode);
-    params.set("os", os);
+  function changeCode(value: string) {
+    if (busy) return;
+    const digits = value.replace(/\D/g, "").slice(0, 6);
+    setCode(digits);
+    if (digits) setError("");
+    if (digits.length === 6) void submitCode(digits);
+  }
+
+  // ── Browser, QR and pairing code ──
+
+  async function openInBrowser(target: string) {
+    const params = new URLSearchParams({ code: target, os: detectOS() });
     const url = `${getDashboardBaseForAuth()}/device?${params.toString()}`;
     try {
       const { openUrl } = await import("@tauri-apps/plugin-opener");
@@ -133,1006 +231,319 @@ export default function LoginPage() {
     }
   }
 
-  // Cleanup SSE and timeouts on unmount
-  useEffect(() => {
-    return () => {
-      cleanupRef.current?.();
-      if (welcomeTimeoutRef.current) clearTimeout(welcomeTimeoutRef.current);
-    };
-  }, []);
-
-  // Countdown timer
-  useEffect(() => {
-    if ((view !== "pairing" && view !== "qr") || countdown <= 0) return;
-    const timer = setInterval(() => setCountdown((c) => c - 1), 1000);
-    return () => clearInterval(timer);
-  }, [view, countdown]);
-
-  function startWatching(pairingCode: string) {
-    cleanupRef.current?.();
-
-    cleanupRef.current = watchPairingStatus(pairingCode, {
-      onAuthorized(user) {
-        console.log("[LoginPage] onAuthorized called, setting user:", user.name);
-        cleanupRef.current = null;
-
-        // Bring desktop app to front immediately
-        try {
-          import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
-            const win = getCurrentWindow();
-            win.unminimize().then(() => {
-              win.show().then(() => {
-                win.setFocus().catch(() => {});
-              }).catch(() => {});
-            }).catch(() => {
-              win.setFocus().catch(() => {});
-            });
-          }).catch(() => {});
-        } catch {}
-
-        // Stop countdown immediately — code is redeemed, expiration is irrelevant
-        setCountdown(0);
-        setCode("");
-        trackLogin("pairing");
-        trackDevicePaired();
-        const hasVisited = localStorage.getItem("mce_has_visited");
-        if (hasVisited) {
-          setWelcomeBack(true);
-          welcomeTimeoutRef.current = setTimeout(() => setWelcomeBack(false), 3000);
-        }
-        localStorage.setItem("mce_has_visited", "1");
-        setUser(user);
-      },
-      onExpired() {
-        cleanupRef.current = null;
-        setCountdown(0);
-      },
-      onError(msg) {
-        cleanupRef.current = null;
-        setError(msg);
-        setView("initial");
-      },
-      onVersionBlocked(message) {
-        cleanupRef.current = null;
-        setError(message);
-        setView("initial");
-      },
-      onVerificationRequired(email, name, message) {
-        cleanupRef.current = null;
-        setVerificationEmail(email);
-        setVerificationName(name);
-        setVerificationMessage(message);
-        setResendStatus("idle");
-        setCheckStatus("idle");
-        setShowVerificationModal(true);
-      },
-    });
-  }
-
-
-
-  async function handleManualSubmit() {
-    const normalizedCode = normalizePairingCode(manualCode);
-    if (normalizedCode.length !== 8) {
-      setError("Please enter a valid pairing code");
+  async function startPairing(next: "browser" | "qr") {
+    show(next);
+    const attempt = attemptRef.current;
+    setBusy(true);
+    resetPairingApiBase();
+    const result = await createPairingCode("MakeChurchEazy");
+    if (attempt !== attemptRef.current) return;
+    setBusy(false);
+    if ("error" in result) {
+      setError(result.error);
       return;
     }
-
-    setError("");
-    setRedeeming(true);
-
-    try {
-      const result = await redeemPairingCode(normalizedCode);
-
-      if (result.success) {
-        console.log("[LoginPage] handleManualSubmit success, setting user:", result.user.name);
-        // Bring desktop app to front immediately
-        try {
-          import("@tauri-apps/api/window").then(({ getCurrentWindow }) => {
-            const win = getCurrentWindow();
-            win.unminimize().then(() => win.show()).then(() => win.setFocus()).catch(() => {});
-          }).catch(() => {});
-        } catch {}
-
-        trackLogin("pairing");
-        trackDevicePaired();
-        const hasVisited = localStorage.getItem("mce_has_visited");
-        if (hasVisited) {
-          setWelcomeBack(true);
-          welcomeTimeoutRef.current = setTimeout(() => setWelcomeBack(false), 3000);
-        }
-        localStorage.setItem("mce_has_visited", "1");
-        setUser(result.user);
-      } else {
-        console.log("[LoginPage] handleManualSubmit failed:", result.error);
-        setError(result.error);
-      }
-    } catch {
-      setError("Something went wrong. Please try again.");
-    } finally {
-      setRedeeming(false);
+    setPairingCode(result.code);
+    setPairingLeft(PAIRING_SECONDS);
+    const fail = (message: string) => {
+      stopPairing();
+      setError(message);
+    };
+    stopWatchingRef.current = watchPairingStatus(result.code, {
+      onAuthorized: (user) => signedIn(user, "pairing"),
+      onExpired: () => setPairingLeft(0),
+      onError: fail,
+      onVersionBlocked: fail,
+      onVerificationRequired: (address, _name, message) => setUnverified({ email: address, message }),
+    });
+    if (next === "browser") {
+      await openInBrowser(result.code);
+      return;
     }
+    // Black on white: every scanner reads this. (Reversed codes fail in some.)
+    const image = await QRCode.toDataURL(
+      `${getDashboardBaseForAuth()}/pair/mobile?code=${result.code}`,
+      { width: 480, margin: 2, color: { dark: "#000000", light: "#FFFFFF" } },
+    ).catch(() => "");
+    if (attempt === attemptRef.current) setQrDataUrl(image);
   }
 
-  function formatCountdown(seconds: number) {
-    const m = Math.floor(seconds / 60);
-    const s = seconds % 60;
-    return `${m}:${s.toString().padStart(2, "0")}`;
+  async function submitManualCode(event: FormEvent) {
+    event.preventDefault();
+    if (busy || manualCode.length !== 8) return;
+    setBusy(true);
+    setError("");
+    const result = await redeemPairingCode(manualCode);
+    if (result.success) {
+      signedIn(result.user, "pairing");
+      return;
+    }
+    setBusy(false);
+    setError(result.error);
   }
+
+  async function copyLink() {
+    try {
+      await navigator.clipboard.writeText(`${getDashboardBaseForAuth()}/device?code=${pairingCode}`);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch { /* the code is on screen */ }
+  }
+
+  const config = readDesktopConfigCache() || DEFAULT_DESKTOP_CONFIG;
+  const pairingExpired = Boolean(pairingCode) && pairingLeft <= 0;
+  const errorLine = error ? <p className="login__error" role="alert">{error}</p> : null;
+  const useEmail = (
+    <button type="button" className="login-btn" onClick={() => show("email")}>
+      {t("login.browser.useEmail", "Use email instead")}
+    </button>
+  );
+  const pairingStatus = pairingCode ? (
+    <p className="login__status" role="status">
+      {pairingExpired
+        ? t("login.pairing.expired", "This code has expired.")
+        : t("login.pairing.timeLeft", "Waiting for you to finish… {{time}}", { time: formatCountdown(pairingLeft) })}
+    </p>
+  ) : null;
 
   return (
-    <div
-      style={{
-        display: "flex",
-        minHeight: "100vh",
-        alignItems: "center",
-        justifyContent: "center",
-        background: "var(--bg)",
-        padding: "24px",
-      }}
-    >
-      {/* Maintenance Mode Overlay */}
-      {(readDesktopConfigCache() || DEFAULT_DESKTOP_CONFIG).security.maintenanceMode && (
-        <div style={{
-          position: "fixed",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          display: "flex",
-          alignItems: "center",
-          justifyContent: "center",
-          background: "var(--bg)",
-          zIndex: 9999,
-        }}>
-          <div style={{
-            textAlign: "center",
-            padding: "48px",
-            maxWidth: "400px",
-          }}>
-            <Settings size={48} style={{ marginBottom: 16, color: "var(--text-secondary)" }} />
-            <h1 style={{ fontSize: "24px", fontWeight: 600, color: "var(--text-primary)", marginBottom: "12px" }}>
-              {t("login.maintenance.title")}
-            </h1>
-            <p style={{ fontSize: "16px", color: "var(--text-secondary)", lineHeight: 1.6 }}>
-              {(readDesktopConfigCache() || DEFAULT_DESKTOP_CONFIG).security.maintenanceMessage?.trim() ||
-                t("login.maintenance.message")}
-            </p>
-          </div>
-        </div>
-      )}
-
-      <div style={{ width: "100%", maxWidth: "360px" }}>
-        {/* Logo */}
-        <div style={{ textAlign: "center", marginBottom: "36px" }}>
-          <AppLogo
-            alt="MakeChurchEazy"
-            mode="dark"
-            style={{ height: "130px", width: "130px" }}
-          />
-          <h1
-            style={{
-              fontSize: "20px",
-              fontWeight: 600,
-              color: "var(--text-primary)",
-              marginBottom: "6px",
-            }}
-          >
-            MakeChurchEazy
-          </h1>
-          <p style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-            {t("login.subtitle")}
+    <main className="login">
+      {config.security.maintenanceMode && (
+        <div className="login__maintenance">
+          <Settings size={48} />
+          <h1 className="login__title">{t("login.maintenance.title")}</h1>
+          <p className="login__text">
+            {config.security.maintenanceMessage?.trim() || t("login.maintenance.message")}
           </p>
         </div>
+      )}
 
-        {/* Initial View */}
-        {view === "initial" && (
-          <div style={{ display: "flex", flexDirection: "column", gap: "10px" }}>
-            {error && (
-              <div
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "4px",
-                  background: "var(--error-bg)",
-                  fontSize: "12px",
-                  color: "var(--error)",
-                }}
-              >
-                {error}
-              </div>
-            )}
+      <div className="login__panel">
+        <AppLogo alt="MakeChurchEazy" className="login__logo" />
 
-            <div
-              style={{
-                padding: "10px 12px",
-                borderRadius: "var(--radius)",
-                border: "1px solid var(--primary-soft-border)",
-                background: "var(--primary-soft)",
-                marginBottom: "4px",
-              }}
-            >
-              <p style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", marginBottom: "2px" }}>
-                {t("login.websiteHint.title", "Sign up or sign in on our website")}
-              </p>
-              <p style={{ fontSize: "12px", color: "var(--text-secondary)", lineHeight: 1.5 }}>
-                {t(
-                  "login.websiteHint.body",
-                  "New here? Click Continue in Browser. It opens makechurcheazy.com, where you create a free account or sign in, then this app signs in for you."
-                )}
-              </p>
-            </div>
-
-            <button
-              onClick={startQrLogin}
-              style={{
-                width: "100%",
-                height: "42px",
-                borderRadius: "var(--radius)",
-                border: "1px solid var(--border)",
-                background: "var(--surface-raised)",
-                fontSize: "13px",
-                fontWeight: 500,
-                color: "var(--text-primary)",
-                cursor: "pointer",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-              }}
-              title={t("login.tooltip.scanQr")}>
-              <QrCode size={16} />
-              {t("login.btn.scanQr")}
-            </button>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                margin: "4px 0",
-              }}
-            >
-              <div style={{ flex: 1, height: "1px", background: "var(--border)" }} />
-              <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>or</span>
-              <div style={{ flex: 1, height: "1px", background: "var(--border)" }} />
-            </div>
-
-            <button
-              onClick={async () => {
-                setError("");
-                resetPairingApiBase();
-                const result = await createPairingCode("MakeChurchEazy");
-                if ("error" in result) {
-                  setError(result.error);
-                  return;
-                }
-                setCode(result.code);
-                setCountdown(300);
-                setView("pairing");
-                startWatching(result.code);
-                await openPairingInBrowser(result.code);
-              }}
-              style={{
-                width: "100%",
-                height: "42px",
-                borderRadius: "var(--radius)",
-                border: "1px solid var(--border)",
-                background: "var(--surface-raised)",
-                fontSize: "13px",
-                fontWeight: 500,
-                color: "var(--text-primary)",
-                cursor: "pointer",
-              }}
-              title="Continue">
-              Continue in Browser
-            </button>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "12px",
-                margin: "4px 0",
-              }}
-            >
-              <div style={{ flex: 1, height: "1px", background: "var(--border)" }} />
-              <span style={{ fontSize: "11px", color: "var(--text-muted)" }}>or</span>
-              <div style={{ flex: 1, height: "1px", background: "var(--border)" }} />
-            </div>
-
-            <button
-              onClick={() => {
-                setView("manual");
-                setError("");
-              }}
-              style={{
-                width: "100%",
-                height: "42px",
-                borderRadius: "var(--radius)",
-                border: "1px solid var(--border)",
-                background: "var(--surface-raised)",
-                fontSize: "13px",
-                fontWeight: 500,
-                color: "var(--text-primary)",
-                cursor: "pointer",
-              }}
-              title="Enter Pairing Code">
-              Enter Pairing Code
-            </button>
-
-            <p
-              style={{
-                fontSize: "11px",
-                color: "var(--text-muted)",
-                marginTop: "12px",
-                lineHeight: 1.5,
-              }}
-            >
-              Get a pairing code from{" "}
-              <span style={{ color: "var(--text-secondary)" }}>makechurcheazy.com/devices</span>
-            </p>
-
-          </div>
-        )}
-
-        {/* Pairing View — waiting for authorization */}
-        {view === "pairing" && (
-          <div style={{ textAlign: "center" }}>
-            {regenError && (
-              <div
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "4px",
-                  background: "var(--error-bg)",
-                  fontSize: "12px",
-                  color: "var(--error)",
-                  marginBottom: "12px",
-                }}
-              >
-                {regenError}
-              </div>
-            )}
-
-            {/* Generating spinner */}
-            {regenerating ? (
-              <div style={{ marginBottom: "16px" }}>
-                <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "8px" }}>
-                  Generating a new authorization code...
+        {view === "email" && (
+          <>
+            <h1 className="login__title">{t("login.email.title", "Sign in to MakeChurchEazy")}</h1>
+            <p className="login__text">{t("login.email.subtitle", "New here? We'll create your account.")}</p>
+            {!online && (
+              <div className="app-banner app-banner--warning login__notice" role="alert">
+                <div className="app-banner__content">
+                  <WifiOff size={16} />
+                  <span>
+                    <strong>{t("login.offline.title", "You're offline.")}</strong>{" "}
+                    {t("login.offline.body", "Connect this computer to the internet to sign in.")}
+                  </span>
                 </div>
-                <button
-                  disabled
-                  style={{
-                    width: "100%",
-                    height: "38px",
-                    borderRadius: "var(--radius)",
-                    border: "none",
-                    background: "var(--primary)",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    color: "#fff",
-                    cursor: "default",
-                    opacity: 0.6,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "8px",
-                  }}
-                >
-                  <LoaderCircle size={14} style={{ animation: "spin 1s linear infinite" }} />
-                  Generating...
-                </button>
-              </div>
-            ) : (
-              <>
-            <div
-              style={{
-                marginBottom: "20px",
-                fontFamily: "monospace",
-                fontSize: "32px",
-                fontWeight: 700,
-                letterSpacing: "0.15em",
-                color: "var(--accent-blue)",
-              }}
-            >
-              {displayPairingCode}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                marginBottom: "16px",
-              }}
-            >
-              <div
-                style={{
-                  width: "8px",
-                  height: "8px",
-                  borderRadius: "50%",
-                  background: countdown > 0 ? "#22c55e" : "#ef4444",
-                  animation: countdown > 0 ? "pulse 2s infinite" : "none",
-                }}
-              />
-              <span style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-                {countdown > 0
-                  ? `Waiting for authorization... ${formatCountdown(countdown)}`
-                  : "Code expired"}
-              </span>
-            </div>
-
-            {countdown > 0 ? (
-              <>
-                <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "12px" }}>
-                  Check your browser to authorize this device.
-                </p>
-                <div style={{ marginBottom: "24px" }}>
-                  <div style={{ display: "flex", gap: "6px" }}>
-                    <button
-                      onClick={() => openPairingInBrowser(code)}
-                      style={{
-                        flex: 1,
-                        height: "36px",
-                        borderRadius: "var(--radius)",
-                        border: "1px solid var(--primary)",
-                        background: "var(--primary)",
-                        fontSize: "12px",
-                        fontWeight: 600,
-                        color: "#fff",
-                        cursor: "pointer",
-                      }}
-                    >
-                      Open in Browser
-                    </button>
-                    <button
-                      onClick={() => {
-                        const url = `${getDashboardBaseForAuth()}/device?code=${code}`;
-                        navigator.clipboard.writeText(url).then(() => {
-                          setCopied(true);
-                          setTimeout(() => setCopied(false), 2000);
-                        });
-                      }}
-                      style={{
-                        flex: 1,
-                        height: "36px",
-                        borderRadius: "var(--radius)",
-                        border: "1px solid var(--border)",
-                        background: copied ? "#22c55e" : "var(--surface-raised)",
-                        fontSize: "12px",
-                        fontWeight: 500,
-                        color: copied ? "#fff" : "var(--text-primary)",
-                        cursor: "pointer",
-                        transition: "all 0.15s",
-                      }}
-                    >
-                      {copied ? "✓ Copied" : "Copy Link"}
-                    </button>
-                  </div>
-                </div>
-              </>
-            ) : (
-              <>
-                <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "16px", lineHeight: 1.5 }}>
-                  This authorization code has expired.
-                </p>
-                <button
-                  onClick={() => { setRegenError(""); handleRegenerate(); }}
-                  style={{
-                    width: "100%",
-                    height: "38px",
-                    borderRadius: "var(--radius)",
-                    border: "none",
-                    background: "var(--primary)",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    color: "#fff",
-                    cursor: "pointer",
-                    marginBottom: "8px",
-                  }}
-                >
-                  Generate New Code
-                </button>
-              </>
-            )}
-
-            <button
-              onClick={() => {
-                cleanupRef.current?.();
-                cleanupRef.current = null;
-                setView("initial");
-                setCode("");
-                setError("");
-                setRegenError("");
-              }}
-              style={{
-                width: "100%",
-                height: "38px",
-                borderRadius: "4px",
-                border: "1px solid var(--border)",
-                background: "transparent",
-                fontSize: "13px",
-                fontWeight: 500,
-                color: "var(--text-secondary)",
-                cursor: "pointer",
-              }}
-              title="Cancel">
-              Cancel
-            </button>
-
-            <style>{`
-              @keyframes pulse {
-                0%, 100% { opacity: 1; }
-                50% { opacity: 0.4; }
-              }
-            `}</style>
-            </>
-          )}
-          </div>
-        )}
-
-        {/* Manual Code Entry */}
-        {view === "manual" && (
-          <div>
-            {error && (
-              <div
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "4px",
-                  background: "var(--error-bg)",
-                  fontSize: "12px",
-                  color: "var(--error)",
-                  marginBottom: "12px",
-                }}
-              >
-                {error}
               </div>
             )}
-
-            <label
-              style={{
-                display: "block",
-                fontSize: "12px",
-                fontWeight: 500,
-                color: "var(--text-secondary)",
-                marginBottom: "6px",
-              }}
-            >
-              Enter pairing code
-            </label>
-            <p
-              style={{
-                fontSize: "11px",
-                color: "var(--text-muted)",
-                marginBottom: "10px",
-                lineHeight: "1.5",
-              }}
-            >
-              Generate a code from{" "}
-              <span style={{ color: "var(--text-secondary)" }}>
-                MakeChurchEazy
-              </span>{" "}
-              in your browser, then enter it here.
-            </p>
-            <input
-              type="text"
-              value={displayCode}
-              onChange={(e) => {
-                const raw = normalizePairingCode(e.target.value).slice(0, 8);
-                setManualCode(raw);
-              }}
-              placeholder="ABCD-1234"
-              autoFocus
-              disabled={redeeming}
-              onKeyDown={(e) => e.key === "Enter" && handleManualSubmit()}
-              style={{
-                width: "100%",
-                height: "42px",
-                borderRadius: "4px",
-                border: "1px solid var(--border)",
-                background: redeeming ? "var(--surface-raised)" : "var(--input-bg)",
-                padding: "0 14px",
-                fontSize: "18px",
-                fontFamily: "monospace",
-                fontWeight: 700,
-                letterSpacing: "0.15em",
-                color: redeeming ? "var(--text-muted)" : "var(--text-primary)",
-                outline: "none",
-                textAlign: "center",
-                marginBottom: "12px",
-                opacity: redeeming ? 0.7 : 1,
-              }}
-            />
-
-            <div style={{ display: "flex", gap: "8px" }}>
-              <button
-                onClick={() => {
-                  setView("initial");
-                  setManualCode("");
-                  setError("");
-                }}
-                style={{
-                  flex: 1,
-                  height: "38px",
-                  borderRadius: "4px",
-                  border: "1px solid var(--border)",
-                  background: "transparent",
-                  fontSize: "13px",
-                  fontWeight: 500,
-                  color: "var(--text-secondary)",
-                  cursor: "pointer",
-                }}
-                title="Go back">
-                Back
-              </button>
-              <button
-                onClick={handleManualSubmit}
-                disabled={!manualCode || manualCode.length !== 8 || redeeming}
-                style={{
-                  flex: 2,
-                  height: "38px",
-                  borderRadius: "var(--radius)",
-                  border: "none",
-                  background: redeeming ? "var(--text-disabled)" : "var(--primary)",
-                  fontSize: "13px",
-                  fontWeight: 600,
-                  color: "#fff",
-                  cursor: !manualCode || manualCode.length !== 8 || redeeming ? "default" : "pointer",
-                  opacity: !manualCode || manualCode.length !== 8 ? 0.5 : 1,
-                  display: "flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  gap: "8px",
-                }}
-                title="Authorize">
-                {redeeming ? (
-                  <>
-                    <LoaderCircle size={14} style={{ animation: "spin 1s linear infinite" }} />
-                    Pairing…
-                  </>
-                ) : "Authorize"}
-              </button>
-            </div>
-          </div>
-        )}
-
-        {/* QR Code View */}
-        {view === "qr" && (
-          <div style={{ textAlign: "center" }}>
-            {regenError && (
-              <div
-                style={{
-                  padding: "8px 12px",
-                  borderRadius: "4px",
-                  background: "var(--error-bg)",
-                  fontSize: "12px",
-                  color: "var(--error)",
-                  marginBottom: "12px",
-                }}
-              >
-                {regenError}
-              </div>
-            )}
-
-            {regenerating ? (
-              <div style={{ marginBottom: "16px" }}>
-                <div style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "12px" }}>
-                  Generating a new authorization code...
-                </div>
-                <button
-                  disabled
-                  style={{
-                    width: "100%",
-                    height: "38px",
-                    borderRadius: "var(--radius)",
-                    border: "none",
-                    background: "var(--primary)",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    color: "#fff",
-                    cursor: "default",
-                    opacity: 0.6,
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    gap: "8px",
-                  }}
-                >
-                  <LoaderCircle size={14} style={{ animation: "spin 1s linear infinite" }} />
-                  Generating...
-                </button>
-              </div>
-            ) : (
-              <>
-
-            <p style={{ fontSize: "13px", color: "var(--text-secondary)", marginBottom: "16px" }}>
-              Scan this QR code with your phone to log in
-            </p>
-
-            {qrDataUrl && (
-              <div
-                style={{
-                  display: "inline-block",
-                  padding: "12px",
-                  borderRadius: "var(--radius)",
-                  background: "#fff",
-                  marginBottom: "16px",
-                }}
-              >
-                <img
-                  src={qrDataUrl}
-                  alt="QR Code"
-                  style={{ width: "240px", height: "240px", display: "block" }}
+            <form onSubmit={sendCode} noValidate>
+              <div className="login-field">
+                <label htmlFor="login-email">{t("login.email.label", "Email address")}</label>
+                <input
+                  id="login-email"
+                  className="login-input"
+                  type="email"
+                  autoFocus
+                  autoComplete="email"
+                  spellCheck={false}
+                  placeholder={t("login.email.placeholder", "you@yourchurch.org")}
+                  value={email}
+                  onChange={(e) => { setEmail(e.target.value); setError(""); }}
                 />
               </div>
+              {errorLine}
+              <button type="submit" className="login-btn login-btn--primary" disabled={busy || !online}>
+                {busy ? t("login.email.sending", "Sending your code…") : t("login.email.continue", "Continue with email")}
+              </button>
+            </form>
+            {online && (
+              <p className="login__hint">
+                <Wifi size={14} />
+                {t("login.email.internetHint", "Make sure you're connected to the internet")}
+              </p>
             )}
-
-            {!qrDataUrl && (
-              <div
-                style={{
-                  display: "inline-flex",
-                  width: "240px",
-                  height: "240px",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: "var(--radius)",
-                  background: "var(--surface-raised)",
-                  border: "1px solid var(--border)",
-                  marginBottom: "16px",
-                }}
-              >
-                <span style={{ color: "var(--text-muted)", fontSize: "13px" }}>Generating...</span>
-              </div>
-            )}
-
-            <div
-              style={{
-                fontFamily: "monospace",
-                fontSize: "20px",
-                fontWeight: 700,
-                letterSpacing: "0.15em",
-                color: "var(--text-primary)",
-                marginBottom: "8px",
-              }}
-            >
-              {displayPairingCode}
-            </div>
-
-            <div
-              style={{
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                gap: "8px",
-                marginBottom: "20px",
-              }}
-            >
-              <div
-                style={{
-                  width: "8px",
-                  height: "8px",
-                  borderRadius: "50%",
-                  background: countdown > 0 ? "#22c55e" : "#ef4444",
-                  animation: countdown > 0 ? "pulse 2s infinite" : "none",
-                }}
-              />
-              <span style={{ fontSize: "13px", color: "var(--text-secondary)" }}>
-                {countdown > 0
-                  ? `Expires in ${formatCountdown(countdown)}`
-                  : "Code expired"}
-              </span>
-            </div>
-
-            {countdown <= 0 && (
-              <>
-                <p style={{ fontSize: "12px", color: "var(--text-muted)", marginBottom: "16px", lineHeight: 1.5 }}>
-                  This authorization code has expired.
-                </p>
-                <button
-                  onClick={() => { setRegenError(""); handleRegenerate(); }}
-                  style={{
-                    width: "100%",
-                    height: "38px",
-                    borderRadius: "var(--radius)",
-                    border: "none",
-                    background: "var(--primary)",
-                    fontSize: "13px",
-                    fontWeight: 600,
-                    color: "#fff",
-                    cursor: "pointer",
-                    marginBottom: "8px",
-                  }}
-                >
-                  Generate New Code
-                </button>
-              </>
-            )}
-
-            <button
-              onClick={() => {
-                cleanupRef.current?.();
-                cleanupRef.current = null;
-                setView("initial");
-                setCode("");
-                setQrDataUrl("");
-                setError("");
-                setRegenError("");
-              }}
-              style={{
-                width: "100%",
-                height: "38px",
-                borderRadius: "var(--radius)",
-                border: "1px solid var(--border)",
-                background: "transparent",
-                fontSize: "13px",
-                fontWeight: 500,
-                color: "var(--text-secondary)",
-                cursor: "pointer",
-              }}
-              title="Cancel">
-              Cancel
+            <div className="login__divider">{t("login.or", "or")}</div>
+            <button type="button" className="login-btn" onClick={() => void startPairing("browser")} disabled={!online}>
+              {t("login.browser.continue", "Continue in browser")}
+              <ExternalLink size={16} />
             </button>
-
-            <style>{`
-              @keyframes pulse {
-                0%, 100% { opacity: 1; }
-                50% { opacity: 0.4; }
-              }
-            `}</style>
-            </>
-          )}
-          </div>
+            <p className="login__hint">{t("login.browser.hint", "For Google, a passkey or your password")}</p>
+          </>
         )}
 
+        {view === "code" && request && (
+          <>
+            <h1 className="login__title">{t("login.code.title", "Check your email")}</h1>
+            <p className="login__text">
+              {t("login.code.sentTo", "We sent a 6-digit code to")}
+              <span className="login__email">
+                {request.email}{" "}
+                <button type="button" className="login-link" onClick={() => show("email")}>
+                  {t("login.code.change", "Change")}
+                </button>
+              </span>
+            </p>
+            <div className={`login-code${error ? " login-code--error" : ""}`}>
+              <div className="login-code__boxes" aria-hidden="true">
+                {Array.from({ length: 6 }, (_, i) => (
+                  <span
+                    key={i}
+                    className={`login-code__box${i === Math.min(code.length, 5) ? " login-code__box--next" : ""}`}
+                  >
+                    {code[i] || ""}
+                  </span>
+                ))}
+              </div>
+              <input
+                className="login-code__input"
+                aria-label={t("login.code.label", "6-digit code")}
+                autoFocus
+                inputMode="numeric"
+                autoComplete="one-time-code"
+                value={code}
+                onChange={(e) => changeCode(e.target.value)}
+              />
+            </div>
+            {error && <p className="login__error login__error--center" role="alert">{error}</p>}
+            {busy && <p className="login__status" role="status">{t("login.code.checking", "Signing you in…")}</p>}
+            <p className="login__foot">
+              {t("login.code.spam", "Nothing yet? Look in Spam or Junk.")}
+              <br />
+              <button type="button" className="login-link" onClick={() => void sendCode()} disabled={busy || resendIn > 0}>
+                {resendIn > 0
+                  ? t("login.code.resendIn", "Send a new code in {{seconds}}s", { seconds: resendIn })
+                  : t("login.code.resend", "Send a new code")}
+              </button>
+            </p>
+            <button type="button" className="login-btn" onClick={() => show("email")}>{t("login.back", "Back")}</button>
+          </>
+        )}
+
+        {view === "twoFactor" && (
+          <form onSubmit={(e) => { e.preventDefault(); void submitCode(code, twoFactorCode.trim()); }}>
+            <h1 className="login__title">{t("login.twoFactor.title", "One more step")}</h1>
+            <p className="login__text">
+              {t("login.twoFactor.body", "Two-step sign-in is on for this account. Enter the code from your authenticator app, or a recovery code.")}
+            </p>
+            <div className="login-field">
+              <label htmlFor="login-2fa">{t("login.twoFactor.label", "Authenticator code")}</label>
+              <input
+                id="login-2fa"
+                className="login-input login-input--code"
+                autoFocus
+                autoComplete="one-time-code"
+                maxLength={40}
+                value={twoFactorCode}
+                onChange={(e) => { setTwoFactorCode(e.target.value); setError(""); }}
+              />
+            </div>
+            {errorLine}
+            <button type="submit" className="login-btn login-btn--primary" disabled={busy || twoFactorCode.trim().length < 6}>
+              {busy ? t("login.code.checking", "Signing you in…") : t("login.twoFactor.submit", "Sign in")}
+            </button>
+            <button type="button" className="login-btn" onClick={() => show("email")}>{t("login.back", "Back")}</button>
+          </form>
+        )}
+
+        {view === "browser" && (
+          <>
+            <h1 className="login__title">{t("login.browser.title", "Finish in your browser")}</h1>
+            <p className="login__text">
+              {t("login.browser.body", "Sign in on the page we opened, then choose Yes. This app comes back to the front by itself.")}
+            </p>
+            {errorLine}
+            {pairingCode && !pairingExpired ? (
+              <>
+                <button type="button" className="login-btn login-btn--primary" onClick={() => void openInBrowser(pairingCode)}>
+                  {t("login.browser.openAgain", "Open the page again")}
+                </button>
+                <button type="button" className="login-btn" onClick={() => void copyLink()}>
+                  {copied ? t("login.browser.copied", "Link copied") : t("login.browser.copy", "Copy link")}
+                </button>
+              </>
+            ) : (
+              <button type="button" className="login-btn login-btn--primary" onClick={() => void startPairing("browser")} disabled={busy}>
+                {busy ? t("login.browser.opening", "Opening…") : t("login.browser.retry", "Try again")}
+              </button>
+            )}
+            {useEmail}
+            {pairingStatus}
+            <p className="login__foot">
+              {t("login.browser.otherDevice", "Using another device?")}
+              <br />
+              <button type="button" className="login-link" onClick={() => void startPairing("qr")}>
+                {t("login.browser.scanQr", "Scan a QR code")}
+              </button>
+              {" · "}
+              <button type="button" className="login-link" onClick={() => show("manual")}>
+                {t("login.browser.enterCode", "Enter a pairing code")}
+              </button>
+            </p>
+          </>
+        )}
+
+        {view === "qr" && (
+          <>
+            <h1 className="login__title">{t("login.qr.title", "Scan with your phone")}</h1>
+            <p className="login__text">{t("login.qr.body", "Open your phone's camera, scan the code and sign in there.")}</p>
+            {errorLine}
+            {qrDataUrl && !pairingExpired && <img className="login__qr" src={qrDataUrl} alt={t("login.qr.alt", "QR code to sign in")} />}
+            {pairingCode && !pairingExpired && <p className="login__pair-code">{formatPairingCodeForDisplay(pairingCode)}</p>}
+            {(pairingExpired || !pairingCode) && (
+              <button type="button" className="login-btn login-btn--primary" onClick={() => void startPairing("qr")} disabled={busy}>
+                {busy ? t("login.qr.loading", "Getting a code…") : t("login.qr.new", "Get a new code")}
+              </button>
+            )}
+            {useEmail}
+            {pairingStatus}
+          </>
+        )}
+
+        {view === "manual" && (
+          <form onSubmit={submitManualCode}>
+            <h1 className="login__title">{t("login.manual.title", "Enter a pairing code")}</h1>
+            <p className="login__text">
+              {t("login.manual.body", "Get a code from makechurcheazy.com/devices, then type it here.")}
+            </p>
+            <div className="login-field">
+              <label htmlFor="login-pairing">{t("login.manual.codeLabel", "Pairing code")}</label>
+              <input
+                id="login-pairing"
+                className="login-input login-input--code"
+                autoFocus
+                placeholder="ABCD-1234"
+                value={formatPairingCodeForDisplay(manualCode)}
+                disabled={busy}
+                onChange={(e) => { setManualCode(normalizePairingCode(e.target.value).slice(0, 8)); setError(""); }}
+              />
+            </div>
+            {errorLine}
+            <button type="submit" className="login-btn login-btn--primary" disabled={busy || manualCode.length !== 8}>
+              {busy ? t("login.code.checking", "Signing you in…") : t("login.twoFactor.submit", "Sign in")}
+            </button>
+            {useEmail}
+          </form>
+        )}
       </div>
 
-      {/* Email Verification Modal */}
-      {showVerificationModal && (
-        <div
-          style={{
-            position: "fixed",
-            top: 0,
-            left: 0,
-            right: 0,
-            bottom: 0,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            background: "rgba(0,0,0,0.8)",
-            zIndex: 9999,
-            padding: "24px",
-          }}
-          onClick={(e) => {
-            // Only close on backdrop click if not actively processing
-            if (e.target === e.currentTarget && resendStatus !== "sending" && checkStatus !== "checking") {
-              setShowVerificationModal(false);
-              setView("initial");
-            }
-          }}
+      {unverified && (
+        <ModalDialog
+          tone="warning"
+          icon={<Mail size={26} />}
+          title={t("login.unverified.title", "Verify your email first")}
+          hint={unverified.email}
+          onClose={() => { setUnverified(null); show("email"); }}
+          actions={[
+            {
+              label: t("login.unverified.useCode", "Email me a code instead"),
+              variant: "primary",
+              onClick: () => { setEmail(unverified.email); setUnverified(null); show("email"); },
+            },
+          ]}
         >
-          <div
-            style={{
-              width: "100%",
-              maxWidth: "380px",
-              background: "var(--surface)",
-              borderRadius: "var(--radius)",
-              border: "1px solid var(--border)",
-              padding: "28px",
-              boxShadow: "0 16px 48px rgba(0,0,0,0.6)",
-            }}
-          >
-            {/* Icon */}
-            <div style={{ textAlign: "center", marginBottom: "20px" }}>
-              <div
-                style={{
-                  width: "48px",
-                  height: "48px",
-                  borderRadius: "50%",
-                  background: "var(--error-bg)",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  marginBottom: "12px",
-                }}
-              >
-                <Mail size={24} color="var(--error)" />
-              </div>
-              <h2 style={{ fontSize: "16px", fontWeight: 600, color: "var(--text-primary)", margin: "0 0 6px" }}>
-                Email Verification Required
-              </h2>
-              <p style={{ fontSize: "13px", color: "var(--text-secondary)", margin: 0, lineHeight: 1.5 }}>
-                {verificationMessage}
-              </p>
-              {verificationEmail && (
-                <p style={{ fontSize: "12px", color: "var(--text-muted)", margin: "8px 0 0", wordBreak: "break-all" }}>
-                  {verificationName ? `${verificationName} — ` : ""}{verificationEmail}
-                </p>
-              )}
-            </div>
-
-            {/* Close / cancel */}
-            <button
-              onClick={() => {
-                setShowVerificationModal(false);
-                setView("initial");
-                setCode("");
-                setError("");
-              }}
-              style={{
-                width: "100%",
-                height: "36px",
-                borderRadius: "4px",
-                border: "none",
-                background: "transparent",
-                fontSize: "12px",
-                fontWeight: 500,
-                color: "var(--text-muted)",
-                cursor: "pointer",
-              }}
-              title="Cancel">
-              Cancel
-            </button>
-          </div>
-        </div>
+          {unverified.message}
+        </ModalDialog>
       )}
-
-      {/* Welcome back toast */}
-      {welcomeBack && (
-        <div
-          style={{
-            position: "fixed",
-            top: "20px",
-            right: "20px",
-            zIndex: 100,
-            animation: "slideIn 0.3s ease-out",
-          }}
-        >
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              gap: "12px",
-              padding: "12px 16px",
-              borderRadius: "var(--radius)",
-              background: "var(--surface)",
-              border: "1px solid var(--border)",
-              boxShadow: "0 8px 24px rgba(0,0,0,0.4)",
-            }}
-          >
-            <div
-              style={{
-                width: "32px",
-                height: "32px",
-                borderRadius: "50%",
-                background: "var(--primary)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                fontSize: "14px",
-                fontWeight: 700,
-                color: "#fff",
-              }}
-            >
-              ✓
-            </div>
-            <div>
-              <p style={{ fontSize: "13px", fontWeight: 600, color: "var(--text-primary)", margin: 0 }}>
-                Welcome back
-              </p>
-              <p style={{ fontSize: "11px", color: "var(--text-secondary)", margin: 0 }}>
-                Good to see you again.
-              </p>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <style>{`
-        @keyframes slideIn {
-          from { opacity: 0; transform: translateX(20px); }
-          to { opacity: 1; transform: translateX(0); }
-        }
-            `}</style>
-    </div>
+    </main>
   );
 }

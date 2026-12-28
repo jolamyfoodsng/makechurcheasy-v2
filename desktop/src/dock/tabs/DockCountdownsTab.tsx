@@ -1,8 +1,10 @@
 /**
- * DockCountdownsTab.tsx — Dock panel: the countdown designs saved in the app (layer designs and
- * classic ones) plus 3 ready-made defaults. Each card has a live preview and Push & Start controls.
+ * DockCountdownsTab.tsx — the Dock's timers: the countdowns saved in the app (layer designs and
+ * classic ones) plus the ready-made ones, as a scrolling list. This file owns the clock and the
+ * output; StageTimerPanel draws the cards and stageTimer.ts holds the rules.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { WallClockCountdown } from "./wallClockCountdown";
@@ -13,17 +15,22 @@ import { ensureObsConnected } from "../obsConnectionGuard";
 import type { DockPresentationOutputTarget } from "../dockPresentationTarget";
 import { isPresentationLinkTarget } from "../dockPresentationTarget";
 import Icon from "../DockIcon";
+import StageTimerPanel, { type RunOut, type StageTimerActions } from "./StageTimerPanel";
+import {
+  STAGE_TIMER_ID, applyTimerChoices, bottomTextOf, changeTimerChoices, readLiveTimer, readTimerChoices, timerPhase,
+  writeLiveTimer, writeTimerChoices, type LiveTimerState, type TimerChoices,
+} from "./stageTimer";
 import DockSceneRoutingControl from "../components/DockSceneRoutingControl";
 import { useDockSceneRoute } from "../dockSceneRouting";
-import type { CountdownConfig, BackgroundSettings, BackgroundType, ImageFit, MessageSettings, OBSSettings, OverlaySyncState, CountdownOverlayPayload } from "../../countdowns/types";
+import { settleRouteSends } from "../routeSends";
+import { useApplySavedRoute } from "../useApplySavedRoute";
+import type { CountdownConfig, BackgroundSettings, BackgroundType, CountdownTextSize, ImageFit, MessageSettings, OBSSettings, OverlaySyncState, CountdownOverlayPayload } from "../../countdowns/types";
 // countdownDefaults removed — editBg initialized inline
 import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
-import ThemeLayoutPreview from "../../themes/layout/ThemeLayoutPreview";
 import { createLayoutCountdown } from "../../countdowns/countdownDefaults";
 import { RETIRED_PRESET_IDS, COUNTDOWN_PRESETS } from "../../countdowns/layouts/presets";
 import { attachLayoutMode, isLayoutDesign } from "../../countdowns/layoutMode";
-import { buildCountdownContent } from "../../countdowns/countdownTime";
-import { getTextTheme, loadTextThemeFont } from "../../countdowns/textThemes";
+import { isCountdownTextSize } from "../../countdowns/textSize";
 import { validateMediaFile, backgroundFileAccept } from "../../countdowns/mediaValidation";
 import { saveCountdownAsset, deleteCountdownAsset, deleteCountdown } from "../../countdowns/countdownStore";
 import { dockClient } from "../../services/dockBridge";
@@ -53,6 +60,10 @@ function removeSavedCountdowns(ids: string[]) {
   dockClient.sendCommand({ type: "countdown:delete", payload: { ids }, timestamp: Date.now(), commandId: `dock-countdown-delete-${ids.join(",")}` });
 }
 import type { MediaItem } from "../../library/libraryTypes";
+import { describeTargets, newSessionId, readCountdownSession, sendCountdownUpdate, sessionFor, writeCountdownSession } from "./countdownLiveSession";
+import { backUpLiveTimer, findLiveTimer, reloadBlankPages } from "./countdownResume";
+import { fetchPresentationState } from "../../services/presentationState";
+import { getPresentationSettings } from "../../services/presentationSettings";
 import { trackOutputShown } from "../../services/tracking";
 import {
   DOCK_COUNTDOWN_BG_SOURCE_NAME,
@@ -87,22 +98,20 @@ export const HARDCODED_COUNTDOWNS: CountdownConfig[] = [
   makeDesignCountdown("Sermon Start", "Until the message", 10, "segment-coral", 60, 15),
 ];
 
-/**
- * Every design as its own card, so the Dock is one scrolling list where each
- * design has its own time, -1m/+1m and Push & Start (no separate picker grid).
- */
+/** Every ready-made design as its own timer. "Timer 1" is the one made for a speaker, so it comes first. */
 const USED_PRESET_IDS = new Set(["minimal-black", "brush-circle", "segment-coral"]);
+const PRESET_COUNTDOWNS: CountdownConfig[] = COUNTDOWN_PRESETS
+  .filter((p) => !USED_PRESET_IDS.has(p.id) && !RETIRED_PRESET_IDS.has(p.id))
+  .map((p) => {
+    const minutes = (p.sample.durationSeconds || 300) / 60;
+    const id = `hardcoded-preset-${p.id}`;
+    const title = id === STAGE_TIMER_ID ? "Timer 1" : p.name;
+    return { ...makeDesignCountdown(title, p.sample.subtitle ?? "", minutes, p.id, p.sample.warnYellowSeconds || 60, p.sample.warnRedSeconds || 15), id };
+  });
 export const ALL_DESIGN_COUNTDOWNS: CountdownConfig[] = [
+  ...PRESET_COUNTDOWNS.filter((c) => c.id === STAGE_TIMER_ID),
   ...HARDCODED_COUNTDOWNS,
-  ...COUNTDOWN_PRESETS
-    .filter((p) => !USED_PRESET_IDS.has(p.id) && !RETIRED_PRESET_IDS.has(p.id))
-    .map((p) => {
-      const minutes = (p.sample.durationSeconds || 300) / 60;
-      return {
-        ...makeDesignCountdown(p.name, p.sample.subtitle ?? "", minutes, p.id, p.sample.warnYellowSeconds || 60, p.sample.warnRedSeconds || 15),
-        id: `hardcoded-preset-${p.id}`,
-      };
-    }),
+  ...PRESET_COUNTDOWNS.filter((c) => c.id !== STAGE_TIMER_ID),
 ];
 
 /** Saved designs from the app, written to /uploads/dock-countdowns.json by countdownStore. */
@@ -117,564 +126,72 @@ async function loadSavedDesigns(): Promise<CountdownConfig[] | null> {
   }
 }
 
-// ── Live persist helpers ───────────────────────────────────────────────────
+// ── Text size ──────────────────────────────────────────────────────────────
 
-interface LivePersistState {
-  id: string;
-  remaining: number;
-  running: boolean;
-  savedAt: number;
-}
+// Kept here by countdown id: the ready-made cards are rebuilt on every open, and the saved ones are
+// re-read from the app's file, so neither could hold the choice itself.
+const TEXT_SIZES_KEY = "mce-dock-countdown-text-sizes";
+type TextSizes = Record<string, CountdownTextSize>;
 
-const LIVE_STATE_KEY = "mce-dock-countdown-live";
-
-function readLivePersistState(): LivePersistState | null {
+function readTextSizes(): TextSizes {
   try {
-    const raw = localStorage.getItem(LIVE_STATE_KEY);
-    return raw ? JSON.parse(raw) : null;
-  } catch { return null; }
+    const raw: unknown = JSON.parse(localStorage.getItem(TEXT_SIZES_KEY) || "{}");
+    if (!raw || typeof raw !== "object") return {};
+    return Object.fromEntries(Object.entries(raw).filter((entry): entry is [string, CountdownTextSize] => isCountdownTextSize(entry[1])));
+  } catch { return {}; }
 }
 
-function writeLivePersistState(state: LivePersistState | null): void {
-  try {
-    if (state) localStorage.setItem(LIVE_STATE_KEY, JSON.stringify(state));
-    else localStorage.removeItem(LIVE_STATE_KEY);
-  } catch { /* ignore */ }
+function writeTextSizes(sizes: TextSizes): void {
+  try { localStorage.setItem(TEXT_SIZES_KEY, JSON.stringify(sizes)); } catch { /* ignore */ }
 }
 
-// ── Countdown timer hook ───────────────────────────────────────────────────
+// ── The clock ──────────────────────────────────────────────────────────────
 
-function useCountdownTimer(cd: CountdownConfig | null) {
-  const [remaining, setRemaining] = useState(cd?.timer.durationSeconds ?? 0);
-  const [isRunning, setIsRunning] = useState(false);
-  const [isComplete, setIsComplete] = useState(false);
-  const cdRef = useRef(cd);
+/** Where a saved timer is now. */
+function clockAt(saved: LiveTimerState | null) {
+  if (!saved) return { remaining: 0, running: false };
+  const left = saved.running ? Math.ceil(saved.remaining - (Date.now() - saved.savedAt) / 1000) : saved.remaining;
+  return { remaining: savedOvertime(saved.id) ? left : Math.max(0, left), running: saved.running };
+}
+
+/** Puts the clock where a saved timer is now. */
+function continueFrom(clock: WallClockCountdown, saved: LiveTimerState) {
+  clock.setOvertime(savedOvertime(saved.id));
+  if (saved.running) clock.runUntil(saved.savedAt + saved.remaining * 1000);
+  else clock.set(saved.remaining);
+}
+
+/** The clock of the timer on screen. It picks up where it really is after the Dock reloads. */
+function useLiveClock(onComplete: () => void) {
+  const completeRef = useRef(onComplete);
+  completeRef.current = onComplete;
   const clockRef = useRef<WallClockCountdown | null>(null);
+  // Right from the first draw: a moment at 0 would look like the end of the countdown.
+  const [atOpen] = useState(() => clockAt(readLiveTimer()));
+  const [remaining, setRemaining] = useState(atOpen.remaining);
+  const [running, setRunning] = useState(atOpen.running);
   if (!clockRef.current) {
-    clockRef.current = new WallClockCountdown(cd?.timer.durationSeconds ?? 0, {
-      onRemaining: setRemaining,
-      onRunning: setIsRunning,
-      onComplete: () => setIsComplete(true),
-    });
+    clockRef.current = new WallClockCountdown(atOpen.remaining, { onRemaining: setRemaining, onRunning: setRunning, onComplete: () => completeRef.current() });
   }
   const clock = clockRef.current;
 
   useEffect(() => {
-    cdRef.current = cd;
-    if (cd) {
-      clock.reset(cd.timer.durationSeconds);
-      setIsComplete(false);
-    }
-  }, [cd?.id]);
-
-  const start = useCallback(() => {
-    setIsComplete(false);
-    clock.start();
+    const saved = readLiveTimer();
+    if (saved) continueFrom(clock, saved);
+    return () => clock.dispose();
   }, [clock]);
 
-  const pause = useCallback(() => clock.pause(), [clock]);
-
-  const reset = useCallback(() => {
-    setIsComplete(false);
-    clock.reset(cdRef.current?.timer.durationSeconds ?? 0);
-  }, [clock]);
-
-  const adjustTime = useCallback((delta: number) => clock.adjust(delta), [clock]);
-  const setRemainingDirect = useCallback((secs: number) => clock.set(secs), [clock]);
-
-  useEffect(() => () => clock.dispose(), [clock]);
-
-  const formatted = (() => {
-    const h = Math.floor(remaining / 3600);
-    const m = Math.floor((remaining % 3600) / 60);
-    const s = Math.floor(remaining % 60);
-    if (cd?.timer.showHours) {
-      return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-    }
-    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  })();
-
-  return { remaining, isRunning, isComplete, formatted, start, pause, reset, adjustTime, setRemainingDirect };
+  return { clock, remaining, running, atOpen };
 }
 
-// ── Live preview thumbnail for layer designs ───────────────────────────────
-
-function DesignThumb({ cd, seconds }: { cd: CountdownConfig & { layout: NonNullable<CountdownConfig["layout"]> }; seconds: number }) {
-  const content = useMemo(
-    () =>
-      buildCountdownContent({
-        kind: "countdown",
-        value: seconds,
-        durationSeconds: cd.timer.durationSeconds,
-        warnYellowSeconds: cd.warnYellowSeconds ?? 0,
-        warnRedSeconds: cd.warnRedSeconds ?? 0,
-        title: cd.text.title,
-        subtitle: cd.text.subtitle,
-        name: cd.text.title,
-      }),
-    [seconds, cd.timer.durationSeconds, cd.warnYellowSeconds, cd.warnRedSeconds, cd.text.title, cd.text.subtitle],
-  );
-  return (
-    <div style={{ width: "100%", aspectRatio: "16 / 9", borderRadius: 6, overflow: "hidden", background: "#000", position: "relative", marginBottom: 2 }}>
-      <ThemeLayoutPreview layout={cd.layout} content={content} />
-    </div>
-  );
+/** The presentation link draws its own page, not the design: a bottom text typed here goes in its message line. */
+function forPresentationLink(cd: CountdownConfig): CountdownConfig {
+  const typed = readTimerChoices()[cd.id]?.bottomText;
+  if (typed === undefined || !isLayoutDesign(cd)) return cd;
+  return { ...cd, message: { color: "#ffffff", ...cd.message, text: typed } };
 }
 
-// ── Design picker ─────────────────────────────────────────────────────────
-
-// ── Simplified Countdown Card ──────────────────────────────────────────────
-
-function CountdownCard({
-  cd,
-  isLive,
-  isPaused,
-  formattedTime,
-  previewSeconds,
-  obsScenes,
-  onSelect,
-  onAdjustTime,
-  onSetTime,
-  onSetTitle,
-  onShowObs,
-  onPause,
-  onResume,
-  onStop,
-  onEdit,
-  onReset,
-  onDelete,
-  onUpdateObs,
-  isCompact = false,
-}: {
-  cd: CountdownConfig;
-  isLive: boolean;
-  isPaused: boolean;
-  formattedTime: string;
-  previewSeconds: number;
-  obsScenes: string[];
-  onSelect: () => void;
-  onAdjustTime: (deltaSeconds: number) => void;
-  onSetTime: (seconds: number) => void;
-  onSetTitle: (title: string) => void;
-  onShowObs: () => void;
-  onPause: () => void;
-  onResume: () => void;
-  onStop: () => void;
-  onEdit: () => void;
-  onReset: () => void;
-  onDelete: (() => void) | null;
-  onUpdateObs: (patch: Partial<OBSSettings>) => void;
-  isCompact?: boolean;
-}) {
-  const { t } = useTranslation();
-  const [editingTitle, setEditingTitle] = useState(false);
-  const [editTitleValue, setEditTitleValue] = useState(cd.title);
-  const [editingTime, setEditingTime] = useState(false);
-  const [showAutoSwitch, setShowAutoSwitch] = useState(false);
-  const [editValue, setEditValue] = useState("");
-  const [menuOpen, setMenuOpen] = useState(false);
-  // Delete asks twice in place rather than opening a dialog: one menu item, and
-  // no way to lose a countdown to a stray click.
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  // These menus stay open until something else is clicked, so an armed delete
-  // could sit there waiting for an unrelated tap. Disarm it after a moment:
-  // confirming is meant to be the answer to a question just asked.
-  useEffect(() => {
-    if (!confirmDelete) return;
-    const id = window.setTimeout(() => setConfirmDelete(false), 4000);
-    return () => window.clearTimeout(id);
-  }, [confirmDelete]);
-  const menuRef = useRef<HTMLDivElement>(null);
-
-  // Close menu on outside click
-  useEffect(() => {
-    if (!menuOpen) return;
-    const handler = (e: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(e.target as Node)) {
-        setMenuOpen(false);
-      }
-    };
-    document.addEventListener("mousedown", handler);
-    return () => document.removeEventListener("mousedown", handler);
-  }, [menuOpen]);
-
-  // Editing a live countdown could change what is already on screen.
-  // Keep the card controls read-only until the countdown is stopped.
-  useEffect(() => {
-    if (!isLive) return;
-    setEditingTitle(false);
-    setEditingTime(false);
-    setMenuOpen(false);
-  }, [isLive]);
-
-  // Theme-aware timer display
-  const theme = cd.textThemeId ? getTextTheme(cd.textThemeId) : null;
-  if (theme) loadTextThemeFont(theme);
-  const timerFont = theme ? theme.fontFamily : "monospace";
-  const timerWeight = theme ? theme.fontWeight : 700;
-  const timerColor = "var(--dock-text, var(--text-primary))";
-  const timerShadow = theme ? theme.timerShadow : "none";
-
-  const startTitleEdit = () => {
-    if (isLive) return;
-    setEditTitleValue(cd.title);
-    setEditingTitle(true);
-  };
-
-  const commitTitleEdit = () => {
-    const nextTitle = editTitleValue.trim();
-    if (nextTitle) onSetTitle(nextTitle);
-    setEditingTitle(false);
-  };
-
-  const cancelTitleEdit = () => {
-    setEditTitleValue(cd.title);
-    setEditingTitle(false);
-  };
-
-  const parseTimeInput = (value: string): number => {
-    const parts = value.split(":").map((part) => Number.parseInt(part.trim(), 10));
-    if (parts.some((part) => Number.isNaN(part))) return 0;
-    if (parts.length === 3) return Math.max(0, parts[0] * 3600 + parts[1] * 60 + parts[2]);
-    if (parts.length === 2) return Math.max(0, parts[0] * 60 + parts[1]);
-    return Math.max(0, parts[0] || 0);
-  };
-
-  const commitTimeEdit = () => {
-    onSetTime(parseTimeInput(editValue));
-    setEditingTime(false);
-  };
-
-  const cancelTimeEdit = () => {
-    setEditValue(formattedTime);
-    setEditingTime(false);
-  };
-
-  return (
-    <div
-      onClick={onSelect}
-      style={{
-        borderRadius: isCompact ? 7 : 10,
-        border: `1px solid ${isLive ? "rgba(34,197,94,0.5)" : "var(--dock-border, var(--border))"}`,
-        background: isLive ? "rgba(34,197,94,0.06)" : "var(--dock-surface, var(--surface))",
-        cursor: "pointer",
-        transition: "all 0.15s",
-        padding: isCompact ? "6px 8px" : 12,
-        display: "flex",
-        flexDirection: "column",
-        gap: isCompact ? 3 : 4,
-      }}
-    >
-      {isLayoutDesign(cd) && !isCompact && <DesignThumb cd={cd} seconds={previewSeconds} />}
-
-      {/* Title + edit cue + Live badge + three-dot menu */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 6 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6, minWidth: 0, flex: 1, overflow: "visible" }}>
-          {editingTitle ? (
-            <>
-              <input
-                autoFocus
-                type="text"
-                value={editTitleValue}
-                onChange={(e) => setEditTitleValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === "Enter") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    commitTitleEdit();
-                  } else if (e.key === "Escape") {
-                    e.preventDefault();
-                    e.stopPropagation();
-                    cancelTitleEdit();
-                  }
-                }}
-                onClick={(e) => e.stopPropagation()}
-                aria-label={t("countdowns.editTitle", "Countdown title")}
-                style={{ flex: "1 1 120px", minWidth: 0, maxWidth: 170, height: 24, boxSizing: "border-box", background: "var(--dock-input-bg, var(--input-bg))", border: "1px solid var(--dock-accent, var(--primary))", borderRadius: 5, padding: "3px 7px", color: "var(--dock-text)", fontSize: 11, outline: "none", textOverflow: "ellipsis" }}
-              />
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); commitTitleEdit(); }}
-                title={t("common.save", "Save")}
-                aria-label={t("common.save", "Save")}
-                style={{ width: 24, height: 24, background: "rgba(34,197,94,0.16)", border: "1px solid rgba(34,197,94,0.45)", borderRadius: 5, padding: 0, cursor: "pointer", color: "#86efac", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
-              >
-                <Icon name="check" size={14} />
-              </button>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); cancelTitleEdit(); }}
-                title={t("common.cancel", "Cancel")}
-                aria-label={t("common.cancel", "Cancel")}
-                style={{ width: 24, height: 24, background: "rgba(255,255,255,0.06)", border: "1px solid var(--dock-border, var(--border))", borderRadius: 5, padding: 0, cursor: "pointer", color: "var(--dock-text-dim)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
-              >
-                <Icon name="close" size={14} />
-              </button>
-            </>
-          ) : (
-            <>
-              {/* Countdowns saved before titles were filled in have none, and an
-                  empty name drew as a blank line. Say so, so the row can be read
-                  and the pencil beside it is an obvious next move. */}
-              <span style={{ flex: 1, minWidth: 0, fontSize: 12, fontWeight: 600, color: cd.title ? "var(--dock-text)" : "var(--dock-text-secondary)", fontStyle: cd.title ? undefined : "italic", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-                {cd.title || t("countdowns.untitled", "Untitled countdown")}
-              </span>
-              <button
-                type="button"
-                onClick={(e) => { e.stopPropagation(); startTitleEdit(); }}
-                disabled={isLive}
-                title={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : t("countdowns.editTitle", "Edit countdown title")}
-                aria-label={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : t("countdowns.editTitle", "Edit countdown title")}
-                style={{ background: "rgba(255,255,255,0.06)", border: "none", borderRadius: 4, padding: "4px 6px", cursor: isLive ? "not-allowed" : "pointer", color: "var(--dock-text-dim)", opacity: isLive ? 0.4 : 1, display: "flex", alignItems: "center", flexShrink: 0 }}
-              >
-                <Icon name="edit" size={13} />
-              </button>
-            </>
-          )}
-          {cd.obs.autoSwitchEnabled && cd.obs.autoSwitchScene && (
-            <span style={{ fontSize: 8, fontWeight: 600, background: "rgba(99,102,241,0.8)", color: "#fff", borderRadius: 3, padding: "1px 4px", whiteSpace: "nowrap", flexShrink: 0 }}>
-              {(() => {
-                const sec = cd.obs.autoSwitchAtSeconds ?? 0;
-                const m = Math.floor(sec / 60);
-                const s = Math.floor(sec % 60);
-                return `Switch @ ${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-              })()}
-            </span>
-          )}
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 4, flexShrink: 0 }}>
-          {isLive ? (
-            <span style={{ display: "flex", alignItems: "center", gap: 3, background: "rgba(34,197,94,0.9)", borderRadius: 4, padding: "1px 6px" }}>
-              <span style={{ width: 5, height: 5, borderRadius: "50%", background: "#fff", display: "inline-block" }} />
-              <span style={{ fontSize: 9, fontWeight: 700, color: "#fff" }}>{t("common.live")}</span>
-            </span>
-          ) : (
-            <span style={{ fontSize: 9, color: "var(--dock-text-dim)" }}>
-              {cd.timer.durationSeconds / 60}min
-            </span>
-          )}
-          {/* Three-dot menu */}
-          <div ref={menuRef} style={{ position: "relative" }}>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); setMenuOpen(!menuOpen); }}
-              style={{ background: "none", border: "none", padding: 2, cursor: "pointer", color: "var(--dock-text-dim)", display: "flex", alignItems: "center", borderRadius: 4 }}
-              title={t("common.actions", "Actions")}
-            >
-              <Icon name="more_vert" size={14} />
-            </button>
-            {menuOpen && (
-              <div style={{ position: "absolute", top: "100%", right: 0, zIndex: 20, background: "var(--dock-surface, var(--surface))", border: "1px solid var(--dock-border, var(--border))", borderRadius: 8, padding: 4, minWidth: 130, boxShadow: "0 4px 16px rgba(0,0,0,0.4)" }}>
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onEdit(); }}
-                  disabled={isLive}
-                  title={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : undefined}
-                  style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "6px 10px", background: "none", border: "none", borderRadius: 4, cursor: isLive ? "not-allowed" : "pointer", color: "var(--dock-text)", opacity: isLive ? 0.4 : 1, fontSize: 12, textAlign: "left" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.06)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
-                >
-                  <Icon name="tune" size={13} />
-                  <span>{t("countdowns.editCountdownSettings", "Edit countdown settings")}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={(e) => { e.stopPropagation(); setMenuOpen(false); onReset(); }}
-                  style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "6px 10px", background: "none", border: "none", borderRadius: 4, cursor: "pointer", color: "var(--dock-text)", fontSize: 12, textAlign: "left" }}
-                  onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.06)")}
-                  onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
-                >
-                  <Icon name="restart_alt" size={13} />
-                  <span>{t("countdowns.reset", "Reset")}</span>
-                </button>
-                {onDelete && (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      if (!confirmDelete) { setConfirmDelete(true); return; }
-                      setConfirmDelete(false);
-                      setMenuOpen(false);
-                      onDelete();
-                    }}
-                    disabled={isLive}
-                    title={isLive ? t("countdowns.stopBeforeDeleting", "Stop the countdown before deleting") : undefined}
-                    style={{ display: "flex", alignItems: "center", gap: 8, width: "100%", padding: "6px 10px", background: "none", border: "none", borderRadius: 4, cursor: isLive ? "not-allowed" : "pointer", color: "var(--dock-red, #ef4444)", opacity: isLive ? 0.4 : 1, fontSize: 12, textAlign: "left" }}
-                    onMouseEnter={(e) => (e.currentTarget.style.background = "rgba(255,255,255,0.06)")}
-                    onMouseLeave={(e) => (e.currentTarget.style.background = "none")}
-                  >
-                    <Icon name="delete" size={13} />
-                    <span>{confirmDelete ? t("countdowns.deleteConfirm", "Tap again to delete") : t("common.delete", "Delete")}</span>
-                  </button>
-                )}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Timer (click to edit inline) */}
-      <div style={{ display: "flex", alignItems: "center", gap: 6, minHeight: isCompact ? 28 : 42, minWidth: 0 }}>
-        {editingTime ? (
-          <>
-            <input
-              autoFocus
-              type="text"
-              value={editValue}
-              onChange={(e) => setEditValue(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  commitTimeEdit();
-                } else if (e.key === "Escape") {
-                  e.preventDefault();
-                  e.stopPropagation();
-                  cancelTimeEdit();
-                }
-              }}
-              onClick={(e) => e.stopPropagation()}
-              aria-label={t("countdowns.editTime", "Edit countdown time")}
-              style={{ flex: "0 1 auto", width: cd.timer.showHours ? 142 : 112, maxWidth: "100%", height: isCompact ? 24 : 30, boxSizing: "border-box", fontSize: isCompact ? 16 : 20, fontFamily: timerFont, fontWeight: timerWeight, color: timerColor, background: "var(--dock-input-bg, var(--input-bg))", border: "1px solid var(--dock-accent, var(--primary))", borderRadius: 5, padding: "2px 6px", letterSpacing: 1, lineHeight: 1, outline: "none" }}
-            />
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); commitTimeEdit(); }}
-              title={t("common.save", "Save")}
-              aria-label={t("common.save", "Save")}
-              style={{ width: isCompact ? 22 : 26, height: isCompact ? 22 : 26, background: "rgba(34,197,94,0.16)", border: "1px solid rgba(34,197,94,0.45)", borderRadius: 5, padding: 0, cursor: "pointer", color: "#86efac", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
-            >
-              <Icon name="check" size={isCompact ? 12 : 15} />
-            </button>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); cancelTimeEdit(); }}
-              title={t("common.cancel", "Cancel")}
-              aria-label={t("common.cancel", "Cancel")}
-              style={{ width: isCompact ? 22 : 26, height: isCompact ? 22 : 26, background: "rgba(255,255,255,0.06)", border: "1px solid var(--dock-border, var(--border))", borderRadius: 5, padding: 0, cursor: "pointer", color: "var(--dock-text-dim)", display: "flex", alignItems: "center", justifyContent: "center", flexShrink: 0 }}
-            >
-              <Icon name="close" size={isCompact ? 12 : 15} />
-            </button>
-          </>
-        ) : (
-          <>
-            <div
-              style={{ fontSize: isCompact ? 18 : 28, fontFamily: timerFont, fontWeight: timerWeight, color: timerColor, textShadow: timerShadow, letterSpacing: 1, lineHeight: 1, padding: isCompact ? "2px 0" : "8px 0", cursor: "pointer", flex: "0 1 auto", minWidth: 0, maxWidth: "100%" }}
-                onClick={(e) => {
-                  e.stopPropagation();
-                  if (isLive) return;
-                  setEditValue(formattedTime);
-                  setEditingTime(true);
-                }}
-            >
-              {formattedTime}
-            </div>
-            <button
-              type="button"
-              onClick={(e) => { e.stopPropagation(); if (!isLive) { setEditValue(formattedTime); setEditingTime(true); } }}
-              disabled={isLive}
-              title={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : t("countdowns.editTime", "Edit countdown time")}
-              aria-label={isLive ? t("countdowns.stopBeforeEditing", "Stop the countdown before editing") : t("countdowns.editTime", "Edit countdown time")}
-              style={{ background: "rgba(255,255,255,0.06)", border: "none", borderRadius: 4, padding: isCompact ? "3px 4px" : "5px 6px", cursor: isLive ? "not-allowed" : "pointer", color: "var(--dock-text-dim)", opacity: isLive ? 0.4 : 1, display: "flex", alignItems: "center", flexShrink: 0 }}
-            >
-              <Icon name="edit" size={isCompact ? 12 : 14} />
-            </button>
-          </>
-        )}
-      </div>
-
-      {/* Timer adjust controls */}
-      <div style={{ display: "flex", gap: 3, alignItems: "center", marginTop: isCompact ? 1 : 4 }}>
-        <button type="button" className="dock-btn dock-btn--small" onClick={(e) => { e.stopPropagation(); onAdjustTime(-60); }} title={t("countdowns.minusOneMinute", "-1 minute")} style={{ fontSize: isCompact ? 9 : 10, fontWeight: 700, padding: isCompact ? "2px 4px" : "4px 5px", minWidth: 0 }}>-1m</button>
-        <button type="button" className="dock-btn dock-btn--small" onClick={(e) => { e.stopPropagation(); onAdjustTime(-10); }} title={t("countdowns.minusTenSeconds", "-10 seconds")} style={{ fontSize: isCompact ? 9 : 10, fontWeight: 700, padding: isCompact ? "2px 4px" : "4px 5px", minWidth: 0 }}><Icon name="fast_rewind" size={isCompact ? 9 : 10} /></button>
-        <button type="button" className="dock-btn dock-btn--small" onClick={(e) => { e.stopPropagation(); onAdjustTime(10); }} title={t("countdowns.plusTenSeconds", "+10 seconds")} style={{ fontSize: isCompact ? 9 : 10, fontWeight: 700, padding: isCompact ? "2px 4px" : "4px 5px", minWidth: 0 }}><Icon name="fast_forward" size={isCompact ? 9 : 10} /></button>
-        <button type="button" className="dock-btn dock-btn--small" onClick={(e) => { e.stopPropagation(); onAdjustTime(60); }} title={t("countdowns.plusOneMinute", "+1 minute")} style={{ fontSize: isCompact ? 9 : 10, fontWeight: 700, padding: isCompact ? "2px 4px" : "4px 5px", minWidth: 0 }}>+1m</button>
-      </div>
-
-      {/* Push & Start / Pause / Stop */}
-      <div style={{ display: "flex", gap: 6, alignItems: "center", marginTop: isCompact ? 1 : 2 }}>
-        {isLive ? (
-          <>
-            <button type="button" className="dock-btn dock-btn--small dock-btn--danger" onClick={(e) => { e.stopPropagation(); onStop(); }} style={{ fontSize: isCompact ? 9 : 10, padding: isCompact ? "3px 5px" : "4px 6px", display: "flex", alignItems: "center", gap: 3 }}>
-              <Icon name="stop" size={10} /> {t("countdowns.stopAndRemove", "Stop & Remove")}
-            </button>
-            <button type="button" className="dock-btn dock-btn--small" onClick={(e) => { e.stopPropagation(); isPaused ? onResume() : onPause(); }} title={isPaused ? t("countdowns.resume", "Resume") : t("countdowns.pause", "Pause")} style={{ fontSize: isCompact ? 9 : 10, padding: isCompact ? "3px 5px" : "4px 6px" }}>
-              <Icon name={isPaused ? "play_arrow" : "pause"} size={10} />
-            </button>
-          </>
-        ) : (
-          <button type="button" className="dock-btn dock-btn--small dock-btn--success" onClick={(e) => { e.stopPropagation(); onShowObs(); }} style={{ fontSize: isCompact ? 9 : 10, padding: isCompact ? "3px 5px" : "4px 6px" }}>
-            {t("countdowns.pushAndStart", "Push & Start")}
-          </button>
-        )}
-      </div>
-
-      {/* Auto Scene Switch */}
-      <div style={{ borderTop: "1px solid var(--dock-border, var(--border))", marginTop: 6, paddingTop: 6 }}>
-        <button
-          type="button"
-          onClick={(e) => { e.stopPropagation(); setShowAutoSwitch(!showAutoSwitch); }}
-          style={{ display: "flex", alignItems: "center", gap: 4, background: "none", border: "none", padding: 0, cursor: "pointer", color: "var(--dock-text-dim)", fontSize: 9 }}
-        >
-          <Icon name={showAutoSwitch ? "expand_less" : "expand_more"} size={12} />
-          <span>{t("countdowns.autoSceneSwitch", "Auto Scene Switch")}</span>
-          {cd.obs.autoSwitchEnabled && (
-            <span style={{ fontSize: 8, background: "rgba(99,102,241,0.8)", color: "#fff", borderRadius: 3, padding: "0 3px", marginLeft: 2 }}>
-              ON
-            </span>
-          )}
-        </button>
-
-        {showAutoSwitch && (
-          <div style={{ display: "flex", flexDirection: "column", gap: 6, marginTop: 6, paddingLeft: 2 }}>
-            <span style={{ fontSize: 8, color: "var(--dock-text-dim)", lineHeight: 1.3 }}>{t("countdowns.autoSceneSwitchDesc", "Automatically switch OBS to a different scene when the countdown reaches a specific time.")}</span>
-
-            <label style={{ display: "flex", alignItems: "center", gap: 6, cursor: "pointer" }} onClick={(e) => e.stopPropagation()}>
-              <input
-                type="checkbox"
-                checked={cd.obs.autoSwitchEnabled ?? false}
-                onChange={(e) => onUpdateObs({ autoSwitchEnabled: e.target.checked })}
-                style={{ accentColor: "var(--dock-accent, var(--primary))", width: 12, height: 12 }}
-              />
-              <span style={{ fontSize: 10, color: "var(--dock-text)" }}>{t("countdowns.enableAutoSceneSwitch", "Enable")}</span>
-            </label>
-            <span style={{ fontSize: 7, color: "var(--dock-text-dim)", lineHeight: 1.2, marginTop: -4 }}>{t("countdowns.enableAutoSceneSwitchDesc", "Turn on to auto-switch scenes at the trigger time.")}</span>
-
-            {(cd.obs.autoSwitchEnabled ?? false) && (
-              <>
-                <label style={{ display: "flex", flexDirection: "column", gap: 2 }} onClick={(e) => e.stopPropagation()}>
-                  <span style={{ fontSize: 9, color: "var(--dock-text-dim)" }}>{t("countdowns.switchAt", "Trigger at (seconds)")}</span>
-                  <input
-                    type="number"
-                    min={0}
-                    step={1}
-                    value={cd.obs.autoSwitchAtSeconds ?? 0}
-                    onChange={(e) => onUpdateObs({ autoSwitchAtSeconds: parseInt(e.target.value, 10) || 0 })}
-                    style={{ background: "rgba(0,0,0,0.3)", border: "1px solid var(--dock-border, var(--border))", borderRadius: 4, padding: "3px 6px", color: "var(--dock-text)", fontSize: 10, outline: "none", width: "100%" }}
-                  />
-                </label>
-                <span style={{ fontSize: 7, color: "var(--dock-text-dim)", lineHeight: 1.2, marginTop: -4 }}>{t("countdowns.switchAtDesc", "Seconds remaining when the scene switch fires. 0 = at the very end.")}</span>
-
-                <label style={{ display: "flex", flexDirection: "column", gap: 2 }} onClick={(e) => e.stopPropagation()}>
-                  <span style={{ fontSize: 9, color: "var(--dock-text-dim)" }}>{t("countdowns.targetScene", "Switch to scene")}</span>
-                  <select
-                    value={cd.obs.autoSwitchScene ?? ""}
-                    onChange={(e) => onUpdateObs({ autoSwitchScene: e.target.value })}
-                    style={{ background: "rgba(0,0,0,0.3)", border: "1px solid var(--dock-border, var(--border))", borderRadius: 4, padding: "3px 6px", color: "var(--dock-text)", fontSize: 10, outline: "none", width: "100%" }}
-                  >
-                    <option value="">{t("countdowns.selectScene", "Select scene...")}</option>
-                    {obsScenes.map((s) => <option key={s} value={s}>{s}</option>)}
-                  </select>
-                </label>
-                <span style={{ fontSize: 7, color: "var(--dock-text-dim)", lineHeight: 1.2, marginTop: -4 }}>{t("countdowns.targetSceneDesc", "OBS scene to switch to when the countdown hits the trigger.")}</span>
-              </>
-            )}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
+const savedOvertime = (id: string) => readTimerChoices()[id]?.overtime ?? id === STAGE_TIMER_ID;
 
 // ── Main Tab ───────────────────────────────────────────────────────────────
 
@@ -686,15 +203,69 @@ export default function DockCountdownsTab({
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const [sceneRoute, updateSceneRoute] = useDockSceneRoute("countdown");
-  const hasSceneRoute = sceneRoute.enabled && sceneRoute.targets.length > 0;
-  const [countdowns, setCountdowns] = useState<CountdownConfig[]>(ALL_DESIGN_COUNTDOWNS);
-  const [confirmClearEmpty, setConfirmClearEmpty] = useState(false);
-  const [liveCountdownId, setLiveCountdownId] = useState<string | null>(() => readLivePersistState()?.id ?? null);
-  const livePersistRef = useRef<LivePersistState | null>(readLivePersistState());
-  const restoredRef = useRef(false);
-  const autoSwitchTriggeredRef = useRef(false);
-  const autoSwitchInFlightRef = useRef(false);
-  const obsControlArmedRef = useRef(false);
+  const [storedCountdowns, setCountdowns] = useState<CountdownConfig[]>(ALL_DESIGN_COUNTDOWNS);
+  const [textSizes, setTextSizes] = useState<TextSizes>(readTextSizes);
+  const [choices, setChoices] = useState(readTimerChoices);
+  const overtimeLabel = t("countdowns.overtimeLabel", "OVERTIME");
+  const timeUpLabel = t("countdowns.timeUpLabel", "TIME'S UP");
+  const countdowns = useMemo(
+    () => storedCountdowns.map((stored) => {
+      const cd = applyTimerChoices(stored, choices[stored.id]);
+      return { ...cd, overtimeLabel, timeUpLabel: cd.timeUpLabel || timeUpLabel, textSize: textSizes[cd.id] };
+    }),
+    [storedCountdowns, textSizes, choices, overtimeLabel, timeUpLabel],
+  );
+  /** Which output could not be updated, and why. */
+  const [outputError, setOutputError] = useState("");
+  useReportedProblem("dock", outputError, "Showing a countdown from the Dock");
+  const [starting, setStarting] = useState(false);
+  const [liveId, setLiveId] = useState<string | null>(() => readLiveTimer()?.id ?? null);
+  const [savedLoaded, setSavedLoaded] = useState(false);
+  /** Auto Scene Switch happens once in a run. */
+  const switchedRef = useRef(readLiveTimer()?.switched ?? false);
+  const switchBusyRef = useRef(false);
+  /** The Dock was opened with a timer already on screen, and its trigger has not been looked at yet. */
+  const reopenedRef = useRef(liveId !== null);
+
+  const liveIdRef = useRef(liveId);
+  liveIdRef.current = liveId;
+  const { clock, remaining, running, atOpen } = useLiveClock(() => saveLive());
+  /** Where the clock was when the Dock found the timer again. */
+  const foundAtRef = useRef(atOpen);
+
+  /** Remembers where the clock is. It is an end time, so this is only needed when something changes. */
+  function saveLive(id = liveIdRef.current) {
+    if (!id) return;
+    writeLiveTimer({ id, remaining: clock.exactRemaining, running: clock.running, savedAt: Date.now(), switched: switchedRef.current });
+    backUp();
+  }
+  /** The copy in OBS, for when OBS closes before the Dock's own storage is written. */
+  function backUp() {
+    if (!presentationLinkMode && dockObsClient.isConnected) backUpLiveTimer((type, data) => dockObsClient.call(type, data));
+  }
+  function endLive() {
+    clock.reset(0);
+    writeLiveTimer(null);
+    backUp();
+    liveIdRef.current = null;
+    setLiveId(null);
+  }
+
+  const countdownsRef = useRef(countdowns);
+  countdownsRef.current = countdowns;
+  const liveCd = countdowns.find((c) => c.id === liveId) ?? null;
+
+  // The timer on screen was deleted in the app: there is nothing left to control.
+  useEffect(() => {
+    if (savedLoaded && liveId && !liveCd) endLive();
+  }, [savedLoaded, liveId, liveCd]);
+
+  const changeChoices = useCallback((cd: CountdownConfig, patch: TimerChoices): CountdownConfig => {
+    const next = changeTimerChoices(readTimerChoices(), cd, patch);
+    writeTimerChoices(next);
+    setChoices(next);
+    return applyTimerChoices(cd, next[cd.id]);
+  }, []);
 
   // Edit modal state
   const [editingCd, setEditingCd] = useState<CountdownConfig | null>(null);
@@ -716,27 +287,11 @@ export default function DockCountdownsTab({
   const [editBgUploading, setEditBgUploading] = useState(false);
   const [editBgUploadError, setEditBgUploadError] = useState("");
 
-  // Per-card timer state
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const [playbackState, setPlaybackState] = useState<"running" | "paused">("running");
-  const activeCd = countdowns.find((c) => c.id === activeId) ?? null;
-  const timer = useCountdownTimer(activeCd);
-  const [isUltraCompactHeight, setIsUltraCompactHeight] = useState(false);
-
-  useEffect(() => {
-    const check = () => {
-      setIsUltraCompactHeight(window.innerHeight <= 400);
-    };
-    check();
-    window.addEventListener("resize", check);
-    return () => window.removeEventListener("resize", check);
-  }, []);
-
   // Designs saved in the app show up here too. Re-checked every few seconds so edits in the app appear
   // without reopening the Dock; the live / selected countdown is never swapped out from under the operator.
   const syncedStampsRef = useRef<Record<string, string>>({});
   const protectedIdsRef = useRef<Array<string | null>>([]);
-  protectedIdsRef.current = [liveCountdownId, activeId];
+  protectedIdsRef.current = [liveId, editingCd?.id ?? null];
   useEffect(() => {
     let cancelled = false;
     const refresh = async () => {
@@ -771,6 +326,7 @@ export default function DockCountdownsTab({
         const same = next.length === prev.length && next.every((c, i) => c === prev[i]);
         return same ? prev : next;
       });
+      setSavedLoaded(true);
     };
     void refresh();
     const timerId = window.setInterval(refresh, 6000);
@@ -783,115 +339,37 @@ export default function DockCountdownsTab({
     };
   }, []);
 
-  // Restore activeId when liveCountdownId is set but activeId is not
+  // Auto scene switch: happens once, when the time left reaches the trigger.
+  // Kept in flight until OBS confirms, and tried again on the next second when it fails.
   useEffect(() => {
-    if (liveCountdownId && !activeId) {
-      setActiveId(liveCountdownId);
-    }
-  }, [liveCountdownId, activeId]);
-
-  // Restore timer remaining when activeCd becomes available after mount
-  useEffect(() => {
-    if (restoredRef.current) return;
-    const persist = livePersistRef.current;
-    if (!persist || !activeCd || activeCd.id !== persist.id) return;
-
-    restoredRef.current = true;
-    livePersistRef.current = null;
-
-    let remaining = persist.remaining;
-    if (persist.running && persist.savedAt) {
-      const elapsed = (Date.now() - persist.savedAt) / 1000;
-      remaining = Math.max(0, remaining - elapsed);
-    }
-
-    timer.setRemainingDirect(remaining);
-
-    setPlaybackState(persist.running && remaining > 0 ? "running" : "paused");
-
-    if (persist.running && remaining > 0) {
-      timer.start();
-    }
-  }, [activeCd]);
-
-  // Persist live state
-  useEffect(() => {
-    function save() {
-      if (liveCountdownId) {
-        writeLivePersistState({
-          id: liveCountdownId,
-          remaining: timer.remaining,
-          running: timer.isRunning,
-          savedAt: Date.now(),
-        });
+    if (!liveCd || presentationLinkMode || switchedRef.current || switchBusyRef.current) return;
+    const { autoSwitchEnabled, autoSwitchScene, autoSwitchAtSeconds } = liveCd.obs;
+    // The moment passed while the Dock was closed: switching now would only surprise people.
+    if (reopenedRef.current) {
+      reopenedRef.current = false;
+      if (foundAtRef.current.remaining < (autoSwitchAtSeconds ?? 0) - 10 || (!foundAtRef.current.running && foundAtRef.current.remaining <= 0)) {
+        switchedRef.current = true;
+        return;
       }
     }
-    const handleBeforeUnload = () => save();
-    const handleVisibilityChange = () => {
-      if (document.visibilityState === "hidden") save();
-    };
-    window.addEventListener("beforeunload", handleBeforeUnload);
-    document.addEventListener("visibilitychange", handleVisibilityChange);
-    const interval = setInterval(save, 2000);
-    return () => {
-      window.removeEventListener("beforeunload", handleBeforeUnload);
-      document.removeEventListener("visibilitychange", handleVisibilityChange);
-      clearInterval(interval);
-    };
-  }, [liveCountdownId, timer.remaining, timer.isRunning]);
-
-  // Leaving the tab (or the page) must not lose the running countdown: write where it is now,
-  // so the next mount carries on from the real time instead of restarting.
-  const latestLiveRef = useRef({ liveCountdownId, remaining: timer.remaining, running: timer.isRunning });
-  latestLiveRef.current = { liveCountdownId, remaining: timer.remaining, running: timer.isRunning };
-  useEffect(() => () => {
-    const { liveCountdownId: id, remaining, running } = latestLiveRef.current;
-    if (id) writeLivePersistState({ id, remaining, running, savedAt: Date.now() });
-  }, []);
-
-  // Clear live countdown when timer completes
-  useEffect(() => {
-    if (timer.isComplete && liveCountdownId) {
-      writeLivePersistState(null);
-      setLiveCountdownId(null);
-    }
-  }, [timer.isComplete, liveCountdownId]);
-
-  // Auto scene switch: fire once when remaining drops to or below the trigger.
-  // Keep the request in flight until OBS confirms the call, so enabling the
-  // switch and choosing a scene cannot silently leave it unarmed.
-  useEffect(() => {
-    if (!activeCd) return;
-    const autoEnabled = activeCd.obs.autoSwitchEnabled;
-    const triggerTime = activeCd.obs.autoSwitchAtSeconds ?? 0;
-    const targetScene = activeCd.obs.autoSwitchScene;
-    if (
-      obsControlArmedRef.current &&
-      autoEnabled &&
-      targetScene &&
-      !autoSwitchTriggeredRef.current &&
-      timer.remaining <= triggerTime
-    ) {
-      if (presentationLinkMode) return;
-      if (autoSwitchInFlightRef.current) return;
-      autoSwitchInFlightRef.current = true;
-      void (async () => {
-        try {
-          await ensureObsConnected();
-          if (!dockObsClient.isConnected) {
-            throw new Error("OBS is not connected");
-          }
-          await dockObsClient.call("SetCurrentProgramScene", { sceneName: targetScene });
-          autoSwitchTriggeredRef.current = true;
-        } catch (err) {
-          autoSwitchTriggeredRef.current = false;
-          console.warn("[DockCountdowns] Auto scene switch failed:", err);
-        } finally {
-          autoSwitchInFlightRef.current = false;
-        }
-      })();
-    }
-  }, [timer.remaining, activeCd, presentationLinkMode]);
+    if (!autoSwitchEnabled || !autoSwitchScene || remaining > (autoSwitchAtSeconds ?? 0)) return;
+    // Held timers do not switch scenes; one that has just finished does.
+    if (!running && remaining !== 0) return;
+    switchBusyRef.current = true;
+    void (async () => {
+      try {
+        await ensureObsConnected(undefined, undefined, { background: true });
+        if (!dockObsClient.isConnected) throw new Error("OBS is not connected");
+        await dockObsClient.call("SetCurrentProgramScene", { sceneName: autoSwitchScene });
+        switchedRef.current = true;
+        saveLive();
+      } catch (err) {
+        console.warn("[DockCountdowns] Auto scene switch failed:", err);
+      } finally {
+        switchBusyRef.current = false;
+      }
+    })();
+  }, [remaining, running, liveCd, presentationLinkMode]);
 
   // Load OBS scenes on mount so card dropdowns have data
   useEffect(() => {
@@ -907,8 +385,8 @@ export default function DockCountdownsTab({
   const COUNTDOWN_SOURCE = DOCK_COUNTDOWN_SOURCE_NAME;
   const BG_SOURCE = DOCK_COUNTDOWN_BG_SOURCE_NAME;
 
-  const getObsTargets = useCallback((cd: CountdownConfig) => {
-    if (!hasSceneRoute) {
+  const getObsTargets = useCallback((cd: CountdownConfig, route = sceneRoute) => {
+    if (!route.enabled || route.targets.length === 0) {
       return [{
         sceneName: resolveCountdownTargetScene(cd.obs.sceneName),
         contentSourceName: COUNTDOWN_SOURCE,
@@ -916,12 +394,12 @@ export default function DockCountdownsTab({
       }];
     }
 
-    const selectedTargets = sceneRoute.targets.map((target) => ({
+    const selectedTargets = route.targets.map((target) => ({
       sceneName: target.sceneName,
       contentSourceName: dockObsClient.getSceneRouteSourceName("countdown", target.sceneName),
       backgroundSourceName: dockObsClient.getSceneRouteSourceName("countdown", target.sceneName, "Background"),
     }));
-    if (!sceneRoute.syncPresentation) return selectedTargets;
+    if (!route.syncPresentation) return selectedTargets;
 
     return [
       ...selectedTargets,
@@ -931,12 +409,12 @@ export default function DockCountdownsTab({
         backgroundSourceName: BG_SOURCE,
       },
     ];
-  }, [hasSceneRoute, sceneRoute.targets, sceneRoute.syncPresentation]);
+  }, [sceneRoute]);
 
   async function loadObsScenes(): Promise<string[]> {
     if (presentationLinkMode) return [];
     try {
-      await ensureObsConnected();
+      await ensureObsConnected(undefined, undefined, { background: true });
       if (!dockObsClient.isConnected) return [];
       const result = await dockObsClient.call("GetSceneList", {}) as { scenes: Array<{ sceneName: string }> };
       return result.scenes.map((s) => s.sceneName);
@@ -1027,331 +505,378 @@ export default function DockCountdownsTab({
     }
   }
 
+  type ObsTarget = ReturnType<typeof getObsTargets>[number];
+
+  const isPresentationCountdown = (target: ObsTarget) => (
+    target.sceneName === DOCK_PRESENTATION_SCENE_NAME && target.contentSourceName === COUNTDOWN_SOURCE
+  );
+
+  /** Background first, then the countdown, on one output. */
+  async function showOnTarget(target: ObsTarget, cd: CountdownConfig, contentUrl: () => string): Promise<void> {
+    // Hide any old countdown text before preparing the new background.
+    // This prevents the previous text from appearing over a still-loading background.
+    // A design with its own scene (routing off) may still create it, as before.
+    if (target.contentSourceName !== COUNTDOWN_SOURCE) await dockObsClient.requireRouteScene(target.sceneName);
+    await hideObsSource(target.contentSourceName, target.sceneName).catch(() => { });
+    if (isLayoutDesign(cd)) {
+      // Layer designs draw their own background: make sure no old picture/video source shows behind them.
+      await hideObsSource(target.backgroundSourceName, target.sceneName).catch(() => { });
+    } else {
+      const baseUrl = getOverlayBaseUrlSync();
+      const bgPayload = { config: cd, baseUrl, timestamp: Date.now() };
+      const bgUrl = `${baseUrl}/countdown-bg-overlay.html#data=${encodeURIComponent(JSON.stringify(bgPayload))}`;
+      await ensureObsSource(target.backgroundSourceName, bgUrl, target.sceneName, { setTransform: true });
+      // Give OBS a frame to paint the background before enabling the text source.
+      await new Promise<void>((resolve) => window.setTimeout(resolve, 280));
+    }
+    await ensureObsSource(target.contentSourceName, contentUrl(), target.sceneName, { setTransform: true });
+    if (isPresentationCountdown(target)) await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
+  }
+
   const pushToObs = useCallback(async (cd: CountdownConfig, sync?: OverlaySyncState) => {
     if (presentationLinkMode) {
-      await publishCountdownToPresentation(cd);
+      await publishCountdownToPresentation(forPresentationLink(cd), sync);
       return;
     }
 
-    await ensureObsConnected();
-    if (!dockObsClient.isConnected) return;
-
+    setOutputError("");
     try {
+      await ensureObsConnected();
+      if (!dockObsClient.isConnected) return;
       const baseUrl = getOverlayBaseUrlSync();
       const payload: CountdownOverlayPayload = attachLayoutMode({ config: cd, baseUrl, timestamp: Date.now(), sync, reveal: false });
-      const url = `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
       const targets = getObsTargets(cd);
-      for (const target of targets) {
-        await ensureObsSource(target.contentSourceName, url, target.sceneName);
-      }
-      if (targets.some((target) => (
-        target.sceneName === DOCK_PRESENTATION_SCENE_NAME
-        && target.contentSourceName === COUNTDOWN_SOURCE
-      ))) {
-        await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
-      }
+      // Already on screen: hand the change to the open page. A new address would make OBS reload it,
+      // and the countdown would go off and come back on air.
+      const open = sessionFor(cd.id, targets);
+      if (open && await sendCountdownUpdate((type, data) => dockObsClient.call(type as never, data as never), open.session, payload)) return;
+      const session = newSessionId();
+      payload.session = session;
+      const url = `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
+      const { sent, error } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
+        name: target.sceneName,
+        run: async () => {
+          await ensureObsSource(target.contentSourceName, url, target.sceneName);
+          if (isPresentationCountdown(target)) await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
+        },
+      }))));
+      // Nothing showed: leave no session, so the next change is pushed properly again.
+      writeCountdownSession(sent.length ? { session, countdownId: cd.id, targets: describeTargets(targets) } : null);
+      backUp();
+      if (error) setOutputError(error);
     } catch (err) {
       console.warn("[DockCountdowns] Failed to push to OBS:", err);
+      setOutputError(err instanceof Error ? err.message : String(err));
     }
   }, [getObsTargets, presentationLinkMode]);
 
   // ── Actions ─────────────────────────────────────────────────────────────
 
-  const handleShowInObs = useCallback(async (cd: CountdownConfig) => {
-    if (presentationLinkMode) {
-      setActiveId(cd.id);
-      setPlaybackState("running");
-      obsControlArmedRef.current = true;
-      autoSwitchTriggeredRef.current = false;
-      autoSwitchInFlightRef.current = false;
-      const remaining = Math.floor(cd.timer.durationSeconds);
-      writeLivePersistState({ id: cd.id, remaining, running: true, savedAt: Date.now() });
-      setLiveCountdownId(cd.id);
-      await publishCountdownToPresentation(cd);
+  /** Where the clock is now, in the form the output page takes. */
+  const syncNow = useCallback((): OverlaySyncState => ({ paused: !clock.running, remaining: clock.remaining }), [clock]);
+
+  /** Shows the timer from its full time and starts it. */
+  const showAndStart = useCallback(async (cd: CountdownConfig) => {
+    const full = Math.floor(cd.timer.durationSeconds);
+    const goLive = () => {
+      switchedRef.current = false;
+      clock.setOvertime(!!cd.overtime);
+      clock.reset(full);
+      clock.start();
+      liveIdRef.current = cd.id;
+      setLiveId(cd.id);
+      saveLive(cd.id);
       trackOutputShown("countdown_shown");
-      timer.start();
-      return;
-    }
-
-    await ensureObsConnected();
-    if (!dockObsClient.isConnected) return;
-
+    };
+    setOutputError("");
+    setStarting(true);
     try {
-      // 1. Push BG first, then countdown overlay ONCE with running state
+      if (presentationLinkMode) {
+        await publishCountdownToPresentation(forPresentationLink(cd));
+        goLive();
+        return;
+      }
+
+      await ensureObsConnected();
+      if (!dockObsClient.isConnected) throw new Error(t("countdowns.obsNotConnected", "OBS is not connected."));
       const baseUrl = getOverlayBaseUrlSync();
       const targets = getObsTargets(cd);
+      const session = newSessionId();
+      const contentUrl = () => {
+        const payload: CountdownOverlayPayload = attachLayoutMode({ config: cd, baseUrl, timestamp: Date.now(), sync: { paused: false, remaining: full }, reveal: true });
+        payload.session = session;
+        return `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
+      };
 
-      // Hide any old countdown text before preparing the new background.
-      // This prevents the previous text from appearing over a still-loading background.
-      for (const target of targets) {
-        await hideObsSource(target.contentSourceName, target.sceneName);
-      }
+      // The Dock's own clock starts with the first output that shows, so a slow scene cannot hold it back.
+      let started = false;
+      const markLive = () => {
+        if (started) return;
+        started = true;
+        writeCountdownSession({ session, countdownId: cd.id, targets: describeTargets(targets) });
+        goLive();
+      };
 
-      if (isLayoutDesign(cd)) {
-        // Layer designs draw their own background: make sure no old picture/video source shows behind them.
-        for (const target of targets) {
-          await hideObsSource(target.backgroundSourceName, target.sceneName);
-        }
-      } else {
-        const bgPayload = { config: cd, baseUrl, timestamp: Date.now() };
-        const bgUrl = `${baseUrl}/countdown-bg-overlay.html#data=${encodeURIComponent(JSON.stringify(bgPayload))}`;
-        for (const target of targets) {
-          await ensureObsSource(target.backgroundSourceName, bgUrl, target.sceneName, { setTransform: true });
-        }
-
-        // Give OBS a frame to paint the background before enabling the text source.
-        await new Promise<void>((resolve) => window.setTimeout(resolve, 280));
-      }
-
-      setActiveId(cd.id);
-      setPlaybackState("running");
-      obsControlArmedRef.current = true;
-      autoSwitchTriggeredRef.current = false;
-      autoSwitchInFlightRef.current = false;
-
-      // Use config's durationSeconds (reflects any inline edits via handleSetTime)
-      const remaining = Math.floor(cd.timer.durationSeconds);
-      writeLivePersistState({ id: cd.id, remaining, running: true, savedAt: Date.now() });
-      setLiveCountdownId(cd.id);
-
-      const sync: OverlaySyncState = { paused: false, remaining };
-      const payload: CountdownOverlayPayload = attachLayoutMode({ config: cd, baseUrl, timestamp: Date.now(), sync, reveal: true });
-      const contentUrl = `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
-      for (const target of targets) {
-        await ensureObsSource(target.contentSourceName, contentUrl, target.sceneName, { setTransform: true });
-      }
-      if (targets.some((target) => (
-        target.sceneName === DOCK_PRESENTATION_SCENE_NAME
-        && target.contentSourceName === COUNTDOWN_SOURCE
-      ))) {
-        await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
-      }
-
-      trackOutputShown("countdown_shown");
-      timer.start();
+      // Every output starts at the same moment; one that fails does not stop the others.
+      const { error } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
+        name: target.sceneName,
+        run: async () => {
+          await showOnTarget(target, cd, contentUrl);
+          markLive();
+        },
+      }))));
+      if (error) setOutputError(error);
     } catch (err) {
       console.warn("[DockCountdowns] Failed to show in OBS:", err);
+      setOutputError(err instanceof Error ? err.message : String(err));
+    } finally {
+      setStarting(false);
     }
-  }, [getObsTargets, presentationLinkMode, timer]);
+  }, [getObsTargets, presentationLinkMode, clock, t]);
+
+  const onRouteSaved = useApplySavedRoute("countdown", sceneRoute, {
+    apply: async ({ added }) => {
+      const cd = liveCd;
+      if (presentationLinkMode || !cd) return;
+      setOutputError("");
+      const open = readCountdownSession();
+      const session = open?.countdownId === cd.id ? open.session : newSessionId();
+      const baseUrl = getOverlayBaseUrlSync();
+      const contentUrl = () => {
+        const sync = syncNow();
+        const payload: CountdownOverlayPayload = attachLayoutMode({ config: cd, baseUrl, timestamp: Date.now(), sync, reveal: true });
+        payload.session = session;
+        return `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
+      };
+      const { error } = await dockObsClient.liveSend(() => settleRouteSends((added ? getObsTargets(cd, added) : []).map((target) => ({
+        name: target.sceneName,
+        run: () => showOnTarget(target, cd, contentUrl),
+      }))));
+      // The pages that were already open keep their id, so later changes still reach every output in place.
+      if (open?.countdownId === cd.id) {
+        writeCountdownSession({ session, countdownId: cd.id, targets: describeTargets(getObsTargets(cd)) });
+        backUp();
+      }
+      if (error) setOutputError(error);
+    },
+  });
+
+  // OBS or the app was closed and opened again: carry on with the countdown that was on screen.
+  const resumeRef = useRef<() => Promise<void>>(async () => { });
+  resumeRef.current = async () => {
+    if (!liveIdRef.current) {
+      const found = await findLiveTimer((type, data) => dockObsClient.call(type, data));
+      if (!found || liveIdRef.current) return;
+      foundAtRef.current = clockAt(found);
+      reopenedRef.current = true;
+      switchedRef.current = found.switched ?? false;
+      continueFrom(clock, found);
+      liveIdRef.current = found.id;
+      setLiveId(found.id);
+    }
+    const shown = () => countdownsRef.current.find((c) => c.id === liveIdRef.current);
+    const session = readCountdownSession();
+    // The app's own list may still be loading; the places come from what was sent, not from the design.
+    if (!session || session.countdownId !== liveIdRef.current) return;
+    const places = (JSON.parse(session.targets) as Array<[string, string]>).map(([sceneName, contentSourceName]) => ({
+      contentSourceName,
+      backgroundSourceName: contentSourceName === COUNTDOWN_SOURCE ? BG_SOURCE : dockObsClient.getSceneRouteSourceName("countdown", sceneName, "Background"),
+    }));
+    if (!await reloadBlankPages((type, data) => dockObsClient.call(type, data), places)) return;
+    // The page works its time out from its address; a pause or a change made since is sent again.
+    await new Promise<void>((resolve) => window.setTimeout(resolve, 2000));
+    const cd = shown();
+    if (cd) await pushToObs(cd, syncNow());
+  };
+  useEffect(() => {
+    if (presentationLinkMode) return;
+    let timer = 0;
+    // A few seconds after connecting, so OBS has had time to load its pages.
+    const onStatus = () => {
+      window.clearTimeout(timer);
+      if (dockObsClient.isConnected) timer = window.setTimeout(() => { void resumeRef.current().catch(() => { }); }, liveIdRef.current ? 4000 : 500);
+    };
+    onStatus();
+    const off = dockObsClient.onStatusChange(onStatus);
+    return () => { window.clearTimeout(timer); off(); };
+  }, [presentationLinkMode]);
+
+  // The presentation link (OBS or vMix) is empty after the app restarts. Null means nothing has been sent
+  // since, so nothing newer is replaced.
+  const linkCheckedRef = useRef(false);
+  useEffect(() => {
+    if (!presentationLinkMode || !savedLoaded || linkCheckedRef.current) return;
+    linkCheckedRef.current = true;
+    const cd = liveCd;
+    if (!cd) return;
+    void (async () => {
+      try {
+        const state = await fetchPresentationState(getPresentationSettings().sessionId);
+        if (state === null && liveIdRef.current === cd.id) await publishCountdownToPresentation(forPresentationLink(cd), syncNow());
+      } catch { /* the app is not answering: leave the screen as it is */ }
+    })();
+  }, [presentationLinkMode, savedLoaded, liveCd]);
+
+  const handleStart = useCallback(async (cd: CountdownConfig) => {
+    const finished = clock.remaining <= 0 && !cd.overtime;
+    if (cd.id !== liveIdRef.current || finished) { await showAndStart(cd); return; }
+    clock.start();
+    saveLive();
+    await pushToObs(cd, syncNow());
+  }, [clock, showAndStart, pushToObs, syncNow]);
 
   const handlePause = useCallback(async (cd: CountdownConfig) => {
-    const currentRemaining = timer.pause();
-    const remaining = Math.floor(currentRemaining);
-    setPlaybackState("paused");
-    obsControlArmedRef.current = true;
-    writeLivePersistState({ id: cd.id, remaining: currentRemaining, running: false, savedAt: Date.now() });
-    const sync: OverlaySyncState = { paused: true, remaining };
-    await pushToObs(cd, sync);
-  }, [timer, pushToObs]);
+    clock.pause();
+    saveLive();
+    await pushToObs(cd, syncNow());
+  }, [clock, pushToObs, syncNow]);
 
-  const handleResume = useCallback(async (cd: CountdownConfig) => {
-    const persist = readLivePersistState();
-    if (persist && persist.id === cd.id) {
-      timer.setRemainingDirect(persist.remaining);
-    }
-    obsControlArmedRef.current = true;
-    autoSwitchTriggeredRef.current = false;
-    autoSwitchInFlightRef.current = false;
-    timer.start();
-    setPlaybackState("running");
-    const remaining = timer.remaining;
-    writeLivePersistState({ id: cd.id, remaining, running: true, savedAt: Date.now() });
-    const sync: OverlaySyncState = { paused: false, remaining: Math.floor(remaining) };
-    await pushToObs(cd, sync);
-  }, [timer, pushToObs]);
+  /** Back to the full time, held on screen until Start. */
+  const handleReset = useCallback(async (cd: CountdownConfig) => {
+    clock.reset(cd.timer.durationSeconds);
+    switchedRef.current = false;
+    saveLive();
+    await pushToObs(cd, syncNow());
+  }, [clock, pushToObs, syncNow]);
 
   const handleStopAndRemove = useCallback(async (cd: CountdownConfig) => {
-    timer.reset();
-    autoSwitchTriggeredRef.current = false;
-    autoSwitchInFlightRef.current = false;
-    obsControlArmedRef.current = true;
-    setActiveId(null);
-    setPlaybackState("running");
-    const targets = getObsTargets(cd);
+    endLive();
+    writeCountdownSession(null);
     try {
       if (presentationLinkMode) {
         await clearPresentationScreen();
-      } else {
-        await ensureObsConnected();
+        return;
       }
-      if (!presentationLinkMode && dockObsClient.isConnected) {
-        for (const target of targets) {
-          await hideObsSource(target.backgroundSourceName, target.sceneName);
-          await hideObsSource(target.contentSourceName, target.sceneName);
-        }
-      }
+      await ensureObsConnected();
+      if (!dockObsClient.isConnected) return;
+      await Promise.allSettled(getObsTargets(cd).flatMap((target) => [
+        hideObsSource(target.backgroundSourceName, target.sceneName),
+        hideObsSource(target.contentSourceName, target.sceneName),
+      ]));
     } catch (err) {
       console.warn("[DockCountdowns] Failed to hide OBS sources:", err);
+      setOutputError(err instanceof Error ? err.message : String(err));
     }
-    writeLivePersistState(null);
-    setLiveCountdownId(null);
-  }, [getObsTargets, presentationLinkMode, timer]);
+  }, [getObsTargets, presentationLinkMode]);
 
-  const handleAdjustTime = useCallback(async (cd: CountdownConfig, deltaSeconds: number) => {
-    const oldRemaining = timer.remaining;
-    const newRemaining = Math.max(0, oldRemaining + deltaSeconds);
-    const updatedCd = { ...cd, timer: { ...cd.timer, durationSeconds: newRemaining } };
-    setCountdowns((prev) => prev.map((c) =>
-      c.id === cd.id ? updatedCd : c,
-    ));
-    if (activeId === cd.id) {
-      timer.adjustTime(deltaSeconds);
-      if (liveCountdownId === cd.id) {
-        writeLivePersistState({ id: cd.id, remaining: newRemaining, running: timer.isRunning, savedAt: Date.now() });
-      }
-      const sync: OverlaySyncState = { paused: !timer.isRunning, remaining: Math.floor(newRemaining) };
-      await pushToObs(updatedCd, sync);
-    }
-  }, [timer, pushToObs, liveCountdownId, activeId]);
+  /** The time already used stays used: a minute more on the duration is a minute more on the clock. */
+  const handleDuration = useCallback(async (cd: CountdownConfig, seconds: number) => {
+    const next = changeChoices(cd, { durationSeconds: seconds });
+    if (cd.id !== liveIdRef.current) return;
+    clock.adjust(seconds - cd.timer.durationSeconds);
+    saveLive();
+    await pushToObs(next, syncNow());
+  }, [changeChoices, clock, pushToObs, syncNow]);
 
-  const handleSetTime = useCallback((cd: CountdownConfig, seconds: number) => {
-    const updatedCd = { ...cd, timer: { ...cd.timer, durationSeconds: seconds } };
-    setCountdowns((prev) => prev.map((c) =>
-      c.id === cd.id ? updatedCd : c,
-    ));
-    if (activeId === cd.id) {
-      timer.setRemainingDirect(seconds);
-      if (liveCountdownId === cd.id) {
-        writeLivePersistState({ id: cd.id, remaining: seconds, running: timer.isRunning, savedAt: Date.now() });
-      }
-    }
-  }, [timer, liveCountdownId, activeId]);
+  /** The title, the bottom text or the "time up" words. On screen, the open page takes the change without starting over. */
+  const handleWords = useCallback(async (cd: CountdownConfig, patch: Pick<TimerChoices, "title" | "bottomText" | "timeUpLabel">) => {
+    const next = changeChoices(cd, patch);
+    if (cd.id === liveIdRef.current) await pushToObs(next, syncNow());
+  }, [changeChoices, pushToObs, syncNow]);
 
-  const handleSetTitle = useCallback((cd: CountdownConfig, title: string) => {
-    const updatedCd: CountdownConfig = {
-      ...cd,
-      title,
-      text: { ...cd.text, title },
-      message: cd.message?.text === cd.title ? { ...cd.message, text: title } : cd.message,
-      updatedAt: new Date().toISOString(),
-    };
-    setCountdowns((prev) => prev.map((c) =>
-      c.id === cd.id ? updatedCd : c,
-    ));
-  }, []);
+  const handleOvertime = useCallback(async (cd: CountdownConfig, runOut: RunOut) => {
+    const on = runOut !== "stop";
+    const next = changeChoices(cd, { overtime: on, timeUp: runOut === "time-up" });
+    if (cd.id !== liveIdRef.current) return;
+    clock.setOvertime(on);
+    saveLive();
+    await pushToObs(next, syncNow());
+  }, [changeChoices, clock, pushToObs, syncNow]);
+
+  const handleTextSize = useCallback(async (cd: CountdownConfig, size: CountdownTextSize) => {
+    const next = { ...textSizes };
+    if (size === "normal") delete next[cd.id];
+    else next[cd.id] = size;
+    setTextSizes(next);
+    writeTextSizes(next);
+    // On screen now: redraw it at the new size, carrying on from the same second.
+    if (cd.id === liveIdRef.current) await pushToObs({ ...cd, textSize: next[cd.id] }, syncNow());
+  }, [textSizes, pushToObs, syncNow]);
+
+  const handleAutoSwitch = useCallback((cd: CountdownConfig, patch: Partial<OBSSettings>) => {
+    const { autoSwitchEnabled, autoSwitchScene, autoSwitchAtSeconds } = { ...cd.obs, ...patch };
+    changeChoices(cd, { autoSwitch: { autoSwitchEnabled, autoSwitchScene, autoSwitchAtSeconds } });
+    // A changed setting is a new instruction, even if this run has already passed the old trigger.
+    if (cd.id === liveIdRef.current) { switchedRef.current = false; saveLive(); }
+  }, [changeChoices]);
+
+  const openEditor = async (cd: CountdownConfig) => {
+    setEditingCd(cd);
+    setEditTitle(cd.title);
+    setEditSubtitle(bottomTextOf(cd) ?? "");
+    setEditMinutes(String(cd.timer.durationSeconds / 60));
+    setEditBg({ ...cd.background });
+    setEditMessage(cd.message ? { ...cd.message } : { text: "", color: "#ffffff", position: "below" });
+    setEditBgUploadError("");
+    setEditBgUploading(false);
+  };
 
   // ── Render ──────────────────────────────────────────────────────────────
 
-  // Cards with no title are leftovers: the built-ins always have one. Whatever is live or being edited stays.
-  const emptyCountdowns = countdowns.filter((c) => !c.title.trim() && !c.id.startsWith("hardcoded-") && c.id !== liveCountdownId && c.id !== editingCd?.id);
+  // Countdowns with no title are leftovers: the built-ins always have one. Whatever is live or being edited stays.
+  const emptyCountdowns = countdowns.filter((c) => !c.title.trim() && !c.id.startsWith("hardcoded-") && c.id !== liveId && c.id !== editingCd?.id);
+  const deleteTimers = (ids: string[]) => {
+    removeSavedCountdowns(ids);
+    const gone = new Set(ids);
+    setCountdowns((prev) => prev.filter((c) => !gone.has(c.id)));
+  };
+
+  // The cards keep one set of handlers for good, so a tick of the clock only redraws the timer on screen.
+  const findCd = (id: string) => countdowns.find((c) => c.id === id);
+  const withCd = <A extends unknown[]>(run: (cd: CountdownConfig, ...args: A) => unknown) => (id: string, ...args: A) => {
+    const cd = findCd(id);
+    if (cd) void run(cd, ...args);
+  };
+  const latest: StageTimerActions = {
+    onAdjust: withCd((cd, delta: number) => handleDuration(cd, cd.timer.durationSeconds + delta)),
+    // On screen the typed time is the time left, so the length moves by the difference.
+    onTime: withCd((cd, seconds: number) => handleDuration(cd, cd.id === liveIdRef.current ? cd.timer.durationSeconds + seconds - clock.remaining : seconds)),
+    onTitle: withCd((cd, title: string) => handleWords(cd, { title })),
+    onBottomText: withCd((cd, bottomText: string) => handleWords(cd, { bottomText })),
+    onRunOut: withCd(handleOvertime),
+    onTimeUpLabel: withCd((cd, timeUpLabel: string) => handleWords(cd, { timeUpLabel })),
+    onTextSize: withCd(handleTextSize),
+    onStart: withCd(handleStart),
+    onPause: withCd(handlePause),
+    onReset: withCd(handleReset),
+    onRemove: withCd(handleStopAndRemove),
+    onEdit: withCd(openEditor),
+    onDelete: (id) => deleteTimers([id]),
+    onOpenAutoSwitch: () => void loadObsScenes().then(setObsScenes),
+    onAutoSwitch: withCd(handleAutoSwitch),
+  };
+  const latestRef = useRef(latest);
+  latestRef.current = latest;
+  const actions = useMemo(() => Object.fromEntries(
+    (Object.keys(latestRef.current) as Array<keyof StageTimerActions>).map((key) => [
+      key, (...args: unknown[]) => (latestRef.current[key] as (...a: unknown[]) => void)(...args),
+    ]),
+  ) as unknown as StageTimerActions, []);
 
   return (
     <div className="dock-tab-content" style={{ display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
-      {/* Header */}
-      <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: isUltraCompactHeight ? "4px 8px" : "8px 12px", borderBottom: "1px solid var(--dock-border, var(--border))", flexShrink: 0 }}>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <Icon name="hourglass" size={14} style={{ color: "var(--dock-accent, var(--primary))" }} />
-          <span style={{ fontSize: isUltraCompactHeight ? 11 : 12, fontWeight: 600, color: "var(--dock-text)" }}>{t("countdowns.myCountdowns")}</span>
-          <span style={{ fontSize: 10, color: "var(--dock-text-dim)" }}>({countdowns.length})</span>
-          {emptyCountdowns.length > 0 && (
-            <button
-              type="button"
-              onClick={() => {
-                if (!confirmClearEmpty) { setConfirmClearEmpty(true); return; }
-                removeSavedCountdowns(emptyCountdowns.map((c) => c.id));
-                const gone = new Set(emptyCountdowns.map((c) => c.id));
-                setCountdowns((prev) => prev.filter((c) => !gone.has(c.id)));
-                if (activeId && gone.has(activeId)) setActiveId(null);
-                setConfirmClearEmpty(false);
-              }}
-              onBlur={() => setConfirmClearEmpty(false)}
-              title={t("countdowns.clearUntitledHint", "Delete every countdown that has no title. Ones that are live are kept.")}
-              style={{ background: confirmClearEmpty ? "var(--error)" : "none", border: "1px solid var(--dock-border, var(--border))", padding: "2px 8px", cursor: "pointer", color: confirmClearEmpty ? "#ffffff" : "var(--dock-text-dim)", borderRadius: 4, fontSize: 11 }}
-            >
-              {confirmClearEmpty
-                ? t("countdowns.clearUntitledConfirm", "Delete {{count}}? Click again", { count: emptyCountdowns.length })
-                : t("countdowns.clearUntitled", "Remove {{count}} untitled", { count: emptyCountdowns.length })}
-            </button>
-          )}
-        </div>
-        <DockSceneRoutingControl
-          module="countdown"
-          route={sceneRoute}
-          onRouteChange={updateSceneRoute}
-          disabled={presentationLinkMode}
-          title={t("sceneRouting.countdownOutput", "Countdown output")}
-        />
-      </div>
-
-      {/* Countdown list */}
-      <div style={{ flex: 1, overflowY: "auto", padding: isUltraCompactHeight ? "6px 8px" : 10 }}>
-        <div style={{ display: "flex", flexDirection: "column", gap: isUltraCompactHeight ? 4 : 6 }}>
-          {countdowns.map((cd) => {
-            const isThisLive = liveCountdownId === cd.id;
-            const isThisActive = activeId === cd.id;
-            const timeDisplay = isThisActive ? timer.formatted : formatTimeStatic(cd);
-
-            return (
-              <CountdownCard
-                key={cd.id}
-                cd={cd}
-                isLive={isThisLive}
-                isPaused={isThisLive && playbackState === "paused"}
-                formattedTime={timeDisplay}
-                previewSeconds={isThisActive ? timer.remaining : cd.timer.durationSeconds}
-                obsScenes={obsScenes}
-                onSelect={() => setActiveId(cd.id)}
-                onAdjustTime={(delta) => handleAdjustTime(cd, delta)}
-                onSetTime={(secs) => handleSetTime(cd, secs)}
-                onSetTitle={(title) => handleSetTitle(cd, title)}
-                onShowObs={() => handleShowInObs(cd)}
-                onPause={() => handlePause(cd)}
-                onResume={() => handleResume(cd)}
-                onStop={() => handleStopAndRemove(cd)}
-                isCompact={isUltraCompactHeight}
-                onEdit={async () => {
-                  if (isThisLive) return;
-                  setEditingCd(cd);
-                  setEditTitle(cd.title);
-                  setEditSubtitle(cd.text?.subtitle ?? "");
-                  setEditMinutes(String(cd.timer.durationSeconds / 60));
-                  setEditBg({ ...cd.background });
-                  setEditMessage(cd.message ? { ...cd.message } : { text: "", color: "#ffffff", position: "below" });
-                  setEditBgUploadError("");
-                  setEditBgUploading(false);
-                  const scenes = await loadObsScenes();
-                  setObsScenes(scenes);
-                }}
-                onDelete={cd.id.startsWith("hardcoded-") ? null : () => {
-                  // The built-ins are rebuilt on every open, so deleting one
-                  // would only make it come back; those get no Delete at all.
-                  removeSavedCountdowns([cd.id]);
-                  setCountdowns((prev) => prev.filter((c) => c.id !== cd.id));
-                  if (activeId === cd.id) setActiveId(null);
-                }}
-                onReset={() => {
-                  if (liveCountdownId === cd.id) {
-                    timer.reset();
-                    autoSwitchTriggeredRef.current = false;
-                    autoSwitchInFlightRef.current = false;
-                    obsControlArmedRef.current = true;
-                    const sync: OverlaySyncState = { paused: true, remaining: cd.timer.durationSeconds };
-                    pushToObs(cd, sync);
-                    writeLivePersistState(null);
-                    setLiveCountdownId(null);
-                    setPlaybackState("running");
-                  }
-                }}
-                onUpdateObs={(patch) => {
-                  if (
-                    patch.autoSwitchEnabled !== undefined
-                    || patch.autoSwitchScene !== undefined
-                    || patch.autoSwitchAtSeconds !== undefined
-                  ) {
-                    // A changed switch setting is a new instruction, even if
-                    // this countdown has already crossed the old trigger.
-                    autoSwitchTriggeredRef.current = false;
-                    autoSwitchInFlightRef.current = false;
-                  }
-                  setCountdowns((prev) => prev.map((c) =>
-                    c.id === cd.id ? { ...c, obs: { ...c.obs, ...patch } } : c,
-                  ));
-                }}
-              />
-            );
-          })}
-        </div>
-      </div>
+      <StageTimerPanel
+        timers={countdowns}
+        liveId={liveId}
+        phase={liveCd ? timerPhase({ live: true, running, remaining, durationSeconds: liveCd.timer.durationSeconds, overtime: !!liveCd.overtime }) : "idle"}
+        remaining={remaining}
+        busy={starting}
+        error={outputError}
+        scenes={obsScenes}
+        autoSwitchUnavailable={presentationLinkMode}
+        untitledCount={emptyCountdowns.length}
+        onClearUntitled={() => deleteTimers(emptyCountdowns.map((c) => c.id))}
+        output={presentationLinkMode ? null : (
+          <DockSceneRoutingControl
+            module="countdown"
+            route={sceneRoute}
+            onRouteChange={updateSceneRoute}
+            onSaved={onRouteSaved}
+            title={t("sceneRouting.countdownOutput", "Countdown output")}
+          />
+        )}
+        actions={actions}
+      />
 
       {/* Edit Modal */}
       {editingCd && (
@@ -1412,7 +937,7 @@ export default function DockCountdownsTab({
                     />
                   </label>
                 </div>
-                {isLayoutDesign(editingCd) && JSON.stringify(editingCd.layout).includes("{subtitle}") && (
+                {isLayoutDesign(editingCd) && bottomTextOf(editingCd) !== null && (
                   <label style={{ display: "flex", flexDirection: "column", gap: 4, minWidth: 0, marginTop: 10 }}>
                     <span style={{ fontSize: 10, color: "var(--dock-text-dim)" }}>{t("countdowns.bottomText", "Bottom text")}</span>
                     <input
@@ -1762,10 +1287,16 @@ export default function DockCountdownsTab({
                   ...editingCd,
                   title: editTitle.trim() || editingCd.title,
                   text: isLayoutDesign(editingCd) ? { ...editingCd.text, title: editTitle.trim() || editingCd.text.title, subtitle: editSubtitle.trim() } : editingCd.text,
-                  timer: { ...editingCd.timer, durationSeconds: secs },
+                  timer: { ...editingCd.timer, durationSeconds: secs || editingCd.timer.durationSeconds },
                   background: { ...editBg },
                   message: editMessage.text.trim() ? { ...editMessage } : undefined,
                 };
+                const bottomText = isLayoutDesign(editingCd) ? editSubtitle.trim() : editMessage.position === "above" ? undefined : editMessage.text.trim();
+                changeChoices(editingCd, {
+                  ...(secs > 0 ? { durationSeconds: secs } : {}),
+                  ...(editTitle.trim() ? { title: editTitle.trim() } : {}),
+                  ...(bottomTextOf(editingCd) === bottomText ? {} : { bottomText }),
+                });
                 setCountdowns((prev) => prev.map((c) => c.id === editingCd.id ? updatedCd : c));
                 setEditingCd(null);
               }} style={{ fontSize: 11 }}>
@@ -1777,17 +1308,4 @@ export default function DockCountdownsTab({
       )}
     </div>
   );
-}
-
-// ── Helpers ────────────────────────────────────────────────────────────────
-
-function formatTimeStatic(cd: CountdownConfig): string {
-  const sec = cd.timer.durationSeconds;
-  const h = Math.floor(sec / 3600);
-  const m = Math.floor((sec % 3600) / 60);
-  const s = sec % 60;
-  if (cd.timer.showHours) {
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
-  }
-  return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
 }

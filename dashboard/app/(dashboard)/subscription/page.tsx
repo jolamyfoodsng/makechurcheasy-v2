@@ -172,7 +172,7 @@ export default function SubscriptionPage() {
     ["Media", true],
     ["Tickers", Boolean(entitlements?.tickers)],
     ["Countdowns", Boolean(entitlements?.countdowns)],
-    ["Multiview", Boolean(entitlements?.multiview)],
+    ["Multi-View", true],
   ];
   const aiTools: Array<[string, boolean]> = [
     ["AI Model Access", Boolean(entitlements?.aiFeatures)],

@@ -6,6 +6,7 @@
  * sent live with the standard single-click / double-click interaction.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BibleTheme, BibleThemeCategory } from "../../bible/types";
@@ -14,6 +15,7 @@ import { MERGED_ALL_THEMES } from "../../lowerthirds/themes";
 import { cleanupSermonSlideText } from "../../services/localLlm";
 import Icon from "../DockIcon";
 import { dockObsClient } from "../dockObsClient";
+import { isObsDisconnectedError, promptIfObsDisconnected } from "../obsConnectPrompt";
 import type { DockStagedItem } from "../dockTypes";
 import { requireEntitlement } from "../dockEntitlement";
 import { getUserScopedKey } from "../../services/userScopedStorage";
@@ -627,6 +629,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
   const [slideModal, setSlideModal] = useState<SlideModalState | null>(null);
   const [formError, setFormError] = useState("");
   const [actionError, setActionError] = useState("");
+  useReportedProblem("dock", actionError, "Showing sermon content from the Dock");
   const [sending, setSending] = useState(false);
   const [slideCleanupPending, setSlideCleanupPending] = useState(false);
   const [showTextStyleModal, setShowTextStyleModal] = useState(false);
@@ -1387,6 +1390,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
 
       // Auto-reconnect if not connected
       if (!dockObsClient.isConnected) {
+        promptIfObsDisconnected();
         await dockObsClient.connect();
       }
       if (!dockObsClient.isConnected) return;
@@ -1445,6 +1449,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
 
     // Auto-reconnect if not connected
     if (!dockObsClient.isConnected) {
+      promptIfObsDisconnected();
       await dockObsClient.connect();
     }
     if (!dockObsClient.isConnected) return;
@@ -1492,6 +1497,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
     setActionError("");
     // Auto-reconnect if not connected
     if (!dockObsClient.isConnected) {
+      promptIfObsDisconnected();
       await dockObsClient.connect();
     }
     if (!dockObsClient.isConnected) return;
@@ -2231,7 +2237,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
         )}
 
         {/* Action Error */}
-        {actionError && (
+        {actionError && !isObsDisconnectedError(actionError) && (
           <div className="dock-dialog__error">
             <Icon name="warning" size={14} />
             <span>{actionError}</span>

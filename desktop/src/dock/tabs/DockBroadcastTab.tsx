@@ -1,18 +1,24 @@
-import { useEffect, useState, useCallback, useRef } from "react";
+/**
+ * DockBroadcastTab.tsx — Multi-Stream in the OBS Dock.
+ *
+ * One calm screen: is OBS connected and how many hours are left, which profile, which channels,
+ * and one button to go live. Anything rarer sits behind the gear (the profile) or a channel's
+ * ⋮ menu, and problems show up only when there is one. The rules for the line above the button
+ * are in dockBroadcastStatus.ts; the forms are in DockBroadcastDialogs.tsx.
+ */
+
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "../DockIcon";
 import ModalDialog from "../../components/ModalDialog";
+import { useMultistreamTarget } from "../../components/MultistreamStatusPanel";
 import { Trash2 } from "../../components/icons/NativeIcons";
 import { dockObsClient } from "../dockObsClient";
 import { getDockPlan, showUpgradeModal } from "../dockEntitlement";
 import {
-  PLATFORM_INFO,
-  PLATFORM_KEY_GUIDES,
   type BroadcastChannel,
   type BroadcastPersonProfile,
-  type BroadcastPlatform,
   type BroadcastStoreState,
   addChannelToProfile,
-  addPersonProfile,
   deleteChannel,
   deletePersonProfile,
   getActiveProfile,
@@ -26,31 +32,27 @@ import {
   updateChannel,
   updatePersonProfile,
 } from "../../services/broadcastSettingsService";
-
-const handleOpenExternalLink = async (url: string) => {
-  try {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(url);
-  } catch {
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-};
 import {
   ensureObsConnected,
   syncChannelToObs,
   syncProfileToObs,
 } from "../../services/broadcastObsSyncService";
 import {
+  getLastServerMultistreamQuota,
   getMultistreamUsageInfo,
-  recordMultistreamHeartbeat,
   reportMultistreamError,
-  reportMultistreamStatus,
   subscribeMultistreamUsage,
   MULTISTREAM_EXHAUSTED_EVENT,
   type MultistreamUsageInfo,
 } from "../../services/broadcastUsageService";
-import { getMultistreamTarget, isCloudTargetFor } from "../../services/multistreamState";
-import { MultistreamStatusPanel } from "../../components/MultistreamStatusPanel";
+import { meterMultistream } from "../../services/multistreamMeter";
+import { ChannelDialog, ProfileDialog, type ChannelFormValues, type ProfileFormValues } from "./DockBroadcastDialogs";
+import { PlatformBadgeIcon } from "./DockBroadcastPlatformIcon";
+import { getBroadcastStatus, getChannelNote, getReadyChannels } from "./dockBroadcastStatus";
+import "./DockBroadcastTab.css";
+
+const UPGRADE_MESSAGE =
+  "Multi-streaming sends one OBS stream to YouTube, Facebook and more at the same time. Basic includes 10 hours a month, Growth 20 hours.";
 
 const SKIP_SWITCH_CONFIRM_KEY = "mce-dock-broadcast-skip-switch-confirm";
 
@@ -73,110 +75,113 @@ function writeSkipSwitchConfirm(on: boolean): void {
   }
 }
 
-function PlatformBadgeIcon({ platform, size = 20 }: { platform: BroadcastPlatform; size?: number }) {
-  switch (platform) {
-    case "youtube":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-          <rect width="24" height="24" rx="6" fill="#EF4444" />
-          <path d="M10 8.5L16 12L10 15.5V8.5Z" fill="#FFFFFF" />
-        </svg>
-      );
-    case "facebook":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-          <rect width="24" height="24" rx="6" fill="#1877F2" />
-          <path
-            d="M15.5 12.5H13V19H10.5V12.5H9V10.2H10.5V8.8C10.5 7.1 11.5 6 13.5 6C14.3 6 15 6.1 15 6.1V8.2H14.1C13.2 8.2 13 8.7 13 9.4V10.2H15.4L15.5 12.5Z"
-            fill="#FFFFFF"
-          />
-        </svg>
-      );
-    case "instagram":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-          <rect width="24" height="24" rx="6" fill="#E1306C" />
-          <rect x="6.5" y="6.5" width="11" height="11" rx="3.5" stroke="#FFFFFF" strokeWidth="1.5" />
-          <circle cx="12" cy="12" r="2.5" stroke="#FFFFFF" strokeWidth="1.5" />
-          <circle cx="15.2" cy="8.8" r="0.8" fill="#FFFFFF" />
-        </svg>
-      );
-    case "tiktok":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-          <rect width="24" height="24" rx="6" fill="#0F172A" />
-          <path
-            d="M14.5 7C14.8 8.1 15.6 9 16.7 9.3V11.2C15.8 11.2 15 10.9 14.3 10.4V14.3C14.3 16.3 12.7 18 10.7 18C8.7 18 7 16.3 7 14.3C7 12.3 8.6 10.7 10.6 10.7C10.8 10.7 11.1 10.7 11.3 10.8V12.7C11.1 12.6 10.9 12.5 10.7 12.5C9.7 12.5 8.9 13.3 8.9 14.3C8.9 15.3 9.7 16.1 10.7 16.1C11.7 16.1 12.5 15.3 12.5 14.3V6H14.5V7Z"
-            fill="#00F2FE"
-          />
-        </svg>
-      );
-    case "kick":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-          <rect width="24" height="24" rx="6" fill="#53FC18" />
-          <path
-            d="M8 7V17M8 12H11L14.5 7M11 12L15 17"
-            stroke="#000000"
-            strokeWidth="2"
-            strokeLinecap="round"
-            strokeLinejoin="round"
-          />
-        </svg>
-      );
-    case "twitch":
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-          <rect width="24" height="24" rx="6" fill="#9146FF" />
-          <path
-            d="M7 6H17V13L14 16H11L9.5 17.5V16H7V6Z"
-            stroke="#FFFFFF"
-            strokeWidth="1.5"
-            strokeLinejoin="round"
-            fill="none"
-          />
-          <rect x="10.5" y="9" width="1.5" height="3" fill="#FFFFFF" />
-          <rect x="13.5" y="9" width="1.5" height="3" fill="#FFFFFF" />
-        </svg>
-      );
-    case "custom":
-    default:
-      return (
-        <svg width={size} height={size} viewBox="0 0 24 24" fill="none">
-          <rect width="24" height="24" rx="6" fill="#334155" />
-          <path
-            d="M12 7C9.2 7 7 9.2 7 12M12 9C10.3 9 9 10.3 9 12M12 11A1 1 0 1 1 11.99 11M12 12V17M15 12C15 10.3 13.7 9 12 9M17 12C17 9.2 14.8 7 12 7"
-            stroke="#38BDF8"
-            strokeWidth="1.5"
-            strokeLinecap="round"
-          />
-        </svg>
-      );
-  }
+function ProfileAvatar({ profile, large = false }: { profile: BroadcastPersonProfile; large?: boolean }) {
+  const label = (profile.nickname || profile.name).trim();
+  return (
+    <span
+      className={`dock-ms-avatar${large ? " dock-ms-avatar--large" : ""}`}
+      style={{ background: profile.color || "var(--primary)" }}
+      aria-hidden="true"
+    >
+      {label.charAt(0).toUpperCase() || "?"}
+    </span>
+  );
 }
 
-function getPlatformSubtitle(platform: BroadcastPlatform, serverUrl?: string): string {
-  switch (platform) {
-    case "youtube":
-      if (!serverUrl || serverUrl === "auto") return "YouTube Live • Auto Ingest";
-      return `YouTube Live • ${serverUrl}`;
-    case "facebook":
-      return "Facebook Live";
-    case "instagram":
-      return "Instagram Live";
-    case "tiktok":
-      return "TikTok Live";
-    case "kick":
-      return "Kick Stream";
-    case "twitch":
-      if (!serverUrl || serverUrl === "auto") return "Twitch • Auto Ingest";
-      return `Twitch • ${serverUrl}`;
-    case "custom":
-      return serverUrl ? `Custom RTMP • ${serverUrl}` : "Custom RTMP Server";
-    default:
-      return "Live Stream";
-  }
+interface MenuItem {
+  key: string;
+  label: string;
+  icon?: string;
+  danger?: boolean;
+  disabled?: boolean;
+  title?: string;
+  run: () => void;
 }
+
+/** The small pop-up list used by the gear and by each channel's ⋮ button. */
+function MenuList({ label, items, onDone, up = false }: { label: string; items: MenuItem[]; onDone: () => void; up?: boolean }) {
+  return (
+    <div className={`dock-ms-menu${up ? " dock-ms-menu--up" : ""}`} role="menu" aria-label={label}>
+      {items.map((item) => (
+        <button
+          key={item.key}
+          type="button"
+          role="menuitem"
+          className={`dock-ms-menu__row${item.danger ? " dock-ms-menu__row--danger" : ""}`}
+          disabled={item.disabled}
+          title={item.title}
+          onClick={() => {
+            onDone();
+            item.run();
+          }}
+        >
+          {item.icon && <Icon name={item.icon} size={16} />}
+          <span>{item.label}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+const HOURS_HELP = {
+  counting: {
+    title: "How multi-stream hours work",
+    body: "Hours count down only while you are live on two or more channels at once. Streaming to one channel uses none.",
+  },
+  unused: {
+    title: "This stream uses no hours",
+    body: "OBS is sending it straight to one channel. Hours count down only while you are live on two or more channels at once.",
+  },
+  out: {
+    title: "This month's hours are used up",
+    body: "You can still stream to one channel at a time, which uses no hours.",
+  },
+} as const;
+
+/** The time left this month. Click it for a short note on when hours are used. */
+export function HoursHelp({ state, usage, open, onToggle }: {
+  state: keyof typeof HOURS_HELP;
+  usage: MultistreamUsageInfo;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const label = state === "unused" ? "Not using hours" : state === "out" ? "No hours left" : `${usage.formattedRemaining} left`;
+  const periodEnd = getLastServerMultistreamQuota()?.periodEnd;
+  const renews = periodEnd
+    ? new Date(periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })
+    : null;
+  return (
+    <div className="dock-ms__menu-anchor" data-ms-menu>
+      <button
+        type="button"
+        className={`dock-ms__hours${state === "out" ? " dock-ms__hours--out" : ""}`}
+        onClick={onToggle}
+        aria-expanded={open}
+        aria-controls="dock-ms-hours-help"
+        title="What does this mean?"
+      >
+        {label}
+        <Icon name="info" size={14} />
+      </button>
+      {open && (
+        <div className="dock-ms-help" id="dock-ms-hours-help" role="note">
+          <strong>{HOURS_HELP[state].title}</strong>
+          <p>{HOURS_HELP[state].body}</p>
+          <p className="dock-ms-help__left">
+            {usage.formattedRemaining} of {usage.totalHours}h left this month.{renews ? ` Renews on ${renews}.` : ""}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+type OpenDialog =
+  | { kind: "channel"; profileId: string; channel: BroadcastChannel | null; focusKey?: boolean }
+  | { kind: "profile"; profile: BroadcastPersonProfile }
+  | { kind: "delete-channel"; profileId: string; channel: BroadcastChannel }
+  | { kind: "delete-profile"; profile: BroadcastPersonProfile }
+  | null;
 
 export default function DockBroadcastTab() {
   const [store, setStore] = useState<BroadcastStoreState>(loadBroadcastStore);
@@ -187,11 +192,12 @@ export default function DockBroadcastTab() {
   const [streamBusy, setStreamBusy] = useState<"starting" | "stopping" | null>(null);
   const streamBusyRef = useRef(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: "success" | "error" | "info" } | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncingChannelId, setSyncingChannelId] = useState<string | null>(null);
+  const [isConnecting, setIsConnecting] = useState(false);
+  const target = useMultistreamTarget();
 
-  const dockPlan = getDockPlan();
-  const allocation = getMultistreamPlanAllocation(dockPlan);
+  const allocation = getMultistreamPlanAllocation(getDockPlan());
   const [usageInfo, setUsageInfo] = useState<MultistreamUsageInfo>(() =>
     getMultistreamUsageInfo(allocation.hours),
   );
@@ -215,50 +221,36 @@ export default function DockBroadcastTab() {
     return () => window.removeEventListener(MULTISTREAM_EXHAUSTED_EVENT, onExhausted);
   }, []);
 
-  // Modals state
-  const [showPersonModal, setShowPersonModal] = useState(false);
-  const [editingPerson, setEditingPerson] = useState<BroadcastPersonProfile | null>(null);
-  const [personNameInput, setPersonNameInput] = useState("");
-  const [personNicknameInput, setPersonNicknameInput] = useState("");
-  const [personColorInput, setPersonColorInput] = useState("#F59E0B");
-
-  const [showChannelModal, setShowChannelModal] = useState(false);
-  const [editingChannel, setEditingChannel] = useState<{ personId: string; channel: BroadcastChannel | null } | null>(null);
-  const [channelPlatformInput, setChannelPlatformInput] = useState<BroadcastPlatform>("youtube");
-  const [channelNameInput, setChannelNameInput] = useState("");
-  const [channelKeyInput, setChannelKeyInput] = useState("");
-  const [channelServerInput, setChannelServerInput] = useState("");
-  const [showKeyInModal, setShowKeyInModal] = useState(false);
-
-  const [visibleKeyIds, setVisibleKeyIds] = useState<Record<string, boolean>>({});
-
-  // The ⋮ menu on a channel, and the "Switch to …?" question when another profile is picked.
-  const [menuChannelId, setMenuChannelId] = useState<string | null>(null);
+  const [dialog, setDialog] = useState<OpenDialog>(null);
+  // The one open pop-up: "settings" (gear), "profile" (the picker) or "channel:<id>" (⋮).
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [pendingSwitchId, setPendingSwitchId] = useState<string | null>(null);
-  const [pendingRemoval, setPendingRemoval] = useState<
-    | { kind: "person"; profile: BroadcastPersonProfile }
-    | { kind: "channel"; personId: string; channel: BroadcastChannel }
-    | null
-  >(null);
   const [rememberSwitch, setRememberSwitch] = useState(false);
 
   useEffect(() => {
-    if (!menuChannelId) return undefined;
+    if (!openMenu) return undefined;
     const onDown = (e: PointerEvent) => {
-      if (!(e.target as HTMLElement | null)?.closest?.("[data-channel-menu]")) setMenuChannelId(null);
+      if (!(e.target as HTMLElement | null)?.closest?.("[data-ms-menu]")) setOpenMenu(null);
     };
+    // Caught first and kept here, so closing a menu never triggers one of the Dock's own shortcuts.
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === "Escape") setMenuChannelId(null);
+      if (e.key !== "Escape") return;
+      e.preventDefault();
+      e.stopPropagation();
+      document.querySelector<HTMLElement>("[data-ms-menu] > [aria-expanded='true']")?.focus();
+      setOpenMenu(null);
     };
     document.addEventListener("pointerdown", onDown);
-    window.addEventListener("keydown", onKey);
+    window.addEventListener("keydown", onKey, true);
     return () => {
       document.removeEventListener("pointerdown", onDown);
-      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("keydown", onKey, true);
     };
-  }, [menuChannelId]);
+  }, [openMenu]);
 
-  const streamKeyInputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => () => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+  }, []);
 
   // Sync store & instant cross-process updates
   useEffect(() => {
@@ -333,19 +325,9 @@ export default function DockBroadcastTab() {
             return prev;
           });
 
-          // Count multi-stream time only while OBS is really going through the cloud engine.
-          const target = getMultistreamTarget();
-          const cloudLive = active && Boolean(target && isCloudTargetFor(target.profileId, target));
-          const liveDestinations = cloudLive && target ? target.destinations.filter((d) => d.ok) : [];
-          void reportMultistreamStatus({
-            active: cloudLive,
-            profileName: target?.profileName || "",
-            channels: liveDestinations.map((d) => ({ name: d.name, platform: d.platform })),
-          });
-          if (cloudLive && allocation.allowed) {
-            const updated = recordMultistreamHeartbeat(allocation.hours);
-            setUsageInfo(updated);
-          }
+          // Counts only while OBS is really going through the multi-stream engine.
+          const updated = meterMultistream(active, allocation.hours, allocation.allowed);
+          if (updated) setUsageInfo(updated);
         }
       } catch {
         if (mounted) setIsStreaming(false);
@@ -363,10 +345,9 @@ export default function DockBroadcastTab() {
   const activeProfile = getActiveProfile(store);
 
   const showToast = useCallback((text: string, type: "success" | "error" | "info" = "success") => {
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
     setStatusMessage({ text, type });
-    setTimeout(() => {
-      setStatusMessage(null);
-    }, 4500);
+    toastTimerRef.current = setTimeout(() => setStatusMessage(null), 4500);
   }, []);
 
   // Switch person profile
@@ -375,7 +356,7 @@ export default function DockBroadcastTab() {
     setStore(updated);
     const profile = updated.profiles.find((p) => p.id === profileId);
     if (profile) {
-      showToast(`Switched active profile to ${profile.nickname}`, "info");
+      showToast(`Switched to ${profile.nickname}`, "info");
     }
   }, [showToast]);
 
@@ -404,7 +385,6 @@ export default function DockBroadcastTab() {
       return;
     }
     setIsSyncing(true);
-    setSyncingChannelId(channel.id);
     try {
       if (!dockObsClient.isConnected) {
         showToast("Connecting to OBS Studio...", "info");
@@ -426,9 +406,8 @@ export default function DockBroadcastTab() {
       showToast(`Failed to sync with OBS: ${msg}`, "error");
     } finally {
       setIsSyncing(false);
-      setSyncingChannelId(null);
     }
-  }, [showToast]);
+  }, [activeProfile?.id, showToast]);
 
   // Apply the primary enabled channel of the active person to OBS (connects first then syncs)
   const handleApplyActivePersonToObs = useCallback(async () => {
@@ -513,1369 +492,453 @@ export default function DockBroadcastTab() {
     }
   };
 
-  // Person Modal handlers
-  const openEditPersonModal = (p: BroadcastPersonProfile) => {
-    setEditingPerson(p);
-    setPersonNameInput(p.name);
-    setPersonNicknameInput(p.nickname);
-    setPersonColorInput(p.color);
-    setShowPersonModal(true);
-  };
-
-  const handleSavePerson = () => {
-    if (!personNameInput.trim()) {
-      showToast("Please enter a person/profile name.", "error");
-      return;
-    }
-    if (editingPerson) {
-      updatePersonProfile(editingPerson.id, {
-        name: personNameInput.trim(),
-        nickname: personNicknameInput.trim() || personNameInput.trim(),
-        color: personColorInput,
-      });
-      showToast(`Updated profile: ${personNicknameInput.trim() || personNameInput.trim()}`, "success");
-    } else {
-      const added = addPersonProfile(
-        personNameInput.trim(),
-        personNicknameInput.trim() || personNameInput.trim(),
-        personColorInput,
-      );
-      showToast(`Created profile: ${added.nickname}`, "success");
-    }
-    setShowPersonModal(false);
-  };
-
-  const handleDeletePerson = (p: BroadcastPersonProfile) => {
-    setPendingRemoval({ kind: "person", profile: p });
-  };
-
-  // Channel Modal handlers
-  const openNewChannelModal = (personId: string) => {
-    setEditingChannel({ personId, channel: null });
-    setChannelPlatformInput("youtube");
-    setChannelNameInput("");
-    setChannelKeyInput("");
-    setChannelServerInput(PLATFORM_INFO.youtube.defaultServer);
-    setShowKeyInModal(false);
-    setShowChannelModal(true);
-  };
-
-  const openEditChannelModal = (personId: string, ch: BroadcastChannel, focusKey = false) => {
-    setEditingChannel({ personId, channel: ch });
-    setChannelPlatformInput(ch.platform);
-    setChannelNameInput(ch.name);
-    setChannelKeyInput(ch.streamKey);
-    const serverVal =
-      ch.platform === "youtube" && (!ch.serverUrl || ch.serverUrl === "auto")
-        ? "Primary YouTube ingest server"
-        : ch.serverUrl;
-    setChannelServerInput(serverVal);
-    setShowKeyInModal(focusKey);
-    setShowChannelModal(true);
-    if (focusKey) {
-      setTimeout(() => {
-        streamKeyInputRef.current?.focus();
-      }, 100);
+  const connectObs = async () => {
+    if (isConnecting) return;
+    setIsConnecting(true);
+    try {
+      const conn = await ensureObsConnected();
+      setObsConnected(conn.connected);
+      if (conn.connected) showToast("Connected to OBS.", "success");
+      else showToast("Could not connect to OBS. Open OBS and turn on its WebSocket server (Tools → WebSocket Server Settings).", "error");
+    } finally {
+      setIsConnecting(false);
     }
   };
 
-  const handleSaveChannel = () => {
-    if (!editingChannel) return;
-    if (!channelNameInput.trim()) {
-      showToast("Please enter a channel name.", "error");
-      return;
+  const openChannelDialog = (profileId: string, channel: BroadcastChannel | null, focusKey = false) =>
+    setDialog({ kind: "channel", profileId, channel, focusKey });
+
+  const saveChannel = (values: ChannelFormValues) => {
+    if (dialog?.kind !== "channel") return;
+    if (dialog.channel) updateChannel(dialog.profileId, dialog.channel.id, values);
+    else addChannelToProfile(dialog.profileId, { ...values, enabled: true });
+    showToast(dialog.channel ? `Saved ${values.name}` : `Added ${values.name}`, "success");
+    setDialog(null);
+  };
+
+  const saveProfile = (values: ProfileFormValues) => {
+    if (dialog?.kind !== "profile") return;
+    updatePersonProfile(dialog.profile.id, values);
+    showToast(`Saved ${values.nickname}`, "success");
+    setDialog(null);
+  };
+
+  const confirmRemoval = () => {
+    if (dialog?.kind === "delete-profile") {
+      deletePersonProfile(dialog.profile.id);
+      showToast(`Deleted ${dialog.profile.nickname}`, "info");
+    } else if (dialog?.kind === "delete-channel") {
+      deleteChannel(dialog.profileId, dialog.channel.id);
+      showToast(`Deleted ${dialog.channel.name}`, "info");
     }
-    if (editingChannel.channel) {
-      updateChannel(editingChannel.personId, editingChannel.channel.id, {
-        name: channelNameInput.trim(),
-        platform: channelPlatformInput,
-        streamKey: channelKeyInput.trim(),
-        serverUrl: channelServerInput.trim() || PLATFORM_INFO[channelPlatformInput].defaultServer,
-      });
-      showToast(`Updated channel: ${channelNameInput.trim()}`, "success");
-    } else {
-      addChannelToProfile(editingChannel.personId, {
-        name: channelNameInput.trim(),
-        platform: channelPlatformInput,
-        streamKey: channelKeyInput.trim(),
-        serverUrl: channelServerInput.trim() || PLATFORM_INFO[channelPlatformInput].defaultServer,
-        enabled: true,
-      });
-      showToast(`Added channel: ${channelNameInput.trim()}`, "success");
-    }
-    setShowChannelModal(false);
+    setDialog(null);
   };
 
-  const handleDeleteChannel = (personId: string, ch: BroadcastChannel) => {
-    setPendingRemoval({ kind: "channel", personId, channel: ch });
-  };
+  // While OBS is starting, live or stopping, the profile and its channels stay as they are.
+  const locked = isStreaming || streamBusy !== null;
+  const lockedTitle = "You can change this after the stream stops";
+  const toggleMenu = (id: string) => setOpenMenu((current) => (current === id ? null : id));
+  const closeMenu = () => setOpenMenu(null);
 
-  const confirmPendingRemoval = () => {
-    if (!pendingRemoval) return;
-    if (pendingRemoval.kind === "person") {
-      deletePersonProfile(pendingRemoval.profile.id);
-      showToast(`Deleted profile: ${pendingRemoval.profile.nickname}`, "info");
-    } else {
-      deleteChannel(pendingRemoval.personId, pendingRemoval.channel.id);
-      showToast(`Removed channel: ${pendingRemoval.channel.name}`, "info");
-    }
-    setPendingRemoval(null);
-  };
+  if (!activeProfile) {
+    return (
+      <div className="dock-ms">
+        <h2 className="dock-ms__title">Multi-Stream</h2>
+        <p className="dock-ms__empty">No profiles yet. Add one on the Multi-Stream page in the app.</p>
+      </div>
+    );
+  }
 
-  const toggleKeyVisibility = (chId: string) => {
-    setVisibleKeyIds((prev) => ({ ...prev, [chId]: !prev[chId] }));
-  };
+  const status = getBroadcastStatus({
+    profile: activeProfile,
+    target,
+    obsConnected,
+    isStreaming,
+    timecode: streamTimecode,
+    allowed: allocation.allowed,
+    exhausted: usageInfo.isExhausted,
+  });
+  const switchTarget = pendingSwitchId ? store.profiles.find((p) => p.id === pendingSwitchId) : undefined;
+  const canSync = status.readyChannels.length > 0 && !isSyncing && streamBusy === null && (!isStreaming || status.canUpdateLive);
 
-  // Channels status helpers
-  const enabledChannels = activeProfile?.channels.filter((c) => c.enabled) || [];
-  const readyChannels = enabledChannels.filter((c) => c.streamKey.trim().length > 0);
-  const firstChannelWithoutKey = activeProfile?.channels.find((c) => !c.streamKey.trim());
-  const canStartStream = obsConnected && readyChannels.length > 0;
+  let primary: { label: string; icon?: string; busy?: boolean; disabled?: boolean; danger?: boolean; run: () => void };
+  switch (status.action) {
+    case "stop":
+      primary = {
+        label: streamBusy === "stopping" ? "Stopping…" : "Stop live stream",
+        icon: "stop_circle",
+        busy: streamBusy !== null,
+        danger: true,
+        run: () => void handleToggleStream(),
+      };
+      break;
+    case "connect":
+      primary = { label: isConnecting ? "Connecting…" : "Connect to OBS", icon: "link", busy: isConnecting, run: () => void connectObs() };
+      break;
+    case "add-channel":
+      primary = { label: "Add a channel", icon: "add", run: () => openChannelDialog(activeProfile.id, null) };
+      break;
+    case "add-key":
+      primary = { label: "Add stream key", icon: "lock", run: () => openChannelDialog(activeProfile.id, status.channelNeedingKey ?? null, true) };
+      break;
+    default:
+      primary = {
+        label: streamBusy === "starting" ? "Starting…" : "Start live stream",
+        icon: "play_arrow",
+        busy: streamBusy !== null,
+        disabled: status.action === "blocked" || isSyncing,
+        run: () => void handleToggleStream(),
+      };
+  }
+
+  let hours: ReactNode;
+  if (!allocation.allowed) {
+    hours = (
+      <button type="button" className="dock-ms__link" onClick={() => showUpgradeModal(UPGRADE_MESSAGE)} title="The Free plan streams to one channel at a time. Upgrade for multi-streaming.">
+        <Icon name="lock" size={14} />
+        1 channel
+      </button>
+    );
+  } else {
+    const direct = isStreaming && target?.mode === "direct";
+    hours = (
+      <HoursHelp
+        state={direct ? "unused" : usageInfo.isExhausted ? "out" : "counting"}
+        usage={usageInfo}
+        open={openMenu === "hours"}
+        onToggle={() => toggleMenu("hours")}
+      />
+    );
+  }
 
   return (
-    <div
-      className="dock-broadcast-container"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        height: "100%",
-        width: "100%",
-        overflowY: "auto",
-        padding: "12px",
-        gap: "14px",
-        boxSizing: "border-box",
-      }}
-    >
-      {/* Toast Feedback */}
-      {statusMessage && (
-        <div
-          style={{
-            padding: "8px 12px",
-            borderRadius: "var(--radius)",
-            fontSize: "12px",
-            fontWeight: 500,
-            display: "flex",
-            alignItems: "center",
-            gap: "8px",
-            background:
-              statusMessage.type === "success"
-                ? "var(--dock-green-soft)"
-                : statusMessage.type === "error"
-                ? "var(--dock-red-soft)"
-                : "var(--dock-accent-soft)",
-            border: `1px solid ${
-              statusMessage.type === "success"
-                ? "var(--dock-green)"
-                : statusMessage.type === "error"
-                ? "var(--dock-red, #EF4444)"
-                : "var(--dock-accent, var(--primary))"
-            }`,
-            color:
-              statusMessage.type === "success"
-                ? "#34D399"
-                : statusMessage.type === "error"
-                ? "#F87171"
-                : "var(--dock-accent, var(--primary))",
-          }}
-        >
-          <Icon
-            name={statusMessage.type === "success" ? "check_circle" : statusMessage.type === "error" ? "error" : "info"}
-            size={16}
-          />
-          <span style={{ flex: 1 }}>{statusMessage.text}</span>
+    <div className="dock-ms">
+      <header className="dock-ms__header">
+        <h2 className="dock-ms__title">Multi-Stream</h2>
+        <div className="dock-ms__menu-anchor" data-ms-menu>
+          <button
+            type="button"
+            className="dock-ms__icon-btn"
+            onClick={() => toggleMenu("settings")}
+            aria-haspopup="menu"
+            aria-expanded={openMenu === "settings"}
+            aria-label="Multi-Stream settings"
+            title="Multi-Stream settings"
+          >
+            <Icon name="settings" size={18} />
+          </button>
+          {openMenu === "settings" && (
+            <MenuList
+              label="Multi-Stream settings"
+              onDone={closeMenu}
+              items={[
+                {
+                  key: "edit",
+                  label: `Edit ${activeProfile.nickname}`,
+                  icon: "edit",
+                  disabled: locked,
+                  title: locked ? lockedTitle : undefined,
+                  run: () => setDialog({ kind: "profile", profile: activeProfile }),
+                },
+                ...(readSkipSwitchConfirm()
+                  ? [{
+                      key: "ask",
+                      label: "Ask before switching profile",
+                      icon: "check_circle",
+                      run: () => {
+                        writeSkipSwitchConfirm(false);
+                        showToast("You will be asked before switching profile.", "info");
+                      },
+                    }]
+                  : []),
+                ...(store.profiles.length > 1
+                  ? [{
+                      key: "delete",
+                      label: `Delete ${activeProfile.nickname}`,
+                      icon: "delete",
+                      danger: true,
+                      disabled: locked,
+                      title: locked ? lockedTitle : undefined,
+                      run: () => setDialog({ kind: "delete-profile", profile: activeProfile }),
+                    }]
+                  : []),
+              ]}
+            />
+          )}
         </div>
-      )}
+      </header>
 
-      {/* ═══ STEP 1: PROFILE SELECTOR (VISUAL LEADING TOP) ═══ */}
-      <section style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-        <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-            <span className="dock-media-header__label">Speaker Profiles</span>
+      <div className="dock-ms__connection">
+        <span className={`dock-ms__status-dot${obsConnected ? " dock-ms__status-dot--on" : ""}`} aria-hidden="true" />
+        <span className="dock-ms__connection-text">{obsConnected ? "OBS connected" : "OBS not connected"}</span>
+        {hours}
+      </div>
 
-            {/* Sleek Multistream Badge */}
-            {allocation.allowed ? (
-              <span
-                style={{
-                  fontSize: "11px",
-                  fontWeight: 600,
-                  padding: "2px 8px",
-                  borderRadius: "var(--radius)",
-                  background: usageInfo.isExhausted
-                    ? "var(--dock-red-soft)"
-                    : isStreaming && enabledChannels.length > 1
-                    ? "var(--dock-green-soft)"
-                    : "var(--dock-accent-soft)",
-                  border: `1px solid ${
-                    usageInfo.isExhausted
-                      ? "rgba(239, 68, 68, 0.35)"
-                      : isStreaming && enabledChannels.length > 1
-                      ? "rgba(16, 185, 129, 0.35)"
-                      : "var(--dock-accent-soft-border, rgba(99, 102, 241, 0.3))"
-                  }`,
-                  color: usageInfo.isExhausted
-                    ? "#f87171"
-                    : isStreaming && enabledChannels.length > 1
-                    ? "#34d399"
-                    : "var(--dock-accent, var(--primary))",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                }}
-                title={`Multistream quota: ${usageInfo.formattedRemaining} left of ${allocation.hours}h monthly limit.`}
-              >
-                <Icon name="cell_tower" size={12} />
-                <span>
-                  {usageInfo.isExhausted
-                    ? "Quota Exceeded"
-                    : isStreaming && enabledChannels.length > 1
-                    ? `LIVE • ${usageInfo.formattedRemaining} left`
-                    : `${usageInfo.formattedRemaining} left`}
-                </span>
-              </span>
-            ) : (
-              <span
-                style={{
-                  fontSize: "10.5px",
-                  fontWeight: 600,
-                  padding: "2px 7px",
-                  borderRadius: "var(--radius)",
-                  background: "var(--dock-surface-alt)",
-                  border: "1px solid var(--border)",
-                  color: "var(--dock-text-dim, var(--text-muted))",
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  cursor: "pointer",
-                }}
-                onClick={() =>
-                  showUpgradeModal(
-                    "Simultaneous multi-platform broadcasting sends your stream to YouTube, Facebook, and multiple platforms at once directly from OBS. Upgrade to Growth (20 hrs) or Basic (10 hrs) to unlock."
-                  )
-                }
-                title="Free plan streams to 1 channel at a time. Click to upgrade for multistreaming — Basic 10 hrs/mo, Growth 20 hrs/mo."
-              >
-                <Icon name="lock" size={11} />
-                <span>1 channel</span>
-              </span>
-            )}
-          </div>
-
-        </div>
-
-        {/* One row per profile: tap the row to switch to it, edit and delete on the row.
-            A sideways pill bar hid profiles past the third and needed a second strip
-            underneath to say which one was selected. */}
-        <p className="dock-broadcast-help">
-          Step 1: tap the profile that is going live. Each profile has its own channels and stream keys.
-        </p>
-        <div className="dock-broadcast-profiles" role="list">
-          {store.profiles.map((p) => {
-            const isActive = p.id === store.activeProfileId;
-            const liveChannels = p.channels.filter((c) => c.enabled && c.streamKey.trim()).length;
-            return (
-              <div
-                key={p.id}
-                role="listitem"
-                className={`dock-broadcast-profile${isActive ? " dock-broadcast-profile--active" : ""}${isStreaming ? " dock-broadcast-profile--locked" : ""}`}
-              >
-                <button
-                  type="button"
-                  className="dock-broadcast-profile__select"
-                  onClick={() => !isStreaming && requestSelectPerson(p.id)}
-                  disabled={isStreaming}
-                  aria-current={isActive}
-                  title={isStreaming ? "Cannot switch profiles while streaming live" : `Use ${p.nickname}`}
-                >
-                  <span
-                    className={`dock-broadcast-profile__dot${isActive && isStreaming ? " dock-broadcast-profile__dot--live" : ""}`}
-                    style={{ background: p.color || "var(--primary)" }}
-                  />
-                  <span className="dock-broadcast-profile__copy">
-                    <span className="dock-broadcast-profile__name">{p.nickname}</span>
-                    <span className="dock-broadcast-profile__meta">
-                      {p.name ? `${p.name} · ` : ""}
-                      {liveChannels === 0
-                        ? "No channel ready"
-                        : `${liveChannels} channel${liveChannels === 1 ? "" : "s"} ready`}
-                    </span>
-                  </span>
-                </button>
-                <div className="dock-broadcast-profile__actions">
+      <section className="dock-ms__section" aria-labelledby="dock-ms-profile-label">
+        <span className="dock-ms__label" id="dock-ms-profile-label">Profile</span>
+        <div className="dock-ms__picker" data-ms-menu>
+          <button
+            type="button"
+            className="dock-ms__picker-btn"
+            onClick={() => toggleMenu("profile")}
+            disabled={locked}
+            aria-haspopup="menu"
+            aria-expanded={openMenu === "profile"}
+            aria-labelledby="dock-ms-profile-label dock-ms-profile-name"
+            title={locked ? lockedTitle : activeProfile.name}
+          >
+            <ProfileAvatar profile={activeProfile} />
+            <span className="dock-ms__picker-name" id="dock-ms-profile-name">{activeProfile.nickname}</span>
+            <Icon name="expand_more" size={16} />
+          </button>
+          {openMenu === "profile" && (
+            <div className="dock-ms-menu dock-ms-menu--full" role="menu" aria-label="Profiles">
+              {store.profiles.map((p) => {
+                const ready = getReadyChannels(p).length;
+                const selected = p.id === activeProfile.id;
+                return (
                   <button
+                    key={p.id}
                     type="button"
-                    className="dock-broadcast-profile__action"
-                    onClick={() => !isStreaming && openEditPersonModal(p)}
-                    disabled={isStreaming}
-                    title={isStreaming ? "Cannot edit profile while streaming live" : "Edit profile name / tag colour"}
-                    aria-label={`Edit ${p.nickname}`}
+                    role="menuitemradio"
+                    aria-checked={selected}
+                    className="dock-ms-menu__row"
+                    onClick={() => {
+                      closeMenu();
+                      requestSelectPerson(p.id);
+                    }}
                   >
-                    <Icon name="edit" size={13} />
+                    <ProfileAvatar profile={p} />
+                    <span className="dock-ms-menu__copy">
+                      <span className="dock-ms-menu__name">{p.nickname}</span>
+                      <span className="dock-ms-menu__meta">{ready === 0 ? "No channel ready" : `${ready} channel${ready === 1 ? "" : "s"} ready`}</span>
+                    </span>
+                    {selected && <Icon name="check" size={16} />}
                   </button>
-                  {store.profiles.length > 1 && (
-                    <button
-                      type="button"
-                      className="dock-broadcast-profile__action dock-broadcast-profile__action--danger"
-                      onClick={() => !isStreaming && handleDeletePerson(p)}
-                      disabled={isStreaming}
-                      title={isStreaming ? "Cannot delete profile while streaming live" : "Delete profile"}
-                      aria-label={`Delete ${p.nickname}`}
-                    >
-                      <Icon name="delete" size={13} />
-                    </button>
-                  )}
-                </div>
-              </div>
-            );
-          })}
+                );
+              })}
+              <p className="dock-ms-menu__hint">Add profiles on the Multi-Stream page in the app.</p>
+            </div>
+          )}
         </div>
       </section>
 
-      {/* ═══ STEP 2: CHANNELS LIST (VISUAL LEADING MIDDLE) ═══ */}
-      {activeProfile && (
-        <section style={{ display: "flex", flexDirection: "column", gap: "8px", flex: 1 }}>
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginTop: "2px" }}>
-            <div style={{ display: "flex", alignItems: "baseline", gap: "6px" }}>
-              <span className="dock-media-header__label">Channels</span>
-              <span style={{ fontSize: "10px", color: "var(--dock-text-dim, var(--text-muted))" }}>
-                ({enabledChannels.length} active)
-              </span>
-            </div>
-            <button
-              type="button"
-              onClick={() => !isStreaming && openNewChannelModal(activeProfile.id)}
-              disabled={isStreaming}
-              title={isStreaming ? "Cannot add channel while live streaming" : "Add Channel"}
-              style={{
-                display: "flex",
-                alignItems: "center",
-                gap: "4px",
-                padding: "3px 9px",
-                fontSize: "11px",
-                fontWeight: 600,
-                background: "var(--dock-surface-alt, var(--surface-raised))",
-                color: isStreaming ? "var(--dock-text-dim, var(--text-muted))" : "var(--dock-text, var(--text-primary))",
-                border: "1px solid var(--dock-border, var(--border))",
-                borderRadius: "var(--radius)",
-                cursor: isStreaming ? "not-allowed" : "pointer",
-                opacity: isStreaming ? 0.4 : 1,
-              }}
-            >
-              <Icon name="add" size={13} />
-              <span>Add Channel</span>
-            </button>
-          </div>
-
-          <p className="dock-broadcast-help">
-            Step 2: add a channel (YouTube, Facebook and more) and switch it on. Switched-on channels go live together.
-            Step 3: press Start Live Stream at the bottom.
-          </p>
-
-          {activeProfile.channels.length === 0 ? (
-            <div
-              style={{
-                textAlign: "center",
-                padding: "24px 16px",
-                background: "var(--dock-surface, var(--surface))",
-                border: "1px dashed var(--dock-border, var(--border))",
-                borderRadius: "var(--radius)",
-                color: "var(--dock-text-dim, var(--text-muted))",
-                fontSize: "12px",
-                display: "flex",
-                flexDirection: "column",
-                alignItems: "center",
-                gap: "8px",
-              }}
-            >
-              <Icon name="cell_tower" size={24} style={{ opacity: 0.5 }} />
-              <div>No channels configured for {activeProfile.nickname} yet.</div>
-              <button
-                type="button"
-                onClick={() => !isStreaming && openNewChannelModal(activeProfile.id)}
-                disabled={isStreaming}
-                title={isStreaming ? "Cannot add channel while live streaming" : "+ Add YouTube or Facebook"}
-                style={{
-                  marginTop: "4px",
-                  padding: "6px 14px",
-                  background: isStreaming ? "color-mix(in srgb, var(--dock-accent) 40%, transparent)" : "var(--dock-accent, var(--primary))",
-                  color: "#ffffff",
-                  border: "none",
-                  borderRadius: "var(--radius)",
-                  fontWeight: 600,
-                  fontSize: "12px",
-                  cursor: isStreaming ? "not-allowed" : "pointer",
-                  opacity: isStreaming ? 0.4 : 1,
-                }}
-              >
-                + Add YouTube or Facebook
-              </button>
-            </div>
-          ) : (
-            <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              {activeProfile.channels.map((ch) => {
-                const hasKey = Boolean(ch.streamKey.trim());
-                const keyRevealed = Boolean(visibleKeyIds[ch.id]);
-
-                return (
-                  <div
-                    key={ch.id}
-                    style={{
-                      background: "var(--dock-surface-alt, var(--surface-raised))",
-                      border: `1px solid ${
-                        ch.enabled ? "var(--dock-border, var(--border))" : "rgba(255,255,255,0.04)"
-                      }`,
-                      borderRadius: "var(--radius)",
-                      padding: "10px 12px",
-                      display: "flex",
-                      flexDirection: "column",
-                      gap: "8px",
-                      opacity: ch.enabled ? 1 : 0.6,
-                      transition: "opacity 0.15s ease",
-                    }}
-                  >
-                    {/* Row 1: Platform Icon, Channel Details, and Toggle Switch */}
-                    <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "8px" }}>
-                      <div style={{ display: "flex", alignItems: "center", gap: "10px", minWidth: 0 }}>
-                        <div style={{ flexShrink: 0 }}>
-                          <PlatformBadgeIcon platform={ch.platform} size={28} />
-                        </div>
-                        <div style={{ minWidth: 0 }}>
-                          <div
-                            style={{
-                              fontSize: "13px",
-                              fontWeight: 600,
-                              color: "var(--dock-text, var(--text-primary))",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                            }}
-                          >
-                            {ch.name}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: "11px",
-                              color: "var(--dock-text-dim, var(--text-muted))",
-                              marginTop: "1px",
-                            }}
-                          >
-                            {getPlatformSubtitle(ch.platform, ch.serverUrl)}
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Right: Toggle Switch and the ⋮ menu */}
-                      <div style={{ display: "flex", alignItems: "center", gap: "6px", flexShrink: 0 }}>
-                        <button
-                          type="button"
-                          role="switch"
-                          aria-checked={ch.enabled}
-                          disabled={isStreaming}
-                          onClick={() => !isStreaming && toggleChannelEnabled(activeProfile.id, ch.id)}
-                          title={
-                            isStreaming
-                              ? "Cannot change channel state while live streaming"
-                              : ch.enabled
-                              ? "Channel enabled for live stream"
-                              : "Channel disabled"
-                          }
-                          style={{
-                            width: "36px",
-                            height: "20px",
-                            borderRadius: "var(--radius)",
-                            background: ch.enabled ? "var(--dock-accent, var(--primary))" : "rgba(255, 255, 255, 0.15)",
-                            border: "none",
-                            padding: "2px",
-                            cursor: isStreaming ? "not-allowed" : "pointer",
-                            opacity: isStreaming ? 0.5 : 1,
-                            display: "flex",
-                            alignItems: "center",
-                            transition: "background 0.2s ease",
-                            position: "relative",
-                          }}
-                        >
-                          <span
-                            style={{
-                              width: "16px",
-                              height: "16px",
-                              borderRadius: "50%",
-                              background: "var(--dock-switch-knob)",
-                              boxShadow: "0 1px 3px rgba(0, 0, 0, 0.3)",
-                              transform: ch.enabled ? "translateX(16px)" : "translateX(0px)",
-                              transition: "transform 0.2s ease",
-                            }}
-                          />
-                        </button>
-
-                        <div data-channel-menu style={{ position: "relative" }}>
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() => setMenuChannelId(menuChannelId === ch.id ? null : ch.id)}
-                            aria-haspopup="menu"
-                            aria-expanded={menuChannelId === ch.id}
-                            title={isStreaming ? "Cannot change channels while streaming live" : "More"}
-                            style={{
-                              background: menuChannelId === ch.id ? "rgba(255,255,255,0.08)" : "transparent",
-                              border: "none",
-                              color: "var(--dock-text-secondary, var(--text-secondary))",
-                              cursor: isStreaming ? "not-allowed" : "pointer",
-                              opacity: isStreaming ? 0.35 : 1,
-                              padding: "3px 2px",
-                              borderRadius: "var(--radius)",
-                              display: "flex",
-                              alignItems: "center",
-                            }}
-                          >
-                            <Icon name="more_vert" size={18} />
-                          </button>
-                          {menuChannelId === ch.id && (
-                            <div
-                              role="menu"
-                              style={{
-                                position: "absolute",
-                                right: 0,
-                                ...(activeProfile.channels.length > 1 && activeProfile.channels[activeProfile.channels.length - 1].id === ch.id
-                                  ? { bottom: "28px" }
-                                  : { top: "28px" }),
-                                zIndex: 60,
-                                minWidth: "188px",
-                                padding: "5px",
-                                borderRadius: "var(--radius)",
-                                background: "var(--dock-surface, var(--surface))",
-                                border: "1px solid var(--dock-border, var(--border))",
-                                boxShadow: "0 12px 28px rgba(0,0,0,0.55)",
-                                display: "flex",
-                                flexDirection: "column",
-                                gap: "1px",
-                              }}
-                            >
-                              {[
-                                { key: "key", label: "Add / Update Key", icon: "lock", danger: false, run: () => openEditChannelModal(activeProfile.id, ch, true) },
-                                { key: "edit", label: "Edit Channel", icon: "edit", danger: false, run: () => openEditChannelModal(activeProfile.id, ch) },
-                                { key: "delete", label: "Delete Channel", icon: "delete", danger: true, run: () => handleDeleteChannel(activeProfile.id, ch) },
-                              ].map((item, i) => (
-                                <div key={item.key} style={{ display: "contents" }}>
-                                  {item.danger && (
-                                    <div style={{ height: "1px", margin: "4px 4px", background: "var(--dock-border)" }} />
-                                  )}
-                                  <button
-                                    type="button"
-                                    role="menuitem"
-                                    onClick={() => {
-                                      setMenuChannelId(null);
-                                      item.run();
-                                    }}
-                                    style={{
-                                      display: "flex",
-                                      alignItems: "center",
-                                      gap: "10px",
-                                      width: "100%",
-                                      padding: "8px 10px",
-                                      border: "none",
-                                      borderRadius: "7px",
-                                      background: "transparent",
-                                      color: item.danger ? "var(--dock-red, #ef4444)" : "var(--dock-text, var(--text-primary))",
-                                      fontSize: "12.5px",
-                                      fontWeight: 500,
-                                      textAlign: "left",
-                                      cursor: "pointer",
-                                    }}
-                                    onMouseEnter={(e) => { e.currentTarget.style.background = "rgba(255,255,255,0.07)"; }}
-                                    onMouseLeave={(e) => { e.currentTarget.style.background = "transparent"; }}
-                                    data-menu-index={i}
-                                  >
-                                    <Icon name={item.icon} size={15} />
-                                    <span>{item.label}</span>
-                                  </button>
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Row 2: Stream Key Status & Action Icons (No Nested Box!) */}
-                    <div
-                      style={{
-                        display: "flex",
-                        alignItems: "center",
-                        justifyContent: "space-between",
-                        fontSize: "11px",
-                        paddingTop: "6px",
-                        borderTop: "1px solid var(--dock-border)",
-                      }}
-                    >
-                      {/* Key Status Left */}
-                      {hasKey ? (
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px", minWidth: 0, flex: 1 }}>
-                          <span style={{ color: "var(--dock-text-dim, var(--text-muted))" }}>Key:</span>
-                          <span
-                            style={{
-                              fontFamily: "var(--dock-font-mono, monospace)",
-                              color: "var(--dock-text-secondary, var(--text-secondary))",
-                              overflow: "hidden",
-                              textOverflow: "ellipsis",
-                              whiteSpace: "nowrap",
-                              maxWidth: "110px",
-                            }}
-                          >
-                            {keyRevealed ? ch.streamKey : "••••••••••••••••"}
-                          </span>
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() => !isStreaming && toggleKeyVisibility(ch.id)}
-                            style={{
-                              background: "transparent",
-                              border: "none",
-                              color: isStreaming ? "var(--dock-text-dim, var(--text-muted))" : "var(--dock-text-dim, var(--text-muted))",
-                              cursor: isStreaming ? "not-allowed" : "pointer",
-                              padding: "2px",
-                              display: "flex",
-                              alignItems: "center",
-                            }}
-                            title={keyRevealed ? "Hide key" : "Show key"}
-                          >
-                            <Icon name={keyRevealed ? "visibility_off" : "visibility"} size={13} />
-                          </button>
-                          <span
-                            style={{
-                              fontSize: "10px",
-                              fontWeight: 600,
-                              color: "var(--dock-green)",
-                              display: "flex",
-                              alignItems: "center",
-                              gap: "3px",
-                            }}
-                          >
-                            <Icon name="check" size={11} />
-                            <span>
-                              {activeProfile.activeChannelId === ch.id
-                                ? "Active in OBS"
-                                : "Ready"}
-                            </span>
-                          </span>
-                        </div>
-                      ) : (
-                        <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-                          <span style={{ color: "var(--dock-yellow)", display: "flex", alignItems: "center", gap: "4px" }}>
-                            <Icon name="warning" size={13} />
-                            <span>Stream key missing</span>
-                          </span>
-                          <button
-                            type="button"
-                            disabled={isStreaming}
-                            onClick={() => !isStreaming && openEditChannelModal(activeProfile.id, ch, true)}
-                            title={isStreaming ? "Cannot add key while streaming live" : "+ Add Key"}
-                            style={{
-                              background: "var(--dock-yellow-soft)",
-                              border: "1px solid var(--dock-yellow-soft-border)",
-                              color: "var(--dock-yellow)",
-                              borderRadius: "4px",
-                              padding: "2px 6px",
-                              fontSize: "10px",
-                              fontWeight: 600,
-                              cursor: isStreaming ? "not-allowed" : "pointer",
-                              opacity: isStreaming ? 0.4 : 1,
-                            }}
-                          >
-                            + Add Key
-                          </button>
-                        </div>
-                      )}
-
-                      {/* Action Icons Right */}
-                      <div style={{ display: "flex", alignItems: "center", gap: "4px", flexShrink: 0 }}>
-                        <button
-                          type="button"
-                          onClick={() => !isStreaming && handleApplyChannelToObs(ch, activeProfile.nickname)}
-                          disabled={isSyncing || isStreaming}
-                          title={isStreaming ? "Already live streaming in OBS" : `Sync ${ch.name} to OBS`}
-                          style={{
-                            background: "transparent",
-                            border: "none",
-                            color: isStreaming ? "var(--dock-text-dim, var(--text-muted))" : "var(--dock-accent, var(--primary))",
-                            cursor: isStreaming ? "not-allowed" : isSyncing ? "wait" : "pointer",
-                            opacity: isStreaming ? 0.35 : 1,
-                            padding: "3px 4px",
-                            borderRadius: "4px",
-                            display: "flex",
-                            alignItems: "center",
-                          }}
-                        >
-                          <Icon name={syncingChannelId === ch.id ? "sync" : "send"} size={13} />
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
-      )}
-
-      {/* ═══ STEP 3: MASTER BROADCAST ACTION (VISUAL LEADING BOTTOM) ═══ */}
-      {activeProfile && (
-        <section
-          style={{
-            background: "var(--dock-surface, var(--surface))",
-            border: "1px solid var(--dock-border, var(--border))",
-            borderRadius: "var(--radius)",
-            padding: "12px",
-            display: "flex",
-            flexDirection: "column",
-            gap: "10px",
-            marginTop: "auto",
-          }}
-        >
-          <MultistreamStatusPanel
-            compact
-            profile={activeProfile}
-            isStreaming={isStreaming}
-            allowed={allocation.allowed}
-            usage={usageInfo}
-            applying={isSyncing}
-            onApply={handleApplyActivePersonToObs}
-            onUpgrade={() =>
-              showUpgradeModal(
-                "Multi-streaming sends one OBS stream to YouTube, Facebook and more at the same time. Basic includes 10 hours a month, Growth 20 hours."
-              )
-            }
-          />
-
-          {/* Status Row */}
-          <div
-            style={{
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "space-between",
-              flexWrap: "wrap",
-              gap: "4px 8px",
-              fontSize: "11px",
-              color: "var(--dock-text-dim, var(--text-muted))",
-            }}
+      <section className="dock-ms__section dock-ms__section--channels" aria-labelledby="dock-ms-channels-title">
+        <div className="dock-ms__section-head">
+          <h3 className="dock-ms__section-title" id="dock-ms-channels-title">Channels</h3>
+          <button
+            type="button"
+            className="dock-ms__link dock-ms__link--add"
+            onClick={() => openChannelDialog(activeProfile.id, null)}
+            disabled={locked}
+            aria-label="Add channel"
+            title={locked ? lockedTitle : "Add channel"}
           >
-            <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
-              <span
-                style={{
-                  width: "7px",
-                  height: "7px",
-                  borderRadius: "50%",
-                  background: obsConnected ? "var(--dock-green)" : "var(--dock-red, #EF4444)",
-                }}
-              />
-              <span style={{ color: obsConnected ? "var(--dock-text, var(--text-primary))" : "var(--dock-text-dim, var(--text-muted))", fontWeight: 500 }}>
-                {obsConnected ? "OBS Connected" : "OBS Disconnected"}
-              </span>
-            </div>
-            <span>
-              {isStreaming
-                ? `LIVE • ${streamTimecode}`
-                : readyChannels.length > 0
-                ? `${readyChannels.length} channel${readyChannels.length !== 1 ? "s" : ""} ready`
-                : "Awaiting stream key"}
-            </span>
-          </div>
+            <Icon name="add" size={14} />
+            Add
+          </button>
+        </div>
 
-          {/* Master Action Button */}
-          {isStreaming ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <button
-                type="button"
-                className="dock-btn dock-btn--danger dock-stream-btn"
-                onClick={handleToggleStream}
-                disabled={streamBusy !== null}
-                aria-busy={streamBusy === "stopping"}
-              >
-                {streamBusy === "stopping"
-                  ? (<><Icon name="refresh" size={18} className="dock-spin" /><span>Stopping…</span></>)
-                  : (<><Icon name="stop_circle" size={18} /><span>Stop Live Stream</span></>)}
-              </button>
-              <div style={{ textAlign: "center", fontSize: "11px", color: "var(--dock-green)", fontWeight: 500 }}>
-                Broadcasting live in OBS
-              </div>
+        {activeProfile.channels.length === 0 ? (
+          <p className="dock-ms__empty">No channels yet. Add YouTube, Facebook or another platform. The ones you switch on go live together.</p>
+        ) : (
+          <ul className="dock-ms__channels">
+            {activeProfile.channels.map((ch, index) => {
+              const keySet = Boolean(ch.streamKey.trim());
+              const note = getChannelNote(activeProfile, ch, target, isStreaming);
+              const menuId = `channel:${ch.id}`;
+              return (
+                <li key={ch.id} className={`dock-ms__channel${ch.enabled ? "" : " dock-ms__channel--off"}`}>
+                  <span className="dock-ms__channel-icon"><PlatformBadgeIcon platform={ch.platform} size={24} /></span>
+                  <span className="dock-ms__channel-copy">
+                    <span className="dock-ms__channel-name" title={ch.name}>{ch.name}</span>
+                    {!keySet ? (
+                      <button
+                        type="button"
+                        className="dock-ms__key-link"
+                        onClick={() => openChannelDialog(activeProfile.id, ch, true)}
+                        disabled={locked}
+                        aria-label={`Add stream key for ${ch.name}`}
+                      >
+                        Add stream key
+                      </button>
+                    ) : note ? (
+                      <span className={`dock-ms__channel-note dock-ms__channel-note--${note.tone}`}>{note.text}</span>
+                    ) : null}
+                  </span>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={ch.enabled}
+                    aria-label={`Stream to ${ch.name}`}
+                    className="dock-ms__switch-pill"
+                    disabled={locked}
+                    title={locked ? lockedTitle : ch.enabled ? "On: this channel goes live" : "Off: this channel does not go live"}
+                    onClick={() => setStore(toggleChannelEnabled(activeProfile.id, ch.id))}
+                  >
+                    <span className="dock-ms__switch-dot" />
+                  </button>
+                  <div className="dock-ms__menu-anchor" data-ms-menu>
+                    <button
+                      type="button"
+                      className="dock-ms__icon-btn dock-ms__icon-btn--slim"
+                      onClick={() => toggleMenu(menuId)}
+                      disabled={locked}
+                      aria-haspopup="menu"
+                      aria-expanded={openMenu === menuId}
+                      aria-label={`More for ${ch.name}`}
+                      title={locked ? lockedTitle : "More"}
+                    >
+                      <Icon name="more_vert" size={16} />
+                    </button>
+                    {openMenu === menuId && (
+                      <MenuList
+                        label={ch.name}
+                        onDone={closeMenu}
+                        up={index > 1 && index === activeProfile.channels.length - 1}
+                        items={[
+                          {
+                            key: "key",
+                            label: keySet ? "Change stream key" : "Add stream key",
+                            icon: "lock",
+                            run: () => openChannelDialog(activeProfile.id, ch, true),
+                          },
+                          { key: "edit", label: "Edit channel", icon: "edit", run: () => openChannelDialog(activeProfile.id, ch) },
+                          {
+                            key: "only",
+                            label: "Send only this to OBS",
+                            icon: "send",
+                            disabled: !keySet || isSyncing,
+                            title: keySet ? "Sets OBS to stream to this channel only, for when you press Start in OBS" : "Add a stream key first",
+                            run: () => void handleApplyChannelToObs(ch, activeProfile.nickname),
+                          },
+                          {
+                            key: "delete",
+                            label: "Delete channel",
+                            icon: "delete",
+                            danger: true,
+                            run: () => setDialog({ kind: "delete-channel", profileId: activeProfile.id, channel: ch }),
+                          },
+                        ]}
+                      />
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </section>
+
+      <footer className="dock-ms__footer">
+        <div aria-live="polite">
+          {statusMessage && (
+            <div className={`dock-ms__message dock-ms__message--${statusMessage.type}`}>
+              <Icon name={statusMessage.type === "success" ? "check_circle" : statusMessage.type === "error" ? "error" : "info"} size={16} />
+              <span>{statusMessage.text}</span>
             </div>
-          ) : canStartStream ? (
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <button
-                type="button"
-                className="dock-btn dock-btn--primary dock-stream-btn"
-                onClick={handleToggleStream}
-                disabled={streamBusy !== null}
-                aria-busy={streamBusy === "starting"}
-              >
-                {streamBusy === "starting"
-                  ? (<><Icon name="refresh" size={18} className="dock-spin" /><span>Starting…</span></>)
-                  : (<><Icon name="play_arrow" size={18} /><span>Start Live Stream</span></>)}
-              </button>
-              <div style={{ textAlign: "center" }}>
-                <button
-                  type="button"
-                  onClick={handleApplyActivePersonToObs}
-                  disabled={isSyncing || isStreaming}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--dock-text-dim, var(--text-muted))",
-                    cursor: isSyncing || isStreaming ? "not-allowed" : "pointer",
-                    opacity: isStreaming ? 0.4 : 1,
-                    fontSize: "11px",
-                    textDecoration: "underline",
-                    padding: 0,
-                  }}
-                  title={
-                    isStreaming
-                      ? "Cannot sync with OBS while streaming live"
-                      : `Connects to OBS and sends ${activeProfile.nickname}'s stream settings to OBS`
-                  }
-                >
-                  {isSyncing ? "Connecting & Syncing with OBS..." : "Sync stream key with OBS (without starting stream)"}
-                </button>
-              </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={async () => {
-                if (!obsConnected) {
-                  showToast("Connecting to OBS Studio...", "info");
-                  const conn = await ensureObsConnected();
-                  if (conn.connected) {
-                    setObsConnected(true);
-                    showToast("Connected to OBS Studio!", "success");
-                  } else {
-                    showToast("Could not connect to OBS. Please ensure OBS is running with WebSocket enabled (in OBS: Tools → WebSocket Server Settings).", "error");
-                  }
-                } else if (firstChannelWithoutKey) {
-                  openEditChannelModal(activeProfile.id, firstChannelWithoutKey, true);
-                } else {
-                  openNewChannelModal(activeProfile.id);
-                }
-              }}
-              className="dock-btn dock-btn--secondary"
-              style={{ flex: "none", minHeight: "42px", width: "100%", fontSize: "12px" }}
-            >
-              {!obsConnected ? (
-                <span>Connect OBS to Start</span>
-              ) : (
-                <>
-                  <Icon name="vpn_key" size={15} />
-                  <span>Enter Stream Key to Start</span>
-                </>
-              )}
-            </button>
           )}
-        </section>
-      )}
+        </div>
 
-      {/* ═══ MODAL: ADD / EDIT PERSON PROFILE ═══ */}
-      {pendingRemoval && (
+        <div className={`dock-ms__summary dock-ms__summary--${status.tone}`}>
+          {status.tone === "ok" && <Icon name="check" size={16} />}
+          {status.tone === "warning" && <Icon name="warning" size={16} />}
+          {status.tone === "live" && <span className="dock-ms__live-dot" aria-hidden="true" />}
+          <span>{status.text}</span>
+        </div>
+        {status.detail && <p className="dock-ms__detail">{status.detail}</p>}
+        {status.offerUpgrade && (
+          <button type="button" className="dock-ms__link dock-ms__link--center" onClick={() => showUpgradeModal(UPGRADE_MESSAGE)}>
+            See plans
+          </button>
+        )}
+
+        <button
+          type="button"
+          className={`dock-ms__primary${primary.danger ? " dock-ms__primary--stop" : ""}`}
+          onClick={primary.run}
+          disabled={primary.busy || primary.disabled}
+          aria-busy={primary.busy || undefined}
+        >
+          {primary.busy ? <Icon name="refresh" size={16} className="dock-spin" /> : primary.icon ? <Icon name={primary.icon} size={16} /> : null}
+          <span>{primary.label}</span>
+        </button>
+
+        <button
+          type="button"
+          className={`dock-ms__sync${status.changedSinceSync && canSync ? " dock-ms__sync--due" : ""}`}
+          onClick={() => void handleApplyActivePersonToObs()}
+          disabled={!canSync}
+          title={
+            isStreaming
+              ? status.canUpdateLive ? "Send the changed channels now. The stream keeps running." : "OBS is live with these channels"
+              : status.needsSync
+              ? "OBS does not have these channels yet. Start live stream sends them for you; sync now if you start from OBS itself."
+              : "OBS has these channels"
+          }
+        >
+          <Icon name="sync" size={14} className={isSyncing ? "dock-spin" : undefined} />
+          <span>{isSyncing ? "Syncing…" : status.canUpdateLive ? "Update live channels" : "Sync with OBS"}</span>
+        </button>
+      </footer>
+
+      {dialog?.kind === "channel" && (
+        <ChannelDialog channel={dialog.channel} focusKey={dialog.focusKey} onSave={saveChannel} onClose={() => setDialog(null)} />
+      )}
+      {dialog?.kind === "profile" && (
+        <ProfileDialog profile={dialog.profile} onSave={saveProfile} onClose={() => setDialog(null)} />
+      )}
+      {(dialog?.kind === "delete-channel" || dialog?.kind === "delete-profile") && (
         <ModalDialog
           tone="danger"
           icon={<Trash2 size={26} />}
-          title={pendingRemoval.kind === "person" ? "Delete profile?" : "Remove channel?"}
+          title={dialog.kind === "delete-profile" ? "Delete profile?" : "Delete channel?"}
           actions={[
-            { label: "Cancel", variant: "ghost", onClick: () => setPendingRemoval(null) },
+            { label: "Cancel", variant: "ghost", autoFocus: true, onClick: () => setDialog(null) },
             {
-              label: pendingRemoval.kind === "person" ? "Delete profile" : "Remove channel",
+              label: dialog.kind === "delete-profile" ? "Delete profile" : "Delete channel",
               variant: "danger",
               icon: <Trash2 size={14} />,
-              onClick: confirmPendingRemoval,
+              onClick: confirmRemoval,
             },
           ]}
-          onClose={() => setPendingRemoval(null)}
+          onClose={() => setDialog(null)}
           zIndex={10002}
         >
           <p>
-            {pendingRemoval.kind === "person"
-              ? `Delete profile "${pendingRemoval.profile.nickname}" and its tied channels?`
-              : `Remove "${pendingRemoval.channel.name}" from this profile?`}
+            {dialog.kind === "delete-profile"
+              ? `"${dialog.profile.nickname}" and all its channels will be deleted.`
+              : `"${dialog.channel.name}" and its stream key will be deleted from this profile.`}
           </p>
         </ModalDialog>
       )}
-
-      {pendingSwitchId && (() => {
-        const target = store.profiles.find((p) => p.id === pendingSwitchId);
-        if (!target || !activeProfile) return null;
-        const dot = (color: string, name: string) => (
-          <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: "6px", minWidth: 0, maxWidth: "110px" }}>
-            <span
-              style={{
-                width: "46px",
-                height: "46px",
-                borderRadius: "50%",
-                background: color || "var(--primary)",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-                color: "#ffffff",
-                fontWeight: 700,
-                fontSize: "18px",
-              }}
-            >
-              {name.trim().charAt(0).toUpperCase() || "?"}
-            </span>
-            <span style={{ fontSize: "12px", fontWeight: 600, color: "var(--text-primary)", textAlign: "center", overflowWrap: "anywhere" }}>{name}</span>
-          </div>
-        );
-        return (
-          <ModalDialog
-            tone="brand"
-            icon={null}
-            title={`Switch to ${target.nickname}?`}
-            extra={
-              <>
-                <div style={{ display: "flex", alignItems: "flex-start", justifyContent: "center", gap: "16px" }}>
-                  {dot(activeProfile.color, activeProfile.nickname)}
-                  <span style={{ marginTop: "12px", color: "var(--text-muted)" }}><Icon name="arrow_forward" size={20} /></span>
-                  {dot(target.color, target.nickname)}
-                </div>
-                <label style={{ display: "flex", alignItems: "flex-start", gap: "8px", cursor: "pointer", fontSize: "12px", color: "var(--text-secondary)" }}>
-                  <input type="checkbox" checked={rememberSwitch} onChange={(e) => setRememberSwitch(e.target.checked)} style={{ marginTop: "2px" }} />
-                  <span>
-                    Remember my choice
-                    <br />
-                    <span style={{ color: "var(--text-muted)" }}>Don't show this again</span>
-                  </span>
-                </label>
-              </>
-            }
-            actions={[
-              { label: "Cancel", variant: "ghost", onClick: () => setPendingSwitchId(null) },
-              { label: "Switch Profile", variant: "primary", autoFocus: true, onClick: confirmSwitchPerson },
-            ]}
-            onClose={() => setPendingSwitchId(null)}
-            zIndex={10002}
-          >
-            <p>
-              You are using <strong>{activeProfile.nickname}</strong>. Switching loads the channels for <strong>{target.nickname}</strong>. Your stream settings update when you start streaming.
-            </p>
-          </ModalDialog>
-        );
-      })()}
-
-      {showPersonModal && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "color-mix(in srgb, #000 62%, transparent)",
-            zIndex: 9999,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "16px",
-          }}
-          onClick={() => setShowPersonModal(false)}
+      {switchTarget && (
+        <ModalDialog
+          tone="brand"
+          icon={null}
+          title={`Switch to ${switchTarget.nickname}?`}
+          extra={
+            <>
+              <div className="dock-ms-switch">
+                <span className="dock-ms-switch__side"><ProfileAvatar profile={activeProfile} large />{activeProfile.nickname}</span>
+                <Icon name="arrow_forward" size={20} />
+                <span className="dock-ms-switch__side"><ProfileAvatar profile={switchTarget} large />{switchTarget.nickname}</span>
+              </div>
+              <label className="dock-ms-switch__remember">
+                <input type="checkbox" checked={rememberSwitch} onChange={(e) => setRememberSwitch(e.target.checked)} />
+                <span>Don't ask again</span>
+              </label>
+            </>
+          }
+          actions={[
+            { label: "Cancel", variant: "ghost", onClick: () => setPendingSwitchId(null) },
+            { label: "Switch profile", variant: "primary", autoFocus: true, onClick: confirmSwitchPerson },
+          ]}
+          onClose={() => setPendingSwitchId(null)}
+          zIndex={10002}
         >
-          <div
-            style={{
-              background: "var(--dock-surface-alt, var(--surface-raised))",
-              border: "1px solid var(--dock-border, var(--border))",
-              borderRadius: "var(--radius)",
-              padding: "16px",
-              maxWidth: "360px",
-              width: "100%",
-              display: "flex",
-              flexDirection: "column",
-              gap: "12px",
-              boxShadow: "0 20px 25px -5px rgba(0,0,0,0.5)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontWeight: 700, fontSize: "14px", color: "var(--dock-text, var(--text-primary))" }}>
-                {editingPerson ? "Edit Speaker Profile" : "Add Speaker Profile"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowPersonModal(false)}
-                style={{ background: "transparent", border: "none", color: "var(--dock-text-dim, var(--text-muted))", cursor: "pointer" }}
-              >
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--dock-text-dim, var(--text-muted))" }}>
-                Full Name / Description
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Church Account or Sunday Service"
-                value={personNameInput}
-                onChange={(e) => setPersonNameInput(e.target.value)}
-                style={{
-                  background: "var(--dock-surface, var(--surface))",
-                  border: "1px solid var(--dock-border, var(--border))",
-                  color: "var(--dock-text, var(--text-primary))",
-                  padding: "8px 10px",
-                  borderRadius: "var(--radius)",
-                  fontSize: "12px",
-                  outline: "none",
-                }}
-              />
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--dock-text-dim, var(--text-muted))" }}>
-                Button Nickname (Short label)
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Church or Sunday"
-                value={personNicknameInput}
-                onChange={(e) => setPersonNicknameInput(e.target.value)}
-                style={{
-                  background: "var(--dock-surface, var(--surface))",
-                  border: "1px solid var(--dock-border, var(--border))",
-                  color: "var(--dock-text, var(--text-primary))",
-                  padding: "8px 10px",
-                  borderRadius: "var(--radius)",
-                  fontSize: "12px",
-                  outline: "none",
-                }}
-              />
-              <span style={{ fontSize: "10px", color: "var(--dock-text-dim, var(--text-muted))" }}>
-                This is the name shown on the quick switch button in the Dock.
-              </span>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--dock-text-dim, var(--text-muted))" }}>
-                Tag Color
-              </label>
-              <div style={{ display: "flex", gap: "8px" }}>
-                {["#F59E0B", "#EF4444", "#3B82F6", "#10B981", "#8B5CF6", "#EC4899"].map((c) => (
-                  <button
-                    key={c}
-                    type="button"
-                    onClick={() => setPersonColorInput(c)}
-                    style={{
-                      width: "24px",
-                      height: "24px",
-                      borderRadius: "50%",
-                      background: c,
-                      border: personColorInput === c ? "2px solid #ffffff" : "2px solid transparent",
-                      cursor: "pointer",
-                    }}
-                  />
-                ))}
-              </div>
-            </div>
-
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "8px" }}>
-              <button
-                type="button"
-                onClick={() => setShowPersonModal(false)}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: "var(--radius)",
-                  background: "transparent",
-                  color: "var(--dock-text-dim, var(--text-muted))",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "12px",
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSavePerson}
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: "var(--radius)",
-                  background: "var(--dock-accent, var(--primary))",
-                  color: "#ffffff",
-                  fontWeight: 600,
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "12px",
-                }}
-              >
-                Save Profile
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ═══ MODAL: ADD / EDIT CHANNEL ═══ */}
-      {showChannelModal && (
-        <div
-          style={{
-            position: "fixed",
-            inset: 0,
-            background: "color-mix(in srgb, #000 62%, transparent)",
-            zIndex: 9999,
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-            padding: "16px",
-          }}
-          onClick={() => setShowChannelModal(false)}
-        >
-          <div
-            style={{
-              background: "var(--dock-surface-alt, var(--surface-raised))",
-              border: "1px solid var(--dock-border, var(--border))",
-              borderRadius: "var(--radius)",
-              padding: "16px",
-              maxWidth: "380px",
-              width: "100%",
-              display: "flex",
-              flexDirection: "column",
-              gap: "12px",
-              boxShadow: "0 20px 25px -5px rgba(0,0,0,0.5)",
-            }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <span style={{ fontWeight: 700, fontSize: "14px", color: "var(--dock-text, var(--text-primary))" }}>
-                {editingChannel?.channel ? "Edit Channel" : "Add Channel"}
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowChannelModal(false)}
-                style={{ background: "transparent", border: "none", color: "var(--dock-text-dim, var(--text-muted))", cursor: "pointer" }}
-              >
-                <Icon name="close" size={16} />
-              </button>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--dock-text-dim, var(--text-muted))" }}>
-                Platform
-              </label>
-              <select
-                value={channelPlatformInput}
-                onChange={(e) => {
-                  const plat = e.target.value as BroadcastPlatform;
-                  setChannelPlatformInput(plat);
-                  setChannelServerInput(PLATFORM_INFO[plat].defaultServer);
-                }}
-                style={{
-                  background: "var(--dock-surface, var(--surface))",
-                  border: "1px solid var(--dock-border, var(--border))",
-                  color: "var(--dock-text, var(--text-primary))",
-                  padding: "8px 10px",
-                  borderRadius: "var(--radius)",
-                  fontSize: "12px",
-                  outline: "none",
-                }}
-              >
-                <option value="youtube">YouTube Live</option>
-                <option value="facebook">Facebook Live</option>
-                <option value="instagram">Instagram Live</option>
-                <option value="tiktok">TikTok Live</option>
-                <option value="kick">Kick Stream</option>
-                <option value="twitch">Twitch</option>
-                <option value="custom">Custom RTMP Server</option>
-              </select>
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--dock-text-dim, var(--text-muted))" }}>
-                Channel Nickname / Label
-              </label>
-              <input
-                type="text"
-                placeholder="e.g. Main YouTube Channel"
-                value={channelNameInput}
-                onChange={(e) => setChannelNameInput(e.target.value)}
-                style={{
-                  background: "var(--dock-surface, var(--surface))",
-                  border: "1px solid var(--dock-border, var(--border))",
-                  color: "var(--dock-text, var(--text-primary))",
-                  padding: "8px 10px",
-                  borderRadius: "var(--radius)",
-                  fontSize: "12px",
-                  outline: "none",
-                }}
-              />
-            </div>
-
-            <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-              <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--dock-text-dim, var(--text-muted))" }}>
-                  Stream Key
-                </label>
-                <button
-                  type="button"
-                  onClick={() => setShowKeyInModal((v) => !v)}
-                  style={{
-                    background: "transparent",
-                    border: "none",
-                    color: "var(--dock-text-dim, var(--text-muted))",
-                    fontSize: "10px",
-                    cursor: "pointer",
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "3px",
-                  }}
-                >
-                  <Icon name={showKeyInModal ? "visibility_off" : "visibility"} size={12} />
-                  <span>{showKeyInModal ? "Hide" : "Show"}</span>
-                </button>
-              </div>
-              <input
-                ref={streamKeyInputRef}
-                type={showKeyInModal ? "text" : "password"}
-                placeholder="Paste platform stream key..."
-                value={channelKeyInput}
-                onChange={(e) => setChannelKeyInput(e.target.value)}
-                style={{
-                  background: "var(--dock-surface, var(--surface))",
-                  border: "1px solid var(--dock-border, var(--border))",
-                  color: "var(--dock-text, var(--text-primary))",
-                  padding: "8px 10px",
-                  borderRadius: "var(--radius)",
-                  fontSize: "12px",
-                  fontFamily: "var(--dock-font-mono, monospace)",
-                  outline: "none",
-                }}
-              />
-
-              {/* Where to get the key helper */}
-              {PLATFORM_KEY_GUIDES[channelPlatformInput] && (
-                <div
-                  style={{
-                    marginTop: "6px",
-                    padding: "8px 10px",
-                    background: "var(--dock-surface-alt)",
-                    border: "1px solid var(--border)",
-                    borderRadius: "var(--radius)",
-                    display: "flex",
-                    flexDirection: "column",
-                    gap: "6px",
-                  }}
-                >
-                  <div style={{ fontSize: "11px", color: "var(--dock-text-dim, var(--text-muted))", lineHeight: 1.4 }}>
-                    <strong style={{ color: "var(--dock-text, var(--text-primary))" }}>How to get this key:</strong>{" "}
-                    <span>{PLATFORM_KEY_GUIDES[channelPlatformInput].instructions}</span>
-                  </div>
-                  {PLATFORM_KEY_GUIDES[channelPlatformInput].url && (
-                    <button
-                      type="button"
-                      onClick={() => handleOpenExternalLink(PLATFORM_KEY_GUIDES[channelPlatformInput].url!)}
-                      style={{
-                        alignSelf: "flex-start",
-                        display: "inline-flex",
-                        alignItems: "center",
-                        gap: "4px",
-                        background: "var(--dock-accent-soft)",
-                        border: "1px solid var(--dock-accent-soft-border)",
-                        borderRadius: "5px",
-                        color: "var(--dock-accent, var(--primary))",
-                        fontSize: "10.5px",
-                        fontWeight: 600,
-                        padding: "3px 8px",
-                        cursor: "pointer",
-                      }}
-                    >
-                      <span>{PLATFORM_KEY_GUIDES[channelPlatformInput].actionLabel}</span>
-                      <Icon name="open_in_new" size={11} />
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-
-            {channelPlatformInput === "youtube" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--dock-text-dim, var(--text-muted))" }}>
-                  Stream Server (YouTube Ingest)
-                </label>
-                <select
-                  value={
-                    channelServerInput && channelServerInput !== "auto"
-                      ? channelServerInput
-                      : "Primary YouTube ingest server"
-                  }
-                  onChange={(e) => setChannelServerInput(e.target.value)}
-                  style={{
-                    background: "var(--dock-surface, var(--surface))",
-                    border: "1px solid var(--dock-border, var(--border))",
-                    color: "var(--dock-text, var(--text-primary))",
-                    padding: "8px 10px",
-                    borderRadius: "var(--radius)",
-                    fontSize: "12px",
-                    outline: "none",
-                  }}
-                >
-                  <option value="Primary YouTube ingest server">Primary YouTube ingest server (RTMPS - Default)</option>
-                  <option value="Primary YouTube ingest server (legacy RTMP)">Primary YouTube ingest server (Standard RTMP - Matches YouTube Studio)</option>
-                  <option value="Backup YouTube ingest server">Backup YouTube ingest server</option>
-                  <option value="Backup YouTube ingest server (legacy RTMP)">Backup YouTube ingest server (legacy RTMP)</option>
-                </select>
-                <span style={{ fontSize: "10px", color: "var(--dock-text-dim, var(--text-muted))" }}>
-                  Standard RTMP matches your YouTube Studio URL (rtmp://a.rtmp.youtube.com/live2) for reliable delivery.
-                </span>
-              </div>
-            )}
-
-            {channelPlatformInput === "custom" && (
-              <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
-                <label style={{ fontSize: "11px", fontWeight: 600, color: "var(--dock-text-dim, var(--text-muted))" }}>
-                  Streaming Server Address (RTMP URL)
-                </label>
-                <input
-                  type="text"
-                  placeholder="rtmp://server.com/live"
-                  value={channelServerInput}
-                  onChange={(e) => setChannelServerInput(e.target.value)}
-                  style={{
-                    background: "var(--dock-surface, var(--surface))",
-                    border: "1px solid var(--dock-border, var(--border))",
-                    color: "var(--dock-text, var(--text-primary))",
-                    padding: "8px 10px",
-                    borderRadius: "var(--radius)",
-                    fontSize: "12px",
-                    fontFamily: "var(--dock-font-mono, monospace)",
-                    outline: "none",
-                  }}
-                />
-              </div>
-            )}
-
-            <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "8px" }}>
-              <button
-                type="button"
-                onClick={() => setShowChannelModal(false)}
-                style={{
-                  padding: "6px 12px",
-                  borderRadius: "var(--radius)",
-                  background: "transparent",
-                  color: "var(--dock-text-dim, var(--text-muted))",
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "12px",
-                }}
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSaveChannel}
-                style={{
-                  padding: "6px 14px",
-                  borderRadius: "var(--radius)",
-                  background: "var(--dock-accent, var(--primary))",
-                  color: "#ffffff",
-                  fontWeight: 600,
-                  border: "none",
-                  cursor: "pointer",
-                  fontSize: "12px",
-                }}
-              >
-                Save Channel
-              </button>
-            </div>
-          </div>
-        </div>
+          <p>This loads the channels for <strong>{switchTarget.nickname}</strong>. OBS gets them when you start or sync.</p>
+        </ModalDialog>
       )}
     </div>
   );

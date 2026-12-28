@@ -21,7 +21,7 @@ describe("welcome email", () => {
     const mail = welcomeEmail({ userName: "Ada", userEmail: "ada@example.com" });
     expect(mail.html).toContain("Connected");
     expect(mail.html).toContain("psalm 23");
-    expect(mail.html).toContain("do not need to create scenes or sources in OBS");
+    expect(mail.html).toContain("do not need to build anything in OBS or vMix");
   });
 
   it("still works for an account with no trial yet", () => {

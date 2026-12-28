@@ -5,6 +5,8 @@
  */
 import type { ThemeLayout } from "../themes/layout/types";
 import type { CountdownConfig, CountdownLayoutMode, CountdownOverlayPayload } from "./types";
+import { DEFAULT_OVERTIME_LABEL, DEFAULT_TIME_UP_LABEL } from "./overtime";
+import { layoutAtTextSize } from "./textSize";
 
 export function isLayoutDesign(config: CountdownConfig | null | undefined): config is CountdownConfig & { layout: ThemeLayout } {
   return !!config && !!config.layout && Array.isArray(config.layout.layers) && config.layout.layers.length > 0;
@@ -34,7 +36,7 @@ export function buildLayoutMode(payload: CountdownOverlayPayload, now = Date.now
   }
   const title = (rd?.name || cfg.text?.title || cfg.title || "").trim();
   return {
-    layout: cfg.layout,
+    layout: layoutAtTextSize(cfg.layout, cfg.textSize),
     kind: rd?.kind ?? "countdown",
     durationSeconds: rd ? rd.durationSeconds : duration,
     warnYellowSeconds: rd ? rd.warnYellowSeconds : cfg.warnYellowSeconds ?? 0,
@@ -44,7 +46,9 @@ export function buildLayoutMode(payload: CountdownOverlayPayload, now = Date.now
     name: rd?.name || title,
     speaker: rd?.speaker || "",
     message: cfg.message?.text?.trim() || "",
-    overtime: !!rd,
+    overtime: !!rd || !!cfg.overtime,
+    ...(!rd && cfg.overtime ? { overtimeLabel: cfg.overtimeLabel || DEFAULT_OVERTIME_LABEL } : {}),
+    ...(!rd && cfg.overtime && cfg.timeUp ? { timeUpLabel: cfg.timeUpLabel || DEFAULT_TIME_UP_LABEL } : {}),
     hour12: true,
   };
 }

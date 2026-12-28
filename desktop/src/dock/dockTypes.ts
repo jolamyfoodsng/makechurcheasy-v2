@@ -15,7 +15,7 @@ export type DockTab = "planner" | "bible" | "worship" | "notes" | "media" | "mul
 export type DockStageType = DockTab | "live" | "speaker" | "sermon" | "event" | "media" | "animated-lt" | "notes";
 
 /** Tabs that are unavailable once a Dock session is on the Free plan. */
-export const FREE_PLAN_HIDDEN_DOCK_TABS: readonly DockTab[] = ["ministry", "multiview"];
+export const FREE_PLAN_HIDDEN_DOCK_TABS: readonly DockTab[] = ["ministry"];
 
 export function isDockTabAvailableForPlan(tab: DockTab, isFreePlan: boolean): boolean {
   return !isFreePlan || !FREE_PLAN_HIDDEN_DOCK_TABS.includes(tab);

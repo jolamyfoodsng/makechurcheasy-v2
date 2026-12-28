@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import OBSWebSocket from "obs-websocket-js";
 import { dockObsClient } from "./dockObsClient";
 
 describe("dockObsClient source visibility and layer stacking", () => {
@@ -116,7 +117,9 @@ describe("dockObsClient source visibility and layer stacking", () => {
 
   it("handles SceneItemEnableStateChanged event and clears active overlay cache", async () => {
     const client = dockObsClient as any;
-    vi.spyOn(client.obs, "connect").mockResolvedValue({} as any);
+    // connect() makes a new OBSWebSocket, so stub the class: stubbing client.obs let this
+    // test reach whatever OBS was open on the developer's computer.
+    vi.spyOn(OBSWebSocket.prototype, "connect").mockResolvedValue({} as any);
     await client.connect("ws://localhost:4455", "pwd");
 
     client._activeMceOverlayStateByScene["MCE Presentation"] = "test-signature";
@@ -135,7 +138,9 @@ describe("dockObsClient source visibility and layer stacking", () => {
 
   it("handles SceneItemListReindex, SceneItemCreated, and SceneItemRemoved events", async () => {
     const client = dockObsClient as any;
-    vi.spyOn(client.obs, "connect").mockResolvedValue({} as any);
+    // connect() makes a new OBSWebSocket, so stub the class: stubbing client.obs let this
+    // test reach whatever OBS was open on the developer's computer.
+    vi.spyOn(OBSWebSocket.prototype, "connect").mockResolvedValue({} as any);
     await client.connect("ws://localhost:4455", "pwd");
 
     client._activeMceOverlayStateByScene["MCE Presentation"] = "test-signature";
@@ -221,6 +226,32 @@ describe("dockObsClient source visibility and layer stacking", () => {
     expect(createCall?.params?.inputSettings?.url).toContain(encodeURIComponent(JSON.stringify(packet)));
     expect(createCall?.params?.inputSettings?.url).not.toContain("about:blank");
     expect(createCall?.params?.inputSettings?.css).toBe(css);
+    // OBS never lists the new source in this test. It must still be created only
+    // once: creating it again looped until the computer ran out of memory.
+    expect(calls.filter((c) => c.method === "CreateInput")).toHaveLength(1);
+  });
+
+  it.each([
+    ["leaves the page alone when it is already the right one", true, 0],
+    ["refreshes the page when its address changes", false, 1],
+  ])("first projection after a Dock reload %s", async (_name, samePage, refreshes) => {
+    const client = dockObsClient as any;
+    vi.spyOn(dockObsClient, "isConnected", "get").mockReturnValue(true);
+    vi.spyOn(client, "ensurePresentationSceneReady").mockResolvedValue(undefined);
+    vi.spyOn(client, "getCanvasSize").mockResolvedValue({ width: 1920, height: 1080 });
+    vi.spyOn(client, "isSameOverlayDocument").mockReturnValue(samePage);
+    const refresh = vi.spyOn(client, "refreshBrowserSourceCache").mockResolvedValue(true);
+    const name = client._fullscreenSceneDefs["bible"].browserSourceName;
+    vi.spyOn(client, "getSceneItemListCached").mockResolvedValue([
+      { sourceName: name, sceneItemId: 10, sceneItemIndex: 0, sceneItemEnabled: true },
+    ]);
+    vi.spyOn(dockObsClient, "call").mockResolvedValue({} as any);
+    delete client._lastFullscreenSourceSignature[name];
+
+    await client._ensureFullscreenScene("bible", "lower-third", "keep");
+
+    // A refresh reloads the page and loses the verse sent at the same moment.
+    expect(refresh).toHaveBeenCalledTimes(refreshes);
   });
 
   it("setBrowserSourceUrl with forceReload updates URL directly and never writes about:blank", async () => {

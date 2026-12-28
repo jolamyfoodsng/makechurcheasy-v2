@@ -652,7 +652,7 @@ export const BUILTIN_BROADCAST_GRAPHICS: BuiltinBroadcastGraphic[] = [
     "name": "Giving Accounts Board",
     "category": "giving",
     "accentColor": "#6e1116",
-    "description": "Fullscreen board for bank transfer giving: a gold title plaque, up to six banks in two columns with logo, bank name and account number, and the account name on a white panel at the bottom. The plaque opens from the centre, accounts drop in one by one and the bottom panel rises",
+    "description": "Fullscreen board for bank transfer giving: a gold title plaque, up to six banks in two columns with logo, bank name, what the account is for and account number, and the account name on a white panel at the bottom. The plaque opens from the centre, accounts drop in one by one and the bottom panel rises",
     "sortOrder": 79
   },
   {

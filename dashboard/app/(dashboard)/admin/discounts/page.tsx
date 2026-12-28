@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState, useCallback } from "react";
-import { Plus, Copy, Check, Mail } from "lucide-react";
+import { Plus, Copy, Check, Mail, Pencil } from "lucide-react";
 import {
   AdminPage,
   AdminModal,
@@ -12,23 +12,8 @@ import {
   describeAdminError,
   formatAdminDate,
 } from "@/components/admin/AdminUi";
-
-interface DiscountItem {
-  _id: string;
-  offerCode: string;
-  offerDiscountPercent: number;
-  offerDurationMonths: number;
-  offerMaxRedemptions?: number | null;
-  offerRedemptionCount?: number;
-  offerApplicablePlans?: string[];
-  offerApplicableBillingCycles?: string[];
-  audience?: string;
-  targetEmails?: string[];
-  status: "active" | "archived" | "draft";
-  expiresAt?: string | null;
-  createdAt: string;
-  claimUrl: string;
-}
+import EditDiscountModal from "./EditDiscountModal";
+import { AUDIENCES, isWinBack, type DiscountItem } from "./discountTypes";
 
 interface RedemptionItem {
   _id: string;
@@ -54,6 +39,7 @@ export default function AdminDiscountsPage() {
   const [revokeTarget, setRevokeTarget] = useState<{ item: DiscountItem; action: "revoke" | "restore" } | null>(null);
   const [revoking, setRevoking] = useState(false);
   const [revokeError, setRevokeError] = useState("");
+  const [editTarget, setEditTarget] = useState<DiscountItem | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
   // Create Modal State
@@ -207,7 +193,7 @@ export default function AdminDiscountsPage() {
   return (
     <AdminPage
       title="Discounts and promotions"
-      description="Create discount campaigns, generate direct claim links, and revoke a code that should stop working."
+      description="Create discount campaigns, generate direct claim links, edit an offer, and revoke a code that should stop working."
       actions={
         <button
           type="button"
@@ -277,7 +263,7 @@ export default function AdminDiscountsPage() {
                       const revoked = d.status === "archived";
                       return (
                         <tr key={d._id}>
-                          <td style={{ fontFamily: "monospace", fontWeight: 600 }}>{d.offerCode}</td>
+                          <td style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{d.offerCode}</td>
                           <td>
                             <span className={`adm-badge ${status.badge}`}>{status.label}</span>
                           </td>
@@ -317,6 +303,12 @@ export default function AdminDiscountsPage() {
                                 {copiedId === d._id ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
                                 {copiedId === d._id ? "Copied" : "Copy link"}
                               </button>
+                              {!isWinBack(d) ? (
+                                <button type="button" className="adm-btn adm-btn--sm" onClick={() => setEditTarget(d)} aria-label={`Edit code ${d.offerCode}`}>
+                                  <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+                                  Edit
+                                </button>
+                              ) : null}
                               <button
                                 type="button"
                                 className={`adm-btn adm-btn--sm ${revoked ? "" : "adm-btn--danger"}`}
@@ -360,7 +352,7 @@ export default function AdminDiscountsPage() {
                   <tbody>
                     {redemptions.map((r) => (
                       <tr key={r._id}>
-                        <td style={{ fontFamily: "monospace", fontWeight: 600 }}>{r.code}</td>
+                        <td style={{ fontVariantNumeric: "tabular-nums", fontWeight: 600 }}>{r.code}</td>
                         <td style={{ textTransform: "capitalize" }}>
                           {r.plan} ({r.billingCycle})
                         </td>
@@ -398,6 +390,19 @@ export default function AdminDiscountsPage() {
         onCancel={() => setRevokeTarget(null)}
       />
 
+      {editTarget ? (
+        <EditDiscountModal
+          key={editTarget._id}
+          discount={editTarget}
+          onClose={() => setEditTarget(null)}
+          onSaved={() => {
+            notify("success", `${editTarget.offerCode} updated.`);
+            setEditTarget(null);
+            void fetchDiscounts();
+          }}
+        />
+      ) : null}
+
       <AdminModal
         open={showModal}
         title="Create discount campaign"
@@ -433,7 +438,7 @@ export default function AdminDiscountsPage() {
                 Direct claim link
               </label>
               <div style={{ display: "flex", gap: 8 }}>
-                <input id="created-claim-url" readOnly value={createdClaimUrl} className={fieldClass} style={{ fontFamily: "monospace" }} />
+                <input id="created-claim-url" readOnly value={createdClaimUrl} className={fieldClass} style={{ fontVariantNumeric: "tabular-nums" }} />
                 <button type="button" className="adm-btn adm-btn--primary" onClick={() => handleCopyLink(createdClaimUrl, "created")}>
                   {copiedId === "created" ? <Check className="h-3.5 w-3.5" aria-hidden="true" /> : <Copy className="h-3.5 w-3.5" aria-hidden="true" />}
                   {copiedId === "created" ? "Copied" : "Copy"}
@@ -486,7 +491,7 @@ export default function AdminDiscountsPage() {
                   value={code}
                   onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
                   className={fieldClass}
-                  style={{ fontFamily: "monospace", textTransform: "uppercase" }}
+                  style={{ fontVariantNumeric: "tabular-nums", textTransform: "uppercase" }}
                 />
               </label>
               <label>
@@ -520,13 +525,9 @@ export default function AdminDiscountsPage() {
             <label>
               <span className={labelClass}>Target audience</span>
               <select value={audience} onChange={(e) => setAudience(e.target.value)} className={fieldClass}>
-                <option value="all_users">All users</option>
-                <option value="free_users">Free plan users only</option>
-                <option value="expired_trials">Expired trial users only</option>
-                <option value="cancelled_users">Cancelled subscribers only</option>
-                <option value="inactive_7d">Inactive for 7+ days</option>
-                <option value="inactive_30d">Inactive for 30+ days</option>
-                <option value="never_opened_app">Never opened desktop app</option>
+                {AUDIENCES.map(([id, label]) => (
+                  <option key={id} value={id}>{label}</option>
+                ))}
               </select>
             </label>
 

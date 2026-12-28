@@ -1,3 +1,4 @@
+import { useReportedProblem } from "../../services/activityTracking";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { readDockLastView, writeDockLastView } from "../dockLastView";
 import DockAiAssistModal from "../components/DockAiAssistModal";
@@ -12,6 +13,7 @@ import {
   type DockTabContentPushData,
 } from "../dockObsClient";
 import { ensureObsConnected } from "../obsConnectionGuard";
+import { isObsDisconnectedError, promptIfObsDisconnected } from "../obsConnectPrompt";
 import { LOWER_THIRD_SIZE_PRESETS, type BibleTheme } from "../../bible/types";
 import type { DockProductionModuleSettings } from "../../services/productionSettings";
 import {
@@ -112,7 +114,9 @@ import {
 } from "../noteTextTools";
 import { paginateNoteSections, preserveNoteSections, splitNoteBodyIntoSections } from "../noteSlideParser";
 import { normalizeDockMultilineText } from "../textLineBreaks";
-import { presentationOnlyRoutePatch, useDockSceneRoute } from "../dockSceneRouting";
+import { presentationOnlyRoutePatch, useDockSceneRoute, type DockSceneRoute } from "../dockSceneRouting";
+import { runRouteSends, sendToPresentationAndScenes } from "../routeSends";
+import { useApplySavedRoute } from "../useApplySavedRoute";
 import { useDockDisplayOutput } from "../useDockDisplayOutput";
 import {
   addNoteToActiveSchedule,
@@ -550,46 +554,43 @@ export default function DockNotesTab({
     notesSceneRouteConfirmedRef.current = false;
   }, [sceneRouteTargetsKey]);
 
+  /** What this tab last put on screen, so a Save in Output can send it to the new outputs. */
+  const lastSentRef = useRef<DockTabContentPushData | null>(null);
+
   const pushNotesToConfiguredOutput = useCallback(async (
     data: DockTabContentPushData,
     options?: DockOverlayFitOptions,
-    pushOptions?: { bypassSceneRoute?: boolean },
+    pushOptions?: { bypassSceneRoute?: boolean; route?: DockSceneRoute },
   ) => {
+    lastSentRef.current = data;
+    const route = pushOptions?.route ?? sceneRoute;
     // "Send to a display" runs beside OBS (with or without scene targets) and never holds it up.
     sendToDisplay(data, {
       fullscreen: liveFullscreenThemeSettingsRef.current,
       lowerThird: liveLowerThirdThemeSettingsRef.current,
     });
-    if (!hasSceneRoute || pushOptions?.bypassSceneRoute) {
+    if (!route.enabled || route.targets.length === 0 || pushOptions?.bypassSceneRoute) {
       return dockObsClient.pushNotesLyrics(data, options);
     }
-    // MCE Presentation (the church screens) goes out first and is awaited before the scenes: the
-    // send queues keep only the newest waiting update, so starting both together drops one.
-    let presentationResult: Awaited<ReturnType<typeof dockObsClient.pushNotesLyrics>> | null = null;
-    let presentationError: { error: unknown } | null = null;
-    if (sceneRoute.syncPresentation) {
-      try { presentationResult = await dockObsClient.pushNotesLyrics(data, options); } catch (error) { presentationError = { error }; }
-    }
-    await Promise.all(sceneRoute.targets.map((target) => {
-      if (target.mode === "inherit") {
-        return dockObsClient.pushNotesToScene(data, target.sceneName);
-      }
-
-      const targetThemeSettings = target.mode === "fullscreen"
-        ? (liveFullscreenThemeSettingsRef.current ?? data.bibleThemeSettings)
-        : (liveLowerThirdThemeSettingsRef.current ?? data.bibleThemeSettings);
-      return dockObsClient.pushNotesToScene({
-        ...data,
-        overlayMode: target.mode,
-        bibleThemeSettings: targetThemeSettings,
-      }, target.sceneName);
-    }));
-    if (presentationError) throw presentationError.error;
-    return presentationResult;
-  }, [hasSceneRoute, sceneRoute.targets, sceneRoute.syncPresentation, sendToDisplay]);
+    // MCE Presentation and every scene start together. Each has its own line to OBS.
+    return sendToPresentationAndScenes({
+      presentation: route.syncPresentation ? () => dockObsClient.pushNotesLyrics(data, options) : undefined,
+      onSceneError: setActionError,
+      scenes: () => runRouteSends(route.targets.map((target) => {
+        const themeSettings = target.mode === "fullscreen"
+          ? liveFullscreenThemeSettingsRef.current
+          : liveLowerThirdThemeSettingsRef.current;
+        const sceneData = target.mode === "inherit"
+          ? data
+          : { ...data, overlayMode: target.mode, bibleThemeSettings: themeSettings ?? data.bibleThemeSettings };
+        return { name: target.sceneName, run: () => dockObsClient.pushNotesToScene(sceneData, target.sceneName) };
+      })),
+    });
+  }, [sceneRoute, sendToDisplay]);
 
   /** The lower-third fast path skips pushNotesToConfiguredOutput, so it feeds the display itself. */
   const pushNotesLowerThirdFast = useCallback((data: DockTabContentPushData, fitOptions?: DockOverlayFitOptions) => {
+    lastSentRef.current = data;
     sendToDisplay(data, {
       fullscreen: liveFullscreenThemeSettingsRef.current,
       lowerThird: liveLowerThirdThemeSettingsRef.current,
@@ -597,16 +598,31 @@ export default function DockNotesTab({
     return dockObsClient.pushNotesOverlayFast(data, fitOptions);
   }, [sendToDisplay]);
 
+  const onRouteSaved = useApplySavedRoute("notes", sceneRoute, {
+    // Save is the operator's go-ahead: the next click must not ask again.
+    onSaved: () => { setActionError(""); notesSceneRouteConfirmedRef.current = true; },
+    apply: async ({ added }) => {
+      const live = lastSentRef.current;
+      if (!live || !added) return;
+      try {
+        await pushNotesToConfiguredOutput(live, undefined, { route: added });
+      } catch (error) {
+        setActionError(error instanceof Error ? error.message : String(error));
+      }
+    },
+  });
+
   const clearNotesFromConfiguredOutput = useCallback(async () => {
+    lastSentRef.current = null;
     clearDisplay();
     if (!hasSceneRoute) {
       await dockObsClient.clearNotesLyrics();
       return;
     }
-    await Promise.all(sceneRoute.targets.map((target) => (
-      dockObsClient.clearSceneRouteSource("notes", target.sceneName)
-    )));
-    if (sceneRoute.syncPresentation) await dockObsClient.clearNotesLyrics();
+    await Promise.all([
+      ...sceneRoute.targets.map((target) => dockObsClient.clearSceneRouteSource("notes", target.sceneName)),
+      ...(sceneRoute.syncPresentation ? [dockObsClient.clearNotesLyrics()] : []),
+    ]);
   }, [clearDisplay, hasSceneRoute, sceneRoute.targets, sceneRoute.syncPresentation]);
   const initialPrefsRef = useRef<DockNotesPreferences | null>(null);
   if (initialPrefsRef.current === null) {
@@ -785,6 +801,7 @@ export default function DockNotesTab({
   const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
   const [bottomSearchExpanded, setBottomSearchExpanded] = useState(true);
   const [actionError, setActionError] = useState("");
+  useReportedProblem("dock", actionError, "Showing notes from the Dock");
   const [toasts, setToasts] = useState<{ id: string; message: string; tone: ToastTone }[]>([]);
   const prefsReadyRef = useRef(false);
   const processedAppendCommandIdsRef = useRef<Set<string>>(new Set());
@@ -1389,6 +1406,7 @@ export default function DockNotesTab({
         setPendingNotesRouteConfirm({ idx, quickSettingsOverride, fitOptions });
         return;
       }
+      if (!presentationLinkMode) promptIfObsDisconnected();
       void dockObsClient.ensureModuleSourceOpenAndOnTop("notes", overlayMode);
       const payload = buildNoteObsPayload(idx, quickSettingsOverride);
       if (!payload) return;
@@ -2038,6 +2056,7 @@ export default function DockNotesTab({
                 module="notes"
                 route={sceneRoute}
                 onRouteChange={updateSceneRoute}
+                onSaved={onRouteSaved}
                 disabled={presentationLinkMode}
                 title={t("notes.output")}
                 itemLabel={t("notes.note", "note")}
@@ -2815,6 +2834,7 @@ export default function DockNotesTab({
                       module="notes"
                       route={sceneRoute}
                       onRouteChange={updateSceneRoute}
+                      onSaved={onRouteSaved}
                       title={t("sceneRouting.bible", "Output")}
                       placement="above"
                       showLabel
@@ -2848,7 +2868,7 @@ export default function DockNotesTab({
       ) : null}
       </div>
 
-      {actionError && (
+      {actionError && !isObsDisconnectedError(actionError) && (
         <div className="dock-console-error" style={{ padding: "8px 12px", fontSize: 11, color: "var(--error)" }}>
           {actionError}
         </div>

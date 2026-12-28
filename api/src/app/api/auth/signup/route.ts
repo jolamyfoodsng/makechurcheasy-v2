@@ -16,6 +16,7 @@ import { applyReferralCode, normalizeReferralCode, validateReferralCode } from "
 import { detectRequestCountry, resolveSignupLanguage } from "@/lib/signupDefaults";
 import { notifyTelegramNewSignup } from "@/lib/telegramNotifications";
 import { signupSourceFromRequest } from "@/lib/signupSource";
+import { recordActivationEvent } from "@/lib/activation";
 
 const CODE_EXPIRY_MS = 10 * 60 * 1000; // 10 minutes
 
@@ -170,6 +171,8 @@ export async function POST(req: NextRequest) {
 
     const result = await db.collection("users").insertOne(user);
     const newUserId = result.insertedId.toString();
+    await recordActivationEvent(newUserId, "user_signup", { via: user.signupSource.signupClient === "desktop" ? "desktop_app" : "website", method: "password" })
+      .catch((err) => console.warn("[signup] Sign-up activity not recorded:", err));
 
     await notifyTelegramNewSignup({
       name: user.name,

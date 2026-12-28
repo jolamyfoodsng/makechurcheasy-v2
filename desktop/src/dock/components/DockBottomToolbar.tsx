@@ -50,6 +50,8 @@ interface Props {
   clearInOverflow?: boolean;
   /** Optional action centered between the overlay mode and toolbar actions */
   centerAction?: React.ReactNode;
+  /** Icon before the visibility button that shows this tab is on screen */
+  onScreenAction?: React.ReactNode;
   /** Optional search/control card rendered inside the lower-third toolbar */
   bottomPanel?: React.ReactNode;
   /** Optional search/control toggle rendered after the overflow button */
@@ -83,6 +85,7 @@ export default function DockBottomToolbar({
   sourceVisible = true,
   clearInOverflow = false,
   centerAction,
+  onScreenAction,
   bottomPanel,
   bottomPanelToggle,
   onOverflowChange,
@@ -222,6 +225,7 @@ export default function DockBottomToolbar({
               {centerAction}
             </div>
           )}
+          {onScreenAction}
           <button
             type="button"
             className="dock-btm-toolbar__icon-btn"
@@ -306,6 +310,7 @@ export default function DockBottomToolbar({
         )}
 
         <div className="dock_bottom_bar">
+          {onScreenAction}
           {/* Visibility toggle — inline when not in narrow overflow mode */}
           {showInlineClear && (
             renderVisibilityButton("dock-btm-toolbar__clear--inline")

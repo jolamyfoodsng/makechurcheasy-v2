@@ -265,6 +265,37 @@
       font-weight: 800;
     }
 
+    .countdown-clock--over { color: #ff4d4d; }
+
+    .countdown-overtime {
+      display: none;
+      padding: 0.2em 0.8em;
+      border-radius: 0.25em;
+      background: #3d0c0f;
+      color: #ff5c5c;
+      font-weight: 800;
+      letter-spacing: 0.06em;
+      text-shadow: none;
+    }
+
+    .countdown-overtime--on { display: block; }
+
+    /* "Time up": the words blink in the middle, the overtime counts under them. */
+    .countdown-overtime--up {
+      padding: 0;
+      background: none;
+      color: #ff4d4d;
+      letter-spacing: 0;
+      line-height: 1.05;
+      animation: countdown-time-up 1.6s ease-in-out infinite;
+    }
+
+    .countdown-overtime--held { animation: none; }
+
+    @keyframes countdown-time-up { 0%, 100% { opacity: 1; } 44%, 56% { opacity: 0; } }
+
+    @media (prefers-reduced-motion: reduce) { .countdown-overtime--up { animation: none; } }
+
     .countdown-message {
       font-size: clamp(20px, 1.8vw, 34px);
       color: var(--muted);
@@ -929,17 +960,19 @@ video { outline: none; }
 
       function calculateRemainingSeconds(payload) {
         if (!payload) return 0;
+        // Overtime: carry on below zero instead of stopping there.
+        const floor = (payload.sourceConfig || {}).overtime ? -Infinity : 0;
         if (payload.status === "completed") return 0;
         if (payload.status === "paused") {
-          return Math.max(0, Math.floor(Number(payload.pausedRemainingSeconds || 0)));
+          return Math.max(floor, Math.floor(Number(payload.pausedRemainingSeconds || 0)));
         }
         if (payload.mode === "time" && payload.endsAt) {
-          return Math.max(0, Math.floor((new Date(payload.endsAt).getTime() - Date.now()) / 1000));
+          return Math.max(floor, Math.floor((new Date(payload.endsAt).getTime() - Date.now()) / 1000));
         }
         if (payload.status === "running" && payload.startedAt) {
           const startedAt = new Date(payload.startedAt).getTime();
           const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startedAt) / 1000));
-          return Math.max(0, Math.floor(Number(payload.durationSeconds || 0)) - elapsedSeconds);
+          return Math.max(floor, Math.floor(Number(payload.durationSeconds || 0)) - elapsedSeconds);
         }
         if (payload.pausedRemainingSeconds != null) {
           return Math.max(0, Math.floor(Number(payload.pausedRemainingSeconds)));
@@ -972,7 +1005,9 @@ video { outline: none; }
       function renderCountdownLayer(item) {
         const payload = item.countdown || {};
         const style = getStyle(item);
-        const zoom = getPresentationZoom(item) * getOutputViewportScale();
+        // Text size chosen in the Dock (Normal / Large / Extra large).
+        const textScale = { large: 1.25, xlarge: 1.5 }[(payload.sourceConfig || {}).textSize] || 1;
+        const zoom = getPresentationZoom(item) * getOutputViewportScale() * textScale;
         const bgImage = getContentUrl(style.backgroundImage);
         const bgVideo = getContentUrl(style.backgroundVideo);
         const bgPattern = getContentUrl(style.backgroundPattern);
@@ -981,6 +1016,8 @@ video { outline: none; }
         const overlayOpacity = Math.max(0, Math.min(1, Number(style.overlayOpacity || 0)));
         const overlayColor = style.overlayColor || "#000000";
         const title = payload.showTitle === false ? "" : (payload.title || item.title || "Countdown");
+        const source = payload.sourceConfig || {};
+        const timeUp = !!source.overtime && !!source.timeUp;
         const message = payload.completionMessage || item.subtitle || "";
 
         return `
@@ -998,6 +1035,7 @@ video { outline: none; }
               ${style.textOutline ? `paint-order:stroke fill;-webkit-text-stroke:${Math.max(1, Number(style.textOutlineWidth || 2))}px ${escapeHtml(style.textOutlineColor || "#000000")};` : ""}
             ">
               ${title ? `<div class="stage-title" style="font-size:${zoomClamp(46, 4, 90, zoom)};">${escapeHtml(title)}</div>` : ""}
+              <div id="countdownOvertime" class="countdown-overtime" style="font-size:${timeUp ? zoomClamp(120, 14, 280, zoom) : zoomClamp(38, 4, 80, zoom)};">${escapeHtml(timeUp ? source.timeUpLabel || "TIME'S UP" : source.overtimeLabel || "OVERTIME")}</div>
               <div id="countdownClock" class="countdown-clock" style="font-size:${zoomClamp(100, 11, 240, zoom)};"></div>
               ${message ? `<div class="countdown-message" style="font-size:${zoomClamp(20, 1.8, 34, zoom)};">${escapeHtml(message)}</div>` : ""}
             </div>
@@ -1073,7 +1111,17 @@ video { outline: none; }
           const updateClock = function () {
             if (!clock) return;
             const remaining = calculateRemainingSeconds(payload);
-            clock.textContent = formatClock(remaining, payload);
+            const over = remaining < 0;
+            clock.textContent = (over ? "-" : "") + formatClock(Math.abs(remaining), payload);
+            const source = payload.sourceConfig || {};
+            const up = !!source.overtime && !!source.timeUp && remaining <= 0;
+            clock.classList.toggle("countdown-clock--over", over || up);
+            const label = document.getElementById("countdownOvertime");
+            if (label) {
+              label.classList.toggle("countdown-overtime--on", over || up);
+              label.classList.toggle("countdown-overtime--up", up);
+              label.classList.toggle("countdown-overtime--held", payload.status === "paused");
+            }
           };
           updateClock();
           countdownTimer = window.setInterval(updateClock, 250);

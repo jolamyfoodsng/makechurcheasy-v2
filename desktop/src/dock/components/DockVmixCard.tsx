@@ -31,9 +31,19 @@ import {
 import { requestVmixResync } from "../../services/vmixOutputEngine";
 import DockVmixTitles from "./DockVmixTitles";
 import { isVmixDockPinned, isVmixDockWindow, setVmixDockPinned } from "../../services/vmixDockWindow";
+import { trackProblem, trackVmixConnected, trackVmixSetupCompleted } from "../../services/activityTracking";
 import "./DockVmixCard.css";
 
 const POLL_MS = 2000;
+/** vMix has to stay unreachable this long before the admin hears about it. */
+const REPORT_ERROR_AFTER_MS = 30_000;
+
+const CONNECT_PROBLEM: Record<VmixError["code"], string> = {
+  timeout: "vMix did not answer in time",
+  unreachable: "vMix could not be reached (Web Controller off, wrong port, or vMix closed)",
+  http: "vMix answered with an error",
+  not_vmix: "Another program answered on the vMix port",
+};
 
 type Connection =
   | { state: "connecting" }
@@ -97,6 +107,21 @@ export default function DockVmixCard() {
     return () => window.clearInterval(timer);
   }, [refreshStatus]);
 
+  const connectedVersion = connection.state === "connected" ? connection.status.version : null;
+  const connectedEdition = connection.state === "connected" ? connection.status.edition : undefined;
+  useEffect(() => {
+    if (connectedVersion !== null) trackVmixConnected(connectedVersion, connectedEdition || undefined);
+  }, [connectedVersion, connectedEdition]);
+
+  const errorCode = connection.state === "error" ? connection.error.code : null;
+  useEffect(() => {
+    if (!errorCode) return;
+    const timer = window.setTimeout(() => {
+      trackProblem("vmix_connect", CONNECT_PROBLEM[errorCode], { step: "Connecting the Dock to vMix", code: errorCode });
+    }, REPORT_ERROR_AFTER_MS);
+    return () => window.clearTimeout(timer);
+  }, [errorCode]);
+
   useEffect(() => {
     const refresh = () => setPresentationLink(getPresentationSettings().presentationLink);
     refresh();
@@ -129,12 +154,13 @@ export default function DockVmixCard() {
     requestVmixResync();
   }, []);
 
-  const run = useCallback(async (action: () => Promise<void>) => {
+  const run = useCallback(async (action: () => Promise<void>, step = "Using the vMix controls") => {
     setBusy(true);
     setActionError(null);
     try {
       await action();
     } catch (err) {
+      trackProblem("vmix_setup", err, { step });
       setActionError(err instanceof Error ? err.message : String(err));
     } finally {
       await refreshStatus();
@@ -147,8 +173,9 @@ export default function DockVmixCard() {
       const result = await setupMceVmixInput(client, await resolveVmixPresentationLink(settings), settings);
       setNeedsManual(result.outcome === "manual");
       setNeedsGraphicsManual(result.graphics === "manual");
+      trackVmixSetupCompleted(result.outcome, settings.outputMode);
       requestVmixResync();
-    });
+    }, "Setting up vMix");
   }, [client, run, settings]);
 
   const handleRemove = useCallback(() => {

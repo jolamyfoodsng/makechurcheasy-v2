@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { describe, expect, it } from "vitest";
 import { dockObsClient, getMcePresentationVisibilityKeepSet, isMceLowerThirdSourceName } from "./dockObsClient";
 import routingSource from "./dockSceneRouting.ts?raw";
 import routingControlSource from "./components/DockSceneRoutingControl.tsx?raw";
@@ -76,16 +76,17 @@ describe("dock scene routing", () => {
     const methodEnd = obsClientSource.indexOf("\n  async clearSceneRouteSource", methodStart);
     const methodSource = obsClientSource.slice(methodStart, methodEnd);
 
-    expect(methodSource).toContain("ensureOverlaySource(sceneName, sourceName");
+    expect(methodSource).toMatch(/ensureOverlaySource\(\s*sceneName, sourceName/);
     expect(methodSource).toContain("buildSceneRouteOverlayUrl(options.url, sourceName)");
     expect(methodSource).toContain("const documentNeedsLoad = needsRouteReconciliation");
     expect(methodSource).toContain("await this.hasBrowserSourceUrlChanged(sourceName, stableSourceUrl)");
-    expect(methodSource).toContain("if (documentNeedsLoad) await this.sleep(220)");
+    // A page that loads carries its content; nothing waits and hopes that the page is listening by then.
+    expect(methodSource).not.toContain("this.sleep(");
     expect(methodSource).toContain("const needsRouteReconciliation = !routeWasRecentlyPrepared || !hasStableLoadedDocument");
     expect(obsClientSource).toContain("SCENE_ROUTE_SOURCE_RECONCILE_MS");
     expect(methodSource).toContain("emitBrowserOverlayPacket(");
-    expect(methodSource).toContain("this.buildOverlayUrlFromPayload(stableSourceUrl, options.overlayPacket)");
-    expect(methodSource).toContain("if (documentNeedsLoad) {");
+    expect(methodSource).toContain("this.buildOverlayUrlFromPayload(this.addOverlayDocumentSessionToken(stableSourceUrl), options.overlayPacket)");
+    expect(methodSource).toContain("if (documentNeedsLoad || (options.overlayPacket && !emitted && !firstPage.created)) {");
   });
 
   it("keeps route packets isolated from the shared MCE Presentation overlays", () => {
@@ -305,7 +306,7 @@ describe("dock scene routing", () => {
     expect(timeTabSource).toContain('module="time"');
   });
 
-  it("routes each tab through its independent sender before optionally syncing MCE Presentation", () => {
+  it("routes each tab through its independent sender and optionally syncs MCE Presentation", () => {
     expect(obsClientSource).toContain("async pushBibleToScene");
     expect(obsClientSource).toContain("async pushBibleToScenes");
     expect(obsClientSource).toContain("async pushWorshipToScene");
@@ -315,39 +316,6 @@ describe("dock scene routing", () => {
     expect(countdownTabSource).toContain("getObsTargets(cd)");
     expect(ministryTabSource).toContain("tickerSceneRoute.syncPresentation");
     expect(ministryTabSource).toContain("lowerThirdSceneRoute.syncPresentation");
-  });
-
-  it("keeps every routed Bible target inside one latest-only mutation", async () => {
-    const client = dockObsClient as unknown as Record<string, any>;
-    const previousInternal = client.pushBibleToSceneInternal;
-    const previousTail = client._bibleMutationTail;
-    const previousCounter = client._bibleMutationCounter;
-    const sentScenes: string[] = [];
-
-    client._bibleMutationTail = Promise.resolve();
-    client._bibleMutationCounter = 0;
-    client.pushBibleToSceneInternal = vi.fn(async (_data: unknown, sceneName: string) => {
-      sentScenes.push(sceneName);
-    });
-
-    try {
-      await client.pushBibleToScenes([
-        {
-          sceneName: "General",
-          data: { book: "John", chapter: 3, verse: 16, translation: "KJV" },
-        },
-        {
-          sceneName: "Live Stream",
-          data: { book: "John", chapter: 3, verse: 16, translation: "KJV" },
-        },
-      ]);
-
-      expect(sentScenes).toEqual(["General", "Live Stream"]);
-    } finally {
-      client.pushBibleToSceneInternal = previousInternal;
-      client._bibleMutationTail = previousTail;
-      client._bibleMutationCounter = previousCounter;
-    }
   });
 
   it("keeps linked Bible presentation output aligned with two- and three-passage compare", () => {

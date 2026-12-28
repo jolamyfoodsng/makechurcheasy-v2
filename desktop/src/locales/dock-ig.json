@@ -211,6 +211,8 @@
   "bible.lineCountPopoverTitle": "Ahịrị kwa ogbo",
   "bible.lineHeight": "Ogologo ahịrị",
   "bible.linesPerStage": "Ahịrị kwa ogbo",
+  "bible.showingVerses": "Na-egosi {{start}}–{{end}}",
+  "bible.resetToSingleVerse": "Laghachi n'otu amaokwu",
   "bible.loadingChapter": "Na-ebugo isi…",
   "bible.lowerThirdTheme": "Isi Okwu nke atọ",
   "bible.mostViewed": "Kachasị ele",

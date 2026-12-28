@@ -9,6 +9,7 @@ import { OnboardingResumeBanner } from "./OnboardingPage";
 import { getPreferredWorkspace, type PreferredWorkspace } from "../services/workspacePreference";
 import {
   getObsBridgeStatus,
+  bridgeRemembersDockPosition,
   installObsBridge,
   shouldRefreshMceBridge,
 } from "../services/obsBridgePlugin";
@@ -84,7 +85,7 @@ export default function ProductionHomePage() {
       .then(async (status) => {
         if (active && shouldRefreshMceBridge(status)) {
           try {
-            await installObsBridge();
+            await installObsBridge({ showDock: !bridgeRemembersDockPosition(status.version) });
           } catch (err) {
             console.warn("[OBS] Could not refresh the MakeChurchEazy OBS dock:", err);
           }

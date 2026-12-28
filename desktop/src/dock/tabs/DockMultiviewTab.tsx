@@ -9,6 +9,7 @@
  *   - No detail pages, no back buttons, everything on one screen
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useState, useEffect, useCallback, useRef, useMemo, type ChangeEvent, type DragEvent } from "react";
 import { createPortal } from "react-dom";
@@ -1529,6 +1530,7 @@ function FramingEditor({
   const [previewSize, setPreviewSize] = useState<SourceSize>(() => normalizeSourceSize());
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useReportedProblem("dock", error, "Using Multi-View in the Dock");
   const [dragging, setDragging] = useState(false);
   const [showCustomHint, setShowCustomHint] = useState(false);
   const dragRef = useRef<{ startX: number; startY: number; startFocalX: number; startFocalY: number } | null>(null);
@@ -1956,6 +1958,7 @@ function ImageSlotControl({
   const [uploading, setUploading] = useState(false);
   const [uploadStatus, setUploadStatus] = useState("");
   const [error, setError] = useState("");
+  useReportedProblem("dock", error, "Editing a Multi-View screen in the Dock");
   const [resolvingMediaId, setResolvingMediaId] = useState<string | null>(null);
   const [query, setQuery] = useState("");
 

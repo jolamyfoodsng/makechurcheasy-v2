@@ -14,6 +14,7 @@ import { extractRequestLocation, buildLoginLocationUpdates } from "@/lib/userLoc
 import { notifyTelegramNewSignup } from "@/lib/telegramNotifications";
 import { applyReferralCode, normalizeReferralCode } from "@/lib/referrals";
 import { signupSourceFromRequest } from "@/lib/signupSource";
+import { recordActivationEvent } from "@/lib/activation";
 
 function appOrigin(appUrl: string): string {
   try {
@@ -307,6 +308,8 @@ export async function GET(req: NextRequest) {
       const result = await db.collection("users").insertOne(newUser);
       user = { ...newUser, _id: result.insertedId };
       createdNewAccount = true;
+      await recordActivationEvent(result.insertedId.toString(), "user_signup", { via: newUser.signupSource.signupClient === "desktop" ? "desktop_app" : "website", method: "google" })
+        .catch((err) => console.warn("[google/callback] Sign-up activity not recorded:", err));
 
       await notifyTelegramNewSignup({
         name: newUser.name,

@@ -1,3 +1,4 @@
+import { useReportedProblem } from "../../services/activityTracking";
 import { loadLmSettings as loadSettings, saveLmSettings as saveSettings, type LmDockSettings, type LmOverlayMode } from "../../services/lmSettings";
 export { normalizeLmOverlayMode } from "../../services/lmSettings";
 import { resolveScriptureProjection, isConfidentScriptureSuggestion } from "../../services/scriptureProjection";
@@ -481,10 +482,12 @@ export default function DockLmTab({
   const [suggestions, setSuggestions] = useState<VoiceBibleCandidate[]>([]);
   const [matching, setMatching] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useReportedProblem("dock", error, "Using Verse AI in the Dock");
   const [mics, setMics] = useState<Array<{ id: string; label: string }>>([]);
   const [selectedMic, setSelectedMic] = useState(() => loadPreferredMicId());
   const [micLoading, setMicLoading] = useState(false);
   const [micError, setMicError] = useState("");
+  useReportedProblem("dock", micError, "Using the microphone for Verse AI");
 
   const pollRelayRef = useRef<(() => Promise<void>) | null>(null);
   const relayBusyRef = useRef(false);
@@ -698,6 +701,7 @@ export default function DockLmTab({
   const pushVerseStartedAtRef = useRef<{ key: string; at: number } | null>(null);
   const [pushSuccess, setPushSuccess] = useState<string | null>(null);
   const [pushError, setPushError] = useState<string | null>(null);
+  useReportedProblem("dock", pushError, "Sending a Verse AI verse to the screen");
 
   // ── Transcript interaction state ──
   const [isSelectionMode, setIsSelectionMode] = useState(false);

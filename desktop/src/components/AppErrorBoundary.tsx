@@ -8,6 +8,7 @@
 
 import React, { Component, type ReactNode } from "react";
 import Icon from "./Icon";
+import { trackAppError } from "../services/activityTracking";
 import "./AppErrorBoundary.css";
 
 interface Props {
@@ -52,6 +53,8 @@ export class AppErrorBoundary extends Component<Props, State> {
   public componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error("[MakeChurchEazy] Unhandled application error caught by AppErrorBoundary:", error, errorInfo);
     this.setState({ errorInfo });
+
+    trackAppError(error, "The screen crashed: ");
 
     // Auto-reload on stale chunk hashes if not recently reloaded
     const isChunk =

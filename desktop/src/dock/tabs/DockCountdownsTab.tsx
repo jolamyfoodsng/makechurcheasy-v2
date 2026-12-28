@@ -3,6 +3,7 @@
  * classic ones) plus 3 ready-made defaults. Each card has a live preview and Push & Start controls.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useState, useEffect, useCallback, useMemo, useRef } from "react";
 import { WallClockCountdown } from "./wallClockCountdown";
@@ -743,6 +744,7 @@ export default function DockCountdownsTab({
   const [confirmClearEmpty, setConfirmClearEmpty] = useState(false);
   /** Which output could not be updated, and why. */
   const [outputError, setOutputError] = useState("");
+  useReportedProblem("dock", outputError, "Showing a countdown from the Dock");
   const [liveCountdownId, setLiveCountdownId] = useState<string | null>(() => readLivePersistState()?.id ?? null);
   const livePersistRef = useRef<LivePersistState | null>(readLivePersistState());
   const restoredRef = useRef(false);

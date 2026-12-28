@@ -33,7 +33,8 @@ function checkRateLimit(ip: string): boolean {
   return true;
 }
 
-// Valid event names the system accepts
+// Known event names. A reference list: other names are stored too, so an older server never drops
+// events from a newer app. Say what a new one means in lib/activityDescribe.ts.
 const VALID_EVENTS = new Set([
   // Auth
   "user_signup",
@@ -91,6 +92,16 @@ const VALID_EVENTS = new Set([
   "payment_completed",
   "payment_failed",
   "feature_used",
+  // Setup, Studio and problems (desktop/src/services/activityTracking.ts)
+  "obs_setup_completed",
+  "obs_dock_installed",
+  "obs_dock_opened",
+  "vmix_dock_opened",
+  "vmix_connected",
+  "vmix_setup_completed",
+  "studio_opened",
+  "studio_output_opened",
+  "app_problem",
 ]);
 
 function getCorsHeaders(req: NextRequest): Record<string, string> {

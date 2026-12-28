@@ -1,3 +1,4 @@
+import { trackProblem } from "../services/activityTracking";
 import { useEffect, useState } from "react";
 import { open } from "@tauri-apps/plugin-dialog";
 import ModalDialog, { ModalProgress } from "../components/ModalDialog";
@@ -40,6 +41,10 @@ export default function EasyWorshipOneClickImportModal({ onClose, onImported }: 
   const [summary, setSummary] = useState<EWImportSummary | null>(null);
   const [error, setError] = useState("");
   const [includeMedia, setIncludeMedia] = useState(true);
+
+  useEffect(() => {
+    if (error) trackProblem("song_import", error, { step: "Importing from EasyWorship" });
+  }, [error]);
 
   useEffect(() => {
     const handleProgress = (event: Event) => setProgress((event as CustomEvent<EWImportProgress>).detail);

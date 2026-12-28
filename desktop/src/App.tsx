@@ -114,6 +114,7 @@ import {
   trackAppClosed as trackAppClosedBackend,
   trackObsConnected as trackObsConnectedBackend,
 } from "./services/tracking";
+import { trackProblem } from "./services/activityTracking";
 import "./multiview/mv.css";
 import "./bible/bible.css";
 import "./lowerthirds/lowerthirds.css";
@@ -1419,6 +1420,10 @@ function App() {
     let prevConnected = false;
     const unsub = obsService.onStatusChange((status) => {
       const connected = status === "connected";
+      // OBS simply being closed is normal; a refused password is something the user has to fix.
+      if (status === "error" && /auth|password/i.test(obsService.error ?? "")) {
+        trackProblem("obs_connect", obsService.error);
+      }
       if (connected && !prevConnected) {
         trackObsConnected();
         trackObsConnectedBackend();

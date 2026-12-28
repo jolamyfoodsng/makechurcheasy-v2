@@ -22,6 +22,8 @@ import "../fonts.css";
 import "./dock.css";
 import "./dock-auth.css";
 import { startUsageTracking } from "../services/usageTracker";
+import { trackAppError, trackDockOpened } from "../services/activityTracking";
+import { readDockOutputSoftware } from "./dockOutputSoftware";
 
 // Initialize BroadcastChannel before React renders so child components
 // can immediately send/receive messages in their first useEffect cycle.
@@ -41,6 +43,9 @@ dockClient.onState((msg) => {
 
 function bootstrapDock() {
   startUsageTracking("dock");
+  trackDockOpened(readDockOutputSoftware());
+  window.addEventListener("error", (event) => trackAppError(event.error ?? event.message, "Dock: "));
+  window.addEventListener("unhandledrejection", (event) => trackAppError(event.reason, "Dock: "));
   // The dock runs outside the main app bootstrap, so seed the shared
   // config/overlay caches here before DockPage starts auto-connecting.
   // The DockPage gate owns the local settings/production-settings readiness;

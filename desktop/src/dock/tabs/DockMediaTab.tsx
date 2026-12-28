@@ -9,6 +9,7 @@
  * Replaces the former "Ticker" tab.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { memo, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react";
 import {
   dockObsClient,
@@ -927,6 +928,7 @@ function DockMediaTab({
   const [sendingFile, setSendingFile] = useState<string | null>(null);
   const [downloadingMediaKey, setDownloadingMediaKey] = useState<string | null>(null);
   const [sendError, setSendError] = useState<string | null>(null);
+  useReportedProblem("dock", sendError, "Showing a picture or video from the Dock");
   const [downloadSuccess, setDownloadSuccess] = useState<string | null>(null);
 
   useEffect(() => {
@@ -969,6 +971,7 @@ function DockMediaTab({
   const [sceneSendLoading, setSceneSendLoading] = useState(false);
   const [sceneSendSubmitting, setSceneSendSubmitting] = useState(false);
   const [sceneSendError, setSceneSendError] = useState<string | null>(null);
+  useReportedProblem("dock", sceneSendError, "Sending media to an OBS scene");
   const [activeTargets, setActiveTargets] = useState<ActiveMediaTargets>({
     active: null,
   });

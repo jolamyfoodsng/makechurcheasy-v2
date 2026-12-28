@@ -35,6 +35,7 @@ import {
 } from "../services/obsBridgePlugin";
 import { track } from "../services/analytics";
 import { trackObsConnected as trackObsConnectedBackend } from "../services/tracking";
+import { trackObsSetupCompleted, trackProblem } from "../services/activityTracking";
 import { getDefaultOBSPort } from "../services/desktopConfig";
 import { persistOBSWebSocketConfig } from "../services/obsConnectionSettings";
 import { fireMilestone } from "../services/onboardingMilestone";
@@ -179,6 +180,8 @@ export function ObsConnectFlow({
   // Blocks a second setup run while one is going, and stops runs that were cancelled.
   const busyRef = useRef(false);
   const cancelledRef = useRef(false);
+  // The setup step showing now, so a failure can say where it stopped.
+  const stepRef = useRef("");
 
   useEffect(() => {
     onPhaseChange?.(phase);
@@ -192,6 +195,7 @@ export function ObsConnectFlow({
   embeddedRef.current = embedded;
   onFailureRef.current = onFailure;
   const failWith = useCallback((reason: string) => {
+    trackProblem("obs_setup", reason, { step: stepRef.current });
     setFailReason(reason);
     if (embeddedRef.current) {
       onFailureRef.current?.(reason);
@@ -206,6 +210,7 @@ export function ObsConnectFlow({
   const progress = Math.round((completed / OBS_SETUP_STEPS) * 100);
 
   const step = (index: number, text: string) => {
+    stepRef.current = text;
     setCompleted(index);
     setMessage(text);
   };
@@ -276,6 +281,7 @@ export function ObsConnectFlow({
 
       setCompleted(OBS_SETUP_STEPS);
       trackObsConnectedBackend();
+      trackObsSetupCompleted("automatic", dockLoaded);
       fireMilestone("firstDesktopLoginAt");
       track("onboarding_obs_auto_setup", { ok: true, dock: dockLoaded });
       setPhase("success");
@@ -292,6 +298,7 @@ export function ObsConnectFlow({
   const start = useCallback(async () => {
     if (busyRef.current) return;
     setNotice("");
+    stepRef.current = "Checking OBS Studio…";
     setMessage("Checking OBS Studio…");
     setCompleted(0);
     setPhase("working");
@@ -302,6 +309,7 @@ export function ObsConnectFlow({
         return;
       }
       if (!info.installed) {
+        trackProblem("obs_setup", "OBS is not installed on this computer", { step: stepRef.current });
         setPhase("not-installed");
         return;
       }
@@ -323,6 +331,7 @@ export function ObsConnectFlow({
     try {
       const closed = await obsCloseGracefully();
       if (!closed) {
+        trackProblem("obs_setup", "OBS did not close when the app asked it to", { step: "Closing OBS Studio…" });
         setNotice("OBS did not close. It may be asking to save something. Close it yourself, then continue.");
         setActivity("unknown");
         setPhase("confirm-close");
@@ -358,17 +367,23 @@ export function ObsConnectFlow({
       await obsService.connect(url, password || undefined);
       await new Promise((r) => setTimeout(r, 500));
       if (!obsService.isConnected) {
-        setFailReason(friendlyObsError(obsService.error));
+        const reason = friendlyObsError(obsService.error);
+        trackProblem("obs_setup", reason, { step: "Connecting by hand" });
+        setFailReason(reason);
         return;
       }
       await waitForObsReady(url, password || undefined, { current: false }, () => undefined, 30_000);
       await persistOBSWebSocketConfig(url, password || undefined, true);
-      setDockInstalled(await isMceBridgeLoaded());
+      const dockLoaded = await isMceBridgeLoaded();
+      setDockInstalled(dockLoaded);
       trackObsConnectedBackend();
+      trackObsSetupCompleted("manual", dockLoaded);
       fireMilestone("firstDesktopLoginAt");
       setPhase("success");
     } catch (err) {
-      setFailReason(friendlyObsError(err instanceof Error ? err.message : ""));
+      const reason = friendlyObsError(err instanceof Error ? err.message : "");
+      trackProblem("obs_setup", reason, { step: "Connecting by hand" });
+      setFailReason(reason);
     } finally {
       setTesting(false);
     }

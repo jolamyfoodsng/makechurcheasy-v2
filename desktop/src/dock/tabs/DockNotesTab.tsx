@@ -1,3 +1,4 @@
+import { useReportedProblem } from "../../services/activityTracking";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { readDockLastView, writeDockLastView } from "../dockLastView";
 import DockAiAssistModal from "../components/DockAiAssistModal";
@@ -800,6 +801,7 @@ export default function DockNotesTab({
   const [toolbarCollapsed, setToolbarCollapsed] = useState(false);
   const [bottomSearchExpanded, setBottomSearchExpanded] = useState(true);
   const [actionError, setActionError] = useState("");
+  useReportedProblem("dock", actionError, "Showing notes from the Dock");
   const [toasts, setToasts] = useState<{ id: string; message: string; tone: ToastTone }[]>([]);
   const prefsReadyRef = useRef(false);
   const processedAppendCommandIdsRef = useRef<Set<string>>(new Set());

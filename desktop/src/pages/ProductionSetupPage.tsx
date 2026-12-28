@@ -19,7 +19,8 @@ import { obsService } from "../services/obsService";
 import { useDockBaseUrl } from "../services/overlayUrl";
 import { VmixClient, loadVmixSettings } from "../services/vmixClient";
 import { isVmixDockPinned, openVmixDockWindow, setVmixDockPinned } from "../services/vmixDockWindow";
-import { buildMceVmixInputUrl, resolveVmixPresentationLink } from "../services/vmixSetup";
+import { trackProblem, trackVmixConnected } from "../services/activityTracking";
+import { useFreeVmixLink } from "../services/freeVmixLink";
 import { getPreferredWorkspace, setPreferredWorkspace } from "../services/workspacePreference";
 import "./ProductionSetupPage.css";
 
@@ -77,36 +78,64 @@ function CopyLink({ id, label, value, copied, onCopy }: { id: string; label: str
   );
 }
 
+/** Opens the vMix Dock window and says whether it opened. */
+function useOpenVmixDock() {
+  const [state, setState] = useState<"idle" | "opening" | "open">("idle");
+  const [error, setError] = useState("");
+  const open = useCallback(() => {
+    setError("");
+    setState("opening");
+    setPreferredWorkspace("vmix");
+    openVmixDockWindow()
+      .then(() => setState("open"))
+      .catch((err) => {
+        setState("idle");
+        setError(err instanceof Error ? err.message : String(err));
+        trackProblem("vmix_dock", err, { step: "Opening the vMix Dock window" });
+      });
+  }, []);
+  return { state, error, open };
+}
+
+function OpenDockButton({ dock }: { dock: ReturnType<typeof useOpenVmixDock> }) {
+  return (
+    <button type="button" className="app-btn app-btn--primary" onClick={dock.open} disabled={dock.state === "opening"}>
+      {dock.state === "opening" ? <Loader2 size={16} className="setup-spin" /> : <Tv size={16} />}
+      {dock.state === "opening" ? "Opening…" : dock.state === "open" ? "Show Dock" : "Open Dock"}
+    </button>
+  );
+}
+
+function DockOpenStatus({ dock }: { dock: ReturnType<typeof useOpenVmixDock> }) {
+  return (
+    <>
+      {dock.state === "open" && (
+        <p className="setup-status setup-status--ok" role="status">
+          <span className="setup-status__dot" aria-hidden="true" />
+          The Dock is open. Look for the window called “MakeChurchEazy Dock”.
+        </p>
+      )}
+      {dock.error && <p className="obs-error" role="alert">{dock.error}</p>}
+    </>
+  );
+}
+
 /**
  * vMix on the free plan: MakeChurchEazy creates and changes nothing in vMix
  * (as with OBS scenes). The church adds the presentation link to vMix itself.
  */
 function VmixFreeSetup() {
-  const [link, setLink] = useState("");
+  const { link, opened } = useFreeVmixLink(true);
   const [copied, copy] = useCopy();
-  const [error, setError] = useState("");
-
-  useEffect(() => {
-    let cancelled = false;
-    const settings = loadVmixSettings();
-    void resolveVmixPresentationLink(settings)
-      .then((resolved) => { if (!cancelled && resolved) setLink(buildMceVmixInputUrl(resolved)); })
-      .catch(() => undefined);
-    return () => { cancelled = true; };
-  }, []);
-
-  const openDock = useCallback(() => {
-    setError("");
-    setPreferredWorkspace("vmix");
-    openVmixDockWindow().catch((err) => setError(err instanceof Error ? err.message : String(err)));
-  }, []);
+  const [overlay] = useState(() => loadVmixSettings().overlay);
+  const dock = useOpenVmixDock();
 
   return (
     <section className="app-surface setup-panel" aria-labelledby="setup-vmix-title">
       <div className="app-surface__header">
         <div>
           <h2 id="setup-vmix-title" className="app-surface__title">Set up vMix</h2>
-          <p className="setup-panel__lead">4 steps, once. On the free plan you add the link to vMix yourself.</p>
+          <p className="setup-panel__lead">5 steps, once. On the free plan you add the link to vMix yourself.</p>
         </div>
       </div>
       <div className="app-surface__body">
@@ -120,23 +149,22 @@ function VmixFreeSetup() {
           <Step n={1} title="Copy the presentation link">
             <CopyLink id="vmix-link" label="Presentation link" value={link} copied={copied} onCopy={copy} />
           </Step>
-          <Step n={2} title="Add it to vMix">
-            <p>In vMix: <strong>Add Input → Web Browser</strong>, paste the link, click OK. Put it on Overlay 1.</p>
+          <Step n={2} done={opened} title="Add it to vMix">
+            <p>In vMix: <strong>Add Input → Web Browser</strong>. Paste the link, set the size to 1920 × 1080 and click OK.</p>
+            <p className={`setup-status${opened ? " setup-status--ok" : ""}`} role="status">
+              <span className="setup-status__dot" aria-hidden="true" />
+              {opened ? "The link is open" : "Waiting for the link to open…"}
+            </p>
           </Step>
-          <Step
-            n={3}
-            title="Open the Dock"
-            action={
-              <button type="button" className="app-btn app-btn--primary" onClick={openDock}>
-                <Tv size={16} /> Open Dock
-              </button>
-            }
-          >
+          <Step n={3} title="Put it over your cameras">
+            <p>Under the new input in vMix, click <strong>{overlay}</strong> to turn on Overlay {overlay}. Your cameras stay visible until you show something.</p>
+          </Step>
+          <Step n={4} done={dock.state === "open"} title="Open the Dock" action={<OpenDockButton dock={dock} />}>
             <p>It opens in its own window, beside vMix.</p>
-            {error && <p className="obs-error" role="alert">{error}</p>}
+            <DockOpenStatus dock={dock} />
           </Step>
-          <Step n={4} title="Present">
-            <p>Click a verse, song or note in the Dock.</p>
+          <Step n={5} title="Present">
+            <p>Click a verse, song or note in the Dock. It should appear in vMix.</p>
           </Step>
         </ol>
       </div>
@@ -147,7 +175,7 @@ function VmixFreeSetup() {
 function VmixSetup() {
   const [vmixVersion, setVmixVersion] = useState<string | null>(null);
   const [pinned, setPinned] = useState(() => isVmixDockPinned());
-  const [error, setError] = useState("");
+  const dock = useOpenVmixDock();
   const settings = useMemo(() => loadVmixSettings(), []);
 
   useEffect(() => {
@@ -155,7 +183,11 @@ function VmixSetup() {
     let cancelled = false;
     const check = () => {
       client.getStatus()
-        .then((status) => { if (!cancelled) setVmixVersion(status.version || "?"); })
+        .then((status) => {
+          if (cancelled) return;
+          setVmixVersion(status.version || "?");
+          trackVmixConnected(status.version, status.edition);
+        })
         .catch(() => { if (!cancelled) setVmixVersion(null); });
     };
     check();
@@ -166,11 +198,15 @@ function VmixSetup() {
     };
   }, [settings]);
 
-  const openDock = useCallback(() => {
-    setError("");
-    setPreferredWorkspace("vmix");
-    openVmixDockWindow().catch((err) => setError(err instanceof Error ? err.message : String(err)));
-  }, []);
+  // Waiting on this page for a minute without vMix answering means the Web Controller step is not working.
+  const vmixFound = Boolean(vmixVersion);
+  useEffect(() => {
+    if (vmixFound) return;
+    const timer = window.setTimeout(() => {
+      trackProblem("vmix_connect", "vMix was not found after waiting a minute", { step: "Turn on vMix Web Controller" });
+    }, 60_000);
+    return () => window.clearTimeout(timer);
+  }, [vmixFound]);
 
   const togglePinned = useCallback((next: boolean) => {
     setPinned(next);
@@ -197,18 +233,15 @@ function VmixSetup() {
           <Step
             n={2}
             title="Open the Dock"
-            action={
-              <button type="button" className="app-btn app-btn--primary" onClick={openDock}>
-                <Tv size={16} /> Open Dock
-              </button>
-            }
+            done={dock.state === "open"}
+            action={<OpenDockButton dock={dock} />}
           >
             <p>It opens in its own window, beside vMix.</p>
             <label className="setup-check">
               <input type="checkbox" checked={pinned} onChange={(e) => togglePinned(e.target.checked)} />
               <span>Keep the Dock on top of vMix</span>
             </label>
-            {error && <p className="obs-error" role="alert">{error}</p>}
+            <DockOpenStatus dock={dock} />
           </Step>
           <Step n={3} title="Click “Set up vMix” in the Dock">
             <p>It adds one title, <strong>MCE Presentation</strong>, on Overlay 1. Your own inputs stay as they are.</p>

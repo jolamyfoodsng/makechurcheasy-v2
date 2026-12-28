@@ -14,6 +14,7 @@
  * vMix's state is read only when there is something to do.
  */
 
+import { trackProblem } from "./activityTracking";
 import { getPresentationSettings } from "./presentationSettings";
 import {
   readLocalPresentationState,
@@ -121,7 +122,10 @@ export function startVmixOutputEngine(isEnabled: () => boolean): () => void {
         warned = false;
       })
       .catch((error) => {
-        if (!warned) console.warn("[vMix] Could not update vMix:", error);
+        if (!warned) {
+          console.warn("[vMix] Could not update vMix:", error);
+          trackProblem("vmix_output", error, { step: "Showing something in vMix" });
+        }
         warned = true;
       });
   };

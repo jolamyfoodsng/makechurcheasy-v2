@@ -24,6 +24,7 @@ import {
   Percent,
   Repeat2,
   AlertTriangle,
+  LifeBuoy,
   ShieldAlert,
   Newspaper,
   Radio,
@@ -98,6 +99,7 @@ const NAV_GROUPS: NavGroup[] = [
   {
     title: "Health and logs",
     items: [
+      { path: "/admin/problems", label: "Problems people hit", icon: LifeBuoy },
       { path: "/admin/error-logs", label: "Error logs", icon: AlertTriangle },
       { path: "/admin/security-events", label: "Security events", icon: ShieldAlert },
       { path: "/admin/audit-logs", labelKey: "admin.sidebar.auditLogs", icon: FileText },

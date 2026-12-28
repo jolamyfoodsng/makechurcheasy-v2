@@ -9,6 +9,7 @@
  */
 import { invoke } from "@tauri-apps/api/core";
 import { getOverlayBaseUrl } from "../services/overlayUrl";
+import { trackProblem } from "../services/activityTracking";
 import { toLoopbackBase } from "./studioEngine";
 
 export type NdiOutFeed = "alt" | "program";
@@ -83,6 +84,7 @@ export async function startNdiOut(feed: NdiOutFeed): Promise<NdiOutStatus> {
     console.error("[NDI out]", error);
     publish({ ...IDLE, error: error instanceof Error ? error.message : String(error) });
   }
+  if (current.error) trackProblem("ndi", current.error, { step: "Turning on NDI in Studio" });
   return current;
 }
 

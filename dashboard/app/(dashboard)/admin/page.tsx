@@ -1,6 +1,6 @@
 "use client";
 
-import { Activity, BarChart3, CreditCard, Globe, Landmark, Users, Zap } from "lucide-react";
+import { Activity, AlertTriangle, BarChart3, CreditCard, Globe, Landmark, Users, Zap } from "lucide-react";
 import Link from "next/link";
 import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
@@ -29,7 +29,7 @@ interface OverviewData {
   } | null;
   ambassadorCount: number;
   signupChart: Array<{ date: string; signups: number }>;
-  recentActivity: Array<{ description: string; timestamp: string; userId?: string }>;
+  recentActivity: Array<{ description: string; detail: string; problem: boolean; timestamp: string; userId?: string }>;
 }
 
 interface CountryItem {
@@ -124,8 +124,10 @@ export default function AdminDashboardPage() {
           ambassadorCount: json.kpis?.ambassadorCount ?? 0,
           signupChart: json.signupChart ?? [],
           // The API sends each event as `message`; the list below reads `description`.
-          recentActivity: (json.activity ?? []).map((item: { message?: string; description?: string; timestamp: string; userId?: string }) => ({
+          recentActivity: (json.activity ?? []).map((item: { message?: string; description?: string; detail?: string; tone?: string; timestamp: string; userId?: string }) => ({
             description: item.message ?? item.description ?? "",
+            detail: item.detail ?? "",
+            problem: item.tone === "problem",
             timestamp: item.timestamp,
             userId: item.userId,
           })),
@@ -161,8 +163,15 @@ export default function AdminDashboardPage() {
       if (!r.ok) throw new Error(String(r.status));
       return r.json();
     };
-    Promise.allSettled([getJson("/api/admin/error-logs?page=1&limit=1"), getJson("/api/admin/security-events?days=7&limit=500")]).then(([errors, security]) => {
+    Promise.allSettled([getJson("/api/admin/error-logs?page=1&limit=1"), getJson("/api/admin/security-events?days=7&limit=500"), getJson("/api/admin/friction?period=7")]).then(([errors, security, friction]) => {
       setAttention([
+        {
+          key: "problems",
+          label: "Problems people hit, 7 days",
+          href: "/admin/problems",
+          count: friction.status === "fulfilled" ? (friction.value.problems ?? []).length : null,
+          detail: "Setup, sign-in, OBS, vMix, Studio and payment problems",
+        },
         {
           key: "errors",
           label: "Errors today",
@@ -223,7 +232,7 @@ export default function AdminDashboardPage() {
           </h2>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))", gap: 12 }}>
             {attention === null
-              ? [0, 1].map((i) => (
+              ? [0, 1, 2].map((i) => (
                   <div key={i} className="adm-card" style={{ padding: 12 }} role="status" aria-label="Loading">
                     <AdminSkeleton width="60%" height={14} />
                   </div>
@@ -323,9 +332,10 @@ export default function AdminDashboardPage() {
         {/* Recent activity and country distribution */}
         <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", gap: 24 }}>
           <div className="adm-card" style={{ padding: 20 }}>
-            <h2 className="adm-card__title" style={{ marginBottom: 12 }}>
-              Recent activity
-            </h2>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
+              <h2 className="adm-card__title">Recent activity</h2>
+              <Link href="/admin/problems" className="adm-btn adm-btn--sm">See all problems</Link>
+            </div>
             {loading ? (
               <AdminSkeleton height={280} />
             ) : loadError ? (
@@ -337,9 +347,12 @@ export default function AdminDashboardPage() {
                 {data.recentActivity.map((item, i) => {
                   const body = (
                     <>
-                      <Activity className="h-4 w-4" style={{ flex: "none", marginTop: 2, color: "var(--mce-admin-text-muted)" }} aria-hidden="true" />
+                      {item.problem
+                        ? <AlertTriangle className="h-4 w-4" style={{ flex: "none", marginTop: 2, color: "var(--mce-admin-danger)" }} aria-hidden="true" />
+                        : <Activity className="h-4 w-4" style={{ flex: "none", marginTop: 2, color: "var(--mce-admin-text-muted)" }} aria-hidden="true" />}
                       <span style={{ minWidth: 0, flex: 1 }}>
                         <span style={{ display: "block", fontSize: 13, color: "var(--mce-admin-text)" }}>{item.description}</span>
+                        {item.detail ? <span style={{ display: "block", fontSize: 12, color: "var(--mce-admin-text-secondary)", overflowWrap: "anywhere" }}>{item.detail}</span> : null}
                         <span className="adm-hint">{formatAdminDate(item.timestamp)}</span>
                       </span>
                     </>

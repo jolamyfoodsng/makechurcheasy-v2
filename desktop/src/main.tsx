@@ -12,6 +12,8 @@ import { initAuthStore } from "./services/authService";
 import { initAnalytics, captureException } from "./services/analytics";
 import { migrateStorageKeys } from "./services/storageMigration";
 import { startUsageTracking } from "./services/usageTracker";
+import { trackAppError, trackDockOpened } from "./services/activityTracking";
+import { readDockOutputSoftware } from "./dock/dockOutputSoftware";
 
 // Migrate old storage keys before anything else reads them
 migrateStorageKeys();
@@ -54,12 +56,14 @@ window.addEventListener("error", (event) => {
     page: window.location.hash,
     source: "window.error",
   });
+  trackAppError(event.error ?? event.message);
 });
 window.addEventListener("unhandledrejection", (event) => {
   captureException(event.reason ?? new Error("Unhandled promise rejection"), {
     page: window.location.hash,
     source: "unhandledrejection",
   });
+  trackAppError(event.reason);
 });
 
 const root = ReactDOM.createRoot(document.getElementById("root") as HTMLElement);
@@ -139,6 +143,10 @@ const publicPresentationSessionId = getPublicPresentationSessionId();
 const isDock = window.location.pathname === "/dock" || window.location.pathname === "/dock/";
 
 if (isDock) {
+  // The vMix Dock window opens here, not through dock-main.tsx.
+  startUsageTracking("dock");
+  trackDockOpened(readDockOutputSoftware());
+
   // 1. Kick off Dock bundle chunk downloads immediately in parallel with hydration
   const dockBundlePromise = Promise.all([
     import("./dock/DockPage"),

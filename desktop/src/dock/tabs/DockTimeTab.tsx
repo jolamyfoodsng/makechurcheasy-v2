@@ -1,3 +1,4 @@
+import { useReportedProblem } from "../../services/activityTracking";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import DockSceneRoutingControl from "../components/DockSceneRoutingControl";
@@ -850,6 +851,7 @@ export default function DockTimeTab({
   const [sending, setSending] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  useReportedProblem("dock", error, "Showing a timer or clock from the Dock");
   const [sceneRoute, updateSceneRoute] = useDockSceneRoute("time");
   const hasSceneRoute = sceneRoute.enabled && sceneRoute.targets.length > 0;
 

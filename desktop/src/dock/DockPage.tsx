@@ -5,6 +5,7 @@
  */
 
 import { setUsagePage } from "../services/usageTracker";
+import { trackProblem } from "../services/activityTracking";
 import { Suspense, useState, useEffect, useCallback, useMemo, useRef, type CSSProperties, type ChangeEvent } from "react";
 import { useTranslation } from "react-i18next";
 import i18n from "../i18n";
@@ -86,6 +87,8 @@ import DockBrowserZoomWarning from "./components/DockBrowserZoomWarning";
 import DockPresentationLinkCard from "./components/DockPresentationLinkCard";
 import DockFreePlanBadge from "./components/DockFreePlanBadge";
 import DockVmixCard from "./components/DockVmixCard";
+import DockVmixFreeCard from "./components/DockVmixFreeCard";
+import { startDockTourIfPending } from "./components/DockOnboardingTour";
 import DockPresentationLinkModal from "./components/DockPresentationLinkModal";
 import DockScheduleIntroModal from "./components/DockScheduleIntroModal";
 import { getDockPlan, isDockFreePlan, registerUpgradeModal, showUpgradeModal, startPlanRefresh } from "./dockEntitlement";
@@ -368,6 +371,8 @@ function DockPageContent({
   );
   const isFreePlan = isDockFreePlan();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
+  // Free uses the presentation link for both programs, but vMix needs its own link and steps.
+  const freeVmix = isFreePlan && presentationLinkMode && !requestedPresentationOutputTarget && outputSoftware === "vmix";
   // Synchronous config reader (reads from cache, falls back to defaults)
   const cfg = readDesktopConfigCache() || DEFAULT_DESKTOP_CONFIG;
 
@@ -417,6 +422,12 @@ function DockPageContent({
   const [obsConnected, setObsConnected] = useState(false);
   const sceneCollectionLooks = useSceneCollectionLooks(dockObsClient, obsConnected && !presentationLinkMode);
   const [obsError, setObsError] = useState("");
+  // OBS often needs a few seconds after it starts; only a connection that stays broken is reported.
+  useEffect(() => {
+    if (!obsError || outputSoftware === "vmix") return;
+    const timer = window.setTimeout(() => trackProblem("obs_connect", obsError, { step: "Connecting the Dock to OBS" }), 30_000);
+    return () => window.clearTimeout(timer);
+  }, [obsError, outputSoftware]);
   const [staged, setStaged] = useState<DockStagedItem | null>(() => loadDockStagedItem());
   const [appConnected, setAppConnected] = useState(false);
   const [obsUrlInput, setObsUrlInput] = useState(getDefaultOBSUrl());
@@ -537,6 +548,7 @@ function DockPageContent({
     rememberProgramBackgroundAsked();
     setAskProgramBackground(false);
     updateProjectionSceneMode(on ? "auto-duplicate" : "no-clone");
+    startDockTourIfPending();
   }, [updateProjectionSceneMode]);
 
   const updateKeywordMatchDirectPush = useCallback((enabled: boolean) => {
@@ -569,7 +581,8 @@ function DockPageContent({
   }, []);
 
   useEffect(() => {
-    if (!isFreePlan || !presentationLinkMode) return;
+    // In vMix the free card already shows the link and its steps.
+    if (!isFreePlan || !presentationLinkMode || freeVmix) return;
 
     const modalKey = getUserScopedKey("ocs-dock-free-presentation-modal-shown-v1");
     try {
@@ -579,7 +592,7 @@ function DockPageContent({
       // Storage unavailable
     }
     setShowPresentationLinkModal(true);
-  }, [isFreePlan, presentationLinkMode]);
+  }, [isFreePlan, presentationLinkMode, freeVmix]);
 
   useEffect(() => {
     registerUpgradeModal((msg) => setUpgradeModalMsg(msg));
@@ -2341,7 +2354,8 @@ function DockPageContent({
 
 
         <main id="dock-main-content" tabIndex={-1} className="dock-content">
-          {isFreePlan && presentationLinkMode && !hidePresentationLinkCard && (
+          {freeVmix && !hidePresentationLinkCard && <DockVmixFreeCard />}
+          {isFreePlan && presentationLinkMode && !freeVmix && !hidePresentationLinkCard && (
             <DockPresentationLinkCard onOpenHelp={() => setShowPresentationLinkModal(true)} />
           )}
           {isFreePlan && !presentationLinkMode && <DockFreePlanBadge variant="strip" />}
@@ -2720,7 +2734,10 @@ function DockPageContent({
       {/* ── Free Plan OBS Setup modal ── */}
       <DockPresentationLinkModal
         open={showPresentationLinkModal}
-        onClose={() => setShowPresentationLinkModal(false)}
+        onClose={() => {
+          setShowPresentationLinkModal(false);
+          startDockTourIfPending();
+        }}
       />
 
       {/* ── Schedule & History Intro / Guide modal (Root Level) ── */}
@@ -2764,7 +2781,8 @@ function DockPageContent({
           <p>{t('dock.changeLanguageConfirm', { language: pendingLanguage }) || `Change interface language to ${pendingLanguage}?`}</p>
         </ModalDialog>
       )}
-      {askProgramBackground && (
+      {/* Program scenes are OBS only: not asked in vMix or on the Free plan's link. */}
+      {askProgramBackground && !presentationLinkMode && (
         <ModalDialog
           tone="brand"
           icon={<Layers size={26} />}

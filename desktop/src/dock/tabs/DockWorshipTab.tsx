@@ -4,6 +4,7 @@
  * Dense operator console for song browsing, lyric cueing, and live transport.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { lazy, Suspense, memo, useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, startTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -1861,6 +1862,7 @@ function DockWorshipTab({
   const [lowerThirdQuickThemeSettingsLinkedToFullscreen, setLowerThirdQuickThemeSettingsLinkedToFullscreen] =
     useState(false);
   const [actionError, setActionError] = useState("");
+  useReportedProblem("dock", actionError, "Showing song words from the Dock");
   const [songEditor, setSongEditor] = useState<DockSong | null>(null);
   const [songDraft, setSongDraft] = useState<DockSongDraft>({ title: "", artist: "", lyrics: "" });
   const [newSongDraft, setNewSongDraft] = useState<DockSongDraft>({ title: "", artist: "", lyrics: "" });

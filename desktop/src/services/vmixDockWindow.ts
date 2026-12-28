@@ -11,6 +11,8 @@ import { hasTauriInvoke } from "./tauriSafe";
 import { writeDockOutputSoftware } from "../dock/dockOutputSoftware";
 
 export const VMIX_DOCK_WINDOW_LABEL = "mce-vmix-dock";
+/** How long the Dock window must stay up to count as opened. */
+const OPEN_CHECK_MS = 1000;
 const PIN_KEY = "mce-vmix-dock-pinned";
 
 function readPinned(): boolean {
@@ -32,6 +34,20 @@ export async function openVmixDockWindow(): Promise<void> {
   // window's WebView2 arguments; without them it closes as soon as it opens.
   const { invoke } = await import("@tauri-apps/api/core");
   await invoke("open_vmix_dock_window", { alwaysOnTop: readPinned() });
+  if (await dockWindowIsMissing()) {
+    throw new Error("The Dock window closed by itself. Click Open Dock again, or restart MakeChurchEazy.");
+  }
+}
+
+/** Windows can close a new window straight after making it, without reporting an error. */
+async function dockWindowIsMissing(): Promise<boolean> {
+  await new Promise((resolve) => setTimeout(resolve, OPEN_CHECK_MS));
+  try {
+    return (await WebviewWindow.getByLabel(VMIX_DOCK_WINDOW_LABEL)) === null;
+  } catch {
+    // Could not check: don't claim it failed.
+    return false;
+  }
 }
 
 /** True inside the window `openVmixDockWindow` opened. */

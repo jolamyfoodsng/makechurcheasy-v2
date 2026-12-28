@@ -10,6 +10,7 @@
  * connection shared across all dock tabs).
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
 import { useTranslation } from "react-i18next";
@@ -469,6 +470,7 @@ export default function DockMinistryTab({
   const [obsConnected, setObsConnected] = useState(dockObsClient.isConnected);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  useReportedProblem("dock", error, "Showing a lower third or graphic from the Dock");
   const [success, setSuccess] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [editText, setEditText] = useState("");

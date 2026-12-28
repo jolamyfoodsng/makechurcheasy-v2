@@ -5,6 +5,7 @@
  * Resolves straight into a fast chapter reader with stage / live actions per verse.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -2045,6 +2046,7 @@ function DockBibleTab({
     });
   }, []);
   const [actionError, setActionError] = useState("");
+  useReportedProblem("dock", actionError, "Showing a Bible verse from the Dock");
   const [backgroundPreset, setBackgroundPreset] = useState<DockBackgroundPreset>(
     initialPrefs.backgroundPreset ?? "theme",
   );

@@ -1,3 +1,4 @@
+import { describeActivity, PROBLEM_EVENTS } from "@/lib/activityDescribe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import clientPromise from "@/lib/mongodb";
@@ -53,6 +54,11 @@ export async function GET(
         { userId: objectId.toString() },
       ],
     };
+
+    // ?activityFilter=problems lists only what went wrong for this person.
+    const listMatch = req.nextUrl.searchParams.get("activityFilter") === "problems"
+      ? { ...activityMatch, event: { $in: [...PROBLEM_EVENTS] } }
+      : activityMatch;
 
     const [usageAgg, userUsageDoc, dbTranscriptsCount] = await Promise.all([
       eventsCol
@@ -133,14 +139,14 @@ export async function GET(
     const [activity, activityCount, devices, payments, paymentTotals, paymentCount, paymentStatusAgg] = await Promise.all([
       eventsCol
         .find(
-          activityMatch,
+          listMatch,
           { projection: { event: 1, properties: 1, timestamp: 1, createdAt: 1 } },
         )
         .sort({ timestamp: -1, createdAt: -1 })
         .skip((activityPage - 1) * activityPageSize)
         .limit(activityPageSize)
         .toArray(),
-      eventsCol.countDocuments(activityMatch),
+      eventsCol.countDocuments(listMatch),
       db
         .collection("devices")
         .find(
@@ -223,7 +229,7 @@ export async function GET(
         }
         : null;
 
-    const latestEvent = activityPage === 1
+    const latestEvent = activityPage === 1 && listMatch === activityMatch
       ? activity[0]
       : await eventsCol.findOne(activityMatch, { projection: { timestamp: 1, createdAt: 1 }, sort: { timestamp: -1, createdAt: -1 } });
     const latestActivityTimestamp = latestEvent?.timestamp || latestEvent?.createdAt || null;
@@ -409,6 +415,7 @@ export async function GET(
         })),
       },
       activity: activity.map((event) => ({
+        ...(describeActivity(String(event.event || ""), event.properties) ?? {}),
         event: String(event.event || "activity"),
         properties: event.properties && typeof event.properties === "object"
           ? event.properties

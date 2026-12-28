@@ -6,6 +6,7 @@
  * sent live with the standard single-click / double-click interaction.
  */
 
+import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { BibleTheme, BibleThemeCategory } from "../../bible/types";
@@ -628,6 +629,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
   const [slideModal, setSlideModal] = useState<SlideModalState | null>(null);
   const [formError, setFormError] = useState("");
   const [actionError, setActionError] = useState("");
+  useReportedProblem("dock", actionError, "Showing sermon content from the Dock");
   const [sending, setSending] = useState(false);
   const [slideCleanupPending, setSlideCleanupPending] = useState(false);
   const [showTextStyleModal, setShowTextStyleModal] = useState(false);

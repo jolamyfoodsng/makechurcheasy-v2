@@ -22,12 +22,22 @@ import {
 } from "@/services/authService";
 import { DEFAULT_DESKTOP_CONFIG, readDesktopConfigCache } from "@/services/desktopConfig";
 import { trackDevicePaired, trackLogin } from "@/services/tracking";
+import { trackProblem } from "@/services/activityTracking";
 import QRCode from "qrcode";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { useTranslation } from "react-i18next";
 import "./LoginPage.css";
 
 type View = "email" | "code" | "twoFactor" | "browser" | "qr" | "manual";
+
+const SIGN_IN_STEP: Partial<Record<View, string>> = {
+  email: "Asking for a sign-in code",
+  code: "Entering the emailed code",
+  twoFactor: "Entering the authenticator code",
+  browser: "Signing in through the browser",
+  qr: "Signing in with a QR code",
+  manual: "Typing a pairing code",
+};
 
 const LAST_EMAIL_KEY = "mce-last-sign-in-email";
 const RESEND_SECONDS = 30;
@@ -101,6 +111,11 @@ export default function LoginPage() {
       stopWatchingRef.current?.();
     };
   }, []);
+
+  // The admin sees when people cannot get in (never the address they typed).
+  useEffect(() => {
+    if (error) trackProblem("sign_in", error, { step: SIGN_IN_STEP[view] ?? "" });
+  }, [error, view]);
 
   const counting = resendIn > 0 || pairingLeft > 0;
   useEffect(() => {

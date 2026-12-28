@@ -17,6 +17,7 @@ import { getPlatformSettings } from "@/lib/platformSettings";
 import { COLLECTIONS, getPlanConfig } from "@/lib/db";
 import { resolveSignupLanguage } from "@/lib/signupDefaults";
 import { classifySignupSource } from "@/lib/signupSource";
+import { recordActivationEvent } from "@/lib/activation";
 import { notifyTelegramNewSignup } from "@/lib/telegramNotifications";
 import { checkSignInCode, consumeSignInCode, normalizeSignInEmail } from "@/lib/emailSignInCode";
 import { verifyTwoFactorCode } from "@/lib/twoFactorCheck";
@@ -97,6 +98,8 @@ async function createAccount(db: Db, req: NextRequest, email: string, installati
     lastLogin: now,
   };
   const result = await db.collection("users").insertOne(account);
+  await recordActivationEvent(result.insertedId.toString(), "user_signup", { via: "desktop_app", method: "email_code" })
+    .catch((err) => console.warn("[email-code/verify] Sign-up activity not recorded:", err));
   await notifyTelegramNewSignup({
     name: account.name,
     country: location.country,

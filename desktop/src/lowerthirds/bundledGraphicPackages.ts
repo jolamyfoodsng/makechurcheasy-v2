@@ -3747,13 +3747,13 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
   },
   {
     "format": "mce-graphic@1",
-    "version": 2,
+    "version": 3,
     "id": "giving-accounts-board",
     "name": "Giving Accounts Board",
     "category": "giving",
     "color": "#6e1116",
     "hold": 0,
-    "description": "Fullscreen board for bank transfer giving: a gold title plaque, up to six banks in two columns with logo, bank name and account number, and the account name on a white panel at the bottom. The plaque opens from the centre, accounts drop in one by one and the bottom panel rises",
+    "description": "Fullscreen board for bank transfer giving: a gold title plaque, up to six banks in two columns with logo, bank name, what the account is for and account number, and the account name on a white panel at the bottom. The plaque opens from the centre, accounts drop in one by one and the bottom panel rises",
     "placement": {
       "x": 0,
       "y": 0,
@@ -3771,6 +3771,12 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
         "label": "Account 1 – bank name (left column; leave empty to hide)",
         "type": "text",
         "default": "BANK NAME"
+      },
+      {
+        "key": "purpose1",
+        "label": "Account 1 – what it is for, e.g. Tithe and offering (optional)",
+        "type": "text",
+        "default": ""
       },
       {
         "key": "num1",
@@ -3791,6 +3797,12 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
         "default": "BANK NAME"
       },
       {
+        "key": "purpose2",
+        "label": "Account 2 – what it is for, e.g. Tithe and offering (optional)",
+        "type": "text",
+        "default": ""
+      },
+      {
         "key": "num2",
         "label": "Account 2 – account number",
         "type": "text",
@@ -3807,6 +3819,12 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
         "label": "Account 3 – bank name (left column; leave empty to hide)",
         "type": "text",
         "default": "BANK NAME"
+      },
+      {
+        "key": "purpose3",
+        "label": "Account 3 – what it is for, e.g. Tithe and offering (optional)",
+        "type": "text",
+        "default": ""
       },
       {
         "key": "num3",
@@ -3827,6 +3845,12 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
         "default": "BANK NAME"
       },
       {
+        "key": "purpose4",
+        "label": "Account 4 – what it is for, e.g. Tithe and offering (optional)",
+        "type": "text",
+        "default": ""
+      },
+      {
         "key": "num4",
         "label": "Account 4 – account number",
         "type": "text",
@@ -3845,6 +3869,12 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
         "default": "BANK NAME"
       },
       {
+        "key": "purpose5",
+        "label": "Account 5 – what it is for, e.g. Tithe and offering (optional)",
+        "type": "text",
+        "default": ""
+      },
+      {
         "key": "num5",
         "label": "Account 5 – account number",
         "type": "text",
@@ -3861,6 +3891,12 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
         "label": "Account 6 – bank name (right column; leave empty to hide)",
         "type": "text",
         "default": "BANK NAME"
+      },
+      {
+        "key": "purpose6",
+        "label": "Account 6 – what it is for, e.g. Tithe and offering (optional)",
+        "type": "text",
+        "default": ""
       },
       {
         "key": "num6",
@@ -3943,8 +3979,8 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
         "default": "#4a0b0e"
       }
     ],
-    "html": "\n<div class=\"gb\">\n  <div class=\"gb-bg pkg-fullscreen\"><i class=\"gb-glow\"></i></div>\n  {{#logo}}<div class=\"gb-church\">{{image:logo}}</div>{{/logo}}\n  <div class=\"gb-plaque\"><i class=\"gb-shine\"></i><i class=\"gb-dot\"></i><span class=\"gb-title\">{{title|chars}}</span><i class=\"gb-dot\"></i></div>\n  <div class=\"gb-grid\">\n    {{#bank1}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo1}}</span><span class=\"gb-name\">{{bank1}}</span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num1}}</div></div></div>{{/bank1}}\n    {{#bank2}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo2}}</span><span class=\"gb-name\">{{bank2}}</span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num2}}</div></div></div>{{/bank2}}\n    {{#bank3}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo3}}</span><span class=\"gb-name\">{{bank3}}</span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num3}}</div></div></div>{{/bank3}}\n    {{#bank4}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo4}}</span><span class=\"gb-name\">{{bank4}}</span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num4}}</div></div></div>{{/bank4}}\n    {{#bank5}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo5}}</span><span class=\"gb-name\">{{bank5}}</span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num5}}</div></div></div>{{/bank5}}\n    {{#bank6}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo6}}</span><span class=\"gb-name\">{{bank6}}</span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num6}}</div></div></div>{{/bank6}}\n    <i class=\"gb-div\"></i>\n  </div>\n  {{#footer}}<div class=\"gb-foot\"><span>{{footer}}</span></div>{{/footer}}\n</div>",
-    "css": "\n.gb{position:relative;width:1920px;height:1080px;display:flex;flex-direction:column;align-items:center}\n.gb-bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse 70% 60% at 50% 18%,var(--bg-l) 0%,var(--bg) 45%,var(--bg-d) 100%)}\n.gb-glow{position:absolute;left:-20%;top:-30%;width:70%;height:90%;background:radial-gradient(closest-side,rgba(255,180,140,.16),rgba(255,180,140,0));transform:translateX(0)}\n.gb-church{position:absolute;left:56px;top:46px;width:200px;height:120px;display:flex;align-items:flex-start}\n.gb-church .pkg-img{max-height:120px;max-width:200px}\n.gb-plaque{position:relative;overflow:hidden;margin-top:58px;display:flex;align-items:center;gap:34px;padding:18px 54px 16px;background:linear-gradient(180deg,var(--plaque-l) 0%,var(--plaque) 45%,var(--plaque-d) 140%);clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 16px,100% calc(100% - 16px),calc(100% - 16px) 100%,16px 100%,0 calc(100% - 16px),0 16px);box-shadow:0 10px 30px rgba(0,0,0,.35)}\n.gb-shine{position:absolute;top:0;bottom:0;left:0;width:14%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-150%)}\n.gb-dot{position:relative;display:block;width:14px;height:14px;border-radius:50%;background:var(--plaquet)}\n.gb-title{position:relative;font:700 92px/1 Tinos,'Times New Roman',serif;color:var(--plaquet);letter-spacing:.01em;text-transform:uppercase;white-space:nowrap}\n.gb-title .w,.gb-title .ch{display:inline-block}\n.gb-grid{position:relative;flex:1;width:1560px;display:grid;grid-template-columns:1fr 1fr;align-content:center;row-gap:46px;padding:20px 0 30px}\n.gb-div{position:absolute;left:50%;top:56px;bottom:62px;width:3px;margin-left:-1.5px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.75) 12%,rgba(255,255,255,.75) 88%,rgba(255,255,255,0))}\n.gb-e{display:flex;flex-direction:column;align-items:center}\n.gb-e:only-of-type{grid-column:1/-1;align-self:center}\n.gb-e:only-of-type~.gb-div{display:none}\n/* Two accounts: one row, so each gets a bigger logo and number. font-size needs !important: the package runtime makes font shorthands !important. */\n.gb-e:first-of-type:nth-last-of-type(2) .gb-logo,.gb-e:nth-of-type(2):last-of-type .gb-logo{width:132px;height:132px;border-radius:16px}\n.gb-e:first-of-type:nth-last-of-type(2) .gb-logo .ic,.gb-e:nth-of-type(2):last-of-type .gb-logo .ic{width:80px;height:80px}\n.gb-e:first-of-type:nth-last-of-type(2) .gb-name,.gb-e:nth-of-type(2):last-of-type .gb-name{font-size:58px !important}\n.gb-e:first-of-type:nth-last-of-type(2) .gb-num,.gb-e:nth-of-type(2):last-of-type .gb-num{font-size:104px !important}\n/* One account: about three times the logo and a much bigger number, filling the board. */\n.gb-e:only-of-type .gb-h{gap:40px}\n.gb-e:only-of-type .gb-logo{width:228px;height:228px;border-radius:28px;box-shadow:0 10px 30px rgba(0,0,0,.35)}\n.gb-e:only-of-type .gb-logo .ic{width:138px;height:138px}\n.gb-e:only-of-type .gb-name{font-size:84px !important}\n.gb-e:only-of-type .gb-nr{margin-top:30px}\n.gb-e:only-of-type .gb-num{font-size:168px !important}\n.gb-h{display:flex;align-items:center;gap:20px}\n.gb-logo{position:relative;flex:none;width:92px;height:92px;border-radius:10px;overflow:hidden;background:var(--tile);color:var(--ic);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}\n.gb-logo .ic{width:56px;height:56px}\n.gb-logo .pkg-img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;padding:6%;box-sizing:border-box;background:var(--tile)}\n.gb-name{font:700 50px/1 Montserrat,Arial,sans-serif;color:var(--t);text-transform:uppercase;white-space:nowrap}\n.gb-nr{overflow:hidden;margin-top:14px;padding:0 8px}\n.gb-num{font:900 92px/1.05 Montserrat,Arial,sans-serif;color:var(--nt);letter-spacing:.01em;white-space:nowrap;text-shadow:0 4px 14px rgba(0,0,0,.35)}\n.gb-foot{position:relative;width:1560px;padding:30px 40px 34px;background:var(--foot);border-radius:46px 46px 0 0;text-align:center;box-shadow:0 -8px 30px rgba(0,0,0,.25)}\n.gb-foot span{display:block;font:800 42px/1 Montserrat,Arial,sans-serif;color:var(--foott);text-transform:uppercase;white-space:nowrap}\n",
+    "html": "\n<div class=\"gb\">\n  <div class=\"gb-bg pkg-fullscreen\"><i class=\"gb-glow\"></i></div>\n  {{#logo}}<div class=\"gb-church\">{{image:logo}}</div>{{/logo}}\n  <div class=\"gb-plaque\"><i class=\"gb-shine\"></i><i class=\"gb-dot\"></i><span class=\"gb-title\">{{title|chars}}</span><i class=\"gb-dot\"></i></div>\n  <div class=\"gb-grid\">\n    {{#bank1}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo1}}</span><span class=\"gb-tx\"><span class=\"gb-name\">{{bank1|br}}</span><span class=\"gb-for\">{{purpose1|br}}</span></span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num1}}</div></div></div>{{/bank1}}\n    {{#bank2}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo2}}</span><span class=\"gb-tx\"><span class=\"gb-name\">{{bank2|br}}</span><span class=\"gb-for\">{{purpose2|br}}</span></span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num2}}</div></div></div>{{/bank2}}\n    {{#bank3}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo3}}</span><span class=\"gb-tx\"><span class=\"gb-name\">{{bank3|br}}</span><span class=\"gb-for\">{{purpose3|br}}</span></span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num3}}</div></div></div>{{/bank3}}\n    {{#bank4}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo4}}</span><span class=\"gb-tx\"><span class=\"gb-name\">{{bank4|br}}</span><span class=\"gb-for\">{{purpose4|br}}</span></span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num4}}</div></div></div>{{/bank4}}\n    {{#bank5}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo5}}</span><span class=\"gb-tx\"><span class=\"gb-name\">{{bank5|br}}</span><span class=\"gb-for\">{{purpose5|br}}</span></span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num5}}</div></div></div>{{/bank5}}\n    {{#bank6}}<div class=\"gb-e\"><div class=\"gb-h\"><span class=\"gb-logo\">{{icon=bank}}{{image:logo6}}</span><span class=\"gb-tx\"><span class=\"gb-name\">{{bank6|br}}</span><span class=\"gb-for\">{{purpose6|br}}</span></span></div><div class=\"gb-nr\"><div class=\"gb-num\">{{num6}}</div></div></div>{{/bank6}}\n    <i class=\"gb-div\"></i>\n  </div>\n  {{#footer}}<div class=\"gb-foot\"><span>{{footer}}</span></div>{{/footer}}\n</div>",
+    "css": "\n.gb{position:relative;width:1920px;height:1080px;display:flex;flex-direction:column;align-items:center}\n.gb-bg{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse 70% 60% at 50% 18%,var(--bg-l) 0%,var(--bg) 45%,var(--bg-d) 100%)}\n.gb-glow{position:absolute;left:-20%;top:-30%;width:70%;height:90%;background:radial-gradient(closest-side,rgba(255,180,140,.16),rgba(255,180,140,0));transform:translateX(0)}\n.gb-church{position:absolute;left:56px;top:46px;width:200px;height:120px;display:flex;align-items:flex-start}\n.gb-church .pkg-img{max-height:120px;max-width:200px}\n.gb-plaque{position:relative;flex:none;max-width:1400px;overflow:hidden;margin-top:58px;display:flex;align-items:center;gap:34px;padding:18px 54px 16px;background:linear-gradient(180deg,var(--plaque-l) 0%,var(--plaque) 45%,var(--plaque-d) 140%);clip-path:polygon(16px 0,calc(100% - 16px) 0,100% 16px,100% calc(100% - 16px),calc(100% - 16px) 100%,16px 100%,0 calc(100% - 16px),0 16px);box-shadow:0 10px 30px rgba(0,0,0,.35)}\n.gb-shine{position:absolute;top:0;bottom:0;left:0;width:14%;background:linear-gradient(100deg,transparent,rgba(255,255,255,.55),transparent);transform:translateX(-150%)}\n.gb-dot{position:relative;display:block;width:14px;height:14px;border-radius:50%;background:var(--plaquet)}\n.gb-title{position:relative;font:700 92px/1 Tinos,'Times New Roman',serif;color:var(--plaquet);letter-spacing:.01em;text-transform:uppercase;text-align:center;white-space:normal}\n.gb-title .w,.gb-title .ch{display:inline-block}\n.gb-grid{position:relative;flex:1;width:1560px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:56px;align-content:center;align-items:end;row-gap:46px;padding:20px 0 30px}\n.gb-div{position:absolute;left:50%;top:56px;bottom:62px;width:3px;margin-left:-1.5px;background:linear-gradient(180deg,rgba(255,255,255,0),rgba(255,255,255,.75) 12%,rgba(255,255,255,.75) 88%,rgba(255,255,255,0))}\n.gb-e{display:flex;flex-direction:column;align-items:center;min-width:0}\n.gb-e:only-of-type{grid-column:1/-1;align-self:center}\n.gb-e:only-of-type~.gb-div{display:none}\n/* Two accounts: one row, so each gets a bigger logo and number. font-size needs !important: the package runtime makes font shorthands !important. */\n.gb-e:first-of-type:nth-last-of-type(2) .gb-logo,.gb-e:nth-of-type(2):last-of-type .gb-logo{width:132px;height:132px;border-radius:16px}\n.gb-e:first-of-type:nth-last-of-type(2) .gb-logo .ic,.gb-e:nth-of-type(2):last-of-type .gb-logo .ic{width:80px;height:80px}\n.gb-e:first-of-type:nth-last-of-type(2) .gb-name,.gb-e:nth-of-type(2):last-of-type .gb-name{font-size:52px !important}\n.gb-e:first-of-type:nth-last-of-type(2) .gb-num,.gb-e:nth-of-type(2):last-of-type .gb-num{font-size:98px !important}\n/* One account: about three times the logo and a much bigger number, filling the board. */\n.gb-e:only-of-type .gb-h{gap:40px}\n.gb-e:only-of-type .gb-logo{width:228px;height:228px;border-radius:28px;box-shadow:0 10px 30px rgba(0,0,0,.35)}\n.gb-e:only-of-type .gb-logo .ic{width:138px;height:138px}\n.gb-e:only-of-type .gb-name{font-size:84px !important}\n.gb-e:only-of-type .gb-for{font-size:52px !important}\n.gb-e:only-of-type .gb-nr{margin-top:30px}\n.gb-e:only-of-type .gb-num{font-size:168px !important}\n/* Five or six accounts: three rows, so everything is a little smaller to leave room for wrapped names. */\n.gb-e:first-of-type:nth-last-of-type(n+5) .gb-name,.gb-e:first-of-type:nth-last-of-type(n+5)~.gb-e .gb-name{font-size:38px !important}\n.gb-e:first-of-type:nth-last-of-type(n+5) .gb-for,.gb-e:first-of-type:nth-last-of-type(n+5)~.gb-e .gb-for{font-size:28px !important;margin-top:4px}\n.gb-e:first-of-type:nth-last-of-type(n+5) .gb-num,.gb-e:first-of-type:nth-last-of-type(n+5)~.gb-e .gb-num{font-size:76px !important}\n.gb-e:first-of-type:nth-last-of-type(n+5) .gb-nr,.gb-e:first-of-type:nth-last-of-type(n+5)~.gb-e .gb-nr{margin-top:8px}\n.gb-e:first-of-type:nth-last-of-type(n+5) .gb-logo,.gb-e:first-of-type:nth-last-of-type(n+5)~.gb-e .gb-logo{width:84px;height:84px}\n.gb-h{display:flex;align-items:center;gap:20px;max-width:100%}\n.gb-tx{display:block;min-width:0}\n.gb-logo{position:relative;flex:none;width:92px;height:92px;border-radius:10px;overflow:hidden;background:var(--tile);color:var(--ic);display:flex;align-items:center;justify-content:center;box-shadow:0 4px 12px rgba(0,0,0,.3)}\n.gb-logo .ic{width:56px;height:56px}\n.gb-logo .pkg-img{position:absolute;inset:0;width:100%;height:100%;max-width:none;max-height:none;object-fit:contain;padding:6%;box-sizing:border-box;background:var(--tile)}\n.gb-name{display:block;text-wrap:balance;font:700 50px/1.08 Montserrat,Arial,sans-serif;color:var(--t);text-transform:uppercase;white-space:normal;overflow-wrap:break-word}\n.gb-for{display:block;text-wrap:balance;margin-top:8px;font:700 34px/1.12 Montserrat,Arial,sans-serif;color:var(--t);opacity:.85;text-transform:uppercase;white-space:normal;overflow-wrap:break-word}\n.gb-for:empty{display:none}\n.gb-nr{overflow:hidden;max-width:100%;margin-top:14px;padding:0 8px}\n.gb-num{font:900 92px/1.05 Montserrat,Arial,sans-serif;color:var(--nt);letter-spacing:.01em;text-align:center;white-space:normal;overflow-wrap:anywhere;text-shadow:0 4px 14px rgba(0,0,0,.35)}\n.gb-foot{position:relative;flex:none;width:1560px;padding:30px 40px 34px;background:var(--foot);border-radius:46px 46px 0 0;text-align:center;box-shadow:0 -8px 30px rgba(0,0,0,.25)}\n.gb-foot span{display:block;font:800 42px/1.12 Montserrat,Arial,sans-serif;color:var(--foott);text-transform:uppercase;white-space:normal;overflow-wrap:break-word}\n",
     "animation": {
       "in": [
         [
@@ -4047,6 +4083,21 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
           "s": 0.1
         },
         {
+          "sel": ".gb-for",
+          "from": {
+            "x": -24,
+            "opacity": 0
+          },
+          "to": {
+            "x": 0,
+            "opacity": 0.85
+          },
+          "at": 0.72,
+          "d": 0.45,
+          "e": "power3.out",
+          "s": 0.1
+        },
+        {
           "sel": ".gb-num",
           "from": {
             "yPercent": 105
@@ -4102,7 +4153,7 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
           "fromEnd": true
         },
         {
-          "sel": ".gb-name, .gb-logo",
+          "sel": ".gb-name, .gb-for, .gb-logo",
           "to": {
             "opacity": 0
           },

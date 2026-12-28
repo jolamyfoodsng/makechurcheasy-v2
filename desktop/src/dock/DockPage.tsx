@@ -21,6 +21,8 @@ import {
 import type { VerseAiActivity, VerseAiControl } from "./tabs/DockLmTab";
 import { DockVerseAiBar, DockVerseAiSuggestions, DockVerseAiToast } from "./tabs/DockVerseAiBar";
 import { dockObsClient, type DockObsStatus } from "./dockObsClient";
+import { findLiveTimer } from "./tabs/countdownResume";
+import { readLiveTimer } from "./tabs/stageTimer";
 import { useSceneCollectionLooks } from "./useSceneCollectionLooks";
 import {
   DOCK_TABS,
@@ -62,6 +64,7 @@ import { useDockAutoFit } from "./dockAutoFit";
 import { DOCK_THREE_COLUMN_MIN_WIDTH, DockWideLayoutContext, useMeasureDockWideLayout } from "./useDockWideLayout";
 import { loadDockFavoriteBibleThemes } from "./dockThemeData";
 import { announceDockThemesRefreshed } from "./dockThemeRefresh";
+import { loadDockPreferenceList } from "../services/dockPreferenceStorage";
 import { useKeyboardShortcuts, type ShortcutDefinition, type ShortcutCategory, formatShortcut } from "./useKeyboardShortcuts";
 import { triggerTabSearchInput } from "../utils/searchShortcut";
 import { useDockDragDrop } from "./useDockDragDrop";
@@ -180,6 +183,7 @@ const DOCK_TAB_PRELOADERS: Partial<Record<DockTab, () => Promise<unknown>>> = {
   ministry: loadDockMinistryTab,
   broadcast: loadDockBroadcastTab,
 };
+
 
 const DOCK_TAB_SHORTCUTS = [
   { key: "1", tab: "bible" as DockTab, labelKey: "page.shortcutTabBible" },
@@ -795,8 +799,32 @@ function DockPageContent({
     setActiveTab(fallback);
   }, [activeTab, visibleDockTabs]);
 
+  // A Multi-View card that makes room for verses must be ready before its tab is ever opened.
+  useEffect(() => {
+    void loadDockPreferenceList<{ autoVerse?: { enabled?: boolean } }>("dock-mv-saved").then((cards) => {
+      if (!cards?.some((card) => card.autoVerse?.enabled)) return;
+      setVisitedTabs((current) => (current.has("multiview") ? current : new Set([...current, "multiview" as DockTab])));
+    });
+  }, []);
+
+  // OBS or the app was closed with a countdown on screen: its clock and scene switch must carry on
+  // before anyone opens its tab.
+  useEffect(() => {
+    let looked = false;
+    const look = async () => {
+      if (looked || (!readLiveTimer() && !dockObsClient.isConnected)) return;
+      looked = true;
+      if (!await findLiveTimer((type, data) => dockObsClient.call(type, data))) return;
+      setVisitedTabs((current) => (current.has("ministry") ? current : new Set([...current, "ministry" as DockTab])));
+    };
+    void look();
+    return dockObsClient.onStatusChange(() => { void look(); });
+  }, []);
+
   const mountedDockTabs = useMemo(() => {
     const mounted = new Set([...visitedTabs, renderedTab]);
+    // Never put away while a countdown is on screen: its scene switch runs in there.
+    if (readLiveTimer()) mounted.add("ministry");
     if (isFreePlan) {
       for (const tab of FREE_PLAN_HIDDEN_DOCK_TABS) mounted.delete(tab);
     }

@@ -57,12 +57,22 @@ Tickers need OBS to be connected.
 
 ## Multi-view layouts
 
-Multi-view puts several things on the screen at once — for example the preacher's camera beside the scripture. Multi-view is on paid plans and needs OBS.
+Multi-view puts several things on the screen at once — for example the preacher's camera beside the scripture. It needs OBS.
 
-1. **Start a layout.** In the dock, open **Multi-View** and choose **Add Multi-View**.
-2. **Choose a Layout and a Background.**
-3. **Add the content.** For each area, pick the OBS scene to show there.
-4. **Frame it.** Choose **Fill**, **Fit** or **Custom** for each area.
-5. **Review it.** Then choose **Apply to OBS**. MakeChurchEazy creates the scene in OBS for you.
+You have two Multi-Views. Each one makes its own scene in OBS.
 
-You can also start from a ready-made design in **Multi View** in the app's sidebar, then **Add to OBS**.
+1. **Open it.** In the dock, open **Multi-View**.
+2. **Choose a Layout.** Tap one, or tap **View all** to see the rest.
+3. **Choose the Sources.** For each box, pick the OBS scene to show there.
+4. **Show it.** Choose **Preview**. After that, tapping another layout moves the boxes on screen.
+
+**Layouts on each plan**
+
+- **Free:** Full.
+- **Basic:** Full, Halves, Large + side, Inset, and Top and bottom.
+- **Growth:** every layout, including Diagonal, Circle inset, Pulpit, Overlap and Newsroom, and you can draw your own.
+
+Growth also has:
+
+- **Save as moment.** Save a layout and its scenes under a name, such as "Sermon", and bring it back with one tap.
+- **Make room when a verse shows.** Turn it on under **Transition**. When you show a Bible verse, the camera moves over and the verse appears beside it. Clear the verse and the camera goes back.

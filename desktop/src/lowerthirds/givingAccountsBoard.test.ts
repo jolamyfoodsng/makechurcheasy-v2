@@ -17,4 +17,24 @@ describe("Giving Accounts Board", () => {
     // Entries are the only <div> children of the grid; the divider is an <i>.
     expect(grid.match(/<div class="gb-e">/g)).toHaveLength(6);
   });
+
+  it("keeps long bank names inside their own column", () => {
+    const css = String(board.css);
+    expect(css).toContain("grid-template-columns:minmax(0,1fr) minmax(0,1fr)");
+    expect(css).not.toContain("white-space:nowrap");
+  });
+
+  it("lines the account numbers up when one name needs more lines than its neighbour", () => {
+    expect(String(board.css)).toMatch(/\.gb-grid\{[^}]*align-items:end/);
+  });
+
+  it("has an optional purpose for every account, empty so saved boards don't change", () => {
+    for (let i = 1; i <= 6; i++) {
+      expect(board.fields.find((f) => f.key === `purpose${i}`)?.default).toBe("");
+      // The runtime has no nested {{#key}} blocks, so an unused purpose is hidden with CSS.
+      expect(board.html).toContain(`<span class="gb-for">{{purpose${i}|br}}</span>`);
+    }
+    expect(board.html).not.toContain("{{#purpose");
+    expect(board.css).toContain(".gb-for:empty{display:none}");
+  });
 });

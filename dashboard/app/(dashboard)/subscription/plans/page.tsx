@@ -113,6 +113,7 @@ const PLAN_COPY: Record<PublicPlan, { subtitle: string; badge?: string; inherits
       "5 Bible versions",
       "30-minute speech-to-scripture trial",
       "Free EW / ProPresenter import",
+      "Multi-View: Full layout",
     ],
   },
   basic: {
@@ -125,6 +126,7 @@ const PLAN_COPY: Record<PublicPlan, { subtitle: string; badge?: string; inherits
       "Automatic OBS scenes & sources",
       "OBS Multistream (10 hrs/mo — no extra plugin needed)",
       "4 speech-to-scripture hours / month",
+      "Multi-View: 5 layouts",
       "Free EW / ProPresenter import",
     ],
   },
@@ -139,6 +141,7 @@ const PLAN_COPY: Record<PublicPlan, { subtitle: string; badge?: string; inherits
       "Mobile control app",
       "Sermon notes export",
       "10 speech-to-scripture hours / month",
+      "Multi-View: all layouts, draw your own & saved moments",
       "Priority support",
     ],
   },
@@ -1197,6 +1200,16 @@ export default function ComparePlansPage() {
                   label="Cloud Storage"
                   basic="5 GB"
                   growth="20 GB"
+                />
+                <CompareRow
+                  label="Multi-View Layouts"
+                  basic="5 layouts"
+                  growth="All 19 + your own"
+                />
+                <CompareRow
+                  label="Multi-View Saved Moments & Automatic Verse Layout"
+                  basic={false}
+                  growth={true}
                 />
                 <CompareRow
                   label="OBS Multistream"

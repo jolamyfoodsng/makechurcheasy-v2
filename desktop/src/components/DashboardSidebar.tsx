@@ -26,14 +26,13 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   LogOut,
-  LayoutGrid,
   Zap,
   HelpCircle,
   FileText,
   Radio,
   MonitorPlay,
   Cast,
-  Layers, Lock, Star, Clock, ExternalLink } from "./icons/NativeIcons";
+  Layers, LayoutTemplate, Lock, Star, Clock, ExternalLink } from "./icons/NativeIcons";
 import type { ConnectionStatus } from "../services/obsService";
 
 import { useAuth } from "../contexts/AuthContext";
@@ -194,9 +193,7 @@ export default function DashboardSidebar({
     }
     if (
       currentPath.startsWith("/broadcast-graphics") ||
-      currentPath.startsWith("/production/themes") ||
-      currentPath.startsWith("/gallery") ||
-      currentPath.startsWith("/multiview")
+      currentPath.startsWith("/production/themes")
     ) {
       setIsTemplatesOpen(true);
     }
@@ -205,9 +202,7 @@ export default function DashboardSidebar({
   const templatesLabel = t("sidebar.templatesGraphics", { defaultValue: "Templates & Graphics" });
   const templatesActive =
     currentPath.startsWith("/broadcast-graphics") ||
-    currentPath.startsWith("/production/themes") ||
-    currentPath.startsWith("/gallery") ||
-    currentPath.startsWith("/multiview");
+    currentPath.startsWith("/production/themes");
 
   return (
     <nav
@@ -445,19 +440,6 @@ export default function DashboardSidebar({
               </a>
 
               <a
-                className={`sidebar-subnav-item${currentPath.startsWith("/gallery") || currentPath.startsWith("/multiview") ? " sidebar-subnav-item-active" : ""}`}
-                href="#"
-                title={t("sidebar.multiView", { defaultValue: "Multi View" })}
-                onClick={(e) => {
-                  e.preventDefault();
-                  onNavigate("/gallery");
-                }}
-              >
-                <LayoutGrid className="sidebar-subnav-icon" />
-                <span>{t("sidebar.multiView", { defaultValue: "Multi View" })}</span>
-              </a>
-
-              <a
                 className={`sidebar-subnav-item${currentPath.startsWith("/production/themes") ? " sidebar-subnav-item-active" : ""}`}
                 href="#"
                 title={t("sidebar.themes", { defaultValue: "Themes" })}
@@ -468,6 +450,19 @@ export default function DashboardSidebar({
               >
                 <Palette className="sidebar-subnav-icon" />
                 <span>{t("sidebar.themes", { defaultValue: "Themes" })}</span>
+              </a>
+
+              <a
+                className="sidebar-subnav-item"
+                href="#"
+                title={t("sidebar.multiview", { defaultValue: "Multi-View" })}
+                onClick={(e) => {
+                  e.preventDefault();
+                  onNavigate("/multiview");
+                }}
+              >
+                <LayoutTemplate className="sidebar-subnav-icon" />
+                <span>{t("sidebar.multiview", { defaultValue: "Multi-View" })}</span>
               </a>
             </div>
           )}

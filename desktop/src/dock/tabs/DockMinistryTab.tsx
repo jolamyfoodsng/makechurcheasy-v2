@@ -39,6 +39,7 @@ import allThemesData from "../../../lower_thirds/all_themes.json";
 import DockSceneRoutingControl from "../components/DockSceneRoutingControl";
 import DockLowerThirdEditor from "./DockLowerThirdEditor";
 import DockTimeTab from "./DockTimeTab";
+import { readLiveTimer } from "./stageTimer";
 import DockSearchableSelect from "../components/DockSearchableSelect";
 import DockThemePreviewFrame from "../components/DockThemePreviewFrame";
 import { buildThemePreviewHtml, obsPreviewSandbox, type BroadcastTheme } from "../../lowerthirds/broadcastPreviewHtml";
@@ -448,6 +449,8 @@ function loadMinistryTab(): MinistrySubTab {
 // Component
 // ---------------------------------------------------------------------------
 
+const hasLiveTimer = () => readLiveTimer() !== null;
+
 export default function DockMinistryTab({
   staged: _staged,
   onStage: _onStage,
@@ -459,8 +462,9 @@ export default function DockMinistryTab({
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const showTickerTab = !hideTickerControls;
   const showLowerThirdTab = !hideLowerThirdControls;
-  const [subTab, setSubTab] = useState<MinistrySubTab>(loadMinistryTab);
-  const [timeVisited, setTimeVisited] = useState(false);
+  const [subTab, setSubTab] = useState<MinistrySubTab>(() => (hasLiveTimer() ? "time" : loadMinistryTab()));
+  // A countdown that is on screen carries on (and switches scenes) without anyone opening this first.
+  const [timeVisited, setTimeVisited] = useState(hasLiveTimer);
   useEffect(() => { if (subTab === "time") setTimeVisited(true); }, [subTab]);
   const [messages, setMessages] = useState<TickerMessage[]>(loadMessages);
   const [newText, setNewText] = useState("");

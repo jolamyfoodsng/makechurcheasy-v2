@@ -22,6 +22,9 @@ export type GalleryLayoutCategory =
   | "custom"
   | "added";
 
+/** A box that is not a rectangle. The two diagonals are the halves of one slanted line. */
+export type SlotShape = "circle" | "diagonal-left" | "diagonal-right";
+
 export interface GallerySlot {
   id: string;
   label: string;
@@ -33,6 +36,7 @@ export interface GallerySlot {
   width: number;
   height: number;
   zIndex: number;
+  shape?: SlotShape;
 }
 
 export interface GalleryLayout {

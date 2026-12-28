@@ -203,7 +203,7 @@ const DESKTOP_ANNOUNCEMENT_ROUTES: Record<string, string> = {
   "/features/media": "/resources?tab=media",
   "/features/voice-bible": "/speech-to-scripture",
   "/features/lower-thirds": "/broadcast-graphics",
-  "/features/multiview": "/multiview",
+  "/features/multiview": "/broadcast-graphics",
   "/features/countdowns": "/countdowns",
   "/countdowns": "/countdowns",
   "/tutorials": "/tutorials",

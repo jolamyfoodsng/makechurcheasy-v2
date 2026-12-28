@@ -99,4 +99,56 @@ describe("Dock countdown clock", () => {
     expect(log.remaining).toBe(60);
     expect(log.running).toBe(false);
   });
+
+  it("counts overtime below zero, on the wall clock", () => {
+    const { clock, log } = make(2);
+    const seen: number[] = [];
+    clock.setOvertime(true);
+    clock.start();
+    for (let i = 0; i < 5; i += 1) { seen.push(clock.remaining); vi.advanceTimersByTime(1000); }
+    expect(seen).toEqual([2, 1, 0, -1, -2]);
+    expect(log.complete).toBe(false);
+    expect(log.running).toBe(true);
+    // Hidden for a while: one late tick puts it right.
+    vi.setSystemTime(Date.now() + 27_000);
+    vi.advanceTimersByTime(250);
+    expect(log.remaining).toBe(-30);
+  });
+
+  it("pauses, resumes and adds time in overtime", () => {
+    const { clock, log } = make(1);
+    clock.setOvertime(true);
+    clock.start();
+    vi.advanceTimersByTime(33_000);
+    expect(clock.pause()).toBe(-32);
+    vi.advanceTimersByTime(60_000);
+    clock.start();
+    vi.advanceTimersByTime(1000);
+    expect(log.remaining).toBe(-33);
+    clock.adjust(60);
+    expect(log.remaining).toBe(27);
+  });
+
+  it("switching to stop while in overtime ends at zero", () => {
+    const { clock, log } = make(1);
+    clock.setOvertime(true);
+    clock.start();
+    vi.advanceTimersByTime(10_000);
+    clock.setOvertime(false);
+    expect(log).toEqual({ remaining: 0, running: false, complete: true });
+  });
+
+  it("carries on from a saved end time without losing part of a second", () => {
+    const { clock, log } = make(60);
+    clock.start();
+    vi.advanceTimersByTime(10_400);
+    const saved = { left: clock.exactRemaining, at: Date.now() };
+    expect(saved.left).toBeCloseTo(49.6);
+    clock.dispose();
+    vi.advanceTimersByTime(5_000);
+    clock.runUntil(saved.at + saved.left * 1000);
+    expect(log.remaining).toBe(45);
+    vi.advanceTimersByTime(50_000);
+    expect(log.complete).toBe(true);
+  });
 });

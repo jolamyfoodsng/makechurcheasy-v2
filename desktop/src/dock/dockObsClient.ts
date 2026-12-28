@@ -68,6 +68,7 @@ import type { DockTimeOverlayData } from "./timeOverlay";
 import { DOCK_TIME_LOWER_THIRD_SOURCE_NAME, DOCK_TIME_SOURCE_NAME } from "./timeOverlay";
 import {
   assertDockObsMutationAllowed,
+  isMultiviewSceneName,
   isFreeDockPlan,
   isPresentationLinkUrl,
 } from "./dockMutationPolicy";
@@ -1339,6 +1340,30 @@ export class DockObsClient {
     return () => this.listeners.delete(cb);
   }
 
+  // ── Verse shown / cleared ──
+  // Multi-View makes room for a verse with this, whichever tab sent it.
+
+  private bibleShownListeners = new Set<(shown: boolean) => void>();
+  private _bibleShown = false;
+
+  /** Called when a verse goes up and on every clear, not for each new verse in between. */
+  onBibleShownChange(cb: (shown: boolean) => void): () => void {
+    this.bibleShownListeners.add(cb);
+    if (this._bibleShown) cb(true);
+    return () => { this.bibleShownListeners.delete(cb); };
+  }
+
+  private setBibleShown(shown: boolean, fromElsewhere = false): void {
+    const changed = this._bibleShown !== shown;
+    this._bibleShown = shown;
+    // A clear always counts: after a reload this Dock does not know a verse was up.
+    if (changed || !shown) this.bibleShownListeners.forEach((cb) => cb(shown));
+    // The app sends the phone's verses itself, so the Dock hears about them through OBS.
+    if (!fromElsewhere && (changed || !shown) && this.isConnected) {
+      void this.call("BroadcastCustomEvent", { eventData: { mceBibleShown: shown } }).catch(() => { });
+    }
+  }
+
   // ── Is the verse on screen? ──
   // Sending a verse never changes the live scene, so with a camera scene live the verse
   // is sent but nobody sees it. The Dock warns about that instead of cutting the scene.
@@ -1609,6 +1634,13 @@ export class DockObsClient {
             this.invalidateSceneItemListCache(sceneName);
             this.invalidateActiveMceOverlayState(sceneName);
           }
+        });
+        this.obs.on("CustomEvent" as never, (data: { mceBibleShown?: unknown } | unknown) => {
+          if (this._obsGeneration !== gen) return;
+          const message = data as { mceBibleShown?: unknown; eventData?: { mceBibleShown?: unknown } } | undefined;
+          const shown = message?.mceBibleShown ?? message?.eventData?.mceBibleShown;
+          // This client hears its own message too; only a change is news.
+          if (typeof shown === "boolean" && shown !== this._bibleShown) this.setBibleShown(shown, true);
         });
         this.obs.on("SceneItemEnableStateChanged" as never, (data: { sceneName?: string; sceneItemId?: number; sceneItemEnabled?: boolean } | unknown) => {
           if (this._obsGeneration !== gen) return;
@@ -1926,7 +1958,7 @@ export class DockObsClient {
     // Check before auto-reconnecting. A Free-plan Dock must not even open an
     // OBS mutation path that could later create or update a scene/source.
     if (!options.bypassFreeMutationGate) {
-      assertDockObsMutationAllowed(requestType);
+      assertDockObsMutationAllowed(requestType, requestData);
     }
 
     // Auto-reconnect if not connected
@@ -1986,7 +2018,7 @@ export class DockObsClient {
           // account was downgraded while this request was reconnecting or
           // waiting in the OBS queue.
           if (!options.bypassFreeMutationGate) {
-            assertDockObsMutationAllowed(requestType);
+            assertDockObsMutationAllowed(requestType, requestData);
           }
           return this.obs.call(requestType as never, requestData as never);
         },
@@ -2027,7 +2059,7 @@ export class DockObsClient {
     executionType: 0 | 1 | 2 = 2, // default: Parallel
   ): Promise<Array<{ requestData?: unknown; requestStatus?: { code: number; comment?: string } }>> {
     for (const request of requests) {
-      assertDockObsMutationAllowed(request.requestType);
+      assertDockObsMutationAllowed(request.requestType, request.requestData);
     }
 
     if (!this.isConnected) {
@@ -2046,7 +2078,7 @@ export class DockObsClient {
         requestData: r.requestData as never,
       }));
       for (const request of requests) {
-        assertDockObsMutationAllowed(request.requestType);
+        assertDockObsMutationAllowed(request.requestType, request.requestData);
       }
       const results = await this.obs.callBatch(batch, { executionType });
       for (const request of requests) {
@@ -5527,6 +5559,8 @@ export class DockObsClient {
       // NOTE: Scenes themselves are kept intact, only MCE sources within them are removed.
       const sceneNames = await this.getObsSceneNames().catch(() => []);
       for (const scene of sceneNames) {
+        // Free includes Multi-View's Full layout, so the scene placed in it stays.
+        if (isMultiviewSceneName(scene)) continue;
         try {
           const resp = await this.call("GetSceneItemList", { sceneName: scene }, { bypassFreeMutationGate: true }).catch(() => null) as {
             sceneItems?: Array<{ sceneItemId: number; sourceName?: string }>;
@@ -8109,6 +8143,7 @@ export class DockObsClient {
       await this.hideOverlaySource(target, sourceName).catch(() => { });
       await this.hideOldRouteSource(target, sourceName);
     });
+    if (module === "bible") this.setBibleShown(false);
   }
 
   /**
@@ -8220,7 +8255,10 @@ export class DockObsClient {
   ): Promise<void> {
     return this.runSerializedSceneRouteMutation(
       this.getSceneRouteSourceName(sourceModule, sceneName),
-      () => this.pushBibleToSceneInternal(data, sceneName, sourceModule),
+      async () => {
+        await this.pushBibleToSceneInternal(data, sceneName, sourceModule);
+        if (sourceModule === "bible" && !data.backgroundOnly) this.setBibleShown(true);
+      },
     );
   }
 
@@ -8564,6 +8602,7 @@ export class DockObsClient {
   ): Promise<DockOverlayFontFitMeasurement | null | undefined> {
     const result = await this.pushBibleInternal(data, options);
     if (!data.targetScene) this.scheduleBibleOffScreenCheck();
+    if (!data.backgroundOnly) this.setBibleShown(true);
     return result;
   }
 
@@ -9417,6 +9456,7 @@ export class DockObsClient {
       // verse during the visibility/focus mutation.
       await this.focusMcePresentationModule("bible").catch(() => { });
       this.scheduleBibleOffScreenCheck();
+      this.setBibleShown(true);
 
       if (options?.waitForFit) {
         return this.waitForOverlayRenderMeasurement(
@@ -9852,6 +9892,11 @@ export class DockObsClient {
   }
 
   async clearBible(): Promise<void> {
+    await this.clearBibleSources();
+    this.setBibleShown(false);
+  }
+
+  private async clearBibleSources(): Promise<void> {
     this.resetBibleOffScreen();
     return this.runSerializedBibleMutation(async () => {
       const resources = getDockResources();
@@ -9924,7 +9969,6 @@ export class DockObsClient {
 
       // Restore Program scene to what it was before Bible was pushed
       await this.restoreProgramSceneBeforePush("bible");
-
     });
   }
 
@@ -11180,6 +11224,14 @@ export class DockObsClient {
    * IDs via the scene-item cache, then sends one batched WebSocket frame.
    */
   async clearWorshipLyrics(): Promise<void> {
+    await this.clearWorshipSources();
+    // Lyrics that replaced a verse are gone too: is the verse still up?
+    if (!this._bibleShown) return;
+    const item = await this.getSceneItemBySource(PRESENTATION_SCENE_NAME, this._fullscreenSceneDefs["bible"].browserSourceName).catch(() => null);
+    if (item && !item.sceneItemEnabled) this.setBibleShown(false);
+  }
+
+  private async clearWorshipSources(): Promise<void> {
     return this.runSerializedWorshipMutation(async () => {
       this._lastWorshipPushSignature = "";
       // Notes are on air on the shared source: clearing Worship leaves them there.

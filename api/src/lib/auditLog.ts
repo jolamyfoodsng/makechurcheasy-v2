@@ -37,6 +37,7 @@ export type AuditAction =
   | "announcement_publish"
   | "announcement_update"
   | "discount_create"
+  | "discount_update"
   | "discount_revoke"
   | "offer_update";
 

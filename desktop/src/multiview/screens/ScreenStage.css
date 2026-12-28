@@ -1,0 +1,60 @@
+/* The church screen itself. Its colours are the church's own content, not the app's look. */
+.mvs-frame {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000000;
+}
+
+.mvs-stage {
+  position: absolute;
+  inset: 0 auto auto 0;
+  transform-origin: 0 0;
+}
+
+.mvs-item {
+  position: absolute;
+  display: block;
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: inherit;
+}
+
+.mvs-item--live {
+  cursor: move;
+  touch-action: none;
+}
+
+.mvs-item--live:hover { outline: 4px dashed var(--primary-soft-border); }
+.mvs-item--live:focus-visible { outline: 6px solid var(--primary); }
+
+.mvs-panel,
+.mvs-media,
+.mvs-camera {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+
+.mvs-words {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  line-height: 1.25;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+}
+
+.mvs-words--left { justify-content: flex-start; text-align: left; }
+.mvs-words--center { justify-content: center; text-align: center; }
+.mvs-words--right { justify-content: flex-end; text-align: right; }

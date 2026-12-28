@@ -1169,7 +1169,7 @@ export default function DockTimeTab({
           className={activeTab === "countdown" ? "dock-time-tabs__button dock-time-tabs__button--active" : "dock-time-tabs__button"}
           onClick={() => setActiveTab("countdown")}
         >
-          <Icon name="hourglass" size={12} />
+          <Icon name="timer" size={14} />
           <span>Countdown</span>
         </button>
         <button
@@ -1179,7 +1179,7 @@ export default function DockTimeTab({
           className={activeTab === "clock" ? "dock-time-tabs__button dock-time-tabs__button--active" : "dock-time-tabs__button"}
           onClick={() => setActiveTab("clock")}
         >
-          <Icon name="schedule" size={12} />
+          <Icon name="schedule" size={14} />
           <span>Clock</span>
         </button>
       </div>

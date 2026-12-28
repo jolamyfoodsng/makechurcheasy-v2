@@ -1,0 +1,570 @@
+/* The timer cards (Dock > Time > Countdown). Colours come from the app's tokens; the only literal
+   ones are the preview's black screen and output reds, which show what goes on screen. */
+.stage-timer {
+  --timer-edge: color-mix(in srgb, var(--dock-text) 32%, var(--surface-raised));
+  /* The Dock's own greys are fixed ones that fade out in light mode; these follow the theme. */
+  --text-primary: var(--dock-text);
+  --text-secondary: color-mix(in srgb, var(--dock-text) 82%, transparent);
+  --text-muted: color-mix(in srgb, var(--dock-text) 66%, transparent);
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 0;
+  color: var(--dock-text);
+  font-size: 12px;
+}
+
+.stage-timer button,
+.stage-timer input,
+.stage-timer select {
+  font-family: inherit;
+}
+
+/* App.css forces var(--border) on fields in light mode; here they keep the same clear edge as the buttons. */
+.stage-timer input,
+.stage-timer select {
+  --border: var(--timer-edge);
+}
+
+.stage-timer button:focus-visible,
+.stage-timer select:focus-visible,
+.stage-timer input:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.stage-timer button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.stage-timer__header {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+}
+
+.stage-timer__header > :first-child {
+  flex: none;
+  color: var(--accent-blue);
+}
+
+.stage-timer__header h2 {
+  margin: 0;
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-timer__output {
+  margin-left: auto;
+}
+
+.stage-timer__list {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+  padding: 8px;
+  overflow-y: auto;
+}
+
+.stage-timer__card {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.stage-timer__card--live {
+  border-color: var(--success);
+  background: color-mix(in srgb, var(--success) 6%, var(--surface));
+}
+
+.stage-timer__clock,
+.stage-timer__line,
+.stage-timer__pen-form,
+.stage-timer__buttons {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* Equal columns, however many buttons the row has. */
+.stage-timer__buttons {
+  display: grid;
+  grid-auto-columns: minmax(0, 1fr);
+  grid-auto-flow: column;
+}
+
+.stage-timer__buttons .dock-btn {
+  justify-content: center;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.stage-timer__buttons .dock-btn:enabled:not(.stage-timer__remove) {
+  border-color: var(--timer-edge);
+}
+
+/* The one thing to press on a timer that is not on screen. */
+.stage-timer .stage-timer__buttons .stage-timer__go {
+  gap: 8px;
+  min-height: 48px;
+  border-color: var(--success-button);
+  background: var(--success-button);
+  color: #ffffff;
+  font-size: 18px;
+}
+
+.stage-timer .stage-timer__buttons .stage-timer__go:enabled:hover {
+  border-color: var(--success-button);
+  background: color-mix(in srgb, var(--success-button) 85%, #000000);
+}
+
+.stage-timer .stage-timer__buttons .stage-timer__remove {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.stage-timer .stage-timer__buttons .stage-timer__remove:enabled:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+
+.stage-timer__time {
+  font-size: 28px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 1px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* Beside the time, the pen is a solid button, so it is plain that the time can be changed. */
+.stage-timer .stage-timer__time + .dock-edit-pen {
+  width: 32px;
+  height: 32px;
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.stage-timer .stage-timer__time + .dock-edit-pen:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+
+.stage-timer__state {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+}
+
+.stage-timer__length {
+  flex: none;
+  color: var(--text-muted);
+  font-size: 11px;
+}
+
+.stage-timer__label {
+  flex: none;
+  min-width: 80px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.stage-timer__badge {
+  flex: none;
+  padding: 4px 8px;
+  border-radius: var(--radius-sm);
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.stage-timer__badge--live {
+  background: var(--success-button);
+}
+
+.stage-timer__pen-form {
+  flex: 1;
+}
+
+.stage-timer .stage-timer__input {
+  box-sizing: border-box;
+  flex: 1 1 128px;
+  min-width: 0;
+  height: 32px;
+  min-height: 0;
+  padding: 0 8px;
+  border: 1px solid var(--timer-edge);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+  color: var(--dock-text);
+  font-size: 12px;
+}
+
+.stage-timer .stage-timer__input--time {
+  flex: 0 1 128px;
+  width: 128px;
+  height: 32px;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-timer__cancel {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+
+.stage-timer__cancel:hover {
+  background: var(--surface-hover);
+}
+
+/* Dropdowns: the arrow is in the accent colour, like the folds, to say "this opens". */
+.stage-timer__pick {
+  position: relative;
+  display: flex;
+  flex: 1 1 128px;
+  min-width: 0;
+}
+
+.stage-timer .stage-timer__pick select {
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 100%;
+  height: 32px;
+  min-height: 0;
+  padding: 0 32px 0 8px;
+  border: 1px solid var(--timer-edge);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text);
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  cursor: pointer;
+}
+
+.stage-timer__pick > svg,
+.stage-timer__pick > :last-child {
+  position: absolute;
+  top: 50%;
+  right: 8px;
+  color: var(--accent-blue);
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+
+.stage-timer .stage-timer__pick select:hover,
+.stage-timer .stage-timer__fold-head:hover,
+.stage-timer .stage-timer__buttons .dock-btn:enabled:not(.stage-timer__remove):not(.stage-timer__go):hover {
+  background: var(--surface-hover);
+  border-color: var(--primary);
+}
+
+.stage-timer__fold-head[aria-expanded="true"],
+.stage-timer__icon-btn[aria-expanded="true"],
+.stage-timer .stage-timer__card button:enabled:active {
+  box-shadow: inset 0 0 0 1px var(--primary);
+}
+
+.stage-timer__time:hover {
+  color: var(--accent-blue);
+}
+
+.stage-timer__pick option {
+  background: var(--surface);
+}
+
+.stage-timer__menu {
+  position: relative;
+}
+
+.stage-timer__icon-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  padding: 0;
+  border: 1px solid var(--timer-edge);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text);
+  cursor: pointer;
+}
+
+.stage-timer__icon-btn:hover,
+.stage-timer__menu-item:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.stage-timer__menu-list {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 20;
+  min-width: 190px;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.stage-timer__menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--dock-text);
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stage-timer__menu-item--danger,
+.stage-timer__error {
+  color: var(--danger-text);
+}
+
+.stage-timer__preview {
+  position: relative;
+  flex: none;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: #000000;
+  /* Cards scrolled out of view are not painted. */
+  content-visibility: auto;
+}
+
+.stage-timer__design,
+.stage-timer__classic {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.stage-timer__classic {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  container-type: inline-size;
+}
+
+.stage-timer__classic-time {
+  color: #ffffff;
+  /* px first: older OBS browsers do not know cqw */
+  font-size: 64px;
+  font-size: 22cqw;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.stage-timer__classic-time--large { font-size: 72px; font-size: 25cqw; }
+.stage-timer__classic-time--xlarge { font-size: 80px; font-size: 28cqw; }
+.stage-timer__classic-time--over { color: #ff4d4d; }
+
+.stage-timer .stage-timer__classic-label--up {
+  max-width: 94%;
+  padding: 0;
+  background: none;
+  color: #ff4d4d;
+  font-size: 44px;
+  font-size: 15cqw;
+  line-height: 1.05;
+  text-align: center;
+}
+
+.stage-timer .stage-timer__classic-time--up { font-size: 29px; font-size: 10cqw; }
+
+.stage-timer__classic-label {
+  padding: 4px 12px;
+  border-radius: var(--radius);
+  background: #3d0c0f;
+  color: #ff5c5c;
+  font-weight: 800;
+}
+
+.stage-timer__error {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 12px;
+}
+
+.stage-timer .stage-timer__error--box {
+  flex: none;
+  margin: 8px 12px 0;
+  padding: 8px;
+  border: 1px solid var(--error-border);
+  border-radius: var(--radius);
+  background: var(--error-bg);
+}
+
+.stage-timer__sizes {
+  display: flex;
+  flex: 1 1 180px;
+  gap: 4px;
+}
+
+.stage-timer__size {
+  flex: 1 1 auto;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 1px solid var(--timer-edge);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--dock-text);
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background-color var(--transition), border-color var(--transition);
+}
+
+.stage-timer__size:hover:not(.stage-timer__size--on) {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.stage-timer__size--on {
+  border-color: var(--primary);
+  background: color-mix(in srgb, var(--primary) 40%, var(--surface));
+  color: var(--dock-text);
+}
+
+.stage-timer__fold-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 32px;
+  padding: 0 8px;
+  border: 1px solid var(--timer-edge);
+  background: var(--surface-raised);
+  color: var(--dock-text);
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 12px;
+  text-align: left;
+  cursor: pointer;
+}
+
+.stage-timer__fold-head > :first-child {
+  flex-shrink: 0;
+  color: var(--accent-blue);
+}
+
+.stage-timer__fold-value {
+  flex: 1;
+  min-width: 0;
+  margin-left: 16px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.stage-timer__fold-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 8px 8px 4px;
+}
+
+.stage-timer__switch {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.stage-timer__hint {
+  margin: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.stage-timer__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  color: var(--text-secondary);
+  font-size: 12px;
+}
+
+.stage-timer__check input {
+  flex: none;
+  margin: 2px 0 0;
+  accent-color: var(--primary);
+}
+
+.stage-timer__fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
+.stage-timer__fields label {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.stage-timer__fields input {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  box-sizing: border-box;
+}
+
+/* A very short Dock: the controls matter more than the picture. */
+@media (max-height: 400px) {
+  .stage-timer__preview { display: none; }
+  .stage-timer__card { gap: 4px; padding: 8px; }
+  .stage-timer__time { font-size: 18px; }
+}

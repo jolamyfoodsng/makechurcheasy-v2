@@ -165,6 +165,21 @@ describe("Dock Free Plan Cleanup & Source Filtering", () => {
       expect(call).not.toHaveBeenCalled();
     });
 
+    it("leaves the scene placed in a Multi-View, which Free includes", async () => {
+      answer(signedIn({ plan: "free" }));
+      memoryStorage.setItem("ocs-dock-plan", "free");
+      const client = new DockObsClient();
+      vi.spyOn(client, "isConnected", "get").mockReturnValue(true);
+      const call = vi.spyOn(client, "call").mockImplementation(async (type) => {
+        if (type === "GetSceneList") return { scenes: [{ sceneName: "MV: Multiview 1" }, { sceneName: "Main" }] };
+        if (type === "GetSceneItemList") return { sceneItems: [{ sceneItemId: 1, sourceName: "MCE Presentation" }] };
+        return { inputs: [] };
+      });
+      await client.clearMCESourcesForFreePlan();
+      const removed = call.mock.calls.filter(([type]) => type === "RemoveSceneItem").map(([, data]) => data?.sceneName);
+      expect(removed).toEqual(["Main"]);
+    });
+
     it("removes MCE inputs and scene items without deleting scenes or user sources", async () => {
       answer(signedIn({ plan: "free" }));
       const client = new DockObsClient();

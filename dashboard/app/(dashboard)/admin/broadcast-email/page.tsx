@@ -26,6 +26,7 @@ type Audience =
   | "expired_trials"
   | "inactive_7d"
   | "inactive_30d"
+  | "used_weekend"
   | "active_7d"
   | "active_30d"
   | "never_opened_app"
@@ -43,6 +44,7 @@ const AUDIENCES: Array<{ value: Audience; label: string; hint: string }> = [
   { value: "just_subscribed", label: "New subscribers", hint: "Subscribed in the last 14 days" },
   { value: "cancelled_users", label: "Cancelled", hint: "Users who cancelled their subscription" },
   { value: "expired_trials", label: "Expired trials", hint: "Trial ended without upgrading" },
+  { value: "used_weekend", label: "Used the app this weekend", hint: "Activity on the latest Saturday or Sunday" },
   { value: "active_7d", label: "Active in the last 7 days", hint: "Signed in or used the app in the last week" },
   { value: "active_30d", label: "Active in the last 30 days", hint: "Signed in or used the app in the last month" },
   { value: "inactive_7d", label: "Inactive for 7 days", hint: "No activity in the last week" },

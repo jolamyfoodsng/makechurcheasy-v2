@@ -30,7 +30,6 @@ import {
   Radio,
   MonitorPlay,
   Send,
-  LayoutGrid,
 } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -92,7 +91,6 @@ const NAV_GROUPS: NavGroup[] = [
       { path: "/admin/blog", label: "Blog and stories", icon: Newspaper },
       { path: "/admin/tutorials", label: "Tutorials", icon: GraduationCap },
       { path: "/admin/broadcast-graphics", label: "Broadcast graphics", icon: MonitorPlay },
-      { path: "/admin/multiview-looks", label: "Multi-view looks", icon: LayoutGrid },
       { path: "/admin/release-mirror", label: "Release mirror", icon: UploadCloud },
     ],
   },

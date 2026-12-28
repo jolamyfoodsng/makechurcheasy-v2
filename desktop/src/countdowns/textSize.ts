@@ -28,13 +28,13 @@ const GAP = 16;
 /** Tokens that show the running time. */
 const TIME_TOKEN = /\{(time|tm|tmm|ts|mt|mm|ss|hh|dd|fmt|fss|ff)\}/;
 
-interface Rect { left: number; top: number; right: number; bottom: number }
+export interface Rect { left: number; top: number; right: number; bottom: number }
 
-const isTime = (l: ThemeLayer) => l.type === "text" && TIME_TOKEN.test(l.content ?? "");
-const isBackdrop = (l: ThemeLayer) => l.type !== "text" && !l.parentId && l.w >= W * 0.95 && l.h !== "auto" && l.h >= H * 0.95;
+export const isTime = (l: ThemeLayer) => l.type === "text" && TIME_TOKEN.test(l.content ?? "");
+export const isBackdrop = (l: ThemeLayer) => l.type !== "text" && !l.parentId && l.w >= W * 0.95 && l.h !== "auto" && l.h >= H * 0.95;
 const heightOf = (l: ThemeLayer) => (l.h === "auto" ? (l.style.fontSize ?? 40) * (l.style.lineHeight ?? 1.3) : l.h);
 
-function boxOf(l: ThemeLayer): Rect {
+export function boxOf(l: ThemeLayer): Rect {
   const h = heightOf(l);
   const left = l.anchor.endsWith("left") ? l.x : l.anchor.endsWith("right") ? l.x - l.w : l.x - l.w / 2;
   const top = l.anchor.startsWith("top") ? l.y : l.anchor.startsWith("bottom") ? l.y - h : l.y - h / 2;
@@ -42,7 +42,7 @@ function boxOf(l: ThemeLayer): Rect {
 }
 
 /** The part of a layer that can really be seen: one-line text is shorter than its box. */
-function visibleBox(l: ThemeLayer): Rect {
+export function visibleBox(l: ThemeLayer): Rect {
   const r = boxOf(l);
   if (l.type !== "text" || l.style.segment || !l.style.nowrap || !l.style.fontSize) return r;
   const h = Math.min(r.bottom - r.top, l.style.fontSize);
@@ -68,6 +68,18 @@ function scaleStyle(s: LayerStyle, k: number): LayerStyle {
   if (s.stripes) out.stripes = { on: s.stripes.on * k, off: s.stripes.off * k };
   if (s.segment?.glow) out.segment = { ...s.segment, glow: s.segment.glow * k };
   return out;
+}
+
+/** Resizes everything except the backdrop as one piece, around a point that stays where it is. */
+export function scaleAround(layers: ThemeLayer[], k: number, cx: number, cy: number): ThemeLayer[] {
+  return layers.map((l) => isBackdrop(l) ? l : {
+    ...l,
+    x: l.parentId ? l.x * k : (l.x - cx) * k + cx,
+    y: l.parentId ? l.y * k : (l.y - cy) * k + cy,
+    w: l.w * k,
+    h: l.h === "auto" ? "auto" : l.h * k,
+    style: scaleStyle(l.style, k),
+  });
 }
 
 /** Enlarges everything except the backdrop as one piece. Returns how far it could go. */

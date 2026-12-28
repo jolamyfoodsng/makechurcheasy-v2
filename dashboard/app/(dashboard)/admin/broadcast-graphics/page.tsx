@@ -7,6 +7,7 @@
  *  • Upload a new graphic (one .html or .json "mce-graphic@1" file) — it reaches every
  *    desktop app the next time it is online, no app update needed. Apps keep a copy, so
  *    graphics keep working offline.
+ *    Files can be picked, or dropped anywhere on the page.
  *  • Pause (listed but not usable), make unavailable (not listed), or keep active.
  *  • Choose who may use each graphic: Free users, Paid plans, Ambassadors.
  */
@@ -437,6 +438,56 @@ export default function AdminBroadcastGraphicsPage() {
     }
   }, [graphics, notify]);
 
+  // Drop a file anywhere on the page to upload it. Off while a dialog is open or a publish is
+  // running; the browser is still stopped from opening the dropped file and leaving the page.
+  const dropBlocked = loading || busyId !== null || draft !== null || preview !== null || usageView !== null || removeTarget !== null;
+  const [dragging, setDragging] = useState(false);
+  useEffect(() => {
+    let depth = 0; // dragenter / dragleave also fire for every child element
+    const hasFiles = (event: DragEvent) => Boolean(event.dataTransfer?.types.includes("Files"));
+    const stop = () => { depth = 0; setDragging(false); };
+    const onEnter = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      depth += 1;
+      if (!dropBlocked) setDragging(true);
+    };
+    const onOver = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = dropBlocked ? "none" : "copy";
+    };
+    const onLeave = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      depth = Math.max(0, depth - 1);
+      if (depth === 0) setDragging(false);
+    };
+    const onDrop = (event: DragEvent) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      stop();
+      if (dropBlocked) return;
+      const files = Array.from(event.dataTransfer?.files ?? []);
+      if (files.length > 1) { notify("error", "Drop one file at a time."); return; }
+      const file = files[0];
+      if (!file) return;
+      if (!/\.(html?|json)$/i.test(file.name)) { notify("error", `${file.name} can't be used. Drop an .html or .json graphic or ticker file.`); return; }
+      replaceTarget.current = null; // a dropped file uses its own id, not the last row picked
+      void onFile(file);
+    };
+    window.addEventListener("dragenter", onEnter);
+    window.addEventListener("dragover", onOver);
+    window.addEventListener("dragleave", onLeave);
+    window.addEventListener("drop", onDrop);
+    return () => {
+      setDragging(false);
+      window.removeEventListener("dragenter", onEnter);
+      window.removeEventListener("dragover", onOver);
+      window.removeEventListener("dragleave", onLeave);
+      window.removeEventListener("drop", onDrop);
+    };
+  }, [dropBlocked, notify, onFile]);
+
   const publish = useCallback(async () => {
     if (!draft) return;
     setBusyId("__publish");
@@ -605,6 +656,25 @@ export default function AdminBroadcastGraphicsPage() {
         aria-label="Choose a graphic or ticker file to upload"
         onChange={(e) => void onFile(e.target.files?.[0])}
       />
+
+      {dragging && (
+        <div className="pointer-events-none fixed inset-0 z-50 flex items-center justify-center bg-[color-mix(in_srgb,var(--mce-admin-surface)_80%,transparent)] p-6">
+          <div className="flex w-full max-w-lg flex-col items-center gap-2 rounded-lg border-2 border-dashed border-[var(--mce-admin-accent)] bg-[var(--mce-admin-surface)] px-6 py-12 text-center">
+            <Upload className="h-8 w-8 text-[var(--mce-admin-accent-bright)]" />
+            <div className="text-base font-semibold text-[var(--mce-admin-text)]">Drop the file to upload it</div>
+            <div className="text-sm text-[var(--mce-admin-text-muted)]">You can check it before it is published.</div>
+          </div>
+        </div>
+      )}
+
+      <button
+        type="button"
+        onClick={() => { replaceTarget.current = null; fileRef.current?.click(); }}
+        className="mb-5 flex w-full flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-lg border border-dashed border-[var(--mce-admin-border-strong)] bg-[var(--mce-admin-surface)] px-4 py-5 text-sm text-[var(--mce-admin-text-muted)] hover:border-[var(--mce-admin-accent)] hover:bg-[var(--mce-admin-surface-hover)]"
+      >
+        <FileUp className="h-4 w-4" />
+        <span><span className="font-semibold text-[var(--mce-admin-text)]">Drag and drop a {noun} file here</span>, or click to choose one (.html or .json)</span>
+      </button>
 
       <div className="mb-5 inline-flex rounded-lg border border-[var(--mce-admin-border)] bg-[var(--mce-admin-surface-raised)] p-1">
         {([["graphic", "Graphics", counts.graphics], ["ticker", "Tickers", counts.tickers]] as const).map(([key, label, n]) => (

@@ -135,7 +135,6 @@ const DOCK_WORSHIP_PREFS_APP_KEY = "dock-worship-preferences";
 // graph. The first screen stays small; a page pays its loading cost only when
 // the operator opens that page.
 const MVSettings = safeLazy(() => import("./multiview/pages/MVSettings").then(({ MVSettings: Component }) => ({ default: Component })));
-const MVShell = safeLazy(() => import("./multiview/MVShell").then(({ MVShell: Component }) => ({ default: Component })));
 const DevDashboard = safeLazy(() => import("./pages/DevDashboard"));
 const DevModalsGalleryPage = import.meta.env.DEV
   ? safeLazy(() => import("./pages/DevModalsGalleryPage"))
@@ -143,7 +142,6 @@ const DevModalsGalleryPage = import.meta.env.DEV
 const ResourcesPage = safeLazy(() => import("./pages/ResourcesPage"));
 const ProductionSetupPage = safeLazy(() => import("./pages/ProductionSetupPage"));
 const ProductionHomePage = safeLazy(() => import("./pages/ProductionHomePage"));
-const MultiViewGalleryPage = safeLazy(() => import("./pages/MultiViewGalleryPage"));
 const CountdownsPage = safeLazy(() => import("./pages/CountdownsPage"));
 const ProductionThemeSettingsPage = safeLazy(() => import("./pages/ProductionThemeSettingsPage"));
 const BroadcastGraphicsPage = safeLazy(() => import("./pages/BroadcastGraphicsPage"));
@@ -157,6 +155,7 @@ const TutorialsPage = safeLazy(() => import("./pages/TutorialsPage"));
 const TemplatesPage = safeLazy(() => import("./pages/TemplatesPage"));
 const DesignStudioPage = safeLazy(() => import("./pages/DesignStudioPage"));
 const BroadcastPage = safeLazy(() => import("./pages/BroadcastPage"));
+const MultiviewBuilderPage = safeLazy(() => import("./pages/MultiviewBuilderPage"));
 const StudioPage = safeLazy(() => import("./pages/StudioPage"));
 const StudioWelcomeModal = safeLazy(() => import("./pages/StudioWelcomeModal"));
 
@@ -1727,7 +1726,7 @@ function App() {
                                       <Route path="settings" element={<MVSettings />} />
                                       <Route path="speech-to-scripture" element={<CreditsGuard><SpeechToScripturePage /></CreditsGuard>} />
                                       <Route path="transcribe" element={<Navigate to="/speech-to-scripture" replace />} />
-                                      <Route path="gallery" element={<FeatureGuard feature="multiview"><MultiViewGalleryPage /></FeatureGuard>} />
+                                      <Route path="gallery" element={<Navigate to="/broadcast-graphics" replace />} />
                                       <Route path="countdowns" element={<FeatureGuard feature="countdowns"><CountdownsPage /></FeatureGuard>} />
                                       <Route path="tutorials" element={<TutorialsPage />} />
                                       <Route path="credits" element={<CreditsPage />} />
@@ -1749,8 +1748,8 @@ function App() {
                                       <Route path="worship" element={<Navigate to="/resources?tab=worship" replace />} />
                                       <Route path="lower-thirds" element={<Navigate to="/broadcast-graphics" replace />} />
                                       <Route path="scenes" element={<Navigate to="/settings" replace />} />
-                                      <Route path="multiview" element={<FeatureGuard feature="multiview"><MVShell /></FeatureGuard>} />
-                                      <Route path="multiview/*" element={<FeatureGuard feature="multiview"><MVShell /></FeatureGuard>} />
+                                      <Route path="multiview" element={<MultiviewBuilderPage />} />
+                                      <Route path="multiview/*" element={<Navigate to="/multiview" replace />} />
                                       <Route path="new" element={<Navigate to="/" replace />} />
 
                                       {/* Developer Tools */}

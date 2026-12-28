@@ -58,6 +58,7 @@ const ACTION_LABELS: Record<string, string> = {
   announcement_publish: "Published an announcement",
   announcement_update: "Updated an announcement",
   discount_create: "Created a discount",
+  discount_update: "Edited a discount",
   discount_revoke: "Revoked a discount",
   offer_update: "Updated an offer",
 };

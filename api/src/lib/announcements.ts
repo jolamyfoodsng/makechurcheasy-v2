@@ -1,4 +1,5 @@
 import { ObjectId } from "mongodb";
+import { personalizeAnnouncementLinks } from "@/lib/announcementPersonalize";
 import clientPromise from "./mongodb";
 import {
   getPersonalOfferSummary,
@@ -1517,7 +1518,10 @@ export async function getAnnouncementsForUser(
   picked.sort((a, b) => compareAnnouncementOrder(a.announcement, b.announcement));
   const announcements = await Promise.all(
     picked.map(async ({ announcement, delivery }) => {
-      const publicAnnouncement = announcementToPublic(announcement, delivery, surface);
+      const publicAnnouncement = personalizeAnnouncementLinks(
+        announcementToPublic(announcement, delivery, surface),
+        user.email,
+      );
       const personal = announcement.personalOffer;
       if (personal?.ladderId) {
         const summary = await getPersonalOfferSummary(userId, personal.ladderId, personal.rungId).catch(() => null);

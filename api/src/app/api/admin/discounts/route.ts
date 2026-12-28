@@ -5,7 +5,8 @@ import { logAuditEvent } from "@/lib/auditLog";
 import clientPromise from "@/lib/mongodb";
 import { COLLECTIONS } from "@/lib/db";
 import { normalizeDiscountCode } from "@/lib/discounts";
-import { userMatchesAnnouncement } from "@/lib/announcements";
+import { buildDiscountEdit, DiscountEditError } from "@/lib/discountEdit";
+import { invalidateAnnouncementsVersion, userMatchesAnnouncement } from "@/lib/announcements";
 import { sendEmail } from "@/lib/emailTemplates";
 import { buildUnsubscribeUrl } from "@/lib/emailUnsubscribe";
 import type { Announcement, DiscountBillingCycle, PlanTier } from "@/types/schemas";
@@ -267,17 +268,49 @@ export async function POST(req: NextRequest) {
   }
 }
 
-/** PATCH /api/admin/discounts — body { id, action: "revoke" | "restore" }. A revoked code stops working at once. */
+/**
+ * PATCH /api/admin/discounts — body { id, action: "revoke" | "restore" | "update", ...fields for update }.
+ * A revoked code stops working at once. An edit keeps the code and applies to checkouts from then on.
+ */
 export async function PATCH(req: NextRequest) {
   try {
     const auth = await requireAdmin(req);
     if (!auth.ok) return auth.response;
-    const body = (await req.json().catch(() => ({}))) as { id?: string; action?: string };
-    if (!body.id || !ObjectId.isValid(body.id) || (body.action !== "revoke" && body.action !== "restore")) {
-      return NextResponse.json({ error: "id and action (revoke or restore) are required." }, { status: 400 });
+    const body = (await req.json().catch(() => ({}))) as { id?: string; action?: string } & Record<string, unknown>;
+    if (!body.id || !ObjectId.isValid(body.id) || (body.action !== "revoke" && body.action !== "restore" && body.action !== "update")) {
+      return NextResponse.json({ error: "id and action (revoke, restore or update) are required." }, { status: 400 });
     }
     const client = await clientPromise;
     const col = client.db().collection<Announcement>(COLLECTIONS.ANNOUNCEMENTS);
+
+    if (body.action === "update") {
+      const filter = { _id: new ObjectId(body.id), offerCode: { $exists: true, $ne: null } } as never;
+      const existing = await col.findOne(filter);
+      if (!existing) return NextResponse.json({ error: "Discount not found." }, { status: 404 });
+      const changes = buildDiscountEdit(existing, body, APP_URL, new Date().toISOString());
+      const saved = await col.updateOne(filter, { $set: changes });
+      if (saved.matchedCount === 0) return NextResponse.json({ error: "Discount not found." }, { status: 404 });
+      invalidateAnnouncementsVersion();
+      await logAuditEvent({
+        adminId: auth.adminUserId,
+        action: "discount_update",
+        target: { type: "discount", label: String(existing.offerCode || ""), id: body.id },
+        details: {
+          percent: changes.offerDiscountPercent,
+          months: changes.offerDurationMonths,
+          previousPlans: existing.offerApplicablePlans || [],
+          plans: changes.offerApplicablePlans,
+          billing: changes.offerApplicableBillingCycles,
+          maxRedemptions: changes.offerMaxRedemptions,
+          audience: changes.audience,
+          namedPeople: changes.targetEmails?.length || 0,
+          expiresAt: changes.expiresAt,
+        },
+        timestamp: new Date(),
+      });
+      return NextResponse.json({ success: true });
+    }
+
     const updated = await col.findOneAndUpdate(
       { _id: new ObjectId(body.id), offerCode: { $exists: true, $ne: null } } as never,
       { $set: { status: body.action === "revoke" ? "archived" : "active", updatedAt: new Date().toISOString() } },
@@ -293,6 +326,7 @@ export async function PATCH(req: NextRequest) {
     });
     return NextResponse.json({ success: true, status: updated.status });
   } catch (error) {
+    if (error instanceof DiscountEditError) return NextResponse.json({ error: error.message }, { status: 400 });
     console.error("[AdminDiscounts PATCH] Error:", error);
     return NextResponse.json({ error: "Internal server error" }, { status: 500 });
   }

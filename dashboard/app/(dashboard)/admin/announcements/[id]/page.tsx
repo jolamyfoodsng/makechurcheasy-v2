@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Download, Pencil, Search } from "lucide-react";
 import { AdminLoadError, AdminPage, AdminTableSkeleton, formatAdminDate } from "@/components/admin/AdminUi";
 import type { AnnouncementDetailAnalytics, AnnouncementPersonRow } from "../types";
@@ -24,6 +24,11 @@ function csvCell(value: string | number | null): string {
   // Stop spreadsheet apps from running a name or email that starts like a formula.
   if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
   return `"${text.replace(/"/g, '""')}"`;
+}
+
+/** Deleted accounts come back without a name or email, and have no profile to open. */
+function hasProfile(person: AnnouncementPersonRow): boolean {
+  return Boolean(person.email) || person.userName !== "Unknown user";
 }
 
 function exportCsv(rows: AnnouncementPersonRow[], title: string) {
@@ -54,6 +59,7 @@ function exportCsv(rows: AnnouncementPersonRow[], title: string) {
 
 export default function AnnouncementDetailPage() {
   const params = useParams<{ id: string }>();
+  const router = useRouter();
   const id = params?.id;
   const [data, setData] = useState<AnnouncementDetailAnalytics | null>(null);
   const [loading, setLoading] = useState(true);
@@ -105,6 +111,13 @@ export default function AnnouncementDetailPage() {
       return person.userName.toLowerCase().includes(q) || person.email.toLowerCase().includes(q);
     });
   }, [people, tab, country, query]);
+
+  function onPersonRowClick(event: ReactMouseEvent<HTMLTableRowElement>, userId: string) {
+    if ((event.target as HTMLElement).closest("a, button")) return;
+    // Let admins select an email to copy without leaving the page.
+    if (window.getSelection()?.toString()) return;
+    router.push(`/admin/users/${userId}`);
+  }
 
   if (loading) {
     return (
@@ -368,8 +381,20 @@ export default function AnnouncementDetailPage() {
                 </tr>
               ) : (
                 filtered.map((person) => (
-                  <tr key={`${person.userId}-${person.surface}`}>
-                    <td className="whitespace-nowrap font-medium text-[var(--mce-admin-text)]">{person.userName}</td>
+                  <tr
+                    key={`${person.userId}-${person.surface}`}
+                    onClick={hasProfile(person) ? (event) => onPersonRowClick(event, person.userId) : undefined}
+                    className={hasProfile(person) ? "cursor-pointer" : undefined}
+                  >
+                    <td className="whitespace-nowrap font-medium text-[var(--mce-admin-text)]">
+                      {hasProfile(person) ? (
+                        <Link href={`/admin/users/${person.userId}`} className="hover:underline">
+                          {person.userName}
+                        </Link>
+                      ) : (
+                        person.userName
+                      )}
+                    </td>
                     <td className="max-w-[220px] truncate">{person.email || "-"}</td>
                     <td className="whitespace-nowrap">{person.country}</td>
                     <td className="whitespace-nowrap capitalize">{person.plan}</td>

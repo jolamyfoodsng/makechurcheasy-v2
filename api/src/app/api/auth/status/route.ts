@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { getAuthUser, getAuthUserFromRequest } from "@/lib/auth";
+import { getAuthUser, getAuthUserFromRequest, renewedSessionToken, setAuthCookieOnResponse } from "@/lib/auth";
 import { calculateUserCredits } from "@/lib/credits";
 import { getActiveSubscription, getPlanConfig } from "@/lib/db";
 import { checkAndApplyScheduledDowngrade } from "@/lib/scheduledDowngrade";
@@ -10,7 +10,15 @@ import { getClientTrialEligibility } from "@/lib/trialAbuse";
 import clientPromise from "@/lib/mongodb";
 
 export async function GET(req: NextRequest) {
-  const authUser = await getAuthUserFromRequest(req);
+  // "Could not check" is not "signed out": the dashboard keeps people signed in on a 503.
+  let cookieUser: Awaited<ReturnType<typeof getAuthUser>>;
+  try {
+    cookieUser = await getAuthUser();
+  } catch (error) {
+    console.error("[auth/status] Could not check the session:", error);
+    return NextResponse.json({ error: "Could not check your sign-in. Try again." }, { status: 503 });
+  }
+  const authUser = cookieUser ?? (await getAuthUserFromRequest(req));
 
   if (!authUser?.mongoUser?._id) {
     return NextResponse.json({ authenticated: false });
@@ -131,7 +139,7 @@ export async function GET(req: NextRequest) {
     Boolean(trialRecord || mongoUser.trial || mongoUser.trialId),
   );
 
-  return NextResponse.json({
+  const response = NextResponse.json({
     authenticated: true,
     user: {
       _id: mongoUser._id?.toString(),
@@ -171,4 +179,6 @@ export async function GET(req: NextRequest) {
       language: mongoUser.language || "",
     },
   });
+  const renewed = cookieUser ? await renewedSessionToken().catch(() => null) : null;
+  return renewed ? setAuthCookieOnResponse(response, renewed) : response;
 }

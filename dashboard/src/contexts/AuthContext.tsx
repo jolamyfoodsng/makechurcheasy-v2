@@ -53,21 +53,40 @@ function isAuthOptionalPath(pathname: string | null): boolean {
   );
 }
 
-async function fetchMongoUser(): Promise<MongoUser | null> {
+type SessionCheck =
+  | { status: "signed-in"; user: MongoUser }
+  | { status: "signed-out" }
+  /** No answer (weak internet, laptop waking up, site restarting). Never treat this as signed out. */
+  | { status: "unknown" };
+
+async function checkSession(): Promise<SessionCheck> {
   try {
     const res = await fetch("/api/auth/status", {
       credentials: "include",
       cache: "no-store",
     });
+    if (!res.ok) return { status: "unknown" };
     const data = await res.json();
-    if (data.authenticated && data.user) {
-      return data.user;
-    }
+    if (data.authenticated && data.user) return { status: "signed-in", user: data.user };
+    if (data.authenticated === false) return { status: "signed-out" };
   } catch (e) {
-    console.error("[AuthContext:fetchMongoUser] error:", e);
+    console.warn("[AuthContext:checkSession] no answer:", e);
+  }
+  return { status: "unknown" };
+}
+
+/** For right after signing in: a few quick tries, then null. */
+async function fetchMongoUser(): Promise<MongoUser | null> {
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 700 * attempt));
+    const check = await checkSession();
+    if (check.status === "signed-in") return check.user;
+    if (check.status === "signed-out") return null;
   }
   return null;
 }
+
+const SESSION_RETRY_MAX_MS = 10_000;
 
 function detectOS(): string {
   const ua = navigator.userAgent;
@@ -161,28 +180,34 @@ export function AuthProvider({
       };
     }
 
-    const refreshSession = async () => {
-      try {
-        const mongo = await fetchMongoUser();
-        if (cancelled) return;
-        setMongoUser(mongo);
-      } finally {
-        if (!cancelled) {
+    let retryTimer: number | undefined;
+    const refreshSession = async (attempt = 0) => {
+      const check = await checkSession();
+      if (cancelled) return;
+      if (check.status === "unknown") {
+        // Keep whoever is signed in and ask again, instead of sending them to the login page.
+        retryTimer = window.setTimeout(
+          () => void refreshSession(attempt + 1),
+          Math.min(SESSION_RETRY_MAX_MS, 1000 * 2 ** attempt),
+        );
+        // The login form must stay usable while we wait.
+        if (window.location.pathname === "/login") {
           setSessionChecked(true);
           setLoading(false);
         }
+        return;
       }
+      setMongoUser(check.status === "signed-in" ? check.user : null);
+      setSessionChecked(true);
+      setLoading(false);
     };
 
-    if (initialMongoUser?._id) {
-      setLoading(false);
-      void refreshSession();
-    } else {
-      void refreshSession();
-    }
+    if (initialMongoUser?._id) setLoading(false);
+    void refreshSession();
 
     return () => {
       cancelled = true;
+      window.clearTimeout(retryTimer);
     };
   }, [initialMongoUser, authOptionalPath]);
 
@@ -217,8 +242,9 @@ export function AuthProvider({
     let cancelled = false;
 
     const refreshSession = async () => {
-      const mongo = await fetchMongoUser();
-      if (!cancelled) setMongoUser(mongo);
+      const check = await checkSession();
+      if (cancelled || check.status === "unknown") return;
+      setMongoUser(check.status === "signed-in" ? check.user : null);
     };
 
     const interval = window.setInterval(() => {
@@ -240,8 +266,9 @@ export function AuthProvider({
   }, [mongoUser?._id]);
 
   async function refreshMongoUser() {
-    const mongo = await fetchMongoUser();
-    setMongoUser(mongo);
+    const check = await checkSession();
+    if (check.status === "unknown") return;
+    setMongoUser(check.status === "signed-in" ? check.user : null);
   }
 
   async function signInWithEmail(

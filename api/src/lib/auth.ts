@@ -14,7 +14,7 @@ import clientPromise from "./mongodb";
 import { cookies } from "next/headers";
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "node:crypto";
-import { verifySessionToken, SESSION_MAX_AGE } from "./jwt";
+import { signSessionToken, verifySessionToken, SESSION_MAX_AGE } from "./jwt";
 import { claimTrialForUserIfEligible } from "@/lib/trialAbuse";
 import { getTrialForUser, migrateEmbeddedTrial } from "@/lib/trialRecords";
 import { migrateLegacyCredits } from "@/lib/credits";
@@ -110,12 +110,9 @@ export async function getAuthUser(): Promise<{
   const db = client.db();
 
   const { ObjectId } = await import("mongodb");
-  let user;
-  try {
-    user = await db.collection("users").findOne({ _id: new ObjectId(payload.sub) });
-  } catch {
-    return null;
-  }
+  if (!ObjectId.isValid(payload.sub)) return null;
+  // A database error must throw: answering "nobody" here would sign people out.
+  const user = await db.collection("users").findOne({ _id: new ObjectId(payload.sub) });
   if (!user || user.isActive === false) return null;
 
   // Token version check — invalidated by logout-all
@@ -132,6 +129,21 @@ export async function getAuthUser(): Promise<{
 // ---------------------------------------------------------------------------
 // Session cookie helpers
 // ---------------------------------------------------------------------------
+
+/** Sign-ins older than this get a fresh cookie, so people who use the site stay signed in. */
+const SESSION_RENEW_AFTER_SECONDS = 60 * 60 * 24;
+
+/**
+ * A new session token when the current cookie is valid but over a day old, otherwise null.
+ * "Log out everywhere" still works: the renewed token carries the same tokenVersion.
+ */
+export async function renewedSessionToken(now = Date.now()): Promise<string | null> {
+  const token = (await cookies()).get(COOKIE_NAME)?.value;
+  const payload = token ? await verifySessionToken(token) : null;
+  if (!payload?.sub || !payload.iat) return null;
+  if (now / 1000 - payload.iat < SESSION_RENEW_AFTER_SECONDS) return null;
+  return signSessionToken(payload.sub, payload.tokenVersion);
+}
 
 /**
  * Set the session JWT cookie.

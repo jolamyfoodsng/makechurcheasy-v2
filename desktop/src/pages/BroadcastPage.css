@@ -1896,3 +1896,83 @@
   flex-shrink: 0;
   margin-left: 0;
 }
+
+/*
+ * Compact layout: at the app's normal window size a profile with a few channels fits without
+ * scrolling. Every control stays on the page; only the spacing and the line count shrink.
+ */
+.broadcast-page { padding: 12px 24px; gap: 12px; }
+/* The page fills the space under the top bar and scrolls by itself only when there is more than fits. */
+.app-content--fixed-viewport > .broadcast-page { flex: 1 1 0; min-height: 0; }
+.broadcast-page > * { flex-shrink: 0; }
+.broadcast-hero-banner { align-items: center; margin: 0; padding: 0; }
+.broadcast-hero-banner__content { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 16px; }
+.broadcast-hero-title { font-size: 20px; }
+.broadcast-hero-description { grid-column: 1 / -1; order: 1; }
+.broadcast-hero-chips { margin: 0; gap: 4px; }
+.broadcast-hero-chip { gap: 4px; padding-right: 6px; font-size: 11px; }
+.broadcast-hero-banner > .broadcast-hero-how-it-works-btn { align-self: center; }
+.broadcast-free-notice, .broadcast-obs-banner { margin: 0; }
+.broadcast-main-container { gap: 16px; }
+.broadcast-main-workspace { gap: 12px; }
+.broadcast-profiles-panel { padding: 14px 12px; gap: 10px; }
+.broadcast-panel-title { font-size: 18px; }
+.broadcast-profiles-description { margin: 0; font-size: 12px; line-height: 1.4; }
+.broadcast-profiles-list { gap: 8px; }
+.broadcast-profile-card { min-height: 56px; }
+.broadcast-profile-select { gap: 10px; padding: 8px; }
+.broadcast-profile-avatar { width: 34px; height: 34px; font-size: 14px; }
+.broadcast-profile-name { line-height: 1.3; overflow-wrap: break-word; }
+.broadcast-active-profile-card { padding: 10px 16px; gap: 8px 16px; }
+.broadcast-active-avatar { width: 40px; height: 40px; font-size: 16px; }
+.broadcast-active-profile-name { font-size: 18px; }
+.broadcast-active-profile-meta { gap: 0; }
+.broadcast-active-profile-channels-count { font-size: 12px; }
+.broadcast-active-profile-card__right { width: auto; flex-shrink: 1; gap: 8px; }
+.broadcast-obs-status-btn, .broadcast-manage-profile-btn { min-height: 36px; padding: 6px 12px; }
+.broadcast-channels-card { padding: 14px 16px; gap: 12px; }
+.broadcast-destinations-summary { gap: 4px; }
+.broadcast-destinations-heading-copy { gap: 12px; }
+.broadcast-destinations-heading-copy img { width: 36px; height: 36px; }
+.broadcast-destinations-heading h2 { margin: 0; font-size: 17px; }
+.broadcast-destinations-heading p { font-size: 13px; line-height: 1.4; }
+.broadcast-destinations-headline { padding-left: 48px; }
+.broadcast-send-obs { min-height: 40px; }
+.broadcast-destination-list { gap: 8px; }
+.broadcast-destination-row { grid-template-columns: minmax(0, 1fr) minmax(140px, 200px) auto; gap: 12px; min-height: 60px; padding: 6px 12px; }
+.broadcast-destination-identity { gap: 10px; }
+.broadcast-destination-logo svg { width: 34px; height: 34px; }
+.broadcast-destination-name { line-height: 1.3; }
+.broadcast-destination-name > span { white-space: normal; overflow-wrap: anywhere; }
+.broadcast-stream-key { grid-area: auto; min-height: 44px; padding: 2px 4px 2px 10px; }
+.broadcast-stream-key-value { gap: 0; }
+.broadcast-destination-actions { grid-area: auto; gap: 10px; }
+.broadcast-destination-menu { width: 36px; min-height: 40px; }
+.broadcast-add-another-strip { padding: 10px 12px; gap: 8px; }
+.broadcast-add-another-heading { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.broadcast-add-another-buttons { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.broadcast-pill-btn { min-height: 38px; padding: 4px 6px; gap: 6px; }
+.broadcast-pill-btn svg { width: 18px; height: 18px; }
+.broadcast-cloud-info-box { align-items: center; padding: 8px 14px; gap: 10px; }
+.broadcast-cloud-info-box__icon svg { width: 18px; height: 18px; }
+.broadcast-cloud-info-box__text { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
+.broadcast-cloud-info-box__desc { font-size: 12px; line-height: 1.4; }
+@container (max-width: 1150px) {
+  .broadcast-profiles-panel { width: 240px; }
+  .broadcast-add-another-buttons .broadcast-pill-btn { font-size: 12px; }
+  .broadcast-add-another-buttons .broadcast-pill-btn .broadcast-pill-btn__plus { display: none; }
+}
+@container (max-width: 780px) {
+  .broadcast-hero-banner { align-items: flex-start; gap: 8px; }
+  .broadcast-hero-banner__content { display: flex; align-items: flex-start; gap: 4px; }
+  .broadcast-hero-chips { display: none; }
+  .broadcast-hero-banner > .broadcast-hero-how-it-works-btn { align-self: flex-start; }
+  .broadcast-profiles-panel { width: 100%; }
+  .broadcast-profiles-description { display: none; }
+  .broadcast-destinations-headline { padding-left: 0; }
+}
+@container (max-width: 600px) {
+  .broadcast-destination-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .broadcast-destination-identity { grid-column: 1 / -1; }
+  .broadcast-add-another-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

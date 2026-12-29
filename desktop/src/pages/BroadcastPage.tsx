@@ -949,7 +949,7 @@ export default function BroadcastPage() {
             <span className="broadcast-hero-highlight">with one click</span>
           </h2>
           <p className="broadcast-hero-description">
-            Multistream live to YouTube, Facebook, Instagram, TikTok, Twitch, and custom RTMP platforms simultaneously in real time directly from OBS Studio.
+            Go live on YouTube, Facebook, Instagram, TikTok, Twitch and custom RTMP simultaneously, straight from OBS Studio.
           </p>
           <div className="broadcast-hero-chips">
             <div className="broadcast-hero-chip">
@@ -1433,7 +1433,7 @@ export default function BroadcastPage() {
                 <div className="broadcast-cloud-info-box__text">
                   <span className="broadcast-cloud-info-box__title">No extra plugins needed</span>
                   <span className="broadcast-cloud-info-box__desc">
-                    Make Church Eazy uses a built-in cloud broadcasting engine. Send a single stream from OBS, and we&apos;ll duplicate it to your destinations without extra CPU or upload bandwidth strain on your church PC.
+                    OBS sends one stream and MakeChurchEazy copies it to every platform, with no extra load on your church PC.
                   </span>
                 </div>
               </div>

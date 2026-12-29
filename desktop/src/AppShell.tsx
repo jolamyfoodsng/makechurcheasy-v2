@@ -50,7 +50,7 @@ export function AppShell() {
   const isServiceEnded = svc.status === "ended";
   const isTranscriptDetailRoute = /^\/transcripts\/[^/]+\/?$/.test(location.pathname);
   const isSettingsRoute = /^\/settings(?:\/.*)?$/.test(location.pathname);
-  const isFixedViewportRoute = isTranscriptDetailRoute || location.pathname === "/speech-to-scripture" || location.pathname === "/countdowns" || location.pathname === "/studio" || isSettingsRoute;
+  const isFixedViewportRoute = isTranscriptDetailRoute || location.pathname === "/speech-to-scripture" || location.pathname === "/countdowns" || location.pathname === "/studio" || location.pathname === "/broadcast" || isSettingsRoute;
 
   // ── Sidebar ──
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => {

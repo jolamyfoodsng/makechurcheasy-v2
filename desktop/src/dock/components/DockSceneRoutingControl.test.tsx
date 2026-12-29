@@ -97,4 +97,15 @@ describe("DockSceneRoutingControl", () => {
     expect(draw(["A"])).not.toContain("on-screen-count");
     expect(draw(["A"])).not.toContain("route-badge");
   });
+
+  it("names the menu row by what it does and says where content goes now", () => {
+    const draw = (route: DockSceneRoute) => renderToStaticMarkup(
+      <DockSceneRoutingControl module="bible" route={route} onRouteChange={vi.fn()} title="Choose where this shows" showLabel />,
+    );
+    const off: DockSceneRoute = { enabled: false, sceneName: "", targets: [], syncPresentation: true };
+    expect(draw(off)).toContain("Choose where this shows");
+    expect(draw(off)).toContain("<small>Now: MCE Presentation</small>");
+    expect(draw({ ...off, enabled: true, targets: [{ sceneName: "Livestream", mode: "inherit" }] }))
+      .toContain("<small>Now: Livestream, MCE Presentation</small>");
+  });
 });

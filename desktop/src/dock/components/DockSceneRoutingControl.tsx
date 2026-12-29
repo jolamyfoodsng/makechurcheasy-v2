@@ -4,6 +4,7 @@ import { useTranslation } from "react-i18next";
 import { isUserSelectableObsScene } from "../../services/dockSceneNames";
 import { dockObsClient } from "../dockObsClient";
 import {
+  getDockOutputDestinations,
   isDockOutputRouted,
   presentationOnlyRoutePatch,
   type DockSceneOutputMode,
@@ -45,7 +46,7 @@ interface Props {
   onScreenIn?: string[];
 }
 
-/** OBS scene routing ("Output → Send to another scene"). Hidden when the Dock drives the Presentation link / Studio. */
+/** OBS scene routing ("Choose where this shows → Send to another scene"). Hidden when the Dock drives the Presentation link / Studio. */
 export default function DockSceneRoutingControl(props: Props) {
   const target = useDockOutputTarget();
   if (isPresentationLinkTarget(target)) return null;
@@ -82,7 +83,7 @@ function DockSceneRoutingControlInner({
   const targets = route.targets ?? [];
   const supportsDisplay = supportsDockDisplayOutput(module);
   const displayOn = supportsDisplay && Boolean(route.display?.enabled);
-  // Scenes or a display are on: the button opens "Output is on" instead of the settings.
+  // Scenes or a display are on: the button opens "Where this shows" instead of the settings.
   const hasActiveRoute = isDockOutputRouted(route);
   const routedNames = [
     ...(route.enabled ? targets.map((target) => target.sceneName).filter(Boolean) : []),
@@ -349,6 +350,8 @@ function DockSceneRoutingControlInner({
       ? `${t("sceneRouting.to", "To")} ${route.targets[0].sceneName}`
       : `${t("sceneRouting.to", "To")} ${route.targets.length} ${t("sceneRouting.scenes", "scenes")}`
     : t("sceneRouting.presentation", "MCE Presentation");
+  // Second line of the menu row, so the operator can see the current choice without opening it.
+  const nowShowsIn = getDockOutputDestinations(route).map((destination) => destination.name).join(", ");
   const summary = displayOn && route.display
     ? `${sceneSummary} + ${route.display.monitorName || t("sceneRouting.display", "display")}`
     : sceneSummary;
@@ -362,7 +365,7 @@ function DockSceneRoutingControlInner({
       <button
         type="button"
         ref={triggerRef}
-        className={onScreenIn ? "dock-btm-toolbar__icon-btn dock-btm-toolbar__on-screen" : `dock-btm-toolbar__icon-btn${route.enabled || displayOn ? " dock-btm-toolbar__icon-btn--active" : ""}${showLabel ? " dock-scene-routing-control__trigger--labelled" : ""}${hasActiveRoute ? " dock-scene-route-send-btn--routed" : ""}`}
+        className={onScreenIn ? "dock-btm-toolbar__icon-btn dock-btm-toolbar__on-screen" : showLabel ? `dock-btm-toolbar__icon-btn dock-scene-routing-control__trigger--labelled${hasActiveRoute ? " is-routed" : ""}` : `dock-btm-toolbar__icon-btn${route.enabled || displayOn ? " dock-btm-toolbar__icon-btn--active" : ""}${hasActiveRoute ? " dock-scene-route-send-btn--routed" : ""}`}
         onClick={() => {
           setShowAdvancedSettings(false);
           setOpen((value) => !value);
@@ -376,8 +379,13 @@ function DockSceneRoutingControlInner({
         {onScreenIn && onScreenIn.length > 1 && (
           <span className="dock-btm-toolbar__on-screen-count">{onScreenIn.length}</span>
         )}
-        {showLabel && <span>{label}</span>}
-        {hasActiveRoute && !onScreenIn && (
+        {showLabel && (
+          <span className="dock-scene-routing-control__trigger-copy">
+            <span>{label}</span>
+            <small>{t("sceneRouting.nowShowsIn", "Now: {{places}}", { places: nowShowsIn })}</small>
+          </span>
+        )}
+        {hasActiveRoute && !onScreenIn && !showLabel && (
           <>
             <span className="dock-scene-route-send-btn__route-badge" title={targetSummary}>
               <Icon name="alt_route" size={11} />
@@ -445,7 +453,7 @@ function DockSceneRoutingControlInner({
                 <div>
                   <div className="dock-scene-routing-popover__title">{label}</div>
                   <div className="dock-scene-routing-popover__sub">
-                    {t("sceneRouting.independentHint", "Separate OBS output.")}
+                    {t("sceneRouting.whereItShowsHint", "It goes to MCE Presentation. You can also send it to other places.")}
                   </div>
                 </div>
                 <button

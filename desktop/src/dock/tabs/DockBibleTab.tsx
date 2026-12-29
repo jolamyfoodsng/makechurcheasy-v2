@@ -9797,7 +9797,7 @@ function DockBibleTab({
                   route={sceneRoute}
                   onRouteChange={updateSceneRoute}
                   onSaved={onRouteSaved}
-                  title={t("sceneRouting.bible", "Output")}
+                  title={t("sceneRouting.whereItShows", "Choose where this shows")}
                   itemLabel={t("bible.scripture", "scripture")}
                   onSend={(opts) => {
                     if (selectedBook && selectedChapter) {
@@ -9846,7 +9846,7 @@ function DockBibleTab({
                   route={sceneRoute}
                   onRouteChange={updateSceneRoute}
                   onSaved={onRouteSaved}
-                  title={t("sceneRouting.bible", "Output")}
+                  title={t("sceneRouting.whereItShows", "Choose where this shows")}
                   placement="above"
                   showLabel
                   iconName="cast"

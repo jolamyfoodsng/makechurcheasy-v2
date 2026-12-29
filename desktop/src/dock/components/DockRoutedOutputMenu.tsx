@@ -66,7 +66,7 @@ export default function DockRoutedOutputMenu({
 
   const title = variant === "confirm"
     ? t("sceneRouting.confirmSendTitle", "Send to these outputs?")
-    : t("sceneRouting.outputOnTitle", "Output is on");
+    : t("sceneRouting.whereItShowsTitle", "Where this shows");
   const lead = itemLabel
     ? t("sceneRouting.goesToItem", "Your {{item}} goes to:", { item: itemLabel })
     : t("sceneRouting.goesTo", "This content goes to:");
@@ -148,7 +148,7 @@ export default function DockRoutedOutputMenu({
         {variant === "menu" && onConfigure ? (
           <button type="button" className="dock-btn dock-btn--secondary dock-btn--compact" onClick={onConfigure}>
             <Icon name="settings" size={13} />
-            <span>{t("sceneRouting.changeOutput", "Change output")}</span>
+            <span>{t("sceneRouting.changePlaces", "Change places")}</span>
           </button>
         ) : (
           <button type="button" className="dock-btn dock-btn--ghost dock-btn--compact" onClick={onClose}>

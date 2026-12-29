@@ -1057,7 +1057,7 @@ export default function DockTimeTab({
             onRouteChange={updateSceneRoute}
             onSaved={onRouteSaved}
             disabled={presentationLinkMode}
-            title={t("sceneRouting.timeOutput", "Output")}
+            title={t("sceneRouting.whereItShows", "Choose where this shows")}
             placement="below"
           />
         </div>

@@ -42,7 +42,7 @@
 }
 
 /* Popover menu anchored to the button */
-/* "Output is on": where this tab's content goes, and what the operator can do about it.
+/* "Where this shows": where this tab's content goes, and what the operator can do about it.
    Used by the Output button, the routed Send button and the first-send confirm dialog. */
 .dock-routed-output {
   display: flex;

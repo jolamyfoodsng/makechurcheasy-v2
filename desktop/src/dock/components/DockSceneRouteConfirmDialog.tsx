@@ -93,7 +93,7 @@ export default function DockSceneRouteConfirmDialog({
     <ModalDialog
       tone="brand"
       icon={<Cast size={26} />}
-      eyebrow={t("sceneRouting.outputOnTitle", "Output is on")}
+      eyebrow={t("sceneRouting.whereItShowsTitle", "Where this shows")}
       title={t("sceneRouting.confirmSendTitle", "Send to these outputs?")}
       extra={route ? (
         <ModalFacts

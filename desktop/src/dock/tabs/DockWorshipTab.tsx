@@ -5538,7 +5538,7 @@ function DockWorshipTab({
                           route={sceneRoute}
                           onRouteChange={updateSceneRoute}
                           onSaved={onRouteSaved}
-                          title={t("sceneRouting.bible", "Output")}
+                          title={t("sceneRouting.whereItShows", "Choose where this shows")}
                           itemLabel={t("worship.song", "worship slide")}
                           onSend={(opts) => {
                             if (selectedSong && activeSectionIndex !== null && activeSectionIndex >= 0) {
@@ -5609,7 +5609,7 @@ function DockWorshipTab({
                         route={sceneRoute}
                         onRouteChange={updateSceneRoute}
                         onSaved={onRouteSaved}
-                        title={t("sceneRouting.bible", "Output")}
+                        title={t("sceneRouting.whereItShows", "Choose where this shows")}
                         placement="above"
                         showLabel
                         iconName="cast"

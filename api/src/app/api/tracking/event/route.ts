@@ -14,6 +14,7 @@ import clientPromise from "@/lib/mongodb";
 import { getAuthUserFromRequest } from "@/lib/auth";
 import { sendSetupTutorials } from "@/lib/downloadSetup";
 import { recordActivationEvent } from "@/lib/activation";
+import { alertProblem } from "@/lib/problemTelegramAlerts";
 import { recordGraphicUsage } from "@/lib/broadcastGraphicUsage";
 
 // Simple in-memory rate limiter (per-IP, resets on cold start)
@@ -185,6 +186,17 @@ export async function POST(req: NextRequest) {
       );
     } catch (usageError) {
       console.warn("[tracking/event] Graphic usage not recorded:", usageError);
+    }
+
+    // Only a signed-in app can alert the team, never a user id typed into a tracking payload.
+    if (event === "app_problem" && authUser?.mongoUser?._id) {
+      const { name, email, churchName } = authUser.mongoUser;
+      void alertProblem(
+        { id: authUser.mongoUser._id.toString(), name, email, churchName },
+        event,
+        eventProps,
+        Number.isFinite(eventDate.getTime()) ? eventDate : new Date(),
+      );
     }
 
     const client = await clientPromise;

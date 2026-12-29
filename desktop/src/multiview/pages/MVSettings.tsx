@@ -36,6 +36,7 @@ import {
 } from "../../services/interfaceLanguage";
 import { canUseMobileControl, getEffectivePlan, getTrialDaysRemaining, getUserPlan, isInTrial } from "../../services/licenseService";
 import { obsService } from "../../services/obsService";
+import { trackProblem } from "../../services/activityTracking";
 import { resetWorkspaceOnboarding } from "../../services/workspacePreference";
 import { persistOBSWebSocketConfig } from "../../services/obsConnectionSettings";
 import { normalizeOBSWebSocketUrl } from "../../services/obsWebSocketUrl";
@@ -960,6 +961,7 @@ export function MVSettings() {
       setObsStatus("connected");
       triggerToast(t("mvSettings.toast.obsConnected"), "success");
     } catch (err: any) {
+      trackProblem("obs_connect", err, { step: "Testing the OBS connection in Settings" });
       setObsTestResult(t("mvSettings.obs.testResultFailed", { message: err.message || "Connection failed" }));
       setObsStatus("disconnected");
       triggerToast(t("mvSettings.toast.obsConnectionFailed"), "accent");
@@ -1113,6 +1115,7 @@ export function MVSettings() {
       triggerToast(t("mvSettings.toast.obsReconnected"), "success");
       log("Handshake restored.", "Network");
     } catch (err: any) {
+      trackProblem("obs_connect", err, { step: "Reconnecting to OBS in Settings" });
       setObsStatus(obsService.isConnected ? "connected" : "disconnected");
       triggerToast(t("mvSettings.toast.obsConnectionFailed"), "accent");
       log(`Reconnection failed: ${err?.message || "OBS did not answer"}`, "Network");

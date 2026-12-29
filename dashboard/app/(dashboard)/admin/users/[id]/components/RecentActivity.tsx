@@ -6,6 +6,7 @@ import { AdminPagination } from "@/components/admin/AdminUi";
 import type { UserActionProps } from "../derived";
 import { formatDateTime } from "../types";
 import { toActivityRows, type ActivityRow } from "./activityRows";
+import { versionWithoutProblemReports } from "./problemReports";
 
 const PAGE_SIZE = 15;
 
@@ -34,6 +35,7 @@ export default function RecentActivity({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const rows = toActivityRows(user.activity ?? []);
+  const oldVersion = filter === "problems" ? versionWithoutProblemReports(user.devices) : null;
 
   const load = useCallback(
     async (page: number, nextFilter: "all" | "problems") => {
@@ -126,7 +128,9 @@ export default function RecentActivity({
         </ol>
       ) : (
         <p className="rounded-xl border border-dashed border-(--mce-admin-border) px-4 py-8 text-center text-sm text-(--mce-admin-text-muted)">
-          {filter === "problems" ? "No problems recorded for this person." : "No activity recorded yet."}
+          {oldVersion
+            ? `This person uses app version ${oldVersion}, which cannot report OBS, vMix or setup problems. They may still have had some. New problems will show here after they update.`
+            : filter === "problems" ? "No problems recorded for this person." : "No activity recorded yet."}
         </p>
       )}
 

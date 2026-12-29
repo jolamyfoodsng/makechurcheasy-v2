@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import { obsService, type ConnectionStatus } from "../services/obsService";
+import { trackProblem } from "../services/activityTracking";
 import { loadData, updateData } from "../services/store";
 import { getDefaultOBSUrl } from "../services/desktopConfig";
 import { Cast } from "./icons/NativeIcons";
@@ -105,6 +106,7 @@ export function OBSConnectGate({ children }: Props) {
       setShowConnectPanel(false);
     } catch (err) {
       const rawMsg = err instanceof Error ? err.message : String(err || "");
+      trackProblem("obs_connect", rawMsg, { step: "Connecting by hand" });
       if (/auth|password/i.test(rawMsg)) {
         setError("OBS authentication failed. Check your password in OBS → Tools → WebSocket Server Settings and confirm it aligns with MakeChurchEazy.");
       } else {

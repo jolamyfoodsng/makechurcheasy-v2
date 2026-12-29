@@ -294,6 +294,7 @@ function ObsManualSetup() {
       await obsService.connect(url, password || undefined);
       await new Promise((resolve) => setTimeout(resolve, 500));
       if (!obsService.isConnected) {
+        trackProblem("obs_connect", obsService.error, { step: "Connecting by hand" });
         setResult({ ok: false, text: friendlyObsError(obsService.error) });
         return;
       }
@@ -301,6 +302,7 @@ function ObsManualSetup() {
       await persistOBSWebSocketConfig(url, password || undefined, true);
       setResult({ ok: true, text: "Connected to OBS." });
     } catch (err) {
+      trackProblem("obs_connect", err, { step: "Connecting by hand" });
       setResult({ ok: false, text: friendlyObsError(err instanceof Error ? err.message : "") });
     } finally {
       setTesting(false);

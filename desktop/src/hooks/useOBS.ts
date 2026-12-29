@@ -16,6 +16,7 @@ import {
     type OBSScene,
     type OBSInput,
 } from "../services/obsService";
+import { trackProblem } from "../services/activityTracking";
 import { loadData, updateData } from "../services/store";
 import { persistOBSWebSocketConfig, resolveOBSWebSocketConfig } from "../services/obsConnectionSettings";
 import { SUNDAY_SCENE_NAMES } from "../services/layoutService";
@@ -165,7 +166,8 @@ export function useOBS(): UseOBSReturn {
                 // Stabilization delay, then fetch data
                 await new Promise((r) => setTimeout(r, 200));
                 await refreshDataInner();
-            } catch {
+            } catch (err) {
+                trackProblem("obs_connect", err, { step: "Connecting by hand" });
                 // Error is already set by the service's status change callback
             }
         },

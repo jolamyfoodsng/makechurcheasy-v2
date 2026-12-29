@@ -10,11 +10,14 @@
   --mce-modal-muted: var(--text-muted);
   --mce-modal-primary: var(--primary);
   --mce-modal-primary-hover: var(--primary-hover);
-  --mce-modal-danger: var(--error);
-  --mce-modal-danger-hover: var(--error-pressed);
+  /* One step darker than --error, so white button text stays readable in dark mode. */
+  --mce-modal-danger: var(--error-pressed);
+  --mce-modal-danger-hover: color-mix(in srgb, var(--error-pressed) 85%, black);
 }
 
 :root.light {
+  --mce-modal-danger: var(--error);
+  --mce-modal-danger-hover: var(--error-pressed);
   --mce-modal-shadow: 0 16px 48px -12px rgba(0, 0, 0, 0.18);
   --mce-modal-backdrop: rgba(0, 0, 0, 0.4);
 }
@@ -38,7 +41,13 @@
   box-sizing: border-box;
   width: 100%;
   max-width: 440px;
-  padding: 24px;
+  /* In a short window the card scrolls and the buttons stay in view. */
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+  scroll-padding-bottom: 80px;
+  --mce-focus-ring: var(--accent-blue);
+  --mce-modal-pad: 24px;
+  padding: var(--mce-modal-pad);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -50,6 +59,14 @@
   color: var(--mce-modal-text);
   font-family: inherit;
   animation: mce-modal-pop 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+:where(.mce-modal) > :where(*) {
+  flex-shrink: 0;
+}
+
+.mce-modal:focus {
+  outline: none;
 }
 
 @keyframes mce-modal-fade {
@@ -144,7 +161,18 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-top: 4px;
+  /* Leaves a little air above the buttons when they are pinned over scrolling content. */
+  margin-top: -8px;
+  padding-top: 12px;
+}
+
+:where(.mce-modal__actions:last-child) {
+  position: sticky;
+  bottom: calc(-1 * var(--mce-modal-pad));
+  z-index: 1;
+  margin-bottom: calc(-1 * var(--mce-modal-pad));
+  padding-bottom: var(--mce-modal-pad);
+  background: var(--mce-modal-bg);
 }
 
 .mce-modal__btn {
@@ -264,7 +292,7 @@
 /* Cover image (announcements): runs edge to edge across the top of the card. */
 .mce-modal--image {
   padding-top: 0;
-  overflow: hidden;
+  overflow-x: hidden;
 }
 
 .mce-modal__image {

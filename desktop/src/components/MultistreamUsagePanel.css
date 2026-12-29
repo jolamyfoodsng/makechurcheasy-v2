@@ -1,0 +1,31 @@
+.multistream-usage { padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-primary); }
+.multistream-usage__summary { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; }
+.multistream-usage__ring { width: 64px; height: 64px; flex-shrink: 0; }
+.multistream-usage__ring circle { fill: none; stroke-width: 7; }
+.multistream-usage__track { stroke: var(--border); }
+.multistream-usage__value { stroke: var(--primary); }
+.multistream-usage__ring--warning .multistream-usage__value { stroke: var(--warning); }
+.multistream-usage__ring--error .multistream-usage__value { stroke: var(--error); }
+.multistream-usage__ring text { fill: var(--text-primary); font-size: 14px; font-weight: 700; }
+.multistream-usage__copy { flex: 1 1 200px; min-width: 0; }
+.multistream-usage h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; color: var(--text-primary); }
+.multistream-usage__copy h3 { font-size: 20px; }
+.multistream-usage__copy p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.multistream-usage__copy .multistream-usage__none-left { color: var(--error); }
+.multistream-usage__actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.multistream-usage__actions .app-btn, .multistream-history .app-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; white-space: nowrap; }
+.multistream-usage__chevron--open { transform: rotate(180deg); }
+.multistream-history { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
+.multistream-history__heading { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.multistream-history__month { position: relative; display: inline-flex; align-items: center; color: var(--text-secondary); }
+.multistream-history__month svg { position: absolute; right: 10px; pointer-events: none; }
+.multistream-history select { -webkit-appearance: none; appearance: none; min-height: 36px; padding: 4px 32px 4px 12px; background: var(--surface-raised); border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-primary); font: inherit; font-size: 13px; }
+.multistream-history select:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.multistream-history table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+.multistream-history th { padding: 8px 12px; background: var(--surface-raised); font-weight: 600; text-align: left; color: var(--text-secondary); }
+.multistream-history td { padding: 10px 12px; border-bottom: 1px solid var(--border); color: var(--text-primary); }
+.multistream-history tr:last-child td { border-bottom: 0; }
+.multistream-history th:last-child, .multistream-history td:last-child { text-align: right; }
+.multistream-history__platforms { display: flex; flex-wrap: wrap; gap: 8px; }
+.multistream-history__platforms > span { display: inline-flex; }
+.multistream-history__message { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin: 0; font-size: 13px; color: var(--text-secondary); }

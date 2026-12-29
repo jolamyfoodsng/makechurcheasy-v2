@@ -11,27 +11,19 @@ import { getMultistreamPlanAllocation } from "../services/broadcastSettingsServi
 import "./BroadcastHowItWorksModal.css";
 
 function getPlanContinuationText(allocation: MultistreamPlanAllocation): string {
-  if (allocation.plan === "growth") {
-    return "You have access to 20 hours based on your Growth Plan.";
+  if (!allocation.allowed) {
+    return "The Free Plan includes 1 channel. Upgrade to stream to several platforms at once.";
   }
-  if (allocation.plan === "basic") {
-    return "You have access to 10 hours based on your Basic Plan.";
-  }
-  if (allocation.plan === "pro") {
-    return "You have access to 40 hours based on your Pro Plan.";
-  }
-  if (allocation.plan === "unlimited" || allocation.plan === "ambassador") {
-    return "You have unlimited streaming hours on your plan.";
-  }
-  return "You have access to 1 channel on the Free Plan. Upgrade for multi-platform streaming.";
+  const planName = allocation.label.replace(/\s*\(.*\)$/, "");
+  return `Your ${planName} includes ${allocation.hours} hours of multi-streaming a month.`;
 }
 
 const STEPS: Array<{ title: string; text: string }> = [
-  { title: "Create Profiles", text: "One profile per account: Church Account, Pastor Account, Pastor’s Wife Account." },
-  { title: "Add Channels", text: "Save YouTube and Facebook streaming details to each profile once." },
-  { title: "Select a Profile", text: "Choose which setup you want to use for the current service." },
-  { title: "Sync with OBS", text: "Church Eazy loads that profile's streaming setup into OBS in one click." },
-  { title: "Go Live", text: "Start streaming from OBS. It goes live to the selected profile's channels." },
+  { title: "Create profiles", text: "Make one for each account: Church Account, Pastor Account, Pastor’s Wife Account." },
+  { title: "Add channels", text: "Save YouTube and Facebook streaming details to each profile once." },
+  { title: "Choose a profile", text: "Choose which setup you want to use for the current service." },
+  { title: "Send to OBS", text: "MakeChurchEazy puts that profile's streaming details into OBS for you." },
+  { title: "Go live", text: "Start streaming in OBS. It goes to every channel you turned on. OBS sends one stream, so there is no extra load on your church PC." },
 ];
 
 export interface BroadcastHowItWorksModalProps {
@@ -53,14 +45,13 @@ export function BroadcastHowItWorksModal({
     <ModalDialog
       tone="brand"
       icon={<Radio size={26} />}
-      eyebrow="Multi-Stream"
-      title="How it works"
+      title="How Multi-Stream works"
       width={520}
       zIndex={10000}
       onClose={onClose}
       hint={getPlanContinuationText(allocation)}
       extra={
-        <ModalPanel heading="Set it up once, then switch and stream without copying stream keys every time.">
+        <ModalPanel>
           <ol className="broadcast-how-steps">
             {STEPS.map((step, index) => (
               <li key={step.title} className="broadcast-how-steps__item">
@@ -76,7 +67,7 @@ export function BroadcastHowItWorksModal({
       }
       actions={[{ label: "Got it", variant: "primary", autoFocus: true, onClick: onClose }]}
     >
-      Set up once, then switch and stream with one click.
+      Set up once, then switch without copying stream keys. Multi-Stream works with OBS; it does not control vMix.
     </ModalDialog>
   );
 }

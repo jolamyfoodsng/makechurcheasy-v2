@@ -28,17 +28,17 @@ describe("BroadcastHowItWorksModal", () => {
     );
 
     // Title & subtitle & clean continuation text
-    expect(html).toContain("How it works");
-    expect(html).toContain("Set up once, then switch and stream with one click.");
+    expect(html).toContain("How Multi-Stream works");
+    expect(html).toContain("Set up once, then switch without copying stream keys.");
     expect(html).toContain("Free Plan");
 
     // Steps matching mockup
-    expect(html).toContain("Create Profiles");
+    expect(html).toContain("Create profiles");
     expect(html).toContain("Pastor’s Wife Account");
-    expect(html).toContain("Add Channels");
-    expect(html).toContain("Select a Profile");
-    expect(html).toContain("Sync with OBS");
-    expect(html).toContain("Go Live");
+    expect(html).toContain("Add channels");
+    expect(html).toContain("Choose a profile");
+    expect(html).toContain("Send to OBS");
+    expect(html).toContain("Go live");
 
     // Centered Got it button, no Change Plan button
     expect(html).toContain("Got it");
@@ -55,7 +55,17 @@ describe("BroadcastHowItWorksModal", () => {
         onOpenUpgrade={() => {}}
       />
     );
-    expect(html).toContain("20 hours based on your Growth Plan");
+    expect(html).toContain("Your Growth Plan includes 20 hours of multi-streaming a month.");
     expect(html.toLowerCase()).not.toContain("sanctuary");
+  });
+
+  it("tells ambassadors and Unlimited churches their real monthly hours", () => {
+    for (const plan of ["unlimited", "ambassador"]) {
+      const html = renderToStaticMarkup(
+        <BroadcastHowItWorksModal open onClose={() => {}} allocation={getMultistreamPlanAllocation(plan)} />
+      );
+      expect(html).toContain("40 hours of multi-streaming a month");
+      expect(html).not.toContain("unlimited streaming");
+    }
   });
 });

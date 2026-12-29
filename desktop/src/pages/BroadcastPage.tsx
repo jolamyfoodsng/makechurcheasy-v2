@@ -29,7 +29,10 @@ import {
   syncChannelToObs,
   syncProfileToObs,
 } from "../services/broadcastObsSyncService";
+import { getDashboardUrl } from "../services/subscriptionNavigation";
 import {
+  fetchServerMultistreamQuota,
+  getLastServerMultistreamQuota,
   getMultistreamUsageInfo,
   reportMultistreamError,
   subscribeMultistreamUsage,
@@ -37,8 +40,9 @@ import {
   type MultistreamUsageInfo,
 } from "../services/broadcastUsageService";
 import { meterMultistream } from "../services/multistreamMeter";
-import { getTargetFreshness } from "../services/multistreamState";
+import { getStreamReadiness, type ObsServiceSnapshot } from "../services/streamReadiness";
 import { MultistreamStatusPanel, useMultistreamTarget } from "../components/MultistreamStatusPanel";
+import { MultistreamUsagePanel } from "../components/MultistreamUsagePanel";
 import { dockObsClient } from "../dock/dockObsClient";
 import { getStoredUser } from "../services/authService";
 import { getEffectivePlan } from "../services/licenseService";
@@ -47,8 +51,10 @@ import UpgradeModal from "../components/UpgradeModal";
 import PlanLimitModal from "../components/PlanLimitModal";
 import { BroadcastHowItWorksModal } from "../components/BroadcastHowItWorksModal";
 import ModalDialog, { ModalNotice } from "../components/ModalDialog";
+import ActionMenu from "../components/ActionMenu";
 import {
   Plus,
+  ChevronDown,
   Trash2,
   Eye,
   EyeOff,
@@ -65,14 +71,11 @@ import {
   ExternalLink,
   Info,
   HelpCircle,
-  Zap,
   Link2,
   Users,
-  ChevronRight,
   ArrowUp,
   ArrowDown,
 } from "../components/icons/NativeIcons";
-import { OBS_LOGO_BASE64 } from "../assets/obsLogoBase64";
 import "./BroadcastPage.css";
 
 const handleOpenExternalLink = async (url: string) => {
@@ -190,6 +193,40 @@ function useCurrentPlanAllocation(): { effectivePlan: string; allocation: Multis
   };
 }
 
+const BADGE_COLORS = [
+  { value: "#EF4444", name: "Red" },
+  { value: "#10B981", name: "Green" },
+  { value: "#F59E0B", name: "Amber" },
+  { value: "#6366F1", name: "Indigo" },
+  { value: "#8B5CF6", name: "Purple" },
+  { value: "#EC4899", name: "Pink" },
+  { value: "#3B82F6", name: "Blue" },
+];
+
+const EXAMPLE_SERVER = "rtmp://custom.server.com/live";
+const LIVE_EDIT_BLOCKED = "You are live. Stop the stream in OBS before you change this.";
+
+const defaultChannelName = (nickname: string | undefined, platform: BroadcastPlatform) => {
+  const label = PLATFORM_INFO[platform]?.label || platform;
+  return nickname ? `${nickname} (${label})` : label;
+};
+
+/** What to tell the person when OBS refuses the connection. */
+function describeObsFailure(err: unknown): string {
+  const raw = (err as { message?: string })?.message || "";
+  if (/auth|password/i.test(raw)) return "OBS did not accept the password. Copy it again from Tools → WebSocket Server Settings in OBS.";
+  if (/invalid url|not a valid url|protocol/i.test(raw)) return "That address does not look right. It is usually ws://localhost:4455.";
+  return "Could not reach OBS. Check that OBS is open, the WebSocket server is turned on, and the address matches.";
+}
+
+const readObsSetting = (key: string, fallback: string) => {
+  try {
+    return localStorage.getItem(key) || fallback;
+  } catch {
+    return fallback;
+  }
+};
+
 export default function BroadcastPage() {
   const [store, setStore] = useState<BroadcastStoreState>(loadBroadcastStore);
   const [obsConnected, setObsConnected] = useState(dockObsClient.isConnected);
@@ -197,44 +234,20 @@ export default function BroadcastPage() {
   const [streamTimecode, setStreamTimecode] = useState("00:00:00");
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: "success" | "error" | "info" } | null>(null);
   const [isSyncing, setIsSyncing] = useState(false);
-  const [syncSuccess, setSyncSuccess] = useState(false);
   const [isConnectingObs, setIsConnectingObs] = useState(false);
   // First-visit connection check: fields stay disabled until OBS answers.
-  const [obsPhase, setObsPhase] = useState<"connecting" | "connected" | "failed">("connecting");
-  const [obsLiveKey, setObsLiveKey] = useState<string>("");
-  const [obsConnectedBannerGone, setObsConnectedBannerGone] = useState(false);
+  const [obsChecking, setObsChecking] = useState(true);
+  const [obsService, setObsService] = useState<ObsServiceSnapshot | null>(null);
   const [showUpgradeModal, setShowUpgradeModal] = useState(false);
   const [showHowItWorksModal, setShowHowItWorksModal] = useState(false);
   const [showObsSettingsModal, setShowObsSettingsModal] = useState(false);
 
   // View mode and Dropdown states
-  const [visibleKeyId, setVisibleKeyId] = useState<string | null>(null);
   const multistreamTarget = useMultistreamTarget();
-  const [showManageProfileMenu, setShowManageProfileMenu] = useState(false);
-  const [openProfileMenuId, setOpenProfileMenuId] = useState<string | null>(null);
-  const [openChannelMenuId, setOpenChannelMenuId] = useState<string | null>(null);
-
   // OBS Settings inputs
-  const [obsWsUrlInput, setObsWsUrlInput] = useState(() => {
-    if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
-      try {
-        return localStorage.getItem("mce_broadcast_obs_url") || "ws://localhost:4455";
-      } catch {
-        return "ws://localhost:4455";
-      }
-    }
-    return "ws://localhost:4455";
-  });
-  const [obsWsPasswordInput, setObsWsPasswordInput] = useState(() => {
-    if (typeof window !== "undefined" && typeof localStorage !== "undefined") {
-      try {
-        return localStorage.getItem("mce_broadcast_obs_password") || "";
-      } catch {
-        return "";
-      }
-    }
-    return "";
-  });
+  const [obsWsUrlInput, setObsWsUrlInput] = useState("ws://localhost:4455");
+  const [obsWsPasswordInput, setObsWsPasswordInput] = useState("");
+  const [obsSettingsError, setObsSettingsError] = useState("");
   const [showObsPassword, setShowObsPassword] = useState(false);
   const [obsTestingConnection, setObsTestingConnection] = useState(false);
 
@@ -263,11 +276,23 @@ export default function BroadcastPage() {
     return unsub;
   }, [allocation.hours]);
 
+  const addingHoursRef = useRef(false);
+  const handleAddHours = useCallback(() => {
+    addingHoursRef.current = true;
+    void handleOpenExternalLink(getDashboardUrl("/multistream-hours"));
+  }, []);
+
+  // Hours bought on the dashboard show up when the operator comes back to the app.
+  useEffect(() => {
+    const onFocus = () => void fetchServerMultistreamQuota(addingHoursRef.current).catch(() => null);
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
+
   // Modals state
   const [showPersonModal, setShowPersonModal] = useState(false);
   const [editingPerson, setEditingPerson] = useState<BroadcastPersonProfile | null>(null);
   const [personNameInput, setPersonNameInput] = useState("");
-  const [personNicknameInput, setPersonNicknameInput] = useState("");
   const [personColorInput, setPersonColorInput] = useState("#EF4444");
 
   const [showChannelModal, setShowChannelModal] = useState(false);
@@ -285,26 +310,14 @@ export default function BroadcastPage() {
     | null
   >(null);
 
-  const streamKeyInputRef = useRef<HTMLInputElement>(null);
+  const [focusStreamKey, setFocusStreamKey] = useState(false);
 
-  // Close menus on outside click
-  useEffect(() => {
-    const handleClickOutside = (e: MouseEvent) => {
-      const target = e.target as HTMLElement;
-      if (
-        !target.closest(".broadcast-profile-menu-wrapper") &&
-        !target.closest(".broadcast-channel-menu-container") &&
-        !target.closest(".broadcast-manage-profile-wrapper") &&
-        !target.closest(".broadcast-dropdown-menu")
-      ) {
-        setOpenProfileMenuId(null);
-        setOpenChannelMenuId(null);
-        setShowManageProfileMenu(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, []);
+  /** Problem to show inside the open form: toasts sit behind the dialog. */
+  const [formError, setFormError] = useState<{ field: "name" | "key" | "server" | "form"; text: string } | null>(null);
+  const [formDirty, setFormDirty] = useState(false);
+  const [confirmDiscard, setConfirmDiscard] = useState(false);
+  /** Name of a removed profile / channel OBS is still set to stream to. */
+  const [staleInObs, setStaleInObs] = useState<string | null>(null);
 
   // Sync store & instant cross-process updates
   useEffect(() => {
@@ -357,35 +370,50 @@ export default function BroadcastPage() {
   }, []);
 
   const connectObsOnVisit = useCallback(async () => {
-    setObsPhase("connecting");
-    setObsConnectedBannerGone(false);
-    const res = await ensureObsConnected();
-    if (!res.connected) {
-      setObsConnected(false);
-      setObsLiveKey("");
-      setObsPhase("failed");
-      return;
-    }
-    setObsConnected(true);
+    setObsChecking(true);
     try {
-      const cfg = await dockObsClient.getStreamServiceSettings();
-      const key = cfg?.streamServiceSettings?.key;
-      setObsLiveKey(typeof key === "string" ? key.trim() : "");
+      const res = await ensureObsConnected();
+      setObsConnected(res.connected);
     } catch {
-      setObsLiveKey("");
+      setObsConnected(false);
+    } finally {
+      setObsChecking(false);
     }
-    setObsPhase("connected");
   }, []);
 
   useEffect(() => {
     void connectObsOnVisit();
   }, [connectObsOnVisit]);
 
+  // Ask OBS what it is pointed at: on connect, after every send (from here or the Dock), and when
+  // the window gets focus again, in case it was changed inside OBS.
+  const lastSendAt = multistreamTarget?.syncedAt ?? 0;
   useEffect(() => {
-    if (obsPhase !== "connected") return;
-    const t = window.setTimeout(() => setObsConnectedBannerGone(true), 4000);
-    return () => window.clearTimeout(t);
-  }, [obsPhase]);
+    if (!obsConnected) {
+      setObsService(null);
+      return;
+    }
+    if (isSyncing) return;
+    let current = true;
+    const read = async () => {
+      const readAt = Date.now();
+      try {
+        const settings = (await dockObsClient.getStreamServiceSettings())?.streamServiceSettings;
+        if (!current) return;
+        const text = (value: unknown) => (typeof value === "string" ? value.trim() : "");
+        setObsService({ key: text(settings?.key), server: text(settings?.server), readAt });
+      } catch {
+        if (current) setObsService(null);
+      }
+    };
+    void read();
+    const onFocus = () => void read();
+    window.addEventListener("focus", onFocus);
+    return () => {
+      current = false;
+      window.removeEventListener("focus", onFocus);
+    };
+  }, [obsConnected, isSyncing, lastSendAt]);
 
   // Poll OBS stream status periodically
   useEffect(() => {
@@ -433,22 +461,23 @@ export default function BroadcastPage() {
   }, [allocation.allowed, allocation.hours]);
 
   const activeProfile = getActiveProfile(store);
-  const delivery = activeProfile?.channels.filter(ch => ch.enabled && ch.streamKey.trim()) ?? [];
-  const targetFreshness = activeProfile ? getTargetFreshness(activeProfile.id, delivery, multistreamTarget) : "none";
-  useEffect(() => { setVisibleKeyId(null); }, [activeProfile?.id]);
-  useEffect(() => {
-    if (!visibleKeyId) return;
-    const timer = window.setTimeout(() => setVisibleKeyId(null), 15000);
-    const hide = () => setVisibleKeyId(null);
-    window.addEventListener("blur", hide);
-    return () => { window.clearTimeout(timer); window.removeEventListener("blur", hide); };
-  }, [visibleKeyId]);
+  const deliveryCount = activeProfile?.channels.filter(ch => ch.enabled && ch.streamKey.trim()).length ?? 0;
+  const readiness = activeProfile ? getStreamReadiness({
+    profile: activeProfile,
+    target: multistreamTarget,
+    obs: obsConnected,
+    service: obsService,
+    checking: obsChecking,
+    streaming: isStreaming,
+    multi: allocation.allowed,
+  }) : null;
 
+  const toastTimerRef = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(toastTimerRef.current), []);
   const showToast = useCallback((text: string, type: "success" | "error" | "info" = "success") => {
     setStatusMessage({ text, type });
-    setTimeout(() => {
-      setStatusMessage(null);
-    }, 5000);
+    window.clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = window.setTimeout(() => setStatusMessage(null), 5000);
   }, []);
 
   // Hours ran out mid-service: tell the operator. The current broadcast is not cut off.
@@ -463,7 +492,6 @@ export default function BroadcastPage() {
     async (profileId: string) => {
       const updated = setActiveProfileId(profileId);
       setStore(updated);
-      setOpenProfileMenuId(null);
       const profile = updated.profiles.find((p) => p.id === profileId);
       if (!profile) return;
 
@@ -473,9 +501,7 @@ export default function BroadcastPage() {
           const res = await syncProfileToObs(profile, dockObsClient, updated);
           if (res.success) {
             setObsConnected(true);
-            setSyncSuccess(true);
-            setTimeout(() => setSyncSuccess(false), 3000);
-            showToast(res.warning ? res.message : `Selected "${profile.nickname}" and synced with OBS!`, res.warning ? "info" : "success");
+            showToast(res.warning ? res.message : `Selected "${profile.nickname}" and sent it to OBS.`, res.warning ? "info" : "success");
           } else {
             setObsConnected(dockObsClient.isConnected);
             showToast(
@@ -523,26 +549,39 @@ export default function BroadcastPage() {
     }
   }, [obsConnected, showToast]);
 
+  const openObsSettings = () => {
+    setObsWsUrlInput(readObsSetting("mce_broadcast_obs_url", "ws://localhost:4455"));
+    setObsWsPasswordInput(readObsSetting("mce_broadcast_obs_password", ""));
+    setShowObsPassword(false);
+    setObsSettingsError("");
+    setShowObsSettingsModal(true);
+  };
+
   const handleTestObsConnection = async () => {
+    if (obsTestingConnection) return;
+    const url = obsWsUrlInput.trim();
+    const password = obsWsPasswordInput.trim();
+    setObsSettingsError("");
     setObsTestingConnection(true);
     try {
-      localStorage.setItem("mce_broadcast_obs_url", obsWsUrlInput.trim());
-      if (obsWsPasswordInput) {
-        localStorage.setItem("mce_broadcast_obs_password", obsWsPasswordInput);
-      } else {
-        localStorage.removeItem("mce_broadcast_obs_password");
+      await dockObsClient.connect(url || undefined, password || undefined);
+      // Only details that worked are kept.
+      try {
+        localStorage.setItem("mce_broadcast_obs_url", url);
+        if (password) localStorage.setItem("mce_broadcast_obs_password", password);
+        else localStorage.removeItem("mce_broadcast_obs_password");
+      } catch {
+        // Connected anyway; the details just aren't prefilled next time.
       }
-
-      await dockObsClient.connect(
-        obsWsUrlInput.trim() || undefined,
-        obsWsPasswordInput.trim() || undefined,
-      );
       setObsConnected(true);
-      showToast("Connected to OBS WebSocket successfully!", "success");
+      showToast("Connected to OBS.", "success");
       setShowObsSettingsModal(false);
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || "Connection failed";
-      showToast(`Could not connect: ${msg}`, "error");
+      console.warn("[BroadcastPage] OBS connection test failed:", err);
+      setObsSettingsError(describeObsFailure(err));
+      // Go back to the connection that worked before the test.
+      const previous = await ensureObsConnected();
+      setObsConnected(previous.connected);
     } finally {
       setObsTestingConnection(false);
     }
@@ -566,15 +605,13 @@ export default function BroadcastPage() {
       const res = await syncProfileToObs(activeProfile, dockObsClient, store);
       if (res.success) {
         setObsConnected(true);
-        setSyncSuccess(true);
-        setTimeout(() => setSyncSuccess(false), 3500);
         showToast(res.message, res.warning ? "info" : "success");
       } else {
         showToast(res.message, "error");
       }
     } catch (err: unknown) {
       const msg = (err as { message?: string })?.message || "Unknown error";
-      showToast(`Failed to sync profile with OBS: ${msg}`, "error");
+      showToast(`Could not send this profile to OBS: ${msg}`, "error");
     } finally {
       setIsSyncing(false);
     }
@@ -608,7 +645,7 @@ export default function BroadcastPage() {
         }
       } catch (err: unknown) {
         const msg = (err as { message?: string })?.message || "Unknown error";
-        showToast(`Failed to sync channel with OBS: ${msg}`, "error");
+        showToast(`Could not send this channel to OBS: ${msg}`, "error");
       } finally {
         setIsSyncing(false);
       }
@@ -668,80 +705,118 @@ export default function BroadcastPage() {
     }
   }, [activeProfile, isStreaming, showToast, store]);
 
+  const resetForm = () => {
+    setFormError(null);
+    setFormDirty(false);
+    setConfirmDiscard(false);
+  };
+
+  const closeForms = () => {
+    setShowPersonModal(false);
+    setShowChannelModal(false);
+    resetForm();
+  };
+
+  /** Esc and the corner X: ask before typed work is lost. */
+  const requestCloseForm = () => {
+    if (formDirty) setConfirmDiscard(true);
+    else closeForms();
+  };
+
   // Profile modal
   const openNewPersonModal = () => {
     if (multistreamLocked && store.profiles.length >= 1) {
-      setOpenProfileMenuId(null);
       showMultistreamLimit("profile");
       return;
     }
     setEditingPerson(null);
     setPersonNameInput("");
-    setPersonNicknameInput("");
+    resetForm();
     setPersonColorInput("#EF4444");
-    setOpenProfileMenuId(null);
     setShowPersonModal(true);
   };
 
   const openEditPersonModal = (p: BroadcastPersonProfile) => {
     setEditingPerson(p);
-    setPersonNameInput(p.name);
-    setPersonNicknameInput(p.nickname);
+    setPersonNameInput(p.nickname || p.name);
+    resetForm();
     setPersonColorInput(p.color);
-    setOpenProfileMenuId(null);
     setShowPersonModal(true);
   };
 
   const handleSavePerson = () => {
-    if (!personNameInput.trim()) {
-      showToast("Please enter a profile name.", "error");
+    const name = personNameInput.trim();
+    if (!name) {
+      setFormError({ field: "name", text: "Enter a profile name." });
+      return;
+    }
+    if (isStreaming) {
+      setFormError({ field: "form", text: LIVE_EDIT_BLOCKED });
       return;
     }
     if (editingPerson) {
-      updatePersonProfile(editingPerson.id, {
-        name: personNameInput.trim(),
-        nickname: personNicknameInput.trim() || personNameInput.trim(),
-        color: personColorInput,
-      });
-      showToast(`Updated profile: ${personNicknameInput.trim() || personNameInput.trim()}`, "success");
+      updatePersonProfile(editingPerson.id, { name, nickname: name, color: personColorInput });
+      showToast(`Saved profile: ${name}`, "success");
     } else {
-      const added = addPersonProfile(
-        personNameInput.trim(),
-        personNicknameInput.trim() || personNameInput.trim(),
-        personColorInput,
-      );
-      showToast(`Created profile: ${added.nickname}`, "success");
+      addPersonProfile(name, name, personColorInput);
+      showToast(`Created profile: ${name}`, "success");
     }
-    setShowPersonModal(false);
+    closeForms();
   };
 
   const handleDeletePerson = (p: BroadcastPersonProfile) => {
-    setOpenProfileMenuId(null);
     setPendingRemoval({ kind: "profile", profile: p });
   };
 
+  /** OBS (or the last send, when OBS can't be asked) still points at one of these channels. */
+  const isInObs = (profileId: string, channels: BroadcastChannel[]) => {
+    const keys = channels.map((ch) => ch.streamKey.trim()).filter(Boolean);
+    if (obsService?.key && keys.includes(obsService.key)) return true;
+    if (!multistreamTarget || multistreamTarget.profileId !== profileId) return false;
+    if (obsService?.key && multistreamTarget.mode === "direct") return false;
+    return channels.some((ch) => multistreamTarget.channelIds.includes(ch.id));
+  };
+
   const confirmDeletePerson = (p: BroadcastPersonProfile) => {
-    deletePersonProfile(p.id);
+    const wasInObs = isInObs(p.id, p.channels);
+    setStore(deletePersonProfile(p.id));
     showToast(`Deleted profile: ${p.nickname}`, "info");
+    if (wasInObs) setStaleInObs(p.nickname);
   };
 
   // Channel modal
+  /** YouTube starts on Auto; TikTok gives every account its own address, so that box starts empty. */
+  const startingServer = (platform: BroadcastPlatform) =>
+    platform === "youtube" ? "auto" : platform === "tiktok" ? "" : PLATFORM_INFO[platform]?.defaultServer || "";
+
+  const handleChannelPlatformChange = (platform: BroadcastPlatform) => {
+    const saved = editingChannel?.channel;
+    const nickname = store.profiles.find((p) => p.id === editingChannel?.personId)?.nickname;
+    if (channelNameInput.trim() === defaultChannelName(nickname, channelPlatformInput)) {
+      setChannelNameInput(defaultChannelName(nickname, platform));
+    }
+    // A key only works on the platform it came from.
+    setChannelKeyInput(saved?.platform === platform ? saved.streamKey : "");
+    setChannelServerInput(saved?.platform === platform ? saved.serverUrl : startingServer(platform));
+    setChannelPlatformInput(platform);
+    setFormError(null);
+    setFormDirty(true);
+  };
+
   const openNewChannelModalWithPlatform = (personId: string, platform: BroadcastPlatform = "youtube") => {
     const owner = store.profiles.find((p) => p.id === personId);
     if (multistreamLocked && owner && owner.channels.length >= 1) {
-      setOpenChannelMenuId(null);
       showMultistreamLimit("channel");
       return;
     }
     setEditingChannel({ personId, channel: null });
     setChannelPlatformInput(platform);
-    const platLabel = PLATFORM_INFO[platform]?.label || platform;
-    const defaultName = activeProfile ? `${activeProfile.nickname} (${platLabel})` : platLabel;
-    setChannelNameInput(defaultName);
+    setChannelNameInput(defaultChannelName(owner?.nickname, platform));
+    resetForm();
     setChannelKeyInput("");
-    setChannelServerInput(PLATFORM_INFO[platform]?.defaultServer || "Primary YouTube ingest server");
+    setChannelServerInput(startingServer(platform));
     setShowKeyInModal(false);
-    setOpenChannelMenuId(null);
+    setFocusStreamKey(true);
     setShowChannelModal(true);
   };
 
@@ -750,25 +825,28 @@ export default function BroadcastPage() {
     setChannelPlatformInput(ch.platform);
     setChannelNameInput(ch.name);
     setChannelKeyInput(ch.streamKey);
-    const serverVal =
-      ch.platform === "youtube" && (!ch.serverUrl || ch.serverUrl === "auto")
-        ? "Primary YouTube ingest server"
-        : ch.serverUrl;
-    setChannelServerInput(serverVal);
+    setChannelServerInput(ch.serverUrl === EXAMPLE_SERVER ? "" : ch.serverUrl);
+    resetForm();
     setShowKeyInModal(focusKey);
-    setOpenChannelMenuId(null);
     setShowChannelModal(true);
-    if (focusKey) {
-      setTimeout(() => {
-        streamKeyInputRef.current?.focus();
-      }, 100);
-    }
+    setFocusStreamKey(focusKey);
   };
 
   const handleSaveChannel = async () => {
     if (!editingChannel) return;
-    if (!channelNameInput.trim()) {
-      showToast("Please enter a channel name.", "error");
+    const name = channelNameInput.trim();
+    const server = channelServerInput.trim();
+    if (!name) {
+      setFormError({ field: "name", text: "Enter a channel name." });
+      return;
+    }
+    const typedServer = channelPlatformInput === "custom" || (channelPlatformInput === "tiktok" && server);
+    if (typedServer && (!/^rtmps?:\/\/[^\s/]+/i.test(server) || server === EXAMPLE_SERVER)) {
+      setFormError({ field: "server", text: "Paste the server address you were given. It starts with rtmp:// or rtmps://." });
+      return;
+    }
+    if (isStreaming) {
+      setFormError({ field: "form", text: LIVE_EDIT_BLOCKED });
       return;
     }
     const isEditing = !!editingChannel.channel;
@@ -777,41 +855,50 @@ export default function BroadcastPage() {
 
     if (isEditing && editingChannel.channel) {
       updatedStore = updateChannel(targetPersonId, editingChannel.channel.id, {
-        name: channelNameInput.trim(),
+        name,
         platform: channelPlatformInput,
         streamKey: channelKeyInput.trim(),
-        serverUrl: channelServerInput.trim() || PLATFORM_INFO[channelPlatformInput].defaultServer,
+        serverUrl: server || PLATFORM_INFO[channelPlatformInput].defaultServer,
       });
     } else {
       addChannelToProfile(targetPersonId, {
-        name: channelNameInput.trim(),
+        name,
         platform: channelPlatformInput,
         streamKey: channelKeyInput.trim(),
-        serverUrl: channelServerInput.trim() || PLATFORM_INFO[channelPlatformInput].defaultServer,
+        serverUrl: server || PLATFORM_INFO[channelPlatformInput].defaultServer,
         enabled: true,
       });
       updatedStore = loadBroadcastStore();
     }
     setStore(updatedStore);
-    setShowChannelModal(false);
+    closeForms();
 
     // Auto-connect and sync immediately with OBS Studio!
     const targetProfile = updatedStore.profiles.find((p) => p.id === targetPersonId);
     if (!targetProfile) return;
+    const hasKey = Boolean(channelKeyInput.trim());
+    const switchedOn = editingChannel.channel?.enabled ?? true;
 
     setIsSyncing(true);
     try {
       const res = await syncProfileToObs(targetProfile, dockObsClient, updatedStore);
-      if (res.success) {
-        setObsConnected(true);
-        setSyncSuccess(true);
-        setTimeout(() => setSyncSuccess(false), 3500);
+      if (res.success || res.errorCode === "NO_STREAM_KEY" || res.errorCode === "NO_ACTIVE_CHANNELS") {
+        if (res.success) setObsConnected(true);
+        // A channel without a key, or switched off, is saved but never sent.
+        if (!hasKey) {
+          showToast(`Saved "${name}". Add a stream key before this channel can go live.`, "info");
+          return;
+        }
+        if (!switchedOn) {
+          showToast(`Saved "${name}". Turn it on to include it in your stream.`, "info");
+          return;
+        }
         showToast(
           res.warning
             ? res.message
             : isEditing
-            ? `Updated "${channelNameInput.trim()}" and synced with OBS!`
-            : `Added "${channelNameInput.trim()}" and synced with OBS!`,
+            ? `Updated "${name}" and sent it to OBS.`
+            : `Added "${name}" and sent it to OBS.`,
           res.warning ? "info" : "success",
         );
       } else {
@@ -858,9 +945,7 @@ export default function BroadcastPage() {
       const res = await syncProfileToObs(targetProfile, dockObsClient, updatedStore);
       if (res.success) {
         setObsConnected(true);
-        setSyncSuccess(true);
-        setTimeout(() => setSyncSuccess(false), 3000);
-        showToast(res.warning ? res.message : `Channel ${actionLabel} and synced with OBS!`, res.warning ? "info" : "success");
+        showToast(res.warning ? res.message : `Channel ${actionLabel} and OBS updated.`, res.warning ? "info" : "success");
       } else {
         setObsConnected(dockObsClient.isConnected);
         showToast(`Channel ${actionLabel}. ${res.message}`, "error");
@@ -875,11 +960,12 @@ export default function BroadcastPage() {
   };
 
   const handleDeleteChannel = (personId: string, ch: BroadcastChannel) => {
-    setOpenChannelMenuId(null);
     setPendingRemoval({ kind: "channel", personId, channel: ch });
   };
 
   const confirmDeleteChannel = async (personId: string, ch: BroadcastChannel) => {
+    const wasInObs = isInObs(personId, [ch]);
+    let replaced = false;
     const updatedStore = deleteChannel(personId, ch.id);
     setStore(updatedStore);
     showToast(`Removed channel: ${ch.name}`, "info");
@@ -888,6 +974,7 @@ export default function BroadcastPage() {
     if (prof && prof.channels.length > 0) {
       try {
         const res = await syncProfileToObs(prof, dockObsClient, updatedStore);
+        replaced = res.success;
         if (res.success) {
           setObsConnected(true);
         } else {
@@ -900,13 +987,35 @@ export default function BroadcastPage() {
         showToast(`Could not connect to OBS: ${msg}`, "error");
       }
     }
+    if (wasInObs && !replaced) setStaleInObs(ch.name);
   };
+
+  const profileMenuItems = (p: BroadcastPersonProfile) => [
+    { label: "Edit profile", icon: <Pencil size={14} />, onSelect: () => openEditPersonModal(p) },
+    ...(store.profiles.length > 1
+      ? [{ label: "Delete profile", icon: <Trash2 size={14} />, danger: true, divider: true, onSelect: () => handleDeletePerson(p) }]
+      : []),
+  ];
+
+  const fieldError = (field: "name" | "server", id: string) => formError?.field === field
+    ? <span id={id} className="broadcast-form-error" role="alert"><AlertTriangle size={14} />{formError.text}</span>
+    : null;
+  const formNotice = formError?.field === "form"
+    ? <ModalNotice tone="danger" icon={<AlertTriangle size={16} />}>{formError.text}</ModalNotice>
+    : null;
+
+  const removalChannels = pendingRemoval?.kind === "profile" ? pendingRemoval.profile.channels.length : 0;
+  const removalInObs = pendingRemoval
+    ? pendingRemoval.kind === "profile"
+      ? isInObs(pendingRemoval.profile.id, pendingRemoval.profile.channels)
+      : isInObs(pendingRemoval.personId, [pendingRemoval.channel])
+    : false;
 
   return (
     <div className="broadcast-page">
       {/* Toast Feedback */}
       {statusMessage && (
-        <div className={`broadcast-toast broadcast-toast--${statusMessage.type}`}>
+        <div className={`broadcast-toast broadcast-toast--${statusMessage.type}`} role={statusMessage.type === "error" ? "alert" : "status"}>
           {statusMessage.type === "success" ? (
             <Check size={18} />
           ) : statusMessage.type === "error" ? (
@@ -918,6 +1027,7 @@ export default function BroadcastPage() {
         </div>
       )}
 
+      <div className="app-page__inner app-page__inner--wide broadcast-page__inner">
       {/* Live Stream Status Bar (when actively live) */}
       {isStreaming && (
         <div className="broadcast-live-banner">
@@ -941,31 +1051,8 @@ export default function BroadcastPage() {
         </div>
       )}
 
-      {/* ── Top Hero Promotional Banner (Top-Left Above Profile Spanning Full Page Width) ── */}
       <div className="broadcast-hero-banner">
-        <div className="broadcast-hero-banner__content">
-          <h2 className="broadcast-hero-title">
-            Stream to multiple platforms{" "}
-            <span className="broadcast-hero-highlight">with one click</span>
-          </h2>
-          <p className="broadcast-hero-description">
-            Go live on YouTube, Facebook, Instagram, TikTok, Twitch and custom RTMP simultaneously, straight from OBS Studio.
-          </p>
-          <div className="broadcast-hero-chips">
-            <div className="broadcast-hero-chip">
-              <Zap size={13} className="broadcast-hero-chip__icon" />
-              <span>No manual setup</span>
-            </div>
-            <div className="broadcast-hero-chip">
-              <Link2 size={13} className="broadcast-hero-chip__icon" />
-              <span>One-click stream</span>
-            </div>
-            <div className="broadcast-hero-chip">
-              <Users size={13} className="broadcast-hero-chip__icon" />
-              <span>Save multiple profiles</span>
-            </div>
-          </div>
-        </div>
+        <h1 className="app-page__title">Multi-Stream</h1>
         <button
           type="button"
           onClick={() => setShowHowItWorksModal(true)}
@@ -989,15 +1076,7 @@ export default function BroadcastPage() {
         </div>
       )}
 
-      {obsPhase === "connecting" && (
-        <div className="app-banner broadcast-obs-banner" role="status">
-          <div className="app-banner__content">
-            <span className="mce-spinner" aria-hidden="true" />
-            <span>Connecting to OBS…</span>
-          </div>
-        </div>
-      )}
-      {obsPhase === "failed" && (
+      {!obsChecking && !obsConnected && (
         <div className="app-banner app-banner--warning broadcast-obs-banner" role="alert">
           <div className="app-banner__content">
             <AlertTriangle size={16} />
@@ -1008,19 +1087,10 @@ export default function BroadcastPage() {
           <button type="button" className="app-btn" onClick={() => void connectObsOnVisit()}>Try again</button>
         </div>
       )}
-      {obsPhase === "connected" && !obsConnectedBannerGone && (
-        <div className="app-banner broadcast-obs-banner broadcast-obs-banner--ok" role="status">
-          <div className="app-banner__content">
-            <Check size={16} />
-            <span>Successfully connected to OBS.</span>
-          </div>
-        </div>
-      )}
-
       {/* ── Main Layout: Sidebar on Left, Content on Right (Stacked in Small Width) ── */}
       <div
-        className={`broadcast-main-container${obsPhase === "connecting" ? " broadcast-main-container--obs-wait" : ""}`}
-        aria-busy={obsPhase === "connecting"}
+        className={`broadcast-main-container${obsChecking ? " broadcast-main-container--obs-wait" : ""}`}
+        aria-busy={obsChecking}
       >
         {/* ── Left Column / Top in Small Mode: Profiles Card ── */}
         <aside className="broadcast-profiles-panel">
@@ -1039,11 +1109,9 @@ export default function BroadcastPage() {
             </button>
           </div>
 
-          <p className="broadcast-profiles-description">Choose a profile to manage its streaming destinations.</p>
           <div className="broadcast-profiles-list">
             {store.profiles.map((p) => {
               const isSelected = activeProfile?.id === p.id;
-              const isMenuOpen = openProfileMenuId === p.id;
               const initials = getProfileInitials(p.nickname);
 
               return (
@@ -1069,47 +1137,16 @@ export default function BroadcastPage() {
                     </div>
                   </div>
 
-                  <ChevronRight size={18} className="broadcast-profile-chevron" />
                   </button>
-                  <div
-                    className="broadcast-profile-menu-wrapper"
-                    onClick={(e) => e.stopPropagation()}
+                  <ActionMenu
+                    className="broadcast-icon-btn-dots"
+                    ariaLabel={`Options for ${p.nickname}`}
+                    title={isStreaming ? "You can't change profiles while live" : undefined}
+                    disabled={isStreaming}
+                    items={profileMenuItems(p)}
                   >
-                    <button
-                      type="button"
-                      onClick={() =>
-                        !isStreaming && setOpenProfileMenuId((prev) => (prev === p.id ? null : p.id))
-                      }
-                      disabled={isStreaming}
-                      className="broadcast-icon-btn-dots"
-                      title={isStreaming ? "Cannot modify profile while streaming live" : "Profile options"}
-                    >
-                      <MoreVertical size={16} />
-                    </button>
-
-                    {isMenuOpen && (
-                      <div className="broadcast-dropdown-menu">
-                        <button
-                          type="button"
-                          onClick={() => openEditPersonModal(p)}
-                          className="broadcast-dropdown-item"
-                        >
-                          <Pencil size={14} />
-                          <span>Rename Profile</span>
-                        </button>
-                        {store.profiles.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeletePerson(p)}
-                            className="broadcast-dropdown-item broadcast-dropdown-item--danger"
-                          >
-                            <Trash2 size={14} />
-                            <span>Delete Profile</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                    <MoreVertical size={16} />
+                  </ActionMenu>
                 </div>
               );
             })}
@@ -1131,144 +1168,75 @@ export default function BroadcastPage() {
                   </div>
                   <div className="broadcast-active-profile-meta">
                     <div className="broadcast-active-profile-title-row">
-                      <h1 className="broadcast-active-profile-name">{activeProfile.nickname}</h1>
+                      <h2 className="broadcast-active-profile-name">{activeProfile.nickname}</h2>
                       <button
                         type="button"
                         onClick={() => !isStreaming && openEditPersonModal(activeProfile)}
                         disabled={isStreaming}
                         className="broadcast-edit-pencil-btn"
-                        title={isStreaming ? "Cannot edit profile while streaming live" : "Edit profile name"}
+                        aria-label="Edit profile"
+                        title={isStreaming ? "You can't change profiles while live" : "Edit profile"}
                       >
                         <Pencil size={15} />
                       </button>
-                    </div>
-                    <div className="broadcast-active-profile-channels-count">
-                      {activeProfile.channels.length} {activeProfile.channels.length === 1 ? "channel" : "channels"}
                     </div>
                   </div>
                 </div>
 
                 <div className="broadcast-active-profile-card__right">
-                  {/* Compact OBS Connection Status Badge */}
-                  <button
-                    type="button"
-                    onClick={
-                      !obsConnected
-                        ? handleConnectObsDirectly
-                        : handleApplyActivePersonToObs
-                    }
-                    disabled={isSyncing || isConnectingObs || isStreaming}
-                    className="broadcast-obs-status-btn"
-                    title={
-                      isStreaming
-                        ? "Live stream active"
-                        : obsConnected
-                        ? "OBS Connected. Click to sync channels."
-                        : "Click to connect OBS Studio"
-                    }
-                  >
-                    <span
-                      className={`broadcast-obs-status-dot ${
-                        obsConnected ? "broadcast-obs-status-dot--connected" : ""
-                      }`}
-                    />
-                    <span className="broadcast-obs-status-text">
-                      {isConnectingObs
-                        ? "Connecting OBS..."
-                        : isSyncing
-                        ? "Syncing OBS..."
-                        : syncSuccess
-                        ? "✓ Synced with OBS"
-                        : obsConnected
-                        ? "Connected to OBS"
-                        : "Not Connected to OBS"}
+                  {/* OBS connection: a plain status when connected, a button only when there is something to do. */}
+                  {obsConnected && !obsChecking ? (
+                    <span className="broadcast-obs-status-btn broadcast-obs-status-btn--static">
+                      <span className="broadcast-obs-status-dot broadcast-obs-status-dot--connected" />
+                      <span className="broadcast-obs-status-text">Connected to OBS</span>
                     </span>
-                    <RefreshCw
-                      size={13}
-                      className={`broadcast-obs-status-refresh ${
-                        isSyncing || isConnectingObs ? "spin" : ""
-                      }`}
-                    />
-                  </button>
-
-                  {/* Manage Profile Dropdown Button */}
-                  <div className="broadcast-manage-profile-wrapper">
+                  ) : (
                     <button
                       type="button"
-                      onClick={() => !isStreaming && setShowManageProfileMenu((v) => !v)}
-                      disabled={isStreaming}
-                      className="broadcast-manage-profile-btn"
-                      title="Manage Profile"
+                      onClick={handleConnectObsDirectly}
+                      disabled={obsChecking || isSyncing || isConnectingObs}
+                      className="broadcast-obs-status-btn"
                     >
-                      <Settings size={14} />
-                      <span>Profile Settings</span>
+                      <span className="broadcast-obs-status-dot" />
+                      <span className="broadcast-obs-status-text">
+                        {obsChecking || isConnectingObs ? "Connecting to OBS…" : "Connect to OBS"}
+                      </span>
                     </button>
+                  )}
 
-                    {showManageProfileMenu && (
-                      <div className="broadcast-dropdown-menu broadcast-dropdown-menu--right">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowManageProfileMenu(false);
-                            openEditPersonModal(activeProfile);
-                          }}
-                          className="broadcast-dropdown-item"
-                        >
-                          <Pencil size={14} />
-                          <span>Edit Profile Details</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowManageProfileMenu(false);
-                            setShowObsSettingsModal(true);
-                          }}
-                          className="broadcast-dropdown-item"
-                        >
-                          <Settings size={14} />
-                          <span>OBS WebSocket Settings</span>
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setShowManageProfileMenu(false);
-                            setShowHowItWorksModal(true);
-                          }}
-                          className="broadcast-dropdown-item"
-                        >
-                          <Info size={14} />
-                          <span>How It Works</span>
-                        </button>
-                        {store.profiles.length > 1 && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowManageProfileMenu(false);
-                              handleDeletePerson(activeProfile);
-                            }}
-                            className="broadcast-dropdown-item broadcast-dropdown-item--danger"
-                          >
-                            <Trash2 size={14} />
-                            <span>Delete Profile</span>
-                          </button>
-                        )}
-                      </div>
-                    )}
-                  </div>
+                  <button
+                    type="button"
+                    className="broadcast-obs-settings-btn"
+                    aria-label="OBS connection settings"
+                    title={isStreaming ? "You can't change the OBS connection while live" : "OBS connection settings"}
+                    disabled={isStreaming}
+                    onClick={openObsSettings}
+                  >
+                    <Settings size={16} />
+                  </button>
+
+                  <ActionMenu
+                    className="broadcast-manage-profile-btn"
+                    title={isStreaming ? "You can't change profiles while live" : undefined}
+                    disabled={isStreaming}
+                    items={profileMenuItems(activeProfile)}
+                  >
+                    <span>Profile Settings</span>
+                    <ChevronDown size={14} />
+                  </ActionMenu>
                 </div>
               </div>
 
               <div className="broadcast-channels-card">
-                <MultistreamStatusPanel
-                  profile={activeProfile}
-                  isStreaming={isStreaming}
+                {readiness && <MultistreamStatusPanel
+                  readiness={readiness}
+                  deliveryCount={deliveryCount}
                   allowed={allocation.allowed}
                   usage={usageInfo}
                   applying={isSyncing}
                   onApply={handleApplyActivePersonToObs}
-                  workspace
-                  icon={<img src={OBS_LOGO_BASE64} alt="" width={42} height={42} />}
-                />
+                  onAddHours={getLastServerMultistreamQuota()?.unlimited ? undefined : handleAddHours}
+                />}
                 {activeProfile.channels.length === 0 ? (
                   <div className="broadcast-empty-channels-box">
                     <Radio size={32} aria-hidden="true" />
@@ -1289,18 +1257,10 @@ export default function BroadcastPage() {
                   <div className="broadcast-destination-list">
                     {activeProfile.channels.map((ch, index) => {
                       const hasKey = Boolean(ch.streamKey.trim());
-                      const applied = targetFreshness === "applied"
-                        ? multistreamTarget?.destinations.find(d => d.id === ch.id) : undefined;
-                      const inObs = obsPhase === "connected" && hasKey && obsLiveKey !== "" && ch.streamKey.trim() === obsLiveKey;
-                      const status = inObs ? "Currently set in OBS" : !ch.enabled ? "Not enabled" : !hasKey ? "Stream key missing"
-                        : applied && !applied.ok ? applied.reason || "Not included"
-                        : applied?.ok ? (isStreaming ? "Receiving the stream" : "Ready") : "Waiting to be applied";
-                      const tone = inObs ? "ready" : !ch.enabled ? "muted" : !hasKey || (applied && !applied.ok) ? "error"
-                        : applied?.ok ? "ready" : "muted";
+                      const status = readiness?.rows[ch.id];
                       return (
-                        <div key={ch.id} className={`broadcast-destination-row${inObs ? " broadcast-destination-row--in-obs" : ""}`}>
+                        <div key={ch.id} className={`broadcast-destination-row${status?.inObs ? " broadcast-destination-row--in-obs" : ""}`}>
                           <div className="broadcast-destination-identity">
-                            <span className="broadcast-destination-number" aria-label={`Channel ${index + 1}`}>{String(index + 1).padStart(2, "0")}</span>
                             <span className="broadcast-destination-logo"><PlatformBadgeIcon platform={ch.platform} size={42} /></span>
                             <div className="broadcast-destination-meta">
                               <div className="broadcast-destination-name">
@@ -1308,39 +1268,32 @@ export default function BroadcastPage() {
                                 <button type="button" className="broadcast-edit-pencil-btn" disabled={isStreaming || isSyncing}
                                   aria-label={`Edit ${ch.name}`} onClick={() => openEditChannelModal(activeProfile.id, ch)}><Pencil size={15} /></button>
                               </div>
-                              <span className={`broadcast-destination-status broadcast-destination-status--${tone}`}><i aria-hidden="true" />{status}</span>
+                              <span className={`broadcast-destination-status broadcast-destination-status--${status?.tone ?? "muted"}`}><i aria-hidden="true" />{status?.text}</span>
                             </div>
-                          </div>
-                          <div className="broadcast-stream-key">
-                            <div className="broadcast-stream-key-value">
-                              <span>Stream key</span>
-                              {hasKey ? <span className="broadcast-key-text">{visibleKeyId === ch.id ? ch.streamKey : "••••••••••••"}</span>
-                                : <span className={ch.enabled ? "broadcast-key-missing" : ""}>Not set</span>}
-                            </div>
-                            {hasKey ? <button type="button" className="broadcast-key-reveal" aria-label={`${visibleKeyId === ch.id ? "Hide" : "Show"} stream key for ${ch.name}`}
-                              aria-pressed={visibleKeyId === ch.id} onClick={() => setVisibleKeyId(visibleKeyId === ch.id ? null : ch.id)}>
-                              {visibleKeyId === ch.id ? <EyeOff size={19} /> : <Eye size={19} />}
-                            </button> : <button type="button" className="broadcast-add-key" disabled={isStreaming || isSyncing}
-                              onClick={() => openEditChannelModal(activeProfile.id, ch, true)}>Add Key</button>}
                           </div>
                           <div className="broadcast-destination-actions">
+                            {!hasKey && <button type="button" className="app-btn" disabled={isStreaming || isSyncing}
+                              onClick={() => openEditChannelModal(activeProfile.id, ch, true)}>Add key</button>}
                             <button type="button" role="switch" aria-checked={ch.enabled} aria-label={`Enable ${ch.name}`}
                               className={`broadcast-channel-toggle ${ch.enabled ? "broadcast-channel-toggle--checked" : ""}`}
                               disabled={isStreaming || isSyncing} onClick={() => handleToggleChannelEnabled(activeProfile.id, ch.id)}>
                               <span className="broadcast-channel-toggle-thumb" />
                             </button>
-                            <div className="broadcast-channel-menu-container">
-                              <button type="button" className="broadcast-destination-menu" aria-label={`Options for ${ch.name}`} aria-expanded={openChannelMenuId === ch.id}
-                                onClick={() => setOpenChannelMenuId(openChannelMenuId === ch.id ? null : ch.id)}><MoreVertical size={20} /></button>
-                              {openChannelMenuId === ch.id && <div className="broadcast-dropdown-menu broadcast-dropdown-menu--right">
-                                <button type="button" disabled={isStreaming || isSyncing} onClick={() => { setOpenChannelMenuId(null); openEditChannelModal(activeProfile.id, ch); }}><Pencil size={14} />Edit channel</button>
-                                <button type="button" disabled={isStreaming || isSyncing} onClick={() => { setOpenChannelMenuId(null); openEditChannelModal(activeProfile.id, ch, true); }}><Key size={14} />Replace stream key</button>
-                                <button type="button" disabled={isStreaming || isSyncing || !hasKey} onClick={() => { setOpenChannelMenuId(null); void handleApplyChannelToObs(ch, activeProfile.nickname); }}><RefreshCw size={14} />Send this channel to OBS</button>
-                                <button type="button" disabled={isStreaming || isSyncing || index === 0} onClick={() => { moveChannel(activeProfile.id, ch.id, "up"); setOpenChannelMenuId(null); }}><ArrowUp size={14} />Move up</button>
-                                <button type="button" disabled={isStreaming || isSyncing || index === activeProfile.channels.length - 1} onClick={() => { moveChannel(activeProfile.id, ch.id, "down"); setOpenChannelMenuId(null); }}><ArrowDown size={14} />Move down</button>
-                                <button type="button" className="broadcast-dropdown-item--danger" disabled={isStreaming || isSyncing} onClick={() => { setOpenChannelMenuId(null); handleDeleteChannel(activeProfile.id, ch); }}><Trash2 size={14} />Remove channel</button>
-                              </div>}
-                            </div>
+                            <ActionMenu
+                              className="broadcast-destination-menu"
+                              ariaLabel={`Options for ${ch.name}`}
+                              disabled={isStreaming || isSyncing}
+                              items={[
+                                { label: "Edit channel", icon: <Pencil size={14} />, onSelect: () => openEditChannelModal(activeProfile.id, ch) },
+                                { label: "Replace stream key", icon: <Key size={14} />, onSelect: () => openEditChannelModal(activeProfile.id, ch, true) },
+                                { label: "Send this channel to OBS", icon: <RefreshCw size={14} />, disabled: !hasKey, onSelect: () => void handleApplyChannelToObs(ch, activeProfile.nickname) },
+                                { label: "Move up", icon: <ArrowUp size={14} />, divider: true, disabled: index === 0, onSelect: () => { moveChannel(activeProfile.id, ch.id, "up"); } },
+                                { label: "Move down", icon: <ArrowDown size={14} />, disabled: index === activeProfile.channels.length - 1, onSelect: () => { moveChannel(activeProfile.id, ch.id, "down"); } },
+                                { label: "Remove channel", icon: <Trash2 size={14} />, divider: true, danger: true, onSelect: () => handleDeleteChannel(activeProfile.id, ch) },
+                              ]}
+                            >
+                              <MoreVertical size={20} />
+                            </ActionMenu>
                           </div>
                         </div>
                       );
@@ -1350,10 +1303,7 @@ export default function BroadcastPage() {
 
                 {/* Bottom Quick-Add Pill Strip (Always present to easily add more platforms) */}
                 {activeProfile.channels.length > 0 && <div className="broadcast-add-another-strip">
-                  <div className="broadcast-add-another-heading">
-                    <span className="broadcast-add-another-label">Add another channel:</span>
-                    <span className="broadcast-add-another-hint">Click a platform below to add it.</span>
-                  </div>
+                  <span className="broadcast-add-another-label">Add another channel</span>
                   <div className="broadcast-add-another-buttons">
                     <button
                       type="button"
@@ -1425,78 +1375,69 @@ export default function BroadcastPage() {
                 </div>}
               </div>
 
-              {/* 4. Bottom Info Box */}
-              <div className="broadcast-cloud-info-box">
-                <div className="broadcast-cloud-info-box__icon">
-                  <Info size={19} color="var(--accent-blue)" />
-                </div>
-                <div className="broadcast-cloud-info-box__text">
-                  <span className="broadcast-cloud-info-box__title">No extra plugins needed</span>
-                  <span className="broadcast-cloud-info-box__desc">
-                    OBS sends one stream and MakeChurchEazy copies it to every platform, with no extra load on your church PC.
-                  </span>
-                </div>
-              </div>
             </>
           )}
         </main>
+      </div>
+      {allocation.allowed && (
+        <MultistreamUsagePanel
+          usage={usageInfo}
+          unlimited={Boolean(getLastServerMultistreamQuota()?.unlimited)}
+          onAddHours={handleAddHours}
+          renderPlatformIcon={(platform) => <PlatformBadgeIcon platform={platform as BroadcastPlatform} size={24} />}
+        />
+      )}
       </div>
 
       {/* ── MODAL: ADD / EDIT PROFILE ── */}
       {showPersonModal && (
         <ModalDialog
           icon={<Users size={26} />}
-          title={editingPerson ? "Rename Profile" : "Create Profile"}
-          onClose={() => setShowPersonModal(false)}
-          closeOnBackdrop
+          title={editingPerson ? "Edit profile" : "Create profile"}
+          onClose={requestCloseForm}
+          closeOnBackdrop={false}
+          onSubmit={handleSavePerson}
           extra={
             <div className="broadcast-modal-form">
               <div className="broadcast-form-group">
-                <label className="broadcast-form-label">
-                  Profile Name (e.g. Church Account, Sunday Service, Department)
-                </label>
+                <label className="broadcast-form-label" htmlFor="broadcast-profile-name">Profile name</label>
                 <input
+                  id="broadcast-profile-name"
                   type="text"
                   placeholder="e.g. Sunday Service or Youth Ministry"
                   value={personNameInput}
-                  onChange={(e) => setPersonNameInput(e.target.value)}
+                  onChange={(e) => { setPersonNameInput(e.target.value); setFormDirty(true); setFormError(null); }}
                   className="broadcast-form-input"
+                  aria-invalid={formError?.field === "name"}
+                  aria-describedby={formError?.field === "name" ? "broadcast-profile-name-error" : undefined}
                   autoFocus
                 />
+                {fieldError("name", "broadcast-profile-name-error")}
               </div>
 
               <div className="broadcast-form-group">
-                <label className="broadcast-form-label">Display Label / Nickname</label>
-                <input
-                  type="text"
-                  placeholder="e.g. Sunday"
-                  value={personNicknameInput}
-                  onChange={(e) => setPersonNicknameInput(e.target.value)}
-                  className="broadcast-form-input"
-                />
-              </div>
-
-              <div className="broadcast-form-group">
-                <label className="broadcast-form-label">Profile Badge Color</label>
-                <div className="broadcast-color-picker">
-                  {["#EF4444", "#10B981", "#F59E0B", "#6366F1", "#8B5CF6", "#EC4899", "#3B82F6"].map((c) => (
+                <span className="broadcast-form-label" id="broadcast-badge-color">Badge color</span>
+                <div className="broadcast-color-picker" role="group" aria-labelledby="broadcast-badge-color">
+                  {BADGE_COLORS.map(({ value: c, name }) => (
                     <button
                       key={c}
                       type="button"
-                      onClick={() => setPersonColorInput(c)}
+                      onClick={() => { setPersonColorInput(c); setFormDirty(true); }}
                       className={`broadcast-color-swatch ${personColorInput === c ? "broadcast-color-swatch--active" : ""}`}
                       style={{ background: c }}
-                      aria-label={`Badge color ${c}`}
+                      aria-label={name}
+                      title={name}
                       aria-pressed={personColorInput === c}
                     />
                   ))}
                 </div>
               </div>
+              {formNotice}
             </div>
           }
           actions={[
-            { label: "Cancel", onClick: () => setShowPersonModal(false), variant: "ghost" },
-            { label: "Save Profile", onClick: handleSavePerson, variant: "primary" },
+            { label: "Cancel", onClick: closeForms, variant: "ghost" },
+            { label: "Save profile", onClick: handleSavePerson, variant: "primary" },
           ]}
         />
       )}
@@ -1505,61 +1446,72 @@ export default function BroadcastPage() {
       {showChannelModal && (
         <ModalDialog
           icon={<Radio size={26} />}
-          title={editingChannel?.channel ? "Edit Channel" : "Add Channel"}
-          onClose={() => setShowChannelModal(false)}
+          title={editingChannel?.channel ? "Edit channel" : "Add channel"}
+          onClose={requestCloseForm}
+          closeOnBackdrop={false}
+          onSubmit={() => void handleSaveChannel()}
           width={520}
           extra={
             <div className="broadcast-modal-form">
               <div className="broadcast-form-group">
-                <label className="broadcast-form-label">Platform</label>
-                <select
-                  value={channelPlatformInput}
-                  onChange={(e) => {
-                    const plat = e.target.value as BroadcastPlatform;
-                    setChannelPlatformInput(plat);
-                    setChannelServerInput(PLATFORM_INFO[plat]?.defaultServer || "auto");
-                  }}
-                  className="broadcast-form-select"
-                >
-                  <option value="youtube">YouTube</option>
-                  <option value="facebook">Facebook</option>
-                  <option value="instagram">Instagram</option>
-                  <option value="tiktok">TikTok</option>
-                  <option value="kick">Kick</option>
-                  <option value="twitch">Twitch</option>
-                  <option value="custom">Custom RTMP Server</option>
-                </select>
+                <label className="broadcast-form-label" htmlFor="broadcast-channel-platform">Platform</label>
+                <div className="broadcast-form-select-wrap">
+                  <select
+                    id="broadcast-channel-platform"
+                    value={channelPlatformInput}
+                    onChange={(e) => handleChannelPlatformChange(e.target.value as BroadcastPlatform)}
+                    className="broadcast-form-select"
+                  >
+                    <option value="youtube">YouTube</option>
+                    <option value="facebook">Facebook</option>
+                    <option value="instagram">Instagram</option>
+                    <option value="tiktok">TikTok</option>
+                    <option value="kick">Kick</option>
+                    <option value="twitch">Twitch</option>
+                    <option value="custom">Custom RTMP Server</option>
+                  </select>
+                  <ChevronDown size={14} aria-hidden="true" />
+                </div>
               </div>
 
               <div className="broadcast-form-group">
-                <label className="broadcast-form-label">Channel Name / Label</label>
+                <label className="broadcast-form-label" htmlFor="broadcast-channel-name">Channel name</label>
                 <input
+                  id="broadcast-channel-name"
+                  autoFocus={!focusStreamKey}
                   type="text"
                   placeholder="e.g. Church Main YouTube"
                   value={channelNameInput}
-                  onChange={(e) => setChannelNameInput(e.target.value)}
+                  onChange={(e) => { setChannelNameInput(e.target.value); setFormDirty(true); setFormError(null); }}
                   className="broadcast-form-input"
+                  aria-invalid={formError?.field === "name"}
+                  aria-describedby={formError?.field === "name" ? "broadcast-channel-name-error" : undefined}
                 />
+                {fieldError("name", "broadcast-channel-name-error")}
               </div>
 
               <div className="broadcast-form-group">
                 <div className="broadcast-form-label-row">
-                  <label className="broadcast-form-label">Stream Key</label>
+                  <label className="broadcast-form-label" htmlFor="broadcast-channel-key">Stream key</label>
                   <button
                     type="button"
                     onClick={() => setShowKeyInModal((v) => !v)}
                     className="broadcast-form-toggle-link"
+                    aria-label={showKeyInModal ? "Hide stream key" : "Show stream key"}
                   >
                     {showKeyInModal ? <EyeOff size={14} /> : <Eye size={14} />}
                     <span>{showKeyInModal ? "Hide" : "Show"}</span>
                   </button>
                 </div>
                 <input
-                  ref={streamKeyInputRef}
+                  id="broadcast-channel-key"
+                  autoFocus={focusStreamKey}
+                  autoComplete="off"
+                  spellCheck={false}
                   type={showKeyInModal ? "text" : "password"}
-                  placeholder="Paste platform stream key..."
+                  placeholder="Paste your stream key"
                   value={channelKeyInput}
-                  onChange={(e) => setChannelKeyInput(e.target.value)}
+                  onChange={(e) => { setChannelKeyInput(e.target.value); setFormDirty(true); }}
                   className="broadcast-form-input font-mono"
                 />
 
@@ -1585,44 +1537,57 @@ export default function BroadcastPage() {
 
               {channelPlatformInput === "youtube" && (
                 <div className="broadcast-form-group">
-                  <label className="broadcast-form-label">Stream Server (YouTube Ingest)</label>
-                  <select
-                    value={
-                      channelServerInput && channelServerInput !== "auto"
-                        ? channelServerInput
-                        : "Primary YouTube ingest server"
-                    }
-                    onChange={(e) => setChannelServerInput(e.target.value)}
-                    className="broadcast-form-select"
-                  >
-                    <option value="Primary YouTube ingest server">Primary YouTube ingest server (RTMPS - Default)</option>
-                    <option value="Primary YouTube ingest server (legacy RTMP)">Primary YouTube ingest server (Standard RTMP - Matches YouTube Studio)</option>
-                    <option value="Backup YouTube ingest server">Backup YouTube ingest server</option>
-                    <option value="Backup YouTube ingest server (legacy RTMP)">Backup YouTube ingest server (legacy RTMP)</option>
-                  </select>
-                  <span className="broadcast-form-hint">
-                    Standard RTMP matches your YouTube Studio URL (rtmp://a.rtmp.youtube.com/live2) for reliable delivery.
+                  <label className="broadcast-form-label" htmlFor="broadcast-channel-server">YouTube server</label>
+                  <div className="broadcast-form-select-wrap">
+                    <select
+                      id="broadcast-channel-server"
+                      value={channelServerInput || "auto"}
+                      onChange={(e) => { setChannelServerInput(e.target.value); setFormDirty(true); }}
+                      className="broadcast-form-select"
+                      aria-describedby="broadcast-channel-server-hint"
+                    >
+                      <option value="auto">Auto (recommended)</option>
+                      <option value="Primary YouTube ingest server">Primary YouTube ingest server</option>
+                      <option value="Backup YouTube ingest server">Backup YouTube ingest server</option>
+                      <optgroup label="Older connection type (RTMP)">
+                        <option value="Primary YouTube ingest server (legacy RTMP)">Primary YouTube ingest server (RTMP)</option>
+                        <option value="Backup YouTube ingest server (legacy RTMP)">Backup YouTube ingest server (RTMP)</option>
+                      </optgroup>
+                    </select>
+                    <ChevronDown size={14} aria-hidden="true" />
+                  </div>
+                  <span id="broadcast-channel-server-hint" className="broadcast-form-hint">
+                    Leave this on Auto unless your stream will not connect.
                   </span>
                 </div>
               )}
 
-              {channelPlatformInput === "custom" && (
+              {(channelPlatformInput === "custom" || channelPlatformInput === "tiktok") && (
                 <div className="broadcast-form-group">
-                  <label className="broadcast-form-label">Streaming Server Address (RTMP URL)</label>
+                  <label className="broadcast-form-label" htmlFor="broadcast-channel-address">Server address</label>
                   <input
+                    id="broadcast-channel-address"
                     type="text"
-                    placeholder="rtmp://custom.server.com/live"
+                    placeholder={channelPlatformInput === "tiktok" ? "Paste the Server URL from TikTok" : `e.g. ${EXAMPLE_SERVER}`}
                     value={channelServerInput}
-                    onChange={(e) => setChannelServerInput(e.target.value)}
+                    onChange={(e) => { setChannelServerInput(e.target.value); setFormDirty(true); setFormError(null); }}
                     className="broadcast-form-input font-mono"
+                    spellCheck={false}
+                    aria-invalid={formError?.field === "server"}
+                    aria-describedby={formError?.field === "server" ? "broadcast-channel-address-error" : undefined}
                   />
+                  {fieldError("server", "broadcast-channel-address-error")}
+                  {channelPlatformInput === "tiktok" && (
+                    <span className="broadcast-form-hint">If you leave this empty, TikTok&rsquo;s usual address is used.</span>
+                  )}
                 </div>
               )}
+              {formNotice}
             </div>
           }
           actions={[
-            { label: "Cancel", onClick: () => setShowChannelModal(false), variant: "ghost" },
-            { label: "Save Channel", onClick: () => void handleSaveChannel(), variant: "primary" },
+            { label: "Cancel", onClick: closeForms, variant: "ghost" },
+            { label: "Save channel", onClick: () => void handleSaveChannel(), variant: "primary" },
           ]}
         />
       )}
@@ -1632,52 +1597,64 @@ export default function BroadcastPage() {
         <ModalDialog
           icon={<Settings size={26} />}
           iconBusy={obsTestingConnection}
-          title="OBS WebSocket Settings"
+          title="OBS connection"
+          closeOnBackdrop={false}
+          onSubmit={() => void handleTestObsConnection()}
           onClose={() => setShowObsSettingsModal(false)}
           extra={
             <div className="broadcast-modal-form">
               <div className="broadcast-form-group">
-                <label className="broadcast-form-label">WebSocket URL</label>
+                <label className="broadcast-form-label" htmlFor="broadcast-obs-url">OBS address</label>
                 <input
+                  id="broadcast-obs-url"
+                  autoFocus
+                  spellCheck={false}
                   type="text"
                   placeholder="ws://localhost:4455"
                   value={obsWsUrlInput}
                   onChange={(e) => setObsWsUrlInput(e.target.value)}
                   className="broadcast-form-input font-mono"
                 />
-                <span className="broadcast-form-hint">Default port in OBS Studio 28+ is 4455.</span>
+                <span className="broadcast-form-hint">Usually ws://localhost:4455 when OBS is on this computer.</span>
               </div>
 
               <div className="broadcast-form-group">
                 <div className="broadcast-form-label-row">
-                  <label className="broadcast-form-label">Server Password (Optional)</label>
+                  <label className="broadcast-form-label" htmlFor="broadcast-obs-password">Password (optional)</label>
                   <button
                     type="button"
                     onClick={() => setShowObsPassword((v) => !v)}
                     className="broadcast-form-toggle-link"
+                    aria-label={showObsPassword ? "Hide password" : "Show password"}
                   >
                     {showObsPassword ? <EyeOff size={14} /> : <Eye size={14} />}
                     <span>{showObsPassword ? "Hide" : "Show"}</span>
                   </button>
                 </div>
                 <input
+                  id="broadcast-obs-password"
+                  autoComplete="off"
                   type={showObsPassword ? "text" : "password"}
-                  placeholder="Leave empty if password authentication is disabled"
+                  placeholder="Leave empty if OBS has no password"
                   value={obsWsPasswordInput}
                   onChange={(e) => setObsWsPasswordInput(e.target.value)}
                   className="broadcast-form-input font-mono"
                 />
               </div>
 
-              <ModalNotice tone="info" icon={<Info size={14} />}>
-                <strong>Tip:</strong> In OBS Studio, go to <strong>Tools → WebSocket Server Settings</strong> and check <strong>&ldquo;Enable WebSocket server&rdquo;</strong>.
-              </ModalNotice>
+              {obsSettingsError ? (
+                <ModalNotice tone="danger" icon={<AlertTriangle size={16} />}>{obsSettingsError}</ModalNotice>
+              ) : (
+                <ModalNotice tone="info" icon={<Info size={14} />}>
+                  In OBS, open <strong>Tools → WebSocket Server Settings</strong> and tick <strong>Enable WebSocket server</strong>. The password is there too.
+                </ModalNotice>
+              )}
             </div>
           }
           actions={[
-            { label: "Close", onClick: () => setShowObsSettingsModal(false), variant: "ghost" },
+            { label: "Cancel", onClick: () => setShowObsSettingsModal(false), variant: "ghost" },
             {
-              label: obsTestingConnection ? "Connecting..." : "Save & Test Connection",
+              label: obsTestingConnection ? "Connecting…" : "Connect and save",
               onClick: () => void handleTestObsConnection(),
               variant: "primary",
               disabled: obsTestingConnection,
@@ -1685,7 +1662,7 @@ export default function BroadcastPage() {
             },
           ]}
         >
-          Make Church Eazy connects to OBS Studio using the built-in OBS WebSocket Server to synchronize stream keys automatically.
+          MakeChurchEazy uses this connection to put your stream key into OBS for you.
         </ModalDialog>
       )}
 
@@ -1696,12 +1673,18 @@ export default function BroadcastPage() {
           icon={<Trash2 size={26} />}
           title={pendingRemoval.kind === "profile" ? "Delete this profile?" : "Remove this channel?"}
           onClose={() => setPendingRemoval(null)}
+          extra={isStreaming ? (
+            <ModalNotice tone="danger" icon={<AlertTriangle size={16} />}>{LIVE_EDIT_BLOCKED}</ModalNotice>
+          ) : removalInObs ? (
+            <ModalNotice icon={<AlertTriangle size={16} />}>OBS is set to stream here right now.</ModalNotice>
+          ) : undefined}
           actions={[
             { label: "Cancel", onClick: () => setPendingRemoval(null), variant: "ghost", autoFocus: true },
             pendingRemoval.kind === "profile"
               ? {
                   label: "Delete profile",
                   variant: "danger",
+                  disabled: isStreaming,
                   onClick: () => {
                     const { profile } = pendingRemoval;
                     setPendingRemoval(null);
@@ -1711,6 +1694,7 @@ export default function BroadcastPage() {
               : {
                   label: "Remove channel",
                   variant: "danger",
+                  disabled: isStreaming,
                   onClick: () => {
                     const { personId, channel } = pendingRemoval;
                     setPendingRemoval(null);
@@ -1720,8 +1704,53 @@ export default function BroadcastPage() {
           ]}
         >
           {pendingRemoval.kind === "profile"
-            ? <>Delete profile &ldquo;{pendingRemoval.profile.nickname}&rdquo; and its configured channels?</>
-            : <>Remove &ldquo;{pendingRemoval.channel.name}&rdquo; from this profile?</>}
+            ? <>&ldquo;{pendingRemoval.profile.nickname}&rdquo;{removalChannels > 0 && <>, its {removalChannels === 1 ? "channel" : `${removalChannels} channels`} and the saved stream {removalChannels === 1 ? "key" : "keys"}</>} will be deleted. This can&rsquo;t be undone.</>
+            : <>&ldquo;{pendingRemoval.channel.name}&rdquo; and its saved stream key will be removed from this profile. This can&rsquo;t be undone.</>}
+        </ModalDialog>
+      )}
+
+      {/* ── CONFIRM: DISCARD TYPED CHANGES ── */}
+      {confirmDiscard && (
+        <ModalDialog
+          tone="warning"
+          icon={<AlertTriangle size={26} />}
+          title="Discard your changes?"
+          zIndex={20010}
+          onClose={() => setConfirmDiscard(false)}
+          actions={[
+            { label: "Keep editing", variant: "ghost", autoFocus: true, onClick: () => setConfirmDiscard(false) },
+            { label: "Discard changes", variant: "danger", onClick: closeForms },
+          ]}
+        >
+          What you typed has not been saved.
+        </ModalDialog>
+      )}
+
+      {/* ── WARNING: OBS STILL HOLDS WHAT WAS JUST REMOVED ── */}
+      {staleInObs !== null && (
+        <ModalDialog
+          tone="warning"
+          icon={<AlertTriangle size={26} />}
+          title={`OBS is still set to “${staleInObs}”`}
+          onClose={() => setStaleInObs(null)}
+          actions={deliveryCount > 0 && activeProfile
+            ? [
+                { label: "Not now", variant: "ghost", onClick: () => setStaleInObs(null) },
+                {
+                  label: `Send ${activeProfile.nickname} to OBS`,
+                  variant: "primary",
+                  autoFocus: true,
+                  onClick: () => {
+                    setStaleInObs(null);
+                    void handleApplyActivePersonToObs();
+                  },
+                },
+              ]
+            : [{ label: "OK", variant: "primary", autoFocus: true, onClick: () => setStaleInObs(null) }]}
+        >
+          {deliveryCount > 0 && activeProfile
+            ? "If you start streaming in OBS now, it will still go to the account you removed. Send another profile to replace it."
+            : "If you start streaming in OBS now, it will still go to the account you removed. Add a channel with a stream key, then send it to OBS."}
         </ModalDialog>
       )}
 

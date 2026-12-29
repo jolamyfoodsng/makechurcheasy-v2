@@ -1,6 +1,6 @@
 /* Kept short for a small OBS dock; on a very short one it scrolls inside itself. */
 .mce-modal.dock-obs-connect {
-  padding: 16px;
+  --mce-modal-pad: 16px;
   max-height: 100%;
   overflow-y: auto;
 }

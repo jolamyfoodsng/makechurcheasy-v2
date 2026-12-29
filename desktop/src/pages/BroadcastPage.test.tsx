@@ -19,7 +19,7 @@ describe("BroadcastPage UI & Multi-Platform Streaming Redesign", () => {
     vi.clearAllMocks();
   });
 
-  it("renders profiles panel, active profile header, OBS connection badge, multi-platform hero banner, and channels section", () => {
+  it("renders profiles panel, active profile header, OBS connection badge, page title, and channels section", () => {
     const html = renderToStaticMarkup(<BroadcastPage />);
 
     // Left Column / Profiles Panel
@@ -28,24 +28,20 @@ describe("BroadcastPage UI & Multi-Platform Streaming Redesign", () => {
 
     // Active Profile Card
     expect(html).toMatch(/channel|channels/);
-    expect(html).toMatch(/Connected to OBS|Not Connected to OBS/);
+    expect(html).toMatch(/Connecting to OBS|Connected to OBS|Connect to OBS/);
     expect(html).toContain("Profile Settings");
 
-    // Hero Multi-Platform Banner
-    expect(html).toContain("Stream to multiple platforms");
-    expect(html).toContain("one click");
-    expect(html).toContain("simultaneously");
-    expect(html).toContain("No manual setup");
-    expect(html).toContain("One-click stream");
-    expect(html).toContain("Save multiple profiles");
+    // Page title, without marketing copy
+    expect(html).toContain("Multi-Stream</h1>");
+    expect(html).not.toContain("one click");
+    expect(html).not.toContain("No extra plugins");
     expect(html).toContain("How it works");
     // The diagram lives in the "How it works" modal now, not inline on the page.
     expect(html).not.toContain("broadcast-diagram-svg");
 
     // Channels Section
     expect(html).toContain("Where your stream goes");
-    expect(html).toContain("These platforms will be streamed when you go live in OBS.");
-    expect(html).toContain("Add another channel:");
+    expect(html).toContain("Add another channel");
     expect(html).toContain("YouTube");
     expect(html).toContain("Facebook");
     expect(html).toContain("Instagram");

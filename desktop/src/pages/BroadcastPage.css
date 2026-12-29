@@ -215,12 +215,6 @@
   color: var(--text-secondary);
 }
 
-.broadcast-profile-menu-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
 .broadcast-icon-btn-dots {
   background: transparent;
   border: none;
@@ -324,11 +318,6 @@
   background: var(--surface-hover);
 }
 
-.broadcast-active-profile-channels-count {
-  font-size: 13px;
-  color: var(--text-secondary);
-}
-
 .broadcast-active-profile-card__right {
   display: flex;
   align-items: center;
@@ -380,17 +369,6 @@
   line-height: 1;
 }
 
-.broadcast-obs-status-refresh {
-  color: var(--text-secondary);
-  margin-left: 2px;
-}
-
-.broadcast-manage-profile-wrapper {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
 .broadcast-manage-profile-btn {
   display: inline-flex;
   align-items: center;
@@ -413,11 +391,6 @@
   border-color: var(--border-strong);
 }
 
-.broadcast-dropdown-menu--right {
-  right: 0;
-  left: auto;
-}
-
 /* ── 2. "Stream to multiple platforms with one click" Hero Banner (Solid Color, NO Gradient) ── */
 .broadcast-hero-banner {
   display: flex;
@@ -435,58 +408,6 @@
   width: 100%;
 }
 
-.broadcast-hero-banner__content {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 7px;
-}
-
-.broadcast-hero-title {
-  margin: 0;
-  font-size: 20px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.25;
-  letter-spacing: -0.015em;
-}
-
-.broadcast-hero-highlight {
-  color: var(--accent-blue);
-}
-
-.broadcast-hero-description {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-  line-height: 1.45;
-}
-
-.broadcast-hero-chips {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-  margin-top: 2px;
-}
-
-.broadcast-hero-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px 0 0;
-  color: var(--text-muted);
-  font-size: 12px;
-  font-weight: 500;
-  white-space: nowrap;
-  cursor: default;
-}
-
-.broadcast-hero-chip__icon {
-  color: var(--accent-blue);
-  flex-shrink: 0;
-}
 
 .broadcast-hero-how-it-works-btn {
   display: inline-flex;
@@ -510,13 +431,6 @@
 .broadcast-hero-how-it-works-btn:hover {
   background: var(--primary);
   color: #ffffff;
-}
-
-.broadcast-hero-banner__graphic {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
 }
 
 .broadcast-diagram-svg {
@@ -1086,12 +1000,6 @@
   background: var(--surface-hover);
 }
 
-.broadcast-channel-menu-container {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-
 /* ── Grid View Mode ── */
 .broadcast-channels-grid {
   display: grid;
@@ -1219,139 +1127,6 @@
 }
 
 /* ── 4. Bottom Info Note Box ── */
-.broadcast-cloud-info-box {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-  padding: 14px 18px;
-  background: var(--primary-soft);
-  border: 1px solid var(--primary-soft-border);
-  border-radius: var(--radius);
-  box-sizing: border-box;
-}
-
-.broadcast-cloud-info-box__icon {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  margin-top: 2px;
-}
-
-.broadcast-cloud-info-box__text {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-.broadcast-cloud-info-box__title {
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.broadcast-cloud-info-box__desc {
-  color: var(--text-secondary);
-}
-
-/* ── Dropdown Menus ── */
-.broadcast-dropdown-menu {
-  position: absolute;
-  top: 100%;
-  right: 0;
-  margin-top: 4px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 6px;
-  min-width: 160px;
-  box-shadow: var(--mce-modal-shadow);
-  z-index: 50;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.broadcast-dropdown-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  background: transparent;
-  border: none;
-  color: var(--text-primary);
-  font-size: 13px;
-  cursor: pointer;
-  text-align: left;
-  transition: all 0.12s ease;
-  width: 100%;
-  box-sizing: border-box;
-}
-
-.broadcast-dropdown-item:hover {
-  background: var(--surface-hover);
-  color: var(--text-primary);
-}
-
-.broadcast-dropdown-item--danger {
-  color: var(--error);
-}
-
-.broadcast-dropdown-item--danger:hover {
-  background: var(--error-bg);
-  color: var(--error);
-}
-
-/* Menu buttons written without a class (channel and profile menus) look the same as items. */
-.broadcast-dropdown-menu > button {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  min-height: 32px;
-  padding: 6px 10px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 13px;
-  text-align: left;
-  white-space: nowrap;
-  cursor: pointer;
-  transition: background var(--transition), color var(--transition);
-}
-
-.broadcast-dropdown-menu > button svg {
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.broadcast-dropdown-menu > button:hover:not(:disabled) {
-  background: var(--surface-hover);
-}
-
-.broadcast-page .broadcast-dropdown-menu > button:disabled,
-.broadcast-dropdown-menu > button:disabled {
-  opacity: 1;
-  color: var(--text-disabled);
-  cursor: not-allowed;
-}
-
-.broadcast-dropdown-menu > button:disabled svg {
-  color: var(--text-disabled);
-}
-
-.broadcast-dropdown-menu > .broadcast-dropdown-item--danger,
-.broadcast-dropdown-menu > .broadcast-dropdown-item--danger svg {
-  color: var(--error);
-}
-
-.broadcast-dropdown-menu > .broadcast-dropdown-item--danger:hover:not(:disabled) {
-  background: var(--error-bg);
-}
 
 /* ── Toast Notifications ── */
 .broadcast-toast {
@@ -1426,16 +1201,58 @@
 
 .broadcast-form-input,
 .broadcast-form-select {
-  padding: 10px 14px;
+  min-height: 36px;
+  padding: 8px 10px;
   background: var(--input-bg);
   border: 1px solid var(--border);
   border-radius: var(--radius);
   color: var(--text-primary);
-  font-size: 13.5px;
+  font-size: 13px;
+  line-height: 1.4;
   outline: none;
-  transition: border-color 0.15s ease;
+  transition: border-color var(--transition);
   width: 100%;
   box-sizing: border-box;
+}
+
+/* macOS draws its own short dropdown unless told not to, so it never lined up with the text boxes. */
+.broadcast-form-select {
+  -webkit-appearance: none;
+  appearance: none;
+  padding-right: 32px;
+  background-color: var(--surface-dark);
+}
+
+.broadcast-form-select-wrap {
+  position: relative;
+  display: flex;
+}
+
+.broadcast-form-select-wrap > svg {
+  position: absolute;
+  top: 50%;
+  right: 10px;
+  transform: translateY(-50%);
+  color: var(--text-muted);
+  pointer-events: none;
+}
+
+.broadcast-form-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--danger-text);
+}
+
+.broadcast-form-error svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.broadcast-form-input[aria-invalid="true"] {
+  border-color: var(--error);
 }
 
 .broadcast-form-input:focus,
@@ -1453,6 +1270,9 @@
   background: transparent;
   border: none;
   color: var(--accent-blue);
+  min-height: 24px;
+  padding: 0 4px;
+  margin-right: -4px;
   font-size: 12px;
   display: inline-flex;
   align-items: center;
@@ -1461,7 +1281,7 @@
 }
 
 .broadcast-form-toggle-link:hover {
-  color: var(--accent-blue);
+  text-decoration: underline;
 }
 
 .broadcast-color-picker {
@@ -1490,7 +1310,7 @@
   background: rgba(var(--primary-rgb), 0.08);
   border: 1px solid rgba(var(--primary-rgb), 0.2);
   border-radius: var(--radius);
-  font-size: 12.5px;
+  font-size: 12px;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -1508,9 +1328,10 @@
   color: var(--accent-blue);
   background: transparent;
   border: none;
+  min-height: 24px;
   padding: 0;
   cursor: pointer;
-  font-size: 12.5px;
+  font-size: 12px;
 }
 
 .broadcast-key-guide__link:hover {
@@ -1611,15 +1432,6 @@
     gap: 18px;
   }
 
-  .broadcast-hero-banner__graphic {
-    width: 100%;
-    justify-content: center;
-  }
-
-  .broadcast-hero-br {
-    display: none;
-  }
-
   /* 4. Channels Card (Bottom) */
   .broadcast-channels-card {
     padding: 16px;
@@ -1698,13 +1510,9 @@
   container-type: inline-size;
 }
 .broadcast-hero-banner { background: transparent; border: 0; padding: 0 0 8px; box-shadow: none; }
-.broadcast-hero-title { font-size: 24px; }
-.broadcast-hero-description { max-width: 900px; color: var(--broadcast-muted); }
-.broadcast-hero-chips { margin-top: 12px; }
 .broadcast-main-container { align-items: stretch; gap: 20px; }
 .broadcast-profiles-panel { width: 280px; padding: 20px 16px; background: var(--broadcast-surface); border-color: var(--broadcast-border); border-radius: var(--radius); }
 .broadcast-panel-title { font-size: 24px; letter-spacing: -.025em; }
-.broadcast-profiles-description { margin: -4px 4px 8px; color: var(--broadcast-muted); font-size: 14px; line-height: 1.6; }
 .broadcast-profile-card { padding: 0 8px 0 0; gap: 0; min-height: 82px; border-radius: var(--radius); background: var(--surface-raised); border-color: var(--broadcast-border); }
 .broadcast-profile-card--selected { background: var(--primary-soft); border-color: var(--primary); box-shadow: none; }
 .broadcast-profile-select { display: flex; align-items: center; gap: 14px; flex: 1; min-width: 0; padding: 14px; border: 0; background: transparent; color: inherit; text-align: left; font: inherit; cursor: pointer; border-radius: var(--radius); }
@@ -1712,21 +1520,18 @@
 .broadcast-profile-info { flex: 1; min-width: 0; }
 .broadcast-profile-name { font-size: 14px; white-space: normal; overflow-wrap: anywhere; line-height: 1.4; }
 .broadcast-profile-count { color: var(--text-muted); }
-.broadcast-profile-chevron { flex-shrink: 0; color: var(--text-muted); }
-.broadcast-profile-card .broadcast-profile-menu-wrapper { align-self: center; }
+.broadcast-profile-card .broadcast-icon-btn-dots { align-self: center; }
 .broadcast-profile-card .broadcast-icon-btn-dots { width: 24px; min-width: 24px; }
 .broadcast-active-profile-card { background: var(--broadcast-surface); border-color: var(--broadcast-border); border-radius: var(--radius); padding: 24px; flex-wrap: wrap; }
 .broadcast-active-avatar { width: 64px; height: 64px; font-size: 25px; box-shadow: none; }
 .broadcast-active-profile-name { font-size: 26px; letter-spacing: -.025em; }
 .broadcast-active-profile-card__left { flex: 1; }
-.broadcast-active-profile-channels-count { font-size: 14px; color: var(--broadcast-muted); }
 .broadcast-active-profile-card__right { flex-wrap: wrap; }
 .broadcast-obs-status-btn, .broadcast-manage-profile-btn { min-height: 44px; background: var(--surface-raised); color: var(--text-primary); border-color: var(--broadcast-border); font-size: 13px; }
 .broadcast-channels-card { background: var(--broadcast-surface); border-color: var(--broadcast-border); border-radius: var(--radius); padding: 20px; gap: 20px; }
 .broadcast-destinations-summary { display: flex; flex-direction: column; gap: 8px; font-size: 13px; }
 .broadcast-destinations-heading { display: flex; justify-content: space-between; align-items: center; gap: 20px; }
 .broadcast-destinations-heading-copy { display: flex; align-items: center; gap: 16px; min-width: 0; }
-.broadcast-destinations-heading-copy img { flex-shrink: 0; }
 .broadcast-destinations-heading h2 { margin: 0 0 4px; font-size: 20px; font-weight: 700; letter-spacing: -.02em; }
 .broadcast-destinations-heading p { margin: 0; font-size: 14px; line-height: 1.5; color: var(--broadcast-muted); }
 .broadcast-destinations-headline { padding-left: 58px; font-size: 12px; }
@@ -1735,7 +1540,6 @@
 .broadcast-destination-list { display: flex; flex-direction: column; gap: 10px; }
 .broadcast-destination-row { display: grid; grid-template-columns: minmax(180px, 1fr) minmax(150px, 220px) auto; align-items: center; gap: 18px; padding: 12px 14px; min-height: 82px; background: var(--surface-raised); border: 1px solid var(--broadcast-border); border-radius: var(--radius); }
 .broadcast-destination-identity { display: flex; align-items: center; gap: 14px; min-width: 0; }
-.broadcast-destination-number { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--text-muted); }
 .broadcast-destination-logo { display: flex; flex-shrink: 0; }
 .broadcast-destination-meta { min-width: 0; }
 .broadcast-destination-name { display: flex; align-items: center; gap: 5px; font-size: 14px; font-weight: 600; }
@@ -1744,12 +1548,7 @@
 .broadcast-destination-status { display: flex; align-items: center; gap: 8px; color: var(--broadcast-muted); font-size: 12px; line-height: 1.4; }
 .broadcast-destination-status i { display: block; width: 9px; height: 9px; flex-shrink: 0; border-radius: 50%; background: currentColor; }
 .broadcast-destination-status--ready { color: var(--success); }
-.broadcast-destination-status--error, .broadcast-key-missing { color: var(--error); }
-.broadcast-stream-key { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-width: 0; min-height: 56px; padding: 6px 8px 6px 12px; border: 1px solid var(--broadcast-border); border-radius: var(--radius); }
-.broadcast-stream-key-value { display: flex; flex-direction: column; min-width: 0; gap: 2px; color: var(--broadcast-muted); font-size: 12px; }
-.broadcast-key-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; letter-spacing: 2px; }
-.broadcast-key-reveal { display: flex; align-items: center; justify-content: center; min-width: 36px; height: 40px; border: 0; border-radius: var(--radius); background: transparent; color: var(--broadcast-muted); cursor: pointer; }
-.broadcast-add-key { min-height: 38px; flex-shrink: 0; border: 1px solid var(--broadcast-border); border-radius: var(--radius); padding: 0 10px; background: var(--surface-raised); color: var(--text-primary); font: inherit; font-size: 12px; cursor: pointer; }
+.broadcast-destination-status--error { color: var(--error); }
 .broadcast-destination-actions { display: flex; align-items: center; gap: 18px; }
 .broadcast-channel-toggle { width: 52px; height: 44px; border: 0; padding: 8px 4px; background: transparent; position: relative; cursor: pointer; flex-shrink: 0; }
 .broadcast-channel-toggle::before { content: ""; position: absolute; inset: 8px 0; border-radius: 20px; background: var(--border-strong); }
@@ -1757,15 +1556,14 @@
 .broadcast-channel-toggle-thumb { position: relative; z-index: 1; display: block; width: 22px; height: 22px; border-radius: 50%; background: #ffffff; box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2); transition: transform 150ms ease; }
 .broadcast-channel-toggle--checked .broadcast-channel-toggle-thumb { transform: translateX(22px); background: #ffffff; }
 .broadcast-destination-menu { width: 40px; min-height: 44px; display: flex; align-items: center; justify-content: center; background: transparent; color: var(--text-primary); border: 1px solid var(--broadcast-border); border-radius: var(--radius); cursor: pointer; }
-.broadcast-channel-menu-container { position: relative; }
 .broadcast-add-another-strip { flex-direction: column; align-items: stretch; gap: 12px; border-color: var(--broadcast-border); }
 .broadcast-add-another-label { color: var(--broadcast-muted); font-size: 14px; }
 .broadcast-add-another-buttons { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
 .broadcast-pill-btn { justify-content: center; min-height: 46px; padding: 8px; border-radius: var(--radius); font-size: 13px; gap: 10px; background: var(--surface-raised); color: var(--text-primary); border-color: var(--broadcast-border); }
 .broadcast-pill-btn svg { flex-shrink: 0; width: 22px; height: 22px; }
-.broadcast-cloud-info-box { padding: 20px 24px; border-radius: var(--radius); gap: 20px; }
-.broadcast-cloud-info-box__icon svg { width: 28px; height: 28px; }
-.broadcast-cloud-info-box__desc { color: var(--broadcast-muted); line-height: 1.6; }
+.broadcast-page { --mce-focus-ring: var(--accent-blue); }
+.broadcast-obs-settings-btn { width: 36px; min-height: 36px; flex-shrink: 0; display: inline-flex; align-items: center; justify-content: center; background: var(--surface-raised); color: var(--text-secondary); border: 1px solid var(--broadcast-border); border-radius: var(--radius); cursor: pointer; }
+.broadcast-obs-settings-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text-primary); }
 .broadcast-page button:focus-visible { outline: 2px solid var(--primary); outline-offset: 3px; }
 .broadcast-page button:disabled { cursor: not-allowed; opacity: .45; }
 @container (max-width: 1150px) {
@@ -1774,7 +1572,6 @@
   .broadcast-profile-avatar { width: 38px; height: 38px; font-size: 16px; }
   .broadcast-active-profile-card__right { width: 100%; }
   .broadcast-destination-row { grid-template-columns: minmax(0, 1fr) auto; gap: 10px 16px; }
-  .broadcast-stream-key { grid-column: 1; grid-row: 2; }
   .broadcast-destination-actions { grid-column: 2; grid-row: 1 / 3; }
   .broadcast-add-another-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
@@ -1783,7 +1580,6 @@
   .broadcast-profiles-panel { width: 100%; }
   .broadcast-profiles-list { display: flex; flex-direction: row; overflow-x: auto; padding: 4px; }
   .broadcast-profile-card { flex: 0 0 235px; }
-  .broadcast-profiles-description { margin-bottom: 0; }
   .broadcast-main-workspace { width: 100%; }
   .broadcast-active-profile-card { padding: 18px; }
   .broadcast-active-profile-name { font-size: 23px; }
@@ -1796,26 +1592,18 @@
   .broadcast-channels-card { padding: 14px; }
   .broadcast-destination-row { padding: 10px; gap: 10px; }
   .broadcast-destination-identity { gap: 10px; }
-  .broadcast-destination-number { display: none; }
   .broadcast-destination-logo svg { width: 32px; height: 32px; }
   .broadcast-destination-actions { gap: 6px; grid-row: 2; }
   .broadcast-destination-identity { grid-column: 1 / -1; }
   .broadcast-active-profile-card__right { flex-direction: column; align-items: stretch; }
   .broadcast-manage-profile-btn { width: 100%; justify-content: center; }
   .broadcast-add-another-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .broadcast-cloud-info-box { padding: 16px; gap: 12px; }
-  .broadcast-hero-title { font-size: 22px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .broadcast-page *, .broadcast-page *::before { animation: none !important; transition: none !important; }
 }
 
 .broadcast-obs-banner { margin: 0 0 16px; }
-.broadcast-obs-banner--ok {
-  border-color: var(--success-border);
-  background: var(--success-bg);
-}
-.broadcast-obs-banner--ok .app-banner__content svg { color: var(--success); flex-shrink: 0; margin-top: 1px; }
 .broadcast-main-container--obs-wait {
   opacity: 0.55;
   pointer-events: none;
@@ -1840,19 +1628,10 @@
   border-radius: var(--radius);
   background: var(--surface-raised);
 }
-.broadcast-add-another-heading {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
 .broadcast-add-another-label {
   font-size: 14px;
   font-weight: 700;
   color: var(--text-primary);
-}
-.broadcast-add-another-hint {
-  font-size: 12px;
-  color: var(--text-muted);
 }
 .broadcast-add-another-buttons .broadcast-pill-btn {
   background: var(--surface);
@@ -1898,81 +1677,80 @@
 }
 
 /*
- * Compact layout: at the app's normal window size a profile with a few channels fits without
- * scrolling. Every control stays on the page; only the spacing and the line count shrink.
+ * Workspace spacing: 16px between sections, 12px between rows, 20px above the add buttons, and
+ * 4px inside a title pair, so groups read as groups. One to four channels fit without scrolling
+ * at the app's normal window size.
  */
-.broadcast-page { padding: 12px 24px; gap: 12px; }
+/* Same body space as the Dashboard: the 8px/16px frame, then the shared .app-page__inner--wide. */
+.broadcast-page { padding: 8px 16px; gap: 0; scrollbar-gutter: stable; }
+.broadcast-page__inner { display: flex; flex-direction: column; gap: 16px; }
 /* The page fills the space under the top bar and scrolls by itself only when there is more than fits. */
 .app-content--fixed-viewport > .broadcast-page { flex: 1 1 0; min-height: 0; }
-.broadcast-page > * { flex-shrink: 0; }
-.broadcast-hero-banner { align-items: center; margin: 0; padding: 0; }
-.broadcast-hero-banner__content { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 16px; }
-.broadcast-hero-title { font-size: 20px; }
-.broadcast-hero-description { grid-column: 1 / -1; order: 1; }
-.broadcast-hero-chips { margin: 0; gap: 4px; }
-.broadcast-hero-chip { gap: 4px; padding-right: 6px; font-size: 11px; }
-.broadcast-hero-banner > .broadcast-hero-how-it-works-btn { align-self: center; }
+.broadcast-page > *, .broadcast-page__inner > * { flex-shrink: 0; }
+.broadcast-hero-banner { align-items: center; min-height: 34px; margin: 0; padding: 0; }
+.broadcast-hero-banner > .broadcast-hero-how-it-works-btn { align-self: center; min-height: 34px; background: transparent; border-color: var(--border); color: var(--text-secondary); }
+.broadcast-hero-banner > .broadcast-hero-how-it-works-btn:hover { background: var(--surface-hover); color: var(--text-primary); }
 .broadcast-free-notice, .broadcast-obs-banner { margin: 0; }
 .broadcast-main-container { gap: 16px; }
-.broadcast-main-workspace { gap: 12px; }
-.broadcast-profiles-panel { padding: 14px 12px; gap: 10px; }
-.broadcast-panel-title { font-size: 18px; }
-.broadcast-profiles-description { margin: 0; font-size: 12px; line-height: 1.4; }
+.broadcast-main-workspace { gap: 16px; }
+.broadcast-profiles-panel { width: 260px; padding: 16px; gap: 16px; }
+.broadcast-panel-title { font-size: 16px; letter-spacing: -.01em; }
+.broadcast-add-profile-btn { min-height: 34px; background: var(--surface-raised); border: 1px solid var(--border); color: var(--text-primary); }
+.broadcast-add-profile-btn:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
 .broadcast-profiles-list { gap: 8px; }
-.broadcast-profile-card { min-height: 56px; }
-.broadcast-profile-select { gap: 10px; padding: 8px; }
-.broadcast-profile-avatar { width: 34px; height: 34px; font-size: 14px; }
-.broadcast-profile-name { line-height: 1.3; overflow-wrap: break-word; }
-.broadcast-active-profile-card { padding: 10px 16px; gap: 8px 16px; }
-.broadcast-active-avatar { width: 40px; height: 40px; font-size: 16px; }
+.broadcast-profile-card { min-height: 60px; }
+.broadcast-profile-select { gap: 12px; padding: 10px 4px 10px 12px; }
+.broadcast-profile-avatar { width: 34px; height: 34px; font-size: 13px; }
+.broadcast-profile-name { line-height: 1.35; overflow-wrap: break-word; }
+.broadcast-profile-count { margin-top: 2px; font-size: 12px; }
+.broadcast-profile-card .broadcast-icon-btn-dots { width: 32px; min-width: 32px; min-height: 32px; }
+.broadcast-active-profile-card { padding: 14px 20px; gap: 12px 16px; }
+.broadcast-active-avatar { width: 40px; height: 40px; font-size: 15px; }
 .broadcast-active-profile-name { font-size: 18px; }
-.broadcast-active-profile-meta { gap: 0; }
-.broadcast-active-profile-channels-count { font-size: 12px; }
 .broadcast-active-profile-card__right { width: auto; flex-shrink: 1; gap: 8px; }
 .broadcast-obs-status-btn, .broadcast-manage-profile-btn { min-height: 36px; padding: 6px 12px; }
-.broadcast-channels-card { padding: 14px 16px; gap: 12px; }
-.broadcast-destinations-summary { gap: 4px; }
-.broadcast-destinations-heading-copy { gap: 12px; }
-.broadcast-destinations-heading-copy img { width: 36px; height: 36px; }
-.broadcast-destinations-heading h2 { margin: 0; font-size: 17px; }
-.broadcast-destinations-heading p { font-size: 13px; line-height: 1.4; }
-.broadcast-destinations-headline { padding-left: 48px; }
+.broadcast-obs-status-btn--static { display: inline-flex; align-items: center; background: transparent; border-color: transparent; color: var(--text-secondary); cursor: default; }
+.broadcast-obs-status-btn--static:hover { background: transparent; border-color: transparent; }
+.broadcast-channels-card { padding: 20px; gap: 16px; }
+.broadcast-destinations-heading { align-items: flex-start; }
+.broadcast-destinations-heading-copy { flex-direction: column; align-items: flex-start; gap: 4px; }
+.broadcast-destinations-heading h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.35; letter-spacing: -.01em; color: var(--text-primary); }
+.broadcast-destinations-heading p { font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.broadcast-destinations-heading .broadcast-destinations-headline { padding: 0; font-weight: 600; }
+.broadcast-destinations-heading .broadcast-destinations-headline--muted { color: var(--text-secondary); }
+.broadcast-destinations-heading .broadcast-destinations-headline--ready { color: var(--success); }
+.broadcast-destinations-heading .broadcast-destinations-headline--warning { color: var(--warning); }
+.broadcast-destinations-heading .broadcast-destinations-headline--error { color: var(--error); }
+.broadcast-add-hours { margin-left: 8px; padding: 4px 0; background: none; border: 0; font: inherit; font-weight: 600; color: var(--primary); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.broadcast-add-hours:hover { color: var(--primary-hover); }
+.broadcast-add-hours:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; border-radius: 4px; }
 .broadcast-send-obs { min-height: 40px; }
-.broadcast-destination-list { gap: 8px; }
-.broadcast-destination-row { grid-template-columns: minmax(0, 1fr) minmax(140px, 200px) auto; gap: 12px; min-height: 60px; padding: 6px 12px; }
-.broadcast-destination-identity { gap: 10px; }
-.broadcast-destination-logo svg { width: 34px; height: 34px; }
-.broadcast-destination-name { line-height: 1.3; }
+.broadcast-send-obs--quiet { background: var(--surface-raised); border-color: var(--border); color: var(--text-primary); }
+.broadcast-send-obs--quiet:hover:not(:disabled) { background: var(--surface-hover); border-color: var(--border-strong); }
+.broadcast-destination-list { gap: 12px; }
+.broadcast-destination-row { grid-template-columns: minmax(0, 1fr) auto; gap: 16px; min-height: 68px; padding: 12px 16px; }
+.broadcast-destination-identity { grid-column: auto; gap: 14px; }
+.broadcast-destination-logo svg { width: 36px; height: 36px; }
+.broadcast-destination-meta { display: flex; flex-direction: column; gap: 4px; }
+.broadcast-destination-name { line-height: 1.35; }
 .broadcast-destination-name > span { white-space: normal; overflow-wrap: anywhere; }
-.broadcast-stream-key { grid-area: auto; min-height: 44px; padding: 2px 4px 2px 10px; }
-.broadcast-stream-key-value { gap: 0; }
-.broadcast-destination-actions { grid-area: auto; gap: 10px; }
-.broadcast-destination-menu { width: 36px; min-height: 40px; }
-.broadcast-add-another-strip { padding: 10px 12px; gap: 8px; }
-.broadcast-add-another-heading { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-.broadcast-add-another-buttons { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
-.broadcast-pill-btn { min-height: 38px; padding: 4px 6px; gap: 6px; }
+.broadcast-destination-name button { min-height: 20px; margin-block: -5px; padding-block: 5px; }
+.broadcast-destination-actions { grid-area: auto; gap: 12px; }
+.broadcast-destination-menu { width: 36px; min-height: 36px; background: transparent; border-color: transparent; }
+.broadcast-destination-menu:hover { background: var(--surface-hover); }
+.broadcast-add-another-strip { margin-top: 4px; padding: 0; gap: 10px; border: 0; background: transparent; }
+.broadcast-add-another-label { font-size: 13px; font-weight: 600; color: var(--text-secondary); }
+/* Each button is as wide as its name needs, so long names never touch the edge. */
+.broadcast-add-another-buttons { display: flex; flex-wrap: wrap; gap: 8px; }
+.broadcast-add-another-buttons .broadcast-pill-btn { flex: 1 1 auto; width: auto; min-height: 38px; padding: 0 12px; gap: 8px; border-color: var(--border); }
 .broadcast-pill-btn svg { width: 18px; height: 18px; }
-.broadcast-cloud-info-box { align-items: center; padding: 8px 14px; gap: 10px; }
-.broadcast-cloud-info-box__icon svg { width: 18px; height: 18px; }
-.broadcast-cloud-info-box__text { flex-direction: row; flex-wrap: wrap; align-items: baseline; gap: 0 8px; }
-.broadcast-cloud-info-box__desc { font-size: 12px; line-height: 1.4; }
 @container (max-width: 1150px) {
   .broadcast-profiles-panel { width: 240px; }
-  .broadcast-add-another-buttons .broadcast-pill-btn { font-size: 12px; }
   .broadcast-add-another-buttons .broadcast-pill-btn .broadcast-pill-btn__plus { display: none; }
+  .broadcast-add-another-buttons { gap: 6px; }
+  .broadcast-add-another-buttons .broadcast-pill-btn { padding: 0 9px; gap: 6px; font-size: 12px; }
 }
 @container (max-width: 780px) {
-  .broadcast-hero-banner { align-items: flex-start; gap: 8px; }
-  .broadcast-hero-banner__content { display: flex; align-items: flex-start; gap: 4px; }
-  .broadcast-hero-chips { display: none; }
-  .broadcast-hero-banner > .broadcast-hero-how-it-works-btn { align-self: flex-start; }
+  .broadcast-hero-banner { flex-direction: row; }
   .broadcast-profiles-panel { width: 100%; }
-  .broadcast-profiles-description { display: none; }
-  .broadcast-destinations-headline { padding-left: 0; }
-}
-@container (max-width: 600px) {
-  .broadcast-destination-row { grid-template-columns: minmax(0, 1fr) auto; }
-  .broadcast-destination-identity { grid-column: 1 / -1; }
-  .broadcast-add-another-buttons { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }

@@ -28,7 +28,7 @@
   border-radius: 50%;
   background: var(--primary-soft);
   border: 1px solid var(--primary-soft-border);
-  color: var(--accent-blue);
+  color: var(--text-primary);
   font-size: 12px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;

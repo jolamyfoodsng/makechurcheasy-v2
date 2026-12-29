@@ -1,0 +1,73 @@
+/* ActionMenu.css — the list opened by ActionMenu.tsx. Drawn on the page body. */
+.action-menu {
+  --mce-focus-ring: var(--accent-blue);
+  position: fixed;
+  z-index: 1000;
+  box-sizing: border-box;
+  min-width: 180px;
+  max-height: calc(100vh - 16px);
+  padding: 4px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  box-shadow: var(--mce-modal-shadow);
+}
+
+.action-menu__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  min-height: 34px;
+  flex-shrink: 0;
+  padding: 4px 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 13px;
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+/* The shared ring sits outside the button; here it would be cut off by the list's edge. */
+body .action-menu .action-menu__item:focus-visible {
+  outline-offset: -2px !important;
+}
+
+.action-menu__item svg {
+  flex-shrink: 0;
+  color: var(--text-muted);
+}
+
+.action-menu__item:hover:not(:disabled) {
+  background: var(--surface-hover);
+}
+
+.action-menu__item:disabled,
+.action-menu__item:disabled svg {
+  color: var(--text-disabled);
+  cursor: not-allowed;
+}
+
+.action-menu__item--danger:not(:disabled),
+.action-menu__item--danger:not(:disabled) svg {
+  color: var(--danger-text);
+}
+
+.action-menu__item--danger:hover:not(:disabled) {
+  background: var(--error-bg);
+}
+
+.action-menu__divider {
+  flex-shrink: 0;
+  height: 1px;
+  margin: 4px;
+  background: var(--border-subtle);
+}

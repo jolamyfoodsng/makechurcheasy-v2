@@ -100,7 +100,7 @@ export const PLATFORM_INFO: Record<
   custom: {
     label: "Custom RTMP",
     icon: "cell_tower",
-    defaultServer: "rtmp://custom.server.com/live",
+    defaultServer: "", // The church types its own; there is no usual one.
     color: "#F59E0B",
     serviceType: "rtmp_custom",
   },

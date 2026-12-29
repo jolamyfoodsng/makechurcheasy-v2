@@ -189,6 +189,28 @@ export async function verifyFlutterwaveTransaction(transactionId: string) {
   );
 }
 
+/** Flutterwave answers an unknown transaction with an error; that is a normal "not paid" answer here. */
+async function orNullWhenMissing(request: Promise<FlutterwaveTransaction>): Promise<FlutterwaveTransaction | null> {
+  try {
+    return await request;
+  } catch (error) {
+    if (error instanceof FlutterwaveError && (error.statusCode === 404 || /no transaction|not found|not exist/i.test(error.message))) return null;
+    throw error;
+  }
+}
+
+export function findFlutterwaveTransactionById(transactionId: string) {
+  return orNullWhenMissing(verifyFlutterwaveTransaction(transactionId));
+}
+
+/** Looks a payment up by our own checkout reference, so no transaction ID is needed. */
+export function findFlutterwaveTransactionByReference(reference: string) {
+  return orNullWhenMissing(flutterwaveRequest<FlutterwaveTransaction>(
+    `/transactions/verify_by_reference?tx_ref=${encodeURIComponent(reference)}`,
+    { method: "GET" },
+  ));
+}
+
 function timingSafeEqual(left: string, right: string) {
   const leftBuffer = Buffer.from(left);
   const rightBuffer = Buffer.from(right);

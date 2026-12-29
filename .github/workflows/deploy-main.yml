@@ -65,6 +65,11 @@ jobs:
           if [ -n "$PAYSTACK_SECRET_KEY" ]; then
             printf '%s' "$PAYSTACK_SECRET_KEY" | npx wrangler secret put PAYSTACK_SECRET_KEY
           fi
+          if [ -n "$FLW_SECRET_HASH" ]; then
+            printf '%s' "$FLW_SECRET_HASH" | npx wrangler secret put FLW_SECRET_HASH
+          else
+            echo "::warning::PROD_FLW_SECRET_HASH is not set. Flutterwave webhooks will be rejected."
+          fi
           if [ -n "$BACHS_WEBHOOK_SECRET" ]; then
             printf '%s' "$BACHS_WEBHOOK_SECRET" | npx wrangler secret put BACHS_WEBHOOK_SECRET
           fi
@@ -73,6 +78,7 @@ jobs:
           FLW_PUBLIC_KEY: ${{ secrets.PROD_FLW_PUBLIC_KEY }}
           FLW_SECRET_KEY: ${{ secrets.PROD_FLW_SECRET_KEY }}
           FLW_ENCRYPTION_KEY: ${{ secrets.PROD_FLW_ENCRYPTION_KEY }}
+          FLW_SECRET_HASH: ${{ secrets.PROD_FLW_SECRET_HASH }}
           CLOUDFLARE_STREAM_ACCOUNT_ID: ${{ secrets.PROD_CLOUDFLARE_STREAM_ACCOUNT_ID }}
           CLOUDFLARE_STREAM_API_TOKEN: ${{ secrets.PROD_CLOUDFLARE_STREAM_API_TOKEN }}
           BACHS_SECRET_KEY: ${{ secrets.PROD_BACHS_SECRET_KEY }}

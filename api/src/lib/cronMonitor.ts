@@ -31,6 +31,7 @@ export interface CronRunRecord {
  */
 const EXPECTED_PER_DAY: Record<string, number> = {
   userTrialAndPayments: 96,
+  flutterwavePayments: 96,
   broadcastDispatch: 96,
   liveSessionReminders: 96,
   subscriptionLifecycle: 1,
@@ -47,6 +48,7 @@ const EXPECTED_PER_DAY: Record<string, number> = {
 
 const STEP_LABELS: Record<string, string> = {
   userTrialAndPayments: "Trial and payment reminders (every 15 min)",
+  flutterwavePayments: "Flutterwave payment check (every 15 min)",
   broadcastDispatch: "Scheduled broadcast emails (every 15 min)",
   liveSessionReminders: "Live help reminders (every 15 min)",
   subscriptionLifecycle: "Renewals, auto-charges and expiry (02:00)",

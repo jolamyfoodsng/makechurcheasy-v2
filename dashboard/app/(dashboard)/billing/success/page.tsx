@@ -219,7 +219,7 @@ function SuccessPageContent() {
           if (attempt < 4) await new Promise((resolve) => window.setTimeout(resolve, 1500));
         }
         setStatus("error");
-        setErrorMsg("Flutterwave is still confirming the payment. Check Billing in a moment; access is added after verification.");
+        setErrorMsg("Your payment is still being confirmed. You can close this page: we will turn on your plan and email you as soon as it clears.");
         return;
       }
 

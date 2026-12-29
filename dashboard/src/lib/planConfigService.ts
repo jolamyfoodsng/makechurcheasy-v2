@@ -45,6 +45,7 @@ export interface PlanEntitlements {
   campusManagement: boolean;
   slideshow: boolean;
   countdowns: boolean;
+  countdownTemplates?: number;
 }
 
 export interface PlanPricing {

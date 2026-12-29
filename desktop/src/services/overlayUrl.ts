@@ -92,6 +92,15 @@ export function resolveOverlayAssetUrl(value: string | undefined): string {
   return trimmed;
 }
 
+/**
+ * Address for showing an uploaded file in the Dock. A bare `/uploads/…` path only works when the page
+ * comes from the local server (the Dock inside OBS), not in the vMix Dock window. Anything else is
+ * returned as it is.
+ */
+export function toShownUploadUrl(value: string): string {
+  return value.startsWith("/uploads/") ? `${getOverlayBaseUrlSync()}${value}` : value;
+}
+
 export function setOverlayBaseUrlOverride(baseUrl: string | null): void {
   const trimmed = String(baseUrl || "").trim().replace(/\/+$/, "");
   _overrideBaseUrl = trimmed || null;

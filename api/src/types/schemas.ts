@@ -572,6 +572,8 @@ export interface PlanEntitlements {
   slideshow: boolean;
   /** Can use countdowns */
   countdowns: boolean;
+  /** Ready-made countdown and clock designs open on the plan (the first N of each). -1 = all */
+  countdownTemplates?: number;
 }
 
 /** Per-currency pricing. NGN amounts in whole naira. USD amounts in dollars. */

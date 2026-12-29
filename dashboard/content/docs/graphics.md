@@ -1,6 +1,6 @@
 ---
 title: Lower thirds and broadcast graphics
-description: Introduce speakers, show announcements and add branded graphics over your video, from the graphics library, the OBS dock or Studio mode.
+description: Introduce speakers, show announcements and add branded graphics over your video, from the graphics library, the OBS or vMix dock, or Studio mode.
 nav: Lower thirds and graphics
 group: Present on Sunday
 order: 4
@@ -32,6 +32,10 @@ Animated graphics have a **Hold (seconds)** setting: how long they stay before a
 
 > [!TIP] Don't see your new graphic in the dock?
 > Right-click inside the dock in OBS and choose **Refresh**.
+
+## Show it in vMix
+
+Open the [vMix Dock](/docs/vmix-setup), go to **Ministry → Lower Thirds**, choose your graphic and send it. With **vMix titles** output, graphics play on their own input, **MCE Graphics**.
 
 ## Which graphics your plan includes
 

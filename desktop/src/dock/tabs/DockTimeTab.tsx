@@ -12,6 +12,8 @@ import { ensureObsConnected } from "../obsConnectionGuard";
 import { readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
 import DockCountdownsTab from "./DockCountdownsTab";
 import { CLOCK_TEMPLATES, isSvgClockTheme, renderClockScene } from "../clockFaces";
+import { showUpgradeModal } from "../dockEntitlement";
+import { isClockDesignLocked, lockedTimeDesignMessage } from "../../countdowns/timeLocks";
 import {
   DOCK_TIME_LOWER_THIRD_SOURCE_NAME,
   DOCK_TIME_SOURCE_NAME,
@@ -539,6 +541,7 @@ function ClockCard({
   onPush,
   onBlank,
   singleCard,
+  onUnlock,
 }: {
   option: ClockThemeOption;
   clock: ClockSettings;
@@ -553,6 +556,8 @@ function ClockCard({
   onBlank: () => void;
   /** The lower-third card: options always open and the buttons at the very bottom. */
   singleCard?: boolean;
+  /** Set when the plan locks this design: the card only offers the upgrade. */
+  onUnlock?: () => void;
 }) {
   const { t } = useTranslation();
   const [editingTime, setEditingTime] = useState(false);
@@ -640,11 +645,20 @@ function ClockCard({
         <span className="dock-clock-card__name">{option.name}</span>
         {isLive ? (
           <span className="dock-time-live">{t("common.live", "Live")}</span>
+        ) : onUnlock ? (
+          <Icon name="lock" size={14} />
         ) : (
           <span className="dock-clock-card__source">{isSetTime ? t("time.setTime", "Set time") : t("time.automatic", "Automatic")}</span>
         )}
       </div>
 
+      {onUnlock ? (
+        <div className="dock-clock-card__actions">
+          <button type="button" className="dock-btn dock-btn--small" onClick={onUnlock} aria-label={`${t("themes.upgradeToUnlock", "Upgrade to unlock")}: ${option.name}`}>
+            {t("themes.upgradeToUnlock", "Upgrade to unlock")}
+          </button>
+        </div>
+      ) : (<>
       {editingTime ? (
         <div className="dock-clock-card__edit">
           <div className="dock-time-mode-switch" role="group" aria-label={t("time.clockTimeSource", "Clock time")}>
@@ -760,6 +774,7 @@ function ClockCard({
       </div>
 
       {actions}
+      </>)}
     </div>
   );
 }
@@ -837,8 +852,11 @@ function parseOptionsPresetKey(key: string): Partial<ClockSettings> {
 
 export default function DockTimeTab({
   presentationOutputTarget = "obs",
+  designLimit = -1,
 }: {
   presentationOutputTarget?: DockPresentationOutputTarget;
+  /** Ready-made designs the plan opens, of each kind (-1 = all). */
+  designLimit?: number;
 } = {}) {
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
@@ -1115,6 +1133,9 @@ export default function DockTimeTab({
             {CLOCK_CARD_THEMES.map((option) => (
               <ClockCard
                 key={option.id}
+                onUnlock={isClockDesignLocked(option.id, designLimit) && !(liveTheme === option.id && settings.clock.mode === "fullscreen")
+                  ? () => showUpgradeModal(lockedTimeDesignMessage("clock", designLimit))
+                  : undefined}
                 option={option}
                 clock={cardSettings(option.id)}
                 now={now}
@@ -1187,7 +1208,7 @@ export default function DockTimeTab({
       <div className="dock-time-shell__body">
         {/* Kept mounted (just hidden) on the Clock sub-tab: the countdown's timer lives in it. */}
         <div hidden={activeTab !== "countdown"} className="dock-time-countdown-host">
-          <DockCountdownsTab presentationOutputTarget={presentationOutputTarget} />
+          <DockCountdownsTab presentationOutputTarget={presentationOutputTarget} designLimit={designLimit} />
         </div>
         {renderToolPanel()}
       </div>

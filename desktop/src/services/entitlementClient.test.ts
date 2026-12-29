@@ -134,13 +134,15 @@ describe("checkEntitlementSync (local fallback)", () => {
     expect(result.requiredPlan).toBe("basic");
   });
 
-  it("allows Basic multiview, 15 graphics and unlimited tickers, but keeps countdowns for Growth", () => {
+  it("allows Basic multiview, 15 graphics and unlimited tickers, and countdowns with 8 designs", () => {
     expect(checkEntitlementSync("multiview", "basic").allowed).toBe(true);
     expect(checkEntitlementSync("tickers", "basic").allowed).toBe(true);
     expect(checkEntitlementSync("lowerThirds", "basic", 5).allowed).toBe(true);
     expect(checkEntitlementSync("lowerThirds", "basic", 500).allowed).toBe(false);
     expect(checkEntitlementSync("tickerThemes", "basic", 500).allowed).toBe(true);
-    expect(checkEntitlementSync("countdowns", "basic").allowed).toBe(false);
+    expect(checkEntitlementSync("countdowns", "basic").allowed).toBe(true);
+    expect(checkEntitlementSync("countdownTemplates", "basic", 8)).toMatchObject({ allowed: false, limit: 8, requiredPlan: "growth" });
+    expect(checkEntitlementSync("countdowns", "free").requiredPlan).toBe("basic");
   });
 
   it("gives Free 3 broadcast graphics and 3 tickers", () => {

@@ -22,6 +22,8 @@ You can show what's on your main screen on other screens around the building —
 
 On the Free plan, the dock gives you a **presentation link** to add once to OBS as a Browser Source. See [Set up OBS Studio](/docs/obs-setup#how-scenes-and-sources-are-created).
 
+In vMix, the Free plan link is added as a **Web Browser** input instead. See [Set up vMix](/docs/vmix-setup).
+
 ## Phone remote control
 
 A phone remote — moving slides and controlling the screen from your phone — is being prepared and isn't available in the app yet. When it arrives, this page will show how to pair your phone.

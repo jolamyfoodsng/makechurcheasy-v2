@@ -151,6 +151,7 @@ function buildAllLimits(config: PlanConfig): Record<PlanTier, PlanLimits> {
         customReports: false, mobileControl: false, presentationMode: false, apiAccess: false,
         teamManagement: false, campusManagement: false, slideshow: false,
         countdowns: false,
+        countdownTemplates: 0,
         multistream: false,
         multistreamHours: 0,
       });

@@ -52,6 +52,8 @@ import {
 import { validateMediaFile, backgroundFileAccept } from "../countdowns/mediaValidation";
 import { saveCountdownAsset, deleteCountdownAsset } from "../countdowns/countdownStore";
 import type { MediaItem } from "../library/libraryTypes";
+import { useTimeDesignLimit } from "../hooks/useTimeDesignLimit";
+import { isCountdownLocked } from "../countdowns/timeLocks";
 import RundownsView from "./RundownsView";
 import { fuzzyFilter } from "../services/fuzzySearch";
 
@@ -927,14 +929,16 @@ function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boole
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("timer");
   const [loaded, setLoaded] = useState(false);
 
-  const active = countdowns.find((c) => c.id === activeId) ?? null;
+  const designLimit = useTimeDesignLimit();
+  // A saved countdown whose design the plan locks can't be opened or sent; the first open one shows instead.
+  const usable = countdowns.filter((c) => !isCountdownLocked(c, designLimit));
+  const active = usable.find((c) => c.id === activeId) ?? usable[0] ?? null;
   const timer = useCountdownTimer(active ?? createDefaultCountdown("circular", "placeholder"));
 
   // Load from IndexedDB
   useEffect(() => {
     getCountdowns().then((cds) => {
       setCountdowns(cds);
-      if (cds.length > 0) setActiveId(cds[0].id);
       setLoaded(true);
     });
   }, []);
@@ -961,14 +965,15 @@ function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boole
   }, [handleCreate]);
 
   const handleUpdate = useCallback((updates: Partial<CountdownConfig>) => {
-    if (!activeId) return;
+    if (!active) return;
+    const activeId = active.id;
     setCountdowns((prev) => {
       const next = prev.map((cd) => cd.id === activeId ? { ...cd, ...updates, updatedAt: new Date().toISOString() } : cd);
       const updated = next.find((cd) => cd.id === activeId);
       if (updated) saveCountdown(updated);
       return next;
     });
-  }, [activeId]);
+  }, [active?.id]);
 
   const handleSendToOBS = useCallback(() => {
     if (!active) return;
@@ -1079,7 +1084,7 @@ function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boole
           </div>
         </div>
       )}
-      {showPicker && <CountdownStylePicker onPick={handlePickStyle} onClose={() => setShowPicker(false)} />}
+      {showPicker && <CountdownStylePicker onPick={handlePickStyle} onClose={() => setShowPicker(false)} designLimit={designLimit} />}
     </div>
   );
 }

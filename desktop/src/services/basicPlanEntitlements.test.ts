@@ -23,7 +23,8 @@ describe("Basic plan entitlements", () => {
       maxTickerThemes: -1,
       speechToScripture: true,
       translation: false,
-      countdowns: false,
+      countdowns: true,
+      maxCountdownTemplates: 8,
     });
   });
 
@@ -43,7 +44,8 @@ describe("Basic plan entitlements", () => {
       translation: false,
       sermonExport: false,
       aiFeatures: false,
-      countdowns: false,
+      countdowns: true,
+      countdownTemplates: 8,
     });
   });
 
@@ -64,6 +66,7 @@ describe("Basic plan entitlements", () => {
       lowerThirds: -1,
       themes: -1,
       countdowns: true,
+      countdownTemplates: -1,
     });
   });
 });

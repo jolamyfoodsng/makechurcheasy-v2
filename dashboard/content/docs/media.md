@@ -19,14 +19,14 @@ The Free plan holds up to 10 pictures and 5 videos. Paid plans have no limit.
 ### Show media
 
 - **Studio mode:** select an item and choose **Send to Screen**. To run a slideshow, tick several items and choose **Start slideshow**. Documents show a page at a time, with **Fit to Screen** or **Fill**.
-- **OBS dock:** open the **Media** tab, pick an item and choose **Send** (or **Send to Preview**).
+- **OBS or vMix dock:** open the **Media** tab, pick an item and choose **Send** (or **Send to Preview**).
 
 > [!TIP] Videos that won't play
 > Export the video as MP4 (H.264 video with AAC sound). It plays the most reliably.
 
 ## Countdowns and timers
 
-Countdowns and timers are part of the **Growth** plan.
+Countdowns, timers and clocks are part of the **Basic** and **Growth** plans. Basic opens the first 8 countdown designs and the first 8 clock designs; Growth opens them all.
 
 ### In the app
 
@@ -53,11 +53,11 @@ A ticker scrolls short messages along the top or bottom of your OBS video.
 3. **Set it up.** Choose the **Speed**, the **Position** (top or bottom), and whether it plays on a **Loop** or **Once**.
 4. **Show it.** Choose **Send to OBS**. Use **Pause**/**Resume**, or **Clear** to take it off.
 
-Tickers need OBS to be connected.
+From the app, tickers need OBS to be connected. With vMix, send them from the [vMix Dock](/docs/vmix-setup#choose-the-output); on Basic and Growth, choose the **Full themes** output (the same applies to media and countdowns).
 
 ## Multi-view layouts
 
-Multi-view puts several things on the screen at once — for example the preacher's camera beside the scripture. It needs OBS.
+Multi-view puts several things on the screen at once — for example the preacher's camera beside the scripture. It needs OBS, and isn't available with vMix.
 
 You have two Multi-Views. Each one makes its own scene in OBS.
 

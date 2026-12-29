@@ -2,15 +2,19 @@
  * CountdownStylePicker — "Choose a style" gallery for new countdowns.
  * Every style is a layer design the user can edit freely afterwards.
  */
-import { useMemo } from "react";
-import { X } from "../components/icons/NativeIcons";
+import { useMemo, useState } from "react";
+import { Lock, X } from "../components/icons/NativeIcons";
 import ThemeLayoutPreview from "../themes/layout/ThemeLayoutPreview";
 import { COUNTDOWN_PRESETS, type CountdownPreset } from "./layouts/presets";
+import PlanLimitModal from "../components/PlanLimitModal";
+import { isCountdownPresetLocked, lockedTimeDesignMessage, openFirst } from "./timeLocks";
 import { buildCountdownContent } from "./countdownTime";
 
 interface Props {
   onPick: (presetId: string) => void;
   onClose: () => void;
+  /** Ready-made designs the plan opens (-1 = all). */
+  designLimit: number;
 }
 
 function Thumb({ preset }: { preset: CountdownPreset }) {
@@ -25,7 +29,9 @@ function Thumb({ preset }: { preset: CountdownPreset }) {
   );
 }
 
-export default function CountdownStylePicker({ onPick, onClose }: Props) {
+export default function CountdownStylePicker({ onPick, onClose, designLimit }: Props) {
+  const [askUpgrade, setAskUpgrade] = useState(false);
+  const isLocked = (preset: CountdownPreset) => isCountdownPresetLocked(preset.id, designLimit);
   return (
     <div
       role="dialog"
@@ -48,17 +54,24 @@ export default function CountdownStylePicker({ onPick, onClose }: Props) {
           </button>
         </div>
         <div style={{ overflowY: "auto", padding: 20, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
-          {COUNTDOWN_PRESETS.map((preset) => (
+          {openFirst(COUNTDOWN_PRESETS, isLocked).map((preset) => (
             <button
               key={preset.id}
               type="button"
-              onClick={() => onPick(preset.id)}
+              onClick={() => (isLocked(preset) ? setAskUpgrade(true) : onPick(preset.id))}
               style={{ textAlign: "left", background: "var(--surface-raised)", border: "1px solid var(--border)", borderRadius: 12, padding: 10, cursor: "pointer", color: "var(--text-primary)" }}
               onMouseEnter={(e) => { e.currentTarget.style.borderColor = "var(--primary)"; }}
               onMouseLeave={(e) => { e.currentTarget.style.borderColor = "var(--border)"; }}
             >
               <Thumb preset={preset} />
-              <div style={{ fontSize: 14, fontWeight: 700, marginTop: 10 }}>{preset.name}</div>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 14, fontWeight: 700, marginTop: 10 }}>
+                {preset.name}
+                {isLocked(preset) && (
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: "auto", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
+                    <Lock size={12} /> Growth plan
+                  </span>
+                )}
+              </div>
               <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 2, lineHeight: 1.4 }}>{preset.description}</div>
             </button>
           ))}
@@ -71,6 +84,15 @@ export default function CountdownStylePicker({ onPick, onClose }: Props) {
             <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4, lineHeight: 1.4 }}>Simple ring and timer text with a picture or video background.</div>
           </button>
         </div>
+        <PlanLimitModal
+          open={askUpgrade}
+          onClose={() => setAskUpgrade(false)}
+          title="This design is locked"
+          message={lockedTimeDesignMessage("countdown", designLimit)}
+          requiredPlan="growth"
+          benefit="Every countdown and clock design"
+          reason="countdown_design_locked"
+        />
       </div>
     </div>
   );

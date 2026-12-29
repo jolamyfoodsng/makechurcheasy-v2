@@ -13,6 +13,7 @@ import { initAnalytics, captureException } from "./services/analytics";
 import { migrateStorageKeys } from "./services/storageMigration";
 import { startUsageTracking } from "./services/usageTracker";
 import { startDockCheckIn } from "./services/dockPresence";
+import { routeDockRequestsToLocalServer } from "./services/appWindowLocalServer";
 import { trackAppError, trackDockOpened } from "./services/activityTracking";
 import { readDockOutputSoftware } from "./dock/dockOutputSoftware";
 
@@ -144,6 +145,8 @@ const publicPresentationSessionId = getPublicPresentationSessionId();
 const isDock = window.location.pathname === "/dock" || window.location.pathname === "/dock/";
 
 if (isDock) {
+  // The vMix Dock is an app window: send its /api and /uploads requests to the local server.
+  routeDockRequestsToLocalServer();
   // The vMix Dock window opens here, not through dock-main.tsx.
   startUsageTracking("dock");
   trackDockOpened(readDockOutputSoftware());

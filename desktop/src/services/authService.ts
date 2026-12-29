@@ -367,9 +367,13 @@ export function getDeviceSecret(): string | null {
 export function setAuthSession(session: AuthSession | null): void {
   _session = session;
   if (session) {
-    try {
-      localStorage.setItem(SESSION_KEY, JSON.stringify(session));
-    } catch { /* ignore */ }
+    // In an app window (the vMix Dock) the session already lives in the secure
+    // store. A second copy in page storage would sign the app back in after a logout.
+    if (!_store) {
+      try {
+        localStorage.setItem(SESSION_KEY, JSON.stringify(session));
+      } catch { /* ignore */ }
+    }
     syncDockAuthUserId(session.user?.id);
   } else {
     try {

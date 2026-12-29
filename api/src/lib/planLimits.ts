@@ -56,6 +56,8 @@ export interface PlanLimits {
   campusManagement: boolean;
   slideshow: boolean;
   countdowns: boolean;
+  /** Ready-made countdown and clock designs open on the plan (the first N of each). -1 = all */
+  countdownTemplates: number;
   multistream: boolean;
   multistreamHours: number;
 }
@@ -98,6 +100,7 @@ export const DEFAULT_PLAN_LIMITS: Record<EffectivePlan, PlanLimits> = {
     campusManagement: false,
     slideshow: true,
     countdowns: true,
+    countdownTemplates: -1,
     multistream: true,
     multistreamHours: 20,
   },
@@ -133,6 +136,7 @@ export const DEFAULT_PLAN_LIMITS: Record<EffectivePlan, PlanLimits> = {
     campusManagement: false,
     slideshow: false,
     countdowns: false,
+    countdownTemplates: 0,
     multistream: false,
     multistreamHours: 0,
   },
@@ -167,7 +171,8 @@ export const DEFAULT_PLAN_LIMITS: Record<EffectivePlan, PlanLimits> = {
     teamManagement: false,
     campusManagement: false,
     slideshow: true,
-    countdowns: false,
+    countdowns: true,
+    countdownTemplates: 8,
     multistream: true,
     multistreamHours: 10,
   },
@@ -203,6 +208,7 @@ export const DEFAULT_PLAN_LIMITS: Record<EffectivePlan, PlanLimits> = {
     campusManagement: false,
     slideshow: true,
     countdowns: true,
+    countdownTemplates: -1,
     multistream: true,
     multistreamHours: 20,
   },

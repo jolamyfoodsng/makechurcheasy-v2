@@ -52,7 +52,7 @@ The **Ministry** section has the same tools as the Dock's Ministry tab, for the 
 - **Countdown** — pick one of your countdown designs (made in **Countdowns & Timers**), set the length and **Start countdown**. You can pause, resume and add or take away time while it runs.
 - **Clock** — choose a style, a corner or full screen, and **Show clock**.
 
-They sit on top of the words, pictures and camera, and stay there until you stop them. A red dot on a tab means that tool is on the screen. The ticker and time tools are included with the Growth plan and above.
+They sit on top of the words, pictures and camera, and stay there until you stop them. A red dot on a tab means that tool is on the screen. The ticker and time tools are included with the Basic and Growth plans. Basic opens the first 8 countdown designs and the first 8 clock designs.
 
 ## Black screen and logo
 

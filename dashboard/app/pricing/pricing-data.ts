@@ -144,6 +144,7 @@ export const PRICING_PLANS = [
     highlights: [
       "Unlimited local songs, lyrics & media",
       "Unlimited lower thirds",
+      "Countdowns, timers & clocks (8 designs of each)",
       "5 GB cloud storage",
       "All Bible versions",
       "Automatic OBS scenes & sources",
@@ -163,6 +164,7 @@ export const PRICING_PLANS = [
     inherits: "Everything in Basic, plus:",
     highlights: [
       "OBS Multistream (20 hrs/mo — YouTube & Facebook together)",
+      "All countdown & clock designs",
       "20 GB cloud storage for songs, lyrics & media",
       "Cloud sync across operators",
       "Mobile control app",

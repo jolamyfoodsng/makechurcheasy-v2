@@ -13,7 +13,7 @@ import {
   readNativeDockSetting,
   writeNativeDockSetting,
 } from "../../services/localDockSettings";
-import { toStoredOverlayAssetUrl } from "../../services/overlayUrl";
+import { toShownUploadUrl, toStoredOverlayAssetUrl } from "../../services/overlayUrl";
 import {
   loadDockPreferenceList,
   readDockPreferenceList,
@@ -1873,7 +1873,7 @@ function ImageTab({
               >
                 <div className="dtb-bg-picker__thumb">
                   <img
-                    src={item.thumbnailUrl || relUrl}
+                    src={toShownUploadUrl(item.thumbnailUrl || relUrl)}
                     alt=""
                     className="dtb-bg-picker__thumb-media"
                     loading="lazy"
@@ -2109,14 +2109,14 @@ function VideoTab({
                 <div className="dtb-bg-picker__thumb dtb-bg-picker__thumb--video">
                   {hasValidThumb ? (
                     <img
-                      src={item.thumbnailUrl}
+                      src={toShownUploadUrl(item.thumbnailUrl ?? "")}
                       alt=""
                       className="dtb-bg-picker__thumb-media"
                       loading="lazy"
                     />
                   ) : (
                     <video
-                      src={`${relUrl}#t=0.5`}
+                      src={`${toShownUploadUrl(relUrl)}#t=0.5`}
                       className="dtb-bg-picker__thumb-media"
                       muted
                       playsInline

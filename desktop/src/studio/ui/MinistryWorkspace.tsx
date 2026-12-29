@@ -21,6 +21,8 @@ import {
   type DockTickerThemeOption,
 } from "../../dock/tickerThemeCatalog";
 import type { TickerThemeColors } from "../../components/modules/tickerThemes";
+import PlanLimitModal from "../../components/PlanLimitModal";
+import { isClockDesignLocked, isCountdownLocked, lockedTimeDesignMessage, openFirst } from "../../countdowns/timeLocks";
 import { getCountdowns } from "../../countdowns/countdownStore";
 import { buildCountdownContent } from "../../countdowns/countdownTime";
 import { isLayoutDesign } from "../../countdowns/layoutMode";
@@ -65,6 +67,8 @@ interface Props {
   onHide: (ids: string[]) => void;
   canTicker: boolean;
   canTime: boolean;
+  /** Ready-made countdown and clock designs the plan opens, of each kind (-1 = all). */
+  designLimit: number;
   onUpgrade: () => void;
 }
 
@@ -165,7 +169,7 @@ function isShown(mix: StudioMixLayer[], id: string): boolean {
   return mix.some((l) => l.id === id && l.shown);
 }
 
-export default function MinistryWorkspace({ mix, onPut, onHide, canTicker, canTime, onUpgrade }: Props) {
+export default function MinistryWorkspace({ mix, onPut, onHide, canTicker, canTime, designLimit, onUpgrade }: Props) {
   const [tool, setToolState] = useState<Tool>(readTool);
   const setTool = (next: Tool) => {
     setToolState(next);
@@ -194,13 +198,13 @@ export default function MinistryWorkspace({ mix, onPut, onHide, canTicker, canTi
       <div className="st-min__body">
         {tool === "ticker" && (canTicker
           ? <TickerTool on={tickerOn} onPut={onPut} onHide={onHide} />
-          : <Locked what="Ticker requires the Growth plan" onUpgrade={onUpgrade} />)}
+          : <Locked what="Ticker requires the Basic plan or higher" onUpgrade={onUpgrade} />)}
         {tool === "countdown" && (canTime
-          ? <CountdownTool on={countdownOn} onPut={onPut} onHide={onHide} />
-          : <Locked what="Countdowns require the Growth plan" onUpgrade={onUpgrade} />)}
+          ? <CountdownTool on={countdownOn} designLimit={designLimit} onPut={onPut} onHide={onHide} />
+          : <Locked what="Countdowns require the Basic plan or higher" onUpgrade={onUpgrade} />)}
         {tool === "clock" && (canTime
-          ? <ClockTool on={clockOn} onPut={onPut} onHide={onHide} />
-          : <Locked what="The clock requires the Growth plan" onUpgrade={onUpgrade} />)}
+          ? <ClockTool on={clockOn} designLimit={designLimit} onPut={onPut} onHide={onHide} />
+          : <Locked what="The clock requires the Basic plan or higher" onUpgrade={onUpgrade} />)}
       </div>
     </div>
   );
@@ -414,12 +418,15 @@ function TickerTool({ on, onPut, onHide }: ToolProps) {
 
 // ── Countdown ──
 
-function CountdownTool({ on, onPut, onHide }: ToolProps) {
+function CountdownTool({ on, onPut, onHide, designLimit }: ToolProps & { designLimit: number }) {
   const [saved, setSaved] = useState<CountdownConfig[]>([]);
-  const designs = useMemo(() => [...saved, ...HARDCODED_COUNTDOWNS], [saved]);
+  const designs = useMemo(() => openFirst([...saved, ...HARDCODED_COUNTDOWNS], (d) => isCountdownLocked(d, designLimit)), [saved, designLimit]);
   const [live, setLive] = useState<CountdownLive | null>(() => (on ? readCountdownLive() : null));
   const [pickedId, setPickedId] = useState<string>(() => readCountdownLive()?.designId ?? "");
-  const design = designs.find((d) => d.id === pickedId) ?? designs[0];
+  /** The one on the screen stays usable. */
+  const isLocked = (d: CountdownConfig) => d.id !== live?.designId && isCountdownLocked(d, designLimit);
+  const design = designs.find((d) => d.id === pickedId && !isLocked(d)) ?? designs.find((d) => !isLocked(d));
+  const [askUpgrade, setAskUpgrade] = useState(false);
   const [title, setTitle] = useState("");
   const [length, setLength] = useState("");
   const [now, setNow] = useState(() => Date.now());
@@ -483,11 +490,21 @@ function CountdownTool({ on, onPut, onHide }: ToolProps) {
               picked={design?.id === d.id}
               live={live?.designId === d.id ? live : null}
               now={now}
-              onPick={() => setPickedId(d.id)}
+              locked={isLocked(d)}
+              onPick={() => (isLocked(d) ? setAskUpgrade(true) : setPickedId(d.id))}
             />
           ))}
         </div>
         <p className="st-min__hint">Make and edit designs in Countdowns &amp; Timers in the app; they appear here.</p>
+        <PlanLimitModal
+          open={askUpgrade}
+          onClose={() => setAskUpgrade(false)}
+          title="This design is locked"
+          message={lockedTimeDesignMessage("countdown", designLimit)}
+          requiredPlan="growth"
+          benefit="Every countdown and clock design"
+          reason="countdown_design_locked"
+        />
       </div>
 
       <div className="st-min__grid">
@@ -537,8 +554,9 @@ function CountdownTool({ on, onPut, onHide }: ToolProps) {
  * the theme renderer (as in the Dock); classic designs by their own overlay pages, scaled down.
  * The design on the screen shows its running time.
  */
-function DesignCard({ design, picked, live, now, onPick }: {
+function DesignCard({ design, picked, live, now, locked, onPick }: {
   design: CountdownConfig;
+  locked: boolean;
   picked: boolean;
   live: CountdownLive | null;
   now: number;
@@ -547,13 +565,14 @@ function DesignCard({ design, picked, live, now, onPick }: {
   const seconds = live ? Math.max(0, Math.ceil(countdownRemaining(live, now))) : design.timer.durationSeconds || 0;
   const name = design.title || design.text?.title || "Countdown";
   return (
-    <button type="button" role="option" aria-selected={picked} className={`st-min__card${picked ? " is-on" : ""}${live ? " is-live" : ""}`} onClick={onPick} title={name}>
+    <button type="button" role="option" aria-selected={picked} className={`st-min__card${picked ? " is-on" : ""}${live ? " is-live" : ""}`} onClick={onPick} title={locked ? `${name} (Growth plan)` : name}>
       <span className="st-min__thumb">
         {isLayoutDesign(design) ? <LayerThumb design={design} seconds={seconds} /> : <PageThumb design={design} live={live} />}
         {live && <span className="st-min__badge">On screen</span>}
       </span>
       <span className="st-min__cardfoot">
         <span>{name}</span>
+        {locked && <Lock size={12} aria-label="Locked" />}
         <em>{formatDuration(design.timer.durationSeconds || 0)}</em>
       </span>
     </button>
@@ -619,7 +638,7 @@ const PLACES: Array<{ id: DockTimePlacement; label: string }> = [
   { id: "bottom-right", label: "Bottom right" },
 ];
 
-function ClockTool({ on, onPut, onHide }: ToolProps) {
+function ClockTool({ on, onPut, onHide, designLimit }: ToolProps & { designLimit: number }) {
   const [clock, setClock] = useState<ClockSettings>(() => readClockSettings(readNativeDockSetting(TIME_SETTINGS_KEY)));
   const [now, setNow] = useState(() => new Date());
 
@@ -650,7 +669,11 @@ function ClockTool({ on, onPut, onHide }: ToolProps) {
         <label className="st-min__field">
           <span>Style</span>
           <select value={clock.theme} onChange={(e) => change({ theme: e.target.value as ClockSettings["theme"] })}>
-            {CLOCK_THEMES.map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+            {/* The style already chosen stays usable. */}
+            {CLOCK_THEMES.map((t) => {
+              const locked = t.id !== clock.theme && isClockDesignLocked(t.id, designLimit);
+              return <option key={t.id} value={t.id} disabled={locked}>{locked ? `${t.name} (Growth plan)` : t.name}</option>;
+            })}
           </select>
         </label>
         <div className="st-min__field">

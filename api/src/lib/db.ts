@@ -748,7 +748,7 @@ export function getPlanMonthlyPrice(planCfg: { price?: number; pricing?: { NGN?:
 
 /** Hardcoded defaults — used to seed or migrate the DB-backed plan config. */
 const DEFAULT_PLAN_CONFIG: PlanConfig = {
-  version: 13,
+  version: 14,
   plans: {
     trial: {
       label: "Trial",
@@ -763,7 +763,7 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
         proPresenterImport: true, translation: true, speechToScripture: true,
         sermonExport: true, aiFeatures: true, cloudSync: true, advancedAnalytics: true,
         customReports: true, mobileControl: true, apiAccess: false, slideshow: true,
-        teamManagement: false, campusManagement: false, countdowns: true,
+        teamManagement: false, campusManagement: false, countdowns: true, countdownTemplates: -1,
       },
     },
     free: {
@@ -779,7 +779,7 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
         proPresenterImport: false, translation: false, speechToScripture: true,
         sermonExport: false, aiFeatures: false, cloudSync: false, advancedAnalytics: false,
         customReports: false, mobileControl: false, apiAccess: false, slideshow: false,
-        teamManagement: false, campusManagement: false, countdowns: false,
+        teamManagement: false, campusManagement: false, countdowns: false, countdownTemplates: 0,
       },
     },
     basic: {
@@ -795,7 +795,7 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
         proPresenterImport: true, translation: false, speechToScripture: true,
         sermonExport: false, aiFeatures: false, cloudSync: true, advancedAnalytics: false,
         customReports: false, mobileControl: false, apiAccess: false, slideshow: true,
-        teamManagement: false, campusManagement: false, countdowns: false,
+        teamManagement: false, campusManagement: false, countdowns: true, countdownTemplates: 8,
       },
     },
     growth: {
@@ -811,7 +811,7 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
         proPresenterImport: true, translation: true, speechToScripture: true,
         sermonExport: true, aiFeatures: true, cloudSync: true, advancedAnalytics: true,
         customReports: false, mobileControl: false, apiAccess: false, slideshow: true,
-        teamManagement: false, campusManagement: false, countdowns: true,
+        teamManagement: false, campusManagement: false, countdowns: true, countdownTemplates: -1,
       },
     },
   },
@@ -839,7 +839,8 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
         { text: "Bible, Worship, Media, and up to 5 multiview templates" },
         { text: "Verse AI with 100 monthly credits" },
         { text: "Up to 15 broadcast graphics and 10 themes, unlimited tickers" },
-        { text: "Countdowns and transcript translation require Growth" },
+        { text: "Countdowns, timers and clocks, with the first 8 designs of each" },
+        { text: "Transcript translation requires Growth" },
       ],
       buttonText: "Get Basic",
       paystackPlanCode: "mce_basic_monthly",
@@ -856,7 +857,7 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
         USD: { monthly: "$15", yearly: "$150" },
       },
       features: [
-        { text: "Countdowns that keep your services on time" },
+        { text: "Every countdown and clock design" },
         { text: "Speech-to-Scripture — never type a verse again" },
         { text: "Control everything from your phone" },
         { text: "Live Translation for multilingual congregations" },
@@ -1080,6 +1081,47 @@ export async function getPlanConfig(): Promise<PlanConfig> {
               "plans.basic.entitlements.proPresenterImport": defaultBasic.entitlements.proPresenterImport,
               pricingPlans,
               version: 13,
+              updatedAt: new Date().toISOString(),
+            },
+          },
+        );
+      doc = await db
+        .collection<PlanConfig>(COLLECTIONS.PLAN_CONFIG)
+        .findOne({ _id: "default" as any }) as PlanConfig | null;
+    }
+
+    // v14: Basic gets the Time tools with a limited number of designs. Only these fields and the
+    // plan lines that said otherwise change, so what an admin set is left alone.
+    if (doc && (doc.version ?? 0) < 14) {
+      const newLines: Record<string, Record<string, string[]>> = {
+        basic: {
+          "Countdowns and transcript translation require Growth": [
+            "Countdowns, timers and clocks, with the first 8 designs of each",
+            "Transcript translation requires Growth",
+          ],
+        },
+        growth: { "Countdowns that keep your services on time": ["Every countdown and clock design"] },
+      };
+      const pricingPlans = (doc.pricingPlans || DEFAULT_PLAN_CONFIG.pricingPlans || []).map((p: any) => ({
+        ...p,
+        features: (p.features || []).flatMap((f: any) =>
+          newLines[p.id]?.[f?.text]?.map((text) => ({ ...f, text })) ?? [f],
+        ),
+      }));
+      const limits: Record<string, number | undefined> = {};
+      for (const [tier, config] of Object.entries(DEFAULT_PLAN_CONFIG.plans)) {
+        if ((doc.plans as any)?.[tier]) limits[`plans.${tier}.entitlements.countdownTemplates`] = config.entitlements.countdownTemplates;
+      }
+      await db
+        .collection<PlanConfig>(COLLECTIONS.PLAN_CONFIG)
+        .updateOne(
+          { _id: "default" as any },
+          {
+            $set: {
+              "plans.basic.entitlements.countdowns": true,
+              ...limits,
+              pricingPlans,
+              version: 14,
               updatedAt: new Date().toISOString(),
             },
           },

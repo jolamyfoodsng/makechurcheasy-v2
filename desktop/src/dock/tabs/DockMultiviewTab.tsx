@@ -10,6 +10,7 @@
  */
 
 import { useReportedProblem } from "../../services/activityTracking";
+import { toShownUploadUrl } from "../../services/overlayUrl";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useState, useEffect, useCallback, useRef, useMemo, type ChangeEvent, type DragEvent } from "react";
 import { createPortal } from "react-dom";
@@ -768,14 +769,14 @@ function getBackgroundMediaLabel(filePath: string): string {
 }
 
 function getMediaItemPreviewSrc(item: MediaItem): string {
-  if (item.thumbnailUrl) return item.thumbnailUrl;
-  if (item.diskFileName) return `/uploads/${encodeURIComponent(item.diskFileName)}`;
-  return item.url;
+  if (item.thumbnailUrl) return toShownUploadUrl(item.thumbnailUrl);
+  if (item.diskFileName) return toShownUploadUrl(`/uploads/${encodeURIComponent(item.diskFileName)}`);
+  return toShownUploadUrl(item.url);
 }
 
 function getInlineImagePreviewSrc(filePath: string): string {
   const value = filePath.trim();
-  if (/^(https?:\/\/|data:image\/|\/uploads\/)/i.test(value)) return value;
+  if (/^(https?:\/\/|data:image\/|\/uploads\/)/i.test(value)) return toShownUploadUrl(value);
   return "";
 }
 

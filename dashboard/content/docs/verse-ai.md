@@ -28,7 +28,7 @@ Verse AI puts what it finds in two places:
 You stay in control:
 
 - **In Studio mode**, **Auto mode** only shows a verse by itself when Verse AI is very sure of a spoken reference. If **Preview first** is on, it waits in Preview until you send it. Suggestions are never shown by themselves. Double-click an item, or choose **Project**, to show it.
-- **In the OBS dock**, **Auto-push queue to broadcast** is on while listening, so clear references go to the screen. Suggestions wait for you, unless you turn on **Auto-push suggestions to broadcast**.
+- **In the OBS dock or vMix Dock**, **Auto-push queue to broadcast** is on while listening, so clear references go to the screen. Suggestions wait for you, unless you turn on **Auto-push suggestions to broadcast**.
 
 > [!TIP] Check before it's seen
 > Keep **Preview first** on in Studio mode, so each verse Verse AI finds waits for a quick look before the congregation sees it.

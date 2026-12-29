@@ -39,6 +39,8 @@ export interface CanonicalPlanEntitlements {
   campusManagement?: boolean;
   slideshow?: boolean;
   countdowns?: boolean;
+  /** Ready-made countdown and clock designs open on the plan: the first N of each. -1 = all. */
+  maxCountdownTemplates?: number;
   prioritySupport?: boolean;
   priorityFeatureRequests?: boolean;
   earlyAccessFeatures?: boolean;
@@ -111,6 +113,7 @@ export interface LegacyCompatibleEntitlements {
   campusManagement: boolean;
   slideshow: boolean;
   countdowns: boolean;
+  countdownTemplates: number;
   multistream: boolean;
   multistreamHours: number;
 }
@@ -267,6 +270,7 @@ export const PLAN_ENTITLEMENTS: Record<CanonicalPlanId, CanonicalPlanEntitlement
     campusManagement: false,
     slideshow: false,
     countdowns: false,
+    maxCountdownTemplates: 0,
     multistream: false,
     multistreamHours: 0,
   },
@@ -302,7 +306,8 @@ export const PLAN_ENTITLEMENTS: Record<CanonicalPlanId, CanonicalPlanEntitlement
     teamManagement: false,
     campusManagement: false,
     slideshow: true,
-    countdowns: false,
+    countdowns: true,
+    maxCountdownTemplates: 8,
     multistream: true,
     multistreamHours: 10,
   },
@@ -340,6 +345,7 @@ export const PLAN_ENTITLEMENTS: Record<CanonicalPlanId, CanonicalPlanEntitlement
     campusManagement: true,
     slideshow: true,
     countdowns: true,
+    maxCountdownTemplates: -1,
     multistream: true,
     multistreamHours: 20,
   },
@@ -537,6 +543,7 @@ export function toLegacyCompatibleEntitlements(
     campusManagement: entitlements.campusManagement ?? (planId === "growth"),
     slideshow: entitlements.slideshow ?? (planId !== "free"),
     countdowns: entitlements.countdowns ?? (planId !== "free"),
+    countdownTemplates: entitlements.maxCountdownTemplates ?? (planId === "free" ? 0 : planId === "basic" ? 8 : -1),
     multistream: entitlements.multistream ?? (planId !== "free"),
     multistreamHours: entitlements.multistreamHours ?? (planId === "free" ? 0 : planId === "basic" ? 10 : 20),
   };

@@ -68,6 +68,7 @@ import { formatBiblePassageReference, parseBiblePassageReference } from "../dock
 import { useAuth } from "../contexts/AuthContext";
 import { getEffectivePlan } from "../services/licenseService";
 import { isProUnlocked } from "../services/proLicense";
+import { useTimeDesignLimit } from "../hooks/useTimeDesignLimit";
 import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
 import {
   DEFAULT_MEDIA_CONTROL,
@@ -455,6 +456,7 @@ export default function StudioPage() {
   const canUseAlternateOutput = getEffectivePlan(user) !== "free" || isProUnlocked();
   // The Dock's Ministry tools follow the same plan rules here.
   const canUseTicker = isProUnlocked() || checkEntitlementSync("tickers", getEffectivePlan(user)).allowed;
+  const timeDesignLimit = useTimeDesignLimit();
   const canUseTime = isProUnlocked() || checkEntitlementSync("countdowns", getEffectivePlan(user)).allowed;
   const promptAlternateOutputUpgrade = useCallback(() => {
     void openDashboardSubscriptionPlans();
@@ -2678,6 +2680,7 @@ export default function StudioPage() {
         onHide={hideMinistryLayers}
         canTicker={canUseTicker}
         canTime={canUseTime}
+        designLimit={timeDesignLimit}
         onUpgrade={promptAlternateOutputUpgrade}
       />
     );

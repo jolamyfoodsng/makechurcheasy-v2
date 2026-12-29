@@ -46,7 +46,7 @@ import { firstWithinPlan } from "../../lowerthirds/dockPlanSlots";
 import { buildThemePreviewHtml, obsPreviewSandbox, type BroadcastTheme } from "../../lowerthirds/broadcastPreviewHtml";
 import { requireEntitlement, getDockPlan, showUpgradeModal, getDockEntitlementLimit, refreshDockPlanNow } from "../dockEntitlement";
 import { getStoredLocalDevPlanOverride } from "../../services/localDevPlanOverride";
-import { checkEntitlementSync } from "../../services/entitlementClient";
+import { checkEntitlementSync, getFeatureLimit } from "../../services/entitlementClient";
 import { getUserScopedKey } from "../../services/userScopedStorage";
 import { readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
 import { copyEditorSlots, deleteEditorSlots } from "../../lowerthirds/contentSlots";
@@ -483,6 +483,7 @@ export default function DockMinistryTab({
   const tickerEntitlement = checkEntitlementSync("tickers", dockPlan);
   const lowerThirdEntitlement = checkEntitlementSync("lowerThirds", dockPlan);
   const timeEntitlement = checkEntitlementSync("countdowns", dockPlan);
+  const timeDesignLimit = getFeatureLimit("countdownTemplates", dockPlan);
   // Keep locked tabs visible so Free and Basic users can see what is available
   // after upgrading. The content and actions remain guarded below.
   const showTimeTab = true;
@@ -2947,7 +2948,7 @@ export default function DockMinistryTab({
         <div style={{ padding: "24px 16px", textAlign: "center" }}>
           <Icon name="lock" size={32} />
           <div style={{ fontSize: 13, fontWeight: 700, margin: "12px 0 8px" }}>
-            {t("upgrade.timeRequired", "Time tools require Growth plan")}
+            {t("upgrade.timeRequired", "Time tools require the Basic plan or higher")}
           </div>
           <div style={{ fontSize: 11, color: "var(--dock-text-dim)", marginBottom: 16, lineHeight: 1.5 }}>
             {t("upgrade.timeDescription", "Keep your services on time with countdowns, timers, and clocks.")}
@@ -2960,7 +2961,7 @@ export default function DockMinistryTab({
           <button
             type="button"
             className="dock-btn dock-btn--primary dock-btn--sm dock-upgrade-plan-btn"
-            onClick={() => showUpgradeModal(t("upgrade.timeRequiredMessage", "Upgrade to Growth to enable Time tools."))}
+            onClick={() => showUpgradeModal(t("upgrade.timeRequiredMessage", "Upgrade to Basic or higher to enable Time tools."))}
           >
             <Icon name="upgrade" size={14} />
             <span>{t("upgrade.upgradePlan", "Upgrade Plan")}</span>
@@ -2971,7 +2972,7 @@ export default function DockMinistryTab({
           counting while you use the Ticker or Lower thirds sub-tabs. */}
       {showTimeTab && timeEntitlement.allowed && (timeVisited || subTab === "time") && (
         <div hidden={subTab !== "time"} className="dock-time-tab-host">
-          <DockTimeTab presentationOutputTarget={presentationOutputTarget} />
+          <DockTimeTab presentationOutputTarget={presentationOutputTarget} designLimit={timeDesignLimit} />
         </div>
       )}
 

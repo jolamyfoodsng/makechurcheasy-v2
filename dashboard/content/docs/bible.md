@@ -7,7 +7,7 @@ order: 1
 updated: October 2026
 ---
 
-You can show scripture from the **Bible** tab in the OBS dock or from **Bible** in Studio mode. Both use the same Bibles and work the same way.
+You can show scripture from the **Bible** tab in the OBS dock or [vMix Dock](/docs/vmix-setup), or from **Bible** in Studio mode. Both use the same Bibles and work the same way.
 
 ## Find a verse
 
@@ -29,7 +29,7 @@ You can also browse: open the book and chapter picker, choose a book and chapter
 
 ## Put it on the screen
 
-### In the OBS dock
+### In the OBS or vMix dock
 
 - **Click a verse** (or pick a search result) to send it to the screen straight away.
 - **Move through the passage** with **↑** and **↓** (previous and next verse), **←** and **→** (previous and next chapter).

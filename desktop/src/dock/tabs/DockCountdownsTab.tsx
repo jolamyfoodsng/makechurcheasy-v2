@@ -11,6 +11,7 @@ import { WallClockCountdown } from "./wallClockCountdown";
 import { useTranslation } from "react-i18next";
 import { Upload } from "../../components/icons/NativeIcons";
 import { dockObsClient } from "../dockObsClient";
+import { showUpgradeModal } from "../dockEntitlement";
 import { ensureObsConnected } from "../obsConnectionGuard";
 import type { DockPresentationOutputTarget } from "../dockPresentationTarget";
 import { isPresentationLinkTarget } from "../dockPresentationTarget";
@@ -29,6 +30,7 @@ import type { CountdownConfig, BackgroundSettings, BackgroundType, CountdownText
 import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
 import { createLayoutCountdown } from "../../countdowns/countdownDefaults";
 import { RETIRED_PRESET_IDS, COUNTDOWN_PRESETS } from "../../countdowns/layouts/presets";
+import { isCountdownLocked, lockedTimeDesignMessage, openFirst } from "../../countdowns/timeLocks";
 import { attachLayoutMode, isLayoutDesign } from "../../countdowns/layoutMode";
 import { isCountdownTextSize } from "../../countdowns/textSize";
 import { validateMediaFile, backgroundFileAccept } from "../../countdowns/mediaValidation";
@@ -197,8 +199,11 @@ const savedOvertime = (id: string) => readTimerChoices()[id]?.overtime ?? id ===
 
 export default function DockCountdownsTab({
   presentationOutputTarget = "obs",
+  designLimit = -1,
 }: {
   presentationOutputTarget?: DockPresentationOutputTarget;
+  /** Ready-made designs the plan opens (-1 = all). */
+  designLimit?: number;
 } = {}) {
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
@@ -720,6 +725,10 @@ export default function DockCountdownsTab({
     })();
   }, [presentationLinkMode, savedLoaded, liveCd]);
 
+  /** The timer on screen stays usable, so a plan change never interrupts a service. */
+  const isLocked = (cd: CountdownConfig) => cd.id !== liveIdRef.current && isCountdownLocked(cd, designLimit);
+  const askUpgrade = () => showUpgradeModal(lockedTimeDesignMessage("countdown", designLimit));
+
   const handleStart = useCallback(async (cd: CountdownConfig) => {
     const finished = clock.remaining <= 0 && !cd.overtime;
     if (cd.id !== liveIdRef.current || finished) { await showAndStart(cd); return; }
@@ -839,12 +848,13 @@ export default function DockCountdownsTab({
     onRunOut: withCd(handleOvertime),
     onTimeUpLabel: withCd((cd, timeUpLabel: string) => handleWords(cd, { timeUpLabel })),
     onTextSize: withCd(handleTextSize),
-    onStart: withCd(handleStart),
+    onStart: withCd((cd) => (isLocked(cd) ? askUpgrade() : handleStart(cd))),
     onPause: withCd(handlePause),
     onReset: withCd(handleReset),
     onRemove: withCd(handleStopAndRemove),
     onEdit: withCd(openEditor),
     onDelete: (id) => deleteTimers([id]),
+    onUnlock: askUpgrade,
     onOpenAutoSwitch: () => void loadObsScenes().then(setObsScenes),
     onAutoSwitch: withCd(handleAutoSwitch),
   };
@@ -859,7 +869,8 @@ export default function DockCountdownsTab({
   return (
     <div className="dock-tab-content" style={{ display: "flex", flexDirection: "column", height: "100%", position: "relative" }}>
       <StageTimerPanel
-        timers={countdowns}
+        timers={openFirst(countdowns, isLocked)}
+        isLocked={isLocked}
         liveId={liveId}
         phase={liveCd ? timerPhase({ live: true, running, remaining, durationSeconds: liveCd.timer.durationSeconds, overtime: !!liveCd.overtime }) : "idle"}
         remaining={remaining}

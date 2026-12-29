@@ -350,6 +350,8 @@ export interface StageTimerActions {
   onRemove: (id: string) => void;
   onEdit: (id: string) => void;
   onDelete: (id: string) => void;
+  /** A locked design was pressed. */
+  onUnlock: () => void;
   onOpenAutoSwitch: () => void;
   onAutoSwitch: (id: string, patch: Partial<OBSSettings>) => void;
 }
@@ -491,10 +493,37 @@ const TimerCard = memo(function TimerCard({ cd, phase, remaining, busy, scenes, 
   );
 });
 
+/** A design the plan does not include: its look and name, and the way to unlock it. */
+const LockedCard = memo(function LockedCard({ cd, actions }: { cd: CountdownConfig; actions: StageTimerActions }) {
+  const { t } = useTranslation();
+  const name = cd.title || t("countdowns.untitled", "Untitled countdown");
+  return (
+    <article className="stage-timer__card" data-timer-id={cd.id} data-locked="">
+      <div className="stage-timer__preview"><TimerPreview cd={cd} seconds={cd.timer.durationSeconds} paused /></div>
+      <div className="stage-timer__locked">
+        <Icon name="lock" size={14} />
+        <span>{name}</span>
+        {!cd.id.startsWith("hardcoded-") && (
+          <TimerMenu items={[{
+            id: "delete", icon: "delete", danger: true,
+            label: t("common.delete", "Delete"), confirm: t("countdowns.deleteConfirm", "Tap again to delete"),
+            onClick: () => actions.onDelete(cd.id),
+          }]} />
+        )}
+        <button type="button" className="dock-btn dock-btn--small" aria-label={`${t("themes.upgradeToUnlock", "Upgrade to unlock")}: ${name}`} onClick={actions.onUnlock}>
+          {t("themes.upgradeToUnlock", "Upgrade to unlock")}
+        </button>
+      </div>
+    </article>
+  );
+});
+
 // ── The list ───────────────────────────────────────────────────────────────
 
 export interface StageTimerPanelProps {
   timers: CountdownConfig[];
+  /** Designs the plan does not include. */
+  isLocked: (cd: CountdownConfig) => boolean;
   liveId: string | null;
   /** Of the timer on screen. */
   phase: StageTimerPhase;
@@ -550,6 +579,7 @@ export default function StageTimerPanel(p: StageTimerPanelProps) {
       <div ref={listRef} className="stage-timer__list" onWheel={touch} onPointerDown={touch} onKeyDown={touch}>
         {p.timers.map((cd) => {
           const live = cd.id === p.liveId;
+          if (p.isLocked(cd)) return <LockedCard key={cd.id} cd={cd} actions={p.actions} />;
           return (
             <TimerCard
               key={cd.id}

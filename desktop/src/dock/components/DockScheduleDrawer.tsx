@@ -54,7 +54,7 @@ import {
 import { loadDockNotes, resolveDockNotesPresentationSettings } from "../dockNotesStorage";
 import { isDockFreePlan, showUpgradeModal } from "../dockEntitlement";
 import { convertFileSrc } from "@tauri-apps/api/core";
-import { resolveOverlayAssetUrl } from "../../services/overlayUrl";
+import { toShownUploadUrl, resolveOverlayAssetUrl } from "../../services/overlayUrl";
 import { DOCK_OPEN_SCHEDULE_GUIDE_EVENT } from "./DockScheduleIntroModal";
 import "./dock-schedule.css";
 import type { DockStagedItem } from "../dockTypes";
@@ -1056,7 +1056,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                 const isMedia = item.type === "media";
                 const payload = (item.payloadSnapshot || {}) as Record<string, unknown>;
                 const isVideo = isMedia && (payload.mediaType === "video" || (typeof item.subtitle === "string" && item.subtitle.toLowerCase().includes("video")));
-                const mediaSrc = isMedia ? getMediaThumbnailSrc(payload) : "";
+                const mediaSrc = isMedia ? toShownUploadUrl(getMediaThumbnailSrc(payload)) : "";
                 const currentOverlayMode = (payload.overlayMode as "fullscreen" | "lower-third") ||
                   (item.type === "bible" ? "fullscreen" : "lower-third");
                 const cardLabel = item.type === "bible"

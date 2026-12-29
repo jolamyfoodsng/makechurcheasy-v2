@@ -1,6 +1,6 @@
 ---
 title: Troubleshooting
-description: Fix the most common Sunday problems — OBS not connecting, a black projector, a missing camera, text not updating, the dock not loading — and how to get help.
+description: Fix the most common Sunday problems — OBS or vMix not connecting, a black projector, a missing camera, text not updating, the dock not loading — and how to get help.
 nav: Troubleshooting
 group: Help
 order: 1
@@ -16,6 +16,14 @@ updated: October 2026
 
 > [!TIP] Firewall
 > If OBS is on another computer, both must be on the same network, and the firewall on the OBS computer must allow port `4455`.
+
+## vMix isn't found
+
+1. **Check vMix is open.**
+2. **Turn on the Web Controller.** In vMix, open **Settings → Web Controller** and tick **Enable**.
+3. **Check the address and port** in MakeChurchEazy under **Settings → vMix**, then choose **Test connection**.
+
+See [Set up vMix](/docs/vmix-setup).
 
 ## The projector or TV stays black
 

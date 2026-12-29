@@ -37,6 +37,8 @@ export interface PlanEntitlements {
   themePresets: number;
   cloudStorageGB: number;
   multistreamHours: number;
+  /** Ready-made countdown and clock designs open on the plan (the first N of each). */
+  countdownTemplates: number;
 
   // Boolean feature gates
   multiview: boolean;
@@ -153,7 +155,7 @@ export type FeatureKey =
   | "songs" | "images" | "videos" | "themes" | "lowerThirds"
   | "devices" | "bibleVersions"
   | "multiviewTemplates" | "tickerThemes" | "themePresets" | "cloudStorageGB"
-  | "multistreamHours"
+  | "multistreamHours" | "countdownTemplates"
   // Boolean gates
   | "multiview" | "tickers" | "massImport" | "easyWorshipImport"
   | "proPresenterImport" | "translation" | "speechToScripture"
@@ -198,6 +200,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   campusManagement: "Multi-Campus",
   slideshow: "Slideshow",
   countdowns: "Countdowns",
+  countdownTemplates: "Countdown and clock designs",
   multistream: "Cloud Multistream",
 };
 

@@ -116,6 +116,7 @@ Everything in Free plus:
 - Verse AI / Speech-to-Scripture using 100 monthly credits
 - Multi-View with up to 5 templates
 - Up to 3 devices
+- Countdowns, timers and clocks, with the first 8 designs of each
 
 ### Not Available
 
@@ -125,7 +126,6 @@ Everything in Free plus:
 - Mobile App Access
 - Remote OBS Control
 - Team Collaboration
-- Countdowns
 - Tickers
 - Lower Thirds
 - Bulk Song Import
@@ -142,11 +142,11 @@ Everything in Free plus:
 - Media
 - Multi-View with up to 5 templates
 - Verse AI / Speech-to-Scripture
+- Countdowns, timers and clocks, with the first 8 designs of each
 
 ### Not Available
 
 - Transcript translation
-- Countdowns
 - Tickers
 - Lower Thirds
 - Team Collaboration

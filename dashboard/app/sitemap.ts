@@ -16,15 +16,17 @@ const DOC_PATHS = [
   "/docs/studio-mode",
   "/docs/troubleshooting",
   "/docs/verse-ai",
+  "/docs/vmix-setup",
   "/docs/worship",
 ];
 
-// Docs and features are known at build time; blog posts come from the API, so refresh hourly.
-export const revalidate = 3600;
+// Blog posts come from the API, so build the sitemap on each request: the Cloudflare page cache is
+// read-only and would keep the list from the last deploy.
+export const dynamic = "force-dynamic";
 
 async function getBlogEntries(): Promise<MetadataRoute.Sitemap> {
   try {
-    const res = await fetch(`${BACKEND_URL}/api/blog?limit=200`, { next: { revalidate: 3600 } });
+    const res = await fetch(`${BACKEND_URL}/api/blog?limit=200`);
     if (!res.ok) return [];
     const data = await res.json();
     return (data.posts || [])
@@ -57,6 +59,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     page("/download", 0.9, "weekly"),
     page("/pricing", 0.9, "weekly"),
     page("/features", 0.9, "monthly"),
+    page("/easyworship-alternative", 0.9, "monthly"),
     ...presentationFeatures.map((feature) => page(`/features/${feature.id}`, 0.8, "monthly")),
     page("/docs", 0.8, "monthly"),
     ...DOC_PATHS.filter((path) => path !== "/docs").map((path) => page(path, 0.7, "monthly")),

@@ -7,7 +7,7 @@ order: 2
 updated: October 2026
 ---
 
-Your songs live in one library that the dashboard, the OBS dock and Studio mode all share. Add a song once and it's ready everywhere.
+Your songs live in one library that the dashboard, the OBS dock, the [vMix Dock](/docs/vmix-setup) and Studio mode all share. Add a song once and it's ready everywhere.
 
 ## Find your songs
 

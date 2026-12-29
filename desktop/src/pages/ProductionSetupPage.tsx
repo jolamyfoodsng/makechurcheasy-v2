@@ -4,11 +4,11 @@
  * the Dock in its own window that can stay on top of vMix.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Check, Copy, Loader2, Tv } from "../components/icons/NativeIcons";
-import { ObsConnectFlow, ObsSuccessScreen, type ObsPhase } from "../components/ObsConnectFlow";
-import ObsAdvancedSetup from "../components/ObsAdvancedSetup";
+import ObsManualSetup from "../components/ObsManualSetup";
+import ObsSuccessScreen from "../components/ObsSuccessScreen";
 import { OBS_LOGO_BASE64 } from "../assets/obsLogoBase64";
 import { useAuth } from "../contexts/AuthContext";
 import { getEffectivePlan } from "../services/licenseService";
@@ -253,59 +253,10 @@ function VmixSetup() {
 
 function ObsSetup() {
   const navigate = useNavigate();
-  const [advancedOpen, setAdvancedOpen] = useState(false);
-  const [failure, setFailure] = useState("");
-  const [retries, setRetries] = useState(0);
-  const [phase, setPhase] = useState<ObsPhase>("default");
-  const [dockVerified, setDockVerified] = useState(false);
-  const connectRef = useRef<HTMLDivElement>(null);
-
-  // When the automatic connection fails, the manual steps open by themselves.
-  const handleFailure = useCallback((reason: string) => {
-    setFailure(reason);
-    setAdvancedOpen(true);
-  }, []);
-
-  const retry = useCallback(() => {
-    setFailure("");
-    setAdvancedOpen(false);
-    setRetries((n) => n + 1);
-    connectRef.current?.scrollIntoView({ block: "center" });
-  }, []);
-
-  if (dockVerified) {
-    return (
-      <section className="app-surface setup-panel setup-panel--success" aria-label="Set up OBS Studio">
-        <ObsSuccessScreen dockInstalled onContinue={() => navigate("/")} />
-      </section>
-    );
-  }
-
+  const [done, setDone] = useState(false);
   return (
-    <section className="app-surface setup-panel" aria-label="Set up OBS Studio">
-      <div className="setup-obs__connect" ref={connectRef}>
-        <ObsConnectFlow
-          embedded
-          onNext={() => navigate("/")}
-          onSkipDock={() => navigate("/")}
-          onFailure={handleFailure}
-          onPhaseChange={setPhase}
-          retrySignal={retries}
-        />
-      </div>
-
-      {/* Hidden while the automatic setup runs and once it has worked, so there is one thing to follow. */}
-      {phase !== "success" && phase !== "working" && (
-        <div className="setup-advanced">
-          <ObsAdvancedSetup
-            failure={failure}
-            open={advancedOpen}
-            onToggle={() => setAdvancedOpen((open) => !open)}
-            onRetry={retry}
-            onDone={() => setDockVerified(true)}
-          />
-        </div>
-      )}
+    <section className={`app-surface setup-panel ${done ? "setup-panel--success" : "setup-panel--obs"}`} aria-label="Set up OBS Studio">
+      {done ? <ObsSuccessScreen onContinue={() => navigate("/")} /> : <ObsManualSetup onDone={() => setDone(true)} />}
     </section>
   );
 }

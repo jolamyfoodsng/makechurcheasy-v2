@@ -530,7 +530,10 @@ export default function DockCountdownsTab({
       await new Promise<void>((resolve) => window.setTimeout(resolve, 280));
     }
     await ensureObsSource(target.contentSourceName, contentUrl(), target.sceneName, { setTransform: true });
-    if (isPresentationCountdown(target)) await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
+    if (isPresentationCountdown(target)) {
+      await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
+      await dockObsClient.bringPresentationToPreview().catch(() => { });
+    }
   }
 
   const pushToObs = useCallback(async (cd: CountdownConfig, sync?: OverlaySyncState) => {

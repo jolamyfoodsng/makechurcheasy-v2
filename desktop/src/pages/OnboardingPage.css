@@ -176,18 +176,6 @@
   width: 100%;
 }
 
-/* ── Step 3: Dock Step (Video slightly larger than left dock card) ── */
-.ob-layout--dock-step {
-  max-width: 1200px;
-  grid-template-columns: minmax(320px, 0.88fr) minmax(440px, 1.12fr);
-}
-
-.ob-layout--dock-step .ob-url-cards-row {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
 /* ── Screen: Welcome Step ── */
 .ob-welcome-split {
   width: 100%;
@@ -438,75 +426,6 @@
 }
 
 /* Status Pill */
-.ob-status-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 10px;
-  border-radius: 6px;
-  font-size: 11.5px;
-  font-weight: 600;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  white-space: nowrap;
-  flex-shrink: 0;
-}
-
-.ob-status-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  flex-shrink: 0;
-}
-
-.ob-status-pill--connected {
-  background: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success);
-}
-
-.ob-status-pill--connected .ob-status-dot {
-  background: var(--success);
-}
-
-.ob-status-pill--checking {
-  background: var(--warning-bg);
-  border-color: var(--warning);
-  color: var(--warning);
-}
-
-.ob-status-pill--checking .ob-status-dot {
-  background: var(--warning);
-  animation: pulse 1s infinite;
-}
-
-.ob-status-error-banner {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 12px;
-  border-radius: var(--radius);
-  background: var(--error-bg);
-  border: 1px solid var(--error-border);
-  color: var(--error);
-  font-size: 12px;
-}
-
-.ob-obs-tip {
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--primary-soft);
-  border: 1px solid var(--primary-soft-border);
-  color: var(--accent-blue);
-  font-size: 12px;
-  line-height: 1.45;
-}
-
-.ob-obs-tip strong {
-  color: var(--text-primary);
-}
 
 /* ── Form Inputs ── */
 /* ── Card Footer & Buttons ── */
@@ -580,88 +499,11 @@
   background: var(--surface-hover);
 }
 
-/* ── Step 3: Dock URLs ── */
-.ob-url-cards-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.ob-url-card {
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.ob-url-card-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-}
-
-.ob-url-card-title {
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--text-primary);
-}
-
-.ob-copied-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--success);
-}
-
-.ob-url-input-row {
-  display: flex;
-  gap: 8px;
-}
-
-.ob-url-input {
-  flex: 1;
-  background: var(--input-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 6px 10px;
-  font-size: 12px;
-  color: var(--text-secondary);
-  font-family: monospace;
-  outline: none;
-}
-
-.ob-url-copy-btn {
-  height: 32px;
-  padding: 0 12px;
-  font-size: 12px;
-}
-
-.ob-url-desc {
-  font-size: 11.5px;
-  color: var(--text-secondary);
-  margin: 0;
-  line-height: 1.35;
-}
-
 /* ── Responsive adjustments ── */
 @media (max-width: 860px) {
   .ob-welcome-split {
     grid-template-columns: 1fr;
     gap: 24px;
-  }
-
-  .ob-layout--dock-step {
-    grid-template-columns: 1fr;
-    gap: 16px;
-  }
-
-  .ob-url-cards-row {
-    grid-template-columns: 1fr;
   }
 
 }
@@ -1792,8 +1634,6 @@
   background: rgba(0, 0, 0, 0.8);
 }
 
-/* ── Step 3: Verse Preview ── */
-
 .ob-verse-preview {
   background: #18181b;
   border: 1px solid rgba(255, 255, 255, 0.1);
@@ -1967,211 +1807,11 @@
 }
 
 /* Video guide card: a picture of the video; it opens on YouTube in the browser. */
-/* ── Step 3: Add MakeChurchEazy to OBS (built-in docks) ── */
-.ob-dock-steps {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
-}
-
-.ob-dock-step {
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
-}
-
-.ob-dock-step + .ob-dock-step {
-  border-top: 1px solid var(--border-subtle);
-}
-
-.ob-dock-step__num {
-  width: 24px;
-  height: 24px;
-  border-radius: 50%;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-  font-size: 12px;
-  font-weight: 700;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-}
-
-.ob-dock-step--done .ob-dock-step__num {
-  background: var(--success-bg);
-  border-color: var(--success-border);
-  color: var(--success);
-}
-
-.ob-dock-step__body {
-  flex: 1;
-  min-width: 0;
-}
-
-.ob-dock-step__title {
-  margin: 0;
-  font-size: 13px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.ob-dock-step__text {
-  margin: 2px 0 0;
-  font-size: 12px;
-  line-height: 1.45;
-  color: var(--text-muted);
-}
-
-.ob-dock-step__text strong,
-.ob-dock-step__title strong {
-  color: var(--text-primary);
-}
-
-.ob-dock-step__wait {
-  color: var(--warning);
-  flex-shrink: 0;
-}
-
-.ob-dock-spin {
-  animation: spin 1s linear infinite;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .ob-dock-spin {
-    animation: none;
-  }
-}
-
-.ob-dock-manual-toggle {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0;
-  border: none;
-  background: none;
-  font: inherit;
-  font-size: 12px;
-  color: var(--accent-blue);
-  cursor: pointer;
-}
-
-.ob-dock-manual-toggle:hover {
-  text-decoration: underline;
-}
-
-.ob-dock-manual-toggle:focus-visible {
-  outline: 2px solid var(--primary);
-  outline-offset: 2px;
-  border-radius: var(--radius-sm);
-}
-
-.ob-dock-manual-toggle svg {
-  transition: transform var(--transition);
-}
-
-.ob-dock-manual-toggle__icon--open {
-  transform: rotate(90deg);
-}
-
-.ob-url-cards-row:has(> .ob-dock-step__text) {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-/* ── OBS connect step: one-click setup ── */
-.ob-layout--obs-center {
-  max-width: 520px;
-  padding: 40px 40px 32px;
-}
-
-.ob-obs-center {
-  align-items: center;
-  text-align: center;
-  gap: 16px;
-}
-
-.ob-obs-center .ob-card-title { margin: 0; }
-.ob-obs-center .ob-card-subtitle { max-width: 380px; }
 
 .ob-obs-fade { animation: ob-obs-fade 180ms ease-out; }
 @keyframes ob-obs-fade {
   from { opacity: 0; transform: translateY(4px); }
   to { opacity: 1; transform: none; }
-}
-
-.ob-obs-logos {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 4px;
-}
-
-.ob-obs-logo {
-  width: 56px;
-  height: 56px;
-  display: grid;
-  place-items: center;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-}
-
-.ob-obs-logo img { width: 34px; height: 34px; object-fit: contain; }
-
-.ob-obs-dots { display: inline-flex; gap: 5px; }
-.ob-obs-dots i {
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--text-muted);
-  animation: pulse 1.4s infinite;
-}
-.ob-obs-dots i:nth-child(2) { animation-delay: 0.2s; }
-.ob-obs-dots i:nth-child(3) { animation-delay: 0.4s; }
-
-.ob-obs-actions {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-  width: 100%;
-  margin-top: 8px;
-}
-
-.ob-obs-main-btn { width: 100%; max-width: 320px; justify-content: center; }
-
-.ob-obs-spin { animation: spin 1s linear infinite; color: var(--accent-blue); }
-
-.ob-obs-status {
-  margin: 0;
-  font-size: 13px;
-  color: var(--text-secondary);
-  min-height: 18px;
-}
-
-.ob-obs-progress {
-  width: 100%;
-  max-width: 320px;
-  height: 4px;
-  background: var(--surface-raised);
-  border-radius: var(--radius-sm);
-  overflow: hidden;
-}
-
-.ob-obs-progress__fill {
-  height: 100%;
-  background: var(--primary);
-  transition: width var(--transition);
 }
 
 .ob-obs-check__ring {
@@ -2195,7 +1835,7 @@
 @keyframes ob-obs-draw { to { stroke-dashoffset: 0; } }
 
 @media (prefers-reduced-motion: reduce) {
-  .ob-obs-fade, .ob-obs-dots i, .ob-obs-spin { animation: none; }
+  .ob-obs-fade { animation: none; }
   .ob-obs-check__ring, .ob-obs-check__tick { animation: none; stroke-dashoffset: 0; }
 }
 
@@ -2340,5 +1980,3 @@
   border: 1px solid var(--border);
   border-radius: var(--radius);
 }
-
-.ob-obs-hint { margin: 0; font-size: 12px; color: var(--text-muted); }

@@ -1,47 +1,13 @@
-/* Setting up OBS by hand (ObsAdvancedSetup.tsx). Theme tokens only — see docs/DESIGN_SYSTEM.md. */
+/* Setting up OBS by hand (ObsManualSetup.tsx). Theme tokens only — see docs/DESIGN_SYSTEM.md. */
 .obs-manual { display: flex; flex-direction: column; scroll-margin-top: 16px; text-align: left; }
 .obs-manual strong { font-weight: 700; color: var(--text-primary); }
 
-/* ── The automatic setup failed ── */
-.obs-manual__alert {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  margin-bottom: 12px;
-  padding: 12px 12px 12px 24px;
-  border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border));
-  border-radius: var(--radius);
-  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
-}
-.obs-manual__alert > svg { flex: none; color: var(--warning); }
-.obs-manual__alert > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-secondary); }
-.obs-manual__alert strong { font-size: 14px; }
-
 /* ── Heading ── */
-.obs-manual__head {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: 24px;
-  padding: 12px;
-  border: 0;
-  border-radius: var(--radius);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  text-align: left;
-}
-.obs-manual__head--toggle { cursor: pointer; transition: background var(--transition); }
-.obs-manual__head--toggle:hover { background: var(--surface-hover); }
-.obs-manual__head--toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
-.obs-manual__headicon { flex: none; }
-.obs-manual__headcopy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.obs-manual__title { font-size: 18px; font-weight: 700; }
-.obs-manual__desc { font-size: 13px; color: var(--text-secondary); }
-.obs-manual__chevron { flex: none; color: var(--text-secondary); transition: transform var(--transition); }
-.obs-manual__chevron.is-open { transform: rotate(180deg); }
+.obs-manual__head { padding: 0 12px; }
+.obs-manual__title { margin: 0; font-size: 18px; font-weight: 700; color: var(--text-primary); }
+.obs-manual__desc { margin: 4px 0 0; font-size: 13px; color: var(--text-secondary); }
 
-.obs-manual__panel { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+.obs-manual__panel { margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); }
 
 /* ── Step 1, folded away once it works ── */
 .obs-manual__connected {
@@ -145,7 +111,10 @@
 }
 .obs-manual__video:hover { border-color: var(--primary); }
 .obs-manual__video img { width: 26%; max-width: 104px; height: auto; }
-.obs-manual__play { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--text-primary); color: var(--bg); }
+.obs-manual__video--picture { position: relative; padding: 0; overflow: hidden; }
+.obs-manual__video .obs-manual__picture { width: 100%; max-width: none; height: 100%; object-fit: cover; }
+.obs-manual__video--picture .obs-manual__play { position: absolute; top: calc(50% - 24px); left: calc(50% - 24px); }
+.obs-manual__play { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--primary); color: #ffffff; }
 
 .obs-manual__watch {
   align-self: flex-start;
@@ -163,6 +132,9 @@
 }
 .obs-manual__watch span { text-decoration: underline; text-underline-offset: 4px; }
 .obs-manual__watch:hover { color: var(--text-primary); }
+
+.obs-manual__inline { padding: 0; border: 0; background: transparent; color: var(--accent-blue); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.obs-manual__inline:hover { color: var(--text-primary); }
 
 /* A drawing of OBS's Docks menu */
 .obs-manual__window { overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); font-size: 13px; color: var(--text-primary); }
@@ -215,6 +187,7 @@
 .obs-manual__btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .obs-manual__btn:focus-visible,
 .obs-manual__watch:focus-visible,
+.obs-manual__inline:focus-visible,
 .obs-manual__video:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 .obs-manual__spin { animation: spin 1s linear infinite; }
 

@@ -1374,6 +1374,7 @@ export default function DockMinistryTab({
         await dockObsClient.ensureTickerAboveSource(targetScene, sourceName).catch(() => { });
         if (targetScene === presentationSceneName) {
           await dockObsClient.syncLowerThirdTickerClearance(targetScene).catch(() => { });
+          await dockObsClient.bringPresentationToPreview("ministry").catch(() => { });
         }
       };
       const { sent, error: failed } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({

@@ -103,12 +103,8 @@ export function useReportedProblem(area: ProblemArea, error: string | null | und
 // ── OBS ─────────────────────────────────────────────────────────────────────
 
 /** The setup finished. `dockInstalled` is whether OBS really loaded the MakeChurchEazy dock. */
-export function trackObsSetupCompleted(how: "automatic" | "manual", dockInstalled: boolean): void {
+export function trackObsSetupCompleted(how: "manual", dockInstalled: boolean): void {
   trackUseEvent("obs_setup_completed", { how, dockInstalled });
-}
-
-export function trackObsDockInstalled(): void {
-  trackUseEvent("obs_dock_installed");
 }
 
 /** OBS shows its docks in its own browser, which names itself "OBS/<version>". */

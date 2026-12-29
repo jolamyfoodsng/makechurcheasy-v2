@@ -5594,6 +5594,11 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
             .then((list) => ((list as { sceneItems?: unknown[] }).sceneItems?.length ?? 0) > 0, () => false);
           const style = builtStyleRef.current.get(id);
           const sameStyle = request.quiet || style === undefined || style === JSON.stringify([getMvBg(card), card.affectBackground]);
+          // A change the operator made brings its scene into Preview (a "quiet" one with no `done` is automatic).
+          // Without Studio Mode OBS has no Preview and refuses this.
+          if (built && sameStyle && (!request.quiet || request.done)) {
+            await dockObsClient.call("SetCurrentPreviewScene", { sceneName: card.obsSceneName }).catch(() => { });
+          }
           const moved = built && sameStyle && await arrangeCard(card, layout, card.glideMs ?? DEFAULT_GLIDE_MS);
           // First time, or the background changed: the scene has to be built.
           if (!moved && !request.quiet) await handlePush(card);

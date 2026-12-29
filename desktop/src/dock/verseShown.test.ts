@@ -8,7 +8,6 @@ let stop: () => void;
 beforeEach(() => {
   seen = [];
   client._bibleShown = false;
-  vi.spyOn(client, "scheduleBibleOffScreenCheck").mockImplementation(() => {});
   vi.spyOn(client, "pushBibleInternal").mockResolvedValue(null);
   vi.spyOn(client, "pushBibleToSceneInternal").mockResolvedValue(undefined);
   vi.spyOn(client, "clearBibleSources").mockResolvedValue(undefined);

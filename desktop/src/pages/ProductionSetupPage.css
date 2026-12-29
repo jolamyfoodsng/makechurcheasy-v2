@@ -254,11 +254,7 @@
 }
 .setup-choice__option--active .setup-choice__mark { border-color: var(--primary); background: var(--primary); }
 
-/* One-click connect, with the manual steps tucked under Advanced setup */
-.setup-obs__connect { padding: 24px 16px 8px; }
-.setup-obs__connect .ob-card { max-width: 560px; margin: 0 auto; }
-
+.setup-panel--obs { padding: 24px 16px; }
 .setup-panel--success { padding: 32px 40px; }
 
-.setup-advanced { margin-top: 16px; padding: 16px 8px; border-top: 1px solid var(--border); }
 .setup-spin { animation: spin 1s linear infinite; }

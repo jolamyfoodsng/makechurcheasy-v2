@@ -12,7 +12,6 @@ import i18n from "../i18n";
 import { resolveInterfaceLocale } from "../i18n/localeCatalog";
 import DockLmTab from "./tabs/DockLmTab";
 import DockAuthGate from "./DockAuthGate";
-import DockVerseOffScreenNotice from "./components/DockVerseOffScreenNotice";
 import { dockClient } from "../services/dockBridge";
 import { writeNativeDockSetting } from "../services/localDockSettings";
 import "../fonts.css";
@@ -50,7 +49,6 @@ function LmDockRoot() {
     <>
       <DockLmTab />
       <DockObsConnectModal />
-      <DockVerseOffScreenNotice />
       <ModalDialog
         open={showNotice}
         tone="info"

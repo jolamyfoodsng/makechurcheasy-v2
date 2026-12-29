@@ -203,7 +203,10 @@ export default function DockRundownTab({
               await sleep(280);
             }
             await ensureRundownSource(target.contentSourceName, url, target.sceneName, { setTransform: mode === "show" });
-            if (targetsIncludePresentationContent([target])) await applyPresentationVisibility();
+            if (targetsIncludePresentationContent([target])) {
+              await applyPresentationVisibility();
+              if (mode === "show") await dockObsClient.bringPresentationToPreview().catch(() => { });
+            }
           },
         }))));
         openPageRef.current = { session, targets: describeTargets(targets) };

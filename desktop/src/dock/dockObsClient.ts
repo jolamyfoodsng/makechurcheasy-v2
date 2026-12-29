@@ -818,8 +818,6 @@ function matchesThemeHints(theme: ThemeLike, hints: string[]): boolean {
 // Client
 // ---------------------------------------------------------------------------
 
-/** Long enough for the send and an OBS transition to finish before asking what is on screen. */
-const BIBLE_OFF_SCREEN_CHECK_MS = 900;
 
 export class DockObsClient {
   private static readonly NO_CLONE_UNDERLAY_CACHE_KEY = "__no-clone__";
@@ -967,6 +965,8 @@ export class DockObsClient {
   /** Cache active LT background input kind per scene to skip GetInputList when type unchanged */
   private _activeLtBgInputKind: Record<string, string> = {};
   /** Cache studio mode result for the session (rarely changes) */
+  /** Preview scene from OBS's own events, so a click need not ask OBS. Empty until OBS has told us. */
+  private _previewSceneName = "";
   private _studioModeCache: { value: boolean; expiresAt: number } | null = null;
   /** Track confirmed-clone scene names so ensureClone skips getObsSceneNames */
   private _cloneExistsCache: Set<string> = new Set();
@@ -1039,6 +1039,8 @@ export class DockObsClient {
     this.stopProgramBackgroundWatcher();
     this._sceneItemListCache = null;
     this._programSceneCache = null;
+    this._previewSceneName = "";
+    this._studioModeCache = null;
     this._canvasCache = null;
     this._knownScenes.clear();
     this._startupPrewarmPromise = null;
@@ -1321,7 +1323,6 @@ export class DockObsClient {
   private setStatus(s: DockObsStatus, error = "") {
     this._status = s;
     this._error = error;
-    if (s !== "connected") this.resetBibleOffScreen();
     this.listeners.forEach((cb) => cb(s, error));
   }
 
@@ -1364,70 +1365,6 @@ export class DockObsClient {
     if (!fromElsewhere && (changed || !shown) && this.isConnected) {
       void this.call("BroadcastCustomEvent", { eventData: { mceBibleShown: shown } }).catch(() => { });
     }
-  }
-
-  // ── Is the verse on screen? ──
-  // Sending a verse never changes the live scene, so with a camera scene live the verse
-  // is sent but nobody sees it. The Dock warns about that instead of cutting the scene.
-
-  private bibleOffScreenListeners = new Set<(liveScene: string | null) => void>();
-  private _bibleOffScreenScene: string | null = null;
-  private _bibleOffScreenDismissedScene: string | null = null;
-  private _bibleOffScreenTimer: ReturnType<typeof setTimeout> | null = null;
-  private _bibleOffScreenCheck = 0;
-
-  /** Called with the live scene's name while a sent verse is not on screen, and with null once that ends. */
-  onBibleOffScreenChange(cb: (liveScene: string | null) => void): () => void {
-    this.bibleOffScreenListeners.add(cb);
-    cb(this._bibleOffScreenScene);
-    return () => { this.bibleOffScreenListeners.delete(cb); };
-  }
-
-  /** Close the warning, and keep it closed until another scene goes live. */
-  dismissBibleOffScreen(): void {
-    this._bibleOffScreenDismissedScene = this._bibleOffScreenScene;
-    this.resetBibleOffScreen();
-  }
-
-  private setBibleOffScreen(liveScene: string | null): void {
-    if (this._bibleOffScreenScene === liveScene) return;
-    this._bibleOffScreenScene = liveScene;
-    this.bibleOffScreenListeners.forEach((cb) => cb(liveScene));
-  }
-
-  private resetBibleOffScreen(): void {
-    this._bibleOffScreenCheck += 1;
-    if (this._bibleOffScreenTimer) clearTimeout(this._bibleOffScreenTimer);
-    this._bibleOffScreenTimer = null;
-    this.setBibleOffScreen(null);
-  }
-
-  /** One check after things settle, so a run of quick verses costs a single question to OBS. */
-  private scheduleBibleOffScreenCheck(): void {
-    if (this._bibleOffScreenTimer) clearTimeout(this._bibleOffScreenTimer);
-    this._bibleOffScreenTimer = setTimeout(() => {
-      this._bibleOffScreenTimer = null;
-      void this.checkBibleOffScreen();
-    }, BIBLE_OFF_SCREEN_CHECK_MS);
-  }
-
-  private async checkBibleOffScreen(): Promise<void> {
-    const check = ++this._bibleOffScreenCheck;
-    const sourceName = this._fullscreenSceneDefs["bible"].browserSourceName;
-    let liveScene: string | null = null;
-    try {
-      // "Showing" also covers a projector and the Studio Mode preview, where the verse is seen on purpose.
-      const { videoShowing } = await this.call("GetSourceActive", { sourceName }) as { videoShowing?: boolean };
-      if (videoShowing === false) {
-        const item = await this.getSceneItemBySource(PRESENTATION_SCENE_NAME, sourceName);
-        // Hidden in its own scene means it was cleared or another graphic took its place.
-        if (item?.sceneItemEnabled) liveScene = await this.getCurrentProgramSceneName(true);
-      }
-    } catch {
-      liveScene = null; // OBS could not say, so do not alarm anyone
-    }
-    if (check !== this._bibleOffScreenCheck) return;
-    this.setBibleOffScreen(liveScene && liveScene !== this._bibleOffScreenDismissedScene ? liveScene : null);
   }
 
   // ── Scene collections ──
@@ -1592,6 +1529,7 @@ export class DockObsClient {
           if (this._obsGeneration !== gen) return;
           const enabled = Boolean((data as { studioModeEnabled?: boolean } | undefined)?.studioModeEnabled);
           this._studioModeCache = { value: enabled, expiresAt: Date.now() + 30_000 };
+          this._previewSceneName = "";
           if (!enabled) {
             this.onStudioModeDisabled().catch((err) =>
               console.warn("[DockOBS] Error handling studio mode disabled:", err),
@@ -1610,9 +1548,6 @@ export class DockObsClient {
           this._programSceneCache = { name: sceneName, expiresAt: Date.now() + 30_000 };
           this.rememberLastProgramBackgroundScene(sceneName);
           this.scheduleProgramBackgroundReconcile(sceneName, true);
-          this._bibleOffScreenDismissedScene = null;
-          // Only follow up on a warning. Cutting to the camera on purpose must not raise one.
-          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           this._lastBibleFullscreenSetupSignature = "";
           if (sceneName !== DOCK_PRESENTATION_SCENE) {
             this._lastBibleProgramScenePrepared = "";
@@ -1622,8 +1557,8 @@ export class DockObsClient {
         });
         this.obs.on("CurrentPreviewSceneChanged" as never, (data: { sceneName?: string } | unknown) => {
           if (this._obsGeneration !== gen) return;
-          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           const sceneName = String((data as { sceneName?: string } | undefined)?.sceneName || "").trim();
+          this._previewSceneName = sceneName;
           if (sceneName && sceneName !== DOCK_PRESENTATION_SCENE) {
             this._lastFastOverlayPrepAtBySource = {};
           }
@@ -1647,7 +1582,6 @@ export class DockObsClient {
         this.obs.on("SceneItemEnableStateChanged" as never, (data: { sceneName?: string; sceneItemId?: number; sceneItemEnabled?: boolean } | unknown) => {
           if (this._obsGeneration !== gen) return;
           this.emitSceneContentChange();
-          if (this._bibleOffScreenScene) this.scheduleBibleOffScreenCheck();
           const d = data as { sceneName?: string; sceneItemId?: number; sceneItemEnabled?: boolean } | undefined;
           const sceneName = String(d?.sceneName || "").trim();
           if (sceneName) {
@@ -1694,6 +1628,7 @@ export class DockObsClient {
           delete this._activeMceOverlayStateByScene[sceneName];
           if (this._sceneItemListCache?.sceneName === sceneName) this._sceneItemListCache = null;
           if (this._programSceneCache?.name === sceneName) this._programSceneCache = null;
+          if (this._previewSceneName === sceneName) this._previewSceneName = "";
           if (sceneName === DOCK_PRESENTATION_SCENE) {
             this._presentationSceneDeletedAt = Date.now();
             this.resetPresentationSceneState();
@@ -1727,6 +1662,7 @@ export class DockObsClient {
           if (sceneName) this._knownScenes.add(sceneName);
           this._sceneItemListCache = null;
           if (this._programSceneCache?.name === oldSceneName) this._programSceneCache = null;
+          if (this._previewSceneName === oldSceneName) this._previewSceneName = "";
           if (oldSceneName === DOCK_PRESENTATION_SCENE) {
             this._presentationSceneDeletedAt = Date.now();
             this.resetPresentationSceneState();
@@ -3676,7 +3612,8 @@ export class DockObsClient {
 
     const currentProgramScene = await this.getCurrentProgramSceneName().catch(() => "");
     if (currentProgramScene && currentProgramScene !== DOCK_PRESENTATION_SCENE) {
-      this.rememberUserScene(currentProgramScene, tabId);
+      // Clocks and countdowns have no tab, and clearing them never returns to an earlier scene.
+      if (tabId) this.rememberUserScene(currentProgramScene, tabId);
       if (this.readSceneMode() === "no-clone") {
         await this.ensureNoProgramSceneUnderlayInPresentation().catch(() => { });
       } else {
@@ -3705,6 +3642,38 @@ export class DockObsClient {
   }
 
   /**
+   * Studio Mode: bring MCE Presentation into Preview after a click sent something to it.
+   * Program is never changed, and nothing happens when Studio Mode is off.
+   * Runs on every send, so once the scene is in Preview it asks OBS nothing.
+   */
+  async bringPresentationToPreview(tabId?: DockPreviewTab): Promise<void> {
+    if (!this.isConnected) return;
+    if (!await this.isStudioModeEnabled().catch(() => false)) return;
+    if (this._previewSceneName === DOCK_PRESENTATION_SCENE) return;
+    if (await this.isPresentationInPreview()) return;
+    await this.ensurePresentationPreviewActive(tabId);
+  }
+
+  /** MCE Presentation is the Preview scene, or is part of the Multi-View scene that is in Preview. */
+  private async isPresentationInPreview(multiViewOnly = false): Promise<boolean> {
+    const preview = this._previewSceneName || await this.getCurrentPreviewSceneName().catch(() => "");
+    if (preview === DOCK_PRESENTATION_SCENE) return !multiViewOnly;
+    if (!/^MV:/i.test(preview)) return false;
+    try {
+      const { sceneItems } = await this.call("GetSceneItemList", { sceneName: preview }) as {
+        sceneItems?: Array<{ sourceName: string }>;
+      };
+      // A Multi-View box can hold the scene through a helper scene: "MV: Multiview 1 box - MCE Presentation".
+      // A hidden box counts too: Multi-View opens it when a verse shows.
+      return (sceneItems ?? []).some(({ sourceName }) => (
+        sourceName === DOCK_PRESENTATION_SCENE || sourceName.endsWith(` box - ${DOCK_PRESENTATION_SCENE}`)
+      ));
+    } catch {
+      return false;
+    }
+  }
+
+  /**
    * Make MCE Presentation visible after an explicit dock send.
    *
    * Studio Mode: put MCE Presentation in Preview only.
@@ -3713,6 +3682,7 @@ export class DockObsClient {
    * the overlays; no-clone keeps MCE Presentation overlay-only.
    */
   private async promotePresentationScene(tabId?: DockPreviewTab): Promise<void> {
+    if (await this.isStudioModeEnabled(true).catch(() => false) && await this.isPresentationInPreview(true)) return;
     if (await this.ensurePresentationPreviewActive(tabId).catch(() => false)) {
       return;
     }
@@ -4515,8 +4485,10 @@ export class DockObsClient {
         const sceneName = await this.getCurrentProgramSceneName().catch(() => "");
         this.rememberUserScene(sceneName, tabId);
         await this.ensureNoProgramSceneUnderlayInPresentation();
-        await this.setCurrentPreviewScene(DOCK_PRESENTATION_SCENE);
-        await this.waitForSceneMatch("preview", DOCK_PRESENTATION_SCENE).catch(() => { });
+        if (!await this.isPresentationInPreview()) {
+          await this.setCurrentPreviewScene(DOCK_PRESENTATION_SCENE);
+          await this.waitForSceneMatch("preview", DOCK_PRESENTATION_SCENE).catch(() => { });
+        }
         return { sceneName: DOCK_PRESENTATION_SCENE, studioMode: true };
       }
 
@@ -4552,6 +4524,10 @@ export class DockObsClient {
     }
 
     if (!activate) {
+      return { sceneName: DOCK_PRESENTATION_SCENE, studioMode };
+    }
+
+    if (studioMode && await this.isPresentationInPreview()) {
       return { sceneName: DOCK_PRESENTATION_SCENE, studioMode };
     }
 
@@ -8576,6 +8552,7 @@ export class DockObsClient {
 
     if (targetScene === PRESENTATION_SCENE_NAME) {
       await this.applyMcePresentationSourceVisibility(source).catch(() => { });
+      await this.bringPresentationToPreview().catch(() => { });
     }
 
     return source;
@@ -8605,7 +8582,9 @@ export class DockObsClient {
     options?: DockOverlayFitOptions,
   ): Promise<DockOverlayFontFitMeasurement | null | undefined> {
     const result = await this.pushBibleInternal(data, options);
-    if (!data.targetScene) this.scheduleBibleOffScreenCheck();
+    if (!data.targetScene) {
+      await this.bringPresentationToPreview("bible").catch(() => { });
+    }
     if (!data.backgroundOnly) this.setBibleShown(true);
     return result;
   }
@@ -9459,7 +9438,7 @@ export class DockObsClient {
       // the active MCE source. This prevents OBS from revealing the previous
       // verse during the visibility/focus mutation.
       await this.focusMcePresentationModule("bible").catch(() => { });
-      this.scheduleBibleOffScreenCheck();
+      await this.bringPresentationToPreview("bible").catch(() => { });
       this.setBibleShown(true);
 
       if (options?.waitForFit) {
@@ -9901,7 +9880,6 @@ export class DockObsClient {
   }
 
   private async clearBibleSources(): Promise<void> {
-    this.resetBibleOffScreen();
     return this.runSerializedBibleMutation(async () => {
       const resources = getDockResources();
       const scene = PRESENTATION_SCENE_NAME;
@@ -10831,6 +10809,7 @@ export class DockObsClient {
         await this.deliverCssOverlayPacket(sourceName, tab, packet, cssOverlayBaseUrl, themeCss);
         if (isWorship || isNotes) {
           await this.focusMcePresentationModule(isWorship ? "worship" : "notes").catch(() => { });
+          await this.bringPresentationToPreview(tab).catch(() => { });
         }
         this._lastOverlayMode[sourceName] = mode;
         setLastPushSignature("");

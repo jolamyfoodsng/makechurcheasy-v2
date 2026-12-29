@@ -83,7 +83,6 @@ import { normalizeOBSWebSocketUrl } from "../services/obsWebSocketUrl";
 import DockDropOverlay from "./DockDropOverlay";
 import DockUploadToasts from "./DockUploadToasts";
 import DockDisplayOutputNotice from "./components/DockDisplayOutputNotice";
-import DockVerseOffScreenNotice from "./components/DockVerseOffScreenNotice";
 import { DockUpgradeModal } from "./components/DockUpgradeModal";
 import LoadingScreen from "../components/LoadingScreen";
 import DockBrowserZoomWarning from "./components/DockBrowserZoomWarning";
@@ -2726,7 +2725,6 @@ function DockPageContent({
 
       {/* ── "Send to a display" problems (display missing or unplugged) ── */}
       <DockDisplayOutputNotice />
-      <DockVerseOffScreenNotice />
 
       {dockSaveFeedback && (
         <div className="dock-feedback-toast-stack" aria-live="polite" aria-atomic="true">

@@ -417,7 +417,7 @@ export function isAdminFeatureEnabled(feature: DesktopFeatureSwitch): boolean {
 }
 
 export const ADMIN_FEATURE_OFF_MESSAGES: Record<DesktopFeatureSwitch, string> = {
-  speechToScripture: "Speech to Scripture is paused for maintenance. Please try again later.",
+  speechToScripture: "Verse AI is paused for maintenance. Please try again later.",
   liveTranslation: "Live translation is paused for maintenance. Please try again later.",
   mobileRemote: "The mobile remote is paused for maintenance. Please try again later.",
   multistream: "Multistream is paused for maintenance. Please try again later.",

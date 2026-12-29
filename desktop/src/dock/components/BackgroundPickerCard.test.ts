@@ -1270,6 +1270,17 @@ describe("Active OBS Bible overlay wiring", () => {
 });
 
 describe("Quick Settings modal redesign", () => {
+  it("follows the church's accent colour and shares one full-screen size limit", () => {
+    expect(dockCssSource).toContain("--qs-accent: var(--primary);");
+    expect(dockCssSource).not.toMatch(/240, ?90, ?22|#f05a16/i);
+    expect(backgroundPickerSource).toContain("LOWER_THIRD_FONT_SIZE_MAX : FULLSCREEN_FONT_SIZE_MAX");
+  });
+
+  it("keeps the classic Darkness and Opacity out of ready-made layer themes", () => {
+    expect(backgroundPickerSource).toContain("showAppearance={!simpleLayerMode}");
+    expect(backgroundPickerSource).toContain('!simpleLayerMode && (bgType === "image" || bgType === "video" || bgType === "pattern")');
+  });
+
   it("removes text direction normal/inverted from Layout tab", () => {
     const layoutSectionStart = backgroundPickerSource.indexOf('{/* Layout Tab */}');
     const compareTabStart = backgroundPickerSource.indexOf('{/* Compare Tab */}', layoutSectionStart);
@@ -1281,8 +1292,8 @@ describe("Quick Settings modal redesign", () => {
     expect(layoutSectionSource).not.toContain("textDirectionInverted");
   });
 
-  it("defaults theme sync scope to all and shows the redesigned Apply changes to custom dropdown", () => {
-    expect(dockThemeSettingsModalSource).toContain('useState<"current" | "all" | "custom">("all")');
+  it("defaults theme sync scope to the current tab and shows the redesigned Apply changes to custom dropdown", () => {
+    expect(dockThemeSettingsModalSource).toContain('useState<"current" | "all" | "custom">("current")');
     expect(dockThemeSettingsModalSource).toContain('setSyncScopeMode("all")');
 
     const syncPanelStart = dockThemeSettingsModalSource.indexOf('className="dtb-studio__sync-panel"');

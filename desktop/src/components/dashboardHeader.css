@@ -139,6 +139,30 @@
   color: var(--text-primary);
 }
 
+/* Whether OBS is connected. The words carry the meaning; the dot only helps it stand out. */
+.dash-head__status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  white-space: nowrap;
+  color: var(--text-secondary);
+}
+
+.dash-head__status-dot {
+  width: 8px;
+  height: 8px;
+  flex-shrink: 0;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+}
+
+.dash-head__status--on .dash-head__status-dot {
+  border-color: var(--success);
+  background: var(--success);
+}
+
 .dash-head__chevron {
   color: var(--text-secondary);
 }

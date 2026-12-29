@@ -14,14 +14,18 @@
  *     unpayable bill, with a final top-up charge when it stops
  *   - the session total is the cap: a top-up only ever charges the difference,
  *     so a charge can never be applied twice
- *   - never charged offline — a failed server call is not silently queued
+ *   - never charged offline — a failed server call is not silently queued. The
+ *     unpaid minutes are charged on a later tick, and listening goes on, until
+ *     they add up to more than the last balance the server gave us
  *   - admins and unlimited plans are exempt, decided by the backend
  */
 
 import {
+  applyCreditSnapshotFromServer,
   calculateTranscriptionCredits,
   deductCreditsWithSync,
   fetchCreditDetails,
+  getCreditsBalance,
 } from "./credits";
 
 export type MeterOutcome =
@@ -46,6 +50,8 @@ export interface TranscriptionMeterDeps {
     description: string,
     metadata?: Record<string, unknown>,
   ) => Promise<boolean>;
+  /** The last balance the server gave us (-1 = unlimited, 0 = none or not known). */
+  knownBalance: () => number;
   /** Resolves whether this church pays for listening time at all. */
   resolveExempt: () => Promise<boolean>;
   isDevBuild: () => boolean;
@@ -56,12 +62,15 @@ const defaultDeps: TranscriptionMeterDeps = {
   deduct: (amount, source, description, metadata) =>
     deductCreditsWithSync("device", amount, source, description, metadata, {
       allowOffline: false,
+      throwWhenUnavailable: true,
     }),
+  knownBalance: getCreditsBalance,
   resolveExempt: async () => {
     const details = await fetchCreditDetails();
     // A balance that can't be read is not a free pass, but it must not stop a
     // service either: the session is charged on the next tick instead.
     if (!details) return false;
+    applyCreditSnapshotFromServer(details.credits);
     return details.isAdmin === true || details.unlimited === true;
   },
   isDevBuild: isDevelopmentBuild,
@@ -183,6 +192,7 @@ export class TranscriptionMeter {
     // after one, a second tick slips past the lock while this charge is still
     // resolving, and a session restarted mid-charge is read as the same one.
     const session = this.sessionId;
+    let due = 0;
     this.charging = true;
     try {
       if (await this.isExempt()) return { status: "exempt" };
@@ -193,6 +203,7 @@ export class TranscriptionMeter {
 
       const delta = target - this.chargedCredits;
       if (delta <= 0) return { status: "nothing_due" };
+      due = delta;
 
       const seconds = Math.round(elapsedSeconds);
       const ok = await this.deps.deduct(
@@ -222,10 +233,26 @@ export class TranscriptionMeter {
       return { status: "charged", credits: delta };
     } catch (err) {
       console.warn("[TranscriptionMeter] charge failed:", err);
+      if (session === this.sessionId && reason === "live" && this.owesMoreThanBalance(due)) {
+        this.exhausted = true;
+        this.emitExhausted();
+        return { status: "insufficient_credits" };
+      }
       return { status: "failed" };
     } finally {
       this.charging = false;
     }
+  }
+
+  /**
+   * A server problem must not end a service, but it must not make listening free either: once the
+   * unpaid minutes pass the last known balance, the church really has run out.
+   */
+  private owesMoreThanBalance(due: number): boolean {
+    const balance = this.deps.knownBalance();
+    // 0 with nothing charged yet means the balance was never read, not that it is empty.
+    if (balance < 0 || (balance === 0 && this.chargedCredits === 0)) return false;
+    return due > balance;
   }
 
   private emitExhausted(): void {

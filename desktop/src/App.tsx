@@ -22,7 +22,6 @@ import { OBSConnectGate } from "./components/OBSConnectGate";
 import { getPreferredWorkspace, isOnboardingCompleted } from "./services/workspacePreference";
 import { DOCK_OUTPUT_SOFTWARE_STORAGE_KEY } from "./dock/dockOutputSoftware";
 import AuthGate from "./components/AuthGate";
-import PreAppSupport from "./components/PreAppSupport";
 import LicenseGuard from "./components/LicenseGuard";
 import FeatureGuard from "./components/FeatureGuard";
 import { useAuth } from "./contexts/AuthContext";
@@ -504,6 +503,7 @@ function App() {
           try {
             const { lmDockService } = await import("./services/lmDockService");
             lmDockService.stopListening();
+            await lmDockService.whenTranscriptSaved(4000);
           } catch (err) {
             console.warn("[App] Error stopping Verse AI on exit:", err);
           }
@@ -1705,7 +1705,7 @@ function App() {
                                   <SettingsOverlayRoutes>
                                     {/* Onboarding — standalone layout, no sidebar */}
                                     {!mceOnboardingDone && (
-                                      <Route path="onboarding" element={<><OnboardingPage /><PreAppSupport /></>} />
+                                      <Route path="onboarding" element={<OnboardingPage />} />
                                     )}
                                     <Route element={mceOnboardingDone ? <AppShell /> : <Navigate to="/onboarding" replace />}>
                                       {/* The dashboard, always (also for churches that chose Studio during setup). */}
@@ -1724,7 +1724,7 @@ function App() {
                                       <Route path="broadcast-graphics" element={<BroadcastGraphicsPage />} />
                                       <Route path="graphics" element={<Navigate to="/broadcast-graphics" replace />} />
                                       <Route path="settings" element={<MVSettings />} />
-                                      <Route path="speech-to-scripture" element={<CreditsGuard><SpeechToScripturePage /></CreditsGuard>} />
+                                      <Route path="speech-to-scripture" element={<CreditsGuard allowWhileListening><SpeechToScripturePage /></CreditsGuard>} />
                                       <Route path="transcribe" element={<Navigate to="/speech-to-scripture" replace />} />
                                       <Route path="gallery" element={<Navigate to="/broadcast-graphics" replace />} />
                                       <Route path="countdowns" element={<FeatureGuard feature="countdowns"><CountdownsPage /></FeatureGuard>} />

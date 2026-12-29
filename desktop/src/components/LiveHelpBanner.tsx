@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import ModalDialog, { ModalChoices, ModalChoice } from "./ModalDialog";
 import { ArrowUpRight, CalendarPlus, CheckCircle, ChevronDown, ChevronUp, Headphones, HelpCircle, MessageCircle, Video } from "./icons/NativeIcons";
 import { useAdminControls } from "../hooks/useAdminControls";
@@ -16,35 +18,30 @@ import {
 } from "../services/liveHelpService";
 import "./LiveHelpBanner.css";
 
-const TOPICS: ModalChoice[] = [
-  { id: "setup", title: "I'm new, help me set up" },
-  { id: "problem", title: "Something isn't working" },
-  { id: "question", title: "I have a question" },
-  { id: "other", title: "Other" },
-];
+const TOPIC_IDS: LiveHelpTopic[] = ["setup", "problem", "question", "other"];
 
-function localTime(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
+function localTime(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { hour: "numeric", minute: "2-digit" }).format(new Date(iso));
 }
 
-function localDay(iso: string): string {
-  return new Intl.DateTimeFormat(undefined, { weekday: "long", month: "short", day: "numeric" }).format(new Date(iso));
+function localDay(iso: string, locale: string): string {
+  return new Intl.DateTimeFormat(locale, { weekday: "long", month: "short", day: "numeric" }).format(new Date(iso));
 }
 
-function zoneName(iso: string): string {
-  const parts = new Intl.DateTimeFormat("en-US", { timeZoneName: "long" }).formatToParts(new Date(iso));
-  return parts.find((p) => p.type === "timeZoneName")?.value || "your time zone";
+function zoneName(iso: string, locale: string): string {
+  const parts = new Intl.DateTimeFormat(locale, { timeZoneName: "long" }).formatToParts(new Date(iso));
+  return parts.find((p) => p.type === "timeZoneName")?.value || Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
-function startsIn(iso: string, now: number): string {
+function startsIn(iso: string, now: number, t: TFunction): string {
   const ms = new Date(iso).getTime() - now;
-  if (ms <= 0) return "happening now";
+  if (ms <= 0) return t("home.help.startsNow");
   const mins = Math.floor(ms / 60_000);
   const days = Math.floor(mins / 1440);
   const hours = Math.floor((mins % 1440) / 60);
-  if (days > 0) return `in ${days} day${days === 1 ? "" : "s"} ${hours} h`;
-  if (hours > 0) return `in ${hours} h ${mins % 60} min`;
-  return `in ${mins} min`;
+  if (days > 0) return t("home.help.startsInDays", { count: days, hours });
+  if (hours > 0) return t("home.help.startsInHours", { hours, minutes: mins % 60 });
+  return t("home.help.startsInMinutes", { minutes: mins });
 }
 
 /**
@@ -52,6 +49,9 @@ function startsIn(iso: string, now: number): string {
  * minimizing folds it into one line until the next visit.
  */
 export default function LiveHelpBanner() {
+  const { t, i18n } = useTranslation();
+  const locale = i18n.language;
+  const topics = useMemo<ModalChoice[]>(() => TOPIC_IDS.map((id) => ({ id, title: t(`home.help.topic.${id}`) })), [t]);
   const [sessions, setSessions] = useState<LiveHelpSession[]>([]);
   const [registration, setRegistration] = useState<LiveHelpRegistration | null>(null);
   const [loaded, setLoaded] = useState(false);
@@ -108,23 +108,23 @@ export default function LiveHelpBanner() {
     () =>
       sessions.map((s) => ({
         id: s.slotId,
-        title: `${localDay(s.startsAt)} · ${localTime(s.startsAt)}`,
-        meta: `${s.watTime} Nigerian time`,
+        title: `${localDay(s.startsAt, locale)} · ${localTime(s.startsAt, locale)}`,
+        meta: t("home.help.nigerianTime", { time: s.watTime }),
       })),
-    [sessions],
+    [sessions, locale, t],
   );
 
   async function book() {
-    if (!topic) return setError("Tell us what you need help with.");
-    if (topic === "other" && !note.trim()) return setError("Tell us a little about what you need.");
-    if (!slotId) return setError("Pick a session time.");
+    if (!topic) return setError(t("home.help.errorTopic"));
+    if (topic === "other" && !note.trim()) return setError(t("home.help.errorNote"));
+    if (!slotId) return setError(t("home.help.errorSession"));
     setBusy(true);
     setError(null);
     try {
       setRegistration(await bookLiveHelp({ slotId, topic, note: topic === "other" ? note.trim() : undefined, weekly: false }));
       setDone(true);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not book. Please try again.");
+      setError(err instanceof Error ? err.message : t("home.help.errorBook"));
     } finally {
       setBusy(false);
     }
@@ -141,7 +141,7 @@ export default function LiveHelpBanner() {
       setSlotId("");
       setModalOpen(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not cancel. Please try again.");
+      setError(err instanceof Error ? err.message : t("home.help.errorCancel"));
     } finally {
       setBusy(false);
     }
@@ -153,9 +153,9 @@ export default function LiveHelpBanner() {
   const bookedWat = booked ? sessions.find((s) => s.slotId === booked.slotId)?.watTime : undefined;
 
   const contactButton = (
-    <button type="button" className="app-btn" onClick={openSupportDialog} title="Open Support">
+    <button type="button" className="app-btn" onClick={openSupportDialog} title={t("home.help.openSupport")}>
       <HelpCircle size={16} aria-hidden="true" />
-      Contact support
+      {t("home.help.contactSupport")}
     </button>
   );
   const whatsappLink = whatsapp ? (
@@ -168,11 +168,11 @@ export default function LiveHelpBanner() {
   return (
     <>
       {minimized ? (
-        <section className={`help-card help-card--min${booked ? " help-card--booked" : ""}`} aria-label="Help">
+        <section className={`help-card help-card--min${booked ? " help-card--booked" : ""}`} aria-label={t("home.help.region")}>
           <div className="help-card__line">
             <span className="help-card__min-title">
               <Headphones size={18} aria-hidden="true" />
-              <strong>Having issues?</strong>
+              <strong>{t("home.help.havingIssues")}</strong>
             </span>
             <span className="help-card__min-actions">
               {contactButton}
@@ -186,29 +186,29 @@ export default function LiveHelpBanner() {
                 {booked ? <CheckCircle size={18} aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
                 {booked ? (
                   <span>
-                    <strong>Live class booked:</strong> {localDay(booked.startsAt)}, {localTime(booked.startsAt)} · starts {startsIn(booked.startsAt, now)}
+                    <strong>{t("home.help.classBooked")}:</strong> {localDay(booked.startsAt, locale)}, {localTime(booked.startsAt, locale)} · {startsIn(booked.startsAt, now, t)}
                   </span>
                 ) : (
-                  <strong>Need a walkthrough?</strong>
+                  <strong>{t("home.help.needWalkthrough")}</strong>
                 )}
                 <button type="button" className="help-card__join" onClick={openModal}>
-                  {booked ? "Change" : "Join live class"}
+                  {booked ? t("home.help.change") : t("home.help.joinClass")}
                 </button>
               </div>
             </>
           )}
-          <button type="button" className="help-card__fold" onClick={() => setMinimized(false)} aria-label="Show the full help card" title="Show the full help card">
+          <button type="button" className="help-card__fold" onClick={() => setMinimized(false)} aria-label={t("home.help.showCard")} title={t("home.help.showCard")}>
             <ChevronDown size={16} />
           </button>
         </section>
       ) : (
-        <section className={`help-card${booked ? " help-card--booked" : ""}${liveClass ? "" : " help-card--single"}`} aria-label="Help">
+        <section className={`help-card${booked ? " help-card--booked" : ""}${liveClass ? "" : " help-card--single"}`} aria-label={t("home.help.region")}>
           <div className="help-card__col">
             <div className="help-card__head">
               <Headphones size={32} className="help-card__icon" aria-hidden="true" />
               <div>
-                <h2 className="help-card__title">Having issues?</h2>
-                <p className="help-card__text">We will be more than happy to help. We respond in seconds.</p>
+                <h2 className="help-card__title">{t("home.help.havingIssues")}</h2>
+                <p className="help-card__text">{t("home.help.text")}</p>
               </div>
             </div>
             <div className="help-card__actions">
@@ -228,11 +228,11 @@ export default function LiveHelpBanner() {
                     <Video size={32} className="help-card__icon" aria-hidden="true" />
                   )}
                   <div>
-                    <h2 className="help-card__title">{booked ? "Live class booked" : "Need a walkthrough?"}</h2>
+                    <h2 className="help-card__title">{booked ? t("home.help.classBooked") : t("home.help.needWalkthrough")}</h2>
                     <p className="help-card__text">
                       {booked
-                        ? `${localDay(booked.startsAt)} at ${localTime(booked.startsAt)} · starts ${startsIn(booked.startsAt, now)}`
-                        : "Join a live class for step-by-step help."}
+                        ? `${t("home.help.dayAtTime", { day: localDay(booked.startsAt, locale), time: localTime(booked.startsAt, locale) })} · ${startsIn(booked.startsAt, now, t)}`
+                        : t("home.help.classText")}
                     </p>
                   </div>
                 </div>
@@ -240,18 +240,18 @@ export default function LiveHelpBanner() {
                   {booked ? (
                     <>
                       <button type="button" className="app-btn" onClick={openModal}>
-                        Change
+                        {t("home.help.change")}
                       </button>
                       {booked.meetUrl && (
                         <button type="button" className="help-card__join" onClick={() => void openExternalLink(booked.meetUrl!)}>
-                          Open Meet link
+                          {t("home.help.openMeet")}
                           <ArrowUpRight size={16} aria-hidden="true" />
                         </button>
                       )}
                     </>
                   ) : (
                     <button type="button" className="help-card__join" onClick={openModal}>
-                      Join live class
+                      {t("home.help.joinClass")}
                       <ArrowUpRight size={16} aria-hidden="true" />
                     </button>
                   )}
@@ -260,7 +260,7 @@ export default function LiveHelpBanner() {
             </>
           )}
 
-          <button type="button" className="help-card__fold" onClick={() => setMinimized(true)} aria-label="Minimize" title="Minimize">
+          <button type="button" className="help-card__fold" onClick={() => setMinimized(true)} aria-label={t("home.help.minimize")} title={t("home.help.minimize")}>
             <ChevronUp size={16} />
           </button>
         </section>
@@ -270,27 +270,27 @@ export default function LiveHelpBanner() {
         <ModalDialog
           tone="success"
           icon={<CheckCircle size={26} />}
-          title="Your help session is booked"
+          title={t("home.help.bookedTitle")}
           onClose={() => setModalOpen(false)}
           extra={
             <div className="live-help-modal__summary">
               <strong>
-                {localDay(booked.startsAt)} · {localTime(booked.startsAt)}
+                {localDay(booked.startsAt, locale)} · {localTime(booked.startsAt, locale)}
               </strong>
               <span>
-                {bookedWat ? `${bookedWat} Nigerian time · ` : ""}60 min · Google Meet · starts {startsIn(booked.startsAt, now)}
+                {bookedWat ? `${t("home.help.nigerianTime", { time: bookedWat })} · ` : ""}60 min · Google Meet · {startsIn(booked.startsAt, now, t)}
               </span>
             </div>
           }
           actions={[
-            { label: "Add to calendar", variant: "ghost", icon: <CalendarPlus size={14} />, onClick: () => void openExternalLink(booked.calendarUrl) },
-            { label: "Done", variant: booked.meetUrl ? "ghost" : "primary", onClick: () => setModalOpen(false) },
+            { label: t("home.help.addToCalendar"), variant: "ghost", icon: <CalendarPlus size={14} />, onClick: () => void openExternalLink(booked.calendarUrl) },
+            { label: t("home.help.done"), variant: booked.meetUrl ? "ghost" : "primary", onClick: () => setModalOpen(false) },
             ...(booked.meetUrl
-              ? [{ label: "Open Meet link", variant: "primary" as const, onClick: () => void openExternalLink(booked.meetUrl!) }]
+              ? [{ label: t("home.help.openMeet"), variant: "primary" as const, onClick: () => void openExternalLink(booked.meetUrl!) }]
               : []),
           ]}
         >
-          We sent the Google Meet link to your email. Open it a few minutes early, with the problem on screen so we can fix it together.
+          {t("home.help.bookedText")}
         </ModalDialog>
       ) : null}
 
@@ -298,39 +298,39 @@ export default function LiveHelpBanner() {
         <ModalDialog
           tone="brand"
           icon={<Video size={26} />}
-          title="Get live help"
+          title={t("home.help.getLiveHelp")}
           width={520}
           onClose={minimize}
-          closeLabel="Minimize"
+          closeLabel={t("home.help.minimize")}
           extra={
             <div className="live-help-modal__scroll">
-              <ModalChoices label="What do you need help with?" choices={TOPICS} value={topic} onChange={(id) => setTopic(id as LiveHelpTopic)} />
+              <ModalChoices label={t("home.help.topicQuestion")} choices={topics} value={topic} onChange={(id) => setTopic(id as LiveHelpTopic)} />
               {topic === "other" ? (
                 <label className="live-help-modal__note">
-                  <span className="live-help-modal__note-label">Tell us what you need</span>
+                  <span className="live-help-modal__note-label">{t("home.help.noteLabel")}</span>
                   <textarea
                     value={note}
                     onChange={(event) => setNote(event.target.value)}
                     maxLength={LIVE_HELP_NOTE_MAX}
                     rows={4}
-                    placeholder="For example: I want help setting up my church screens for Sunday."
+                    placeholder={t("home.help.notePlaceholder")}
                     autoFocus
                   />
                   <span className="live-help-modal__note-count">{note.length} / {LIVE_HELP_NOTE_MAX}</span>
                 </label>
               ) : null}
-              <ModalChoices label="Pick a session" choices={sessionChoices} value={slotId} onChange={setSlotId} />
+              <ModalChoices label={t("home.help.pickSession")} choices={sessionChoices} value={slotId} onChange={setSlotId} />
               {error ? <p className="live-help-modal__error">{error}</p> : null}
             </div>
           }
-          hint="We email you the Google Meet link now and a reminder an hour before. Tell us the problem and we come ready to fix it."
+          hint={t("home.help.hint")}
           actions={[
-            ...(booked ? [{ label: "Cancel my booking", variant: "dangerGhost" as const, disabled: busy, onClick: () => void cancelBooking() }] : []),
-            { label: "Minimize", variant: "ghost", onClick: minimize },
-            { label: booked ? "Save change" : "Book my help session", variant: "primary", disabled: busy, onClick: () => void book() },
+            ...(booked ? [{ label: t("home.help.cancelBooking"), variant: "dangerGhost" as const, disabled: busy, onClick: () => void cancelBooking() }] : []),
+            { label: t("home.help.minimize"), variant: "ghost", onClick: minimize },
+            { label: booked ? t("home.help.saveChange") : t("home.help.bookSession"), variant: "primary", disabled: busy, onClick: () => void book() },
           ]}
         >
-          Tell us what you need, then pick a time. Times are in your time zone: {zoneName(sessions[0].startsAt)}.
+          {t("home.help.intro", { zone: zoneName(sessions[0].startsAt, locale) })}
         </ModalDialog>
       ) : null}
     </>

@@ -309,7 +309,7 @@ export interface StudioBrand {
 }
 
 /** Bumped when public/studio-output.html changes in a way an already-open projector window must reload for. */
-export const OUTPUT_PAGE_REV = 13;
+export const OUTPUT_PAGE_REV = 14;
 
 export interface StudioProgramState {
   revision: number;
@@ -346,6 +346,16 @@ export interface StudioProgramState {
   preview?: StudioPreviewState;
   /** The alternate output: the same live item in its own look (kept ready for the Studio preview). */
   alt?: StudioAltState;
+  /** What is on the screen, for the operator: its name, and the slide itself when the Studio sent it.
+   *  The output pages ignore it; the Studio reads it back after a reload. */
+  live?: StudioLiveItem | null;
+}
+
+export interface StudioLiveItem {
+  label: string;
+  slide?: StudioSlide;
+  /** The look the words were sent in. */
+  mode: StudioMode;
 }
 
 /**
@@ -385,6 +395,109 @@ export function getProgramState(): StudioProgramState {
   return program;
 }
 
+const programListeners = new Set<() => void>();
+
+/** Called whenever the program state changes (from the Studio or the Dock). Returns an unsubscribe. */
+export function subscribeProgram(listener: () => void): () => void {
+  programListeners.add(listener);
+  return () => { programListeners.delete(listener); };
+}
+
+function setProgram(next: StudioProgramState): void {
+  program = next;
+  for (const listener of programListeners) listener();
+}
+
+/** A slide's name for the operator: "John 3:16 (KJV)" or "Amazing Grace · Chorus". */
+export function slideLabel(slide: StudioSlide | null | undefined): string {
+  if (!slide) return "";
+  return slide.reference || `${slide.itemTitle}${slide.label ? ` · ${slide.label}` : ""}`;
+}
+
+// ── After a reload: carry on with what is on the screen ────────────────────
+// The local server outlives this page. Without reading it back, the first thing the reloaded Studio
+// published was an empty state, which took the live verse off the audience's screen.
+
+// Generous: while the page is still loading, a slow computer can take seconds to get to this request,
+// and giving up means clearing the audience's screen. A server that is not running fails at once.
+const RESTORE_TIMEOUT_MS = 10000;
+const RESTORE_TRIES = 3;
+const RESTORE_RETRY_MS = 250;
+/** The parts of the state that are what the audience sees or hears. */
+const ON_SCREEN_FIELDS = ["active", "screen", "packets", "media", "audio", "camera"] as const;
+let restorePromise: Promise<StudioProgramState> | null = null;
+let restoring = false;
+/** Something was sent to the screen while reading back: that wins over the older state. */
+let sentWhileRestoring = false;
+/** The alternate output as it was before the reload, for when its plan check finishes later. */
+let savedAlt: { alt: StudioAltState; live: StudioLiveItem | null | undefined } | null = null;
+
+async function readSavedProgram(): Promise<StudioProgramState | null> {
+  for (let attempt = 1; attempt <= RESTORE_TRIES; attempt += 1) {
+    try {
+      return await readSavedProgramOnce();
+    } catch (error) {
+      if (attempt === RESTORE_TRIES) console.warn("[Studio] Could not read back what is on the screen:", error);
+      else await new Promise((resolve) => setTimeout(resolve, RESTORE_RETRY_MS));
+    }
+  }
+  return null;
+}
+
+/** Null when nothing was saved; throws when the server could not be read. */
+async function readSavedProgramOnce(): Promise<StudioProgramState | null> {
+  const base = await studioBaseUrl();
+  const response = await fetch(`${base}/api/studio-state?since=0`, { cache: "no-store", signal: AbortSignal.timeout(RESTORE_TIMEOUT_MS) });
+  if (!response.ok) throw new Error(`The output server answered ${response.status}.`);
+  const saved = await response.json() as Partial<StudioProgramState> | null;
+  if (!saved || typeof saved !== "object" || !(Number(saved.revision) > 0)) return null;
+  return { ...saved, revision: Number(saved.revision), active: saved.active ?? null, screen: saved.screen ?? "live", packets: saved.packets ?? {}, media: saved.media ?? null };
+}
+
+/**
+ * Read back what is on the screen, once, before anything is published. Updates made meanwhile
+ * wait for it. Resolves with the program state to show in the Studio.
+ */
+export function restoreProgram(): Promise<StudioProgramState> {
+  if (restorePromise) return restorePromise.then(() => program);
+  // This page already runs the screen (the Dock sent something): nothing to read back.
+  if (program.revision > 0) return Promise.resolve(program);
+  restoring = true;
+  restorePromise = readSavedProgram().then((saved) => {
+    restoring = false;
+    if (!saved) return program;
+    lastRevision = Math.max(lastRevision, saved.revision);
+    if (sentWhileRestoring) {
+      // Newer than what the output pages already have, even if the computer's clock went back.
+      if (program.revision <= saved.revision) setProgram({ ...program, revision: nextRevision() });
+      return program;
+    }
+    const local = program;
+    const published = local.revision > 0;
+    // The saved screen, with this page's own settings (logo, Screen Mix, Preview) where it has set them.
+    const next: StudioProgramState = {
+      ...saved,
+      pageRev: OUTPUT_PAGE_REV,
+      brand: local.brand ?? saved.brand,
+      mix: local.mix ?? saved.mix,
+      preview: local.preview ?? saved.preview,
+      previewCamera: local.previewCamera,
+      cameraWarm: local.cameraWarm,
+    };
+    if (published) {
+      next.alt = altMode ? (saved.alt?.mode === altMode ? saved.alt : alternateFor(altMode, next)) : undefined;
+      next.revision = nextRevision();
+    }
+    if (saved.live?.slide && saved.live.slide.module !== "media") liveText = { slide: saved.live.slide, themes: null };
+    if (saved.alt) savedAlt = { alt: saved.alt, live: saved.live };
+    setProgram(next);
+    return program;
+  });
+  const waiting = restorePromise;
+  postChain = postChain.then(() => waiting).then(() => true);
+  return restorePromise;
+}
+
 /** Why the last update could not reach the output ("" when it did). */
 export function getLastOutputError(): string {
   return lastError;
@@ -396,11 +509,18 @@ export function getLastOutputError(): string {
  * (the caller then must not count the item as shown).
  */
 function commit(next: Omit<StudioProgramState, "revision">): Promise<boolean> {
-  program = { ...next, pageRev: OUTPUT_PAGE_REV, revision: nextRevision() };
-  const body = JSON.stringify(program);
-  const revision = program.revision;
+  const early = restoring;
+  if (early && ON_SCREEN_FIELDS.some((field) => next[field] !== program[field])) sentWhileRestoring = true;
+  setProgram({ ...next, pageRev: OUTPUT_PAGE_REV, revision: nextRevision() });
+  let body = JSON.stringify(program);
+  let revision = program.revision;
   const result = postChain.then(async () => {
     try {
+      if (early) {
+        // Made while the saved screen was being read back: send the two together.
+        body = JSON.stringify(program);
+        revision = program.revision;
+      }
       const base = await studioBaseUrl();
       // text/plain keeps it a "simple" request (no CORS preflight).
       const response = await fetch(`${base}/api/studio-state`, { method: "POST", headers: { "Content-Type": "text/plain" }, body });
@@ -484,7 +604,7 @@ export function goLive(
       alt = { mode: altMode, packets: altPackets, active: slide.module };
     }
   }
-  return commit({ ...program, active: slide.module, screen: "live", logoUrl: undefined, churchName: undefined, logoBg: undefined, packets, media, mediaControl, alt });
+  return commit({ ...program, active: slide.module, screen: "live", logoUrl: undefined, churchName: undefined, logoBg: undefined, packets, media, mediaControl, alt, live: { label: slideLabel(slide), slide, mode } });
 }
 
 /** Something ready to show: an overlay packet for a text module, or a picture / video. */
@@ -519,7 +639,7 @@ export function goLiveItem(item: StudioItem, mode: StudioMode): Promise<boolean>
       alt = { mode: altMode, packets: altPackets, active: item.module };
     }
   }
-  return commit({ ...program, active: item.module, screen: "live", logoUrl: undefined, churchName: undefined, logoBg: undefined, packets, media, mediaControl, alt });
+  return commit({ ...program, active: item.module, screen: "live", logoUrl: undefined, churchName: undefined, logoBg: undefined, packets, media, mediaControl, alt, live: { label: item.label, mode } });
 }
 
 /** Set the Screen Mix layers (what is `shown` appears on Program and Preview screens). */
@@ -605,6 +725,7 @@ export function clearProgram(mode: StudioMode, options: ClearProgramOptions = {}
     packets,
     media: null,
     alt,
+    live: null,
     ...(options.camera ? { camera: { ...options.camera } } : {}),
   });
 }
@@ -623,14 +744,26 @@ export function setAltOutputMode(mode: StudioMode | null): Promise<boolean> {
   if (mode === altMode && Boolean(program.alt) === Boolean(mode)) return Promise.resolve(true);
   altMode = mode;
   if (!mode) return commit({ ...program, alt: undefined });
+  // The same item as before a reload, already in this look: use it as it was.
+  if (savedAlt?.alt.mode === mode && savedAlt.live === program.live) return commit({ ...program, alt: savedAlt.alt });
+  return commit({ ...program, alt: alternateFor(mode, program) });
+}
+
+/** After a reload the live words come back before the themes have loaded: this gives them their themes. */
+export function setRestoredThemes(themes: StudioThemes): void {
+  if (liveText && !liveText.themes) liveText = { ...liveText, themes };
+}
+
+/** What is on Program, drawn in the alternate output's look. */
+function alternateFor(mode: StudioMode, state: StudioProgramState): StudioAltState {
   const packets = blankPackets(mode);
-  const active = program.active;
+  const active = state.active;
   if (active && active !== "media") {
     packets[active] = liveText && liveText.slide.module === active
       ? buildStudioPacket(active, liveText.slide, liveText.themes, mode, "cut").data
-      : program.packets[active];
+      : state.packets[active];
   }
-  return commit({ ...program, alt: { mode, packets, active: active ?? null } });
+  return { mode, packets, active: active ?? null };
 }
 
 /** Show a slide on Preview projectors (null = empty Preview). */

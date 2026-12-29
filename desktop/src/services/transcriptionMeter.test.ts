@@ -9,6 +9,7 @@ function makeMeter(overrides: Partial<TranscriptionMeterDeps> = {}) {
   const deps: TranscriptionMeterDeps = {
     calculateCredits: async (seconds) => creditsForSeconds(seconds),
     deduct,
+    knownBalance: () => 1000,
     resolveExempt: async () => false,
     isDevBuild: () => false,
     ...overrides,
@@ -108,6 +109,32 @@ describe("TranscriptionMeter", () => {
     expect(await meter.endSession(120)).toEqual({ status: "insufficient_credits" });
 
     expect(deduct).toHaveBeenCalledTimes(1);
+    expect(onExhausted).toHaveBeenCalledTimes(1);
+  });
+
+  it("keeps listening when the server cannot be reached, and charges for that time later", async () => {
+    const deduct = vi.fn<TranscriptionMeterDeps["deduct"]>()
+      .mockRejectedValueOnce(new Error("server error"))
+      .mockResolvedValue(true);
+    const { meter } = makeMeter({ deduct });
+    const onExhausted = vi.fn();
+    meter.onExhausted(onExhausted);
+    meter.beginSession();
+
+    expect(await meter.recordElapsed(60)).toEqual({ status: "failed" });
+    expect(await meter.recordElapsed(120)).toEqual({ status: "charged", credits: 2 });
+    expect(onExhausted).not.toHaveBeenCalled();
+  });
+
+  it("does not listen for free for ever while the server is down", async () => {
+    const deduct = vi.fn(async () => { throw new Error("offline"); });
+    const { meter } = makeMeter({ deduct, knownBalance: () => 2 });
+    const onExhausted = vi.fn();
+    meter.onExhausted(onExhausted);
+    meter.beginSession();
+
+    expect(await meter.recordElapsed(120)).toEqual({ status: "failed" });
+    expect(await meter.recordElapsed(180)).toEqual({ status: "insufficient_credits" });
     expect(onExhausted).toHaveBeenCalledTimes(1);
   });
 

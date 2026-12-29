@@ -41,7 +41,6 @@ interface Props {
 
 const row: React.CSSProperties = { display: "flex", gap: 6, alignItems: "flex-start" };
 const input: React.CSSProperties = { width: "100%", boxSizing: "border-box" };
-const small: React.CSSProperties = { fontSize: 10, color: "var(--dock-text-dim, var(--text-secondary))" };
 
 function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
@@ -78,6 +77,7 @@ function canLoadImage(url: string, timeoutMs = 8000): Promise<boolean> {
 export default function GivingBankFields({ variant = "dock", values, defaults, onChange }: Props) {
   const inputClass = variant === "app" ? "bg-form-group__input" : "dock-lt-field-input";
   const selectClass = variant === "app" ? "bg-form-group__select" : "dock-lt-field-input";
+  const small: React.CSSProperties = { fontSize: variant === "app" ? 12 : 10, color: "var(--dock-text-dim, var(--text-secondary))" };
   const count = countShownBanks(values);
   const hiddenRef = useRef<Record<number, { bank: string; num: string }>>({});
   const [openSlot, setOpenSlot] = useState<number | null>(null);
@@ -197,7 +197,7 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
                   onBlur={() => { closeTimer.current = window.setTimeout(() => setOpenSlot((s) => (s === slot ? null : s)), 150); }}
                   onKeyDown={(e) => {
                     if (e.key === "Enter" && suggestions[0]) { e.preventDefault(); void pick(slot, suggestions[0]); }
-                    if (e.key === "Escape") setOpenSlot(null);
+                    if (e.key === "Escape" && suggestions.length > 0) { e.stopPropagation(); setOpenSlot(null); } // closes the list, not the window
                   }}
                 />
                 {suggestions.length > 0 && (
@@ -233,7 +233,7 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
                 {busy[slot] ? "Getting the logo…" : notice[slot] || (logo ? "" : "No logo yet: pick a bank from the list, or click the box to upload.")}
               </span>
               {logo ? (
-                <button type="button" onClick={() => onChange({ [`logo${slot}`]: "" })} style={{ border: 0, background: "transparent", color: "var(--dock-text-dim, var(--text-secondary))", cursor: "pointer", fontSize: 10, textDecoration: "underline", padding: 0 }}>
+                <button type="button" onClick={() => onChange({ [`logo${slot}`]: "" })} style={{ border: 0, background: "transparent", color: "var(--dock-text-dim, var(--text-secondary))", cursor: "pointer", fontSize: small.fontSize, textDecoration: "underline", padding: 0 }}>
                   Remove logo
                 </button>
               ) : null}

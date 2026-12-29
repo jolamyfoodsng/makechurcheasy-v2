@@ -2,7 +2,7 @@
  * PreviewPanel.tsx — the Studio screen preview and controls.
  *
  *  Header    a quick toggle for the church logo.
- *  Screen    one big monitor: what the congregation sees. "Preview" flips it to what is next.
+ *  Screens   Preview (what is next) beside Live (what the congregation sees, always there).
  *  Buttons   Preview | Send to Screen (Space) with a menu (Preview first / Straight to screen, Logo,
  *            Previous / Next) | Clear | bigger view.
  *  Display   Full Screen / Lower Third tiles, and a small Options box (Fade / Cut, text size).
@@ -12,11 +12,12 @@
 import { useEffect, useRef, useState } from "react";
 import TextSettingsCard from "./TextSettingsCard";
 import type { StudioTextLook } from "../textLook";
-import { CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Zap, Expand, Image as ImageIcon, Monitor, MonitorOff, MonitorPlay, PanelBottom, Pencil, X } from "../../components/icons/NativeIcons";
+import { CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Zap, Expand, Image as ImageIcon, Monitor, MonitorOff, MonitorPlay, PanelBottom, Pencil, Square, X } from "../../components/icons/NativeIcons";
+import LiveMonitor from "./LiveMonitor";
 import StudioModal from "./StudioModal";
 import StudioMenu, { menuAt, type StudioMenuState } from "./StudioMenu";
 import type { BibleTheme } from "../../bible/types";
-import type { StudioCameraLayout, StudioMode, StudioScreen, StudioSlide, StudioTransition } from "../studioEngine";
+import { slideLabel, type StudioCameraLayout, type StudioMode, type StudioScreen, type StudioSlide, type StudioTransition } from "../studioEngine";
 
 /** The camera as drawn on a monitor: the Studio's own picture, so the camera is opened only once. */
 export interface CamOverlay {
@@ -82,6 +83,8 @@ interface PreviewPanelProps {
   alternateOpen: boolean;
   previewUrl: string;
   alternateUrl: string;
+  /** The real output page, for the Live screen. */
+  programUrl: string;
   canUseAlternateOutput: boolean;
   onUpgradeAlternate: () => void;
   previewSlide: StudioSlide | null;
@@ -120,9 +123,9 @@ interface PreviewPanelProps {
   onClear: () => void;
   onPrev: () => void;
   onNext: () => void;
-  /** Black screen stays on the B key and the right-click menu; it has no button here. */
-  blackOn?: boolean;
-  onBlack?: () => void;
+  /** Black screen (button at the top, Alt+B). */
+  blackOn: boolean;
+  onBlack: () => void;
   /** The logo on the screen (button at the top). */
   logoOn: boolean;
   onLogo: () => void;
@@ -194,10 +197,7 @@ function PageScroller({ value, onChange }: { value: number; onChange: (percent: 
   );
 }
 
-function slideName(slide: StudioSlide | null): string {
-  if (!slide) return "";
-  return slide.reference || `${slide.itemTitle}${slide.label ? ` · ${slide.label}` : ""}`;
-}
+const slideName = slideLabel;
 
 export default function PreviewPanel(props: PreviewPanelProps) {
   const { tab, onTab, previewSlide, liveSlide, screen, hasLook } = props;
@@ -240,6 +240,9 @@ export default function PreviewPanel(props: PreviewPanelProps) {
           )}
         </div>
         <div className="st-lo__logogrp">
+          <button type="button" className={`st-lo__logo st-lo__black${props.blackOn ? " is-on" : ""}`} onClick={props.onBlack} aria-pressed={props.blackOn} title={props.blackOn ? "Show the content again (Alt+B)" : "Make the screen black (Alt+B)"}>
+            <Square size={13} /> <span>Black</span>
+          </button>
           <button type="button" className={`st-lo__logo${props.logoOn ? " is-on" : ""}`} onClick={props.onLogo} aria-pressed={props.logoOn} title={props.logoOn ? "Hide the church logo" : "Show the church logo on the screen"}>
             <ImageIcon size={13} /> <span>Logo</span>
           </button>
@@ -251,7 +254,7 @@ export default function PreviewPanel(props: PreviewPanelProps) {
         </div>
       </div>
 
-      <div className="st-preview__stage">
+      <div className="st-preview__stage st-stage2">
         {showFrame && (
           <div className={`st-monitor${isLiveFeed ? " is-output" : ""}`} onWheel={props.onWheelScroll ? (e) => props.onWheelScroll?.(e.deltaY) : undefined} onContextMenu={(e) => props.onMonitorMenu(contextFeed, e)}>
             <ScaledFrame title={frameTitle} src={frameUrl} cam={isLiveFeed ? props.liveCam : props.previewCam} />
@@ -270,6 +273,7 @@ export default function PreviewPanel(props: PreviewPanelProps) {
             </div>
           </div>
         )}
+        <LiveMonitor url={props.programUrl} cam={props.liveCam} onLiftBlack={props.onBlack} onContextMenu={(e) => props.onMonitorMenu("program", e)} />
         {isAlternate && props.hasLook && (
           <div className="st-altlook" role="group" aria-label="Alternate output look">
             <span>Alternate look</span>

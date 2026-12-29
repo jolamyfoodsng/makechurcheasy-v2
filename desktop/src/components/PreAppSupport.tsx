@@ -5,15 +5,37 @@
  */
 import { useState } from "react";
 import SupportDialog, { supportChannelHref, visibleSupportChannels } from "./SupportDialog";
-import { HelpCircle, MessageCircle } from "./icons/NativeIcons";
+import { Headphones, HelpCircle, MessageCircle } from "./icons/NativeIcons";
 import { useAdminControls } from "../hooks/useAdminControls";
 import "./preAppSupport.css";
 
-export default function PreAppSupport() {
+/** `inline` is one line of text for a page that has its own place for help, instead of the corner card. */
+export default function PreAppSupport({ inline = false }: { inline?: boolean }) {
   const support = useAdminControls().support;
   const [open, setOpen] = useState(false);
   const { primary } = visibleSupportChannels(support);
   const chat = primary?.kind === "whatsapp" || primary?.kind === "telegram" ? primary : null;
+
+  if (inline) {
+    return (
+      <>
+        <p className="pre-app-help-line">
+          <Headphones size={24} aria-hidden="true" />
+          <span>Need help setting up?</span>
+          {chat ? (
+            <a className="pre-app-help-line__link" href={supportChannelHref(chat)} target="_blank" rel="noopener noreferrer" title={chat.label}>
+              Chat with us
+            </a>
+          ) : (
+            <button type="button" className="pre-app-help-line__link" onClick={() => setOpen(true)}>
+              Get help
+            </button>
+          )}
+        </p>
+        {open && <SupportDialog content={support} onClose={() => setOpen(false)} />}
+      </>
+    );
+  }
 
   return (
     <>

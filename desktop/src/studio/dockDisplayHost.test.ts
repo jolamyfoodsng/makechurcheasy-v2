@@ -26,6 +26,7 @@ const window = vi.hoisted(() => ({
 const engine = vi.hoisted(() => ({
   goLiveItem: vi.fn(async () => true),
   clearProgram: vi.fn(async () => true),
+  restoreProgram: vi.fn(async () => ({ active: state.active })),
   getProgramState: vi.fn(() => ({ active: state.active })),
 }));
 const bridge = vi.hoisted(() => ({ publish: vi.fn(), subscribe: vi.fn(() => () => undefined), connect: vi.fn() }));

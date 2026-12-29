@@ -9,6 +9,7 @@
  * the previews.
  */
 
+import i18n from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { getCustomThemes, saveCustomTheme } from "../bible/bibleDb";
 import { DEFAULT_THEME_SETTINGS, type BibleTheme, type BibleThemeCategory, type BibleThemeSettings } from "../bible/types";
@@ -168,12 +169,12 @@ export async function importEasyWorshipAssets(
   }
 
   if (toImport.length) {
-    onProgress(`Adding ${toImport.length} pictures and videos…`, 0);
+    onProgress(i18n.t("easyWorshipImport.progress.addingMedia", { total: toImport.length }), 0);
     const { saved } = await importMediaPaths(toImport.map((f) => f.path));
     for (let i = 0; i < saved.length; i += 1) {
       let item = saved[i];
       const source = toImport.find((f) => pathKey(f.path) === pathKey(item.originalPath ?? ""));
-      onProgress(`Copying pictures and videos… ${i + 1} of ${saved.length}`, (i + 1) / saved.length);
+      onProgress(i18n.t("easyWorshipImport.progress.copyingMedia", { done: i + 1, total: saved.length }), (i + 1) / saved.length);
       try {
         // Copied now (not in the background) so themes point at MakeChurchEazy's own copy.
         item = (await copyReferenceIntoLibrary(item)) ?? item;
@@ -206,7 +207,7 @@ export async function importEasyWorshipAssets(
       summary.themesOverLimit += 1;
       continue;
     }
-    onProgress(`Creating themes… ${i + 1} of ${themes.length}`, (i + 1) / themes.length);
+    onProgress(i18n.t("easyWorshipImport.progress.themes", { done: i + 1, total: themes.length }), (i + 1) / themes.length);
     if (theme.settings.backgroundType === "video") {
       theme.settings.backgroundVideo = await playableVideoUrl(theme.settings.backgroundVideo, overlayBase);
     }

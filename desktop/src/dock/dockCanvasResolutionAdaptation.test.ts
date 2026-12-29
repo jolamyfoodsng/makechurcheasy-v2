@@ -22,6 +22,16 @@ describe("Dynamic Canvas Resolution Adaptation (720p / 1080p)", () => {
     expect(callSpy).toHaveBeenCalledWith("GetVideoSettings");
   });
 
+  it("keeps the size OBS last reported when OBS is too busy to answer", async () => {
+    const callSpy = vi.spyOn(dockObsClient as any, "call").mockResolvedValue({ baseWidth: 1366, baseHeight: 768 });
+    (dockObsClient as any)._canvasCache = null;
+    await dockObsClient.getCanvasSize();
+
+    (dockObsClient as any)._canvasCache = null;
+    callSpy.mockRejectedValue(new Error("OBS request timed out"));
+    expect(await dockObsClient.getCanvasSize()).toEqual({ width: 1366, height: 768 });
+  });
+
   it("calculates proportional lower third visible height and crop on 720p canvas", async () => {
     vi.spyOn(dockObsClient as any, "getCanvasSize").mockResolvedValue({ width: 1280, height: 720 });
     vi.spyOn(dockObsClient as any, "getSceneItemBySource").mockResolvedValue({ sceneItemId: 42 });

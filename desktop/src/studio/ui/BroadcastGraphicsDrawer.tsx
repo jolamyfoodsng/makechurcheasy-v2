@@ -13,7 +13,7 @@
  * the output page, so In / Out animations are the real ones.
  */
 import { fuzzyFilter } from "../../services/fuzzySearch";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, Eye, Loader2, MoreHorizontal, Pause, Pencil, Play, Repeat, RotateCcw, Search, Send, Square, Trash2, X } from "../../components/icons/NativeIcons";
 import type { LowerThirdTheme, LTVariable } from "../../lowerthirds/types";
@@ -40,6 +40,7 @@ import {
   getCachedRemoteProductionThemes,
   remoteThemeToLowerThird,
 } from "../../services/remoteProductionThemes";
+import LazyPreviewFrame from "../../components/LazyPreviewFrame";
 import StudioModal from "./StudioModal";
 import StudioTip, { GRAPHICS_TIPS } from "./StudioTip";
 
@@ -161,7 +162,7 @@ function loadShow(): ShowOpts {
 
 const asBroadcast = (theme: LowerThirdTheme) => theme as unknown as BroadcastTheme;
 
-export default function BroadcastGraphicsDrawer({ mode: initialMode = "all", live, onProject, onClose }: Props) {
+function BroadcastGraphicsDrawer({ mode: initialMode = "all", live, onProject, onClose }: Props) {
   const [mode, setMode] = useState<"all" | "mine">(initialMode);
   const [version, setVersion] = useState(0);
   const [category, setCategory] = useState("all");
@@ -459,12 +460,11 @@ export default function BroadcastGraphicsDrawer({ mode: initialMode = "all", liv
             return (
               <div key={entry.key} className={`st-bg__card${isLive ? " is-live" : ""}${editKey === entry.key ? " is-editing" : ""}${a.usable ? "" : " is-locked"}`}>
                 <button type="button" className="st-bg__thumb" onClick={() => openPreview(entry.key)} disabled={!a.usable} aria-label={`Preview ${entry.name}`}>
-                  <iframe
+                  <LazyPreviewFrame
                     title={entry.name}
-                    loading="lazy"
-                    tabIndex={-1}
+                    cacheKey={JSON.stringify([entry.key, version, entry.preset])}
                     sandbox={obsPreviewSandbox(asBroadcast(entry.theme))}
-                    srcDoc={buildThemePreviewHtml(asBroadcast(entry.theme), { hover: true, customVariables: entry.preset })}
+                    buildHtml={() => buildThemePreviewHtml(asBroadcast(entry.theme), { hover: true, customVariables: entry.preset })}
                   />
                 </button>
                 <div className="st-bg__meta">
@@ -645,3 +645,9 @@ export default function BroadcastGraphicsDrawer({ mode: initialMode = "all", liv
     </div>
   );
 }
+
+/**
+ * The Studio redraws on every verse click, and this list holds over a hundred graphics.
+ * It only redraws when its own props change, so keep those stable where it is used.
+ */
+export default memo(BroadcastGraphicsDrawer);

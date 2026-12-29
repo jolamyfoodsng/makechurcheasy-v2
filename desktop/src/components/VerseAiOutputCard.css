@@ -1,18 +1,17 @@
-.vao { flex: 0 0 auto; border-top: 1px solid var(--border); background: var(--surface); }
-.vao__head { display: flex; align-items: center; gap: 8px; width: 100%; padding: 9px 12px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; text-align: left; }
-.vao__chev { margin-left: auto; opacity: 0.6; }
-.vao__dot { width: 7px; height: 7px; border-radius: 50%; background: var(--border); }
-.vao__dot.is-on { background: var(--success); }
-.vao__body { display: flex; flex-direction: column; gap: 8px; padding: 0 12px 12px; max-height: 46vh; overflow-y: auto; }
-.vao__label { font-size: 11px; opacity: 0.7; }
-.vao__row { display: flex; gap: 6px; align-items: center; }
-.vao__row select { flex: 1; min-width: 0; padding: 6px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
-.vao__btn { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; cursor: pointer; white-space: nowrap; }
-.vao__btn:disabled { opacity: 0.5; cursor: not-allowed; }
-.vao__btn--primary { background: var(--primary); border-color: transparent; color: #fff; flex: 1; justify-content: center; overflow: hidden; text-overflow: ellipsis; }
-.vao__seg { display: flex; border: 1px solid var(--border); border-radius: 6px; overflow: hidden; }
-.vao__seg button { flex: 1; padding: 5px 8px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 12px; cursor: pointer; }
-.vao__seg button.is-on { background: var(--primary); color: #fff; }
-.vao__hint { margin: 0; font-size: 11px; line-height: 1.4; opacity: 0.7; }
-.vao__hint--error { color: var(--error); opacity: 1; }
-.vao__check { display: flex; align-items: center; gap: 6px; font-size: 12px; cursor: pointer; }
+.vao { display: flex; flex-direction: column; align-items: stretch; gap: 8px; }
+.vao__title { margin: 0; color: var(--text); font-size: 13px; font-weight: 600; }
+.vao__label { margin-top: 4px; color: var(--text-secondary); font-size: 12px; }
+.vao__row { display: flex; gap: 8px; align-items: center; }
+.vao__grow { flex: 1; min-width: 0; }
+.vao select { height: 34px; padding: 0 8px; border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--input-bg); color: var(--text); font: inherit; font-size: 12px; }
+.vao select:hover:not(:disabled) { border-color: var(--text-muted); }
+.vao select:disabled { opacity: 0.5; cursor: not-allowed; }
+.vao__seg { display: flex; border: 1px solid var(--border); border-radius: var(--radius); }
+.vao__seg button { flex: 1; min-height: 32px; padding: 0 8px; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); font: inherit; font-size: 12px; cursor: pointer; }
+.vao__seg button:hover { background: var(--surface-hover); }
+.vao__seg button[aria-pressed="true"] { background: var(--primary); color: #ffffff; }
+.vao__hint { margin: 0; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.vao__hint strong { color: var(--text); }
+.vao__hint--error { color: var(--error); }
+.vao__link { padding: 0; border: 0; background: none; color: var(--accent-blue); font: inherit; text-decoration: underline; text-underline-offset: 2px; cursor: pointer; }
+.vao__link:hover { color: var(--accent-blue-hover); }

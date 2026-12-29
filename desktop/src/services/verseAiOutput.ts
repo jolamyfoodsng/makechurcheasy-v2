@@ -55,6 +55,35 @@ export async function loadVerseAiThemes(mode: StudioMode): Promise<BibleTheme[]>
 
 // ── The verse on the output ──
 
+/** Kept here, not in the page: leaving the page does not take the verse off the output. */
+export interface VerseAiScreenState {
+  /** The verse last sent and not cleared since. It is only visible while the output is running. */
+  verse: VoiceBibleCandidate | null;
+  /** Send verses the pastor names straight to the output. */
+  auto: boolean;
+}
+
+let screen: VerseAiScreenState = { verse: null, auto: false };
+const screenListeners = new Set<(state: VerseAiScreenState) => void>();
+
+function publishScreen(next: Partial<VerseAiScreenState>): void {
+  screen = { ...screen, ...next };
+  for (const listener of screenListeners) listener(screen);
+}
+
+export function getVerseAiScreen(): VerseAiScreenState {
+  return screen;
+}
+
+export function onVerseAiScreenChange(listener: (state: VerseAiScreenState) => void): () => void {
+  screenListeners.add(listener);
+  return () => { screenListeners.delete(listener); };
+}
+
+export function setVerseAiAuto(auto: boolean): void {
+  publishScreen({ auto });
+}
+
 let revision = Date.now();
 
 async function postState(packet: Record<string, unknown>): Promise<void> {
@@ -88,12 +117,14 @@ export async function projectVerseAiVerse(candidate: VoiceBibleCandidate, theme:
     themeSettings: settings ? (settings as unknown as Record<string, unknown>) : null,
   });
   await postState(data);
+  publishScreen({ verse: candidate });
 }
 
 /** Take the verse off the output (the theme plays its exit animation). */
 export async function clearVerseAiVerse(mode: StudioMode): Promise<void> {
   const timestamp = Date.now();
   await postState({ slide: null, theme: null, live: false, blanked: true, timestamp, mode, revision: timestamp });
+  publishScreen({ verse: null });
 }
 
 /** Cut = no animation. Exposed so a caller can show a theme without its entrance. */

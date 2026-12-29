@@ -260,9 +260,9 @@ describe("DockLmTab settings helpers", () => {
     expect(dockLmTabSource).toContain('"Cancel start"');
     expect(dockLmTabSource).not.toContain('disabled={lmStatus === "connecting" || lmStatus === "requesting-mic"}');
 
-    expect(speechToScripturePageSource).toContain("const canStopListening = isListening || isConnecting;");
-    expect(speechToScripturePageSource).toContain("onClick={canStopListening ? handleStop : handleStart}");
-    expect(speechToScripturePageSource).toContain("disabled={checkingAccess || (!canStopListening && !hasCredits)}");
+    // The page swaps Start for a Cancel button that is never disabled.
+    expect(speechToScripturePageSource).toContain(") : isConnecting ? (");
+    expect(speechToScripturePageSource).toContain('className="app-btn" onClick={() => lmDockService.stopListening()}');
   });
 });
 

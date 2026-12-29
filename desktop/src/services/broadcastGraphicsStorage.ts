@@ -10,6 +10,7 @@
 
 import { getUserScopedKey } from "./userScopedStorage";
 import { getCurrentUserId } from "./db";
+import { isTextStyleKey } from "../lowerthirds/textStyle";
 import type { LowerThirdTheme, LTPosition } from "../lowerthirds/types";
 
 export interface SavedBroadcastGraphic {
@@ -40,6 +41,8 @@ export interface SavedBroadcastGraphic {
 }
 
 const STORAGE_KEY = "mce-saved-broadcast-graphics";
+/** A list the app folder refused (disk full, no permission). It is newer than the file until it is written. */
+const PENDING_KEY = "mce-saved-broadcast-graphics-pending";
 export const BROADCAST_GRAPHICS_UPDATED_EVENT = "broadcast-graphics-updated";
 
 function notifyChange(): void {
@@ -59,6 +62,36 @@ function diskName(): string {
 
 let cache: SavedBroadcastGraphic[] | null = null;
 let cacheName = "";
+let loadFailed = false;
+/** Writes run one after another, so an older list can never land after a newer one. */
+let lastWrite: Promise<void> = Promise.resolve();
+
+export type SavedGraphicsLoadState = "loading" | "ready" | "failed";
+
+/** Whether this account's list has been read, is still being read, or could not be read. */
+export function getSavedGraphicsLoadState(): SavedGraphicsLoadState {
+  if (areSavedBroadcastGraphicsLoaded()) return "ready";
+  return loadFailed ? "failed" : "loading";
+}
+
+/** Settles when the last change is on disk; rejects with a readable message when it could not be written. */
+export function whenSavedGraphicsWritten(): Promise<void> {
+  return lastWrite;
+}
+
+function readPendingList(): SavedBroadcastGraphic[] | null {
+  try {
+    const raw = localStorage.getItem(getUserScopedKey(PENDING_KEY));
+    const parsed = raw ? JSON.parse(raw) : null;
+    return Array.isArray(parsed) ? parsed : null;
+  } catch {
+    return null;
+  }
+}
+
+function clearPendingList(key: string): void {
+  try { localStorage.removeItem(key); } catch { /* ignore */ }
+}
 
 function readLocalStorageList(): SavedBroadcastGraphic[] {
   if (typeof localStorage === "undefined") return [];
@@ -90,6 +123,8 @@ export async function hydrateSavedBroadcastGraphics(): Promise<boolean> {
   const name = diskName();
   try {
     const { invoke } = await import("@tauri-apps/api/core");
+    // A save may still be on its way to the file.
+    await lastWrite.catch(() => undefined);
     const raw = await invoke<string>("load_dock_data", { name });
     let list: SavedBroadcastGraphic[] | null = null;
     if (raw && raw.trim()) {
@@ -100,14 +135,28 @@ export async function hydrateSavedBroadcastGraphics(): Promise<boolean> {
       list = readLocalStorageList();
       await invoke("save_dock_data", { name, data: JSON.stringify(list) });
     }
+    const pending = readPendingList();
+    if (pending) {
+      list = pending;
+      const pendingKey = getUserScopedKey(PENDING_KEY);
+      try {
+        await invoke("save_dock_data", { name, data: JSON.stringify(list) });
+        clearPendingList(pendingKey);
+      } catch (err) {
+        console.warn("[broadcastGraphicsStorage] Still cannot write the app folder file:", err);
+      }
+    }
+    if (name !== diskName()) return false;
     cache = list;
     cacheName = name;
+    loadFailed = false;
     // Everything is on disk now; free the browser storage.
     try { localStorage.removeItem(getUserScopedKey(STORAGE_KEY)); } catch { /* ignore */ }
     notifyChange();
     return true;
   } catch (err) {
     console.warn("[broadcastGraphicsStorage] Could not read the app folder, using browser storage:", err);
+    loadFailed = true;
     return false;
   }
 }
@@ -173,15 +222,26 @@ function persistAll(items: SavedBroadcastGraphic[]): boolean {
     cache = items;
     cacheName = name;
     lastSaveError = "";
-    void (async () => {
+    const data = JSON.stringify(items);
+    const pendingKey = getUserScopedKey(PENDING_KEY);
+    const core = import("@tauri-apps/api/core");
+    lastWrite = lastWrite.catch(() => undefined).then(async () => {
       try {
-        const { invoke } = await import("@tauri-apps/api/core");
-        await invoke("save_dock_data", { name, data: JSON.stringify(items) });
+        const { invoke } = await core;
+        await invoke("save_dock_data", { name, data });
+        clearPendingList(pendingKey);
       } catch (err) {
         console.error("[broadcastGraphicsStorage] Failed to write the app folder file:", err);
-        writeLocalStorageList(items);
+        let kept = false;
+        try { localStorage.setItem(pendingKey, data); kept = true; } catch { /* storage full too */ }
+        lastSaveError = kept
+          ? "Couldn't write to this computer's disk. A backup copy was kept. Free some space, then save again."
+          : "Couldn't write to this computer's disk. Free some space, then save again before closing the app.";
+        throw new Error(lastSaveError);
       }
-    })();
+    });
+    // Callers that care wait with whenSavedGraphicsWritten(); this stops an unhandled rejection for the rest.
+    lastWrite.catch(() => undefined);
     notifyChange();
     void syncSavedGraphicsToDock(items);
     return true;
@@ -234,7 +294,7 @@ export function updateBroadcastGraphic(
   id: string,
   patch: Partial<Omit<SavedBroadcastGraphic, "id" | "createdAt">>,
 ): SavedBroadcastGraphic | null {
-  const all = loadSavedBroadcastGraphics();
+  const all = [...loadSavedBroadcastGraphics()];
   const index = all.findIndex((g) => g.id === id);
   if (index === -1) return null;
 
@@ -242,7 +302,8 @@ export function updateBroadcastGraphic(
   const updated: SavedBroadcastGraphic = {
     ...existing,
     ...patch,
-    updatedAt: new Date().toISOString(),
+    // Adding to or removing from the Dock is not an edit: the Dock compares this time with its own.
+    updatedAt: Object.keys(patch).every((key) => key === "isAddedToObs") ? existing.updatedAt : new Date().toISOString(),
   };
 
   all[index] = updated;
@@ -278,7 +339,8 @@ export function deleteBroadcastGraphic(id: string): boolean {
   const all = loadSavedBroadcastGraphics();
   const filtered = all.filter((g) => g.id !== id);
   if (filtered.length === all.length) return false;
-  return persistAll(filtered);
+  if (!persistAll(filtered)) throw new Error(lastSaveError || "Could not delete the graphic.");
+  return true;
 }
 
 /**
@@ -363,16 +425,26 @@ export function savedGraphicThemeId(graphic: Pick<SavedBroadcastGraphic, "id">):
   return `saved-${graphic.id}`;
 }
 
+/** A saved graphic as the Dock lists it. */
+export interface SavedGraphicTheme extends LowerThirdTheme {
+  defaultPosition?: LTPosition;
+  /** Text styles (letter case, size, weight…) by "<key>__style". */
+  defaultTextStyles?: Record<string, string>;
+  /** When the graphic was last edited, so slots already used in the Dock can pick up the change. */
+  savedUpdatedAt?: number;
+}
+
 /**
  * Build the Dock lower third for a saved graphic: the template it was made from, under
- * the graphic's own name and id, with the saved text/colours as the field defaults and
- * the saved screen position as its starting position.
+ * the graphic's own name and id, with the saved text, colours and text styles as the
+ * defaults and the saved screen position as its starting position.
  */
 export function buildSavedGraphicTheme(
   graphic: SavedBroadcastGraphic,
   template: LowerThirdTheme,
-): LowerThirdTheme & { defaultPosition?: LTPosition } {
+): SavedGraphicTheme {
   const values = graphic.variables || {};
+  const updatedAt = Date.parse(graphic.updatedAt || "");
   return {
     ...template,
     id: savedGraphicThemeId(graphic),
@@ -380,9 +452,15 @@ export function buildSavedGraphicTheme(
     tags: [...(template.tags || []), "Custom"],
     variables: template.variables.map((v) => {
       const saved = values[v.key];
-      return saved !== undefined && saved !== "" ? { ...v, defaultValue: String(saved) } : v;
+      // An emptied text box stays empty. An empty picture means "use the church logo".
+      if (saved === undefined || (saved === "" && v.type === "image")) return v;
+      return { ...v, defaultValue: String(saved) };
     }),
     defaultPosition: (graphic.animation?.position as LTPosition | undefined) || undefined,
+    defaultTextStyles: Object.fromEntries(
+      Object.entries(values).filter(([key, value]) => isTextStyleKey(key) && Boolean(value)),
+    ),
+    savedUpdatedAt: Number.isFinite(updatedAt) ? updatedAt : undefined,
   };
 }
 
@@ -421,23 +499,26 @@ export async function offloadImageToDisk(dataUrl: string): Promise<string> {
  * browser storage. Returns true when something was shrunk.
  */
 export async function offloadSavedGraphicImages(): Promise<boolean> {
-  const all = loadSavedBroadcastGraphics();
-  let changed = false;
-  for (const graphic of all) {
+  const swaps = new Map<string, string>();
+  for (const graphic of loadSavedBroadcastGraphics()) {
     const vars = graphic.variables || {};
     for (const key of Object.keys(vars)) {
       const value = vars[key];
       if (typeof value === "string" && /^data:image\//i.test(value) && value.length >= OFFLOAD_MIN_CHARS) {
         const url = await offloadImageToDisk(value);
-        if (url !== value) {
-          vars[key] = url;
-          changed = true;
-        }
+        if (url !== value) swaps.set(value, url);
       }
     }
   }
-  if (changed) persistAll(all);
-  return changed;
+  if (swaps.size === 0) return false;
+  // Read the list again: something may have been saved while the pictures were moving.
+  persistAll(loadSavedBroadcastGraphics().map((graphic) => ({
+    ...graphic,
+    variables: Object.fromEntries(
+      Object.entries(graphic.variables || {}).map(([key, value]) => [key, swaps.get(value) ?? value]),
+    ),
+  })));
+  return true;
 }
 
 

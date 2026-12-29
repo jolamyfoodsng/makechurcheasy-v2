@@ -416,7 +416,7 @@ export default function DockLmTab({
   const allowLocalMicControls = presentationLinkMode && enablePresentationMicControls;
   const isTestEnv = getEnvConfig().isTest;
   const openAppToStartText = isTestEnv
-    ? "Open Speech to Scripture in MakeChurchEazy Test on this computer to start listening."
+    ? "Open Verse AI in MakeChurchEazy Test on this computer to start listening."
     : allowLocalMicControls
       ? "Choose a microphone in settings, then start listening from this presentation page."
       : t("lm.openAppToStart");
@@ -2183,7 +2183,7 @@ export default function DockLmTab({
           >
             Test
           </span>
-          <span>Testing environment only. Start Speech to Scripture from the test desktop app on this machine.</span>
+          <span>Testing environment only. Start Verse AI from the test desktop app on this machine.</span>
         </div>
       )}
       <div className="verse-ai-header">

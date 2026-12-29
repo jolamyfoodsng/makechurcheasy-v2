@@ -66,6 +66,8 @@ static OVERLAY_PORT: AtomicU16 = AtomicU16::new(45678);
 /// Written by POST /api/auth/session, read by GET /api/auth/status.
 /// Avoids file-sync race conditions on app startup.
 static AUTH_SESSION: OnceLock<Mutex<Option<String>>> = OnceLock::new();
+/// When a Dock inside OBS last checked in (POST /api/dock/seen).
+static OBS_DOCK_SEEN: Mutex<Option<Instant>> = Mutex::new(None);
 static DOCK_NOTES_COMMAND_QUEUE: OnceLock<Mutex<Vec<String>>> = OnceLock::new();
 
 const LOCAL_SEND_MAX_FILE_BYTES: u64 = 4 * 1024 * 1024 * 1024;
@@ -1261,6 +1263,18 @@ fn overlay_header_value(request: &tiny_http::Request, name: &'static str) -> Opt
         .iter()
         .find(|header| header.field.equiv(name))
         .map(|header| header.value.as_str().to_string())
+}
+
+/// OBS's browser names itself "OBS/<version>"; the same page open anywhere else does not count.
+fn is_obs_browser(user_agent: Option<&str>) -> bool {
+    user_agent.is_some_and(|agent| agent.contains("OBS/"))
+}
+
+/// Milliseconds since a Dock inside OBS last checked in, or None if none has since the app started.
+#[tauri::command]
+fn obs_dock_seen_ms() -> Option<u64> {
+    let seen = *OBS_DOCK_SEEN.lock().ok()?;
+    seen.map(|at| at.elapsed().as_millis() as u64)
 }
 
 fn overlay_session_value() -> Option<serde_json::Value> {
@@ -9359,6 +9373,18 @@ fn start_overlay_server(resource_dir: std::path::PathBuf) -> u16 {
                 continue;
             }
 
+            // API: the Dock checks in — POST /api/dock/seen
+            // Setup uses it to confirm the Dock is really open inside OBS.
+            if clean == "api/dock/seen" && request.method() == &tiny_http::Method::Post {
+                if is_obs_browser(overlay_header_value(&request, "User-Agent").as_deref()) {
+                    if let Ok(mut seen) = OBS_DOCK_SEEN.lock() {
+                        *seen = Some(Instant::now());
+                    }
+                }
+                let _ = request.respond(tiny_http::Response::empty(204));
+                continue;
+            }
+
             // API: Clipboard text for the OBS Dock — GET /api/dock/clipboard-text
             // OBS's browser dock has no clipboard-read permission, and OBS takes
             // Ctrl/Cmd+V for itself, so the Dock's paste shortcut asks the app.
@@ -10716,6 +10742,7 @@ pub fn run() {
             local_llm::generate_local_llm_text,
             obs_bridge_plugin::get_obs_bridge_status,
             obs_bridge_plugin::install_obs_bridge,
+            obs_dock_seen_ms,
             obs_bridge_plugin::obs_detect,
             obs_bridge_plugin::obs_close_gracefully,
             obs_bridge_plugin::obs_enable_websocket,
@@ -10734,6 +10761,18 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running tauri application");
+}
+
+#[cfg(test)]
+mod dock_seen_tests {
+    use super::is_obs_browser;
+
+    #[test]
+    fn only_the_obs_browser_counts_as_a_dock_in_obs() {
+        assert!(is_obs_browser(Some("Mozilla/5.0 Chrome/127.0.0.0 Safari/537.36 OBS/31.0.2")));
+        assert!(!is_obs_browser(Some("Mozilla/5.0 Chrome/127.0.0.0 Safari/537.36")));
+        assert!(!is_obs_browser(None));
+    }
 }
 
 #[cfg(test)]

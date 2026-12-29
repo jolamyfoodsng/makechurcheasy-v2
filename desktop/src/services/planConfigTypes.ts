@@ -185,7 +185,7 @@ export const FEATURE_LABELS: Record<string, string> = {
   easyWorshipImport: "EasyWorship Import",
   proPresenterImport: "ProPresenter Import",
   translation: "Translation",
-  speechToScripture: "Speech-to-Scripture",
+  speechToScripture: "Verse AI",
   sermonExport: "Sermon Export",
   aiFeatures: "AI Features",
   cloudSync: "Cloud Sync",

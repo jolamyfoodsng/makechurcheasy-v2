@@ -1,0 +1,225 @@
+/* Setting up OBS by hand (ObsAdvancedSetup.tsx). Theme tokens only — see docs/DESIGN_SYSTEM.md. */
+.obs-manual { display: flex; flex-direction: column; scroll-margin-top: 16px; text-align: left; }
+.obs-manual strong { font-weight: 700; color: var(--text-primary); }
+
+/* ── The automatic setup failed ── */
+.obs-manual__alert {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 12px;
+  padding: 12px 12px 12px 24px;
+  border: 1px solid color-mix(in srgb, var(--warning) 55%, var(--border));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
+}
+.obs-manual__alert > svg { flex: none; color: var(--warning); }
+.obs-manual__alert > div { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; font-size: 13px; color: var(--text-secondary); }
+.obs-manual__alert strong { font-size: 14px; }
+
+/* ── Heading ── */
+.obs-manual__head {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+}
+.obs-manual__head--toggle { cursor: pointer; transition: background var(--transition); }
+.obs-manual__head--toggle:hover { background: var(--surface-hover); }
+.obs-manual__head--toggle:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.obs-manual__headicon { flex: none; }
+.obs-manual__headcopy { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.obs-manual__title { font-size: 18px; font-weight: 700; }
+.obs-manual__desc { font-size: 13px; color: var(--text-secondary); }
+.obs-manual__chevron { flex: none; color: var(--text-secondary); transition: transform var(--transition); }
+.obs-manual__chevron.is-open { transform: rotate(180deg); }
+
+.obs-manual__panel { margin-top: 8px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+/* ── Step 1, folded away once it works ── */
+.obs-manual__connected {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+  padding: 8px 8px 8px 16px;
+  border: 1px solid var(--success-border);
+  border-radius: var(--radius);
+  background: var(--success-bg);
+  font-size: 16px;
+}
+.obs-manual__connected > svg { flex: none; color: var(--success); }
+.obs-manual__connected > strong { flex: 1; }
+
+/* ── Steps on the left, the guide on the right ── */
+.obs-manual__columns { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.obs-manual__steps { min-width: 0; display: flex; flex-direction: column; gap: 16px; margin: 0; padding: 0 32px 0 12px; }
+
+.obs-manual__step { display: flex; align-items: flex-start; gap: 16px; outline: none; }
+.obs-manual__step h3,
+.obs-manual__aside h3 { margin: 0; font-size: 20px; font-weight: 700; line-height: 1.25; color: var(--text-primary); }
+.obs-manual__step p { margin: 4px 0 0; max-width: 60ch; font-size: 14px; line-height: 1.5; color: var(--text-secondary); }
+
+.obs-manual__num {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--primary);
+  color: #ffffff;
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.obs-manual__fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 24px; }
+.obs-manual__field { min-width: 0; display: flex; flex-direction: column; gap: 8px; font-size: 14px; font-weight: 600; color: var(--text-primary); }
+.obs-manual__field--wide { grid-column: 1 / -1; }
+.obs-manual__field input { box-sizing: border-box; width: 100%; height: 40px; padding: 0 16px; font-size: 14px; font-weight: 400; }
+.obs-manual__password { position: relative; display: block; }
+.obs-manual__password input { padding-right: 48px; }
+.obs-manual__password button {
+  position: absolute;
+  top: 4px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+}
+.obs-manual__password button:hover { color: var(--text-primary); }
+.obs-manual__password button:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+
+.obs-manual__locked {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: 18px;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+.obs-manual__locked .obs-manual__num { background: var(--surface-hover); color: var(--text-secondary); }
+.obs-manual__lockednote { margin-left: auto; font-size: 12px; font-weight: 400; }
+
+.obs-manual__copyrow { display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); }
+.obs-manual__copylabel { flex: 0 0 112px; display: grid; place-items: center; border-right: 1px solid var(--border); font-size: 14px; color: var(--text-secondary); }
+.obs-manual__copyvalue { flex: 1; min-width: 0; align-self: center; padding: 8px 24px; overflow-wrap: anywhere; font-size: 14px; color: var(--text-primary); user-select: text; }
+.obs-manual__copyrow .obs-manual__btn { flex: none; min-width: 104px; margin: 8px; }
+
+.obs-manual__actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.obs-manual__note { margin: 0; font-size: 13px; color: var(--text-secondary); }
+
+/* ── The guide ── */
+.obs-manual__aside { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 12px 0 32px; border-left: 1px solid var(--border); }
+.obs-manual__eyebrow { font-size: 14px; font-weight: 600; color: var(--accent-blue); }
+
+.obs-manual__video {
+  box-sizing: border-box;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  display: flex;
+  align-items: center;
+  justify-content: space-around;
+  padding: 16px;
+  border: 1px solid var(--primary-soft-border);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--primary) 18%, var(--surface));
+  cursor: pointer;
+  transition: border-color var(--transition);
+}
+.obs-manual__video:hover { border-color: var(--primary); }
+.obs-manual__video img { width: 26%; max-width: 104px; height: auto; }
+.obs-manual__play { flex: none; width: 48px; height: 48px; display: grid; place-items: center; border-radius: 50%; background: var(--text-primary); color: var(--bg); }
+
+.obs-manual__watch {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 4px 0;
+  border: 0;
+  background: transparent;
+  color: var(--accent-blue);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.obs-manual__watch span { text-decoration: underline; text-underline-offset: 4px; }
+.obs-manual__watch:hover { color: var(--text-primary); }
+
+/* A drawing of OBS's Docks menu */
+.obs-manual__window { overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); font-size: 13px; color: var(--text-primary); }
+.obs-manual__titlebar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-raised); }
+.obs-manual__titlebar i { width: 12px; height: 12px; border-radius: 50%; background: var(--error); }
+.obs-manual__titlebar i:nth-child(2) { background: var(--warning); }
+.obs-manual__titlebar i:nth-child(3) { background: var(--success); }
+.obs-manual__titlebar strong { margin-left: 16px; }
+.obs-manual__menubar { display: flex; gap: 4px; height: 36px; margin-bottom: 160px; padding: 0 4px; background: var(--surface); }
+.obs-manual__menubar > span { position: relative; height: 36px; padding: 0 12px; line-height: 36px; border-radius: var(--radius); }
+.obs-manual__menubar > .is-open { background: var(--primary); color: #ffffff; }
+.obs-manual__menu {
+  position: absolute;
+  top: 40px;
+  right: -72px;
+  width: 200px;
+  display: flex;
+  flex-direction: column;
+  padding: 4px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+}
+.obs-manual__menu > span { padding: 0 12px; line-height: 32px; border-radius: var(--radius); white-space: nowrap; }
+.obs-manual__menu > .is-picked { background: var(--primary); color: #ffffff; font-weight: 600; }
+
+/* ── Buttons ── */
+.obs-manual__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 0 16px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+.obs-manual__btn:hover:not(:disabled) { background: var(--surface-hover); }
+.obs-manual__btn--primary { min-height: 44px; padding: 0 24px; border-color: var(--primary); background: var(--primary); color: #ffffff; font-size: 16px; }
+.obs-manual__btn--primary:hover:not(:disabled) { border-color: var(--primary-hover); background: var(--primary-hover); }
+.obs-manual__btn:disabled { opacity: 0.6; cursor: not-allowed; }
+.obs-manual__btn:focus-visible,
+.obs-manual__watch:focus-visible,
+.obs-manual__video:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.obs-manual__spin { animation: spin 1s linear infinite; }
+
+@media (max-width: 1000px) {
+  .obs-manual__columns { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .obs-manual__steps { padding: 0 12px; }
+  .obs-manual__aside { padding: 24px 12px 0; border-left: 0; border-top: 1px solid var(--border); }
+}

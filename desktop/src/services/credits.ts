@@ -144,6 +144,19 @@ export interface CreditDeductionOptions {
    * backend confirms the charge.
    */
   allowOffline?: boolean;
+  /**
+   * With `allowOffline: false`, throw CreditChargeUnavailableError when the server can't be reached
+   * or answers with an error, so `false` only ever means "not enough credits".
+   */
+  throwWhenUnavailable?: boolean;
+}
+
+/** The charge could not be made right now. It says nothing about the balance. */
+export class CreditChargeUnavailableError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "CreditChargeUnavailableError";
+  }
 }
 
 /**
@@ -154,7 +167,8 @@ export interface CreditDeductionOptions {
  * When offline or the backend is unreachable, the transaction is queued
  * locally and synced automatically when connectivity is restored.
  * Returns true if the deduction succeeded (online) or was queued (offline).
- * Returns false only on 402 (insufficient credits).
+ * Returns false on 402 (insufficient credits). With `allowOffline: false` it also returns false
+ * when the server can't be reached, unless `throwWhenUnavailable` is set.
  */
 export async function deductCreditsWithSync(
   _userId: string,
@@ -192,6 +206,7 @@ export async function deductCreditsWithSync(
 
     if (!allowOffline) {
       console.warn(`[Credits] Server error (${res.status}) — strict deduction refused`);
+      if (options?.throwWhenUnavailable) throw new CreditChargeUnavailableError(`Server error ${res.status}`);
       return false;
     }
 
@@ -202,9 +217,11 @@ export async function deductCreditsWithSync(
     setCreditsBalance(offlineBalance);
     emitCreditChange(offlineBalance);
     return true;
-  } catch {
+  } catch (err) {
+    if (err instanceof CreditChargeUnavailableError) throw err;
     if (!allowOffline) {
       console.warn("[Credits] Offline — strict deduction refused");
+      if (options?.throwWhenUnavailable) throw new CreditChargeUnavailableError("Could not reach the server");
       return false;
     }
 

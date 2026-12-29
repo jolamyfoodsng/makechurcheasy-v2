@@ -13,6 +13,7 @@ import {
   type StudioTextLook,
   type TextBackgroundPreset,
 } from "../textLook";
+import { memoHandlers } from "./memoHandlers";
 import type { StudioTransition } from "../studioEngine";
 
 const COLOR_FALLBACK = "#ffffff";
@@ -35,7 +36,7 @@ function swatch(preset: TextBackgroundPreset): string {
   return preset.from === preset.to ? preset.from : `linear-gradient(135deg, ${preset.from}, ${preset.to})`;
 }
 
-export default function TextSettingsCard(props: Props) {
+function TextSettingsCard(props: Props) {
   const { look } = props;
   const [bgOpen, setBgOpen] = useState(false);
   const bgRef = useRef<HTMLDivElement>(null);
@@ -128,3 +129,5 @@ export default function TextSettingsCard(props: Props) {
     </section>
   );
 }
+
+export default memoHandlers(TextSettingsCard);

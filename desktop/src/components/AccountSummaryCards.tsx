@@ -119,7 +119,7 @@ export function AccountSummaryCards({
     : `${data.deviceLimit}`;
 
   return (
-    <div className={`summary-cards ${className}`.trim()} aria-label="Account summary">
+    <div className={`summary-cards ${className}`.trim()} aria-label={t("mvSettings.plan.summary")}>
       <div className="summary-card summary-card--plan">
         <div className="summary-card-icon-wrap summary-card-icon--plan">
           <Crown size={18} />

@@ -17,7 +17,7 @@ const TRIAL_FEATURES = [
   "EasyWorship Import",
   "ProPresenter Import",
   "Premium Themes",
-  "Speech-to-Scripture",
+  "Verse AI",
   "Unlimited Songs",
   "Unlimited Media",
 ];

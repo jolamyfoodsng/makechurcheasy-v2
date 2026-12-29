@@ -113,6 +113,11 @@ export function loadSlots(themeId: string, editorId: string): (ContentSlot | nul
   }
 }
 
+/** Replace every slot of a theme+editor combination. */
+export function writeSlots(themeId: string, editorId: string, slots: (ContentSlot | null)[]): void {
+  localStorage.setItem(storageKey(themeId, editorId), JSON.stringify(slots));
+}
+
 /**
  * Save a slot at a specific index with full editor state.
  * Returns the saved ContentSlot.

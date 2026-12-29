@@ -8,6 +8,7 @@
  * working. Anything already imported is skipped, and the plan's limits are kept.
  */
 
+import i18n from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import {
   convertEasyWorshipRecordsToDrafts,
@@ -145,29 +146,29 @@ class EasyWorshipBackgroundImporter {
     const songShare = includeMedia ? 0.5 : 1;
     const songProgress = (stage: string, percent: number) => this.notifyProgress(stage, Math.round(percent * songShare));
     try {
-      songProgress(`Reading songs from “${library.name}”…`, 10);
+      songProgress(i18n.t("easyWorshipImport.progress.reading", { name: library.name }), 10);
       const records = await invoke<EasyWorshipRawRecord[]>("read_easyworship_db_folder", { folderPath: library.dataDir });
 
-      songProgress(`Preparing ${records.length} songs…`, 40);
+      songProgress(i18n.t("easyWorshipImport.progress.preparing", { total: records.length }), 40);
       const drafts = convertEasyWorshipRecordsToDrafts(records).filter((d) => d.sections.length > 0);
 
-      songProgress("Checking your library for songs you already have…", 55);
+      songProgress(i18n.t("easyWorshipImport.progress.checking"), 55);
       const [active, archived] = await Promise.all([getAllSongs(), getArchivedSongs()]);
       const { toImport, alreadyInLibrary, overLimit } = selectEasyWorshipDrafts(drafts, [...active, ...archived], limits.songs);
 
-      songProgress(`Adding ${toImport.length} songs to your library…`, 70);
+      songProgress(i18n.t("easyWorshipImport.progress.adding", { total: toImport.length }), 70);
       const imported = toImport.length
         ? await importSmartSongs(toImport, {
           sourceName: `EasyWorship (${library.name})`,
           saveBatch: saveSongsBatch,
-        }, (saved, total) => songProgress(`Adding songs… ${saved} of ${total}`, 70 + Math.round((saved / Math.max(1, total)) * 28)))
+        }, (saved, total) => songProgress(i18n.t("easyWorshipImport.progress.addingOf", { done: saved, total }), 70 + Math.round((saved / Math.max(1, total)) * 28)))
         : [];
 
       let assets: EasyWorshipAssetSummary | undefined;
       let assetsError: string | undefined;
       if (includeMedia) {
         try {
-          this.notifyProgress("Looking for pictures, videos and themes…", 50);
+          this.notifyProgress(i18n.t("easyWorshipImport.progress.lookingMedia"), 50);
           const found = await readEasyWorshipAssets(library.dataDir);
           assets = await importEasyWorshipAssets(found, limits, (stage, fraction) =>
             this.notifyProgress(stage, 50 + Math.round(fraction * 48)));
@@ -189,7 +190,7 @@ class EasyWorshipBackgroundImporter {
       };
       this.status = "completed";
       this.lastSummary = summary;
-      this.notifyProgress("Done", 100);
+      this.notifyProgress(i18n.t("easyWorshipImport.progress.done"), 100);
       try {
         window.dispatchEvent(new CustomEvent(EW_IMPORT_COMPLETE_EVENT, { detail: summary }));
       } catch {}

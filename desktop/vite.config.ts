@@ -31,6 +31,8 @@ const OVERLAY_HTML_FILES = [
   "time-overlay.html",
   "mce-template-overlay.html",
   "bible-overlay-bg.html",
+  // Drawn by the pages above, so a change here must reload them in OBS too.
+  "theme-renderer.js",
 ];
 
 const OVERLAY_HTML_FINGERPRINT = createHash("sha256")

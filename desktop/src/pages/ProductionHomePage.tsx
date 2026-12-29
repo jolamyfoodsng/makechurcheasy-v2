@@ -13,6 +13,7 @@ import {
   installObsBridge,
   shouldRefreshMceBridge,
 } from "../services/obsBridgePlugin";
+import ConnectSoftwareCard, { useNeedsConnection } from "../components/ConnectSoftwareCard";
 import DashboardFeatureDeck from "../components/DashboardFeatureDeck";
 import DashboardHeader from "../components/DashboardHeader";
 import LiveHelpBanner from "../components/LiveHelpBanner";
@@ -69,6 +70,8 @@ export default function ProductionHomePage() {
   const [obsStatus, setObsStatus] = useState<ConnectionStatus>(
     obsService.status,
   );
+
+  const needsConnection = useNeedsConnection(workspace, obsStatus === "connected");
 
   // ── Load initial data ──
   useEffect(() => {
@@ -134,6 +137,8 @@ export default function ProductionHomePage() {
         onNavigate={handleNavigate}
         onOpenTutorials={() => navigate("/tutorials")}
       />
+
+      {needsConnection && <ConnectSoftwareCard workspace={workspace} onSetUp={handleChooseWorkspace} />}
 
       {/* Weekly live help on Google Meet: open on every visit. */}
       <LiveHelpBanner />

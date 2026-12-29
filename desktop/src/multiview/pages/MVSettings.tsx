@@ -151,7 +151,7 @@ export const SETTINGS_CATEGORIES: SettingsNavCategory[] = [
       { id: "branding", label: "Church & Branding", icon: Paintbrush, description: "Church identity, logo assets, lower-thirds, and speakers." },
       { id: "obs", label: "OBS Studio", icon: Radio, description: "WebSocket connection, credentials, and live status." },
       { id: "vmix", label: "vMix", icon: MonitorPlay, description: "Web Controller connection, overlay channel and output." },
-      { id: "audio", label: "Audio & Voice AI", icon: Mic, description: "Microphone input, gain boost, and speech-to-scripture settings." },
+      { id: "audio", label: "Audio & Verse AI", icon: Mic, description: "Microphone input, gain boost, and Verse AI settings." },
     ],
   },
   {
@@ -264,8 +264,26 @@ function formatUpdateBytes(bytes: number): string {
 }
 
 /* ── Main Component ── */
+/** Turns a category or font-group name into its translation key ("Account & System" → "account-system"). */
+const textKey = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, "-");
+
+/** The church profile service answers in English; show the messages we know in the app's language. */
+const PROFILE_MESSAGE_KEYS: Record<string, string> = {
+  "Sync already in progress": "mvSettings.church.msg.busy",
+  "Not signed in. Please sign in first.": "mvSettings.church.msg.signIn",
+  "No church profile found. Create one in the web dashboard first.": "mvSettings.church.msg.noProfile",
+  "Profile is already up to date.": "mvSettings.church.msg.upToDate",
+  "Profile synced successfully.": "mvSettings.church.msg.synced",
+  "Sign in to save changes to your church profile.": "mvSettings.church.msg.signInSave",
+  "Could not reach the server. Check your connection and try again.": "mvSettings.church.msg.offline",
+  "Saved to your church profile.": "mvSettings.church.msg.saved",
+  "Could not save your changes. Try again in a moment.": "mvSettings.church.msg.saveFailed",
+};
+const profileMessage = (message: string, t: (key: string) => string) =>
+  PROFILE_MESSAGE_KEYS[message] ? t(PROFILE_MESSAGE_KEYS[message]) : message;
+
 export function MVSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
   const validTabs: SettingsTab[] = ["general", "appearance", "bible", "branding", "obs", "vmix", "broadcast", "mobile", "automation", "usage", "storage", "audio"];
   const initialTab = searchParams.get("tab");
@@ -359,11 +377,11 @@ export function MVSettings() {
   const displayTrialActive = serverPlan ? serverTrialActive : trialActive;
   const trialDaysLeft = trialActive ? getTrialDaysRemaining(authUser) : 0;
   const trialEndDate = trialActive && authUser?.trial?.endsAt
-    ? new Date(authUser.trial.endsAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })
+    ? new Date(authUser.trial.endsAt).toLocaleDateString(i18n.language, { month: "short", day: "numeric", year: "numeric" })
     : null;
   const planLabel = displayTrialActive
-    ? "Growth Trial"
-    : (proUnlocked ? "Full Access" : (planConfig ? getPlanLabel(planConfig, displayPlan) : "Free"));
+    ? t("mvSettings.plan.trial")
+    : (proUnlocked ? t("mvSettings.plan.fullAccess") : (planConfig ? getPlanLabel(planConfig, displayPlan) : t("mvSettings.plan.free")));
   const isUnlimited = planCredits === -1;
   const totalAvailableCredits = isUnlimited
     ? -1
@@ -552,7 +570,7 @@ export function MVSettings() {
               .filter((d) => d.kind === "audioinput")
               .map((d, idx) => ({
                 id: d.deviceId,
-                label: d.label || `Microphone ${idx + 1}`,
+                label: d.label || t("mvSettings.mic.numbered", { number: idx + 1 }),
               }));
             if (inputs.length > 0) {
               devices = inputs;
@@ -577,7 +595,7 @@ export function MVSettings() {
     } finally {
       setAudioMicsLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (activeTab === "audio") {
@@ -738,7 +756,7 @@ export function MVSettings() {
   const handleMicChange = (micId: string) => {
     setSelectedMicId(micId);
     savePreferredMicId(micId);
-    triggerToast("Preferred microphone saved", "success");
+    triggerToast(t("mvSettings.mic.saved"), "success");
   };
 
   /* ── Effects ── */
@@ -860,14 +878,14 @@ export function MVSettings() {
       setBrandDraft(brandDraftFrom(fresh));
       setProfileDirty(false);
       setProfileSaveMessage(null);
-      setSyncStatus(result.message);
+      setSyncStatus(profileMessage(result.message, t));
     } catch {
       setBrandingProfileFound(false);
-      setSyncStatus("Sync failed unexpectedly.");
+      setSyncStatus(t("mvSettings.church.syncFailed"));
     } finally {
       setSyncing(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (activeTab !== "branding") return;
@@ -883,11 +901,11 @@ export function MVSettings() {
   const saveProfile = useCallback(async () => {
     const colors = [brandDraft.primaryColor, brandDraft.secondaryColor, brandDraft.accentColor];
     if (!churchNameDraft.trim()) {
-      setProfileSaveMessage({ ok: false, text: "Enter your church name first." });
+      setProfileSaveMessage({ ok: false, text: t("mvSettings.church.needName") });
       return;
     }
     if (!colors.every(isValidBrandColor)) {
-      setProfileSaveMessage({ ok: false, text: "Colours must look like #6C48F5." });
+      setProfileSaveMessage({ ok: false, text: t("mvSettings.church.badColor") });
       return;
     }
     setProfileSaving(true);
@@ -902,7 +920,7 @@ export function MVSettings() {
         speakers: named.map((p, i) => ({ ...p, isMain: mainIndex >= 0 ? i === mainIndex : i === 0 })),
         brand: brandDraft,
       });
-      setProfileSaveMessage({ ok: result.success, text: result.message });
+      setProfileSaveMessage({ ok: result.success, text: profileMessage(result.message, t) });
       if (result.success) {
         setSettings(db.getSettings());
         setProfileDirty(false);
@@ -910,7 +928,7 @@ export function MVSettings() {
     } finally {
       setProfileSaving(false);
     }
-  }, [brandDraft, churchNameDraft, speakerProfiles]);
+  }, [brandDraft, churchNameDraft, speakerProfiles, t]);
 
   /* ── Speaker profiles ── */
 
@@ -1127,15 +1145,15 @@ export function MVSettings() {
     switch (activeTab) {
       case "general": return t("mvSettings.tabDesc.general");
       case "obs": return t("mvSettings.tabDesc.obs");
-      case "vmix": return "Connect MakeChurchEazy to vMix and choose how things appear there.";
-      case "broadcast": return "Configure speaker profiles, tied social destinations (YouTube, Facebook, etc.), and OBS stream settings.";
+      case "vmix": return t("mvSettings.tabDesc.vmix");
+      case "broadcast": return t("mvSettings.tabDesc.broadcast");
       case "mobile": return t("mvSettings.tabDesc.mobile");
       case "automation": return "Create, run, and store desktop automations for OBS.";
       case "appearance": return t("mvSettings.tabDesc.appearance");
       case "branding": return t("mvSettings.tabDesc.branding");
-      case "bible": return "Configure default scripture translation, verse display, and slide presentation.";
+      case "bible": return t("mvSettings.tabDesc.bible");
       case "usage": return t("mvSettings.tabDesc.usage");
-      case "storage": return "Manage local databases, clear cached worship songs, or reset onboarding.";
+      case "storage": return t("mvSettings.tabDesc.storage");
       case "audio": return t("mvSettings.tabDesc.audio");
     }
   }, [activeTab, t]);
@@ -1143,7 +1161,7 @@ export function MVSettings() {
   const currentTabLabel = useMemo(() => {
     for (const group of SETTINGS_CATEGORIES) {
       const match = group.items.find((item) => item.id === activeTab);
-      if (match) return match.label;
+      if (match) return t(`mvSettings.nav.tab.${match.id}`);
     }
     return t("mvSettings.page.title");
   }, [activeTab, t]);
@@ -1407,7 +1425,7 @@ export function MVSettings() {
           <div className="settings-nav-groups">
             {SETTINGS_CATEGORIES.map((category) => (
               <div key={category.group} className="settings-nav-group">
-                <span className="settings-nav-group-label">{category.group}</span>
+                <span className="settings-nav-group-label">{t(`mvSettings.nav.group.${textKey(category.group)}`)}</span>
                 <div className="settings-nav-group-items">
                   {category.items.map((item) => {
                     const Icon = item.icon;
@@ -1421,7 +1439,7 @@ export function MVSettings() {
                         className={`settings-nav-item ${isActive ? "active" : ""}${soon ? " is-coming-soon" : ""}`}
                         disabled={soon}
                         aria-disabled={soon}
-                        title={soon ? "Coming soon" : undefined}
+                        title={soon ? t("mvSettings.nav.group.coming-soon") : undefined}
                         onClick={() => { if (!soon) setActiveTab(item.id); }}
                       >
                         {isBroadcast && (
@@ -1431,8 +1449,8 @@ export function MVSettings() {
                           />
                         )}
                         <Icon size={16} className="settings-nav-item-icon" />
-                        <span className="settings-nav-item-text">{item.label}</span>
-                        {soon && <span className="settings-nav-soon">Soon</span>}
+                        <span className="settings-nav-item-text">{t(`mvSettings.nav.tab.${item.id}`)}</span>
+                        {soon && <span className="settings-nav-soon">{t("mvSettings.nav.soon")}</span>}
                       </button>
                     );
                   })}
@@ -1451,13 +1469,13 @@ export function MVSettings() {
             </div>
             <div className="settings-viewport-actions">
               {activeTab === "bible" && (
-                <button className="action-btn btn-primary" onClick={handleSaveBible} title="Save Bible Settings">
-                  <Save size={14} /> <span>Save Bible Settings</span>
+                <button className="action-btn btn-primary" onClick={handleSaveBible} title={t("mvSettings.page.saveBible")}>
+                  <Save size={14} /> <span>{t("mvSettings.page.saveBible")}</span>
                 </button>
               )}
               {activeTab === "general" && (
                 <>
-                  <button className="action-btn" onClick={handleResetSettings} title="Reset General Defaults">
+                  <button className="action-btn" onClick={handleResetSettings} title={t("mvSettings.page.resetGeneral")}>
                     <RotateCcw size={14} /> <span>{t("mvSettings.page.resetDefaults")}</span>
                   </button>
                   <button className="action-btn" onClick={handleCheckForUpdates} disabled={manualUpdateBusy} title={t("mvSettings.general.checkForUpdates")}>
@@ -1467,24 +1485,24 @@ export function MVSettings() {
                 </>
               )}
               {activeTab === "obs" && (
-                <button className="action-btn btn-primary" onClick={handleTestObs} disabled={obsStatus === "connecting"} title="Test OBS Connection">
+                <button className="action-btn btn-primary" onClick={handleTestObs} disabled={obsStatus === "connecting"} title={t("mvSettings.page.testObs")}>
                   {obsStatus === "connecting" ? (<><RefreshCw size={14} className="animate-spin" /><span>{t("mvSettings.obs.connecting")}</span></>) : (<><CheckCircle size={14} /><span>{t("mvSettings.obs.testConnection")}</span></>)}
                 </button>
               )}
               {activeTab === "appearance" && (
-                <button className="action-btn" onClick={handleResetAppearance} title="Reset Appearance">
+                <button className="action-btn" onClick={handleResetAppearance} title={t("mvSettings.page.resetAppearance")}>
                   <RotateCcw size={14} /> <span>{t("mvSettings.page.resetDefaults")}</span>
                 </button>
               )}
               {activeTab === "branding" && (
-                <button className="action-btn" onClick={handleResetBrandingSettings} title="Reset Branding">
+                <button className="action-btn" onClick={handleResetBrandingSettings} title={t("mvSettings.page.resetBranding")}>
                   <RotateCcw size={14} /> <span>{t("mvSettings.page.resetDefaults")}</span>
                 </button>
               )}
               {activeTab === "audio" && (
-                <button className="action-btn" onClick={refreshAudioMics} disabled={audioMicsLoading} title="Rescan Audio Devices">
+                <button className="action-btn" onClick={refreshAudioMics} disabled={audioMicsLoading} title={t("mvSettings.mic.rescanAudio")}>
                   <RefreshCw size={14} className={audioMicsLoading ? "animate-spin" : ""} />
-                  <span>Rescan Devices</span>
+                  <span>{t("mvSettings.mic.rescanDevices")}</span>
                 </button>
               )}
             </div>
@@ -1532,7 +1550,7 @@ export function MVSettings() {
                         <AppLogo alt="MakeChurchEazy" style={{ width: 40, height: 40, borderRadius: 8, objectFit: "contain" }} />
                         <div>
                           <p style={{ margin: 0, fontWeight: 700, fontSize: 15 }}>MakeChurchEazy</p>
-                          <p style={{ margin: 0, fontSize: 12, color: "var(--text-muted)" }}>Version {typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.0.0"}</p>
+                          <p style={{ margin: 0, fontSize: 12, color: "var(--text-muted)" }}>{t("mvSettings.general.version", { version: typeof __APP_VERSION__ !== "undefined" ? __APP_VERSION__ : "0.0.0" })}</p>
                         </div>
                       </div>
                       <p style={{ color: "var(--text-secondary)", fontSize: 13, lineHeight: 1.6, marginBottom: 8 }}>
@@ -1565,9 +1583,9 @@ export function MVSettings() {
                             <button
                               className="action-btn"
                               onClick={() => void handleInstallUpdate(true)}
-                              title="Download quietly; restart when you are ready"
+                              title={t("mvSettings.general.updateBackgroundHint")}
                             >
-                              <span>Update in Background</span>
+                              <span>{t("mvSettings.general.updateBackground")}</span>
                             </button>
                           </>
                         )}
@@ -1575,10 +1593,10 @@ export function MVSettings() {
                           <button
                             className="action-btn btn-primary"
                             onClick={() => void updateDownloadManager.installNow()}
-                            title="Install the downloaded update and restart"
+                            title={t("mvSettings.general.restartUpdateHint")}
                           >
                             <RefreshCw size={14} />
-                            <span>Restart to Update{downloadState.version ? ` (v${downloadState.version})` : ""}</span>
+                            <span>{t("mvSettings.general.restartUpdate")}{downloadState.version ? ` (v${downloadState.version})` : ""}</span>
                           </button>
                         )}
                       </div>
@@ -1633,7 +1651,7 @@ export function MVSettings() {
               {activeTab === "obs" && (
                 <div className="settings-section">
                   <div className="section-header">
-                    <h3 className="section-title">OBS Studio WebSocket</h3>
+                    <h3 className="section-title">{t("mvSettings.obs.title")}</h3>
                     <p className="section-desc">{t("mvSettings.obs.webSocketDesc")}</p>
                   </div>
 
@@ -1658,10 +1676,10 @@ export function MVSettings() {
                         }} />
                         <div>
                           <div style={{ fontWeight: 600, fontSize: "0.88rem", color: "var(--text-primary)" }}>
-                            {obsStatus === "connected" ? "Connected to OBS Studio" : obsStatus === "connecting" ? "Connecting to OBS..." : "Disconnected from OBS Studio"}
+                            {obsStatus === "connected" ? t("mvSettings.obs.connectedTo") : obsStatus === "connecting" ? t("mvSettings.obs.connectingTo") : t("mvSettings.obs.disconnectedFrom")}
                           </div>
                           <div style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "2px" }}>
-                            {obsStatus === "connected" ? "WebSocket v5 server responding at " + (settings.obsUrl || "ws://localhost:4455") : "Ensure OBS is running with WebSocket server enabled"}
+                            {obsStatus === "connected" ? t("mvSettings.obs.respondingAt", { address: settings.obsUrl || "ws://localhost:4455" }) : t("mvSettings.obs.ensureRunning")}
                           </div>
                         </div>
                       </div>
@@ -1671,7 +1689,7 @@ export function MVSettings() {
                         background: obsStatus === "connected" ? "rgba(34,197,94,0.15)" : obsStatus === "connecting" ? "rgba(245,158,11,0.15)" : "rgba(239,68,68,0.15)",
                         color: obsStatus === "connected" ? "var(--success-color)" : obsStatus === "connecting" ? "var(--warning)" : "var(--danger-color)",
                       }}>
-                        {obsStatus}
+                        {t(`mvSettings.obs.${obsStatus}`)}
                       </span>
                     </div>
 
@@ -1692,7 +1710,7 @@ export function MVSettings() {
                           className="action-btn btn-primary"
                           onClick={handleTestObs}
                           disabled={obsStatus === "connecting"}
-                          title="Test OBS Connection"
+                          title={t("mvSettings.page.testObs")}
                         >
                           {obsStatus === "connecting" ? (
                             <>
@@ -1707,9 +1725,7 @@ export function MVSettings() {
                           )}
                         </button>
                       </div>
-                      <span className="mv-settings-hint" style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "4px", display: "block" }}>
-                        Default OBS WebSocket v5 port is 4455. In OBS: Tools &rarr; WebSocket Server Settings.
-                      </span>
+                      <span className="mv-settings-hint" style={{ fontSize: "0.75rem", color: "var(--text-muted)", marginTop: "4px", display: "block" }}>{t("mvSettings.obs.portHint")}</span>
                     </div>
 
                     {/* Password */}
@@ -1762,10 +1778,8 @@ export function MVSettings() {
                       </div>
                       <div className="switch-row" style={{ padding: "10px 0" }}>
                         <div className="switch-left">
-                          <span className="switch-title">Save themes to each scene collection</span>
-                          <span className="switch-subtitle">
-                            When on, the Dock saves your themes to each OBS scene collection and switches to them when you open that collection. When off, a collection with no saved themes just uses the themes that are open. You can also turn this on for one collection from the Dock menu.
-                          </span>
+                          <span className="switch-title">{t("mvSettings.obs.saveThemes")}</span>
+                          <span className="switch-subtitle">{t("mvSettings.obs.saveThemesHint")}</span>
                         </div>
                         <label className="switch-toggle-label">
                           <input
@@ -1789,19 +1803,15 @@ export function MVSettings() {
               {activeTab === "audio" && (
                 <div className="settings-section">
                   <div className="section-header">
-                    <h3 className="section-title">Microphone & Speech-to-Scripture</h3>
-                    <p className="section-desc">
-                      Configure your primary audio input, adjust software pre-amp gain, and monitor real-time speech detection levels.
-                    </p>
+                    <h3 className="section-title">{t("mvSettings.mic.title")}</h3>
+                    <p className="section-desc">{t("mvSettings.mic.desc")}</p>
                   </div>
 
                   <div className="settings-card fields-rows-stack">
                     {/* Microphone Device Selection */}
                     <div className="form-group">
                       <div className="flex-between-center" style={{ marginBottom: "8px" }}>
-                        <label className="form-label" style={{ marginBottom: 0 }}>
-                          Preferred Microphone Input
-                        </label>
+                        <label className="form-label" style={{ marginBottom: 0 }}>{t("mvSettings.mic.preferred")}</label>
                         <button
                           type="button"
                           className="action-btn"
@@ -1810,7 +1820,7 @@ export function MVSettings() {
                           disabled={audioMicsLoading}
                         >
                           <RefreshCw size={12} className={audioMicsLoading ? "animate-spin" : ""} />
-                          <span>{audioMicsLoading ? "Scanning..." : "Rescan"}</span>
+                          <span>{audioMicsLoading ? t("mvSettings.mic.scanning") : t("mvSettings.mic.rescan")}</span>
                         </button>
                       </div>
                       <div className="form-select-container">
@@ -1819,18 +1829,16 @@ export function MVSettings() {
                           value={selectedMicId}
                           onChange={(e) => handleMicChange(e.target.value)}
                         >
-                          <option value="">Default System Microphone</option>
+                          <option value="">{t("mvSettings.mic.systemDefault")}</option>
                           {audioMics.map((mic) => (
                             <option key={mic.id} value={mic.id}>
-                              {mic.label || `Microphone (${mic.id.slice(0, 8)}...)`}
+                              {mic.label || t("mvSettings.mic.numbered", { number: `(${mic.id.slice(0, 8)}...)` })}
                             </option>
                           ))}
                         </select>
                         <span className="select-arrow"><ChevronDown size={14} /></span>
                       </div>
-                      <p className="form-help-text" style={{ marginTop: "6px" }}>
-                        MakeChurchEazy listens to this microphone feed to detect spoken verses during live preaching.
-                      </p>
+                      <p className="form-help-text" style={{ marginTop: "6px" }}>{t("mvSettings.mic.preferredHint")}</p>
                     </div>
 
                     <hr className="settings-divider" />
@@ -1839,8 +1847,8 @@ export function MVSettings() {
                     <div className="form-group">
                       <div className="flex-between-center" style={{ marginBottom: "8px" }}>
                         <div className="switch-left">
-                          <label className="form-label" style={{ marginBottom: "2px", display: "block" }}>Input Gain & Digital Pre-amp</label>
-                          <span className="switch-subtitle" style={{ display: "block" }}>Boost microphone pickup sensitivity before speech recognition processing.</span>
+                          <label className="form-label" style={{ marginBottom: "2px", display: "block" }}>{t("mvSettings.mic.gain")}</label>
+                          <span className="switch-subtitle" style={{ display: "block" }}>{t("mvSettings.mic.gainHint")}</span>
                         </div>
                         <span style={{ fontFamily: "monospace", fontWeight: 600, fontSize: "13px", color: "var(--accent-color)" }}>
                           {inputGainDraft}%
@@ -1862,7 +1870,7 @@ export function MVSettings() {
                           className="action-btn"
                           style={{ padding: "4px 10px", fontSize: "12px", height: "28px" }}
                           onClick={() => handleGainChange(100)}
-                          title="Reset to 100%"
+                          title={t("mvSettings.mic.gainReset")}
                         >
                           100%
                         </button>
@@ -1874,15 +1882,15 @@ export function MVSettings() {
                     {/* Live VU Meter */}
                     <div className="form-group">
                       <div className="flex-between-center" style={{ marginBottom: "6px" }}>
-                        <span className="form-label" style={{ marginBottom: 0, display: "block" }}>Input Level Meter</span>
+                        <span className="form-label" style={{ marginBottom: 0, display: "block" }}>{t("mvSettings.mic.meter")}</span>
                         <div style={{ display: "flex", alignItems: "center", gap: "6px" }}>
                           {liveAudioLevel > 0.02 ? (
                             <>
                               <span style={{ width: "8px", height: "8px", borderRadius: "50%", background: "#10b981", boxShadow: "0 0 6px #10b981", display: "inline-block" }} />
-                              <span style={{ fontSize: "12px", color: "#10b981", fontWeight: 600 }}>Signal Active ({Math.round(liveAudioLevel * 100)}%)</span>
+                              <span style={{ fontSize: "12px", color: "#10b981", fontWeight: 600 }}>{t("mvSettings.mic.signal", { percent: Math.round(liveAudioLevel * 100) })}</span>
                             </>
                           ) : (
-                            <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>No Signal</span>
+                            <span style={{ fontSize: "12px", color: "var(--text-muted)" }}>{t("mvSettings.mic.noSignal")}</span>
                           )}
                         </div>
                       </div>
@@ -1902,24 +1910,22 @@ export function MVSettings() {
                           transition: "width 60ms linear"
                         }} />
                       </div>
-                      <p className="form-help-text" style={{ marginTop: "6px" }}>
-                        Speak into your pulpit or headset mic. The meter should fluctuate in the green/amber zone.
-                      </p>
+                      <p className="form-help-text" style={{ marginTop: "6px" }}>{t("mvSettings.mic.meterHint")}</p>
                     </div>
                   </div>
 
                   {/* Speech Detection & Offline Engine Card */}
                   <div className="settings-section" style={{ marginTop: "24px" }}>
                     <div className="section-header">
-                      <h3 className="section-title">Voice AI Engine & Offline Capabilities</h3>
-                      <p className="section-desc">Local and cloud processing options for real-time live captioning and verse detection.</p>
+                      <h3 className="section-title">{t("mvSettings.engine.title")}</h3>
+                      <p className="section-desc">{t("mvSettings.engine.desc")}</p>
                     </div>
 
                     <div className="settings-card fields-rows-stack">
                       <div className="flex-between-center">
                         <div className="switch-left">
-                          <span className="switch-title">Default Bible Version for Spoken Scriptures</span>
-                          <span className="switch-subtitle">When a preacher references a chapter and verse, project verses from this version by default.</span>
+                          <span className="switch-title">{t("mvSettings.engine.version")}</span>
+                          <span className="switch-subtitle">{t("mvSettings.engine.versionHint")}</span>
                         </div>
                         <div className="form-select-container" style={{ width: "220px" }}>
                           <select
@@ -1940,12 +1946,10 @@ export function MVSettings() {
 
                       <div className="flex-between-center" style={{ paddingTop: "12px", borderTop: "1px solid var(--border-color)" }}>
                         <div className="switch-left">
-                          <span className="switch-title">Local Whisper Offline Engine</span>
-                          <span className="switch-subtitle">High-speed on-device speech processing fallback when internet connectivity drops.</span>
+                          <span className="switch-title">{t("mvSettings.engine.whisper")}</span>
+                          <span className="switch-subtitle">{t("mvSettings.engine.whisperHint")}</span>
                         </div>
-                        <span className="badge" style={{ padding: "4px 10px", fontSize: "12px", background: "rgba(245, 158, 11, 0.15)", color: "#f59e0b", borderRadius: "999px", fontWeight: 600 }}>
-                          Coming Soon
-                        </span>
+                        <span className="badge" style={{ padding: "4px 10px", fontSize: "12px", background: "rgba(245, 158, 11, 0.15)", color: "#f59e0b", borderRadius: "999px", fontWeight: 600 }}>{t("mvSettings.engine.comingSoon")}</span>
                       </div>
                     </div>
                   </div>
@@ -2377,10 +2381,8 @@ export function MVSettings() {
                     {/* Shared app + Dock color theme */}
                     <hr className="settings-divider" />
                     <div className="form-group">
-                      <label className="form-label">Color theme</label>
-                      <p className="form-hint" style={{ marginTop: 4, marginBottom: 10 }}>
-                        Choose the same visual language for MakeChurchEazy and the OBS Dock.
-                      </p>
+                      <label className="form-label">{t("mvSettings.appearance.colorTheme")}</label>
+                      <p className="form-hint" style={{ marginTop: 4, marginBottom: 10 }}>{t("mvSettings.appearance.colorThemeHint")}</p>
                       {(() => {
                         const current = APP_APPEARANCE_PALETTES.find((palette) => palette.id === appearance.palette);
                         const custom = appearance.palette === "custom";
@@ -2394,12 +2396,12 @@ export function MVSettings() {
                                   onChange={(e) => setAppearance(e.target.value === "custom"
                                     ? { palette: "custom", customAccent: appearance.customAccent }
                                     : { palette: e.target.value as typeof appearance.palette })}
-                                  aria-label="Color theme"
+                                  aria-label={t("mvSettings.appearance.colorTheme")}
                                 >
                                   {APP_APPEARANCE_PALETTES.map((palette) => (
-                                    <option key={palette.id} value={palette.id}>{palette.label}</option>
+                                    <option key={palette.id} value={palette.id}>{t(`mvSettings.appearance.palette.${palette.id}`)}</option>
                                   ))}
-                                  <option value="custom">Custom accent</option>
+                                  <option value="custom">{t("mvSettings.appearance.customAccent")}</option>
                                 </select>
                                 <span className="select-arrow"><ChevronDown size={14} /></span>
                               </div>
@@ -2409,7 +2411,7 @@ export function MVSettings() {
                                   className="app-theme-picker__color"
                                   value={appearance.customAccent}
                                   onChange={(event) => setAppearance({ palette: "custom", customAccent: event.target.value })}
-                                  aria-label="Custom accent"
+                                  aria-label={t("mvSettings.appearance.customAccent")}
                                 />
                               ) : current ? (
                                 <span className="app-theme-picker__swatches" aria-hidden="true">
@@ -2418,7 +2420,7 @@ export function MVSettings() {
                               ) : null}
                             </div>
                             <p className="form-hint" style={{ margin: 0 }}>
-                              {custom ? "Your own color for buttons and active states." : current?.description}
+                              {custom ? t("mvSettings.appearance.customAccentHint") : current ? t(`mvSettings.appearance.paletteDesc.${current.id}`) : null}
                             </p>
                           </div>
                         );
@@ -2429,21 +2431,19 @@ export function MVSettings() {
 
                     {/* Interface font */}
                     <div className="form-group">
-                      <label className="form-label">Interface font</label>
-                      <p className="form-hint" style={{ marginTop: 4, marginBottom: 10 }}>
-                        Pick the default font for the whole app. Every option is bundled, so it works offline.
-                      </p>
+                      <label className="form-label">{t("mvSettings.appearance.font")}</label>
+                      <p className="form-hint" style={{ marginTop: 4, marginBottom: 10 }}>{t("mvSettings.appearance.fontHint")}</p>
                       <div className="app-font-picker">
                         <div className="form-select-container">
                           <select
                             className="custom-select"
                             value={appearance.fontFamily}
                             onChange={(e) => setAppearance({ fontFamily: e.target.value })}
-                            aria-label="Interface font"
+                            aria-label={t("mvSettings.appearance.font")}
                           >
-                            <option value="">App default (Inter)</option>
+                            <option value="">{t("mvSettings.appearance.fontDefault")}</option>
                             {DOCK_FONT_FAMILY_GROUPS.map((group) => (
-                              <optgroup key={group} label={group}>
+                              <optgroup key={group} label={t(`mvSettings.appearance.fontGroup.${textKey(group)}`)}>
                                 {DOCK_FONT_FAMILY_OPTIONS.filter((option) => option.group === group).map((option) => (
                                   <option key={option.id} value={option.family}>{option.label}</option>
                                 ))}
@@ -2453,9 +2453,7 @@ export function MVSettings() {
                           <span className="select-arrow"><ChevronDown size={14} /></span>
                         </div>
                         {/* The list cannot show each font in its own style, so the choice is shown here. */}
-                        <div className="app-font-picker__sample" style={{ fontFamily: appearance.fontFamily || undefined }} aria-hidden="true">
-                          Grace and peace to you 0123456789
-                        </div>
+                        <div className="app-font-picker__sample" style={{ fontFamily: appearance.fontFamily || undefined }} aria-hidden="true">{t("mvSettings.appearance.fontSample")}</div>
                       </div>
                     </div>
 
@@ -2463,15 +2461,15 @@ export function MVSettings() {
 
                     {/* Interface Density */}
                     <div className="form-group">
-                      <label className="form-label">{t("mvSettings.appearance.density", "Interface Density")}</label>
+                      <label className="form-label">{t("mvSettings.appearance.density", t("mvSettings.appearance.density"))}</label>
                       <p className="form-hint" style={{ marginTop: 4, marginBottom: 10 }}>
-                        {t("mvSettings.appearance.densityDesc", "Adjust layout spacing and button padding across the desktop app.")}
+                        {t("mvSettings.appearance.densityDesc", t("mvSettings.appearance.densityDesc"))}
                       </p>
                       <div className="grid-3-col" style={{ marginTop: "4px" }}>
                         {([
-                          ["comfortable", t("mvSettings.appearance.densityComfortable", "Comfortable"), "Spacious with generous padding"],
-                          ["balanced", t("mvSettings.appearance.densityBalanced", "Balanced"), "Standard layout for live production"],
-                          ["compact", t("mvSettings.appearance.densityCompact", "Compact"), "Maximum screen real-estate"],
+                          ["comfortable", t("mvSettings.appearance.densityComfortable", t("mvSettings.appearance.densityComfortable")), t("mvSettings.appearance.densityHint.comfortable")],
+                          ["balanced", t("mvSettings.appearance.densityBalanced", t("mvSettings.appearance.densityBalanced")), t("mvSettings.appearance.densityHint.balanced")],
+                          ["compact", t("mvSettings.appearance.densityCompact", t("mvSettings.appearance.densityCompact")), t("mvSettings.appearance.densityHint.compact")],
                         ] as const).map(([id, label, desc]) => (
                           <label key={id} className="option-select-card">
                             <input
@@ -2480,7 +2478,7 @@ export function MVSettings() {
                               checked={density === id}
                               onChange={() => {
                                 setDensity(id);
-                                triggerToast(`Density set to ${label}`, "accent");
+                                triggerToast(t("mvSettings.appearance.densitySet", { name: label }), "accent");
                               }}
                             />
                             <div className="option-select-inner density-card-inner" style={{ padding: "14px 12px", textAlign: "left" }}>
@@ -2497,10 +2495,10 @@ export function MVSettings() {
 
                     {/* Accessibility & Visual Enhancements */}
                     <div className="form-group">
-                      <label className="form-label">{t("mvSettings.appearance.accessibility", "Accessibility & Display")}</label>
+                      <label className="form-label">{t("mvSettings.appearance.accessibility", t("mvSettings.appearance.accessibility"))}</label>
                       <div className="switch-row" style={{ padding: "12px 0" }}>
                         <div className="switch-left">
-                          <span className="switch-title">{t("mvSettings.appearance.highContrast", "High Contrast Readability")}</span>
+                          <span className="switch-title">{t("mvSettings.appearance.highContrast", t("mvSettings.appearance.highContrast"))}</span>
                           <span className="switch-subtitle">{t("mvSettings.appearance.highContrastDesc", "Boost borders and text contrast for low-glare visibility in control booths.")}</span>
                         </div>
                         <label className="switch-toggle-label">
@@ -2519,8 +2517,8 @@ export function MVSettings() {
 
                       <div className="switch-row" style={{ padding: "12px 0", borderTop: "1px solid var(--border-color)" }}>
                         <div className="switch-left">
-                          <span className="switch-title">{t("mvSettings.appearance.reduceMotion", "Reduce Motion & Animations")}</span>
-                          <span className="switch-subtitle">{t("mvSettings.appearance.reduceMotionDesc", "Disable non-essential slide and UI animations to save GPU/CPU during broadcasts.")}</span>
+                          <span className="switch-title">{t("mvSettings.appearance.reduceMotion", t("mvSettings.appearance.reduceMotion"))}</span>
+                          <span className="switch-subtitle">{t("mvSettings.appearance.reduceMotionDesc", t("mvSettings.appearance.reduceMotionDesc"))}</span>
                         </div>
                         <label className="switch-toggle-label">
                           <input
@@ -2534,8 +2532,8 @@ export function MVSettings() {
 
                       <div className="switch-row" style={{ padding: "12px 0", borderTop: "1px solid var(--border-color)" }}>
                         <div className="switch-left">
-                          <span className="switch-title">{t("mvSettings.appearance.roundedCorners", "Rounded Corners")}</span>
-                          <span className="switch-subtitle">{t("mvSettings.appearance.roundedCornersDesc", "Use smooth modern rounded corners on interface cards and dialogs.")}</span>
+                          <span className="switch-title">{t("mvSettings.appearance.roundedCorners", t("mvSettings.appearance.roundedCorners"))}</span>
+                          <span className="switch-subtitle">{t("mvSettings.appearance.roundedCornersDesc", t("mvSettings.appearance.roundedCornersDesc"))}</span>
                         </div>
                         <label className="switch-toggle-label">
                           <input
@@ -2632,14 +2630,14 @@ export function MVSettings() {
                               className="custom-textbox"
                               type="text"
                               value={profile.name}
-                              placeholder="Pastor Henry Odewale"
+                              placeholder={t("mvSettings.church.nameExample")}
                               onChange={(e) => editProfile(() => setSpeakerProfiles((list) => list.map((p, i) => (i === index ? { ...p, name: e.target.value } : p))))}
                             />
                             <input
                               className="custom-textbox"
                               type="text"
                               value={profile.role}
-                              placeholder="Lead Pastor"
+                              placeholder={t("mvSettings.church.roleExample")}
                               onChange={(e) => editProfile(() => setSpeakerProfiles((list) => list.map((p, i) => (i === index ? { ...p, role: e.target.value } : p))))}
                             />
                             <label style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
@@ -2654,8 +2652,8 @@ export function MVSettings() {
                             <button
                               type="button"
                               className="app-btn"
-                              title="Remove"
-                              aria-label="Remove"
+                              title={t("mvSettings.church.remove")}
+                              aria-label={t("mvSettings.church.remove")}
                               onClick={() => editProfile(() => setSpeakerProfiles((list) => {
                                 const next = list.filter((_, i) => i !== index);
                                 return next.length > 0 ? next : [{ ...EMPTY_SPEAKER_PROFILE }];
@@ -2671,9 +2669,7 @@ export function MVSettings() {
                             type="button"
                             className="app-btn"
                             onClick={() => editProfile(() => setSpeakerProfiles((list) => [...list, { ...EMPTY_SPEAKER_PROFILE }]))}
-                          >
-                            + Add pastor / speaker
-                          </button>
+                          >{t("mvSettings.church.addSpeaker")}</button>
                         </div>
                       </div>
                     </div>
@@ -2735,12 +2731,10 @@ export function MVSettings() {
                       onClick={saveProfile}
                       disabled={!profileDirty || profileSaving}
                     >
-                      {profileSaving ? "Saving…" : "Save changes"}
+                      {profileSaving ? t("mvSettings.church.saving") : t("mvSettings.church.saveChanges")}
                     </button>
                     {profileDirty && !profileSaving && (
-                      <button type="button" className="app-btn" onClick={runSync}>
-                        Discard
-                      </button>
+                      <button type="button" className="app-btn" onClick={runSync}>{t("mvSettings.church.discard")}</button>
                     )}
                     {profileSaveMessage && (
                       <span role="status" style={{ fontSize: 12, color: profileSaveMessage.ok ? "var(--success)" : "var(--error)" }}>
@@ -2761,7 +2755,7 @@ export function MVSettings() {
                         <div style={{ display: "flex", alignItems: "center", gap: 12, padding: 8 }}>
                           <img
                             src={resolveLogoPreviewSrc(settings.brandLogoPath)}
-                            alt="Church logo"
+                            alt={t("mvSettings.church.logo")}
                             style={{ width: 48, height: 48, borderRadius: 8, objectFit: "contain", background: "var(--bg-tertiary)", border: "1px solid var(--border-color)" }}
                           />
                           <span style={{ fontSize: 13, color: "var(--text-secondary)" }}>{t("mvSettings.branding.logoSynced")}</span>
@@ -2775,16 +2769,16 @@ export function MVSettings() {
                   {/* Presentation & Overlay Defaults */}
                   <div className="settings-section" style={{ marginTop: "24px" }}>
                     <div className="section-header">
-                      <h3 className="section-title">Lower-Third & Presentation Defaults</h3>
-                      <p className="section-desc">Default behavior for live lower-third overlays, scripture projection mode, and ticker crawls.</p>
+                      <h3 className="section-title">{t("mvSettings.show.title")}</h3>
+                      <p className="section-desc">{t("mvSettings.show.desc")}</p>
                     </div>
 
                     <div className="settings-card fields-rows-stack">
                       {/* Lower Third Auto-Dismiss Duration */}
                       <div className="flex-between-center">
                         <div className="switch-left">
-                          <span className="switch-title">Lower-Third Display Duration</span>
-                          <span className="switch-subtitle">How long lower-third speaker and sermon titles remain on screen before auto-dismissing.</span>
+                          <span className="switch-title">{t("mvSettings.show.duration")}</span>
+                          <span className="switch-subtitle">{t("mvSettings.show.durationHint")}</span>
                         </div>
                         <div className="form-select-container" style={{ width: "220px" }}>
                           <select
@@ -2792,13 +2786,13 @@ export function MVSettings() {
                             value={settings.lowerThirdDefaultDurationSec ?? 10}
                             onChange={(e) => update({ lowerThirdDefaultDurationSec: Number(e.target.value) })}
                           >
-                            <option value={0}>Manual (Stay until closed)</option>
-                            <option value={5}>5 seconds</option>
-                            <option value={8}>8 seconds</option>
-                            <option value={10}>10 seconds (Default)</option>
-                            <option value={15}>15 seconds</option>
-                            <option value={20}>20 seconds</option>
-                            <option value={30}>30 seconds</option>
+                            <option value={0}>{t("mvSettings.show.manual")}</option>
+                            <option value={5}>{t("mvSettings.show.seconds", { seconds: 5 })}</option>
+                            <option value={8}>{t("mvSettings.show.seconds", { seconds: 8 })}</option>
+                            <option value={10}>{t("mvSettings.show.secondsDefault", { seconds: 10 })}</option>
+                            <option value={15}>{t("mvSettings.show.seconds", { seconds: 15 })}</option>
+                            <option value={20}>{t("mvSettings.show.seconds", { seconds: 20 })}</option>
+                            <option value={30}>{t("mvSettings.show.seconds", { seconds: 30 })}</option>
                           </select>
                           <span className="select-arrow"><ChevronDown size={14} /></span>
                         </div>
@@ -2807,8 +2801,8 @@ export function MVSettings() {
                       {/* Default Bible Projection Mode */}
                       <div className="flex-between-center" style={{ paddingTop: "12px", borderTop: "1px solid var(--border-color)" }}>
                         <div className="switch-left">
-                          <span className="switch-title">Default Scripture Projection Style</span>
-                          <span className="switch-subtitle">Choose whether projected scriptures appear full screen or as lower-third broadcast overlays.</span>
+                          <span className="switch-title">{t("mvSettings.show.style")}</span>
+                          <span className="switch-subtitle">{t("mvSettings.show.styleHint")}</span>
                         </div>
                         <div className="form-select-container" style={{ width: "220px" }}>
                           <select
@@ -2816,8 +2810,8 @@ export function MVSettings() {
                             value={settings.defaultBibleOverlayMode ?? "fullscreen"}
                             onChange={(e) => update({ defaultBibleOverlayMode: e.target.value as "fullscreen" | "lower-third" })}
                           >
-                            <option value="fullscreen">Full Screen Projector</option>
-                            <option value="lower-third">Lower-Third Overlay</option>
+                            <option value="fullscreen">{t("mvSettings.show.full")}</option>
+                            <option value="lower-third">{t("mvSettings.show.lower")}</option>
                           </select>
                           <span className="select-arrow"><ChevronDown size={14} /></span>
                         </div>
@@ -2826,8 +2820,8 @@ export function MVSettings() {
                       {/* Live Ticker Crawl Speed */}
                       <div className="flex-between-center" style={{ paddingTop: "12px", borderTop: "1px solid var(--border-color)" }}>
                         <div className="switch-left">
-                          <span className="switch-title">Stream Ticker Crawl Speed</span>
-                          <span className="switch-subtitle">Speed of scrolling announcement tickers displayed along the bottom of the stream.</span>
+                          <span className="switch-title">{t("mvSettings.show.ticker")}</span>
+                          <span className="switch-subtitle">{t("mvSettings.show.tickerHint")}</span>
                         </div>
                         <div className="form-select-container" style={{ width: "220px" }}>
                           <select
@@ -2835,11 +2829,11 @@ export function MVSettings() {
                             value={settings.defaultTickerScrollSpeed ?? 2}
                             onChange={(e) => update({ defaultTickerScrollSpeed: Number(e.target.value) })}
                           >
-                            <option value={1}>1 — Gentle / Slow</option>
-                            <option value={2}>2 — Standard (Default)</option>
-                            <option value={3}>3 — Moderate</option>
-                            <option value={4}>4 — Brisk</option>
-                            <option value={5}>5 — Fast</option>
+                            <option value={1}>{t("mvSettings.show.speed1")}</option>
+                            <option value={2}>{t("mvSettings.show.speed2")}</option>
+                            <option value={3}>{t("mvSettings.show.speed3")}</option>
+                            <option value={4}>{t("mvSettings.show.speed4")}</option>
+                            <option value={5}>{t("mvSettings.show.speed5")}</option>
                           </select>
                           <span className="select-arrow"><ChevronDown size={14} /></span>
                         </div>
@@ -3002,7 +2996,7 @@ export function MVSettings() {
 
                       <div className="switch-row" style={{ paddingTop: "12px", borderTop: "1px solid var(--border-color)" }}>
                         <div className="switch-left">
-                          <span className="switch-title">{t("mvSettings.bible.highContrast", "High Contrast Readability")}</span>
+                          <span className="switch-title">{t("mvSettings.bible.highContrast", t("mvSettings.appearance.highContrast"))}</span>
                           <span className="switch-subtitle">{t("mvSettings.bible.highContrastDesc", "Boost outline and contrast for washed-out auditoriums or high-ambient light.")}</span>
                         </div>
                         <label className="switch-toggle-label">
@@ -3024,10 +3018,10 @@ export function MVSettings() {
                     <button
                       className="action-btn btn-primary"
                       onClick={handleSaveBible}
-                      title="Save Bible Settings"
+                      title={t("mvSettings.page.saveBible")}
                       style={{ padding: "8px 20px" }}
                     >
-                      <Save size={14} /> <span>{bibleSettingsDirty ? "Save Bible Settings *" : "Save Bible Settings"}</span>
+                      <Save size={14} /> <span>{bibleSettingsDirty ? `${t("mvSettings.page.saveBible")} *` : t("mvSettings.page.saveBible")}</span>
                     </button>
                   </div>
                 </div>
@@ -3075,7 +3069,7 @@ export function MVSettings() {
                       <div className="credits-stat">
                         <span className="credits-stat-label">{t("mvSettings.credits.currentPlan")}</span>
                         <div className="credits-stat-value-row">
-                          <span className="credits-stat-value">{planLabel} {t("mvSettings.credits.plan")}</span>
+                          <span className="credits-stat-value">{t("mvSettings.credits.planNamed", { plan: planLabel })}</span>
                           <span className="feature-tag-pill" style={{
                             textTransform: "uppercase",
                             fontSize: "12px",
@@ -3094,7 +3088,7 @@ export function MVSettings() {
                       </div>
                       <div className="credits-stat">
                         <span className="credits-stat-label">{t("mvSettings.credits.nextReset")}</span>
-                        <span className="credits-stat-value">{isUnlimited ? t("mvSettings.credits.notApplicable") : (() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 1); return d.toLocaleDateString(undefined, { month: "long", day: "numeric" }); })()}</span>
+                        <span className="credits-stat-value">{isUnlimited ? t("mvSettings.credits.notApplicable") : (() => { const d = new Date(); d.setMonth(d.getMonth() + 1, 1); return d.toLocaleDateString(i18n.language, { month: "long", day: "numeric" }); })()}</span>
                       </div>
                     </div>
 
@@ -3133,7 +3127,7 @@ export function MVSettings() {
                             <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
                               <span style={{ fontWeight: 600 }}>{tx.description}</span>
                               <span style={{ color: "var(--text-muted)", fontSize: "0.72rem" }}>
-                                {new Date(tx.createdAt).toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
+                                {new Date(tx.createdAt).toLocaleDateString(i18n.language, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })}
                               </span>
                             </div>
                             <span style={{ fontWeight: 700, color: tx.amount < 0 ? "#EF4444" : "#22C55E" }}>
@@ -3259,11 +3253,11 @@ export function MVSettings() {
                   <div className="settings-card fields-rows-stack" style={{ marginBottom: "20px" }}>
                     <div className="flex-between-center">
                       <div className="switch-left">
-                        <span className="switch-title">Import from EasyWorship</span>
-                        <span className="switch-subtitle">Bring in your songs, media and themes from EasyWorship. Your plan&apos;s limits still apply.</span>
+                        <span className="switch-title">{t("easyWorshipImport.title")}</span>
+                        <span className="switch-subtitle">{t("easyWorshipImport.cardHint")}</span>
                       </div>
-                      <button className="action-btn" onClick={() => setEasyWorshipImportOpen(true)} title="Import from EasyWorship">
-                        <FolderUp size={14} /> Import
+                      <button className="action-btn" onClick={() => setEasyWorshipImportOpen(true)} title={t("easyWorshipImport.title")}>
+                        <FolderUp size={14} /> {t("easyWorshipImport.import")}
                       </button>
                     </div>
                   </div>
@@ -3301,15 +3295,15 @@ export function MVSettings() {
                         ) : confirmClearWorship ? (
                           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                             <span style={{ color: "var(--danger-color)", fontSize: "0.82rem", fontWeight: 600 }}>{t("mvSettings.general.areYouSure")}</span>
-                            <button className="action-btn btn-primary" style={{ backgroundColor: "var(--danger-color)" }} onClick={handleClearWorship} title="Yes">
+                            <button className="action-btn btn-primary" style={{ backgroundColor: "var(--danger-color)" }} onClick={handleClearWorship} title={t("common.yes")}>
                               {t("mvSettings.general.yesClearWorship")}
                             </button>
-                            <button className="action-btn" onClick={() => setConfirmClearWorship(false)} title="Cancel">
+                            <button className="action-btn" onClick={() => setConfirmClearWorship(false)} title={t("mvSettings.general.cancel")}>
                               {t("mvSettings.general.cancel")}
                             </button>
                           </div>
                         ) : (
-                          <button className="action-btn" style={{ color: "var(--danger-color)", border: "1px solid rgba(239,68,68,0.3)" }} onClick={() => setConfirmClearWorship(true)} title="Clear">
+                          <button className="action-btn" style={{ color: "var(--danger-color)", border: "1px solid rgba(239,68,68,0.3)" }} onClick={() => setConfirmClearWorship(true)} title={t("common.clear")}>
                             <Trash2 size={14} /><span>{t("mvSettings.general.clearWorshipSongs")}</span>
                           </button>
                         )}
@@ -3339,15 +3333,15 @@ export function MVSettings() {
                         ) : confirmClear ? (
                           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                             <span style={{ color: "var(--danger-color)", fontSize: "0.82rem", fontWeight: 600 }}>{t("mvSettings.general.areYouSure")}</span>
-                            <button className="action-btn btn-primary" style={{ backgroundColor: "var(--danger-color)" }} onClick={handleClear} title="Yes">
+                            <button className="action-btn btn-primary" style={{ backgroundColor: "var(--danger-color)" }} onClick={handleClear} title={t("common.yes")}>
                               {t("mvSettings.general.yesClearEverything")}
                             </button>
-                            <button className="action-btn" onClick={() => setConfirmClear(false)} title="Cancel">
+                            <button className="action-btn" onClick={() => setConfirmClear(false)} title={t("mvSettings.general.cancel")}>
                               {t("mvSettings.general.cancel")}
                             </button>
                           </div>
                         ) : (
-                          <button className="action-btn" style={{ color: "var(--danger-color)", border: "1px solid rgba(239,68,68,0.3)" }} onClick={() => setConfirmClear(true)} title="Clear">
+                          <button className="action-btn" style={{ color: "var(--danger-color)", border: "1px solid rgba(239,68,68,0.3)" }} onClick={() => setConfirmClear(true)} title={t("common.clear")}>
                             <Trash2 size={14} /><span>{t("mvSettings.general.clearAllData")}</span>
                           </button>
                         )}
@@ -3371,7 +3365,7 @@ export function MVSettings() {
                 {activeTab === "obs" && (
                   <div className="widget-card">
                     <div className="widget-header">
-                      <h4 className="widget-title">Connection Status</h4>
+                      <h4 className="widget-title">{t("mvSettings.obs.status")}</h4>
                     </div>
                     <div className="widget-body">
                       <div className="radar-pulse-ambient">
@@ -3384,27 +3378,27 @@ export function MVSettings() {
                       </div>
                       <div className="details-rows-list" style={{ marginTop: "16px" }}>
                         <div className="details-row">
-                          <span className="details-label">Ping</span>
+                          <span className="details-label">{t("mvSettings.obs.status")}</span>
                           <span className="details-value">
-                            {obsStatus === "connected" ? (<><span className="dot-indicator dot-success"></span><span>Connected</span></>) : <span>Disconnected</span>}
+                            {obsStatus === "connected" ? (<><span className="dot-indicator dot-success"></span><span>{t("mvSettings.obs.connected")}</span></>) : <span>{t("mvSettings.obs.disconnected")}</span>}
                           </span>
                         </div>
                         <div className="details-row">
-                          <span className="details-label">Endpoint</span>
+                          <span className="details-label">{t("mvSettings.obs.endpoint")}</span>
                           <span className="details-value mono-display" style={{ fontSize: "12px" }}>{settings.obsUrl || "N/A"}</span>
                         </div>
                       </div>
 
                       {/* Connection actions */}
                       <div style={{ marginTop: "16px", display: "flex", flexDirection: "column", gap: "8px" }}>
-                        <button className="reset-button" style={{ justifyContent: "center", fontWeight: "600" }} onClick={handleReconnectNow} title="Refresh">
-                          <RefreshCw size={14} /><span>Force Reconnect</span>
+                        <button className="reset-button" style={{ justifyContent: "center", fontWeight: "600" }} onClick={handleReconnectNow} title={t("mvSettings.obs.forceReconnect")}>
+                          <RefreshCw size={14} /><span>{t("mvSettings.obs.forceReconnect")}</span>
                         </button>
-                        <button className="reset-button" style={{ justifyContent: "center", fontWeight: "600" }} onClick={() => setShowLogsPanel(!showLogsPanel)} title="Hide">
-                          <FileText size={14} /><span>{showLogsPanel ? "Hide Logs" : "View Logs"}</span>
+                        <button className="reset-button" style={{ justifyContent: "center", fontWeight: "600" }} onClick={() => setShowLogsPanel(!showLogsPanel)} title={showLogsPanel ? t("mvSettings.obs.hideLogs") : t("mvSettings.obs.viewLogs")}>
+                          <FileText size={14} /><span>{showLogsPanel ? t("mvSettings.obs.hideLogs") : t("mvSettings.obs.viewLogs")}</span>
                         </button>
-                        <button className="reset-button" style={{ justifyContent: "center", fontWeight: "600", color: "var(--danger-color)" }} onClick={() => { obsService.disconnect(); setObsStatus("disconnected"); setObsPasswordDraft(""); triggerToast("Disconnected.", "accent"); }} title="Disconnect">
-                          <Trash2 size={14} /><span>Disconnect</span>
+                        <button className="reset-button" style={{ justifyContent: "center", fontWeight: "600", color: "var(--danger-color)" }} onClick={() => { obsService.disconnect(); setObsStatus("disconnected"); setObsPasswordDraft(""); triggerToast(t("mvSettings.obs.disconnected"), "accent"); }} title={t("mvSettings.obs.disconnect")}>
+                          <Trash2 size={14} /><span>{t("mvSettings.obs.disconnect")}</span>
                         </button>
                       </div>
                       {showLogsPanel && (
@@ -3503,10 +3497,10 @@ export function MVSettings() {
       <UpgradeModal
         open={showCloudSyncUpgrade}
         onClose={() => setShowCloudSyncUpgrade(false)}
-        feature="Cloud Sync & Multi-Laptop Backup"
+        feature={t("cloudSync.feature")}
         requiredPlan="basic"
         currentPlan={effectivePlan}
-        message="Cloud Sync and multi-laptop backup are available on Basic and higher plans."
+        message={t("cloudSync.upgradeText")}
       />
     </div >
   );

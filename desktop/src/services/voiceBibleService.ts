@@ -1147,7 +1147,7 @@ class VoiceBibleService {
   ): Promise<{ deviceId?: string; sourceLabel: string }> {
     if (settings.audioSourceMode === "obs-input") {
       if (!settings.obsInputName) {
-        throw new Error("Select an OBS input source in Speech to Scripture settings.");
+        throw new Error("Select an OBS input source in Verse AI settings.");
       }
 
       const obsInputs = await listObsAudioInputs();
@@ -1620,7 +1620,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "error",
-        detail: "Speech to Scripture failed",
+        detail: "Verse AI failed",
         transcript: this.snapshot.transcript,
         matchDetail: undefined,
         matching: false,

@@ -153,7 +153,7 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center; /* Centers wizard vertically in viewport */
+  justify-content: safe center; /* Centred in the window; starts at the top when it is taller, so nothing is cut off */
   padding: 24px 32px;
   overflow-y: auto;
   width: 100%;
@@ -174,36 +174,6 @@
 
 .ob-step-stage {
   width: 100%;
-}
-
-.ob-layout--with-tutorial {
-  max-width: 1120px;
-  display: grid;
-  grid-template-columns: minmax(0, 1.25fr) minmax(350px, 0.85fr);
-  gap: 20px;
-  align-items: stretch;
-  padding: 0;
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  margin: auto 0;
-}
-
-.ob-layout--with-tutorial .ob-step-stage {
-  height: 100%;
-  display: flex;
-}
-
-.ob-layout--with-tutorial .ob-step-stage > .ob-card {
-  height: 100%;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 28px 32px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
 }
 
 /* ── Step 3: Dock Step (Video slightly larger than left dock card) ── */
@@ -539,52 +509,6 @@
 }
 
 /* ── Form Inputs ── */
-.ob-form {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.ob-form-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-
-.ob-field {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.ob-field label {
-  font-size: 11px;
-  font-weight: 700;
-  color: var(--text-secondary);
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
-.ob-field input {
-  background: var(--input-bg);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 9px 12px;
-  font-size: 13px;
-  color: var(--text-primary);
-  font-family: inherit;
-  transition: border-color 0.15s ease;
-  outline: none;
-}
-
-.ob-field input:focus {
-  border-color: var(--primary);
-}
-
-.ob-field input::placeholder {
-  color: var(--text-disabled);
-}
-
 /* ── Card Footer & Buttons ── */
 .ob-card-footer {
   display: flex;
@@ -656,145 +580,6 @@
   background: var(--surface-hover);
 }
 
-/* ── Tutorial Video Panel ── */
-.ob-tutorial-panel {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 24px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 14px;
-  height: 100%;
-  box-sizing: border-box;
-}
-
-.ob-tutorial-header {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-}
-
-.ob-tutorial-heading {
-  min-width: 0;
-}
-
-.ob-tutorial-kicker {
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--accent-blue);
-}
-
-.ob-tutorial-heading h2 {
-  margin: 4px 0 0;
-  font-size: 15px;
-  font-weight: 700;
-  color: var(--text-primary);
-  line-height: 1.3;
-}
-
-.ob-tutorial-icon-btn {
-  width: 30px;
-  height: 30px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  border-radius: 6px;
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  color: var(--text-secondary);
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.ob-tutorial-icon-btn:hover {
-  color: var(--text-primary);
-  background: var(--surface-hover);
-}
-
-.ob-tutorial-video-shell {
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: #000;
-  border: 1px solid var(--border);
-}
-
-.ob-tutorial-video-shell iframe {
-  width: 100%;
-  height: 100%;
-  border: none;
-  display: block;
-}
-
-.ob-tutorial-embed-fallback {
-  font-size: 11px;
-  color: var(--text-secondary);
-  text-align: center;
-  margin: 0;
-}
-
-.ob-tutorial-embed-fallback button {
-  background: none;
-  border: none;
-  color: var(--accent-blue);
-  cursor: pointer;
-  font-weight: 600;
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.ob-tutorial-footer {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding-top: 10px;
-  border-top: 1px solid var(--border);
-}
-
-.ob-tutorial-playing {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  color: var(--text-secondary);
-}
-
-.ob-tutorial-live-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: var(--success);
-}
-
-.ob-tutorial-watch-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--accent-blue);
-  background: var(--primary-soft);
-  border: 1px solid var(--primary-soft-border);
-  border-radius: var(--radius);
-  padding: 5px 10px;
-  cursor: pointer;
-  transition: all 0.15s ease;
-}
-
-.ob-tutorial-watch-btn:hover {
-  background: var(--primary-soft);
-  color: var(--accent-blue);
-}
-
 /* ── Step 3: Dock URLs ── */
 .ob-url-cards-row {
   display: grid;
@@ -863,73 +648,6 @@
   line-height: 1.35;
 }
 
-/* ── Step 4: Ready Screen ── */
-.ob-card--ready {
-  max-width: 600px;
-  margin: 0 auto;
-  text-align: center;
-  align-items: center;
-}
-
-.ob-ready-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
-}
-
-.ob-ready-icon {
-  width: 56px;
-  height: 56px;
-  border-radius: 50%;
-  background: var(--success-bg);
-  border: 1px solid var(--success-border);
-  color: var(--success);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  margin-bottom: 4px;
-}
-
-.ob-summary-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-  width: 100%;
-}
-
-.ob-summary-item {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  border-radius: var(--radius);
-  background: var(--surface-raised);
-  border: 1px solid var(--border);
-  font-size: 12.5px;
-  color: var(--text-secondary);
-}
-
-.ob-summary-check {
-  color: var(--success);
-  flex-shrink: 0;
-}
-
-.ob-ready-actions {
-  display: flex;
-  justify-content: center;
-  width: 100%;
-  margin-top: 6px;
-}
-
-.ob-ready-btn {
-  max-width: 260px;
-  width: 100%;
-  height: 44px;
-  font-size: 13.5px;
-  font-weight: 700;
-}
-
 /* ── Responsive adjustments ── */
 @media (max-width: 860px) {
   .ob-welcome-split {
@@ -937,7 +655,6 @@
     gap: 24px;
   }
 
-  .ob-layout--with-tutorial,
   .ob-layout--dock-step {
     grid-template-columns: 1fr;
     gap: 16px;
@@ -947,9 +664,6 @@
     grid-template-columns: 1fr;
   }
 
-  .ob-summary-grid {
-    grid-template-columns: 1fr;
-  }
 }
 
 /* ── Skip Confirm Modal ── */
@@ -2212,28 +1926,37 @@
   white-space: nowrap;
 }
 .ob-workspace-progress span { color: var(--text-muted); padding: 0 4px; }
-.ob-workspace-step { display: flex; flex-direction: column; gap: 28px; }
-.ob-workspace-intro { text-align: center; display: flex; flex-direction: column; align-items: center; gap: 12px; }
-.ob-workspace-intro .ob-welcome-pill { margin-bottom: 4px; }
-.ob-workspace-intro h1 { margin: 0; color: var(--text-primary); font-size: clamp(24px, 3vw, 32px); line-height: 1.2; letter-spacing: -.025em; }
-.ob-workspace-intro p { margin: 0; color: var(--text-secondary); font-size: 14px; line-height: 1.55; }
-.ob-workspace-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
-.ob-workspace-option { display: flex; flex-direction: column; align-items: flex-start; min-height: 242px; padding: 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); }
-.ob-workspace-option--recommended { background: var(--primary-soft); border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary-soft-border); }
-.ob-workspace-option--disabled { opacity: .62; }
-.ob-workspace-option__top { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 38px; margin-bottom: 16px; }
-.ob-workspace-option__icon { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; background: var(--surface-raised); color: var(--text-secondary); }
-.ob-workspace-option--recommended .ob-workspace-option__icon { color: var(--accent-blue); background: var(--primary-soft); }
-.ob-workspace-option__badge { padding: 4px 9px; border: 1px solid var(--primary-soft-border); border-radius: 999px; background: var(--primary-soft); color: var(--accent-blue); font-size: 11px; font-weight: 700; }
-.ob-workspace-option__badge--soon { border-color: var(--border); color: var(--text-muted); background: var(--surface-raised); }
-.ob-workspace-option h2 { margin: 0 0 7px; color: var(--text-primary); font-size: 16px; line-height: 1.3; }
-.ob-workspace-option p { margin: 0 0 20px; color: var(--text-secondary); font-size: 13px; line-height: 1.5; }
-.ob-workspace-option__action { width: 100%; min-height: 44px; margin-top: auto; }
-.ob-workspace-option__action:disabled { cursor: not-allowed; opacity: .7; }
+/* Step 1: "Which app do you use?" fills the window instead of sitting in the panel. */
+.ob-layout--choose { max-width: 1200px; padding: 0; background: transparent; border: 0; box-shadow: none; }
+.ob-choose { display: flex; flex-direction: column; gap: 32px; }
+.ob-choose__intro { text-align: center; }
+.ob-choose__intro h1 { margin: 0; color: var(--text-primary); font-size: clamp(32px, 3.6vw, 48px); font-weight: 700; line-height: 1.15; }
+.ob-choose__intro p { margin: 8px 0 0; color: var(--text-secondary); font-size: 18px; line-height: 1.4; }
+.ob-choose__options { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 16px; }
+.ob-choose__option { display: flex; flex-direction: column; justify-content: center; gap: 12px; padding: 24px 32px; background: var(--surface); border: 1px solid var(--border-strong); border-radius: var(--radius-lg); }
+.ob-choose__option--main { grid-row: span 2; gap: 16px; padding: 32px 40px; border: 2px solid var(--primary); }
+.ob-choose__name { display: flex; align-items: center; gap: 24px; color: var(--text-primary); }
+.ob-choose__name > svg { flex: none; }
+.ob-choose__name h2 { margin: 0; font-size: 26px; font-weight: 700; line-height: 1.2; }
+.ob-choose__option--main h2 { font-size: clamp(32px, 3.4vw, 44px); }
+.ob-choose__obs { flex: none; box-sizing: border-box; width: 104px; height: 104px; border: 3px solid var(--text-primary); border-radius: 50%; }
+.ob-choose__option p { margin: 0; color: var(--text-secondary); font-size: 16px; line-height: 1.4; }
+.ob-choose__option .ob-choose__lead { max-width: 14em; color: var(--text-primary); font-size: clamp(24px, 2.4vw, 32px); line-height: 1.25; }
+.ob-choose__option .ob-choose__point { display: flex; align-items: center; gap: 12px; }
+.ob-choose__point svg { flex: none; color: var(--accent-blue); }
+.ob-choose__btn { width: 100%; height: 48px; margin-top: 4px; gap: 12px; font-size: 16px; }
+.ob-choose__option--main .ob-choose__btn { height: 64px; margin-top: 8px; font-size: 22px; font-weight: 700; }
+.ob-choose__btn:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+/* A short laptop window: tighter, so all three choices show without scrolling. */
+@media (max-height: 760px) {
+  .ob-choose { gap: 16px; }
+  .ob-choose__option { padding: 16px 24px; gap: 8px; }
+  .ob-choose__option--main { padding: 24px 32px; gap: 12px; }
+  .ob-choose__obs { width: 80px; height: 80px; }
+}
 @media (max-width: 860px) {
-  .ob-workspace-options { grid-template-columns: 1fr; }
-  .ob-workspace-option { min-height: 0; }
-  .ob-workspace-option__top { margin-bottom: 12px; }
+  .ob-choose__options { grid-template-columns: minmax(0, 1fr); }
+  .ob-choose__option--main { grid-row: auto; }
 }
 @media (max-width: 620px) {
   .ob-workspace-progress { font-size: 11px; }
@@ -2244,38 +1967,6 @@
 }
 
 /* Video guide card: a picture of the video; it opens on YouTube in the browser. */
-.ob-tutorial-card {
-  position: relative;
-  display: block;
-  width: 100%;
-  aspect-ratio: 16 / 9;
-  padding: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: #000;
-  cursor: pointer;
-}
-.ob-tutorial-card img { width: 100%; height: 100%; object-fit: cover; display: block; transition: transform 0.2s ease, opacity 0.2s ease; }
-.ob-tutorial-card:hover img { transform: scale(1.03); opacity: 0.85; }
-.ob-tutorial-card__play {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 64px;
-  height: 64px;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  color: #fff;
-  background: rgba(220, 38, 38, 0.92);
-  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
-}
-.ob-tutorial-card:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
-.ob-tutorial-note { margin: 0; font-size: 12px; line-height: 1.5; color: var(--text-secondary); }
-
 /* ── Step 3: Add MakeChurchEazy to OBS (built-in docks) ── */
 .ob-dock-steps {
   list-style: none;
@@ -2503,31 +2194,12 @@
 
 @keyframes ob-obs-draw { to { stroke-dashoffset: 0; } }
 
-.ob-obs-fail-title { display: flex; align-items: center; gap: 8px; color: var(--error); }
-
-.ob-obs-password { position: relative; display: flex; }
-.ob-obs-password input { width: 100%; padding-right: 36px; }
-.ob-obs-eye {
-  position: absolute;
-  right: 4px;
-  top: 50%;
-  transform: translateY(-50%);
-  width: 28px;
-  height: 28px;
-  display: grid;
-  place-items: center;
-  background: transparent;
-  border: none;
-  color: var(--text-muted);
-  cursor: pointer;
-}
-.ob-obs-eye:hover { color: var(--text-primary); }
-.ob-obs-eye:focus-visible { outline: 2px solid var(--primary); outline-offset: 1px; }
-
 @media (prefers-reduced-motion: reduce) {
   .ob-obs-fade, .ob-obs-dots i, .ob-obs-spin { animation: none; }
   .ob-obs-check__ring, .ob-obs-check__tick { animation: none; stroke-dashoffset: 0; }
 }
+
+.ob-layout--obs-manual { max-width: 1160px; padding: 24px; }
 
 /* ── OBS connect step: success screen with the how-to and a preview ── */
 .ob-layout--obs-success {

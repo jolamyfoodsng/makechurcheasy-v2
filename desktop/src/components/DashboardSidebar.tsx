@@ -38,7 +38,7 @@ import type { ConnectionStatus } from "../services/obsService";
 import { useAuth } from "../contexts/AuthContext";
 import { getEnvConfig } from "../services/envConfig";
 import { getEffectivePlan, isInTrial } from "../services/licenseService";
-import { formatTrialTimeLeft, trialProgress } from "../utils/trialCountdown";
+import { trialProgress, trialTimeParts } from "../utils/trialCountdown";
 import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
 import { OPEN_SUPPORT_DIALOG_EVENT } from "../services/supportDialog";
 
@@ -76,9 +76,16 @@ export default function DashboardSidebar({
     return () => window.clearInterval(timer);
   }, [trialActive]);
   const trialEndMs = user?.trial?.endsAt ? new Date(user.trial.endsAt).getTime() : 0;
-  const trialTimeLeft = formatTrialTimeLeft(trialEndMs - trialNow);
+  const trialParts = trialTimeParts(trialEndMs - trialNow);
   const trialUsed = trialProgress(user?.trial, trialNow);
   const { t } = useTranslation();
+  const trialTimeLeft = !trialParts
+    ? t("sidebar.trialEnded")
+    : trialParts.days > 0
+      ? t("sidebar.trialLeftDays", trialParts)
+      : trialParts.hours > 0
+        ? t("sidebar.trialLeftHours", trialParts)
+        : t("sidebar.trialLeftMinutes", trialParts);
   const { appName, isTest } = getEnvConfig();
   const [showLogoutConfirm, setShowLogoutConfirm] = useState(false);
   const [showSupportModal, setShowSupportModal] = useState(false);
@@ -165,10 +172,10 @@ export default function DashboardSidebar({
           {locked ? (
             <span
               className={`sidebar-nav-lock${collapsed ? " sidebar-nav-lock--collapsed" : ""}`}
-              title="Paid feature: upgrade to unlock"
+              title={t("sidebar.paidHint")}
             >
               <Lock size={collapsed ? 9 : 11} aria-hidden="true" />
-              {!collapsed && <span>Paid</span>}
+              {!collapsed && <span>{t("sidebar.paid")}</span>}
             </span>
           ) : pulseDot && (
             collapsed ? (
@@ -176,14 +183,14 @@ export default function DashboardSidebar({
             ) : (
               <span className="sidebar-nav-live-status">
                 <span className="sidebar-live-dot" aria-hidden="true" />
-                <span>Live</span>
+                <span>{t("sidebar.live")}</span>
               </span>
             )
           )}
         </a>
       );
     },
-    [currentPath, onNavigate, collapsed],
+    [currentPath, onNavigate, collapsed, t],
   );
 
   useEffect(() => {
@@ -213,11 +220,11 @@ export default function DashboardSidebar({
         <div className="sidebar-header-text">
           <p className="sidebar-subtitle">
             {appName}
-            {isFreePlan && <span className="sidebar-plan-badge" title="You are on the Free plan">FREE</span>}
+            {isFreePlan && <span className="sidebar-plan-badge" title={t("sidebar.onFreePlan")}>{t("sidebar.freeBadge")}</span>}
           </p>
           {isTest ? (
             <p className="sidebar-subtitle" style={{ color: "var(--warning)", marginTop: 2 }}>
-              Testing environment
+              {t("sidebar.testEnvironment")}
             </p>
           ) : null}
         </div>
@@ -266,8 +273,8 @@ export default function DashboardSidebar({
                   e.stopPropagation();
                   setIsTranscriptsOpen((prev) => !prev);
                 }}
-                title={isTranscriptsOpen ? "Collapse Transcripts" : "Expand Transcripts"}
-                aria-label={isTranscriptsOpen ? "Collapse Transcripts" : "Expand Transcripts"}
+                title={t(isTranscriptsOpen ? "sidebar.collapseSection" : "sidebar.expandSection", { name: t("sidebar.transcripts") })}
+                aria-label={t(isTranscriptsOpen ? "sidebar.collapseSection" : "sidebar.expandSection", { name: t("sidebar.transcripts") })}
               >
                 <ChevronDown className="sidebar-nav-chevron" />
               </button>
@@ -280,7 +287,7 @@ export default function DashboardSidebar({
               <a
                 className={`sidebar-subnav-item${currentPath.startsWith("/speech-to-scripture") ? " sidebar-subnav-item-active" : ""}`}
                 href="#"
-                title="Verse AI (Live Detection)"
+                title={t("sidebar.verseAiHint")}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate("/speech-to-scripture");
@@ -293,14 +300,14 @@ export default function DashboardSidebar({
               <a
                 className={`sidebar-subnav-item${currentPath.startsWith("/transcripts") ? " sidebar-subnav-item-active" : ""}`}
                 href="#"
-                title="All Transcripts Library"
+                title={t("sidebar.allTranscripts")}
                 onClick={(e) => {
                   e.preventDefault();
                   onNavigate("/transcripts");
                 }}
               >
                 <FileText className="sidebar-subnav-icon" />
-                <span>All Transcripts</span>
+                <span>{t("sidebar.allTranscripts")}</span>
               </a>
             </div>
           )}
@@ -338,8 +345,8 @@ export default function DashboardSidebar({
                   e.stopPropagation();
                   setIsResourcesOpen((prev) => !prev);
                 }}
-                title={isResourcesOpen ? "Collapse Resources" : "Expand Resources"}
-                aria-label={isResourcesOpen ? "Collapse Resources" : "Expand Resources"}
+                title={t(isResourcesOpen ? "sidebar.collapseSection" : "sidebar.expandSection", { name: t("sidebar.resources") })}
+                aria-label={t(isResourcesOpen ? "sidebar.collapseSection" : "sidebar.expandSection", { name: t("sidebar.resources") })}
               >
                 <ChevronDown className="sidebar-nav-chevron" />
               </button>
@@ -414,8 +421,8 @@ export default function DashboardSidebar({
                   e.stopPropagation();
                   setIsTemplatesOpen((prev) => !prev);
                 }}
-                title={isTemplatesOpen ? `Collapse ${templatesLabel}` : `Expand ${templatesLabel}`}
-                aria-label={isTemplatesOpen ? `Collapse ${templatesLabel}` : `Expand ${templatesLabel}`}
+                title={t(isTemplatesOpen ? "sidebar.collapseSection" : "sidebar.expandSection", { name: templatesLabel })}
+                aria-label={t(isTemplatesOpen ? "sidebar.collapseSection" : "sidebar.expandSection", { name: templatesLabel })}
                 aria-expanded={isTemplatesOpen}
                 aria-controls={isTemplatesOpen ? "sidebar-templates-subnav" : undefined}
               >
@@ -477,14 +484,14 @@ export default function DashboardSidebar({
           <div className="sidebar-trial-card">
             <div className="sidebar-trial-card__head">
               <Clock size={16} aria-hidden="true" />
-              <span className="sidebar-trial-card__title">Free trial</span>
+              <span className="sidebar-trial-card__title">{t("sidebar.freeTrial")}</span>
               <span className="sidebar-trial-card__left">{trialTimeLeft}</span>
             </div>
             {trialUsed !== null && (
               <div
                 className="sidebar-trial-card__bar"
                 role="progressbar"
-                aria-label="Free trial used"
+                aria-label={t("sidebar.freeTrialUsed")}
                 aria-valuemin={0}
                 aria-valuemax={100}
                 aria-valuenow={Math.round(trialUsed * 100)}
@@ -497,7 +504,7 @@ export default function DashboardSidebar({
               className="sidebar-trial-card__cta"
               onClick={() => void openDashboardSubscriptionPlans({ source: "sidebar-trial-card" })}
             >
-              <span>Upgrade plan</span>
+              <span>{t("sidebar.upgradePlan")}</span>
               <ExternalLink size={14} aria-hidden="true" />
             </button>
           </div>
@@ -507,15 +514,15 @@ export default function DashboardSidebar({
           <div className="sidebar-free-card">
             <div className="sidebar-free-card__head">
               <Star size={14} aria-hidden="true" />
-              <span>You&apos;re on the Free plan</span>
+              <span>{t("sidebar.onFreePlan")}</span>
             </div>
-            <p className="sidebar-free-card__text">One stream channel, limited themes, graphics and Verse AI minutes.</p>
+            <p className="sidebar-free-card__text">{t("sidebar.freePlanText")}</p>
             <button
               type="button"
               className="sidebar-free-card__cta"
               onClick={() => void openDashboardSubscriptionPlans({ source: "sidebar-free-card" })}
             >
-              Upgrade
+              {t("sidebar.upgrade")}
             </button>
           </div>
         )}
@@ -524,7 +531,7 @@ export default function DashboardSidebar({
         {user && (
           <div className="sidebar-user-section" ref={accountMenuRef}>
             {isAccountMenuOpen && (
-              <div className="sidebar-account-menu" role="menu" aria-label={user.name || "Account"}>
+              <div className="sidebar-account-menu" role="menu" aria-label={user.name || t("sidebar.account")}>
                 {accountMenuItem("/credits", Zap, t("sidebar.credits", { defaultValue: "Credits" }))}
                 {accountMenuItem("/settings", Settings, t("sidebar.settings"))}
                 <button
@@ -539,7 +546,7 @@ export default function DashboardSidebar({
                   <HelpCircle className="sidebar-account-menu__icon" />
                   <span>{t("sidebar.support", { defaultValue: "Support" })}</span>
                   {supportContent.status.online && (
-                    <span className="sidebar-account-menu__live" title={supportContent.status.text || "Live support available"} aria-hidden="true" />
+                    <span className="sidebar-account-menu__live" title={supportContent.status.text || t("sidebar.liveSupport")} aria-hidden="true" />
                   )}
                 </button>
                 <div className="sidebar-account-menu__divider" role="separator" />

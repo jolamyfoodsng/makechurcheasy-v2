@@ -953,6 +953,8 @@ export class DockObsClient {
   private _programSceneCache: { name: string; expiresAt: number } | null = null;
   /** Short-lived cache for canvas size to avoid redundant GetVideoSettings calls within a single push */
   private _canvasCache: { size: { width: number; height: number }; expiresAt: number } | null = null;
+  /** Last canvas size OBS reported. Kept across reconnects, for when OBS is too busy to answer. */
+  private _lastKnownCanvasSize: { width: number; height: number } | null = null;
   /** Known scene names from OBS, updated on scene list/create/delete to avoid repeated GetSceneList calls */
   private _knownScenes: Set<string> = new Set();
   /** Active image-slideshow rotation timers keyed by source name */
@@ -2136,9 +2138,11 @@ export class DockObsClient {
         height: Number(video.baseHeight) || fallback.height,
       };
       this._canvasCache = { size, expiresAt: now + 60_000 };
+      this._lastKnownCanvasSize = size;
       return size;
     } catch {
-      return getDefaultCanvasSize();
+      // Guessing 1920x1080 on a smaller canvas (1366x768 laptops) pushes a lower third off the screen.
+      return this._lastKnownCanvasSize ?? getDefaultCanvasSize();
     }
   }
 

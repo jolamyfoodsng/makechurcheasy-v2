@@ -74,6 +74,8 @@ export interface ObsInstallInfo {
   installed: boolean;
   running: boolean;
   installPath: string | null;
+  /** A portable copy keeps its settings and plugins in its own folder, so it is set up by hand. */
+  portable: boolean;
   platform: string;
 }
 

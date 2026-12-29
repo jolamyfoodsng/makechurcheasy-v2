@@ -1,0 +1,6 @@
+.credits-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 34px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.credits-pill > svg { flex: none; color: var(--text-secondary); }
+.credits-pill--low { padding-right: 4px; border-color: var(--warning); background: var(--warning-bg); }
+.credits-pill--empty { padding-right: 4px; border-color: var(--error); background: var(--error-bg); }
+.credits-pill__pending { display: inline-flex; align-items: center; gap: 4px; color: var(--text-secondary); }
+.credits-pill .app-btn { min-height: 26px; height: 26px; padding: 0 8px; font-size: 12px; }

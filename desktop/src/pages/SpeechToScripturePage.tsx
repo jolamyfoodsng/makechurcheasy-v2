@@ -1,50 +1,33 @@
 /**
- * SpeechToScripturePage.tsx — Three-column speech-to-Bible lookup.
+ * SpeechToScripturePage.tsx — Verse AI: listen to the message, find the verse, put it on screen.
  *
- * Left:  Live transcript feed
- * Center: Verse matching engine (top match + candidate table)
- * Right: Detected references
- *
- * Captures mic audio, transcribes live turns with AssemblyAI realtime STT,
- * matches Bible verses,
- * and sends results to OBS via BroadcastChannel.
+ * Left: setup and live transcript. Middle: detected verses. Right: preview, with Project and Clear.
+ * Listening, billing and saving the transcript all live in lmDockService, so they work the same
+ * whether a session is run from here or from the Dock.
  */
-
-import {
-  AlertTriangle,
-  BookOpen,
-  Check,
-  CheckCircle,
-  ChevronDown,
-  Clock,
-  Copy,
-  Download,
-  ExternalLink,
-  Eye,
-  FileText,
-  HelpCircle,
-  Lock,
-  Mic,
-  Radio,
-  RotateCcw,
-  Search,
-  ShieldAlert,
-  Info,
-  StopCircle,
-  Wifi,
-  WifiOff,
-  X,
-  Zap
-} from "../components/icons/NativeIcons";
-import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import { usePerformanceMonitor } from "../dock/usePerformanceMonitor";
+import {
+  AlertTriangle, CheckCircle, ChevronDown, Clock, FileText, HelpCircle, Info, Lock, Mic, StopCircle, WifiOff, X,
+} from "../components/icons/NativeIcons";
 import CreditsDisplay from "../components/CreditsDisplay";
 import MacSelect from "../components/MacSelect";
+import VerseAiOutputCard from "../components/VerseAiOutputCard";
+import DetectedVerses from "../components/verseAi/DetectedVerses";
+import LiveTranscript from "../components/verseAi/LiveTranscript";
+import VerseActions from "../components/verseAi/VerseActions";
+import {
+  AccessDialog, DownloadDialog, OutputGuideDialog, StartProblemDialog, StopDialog, type AccessDenial,
+} from "../components/verseAi/VerseAiDialogs";
+import VerseAiDiagnostics from "../components/verseAi/VerseAiDiagnostics";
+import VersePreview from "../components/verseAi/VersePreview";
+import { useVerseAiOutput } from "../components/verseAi/useVerseAiOutput";
+import { canSendAutomatically, useVerseSelection, verseKey } from "../components/verseAi/verseSelection";
 import { useAuth } from "../contexts/AuthContext";
 import { getSettings as getMvSettings, updateSettings as updateMvSettings } from "../multiview/mvStore";
 import { track } from "../services/analytics";
+import { isConfirmedAppClose } from "../services/appCloseGuard";
 import {
   APP_VERSION,
   clearDeviceSecretForRecovery,
@@ -53,25 +36,21 @@ import {
   refreshAccountBootstrapFromServer,
 } from "../services/authService";
 import { getCreditsBalance, onCreditChange, syncCreditsWithBackend } from "../services/credits";
-import { transcriptionMeter } from "../services/transcriptionMeter";
+import { getDesktopConfig } from "../services/desktopConfig";
 import { checkEntitlementSync } from "../services/entitlementClient";
 import { getEffectivePlan } from "../services/licenseService";
 import { lmDockService, vaiDiag, type LmDockSnapshot } from "../services/lmDockService";
-import { obsService } from "../services/obsService";
-import { loadData } from "../services/store";
-import { getUserScopedKey } from "../services/userScopedStorage";
-import { trackVoiceSessionCompleted, trackVoiceSessionStarted } from "../services/tracking";
-import type { VoiceBibleCandidate } from "../services/voiceBibleTypes";
-import { createTranscript, saveTranscript } from "../transcripts/transcriptService";
 import { loadLmSettings } from "../services/lmSettings";
-import { resolveScriptureProjection } from "../services/scriptureProjection";
-import VerseAiOutputCard from "../components/VerseAiOutputCard";
 import { readNativeDockSetting, writeNativeDockSetting } from "../services/localDockSettings";
-import { isConfirmedAppClose } from "../services/appCloseGuard";
+import { obsService } from "../services/obsService";
 import { useDockBaseUrl } from "../services/overlayUrl";
-import { ADMIN_FEATURE_OFF_MESSAGES, getDesktopConfig } from "../services/desktopConfig";
-import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
-import { fuzzyMatch } from "../services/fuzzySearch";
+import { resolveScriptureProjection } from "../services/scriptureProjection";
+import { openExternalUrl } from "../services/subscriptionNavigation";
+import { trackVoiceSessionCompleted, trackVoiceSessionStarted } from "../services/tracking";
+import { transcriptionMeter } from "../services/transcriptionMeter";
+import { getUserScopedKey } from "../services/userScopedStorage";
+import type { VoiceBibleCandidate } from "../services/voiceBibleTypes";
+import "./SpeechToScripturePage.css";
 
 const API_BASE =
   import.meta.env.VITE_AUTH_API_URL ||
@@ -101,98 +80,54 @@ function useOnlineStatus(): boolean {
 }
 
 // ── Helpers ──
-function formatTime(seconds: number): string {
+function formatTimer(seconds: number): string {
   const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  return [h, m, s].map((v) => String(v).padStart(2, "0")).join(" : ");
-}
-
-function formatTimerDisplay(seconds: number): string {
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  const mm = String(m).padStart(2, "0");
-  const ss = String(s).padStart(2, "0");
-  // Compact: mm:ss until an hour has passed, then h:mm:ss (no spaced-out colons).
+  const mm = String(Math.floor((seconds % 3600) / 60)).padStart(2, "0");
+  const ss = String(seconds % 60).padStart(2, "0");
   return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-function formatTimestamp(entry: { startTime?: number }, elapsed: number): string {
-  // If entry has a valid startTime from audio stream, use it;
-  // otherwise fall back to elapsed time since listening started
-  const seconds = entry.startTime != null && entry.startTime > 0 ? entry.startTime : elapsed;
-  const h = Math.floor(seconds / 3600);
-  const m = Math.floor((seconds % 3600) / 60);
-  const s = Math.floor(seconds % 60);
-  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+function secondsSince(startedAt: number | undefined): number {
+  return startedAt ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000)) : 0;
 }
 
-/** Mic meter that follows the level on its own, so the page is not redrawn for it. */
-function useMicLevelPercent(): number {
-  const [level, setLevel] = useState(0);
-  useEffect(() => lmDockService.subscribeLevel(setLevel), []);
-  return Math.round(level * 100);
-}
+/** Ticks on its own, so the page is not redrawn every second of a service. */
+const SessionTimer = memo(function SessionTimer({ startedAt }: { startedAt?: number }) {
+  const [seconds, setSeconds] = useState(() => secondsSince(startedAt));
+  useEffect(() => {
+    if (!startedAt) return;
+    const tick = () => setSeconds(secondsSince(startedAt));
+    tick();
+    const interval = window.setInterval(tick, 1000);
+    return () => window.clearInterval(interval);
+  }, [startedAt]);
+  return <span className="vai-timer">{formatTimer(startedAt ? seconds : 0)}</span>;
+});
 
+/** Follows the level on its own, for the same reason. */
 const MicLevelMeter = memo(function MicLevelMeter({ active }: { active: boolean }) {
-  const percent = useMicLevelPercent();
-  const shown = active ? percent : 0;
-  return (
-    <div className="sts3-sens__meter" title={`Mic Level: ${shown}%`}>
-      <div
-        className="sts3-sens__meter-fill"
-        style={{
-          width: `${shown}%`,
-          backgroundColor: percent > 80 ? "var(--error)" : percent > 50 ? "var(--warning)" : "var(--success)",
-        }}
-      />
-    </div>
-  );
+  const [level, setLevel] = useState(0);
+  useEffect(() => (active ? lmDockService.subscribeLevel(setLevel) : undefined), [active]);
+  const percent = active ? Math.min(100, Math.round(level * 100)) : 0;
+  const tone = percent > 80 ? "var(--error)" : percent > 50 ? "var(--warning)" : "var(--success)";
+  return <div className="vai-meter" aria-hidden="true"><i style={{ transform: `scaleX(${percent / 100})`, background: tone }} /></div>;
 });
 
-const MicLevelBar = memo(function MicLevelBar() {
-  const percent = useMicLevelPercent();
-  return (
-    <div className="sts3-level-bar">
-      <div
-        className="sts3-level-fill"
-        style={{
-          width: `${percent}%`,
-          background: percent > 80 ? "var(--error)" : percent > 50 ? "var(--warning)" : "var(--success)",
-        }}
-      />
-    </div>
-  );
-});
+function srtTime(seconds: number): string {
+  const ms = Math.floor((seconds % 1) * 1000);
+  const total = Math.floor(seconds);
+  const parts = [Math.floor(total / 3600), Math.floor((total % 3600) / 60), total % 60].map((part) => String(part).padStart(2, "0"));
+  return `${parts.join(":")},${String(ms).padStart(3, "0")}`;
+}
 
-/** One transcript line. Only redraws when its own line changes. */
-const TranscriptRow = memo(function TranscriptRow({
-  entry, isActive, isCopied, elapsed, copiedLabel, onCopy,
-}: {
-  entry: LmDockSnapshot["entries"][number];
-  isActive: boolean;
-  isCopied: boolean;
-  elapsed: number;
-  copiedLabel: string;
-  onCopy: (id: string, text: string) => void;
-}) {
-  return (
-    <div
-      className={`sts3-transcript-item ${isActive ? "sts3-transcript-item--active" : ""} ${!entry.finalized ? "sts3-transcript-item--interim" : ""}`}
-      onClick={entry.finalized ? () => void onCopy(entry.id, entry.text) : undefined}
-    >
-      <div className="sts3-transcript-time">{formatTimestamp(entry, elapsed)}</div>
-      <div className="sts3-transcript-text-wrap">
-        <div className={`sts3-t-dot ${entry.finalized ? "" : "sts3-t-dot--live"}`} />
-        <div className="sts3-transcript-text">
-          {entry.text}
-          {isCopied && <span className="sts3-copied-badge"><Check size={10} /> {copiedLabel}</span>}
-        </div>
-      </div>
-    </div>
-  );
-});
+function buildSrt(lines: Array<{ text: string; time: number }>): string {
+  return lines.map((line, index) => {
+    const natural = line.time + Math.max(line.text.split(/\s+/).length * 0.4, 1.5);
+    const next = lines[index + 1]?.time;
+    const end = next !== undefined && next > line.time ? Math.min(natural, next) : natural;
+    return `${index + 1}\n${srtTime(line.time)} --> ${srtTime(end)}\n${line.text}\n`;
+  }).join("\n");
+}
 
 function loadPreferredMicId(): string {
   const nativeMic = readNativeDockSetting<string>(PREFERRED_MIC_STORAGE_KEY);
@@ -281,19 +216,11 @@ function toYouTubeWatchUrl(url: string): string {
   return match ? `https://www.youtube.com/watch?v=${match[1]}` : url;
 }
 
-async function openExternal(rawUrl?: string): Promise<void> {
-  if (!rawUrl) return;
-  const url = toYouTubeWatchUrl(rawUrl);
-  try {
-    const { openUrl } = await import("@tauri-apps/plugin-opener");
-    await openUrl(url);
-  } catch {
-    window.open(url, "_blank", "noopener,noreferrer");
-  }
-}
-
 export default function SpeechToScripturePage() {
   const { t } = useTranslation();
+  const navigate = useNavigate();
+  const { user, logout, isAdmin } = useAuth();
+  const effectivePlan = getEffectivePlan(user);
 
   // The root app keeps the speech service demand-loaded. Initialize it here
   // when this route is explicitly opened so direct page controls and Dock
@@ -302,201 +229,105 @@ export default function SpeechToScripturePage() {
     lmDockService.init();
   }, []);
 
-  const navigate = useNavigate();
-  const { user, logout, isAdmin } = useAuth();
-  const effectivePlan = getEffectivePlan(user);
-
-  const [showDiagnostics, setShowDiagnostics] = useState(false);
-
-  // ── Backend access check (declared early for use in useEffects below) ──
+  // ── Access: plan and credits ──
   const [checkingAccess, setCheckingAccess] = useState(false);
   const [sessionLimitSeconds, setSessionLimitSeconds] = useState<number | null>(null);
-  const [accessDenied, setAccessDenied] = useState<{
-    reason: string;
-    requiredPlan?: string;
-    message?: string;
-    /** Set when a paid/trial fair-use cap (not the free allowance) was hit. */
-    paidDailyLimitMinutes?: number;
-  } | null>(null);
+  const [accessDenied, setAccessDenied] = useState<AccessDenial | null>(null);
 
   // Local development runs Verse AI without the plan gate, the credit check or
   // any charge, so a developer can work on it without buying credits. Only the
   // dev build: a release build must gate and charge every church.
   const isLocalDevBuild = Boolean((import.meta as any).env?.DEV);
-
-  // ── Upfront plan gate — block immediately if plan doesn't include Verse AI ──
+  const entitlement = checkEntitlementSync("speechToScripture", effectivePlan);
+  const planLocked = !isAdmin && !isLocalDevBuild && !entitlement.allowed;
+  const requiredPlan = entitlement.requiredPlan;
+  const showPlanLock = useCallback(
+    () => setAccessDenied({ reason: "feature_not_available", requiredPlan }),
+    [requiredPlan],
+  );
   useEffect(() => {
-    if (isAdmin || isLocalDevBuild) return; // Admins and local dev builds bypass all entitlement checks
-    const result = checkEntitlementSync("speechToScripture", effectivePlan);
-    if (!result.allowed) {
-      setAccessDenied({
-        reason: "feature_not_available",
-        requiredPlan: result.requiredPlan,
-      });
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [effectivePlan, isAdmin, isLocalDevBuild]);
+    if (planLocked) showPlanLock();
+  }, [planLocked, showPlanLock]);
 
-  // ── Track credit balance for Start button gating ──
   const [creditBalance, setCreditBalance] = useState(() => getCreditsBalance());
   const [isUnlimited, setIsUnlimited] = useState(false);
   const hasUnlimitedPlan = effectivePlan === "ambassador" || effectivePlan === "unlimited";
-
   useEffect(() => {
     if (hasUnlimitedPlan || isLocalDevBuild) return;
     void syncCreditsWithBackend().then((bal) => {
-      if (bal === null) {
-        setIsUnlimited(false);
-      } else if (bal === -1) {
-        setIsUnlimited(true);
-      } else if (bal >= 0) {
-        setIsUnlimited(false);
-        setCreditBalance(bal);
-      }
+      setIsUnlimited(bal === -1);
+      if (bal !== null && bal >= 0) setCreditBalance(bal);
     });
-    const unsub = onCreditChange((bal) => setCreditBalance(bal));
-    return unsub;
+    return onCreditChange((bal) => setCreditBalance(bal));
   }, [isLocalDevBuild, hasUnlimitedPlan]);
-
   const hasCredits = isAdmin || hasUnlimitedPlan || isUnlimited || isLocalDevBuild || creditBalance > 0;
-  const stoppedForCreditFailureRef = useRef(false);
-  const limitStopTriggeredRef = useRef(false);
 
-  // ── LM state ──
+  // ── The listening session ──
   const [snapshot, setSnapshot] = useState<LmDockSnapshot>(lmDockService.getSnapshot());
-  const [mics, setMics] = useState<Array<{ id: string; label: string }>>([]);
-  const [selectedMic, setSelectedMic] = useState(() => loadPreferredMicId());
-  const [micLoading, setMicLoading] = useState(false);
-  const [copiedId, setCopiedId] = useState<string | null>(null);
+  useEffect(() => lmDockService.subscribe(setSnapshot), []);
+  const reconnecting = Boolean(snapshot.reconnecting);
+  const isListening = snapshot.status === "listening";
+  const isConnecting = !reconnecting && (snapshot.status === "requesting-mic" || snapshot.status === "connecting");
+  const inSession = isListening || reconnecting;
+  const startProblem = snapshot.status === "error" && !reconnecting;
 
-  const handleCopyLine = useCallback(async (id: string, text: string) => {
-    const ok = await copyToClipboardRobust(text);
-    if (ok) {
-      setCopiedId(id);
-      setTimeout(() => setCopiedId(null), 1500);
-    }
-  }, []);
+  const [obsConnected, setObsConnected] = useState(obsService.status === "connected");
+  useEffect(() => obsService.onStatusChange((status) => setObsConnected(status === "connected")), []);
+  const isOnline = useOnlineStatus();
+
+  // ── Microphones ──
+  const [mics, setMics] = useState<Array<{ id: string; label: string }>>([]);
+  const [micsLoaded, setMicsLoaded] = useState(false);
+  const [micLoading, setMicLoading] = useState(false);
+  const [selectedMic, setSelectedMic] = useState(() => loadPreferredMicId());
+  const micRowRef = useRef<HTMLDivElement>(null);
 
   const selectMic = useCallback((micId: string) => {
     setSelectedMic(micId);
     savePreferredMicId(micId);
   }, []);
 
-  const [inputGain, setInputGainState] = useState(() => {
-    const mv = getMvSettings();
-    return Number(mv.inputGain ?? 100);
-  });
-
-  const handleGainChange = useCallback((newGain: number) => {
-    const clamped = Math.max(50, Math.min(400, newGain));
-    setInputGainState(clamped);
-    updateMvSettings({ inputGain: clamped });
-    void lmDockService.setInputGain(clamped);
-  }, []);
-
-  // ── OBS ──
-  const [obsConnected, setObsConnected] = useState(obsService.status === "connected");
-
-  useEffect(() => {
-    const unsub = obsService.onStatusChange((s) => setObsConnected(s === "connected"));
-    return unsub;
-  }, []);
-
-  // ── Subscribe to lmDockService ──
-  useEffect(() => {
-    return lmDockService.subscribe(setSnapshot);
-  }, []);
-
-  // ── Enumerate mics ──
   const enumerateMics = useCallback(async () => {
     setMicLoading(true);
     try {
       const devices = await lmDockService.getMics();
       setMics(devices);
-      if (devices.length > 0) {
-        const savedMic = loadPreferredMicId();
-        const currentStillAvailable = selectedMic && devices.some((device) => device.id === selectedMic);
-        const savedStillAvailable = savedMic && devices.some((device) => device.id === savedMic);
-        if (!currentStillAvailable) {
-          const nextMicId = savedStillAvailable ? savedMic : devices[0].id;
-          selectMic(nextMicId);
-        }
+      if (devices.length > 0 && !devices.some((device) => device.id === selectedMic)) {
+        const saved = loadPreferredMicId();
+        selectMic(devices.some((device) => device.id === saved) ? saved : devices[0].id);
       }
     } catch (err) {
       console.warn("[SpeechToScripture] Failed to enumerate mics:", err);
     } finally {
+      setMicsLoaded(true);
       setMicLoading(false);
     }
   }, [selectMic, selectedMic]);
 
   useEffect(() => {
     void enumerateMics();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  // ── Connectivity & service states ──
-  const isOnline = useOnlineStatus();
-  const isOffline = !isOnline;
-  const performanceMonitor = usePerformanceMonitor(showDiagnostics);
-  const performanceSnapshotRef = useRef(performanceMonitor.current);
-  const lmDiagnostics = lmDockService.getDiagnostics();
-  const lmDiagnosticsRef = useRef(lmDiagnostics);
-
+  const noMic = micsLoaded && !micLoading && mics.length === 0;
   useEffect(() => {
-    performanceSnapshotRef.current = performanceMonitor.current;
-  }, [performanceMonitor.current]);
+    if (!noMic) return;
+    // Back from plugging one in, or from allowing it in the system settings.
+    const again = () => void enumerateMics();
+    window.addEventListener("focus", again);
+    return () => window.removeEventListener("focus", again);
+  }, [enumerateMics, noMic]);
 
-  useEffect(() => {
-    lmDiagnosticsRef.current = lmDiagnostics;
-  }, [lmDiagnostics]);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.ctrlKey && e.altKey && e.shiftKey && e.key.toLowerCase() === "d") {
-        e.preventDefault();
-        setShowDiagnostics((v) => !v);
-      }
-    };
-    window.addEventListener("keydown", handler);
-    return () => window.removeEventListener("keydown", handler);
+  const [inputGain, setInputGain] = useState(() => Number(getMvSettings().inputGain ?? 100));
+  const handleGainChange = useCallback((newGain: number) => {
+    const clamped = Math.max(50, Math.min(400, newGain));
+    setInputGain(clamped);
+    updateMvSettings({ inputGain: clamped });
+    void lmDockService.setInputGain(clamped);
   }, []);
-
-  useEffect(() => {
-    const sample = () => {
-      const perf = performanceSnapshotRef.current;
-      if (!performanceMonitor.memorySupported || perf.heapUsedMB <= 0) return;
-
-      const diag = lmDiagnosticsRef.current;
-      const logPayload = {
-        heapUsedMB: perf.heapUsedMB,
-        heapLimitMB: perf.heapLimitMB,
-        heapFraction: perf.heapFraction,
-        fps: perf.fps,
-        avgFrameMs: perf.avgFrameMs,
-        obsWebSockets: obsConnected ? 1 : 0,
-        speechHttpSync: diag.status !== "idle" ? 1 : 0,
-        audioContexts: 0,
-        recognitionSessions: diag.status !== "idle" ? 1 : 0,
-        activeTimers: diag.activeTimers,
-        transcriptEntries: diag.entryCount,
-      };
-
-      if (perf.heapUsedMB >= 2000) {
-        console.error("[SpeechToScripture] High Memory Critical", logPayload);
-      } else if (perf.heapUsedMB >= 1500) {
-        console.warn("[SpeechToScripture] High Memory Warning", logPayload);
-      } else {
-        console.info("[SpeechToScripture] Memory sample", logPayload);
-      }
-    };
-
-    sample();
-    const interval = window.setInterval(sample, 60_000);
-    return () => window.clearInterval(interval);
-  }, [obsConnected, performanceMonitor.memorySupported]);
 
   // ── Start / Stop ──
   const [showStopConfirm, setShowStopConfirm] = useState(false);
-  const [generatedTranscriptId, setGeneratedTranscriptId] = useState<string | null>(null);
 
   const handleStart = useCallback(async () => {
     // Disable button and show checking state
@@ -507,8 +338,6 @@ export default function SpeechToScripturePage() {
     try {
       if (isLocalDevBuild) {
         console.log("[SpeechToScripture] 🚀 Dev build — starting lmDockService directly");
-        stoppedForCreditFailureRef.current = false;
-        limitStopTriggeredRef.current = false;
         setSessionLimitSeconds(null);
         track("sts_listening_started", { mic: selectedMic || "default" });
         trackVoiceSessionStarted();
@@ -572,8 +401,6 @@ export default function SpeechToScripturePage() {
 
       // Backend approved — start listening
       console.log("[SpeechToScripture] ✅ Access ALLOWED — calling lmDockService.startListening()");
-      stoppedForCreditFailureRef.current = false;
-      limitStopTriggeredRef.current = false;
       setSessionLimitSeconds(typeof data.dailyRemainingSeconds === "number" ? data.dailyRemainingSeconds : null);
       track("sts_listening_started", { mic: selectedMic || "default" });
       trackVoiceSessionStarted();
@@ -587,1564 +414,419 @@ export default function SpeechToScripturePage() {
     }
   }, [isLocalDevBuild, selectedMic]);
 
-  const confirmStop = useCallback(() => {
-    track("sts_listening_stopped", { durationSec: elapsedRef.current });
-    trackVoiceSessionCompleted(Math.round(elapsedRef.current));
 
-    const durationSec = elapsedRef.current;
-
-    // The final charge is lmDockService's: it runs inside stopListening below,
-    // so it happens for a session stopped from anywhere, not only this page.
-
-    // ── Persist transcript to library before clearing session ──
-    const finalized = snapshot.entries.filter((e) => e.finalized);
-    if (finalized.length > 0) {
-      const text = finalized.map((e, idx) => {
-        // Estimate per-entry elapsed time for entries without startTime
-        const prevWords = finalized.slice(0, idx).reduce((n, pe) => n + pe.text.split(/\s+/).length, 0);
-        const fallbackTime = prevWords * 0.4;
-        return `${formatTimestamp(e, fallbackTime)}\t${e.text}`;
-      }).join("\n");
-      const persistableCandidates = [
-        ...snapshot.queue,
-        ...snapshot.suggestions.filter(
-          (candidate) => (
-            (candidate.source === "alias" || candidate.source === "keyword") &&
-            candidate.confidence >= 0.90
-          ),
-        ),
-      ].filter((candidate, index, all) => (
-        all.findIndex((other) => (
-          other.book === candidate.book &&
-          other.chapter === candidate.chapter &&
-          other.verse === candidate.verse
-        )) === index
-      ));
-      const detectedScriptures = persistableCandidates.map((c) => ({
-        id: `sc-${c.book}-${c.chapter}-${c.verse}`,
-        transcriptId: "",
-        reference: c.label,
-        verseText: c.snippet,
-        confidence: c.confidence,
-      }));
-      const title = new Date().toLocaleDateString("en-US", {
-        month: "short", day: "numeric", year: "numeric",
-      }) + " — " + (durationSec >= 60
-        ? `${Math.floor(durationSec / 60)}m ${durationSec % 60}s`
-        : `${durationSec}s`);
-      loadData().then((appData) => {
-        const transcript = createTranscript({
-          title,
-          church: appData.churchName || "",
-          language: "English",
-          durationSeconds: durationSec,
-          transcriptText: text,
-          sourceType: "transcription",
-          scriptures: detectedScriptures,
-        });
-        void saveTranscript(transcript).then((result) => {
-          if (result.ok) {
-            setSaveToast({ message: t("verseAi.transcriptSaved"), isError: false });
-          } else {
-            setSaveToast({ message: t("verseAi.savedLocallyCloudFailed"), isError: true });
-          }
-          setTimeout(() => setSaveToast(null), 3000);
-        });
-        setGeneratedTranscriptId(transcript.id);
-        setTimeout(() => setGeneratedTranscriptId(null), 6000);
-      }).catch(() => {
-        // Best-effort — don't block stop on save failure
-      });
-    }
-
+  // Charging and saving the transcript are lmDockService's: they run inside
+  // stopListening, so they happen for a session stopped from anywhere.
+  const stopSession = useCallback(() => {
+    const seconds = secondsSince(lmDockService.getSnapshot().startedAt);
+    track("sts_listening_stopped", { durationSec: seconds });
+    trackVoiceSessionCompleted(seconds);
     lmDockService.stopListening();
     setShowStopConfirm(false);
-  }, [snapshot.entries, snapshot.queue, snapshot.status, snapshot.suggestions, t, user?.id]);
+  }, []);
 
-  const isListening = snapshot.status === "listening";
-  const isConnecting = snapshot.status === "requesting-mic" || snapshot.status === "connecting";
-  const canStopListening = isListening || isConnecting;
-  const isTranscribing = isListening;
+  const startOrExplain = useCallback(() => {
+    if (planLocked) showPlanLock();
+    else void handleStart();
+  }, [handleStart, planLocked, showPlanLock]);
 
-  const handleStop = useCallback(() => {
-    if (isConnecting) {
-      confirmStop();
-      return;
-    }
-    setShowStopConfirm(true);
-  }, [confirmStop, isConnecting]);
+  useEffect(() => {
+    if (!inSession) setShowStopConfirm(false);
+  }, [inSession]);
 
   // ── Guard: warn before closing app while transcribing ──
   useEffect(() => {
-    if (!isTranscribing) return;
+    if (!inSession) return;
     const handler = (e: BeforeUnloadEvent) => {
-      if (isConfirmedAppClose()) {
-        return;
-      }
+      if (isConfirmedAppClose()) return;
       e.preventDefault();
       e.returnValue = "";
     };
     window.addEventListener("beforeunload", handler);
     return () => window.removeEventListener("beforeunload", handler);
-  }, [isTranscribing]);
+  }, [inSession]);
 
-  // ── Timer ──
-  const [elapsed, setElapsed] = useState(0);
-  const elapsedRef = useRef(0);
-  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // ── Daily allowance ──
+  const startedAt = snapshot.startedAt;
+  useEffect(() => {
+    if (!inSession || !startedAt || !sessionLimitSeconds || sessionLimitSeconds <= 0) return;
+    const timer = window.setTimeout(() => {
+      vaiDiag("page stop: session limit reached", { sessionLimitSeconds });
+      setAccessDenied({ reason: "daily_speech_limit" });
+      stopSession();
+    }, Math.max(0, startedAt + sessionLimitSeconds * 1000 - Date.now()));
+    return () => window.clearTimeout(timer);
+  }, [inSession, sessionLimitSeconds, startedAt, stopSession]);
 
-  useEffect(() => { elapsedRef.current = elapsed; }, [elapsed]);
+  // This page only reacts when the meter reports the church has run out.
+  useEffect(() => transcriptionMeter.onExhausted(() => {
+    vaiDiag("page notice: credits exhausted");
+    setAccessDenied({ reason: "insufficient_credits" });
+  }), []);
+
+  // ── Which verse is showing ──
+  const output = useVerseAiOutput();
+  const selection = useVerseSelection(snapshot);
+  const { shown, pick, waiting, choose, release, markSent, latestKey } = selection;
+  const outputRunning = output.status.running;
+  const canProject = output.supported && outputRunning && !planLocked;
+  const { project } = output;
+
+  const handleProject = useCallback(async (verse: VoiceBibleCandidate) => {
+    if (canProject && await project(verse)) markSent();
+  }, [canProject, markSent, project]);
+
+  // Automatic sending: only what is newly heard while it is on, never what was already listed.
+  const auto = output.screen.auto;
+  const lastAutoKey = useRef(latestKey);
+  useEffect(() => {
+    if (latestKey === lastAutoKey.current) return;
+    lastAutoKey.current = latestKey;
+    const latest = snapshot.latestMatch;
+    if (auto && canProject && latest && canSendAutomatically(latest, snapshot.queue)) void project(latest);
+  }, [auto, canProject, latestKey, project, snapshot.latestMatch, snapshot.queue]);
 
   useEffect(() => {
-    if (isTranscribing && snapshot.startedAt) {
-      const updateElapsed = () => {
-        setElapsed(Math.max(0, Math.floor((Date.now() - snapshot.startedAt!) / 1000)));
-      };
-      updateElapsed();
-      timerRef.current = setInterval(updateElapsed, 1000);
-    } else {
-      if (timerRef.current) clearInterval(timerRef.current);
-      timerRef.current = null;
-    }
-    return () => {
-      if (timerRef.current) clearInterval(timerRef.current);
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key !== "Enter" || !(event.metaKey || event.ctrlKey) || event.repeat || !shown) return;
+      if (document.querySelector('.mce-modal-backdrop[aria-modal="true"]')) return;
+      event.preventDefault();
+      void handleProject(shown);
     };
-  }, [isTranscribing, snapshot.startedAt]);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [handleProject, shown]);
 
-  const handleInactivityStop = useCallback(() => {
-    confirmStop();
-    lmDockService.stopDueToInactivity();
-  }, [confirmStop]);
+  const removeVerse = useCallback((verse: VoiceBibleCandidate) => {
+    if (pick && verseKey(pick.verse) === verseKey(verse)) release();
+    lmDockService.dismissCandidate(verse);
+  }, [pick, release]);
 
-  // ── Auto-stop when inactivity countdown reaches 0 ──
-  useEffect(() => {
-    if (snapshot.inactivityPrompt?.active && snapshot.inactivityPrompt.remainingSeconds === 0 && isTranscribing) {
-      handleInactivityStop();
-    }
-  }, [snapshot.inactivityPrompt, isTranscribing, handleInactivityStop]);
+  const [copiedVerse, setCopiedVerse] = useState<"verse" | "reference" | null>(null);
+  const flashCopied = (what: "verse" | "reference") => {
+    setCopiedVerse(what);
+    window.setTimeout(() => setCopiedVerse(null), 2000);
+  };
+  const copyVerse = async () => {
+    if (!shown) return;
+    const full = await resolveScriptureProjection(shown).catch(() => shown);
+    if (await copyToClipboardRobust(`${full.label} (${full.translation || "KJV"})\n${full.snippet}`.trim())) flashCopied("verse");
+  };
+  const copyReference = async () => {
+    if (shown && await copyToClipboardRobust(shown.label)) flashCopied("reference");
+  };
 
-  // ── Auto-clear inactivity notice after 6 seconds ──
-  useEffect(() => {
-    if (!snapshot.inactivityNotice) return;
-    const timer = setTimeout(() => {
-      lmDockService.clearInactivityNotice();
-    }, 6000);
-    return () => clearTimeout(timer);
-  }, [snapshot.inactivityNotice]);
+  // ── Setup: open until the service starts, then out of the way ──
+  const [setupOpen, setSetupOpen] = useState(!inSession);
+  useEffect(() => { setSetupOpen(!inSession); }, [inSession]);
+  const openSetup = (focus: () => HTMLElement | null | undefined) => {
+    setSetupOpen(true);
+    window.setTimeout(() => {
+      const target = focus();
+      target?.scrollIntoView({ block: "center" });
+      target?.focus();
+    }, 0);
+  };
 
-  useEffect(() => {
-    if (!isTranscribing || sessionLimitSeconds === null || sessionLimitSeconds <= 0 || elapsed < sessionLimitSeconds || limitStopTriggeredRef.current) return;
-    limitStopTriggeredRef.current = true;
-    vaiDiag("page stop: session limit reached", { elapsed, sessionLimitSeconds });
-    setAccessDenied({ reason: "daily_speech_limit" });
-    confirmStop();
-  }, [confirmStop, elapsed, isTranscribing, sessionLimitSeconds]);
-
-  // Charging lives in lmDockService via transcriptionMeter, so a session is
-  // billed whether it was started here or from the OBS dock. This page only
-  // reacts when the meter reports the church has run out.
-  useEffect(() => {
-    return transcriptionMeter.onExhausted(() => {
-      stoppedForCreditFailureRef.current = true;
-      vaiDiag("page notice: credits exhausted");
-      setShowStopConfirm(false);
-      setAccessDenied({ reason: "insufficient_credits" });
-    });
-  }, []);
-
-  // ── Selected candidate (overrides auto top-match when set) ──
-  const [selectedCandidate, setSelectedCandidate] = useState<VoiceBibleCandidate | null>(null);
-  const [copiedVerseRef, setCopiedVerseRef] = useState<string | null>(null);
-  const [resolvedPreviewText, setResolvedPreviewText] = useState<string>("");
-  const [loadingPreview, setLoadingPreview] = useState(false);
-  const [copiedDockLink, setCopiedDockLink] = useState(false);
-  const [showObsGuideModal, setShowObsGuideModal] = useState(false);
+  // ── Guide ──
+  const [showGuide, setShowGuide] = useState(false);
   const [tutorialVideoUrl, setTutorialVideoUrl] = useState("");
-
+  const [copiedDockLink, setCopiedDockLink] = useState(false);
+  const dockUrl = `${useDockBaseUrl()}/lm-dock`;
   useEffect(() => {
-    getDesktopConfig().then((cfg) => {
-      if (cfg.obs?.tutorialVideoUrl) {
-        setTutorialVideoUrl(cfg.obs.tutorialVideoUrl);
-      }
-    }).catch(() => { /* keep default */ });
+    getDesktopConfig().then((cfg) => setTutorialVideoUrl(cfg.obs?.tutorialVideoUrl ?? "")).catch(() => undefined);
   }, []);
 
-  const dockBase = useDockBaseUrl();
-  const lmDockUrl = useMemo(() => {
-    return `${dockBase}/lm-dock`;
-  }, [dockBase]);
-
-  const handleCopyDockUrl = useCallback(async () => {
-    const ok = await copyToClipboardRobust(lmDockUrl);
-    if (ok) {
-      setCopiedDockLink(true);
-      setTimeout(() => setCopiedDockLink(false), 2000);
-    }
-  }, [lmDockUrl]);
-
-  // ── Transcript search ──
-  const [transcriptSearch, setTranscriptSearch] = useState("");
-  const [transcriptCollapsed, setTranscriptCollapsed] = useState(false);
-  const transcriptRef = useRef<HTMLDivElement>(null);
-
-  // Offline Whisper is no longer preloaded (see below); the banner stays quiet.
-  const whisperStatus = "idle" as "idle" | "loading" | "ready" | "error";
-  const [assemblyAIError, setAssemblyAIError] = useState(false);
-  const [wasListening, setWasListening] = useState(false);
-  const [connectionLostBanner, setConnectionLostBanner] = useState(false);
-
-  useEffect(() => {
-    if (isListening) {
-      setWasListening(true);
-      return;
-    }
-    setWasListening(false);
-    setConnectionLostBanner(false);
-  }, [isListening]);
-
-  useEffect(() => {
-    if (wasListening && isOffline && isListening) {
-      setConnectionLostBanner(true);
-    }
-    if (isOnline) {
-      setConnectionLostBanner(false);
-    }
-  }, [isOffline, isListening, isOnline, wasListening]);
-
-  // The browser Whisper model is not used for live transcription (that runs
-  // through the native AssemblyAI stream), so it is no longer preloaded when
-  // offline — it only cost RAM on low-memory laptops.
-
-  // Track AssemblyAI errors
-  useEffect(() => {
-    if (snapshot.status === "error") {
-      setAssemblyAIError(true);
-    }
-    if (snapshot.status === "listening" || snapshot.status === "connecting") {
-      setAssemblyAIError(false);
-    }
-  }, [snapshot.status, isOnline]);
-
-  // ── Auto-scroll transcript: only while the reader is at the bottom ──
-  const stickToBottomRef = useRef(true);
-  const handleTranscriptScroll = useCallback(() => {
-    const el = transcriptRef.current;
-    if (!el) return;
-    stickToBottomRef.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80;
-  }, []);
-  useEffect(() => {
-    const el = transcriptRef.current;
-    if (el && stickToBottomRef.current) el.scrollTop = el.scrollHeight;
-  }, [snapshot.entries]);
-
-  // ── Copy / Download transcript ──
-  const finalizedEntries = useMemo(() => snapshot.entries.filter((e) => e.finalized), [snapshot.entries]);
-  const fullTranscript = useMemo(() => finalizedEntries.map((e) => e.text).join("\n"), [finalizedEntries]);
-  const [copyToast, setCopyToast] = useState(false);
-
-  const handleCopyTranscript = useCallback(async () => {
-    if (!fullTranscript) return;
-    const ok = await copyToClipboardRobust(fullTranscript);
-    if (ok) {
-      setCopyToast(true);
-      setTimeout(() => setCopyToast(false), 2000);
-    }
-  }, [fullTranscript]);
-
-  // ── Download workflow ──
-  const [downloadModalOpen, setDownloadModalOpen] = useState(false);
-  const [downloadFormat, setDownloadFormat] = useState<"txt" | "srt">("txt");
+  // ── Copy / download the transcript ──
+  const [downloadOpen, setDownloadOpen] = useState(false);
   const [downloading, setDownloading] = useState(false);
-  const [downloadToast, setDownloadToast] = useState<string | null>(null);
-  const [saveToast, setSaveToast] = useState<{ message: string; isError: boolean } | null>(null);
+  const [toast, setToast] = useState<{ message: string; isError: boolean } | null>(null);
+  useEffect(() => {
+    if (!toast) return;
+    const timer = window.setTimeout(() => setToast(null), toast.isError ? 8000 : 3000);
+    return () => window.clearTimeout(timer);
+  }, [toast]);
 
-  const formatSrtTime = useCallback((seconds: number): string => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = Math.floor(seconds % 60);
-    const ms = Math.floor((seconds % 1) * 1000);
-    return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")},${String(ms).padStart(3, "0")}`;
-  }, []);
+  const copyTranscript = useCallback(
+    () => copyToClipboardRobust(lmDockService.getSessionLines().map((line) => line.text).join("\n")),
+    [],
+  );
 
-  const generateSrt = useCallback((entries: typeof finalizedEntries): string => {
-    let blockIndex = 1;
-    const blocks: string[] = [];
-    let fallbackTime = 0;
-
-    for (const entry of entries) {
-      const start = entry.startTime ?? fallbackTime;
-      const end = entry.endTime ?? (start + Math.max(entry.text.split(/\s+/).length * 0.4, 1.5));
-      blocks.push(
-        `${blockIndex}\n${formatSrtTime(start)} --> ${formatSrtTime(end)}\n${entry.text}\n`,
-      );
-      fallbackTime = end + 0.1;
-      blockIndex++;
-    }
-
-    return blocks.join("\n");
-  }, [formatSrtTime]);
-
-  const handleDownloadConfirm = useCallback(async () => {
-    if (finalizedEntries.length === 0) return;
+  const downloadTranscript = async (format: "txt" | "srt") => {
+    const lines = lmDockService.getSessionLines();
+    if (lines.length === 0) return;
     setDownloading(true);
-    await new Promise((r) => setTimeout(r, 50));
-
+    await new Promise((resolve) => setTimeout(resolve, 50));
     try {
-      const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
-      let content: string;
-      let mimeType: string;
-      let ext: string;
-
-      if (downloadFormat === "srt") {
-        content = generateSrt(finalizedEntries);
-        mimeType = "application/x-subrip";
-        ext = "srt";
-      } else {
-        content = fullTranscript;
-        mimeType = "text/plain";
-        ext = "txt";
-      }
-
-      const blob = new Blob([content], { type: mimeType });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `transcript-${ts}.${ext}`;
-      a.click();
+      const content = format === "srt" ? buildSrt(lines) : lines.map((line) => line.text).join("\n");
+      const url = URL.createObjectURL(new Blob([content], { type: format === "srt" ? "application/x-subrip" : "text/plain" }));
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = `transcript-${new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19)}.${format}`;
+      link.click();
       URL.revokeObjectURL(url);
-
-      setDownloadModalOpen(false);
-      setDownloadToast(t("verseAi.transcriptDownloaded", { ext: ext.toUpperCase() }));
-      setTimeout(() => setDownloadToast(null), 3000);
+      setDownloadOpen(false);
+      setToast({ message: t("verseAi.transcriptDownloaded", { ext: format.toUpperCase() }), isError: false });
     } catch {
-      setDownloadToast(t("verseAi.downloadFailed"));
-      setTimeout(() => setDownloadToast(null), 3000);
+      setToast({ message: t("verseAi.downloadFailed"), isError: true });
     } finally {
       setDownloading(false);
     }
-  }, [finalizedEntries, downloadFormat, fullTranscript, generateSrt]);
+  };
 
-  // ── Top match: manual selection or the newest reference/quotation ──
-  const topMatch = useMemo(() => {
-    if (selectedCandidate) return selectedCandidate;
-    return snapshot.latestMatch ?? null;
-  }, [selectedCandidate, snapshot.latestMatch]);
-
-  // ── Follow the newest detection when it arrives ──
+  // ── Notices that go away by themselves ──
+  const { inactivityNotice, savedTranscript, translationNotice } = snapshot;
   useEffect(() => {
-    setSelectedCandidate(null);
-  }, [snapshot.latestMatch]);
-
-  // ── Detected references list (top match + queue + suggestions, deduplicated) ──
-  const detectedList = useMemo<VoiceBibleCandidate[]>(() => {
-    const seen = new Set<string>();
-    const list: VoiceBibleCandidate[] = [];
-
-    const add = (item: VoiceBibleCandidate | null | undefined) => {
-      if (!item) return;
-      const key = `${item.book}-${item.chapter}-${item.verse}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        list.push(item);
-      }
-    };
-
-    if (topMatch) {
-      add(topMatch);
-    }
-    for (const c of snapshot.queue) {
-      add(c);
-    }
-    for (const c of snapshot.suggestions) {
-      add(c);
-    }
-    return list;
-  }, [topMatch, snapshot.queue, snapshot.suggestions]);
-
-  // ── Active verse for preview panel ──
-  const activePreview = useMemo(() => {
-    return selectedCandidate || topMatch || detectedList[0] || null;
-  }, [selectedCandidate, topMatch, detectedList]);
-
-  // ── Resolve full scripture passage for active preview ──
+    if (!inactivityNotice) return;
+    const timer = window.setTimeout(() => lmDockService.clearInactivityNotice(), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [inactivityNotice]);
   useEffect(() => {
-    if (!activePreview) {
-      setResolvedPreviewText("");
-      setLoadingPreview(false);
-      return;
-    }
-    let cancelled = false;
-    setLoadingPreview(true);
-    resolveScriptureProjection(activePreview, activePreview.translation || "KJV")
-      .then((res) => {
-        if (!cancelled) {
-          setResolvedPreviewText(res.snippet || activePreview.snippet || "");
-          setLoadingPreview(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setResolvedPreviewText(activePreview.snippet || "");
-          setLoadingPreview(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activePreview?.book, activePreview?.chapter, activePreview?.verse, activePreview?.endVerse, activePreview?.translation]);
+    if (!savedTranscript) return;
+    const timer = window.setTimeout(() => lmDockService.clearSavedTranscript(), 12_000);
+    return () => window.clearTimeout(timer);
+  }, [savedTranscript]);
 
-  // ── Copy verse to clipboard with full text resolution and robust OS fallback ──
-  const handleCopyVerse = useCallback(async (candidate?: VoiceBibleCandidate | null) => {
-    const target = candidate || activePreview || topMatch;
-    if (!target) return;
+  // ── What to say out loud to a screen reader ──
+  const listeningText = reconnecting
+    ? "Reconnecting. Your verses are kept."
+    : isListening ? t("verseAi.listening") : isConnecting ? t("verseAi.connecting") : "Not listening";
+  const latestLabel = snapshot.latestMatch?.label;
 
-    let textToCopy = `${target.label} (${target.translation || "KJV"})\n${target.snippet || ""}`.trim();
-    try {
-      const settings = loadLmSettings();
-      const resolved = await resolveScriptureProjection(target, target.translation || settings.translation);
-      if (resolved?.snippet) {
-        textToCopy = `${resolved.label} (${resolved.translation || "KJV"})\n${resolved.snippet}`.trim();
-      }
-    } catch {
-      // Fallback
-    }
+  const outputText = outputRunning ? "Output on" : obsConnected ? "OBS connected through the Dock" : "Output not connected";
+  const micLabel = mics.find((mic) => mic.id === selectedMic)?.label ?? t("verseAi.noMicrophone");
+  const startBlocked = !planLocked && !hasCredits ? t("verseAi.noCredits") : noMic ? "Connect a microphone first" : "";
+  const verseOnOutput = outputRunning ? verseKey(output.screen.verse) : "";
+  const freeAllowance = `Free accounts can use Verse AI for ${FREE_SPEECH_TO_SCRIPTURE_MINUTES} minutes each day and ${FREE_SPEECH_TO_SCRIPTURE_SUNDAY_MINUTES} minutes on Sundays.`;
 
-    const ok = await copyToClipboardRobust(textToCopy);
-    if (ok) {
-      setCopiedVerseRef(target.label);
-      setTimeout(() => {
-        setCopiedVerseRef((cur) => (cur === target.label ? null : cur));
-      }, 2000);
-    }
-  }, [activePreview, topMatch]);
-
-  const handleCopyReferenceOnly = useCallback(async (candidate?: VoiceBibleCandidate | null) => {
-    const target = candidate || activePreview || topMatch;
-    if (!target) return;
-    const ok = await copyToClipboardRobust(target.label);
-    if (ok) {
-      setCopiedVerseRef(`ref-${target.label}`);
-      setTimeout(() => {
-        setCopiedVerseRef((cur) => (cur === `ref-${target.label}` ? null : cur));
-      }, 2000);
-    }
-  }, [activePreview, topMatch]);
-
-  // ── Filter transcript entries by search ──
-  const filteredEntries = useMemo(() => {
-    if (!transcriptSearch.trim()) return snapshot.entries;
-    const q = transcriptSearch.trim();
-    return snapshot.entries.filter((e) => fuzzyMatch(q, e.text));
-  }, [snapshot.entries, transcriptSearch]);
-
-  const visibleEntries = useMemo(() => filteredEntries.slice(-120), [filteredEntries]);
-  const hiddenEntryCount = Math.max(0, filteredEntries.length - visibleEntries.length);
-
-  // ── Scripture engine active ──
-  const _scriptureActive = isListening || snapshot.suggestions.length > 0 || snapshot.queue.length > 0;
-  void _scriptureActive;
-
-  const isBroadcastConnected = obsConnected;
-  const perf = performanceMonitor.current;
-  const diagnostics = lmDiagnostics;
-  const websocketCount = obsConnected ? 1 : 0;
+  const startButton = (
+    <button type="button" className="app-btn app-btn--primary vai-start" onClick={startOrExplain} disabled={checkingAccess || Boolean(startBlocked)} title={startBlocked || undefined}>
+      {checkingAccess ? <span className="vai-spinner" /> : startBlocked === t("verseAi.noCredits") ? <Lock size={16} /> : <Mic size={16} />}
+      {checkingAccess ? t("verseAi.checkingAccess") : startBlocked === t("verseAi.noCredits") ? startBlocked : t("verseAi.startListening")}
+    </button>
+  );
 
   return (
-    <div className="sts3-root">
-      {/* ── Header ── */}
-      <header className="sts3-header">
-        <div className="sts3-header-left">
-          <div className="sts3-logo-box">
-            <Mic size={18} />
-          </div>
-          <div>
-            <div className="sts3-header-title">Verse AI</div>
-            <div className="sts3-header-sub">{t("verseAi.headerDesc", "Real-time speech to scripture detection & OBS broadcast")}</div>
-            {effectivePlan === "free" && (
-              <div className="sts3-plan-badge">
-                Free plan: {FREE_SPEECH_TO_SCRIPTURE_MINUTES}m daily · {FREE_SPEECH_TO_SCRIPTURE_SUNDAY_MINUTES}m Sundays
-              </div>
-            )}
-          </div>
+    <div className="vai-root">
+      <header className="vai-header">
+        <div className="vai-header__title">
+          <h1>Verse AI</h1>
+          <p>{t("verseAi.headerDesc", "Finds the verse as it is spoken, for OBS and vMix")}</p>
         </div>
-        <div className="sts3-header-right">
-          {/* Quick links: Transcripts library & New Session */}
-          <button
-            type="button"
-            className="sts3-header-icon-btn"
-            style={{ width: "auto", padding: "6px 12px", gap: "6px", display: "inline-flex", fontSize: "0.82rem", borderRadius: "var(--radius)" }}
-            onClick={() => navigate("/transcripts")}
-            title="View all saved transcripts"
-          >
-            <FileText size={15} />
-            <span>Transcripts</span>
-          </button>
-
-          {!canStopListening && (snapshot.entries.length > 0 || snapshot.suggestions.length > 0) && (
-            <button
-              type="button"
-              className="sts3-header-icon-btn"
-              style={{ width: "auto", padding: "6px 12px", gap: "6px", display: "inline-flex", fontSize: "0.82rem", borderRadius: "var(--radius)" }}
-              onClick={() => {
-                lmDockService.stopListening();
-                setElapsed(0);
-              }}
-              title="Start a new speech session"
-            >
-              <RotateCcw size={15} />
-              <span>New Session</span>
-            </button>
-          )}
-
+        <div className="vai-header__actions">
+          <button type="button" className="app-btn" onClick={() => setShowGuide(true)}><HelpCircle size={14} /> <span>Show on screen</span></button>
+          <button type="button" className="app-btn" onClick={() => navigate("/transcripts")}><FileText size={14} /> <span>Transcripts</span></button>
           <CreditsDisplay userId={user?.id} />
-          <button
-            className={`sts3-btn sts3-btn-hero ${canStopListening ? "sts3-btn--red" : "sts3-btn--primary"}`}
-            onClick={canStopListening ? handleStop : handleStart}
-            disabled={checkingAccess || (!canStopListening && !hasCredits)}
-            title={isConnecting ? `${t("verseAi.connecting")} (${t("verseAi.cancel")})` : !canStopListening && !hasCredits ? t("verseAi.noCredits") : canStopListening ? t("verseAi.stopListening") : t("verseAi.startListening")}>
-            {canStopListening ? (
-              isConnecting ? (
-                <><span className="sts3-spinner" /> {t("verseAi.connecting")}</>
-              ) : (
-                <><StopCircle size={18} /> {t("verseAi.stopListening")}</>
-              )
-            ) : checkingAccess ? (
-              <><span className="sts3-spinner" /> {t("verseAi.checkingAccess")}</>
-            ) : !hasCredits ? (
-              <><Lock size={18} /> {t("verseAi.noCredits")}</>
-            ) : (
-              <><Mic size={18} /> {t("verseAi.showInObs", "Start Listening")}</>
-            )}
-          </button>
+          {inSession ? (
+            <button type="button" className="app-btn vai-stop" onClick={() => setShowStopConfirm(true)}><StopCircle size={16} /> {t("verseAi.stopListening")}</button>
+          ) : isConnecting ? (
+            <button type="button" className="app-btn" onClick={() => lmDockService.stopListening()}><span className="vai-spinner" /> {t("verseAi.cancel")}</button>
+          ) : startButton}
         </div>
       </header>
 
-      {/* ── Transcript generated banner ── */}
-      {generatedTranscriptId && (
-        <div
-          className="sts3-transcript-banner"
-          onClick={() => navigate(`/transcripts/${generatedTranscriptId}`)}
-        >
-          <CheckCircle size={15} />
-          <span>{t("verseAi.transcriptGenerated")}</span>
-          <span className="sts3-transcript-banner-link">{t("verseAi.clickToView")}</span>
+      <div className="vai-status">
+        <span className={`vai-pill${isListening ? " is-on" : reconnecting ? " is-warn" : ""}`}>
+          {reconnecting || isConnecting ? <span className="vai-spinner" /> : <i className="vai-dot" aria-hidden="true" />}
+          {listeningText}
+          {inSession && <SessionTimer startedAt={startedAt} />}
+        </span>
+        <span className={`vai-pill${outputRunning || obsConnected ? " is-on" : ""}`}><i className="vai-dot" aria-hidden="true" />{outputText}</span>
+        {auto && <span className="vai-pill is-auto">Sending automatically</span>}
+        {effectivePlan === "free" && <span className="vai-status__note">Free plan: {FREE_SPEECH_TO_SCRIPTURE_MINUTES} minutes a day, {FREE_SPEECH_TO_SCRIPTURE_SUNDAY_MINUTES} on Sundays</span>}
+      </div>
+      <div className="vai-sr" role="status" aria-live="polite">{listeningText}</div>
+      <div className="vai-sr" role="status" aria-live="polite">{latestLabel ? `Heard ${latestLabel}` : ""}</div>
+      <div className="vai-sr" role="status" aria-live="polite">{verseOnOutput ? `${output.screen.verse?.label} is on the output` : ""}</div>
+
+      {!isOnline && (
+        <div className="app-banner app-banner--warning vai-banner" role="alert">
+          <div className="app-banner__content">
+            <WifiOff size={16} />
+            <span>{inSession ? "No internet. Verse AI will carry on by itself when it is back. Your verses and transcript are kept." : t("verseAi.offlineDesc")}</span>
+          </div>
         </div>
       )}
 
+      <VerseAiDiagnostics obsConnected={obsConnected} />
 
-
-      {/* ── Connection Lost Banner ── */}
-      {connectionLostBanner && isOffline && isListening && (
-        <div className="sts3-connection-lost-banner">
-          <WifiOff size={18} />
-          <div className="sts3-connection-lost-text">
-            <strong>{t("verseAi.connectionLost")}</strong>
-            <span>{t("verseAi.connectionLostDesc")}</span>
-          </div>
-          {snapshot.status === "connecting" && (
-            <span className="sts3-reconnecting">
-              <span className="sts3-spinner sts3-spinner--small" /> {t("verseAi.reconnecting")}
-            </span>
-          )}
-        </div>
-      )}
-
-      {/* ── Offline Banner ── */}
-      {isOffline && !connectionLostBanner && (
-        <div className="sts3-offline-banner">
-          <Radio size={16} />
-          <span>{t("verseAi.offlineDesc")}</span>
-          {whisperStatus === "loading" && <span className="sts3-banner-status">{t("verseAi.loadingModel")}</span>}
-          {whisperStatus === "ready" && <span className="sts3-banner-status sts3-banner-status--ready">{t("verseAi.ready")}</span>}
-        </div>
-      )}
-
-      {showDiagnostics && (
-        <section
-          aria-label="Speech diagnostics"
-          style={{
-            position: "fixed",
-            right: 16,
-            bottom: 16,
-            zIndex: 1200,
-            width: 360,
-            maxWidth: "calc(100vw - 32px)",
-            border: "1px solid var(--border)",
-            borderRadius: 14,
-            background: "var(--surface)",
-            boxShadow: "0 18px 60px rgba(0, 0, 0, 0.35)",
-            color: "var(--text)",
-            padding: 14,
-            backdropFilter: "blur(10px)",
-          }}
-        >
-          <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12, marginBottom: 12 }}>
-            <div>
-              <div style={{ fontSize: "0.8rem", letterSpacing: "0.08em", textTransform: "uppercase", color: "var(--text-muted)" }}>
-                Hidden Diagnostics
-              </div>
-              <div style={{ fontSize: "1rem", fontWeight: 700 }}>Speech-to-Scripture</div>
-            </div>
-            <button
-              type="button"
-              onClick={() => setShowDiagnostics(false)}
-              style={{
-                border: "1px solid var(--border)",
-                background: "transparent",
-                color: "var(--text-muted)",
-                borderRadius: 999,
-                padding: "4px 10px",
-                fontSize: "0.75rem",
-                cursor: "pointer",
-              }}
-            >
-              Close
-            </button>
-          </div>
-
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 10 }}>
-            <div style={{ padding: 10, borderRadius: 12, background: "var(--surface-raised)" }}>
-              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>RAM Usage</div>
-              <div style={{ fontSize: "1.05rem", fontWeight: 700 }}>
-                {performanceMonitor.memorySupported ? `${perf.heapUsedMB} MB` : "Unsupported"}
-              </div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                {performanceMonitor.memorySupported && perf.heapLimitMB > 0 ? `of ${perf.heapLimitMB} MB` : "performance.memory unavailable"}
-              </div>
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 12, background: "var(--surface-raised)" }}>
-              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>CPU / Render</div>
-              <div style={{ fontSize: "1.05rem", fontWeight: 700 }}>{perf.fps} FPS</div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                {perf.avgFrameMs} ms/frame
-              </div>
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 12, background: "var(--surface-raised)" }}>
-              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>Open Socket Count</div>
-              <div style={{ fontSize: "1.05rem", fontWeight: 700 }}>{websocketCount}</div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                OBS {obsConnected ? "connected" : "disconnected"} · Speech Sync {snapshot.status !== "idle" ? "active" : "idle"}
-              </div>
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 12, background: "var(--surface-raised)" }}>
-              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>Audio Context Count</div>
-              <div style={{ fontSize: "1.05rem", fontWeight: 700 }}>0</div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                Mic capture runs in Rust, not the browser
-              </div>
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 12, background: "var(--surface-raised)" }}>
-              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>Recognition Sessions</div>
-              <div style={{ fontSize: "1.05rem", fontWeight: 700 }}>{snapshot.status !== "idle" ? 1 : 0}</div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                Session token {diagnostics.sessionToken}
-              </div>
-            </div>
-
-            <div style={{ padding: 10, borderRadius: 12, background: "var(--surface-raised)" }}>
-              <div style={{ fontSize: "0.72rem", color: "var(--text-muted)", marginBottom: 4 }}>Active Timers</div>
-              <div style={{ fontSize: "1.05rem", fontWeight: 700 }}>{diagnostics.activeTimers}</div>
-              <div style={{ fontSize: "0.75rem", color: "var(--text-muted)" }}>
-                poll, pause, quote search, interim search
-              </div>
-            </div>
-          </div>
-
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 12, fontSize: "0.75rem", color: "var(--text-muted)" }}>
-            <span>Entries: {diagnostics.entryCount}</span>
-            <span>Queue: {diagnostics.queueCount}</span>
-            <span>Suggestions: {diagnostics.suggestionCount}</span>
-            <span>Finalized chunks: {diagnostics.finalizedChunkCount}</span>
-          </div>
-        </section>
-      )}
-
-      {/* ── Main Layout ── */}
-      <div className="sts3-main">
-        {/* ── Row 1: 50/50 split ── */}
-        <div className="sts3-main-row1">
-          {/* ── Left: Live Transcript ── */}
-          <aside className="sts3-sidebar">
-            <div className="sts3-sidebar-header">
-              <MacSelect
-                options={mics.map((mic) => ({ value: mic.id, label: mic.label }))}
-                value={selectedMic}
-                onChange={(micId) => {
-                  track("sts_mic_changed", { mic: micId });
-                  selectMic(micId);
-                }}
-                onReload={() => void enumerateMics()}
-                ariaLabel={t("verseAi.selectMicrophone")}
-                quickStartLabel={t("verseAi.quickStart")}
-                allDevicesLabel={t("verseAi.allDevices")}
-                reloadLabel={t("verseAi.reloadDevices")}
-                loadingLabel={t("verseAi.loadingMics")}
-                placeholder={t("verseAi.noMicrophone")}
-                emptyLabel={t("verseAi.noMicrophonesFound")}
-                loading={micLoading}
-                disabled={isListening || isConnecting}
-              />
-              <div className="sts3-timer">
-                {formatTimerDisplay(elapsed)}
-              </div>
-              <div className="sts3-header-actions">
-                <button
-                  className={`sts3-header-icon-btn${copyToast ? " sts3-header-icon-btn--active" : ""}`}
-                  onClick={handleCopyTranscript}
-                  disabled={!fullTranscript}
-                  title={t("verseAi.copyTranscriptTitle")}
-                >
-                  {copyToast ? <Check size={14} /> : <Copy size={14} />}
-                </button>
-                <button
-                  className="sts3-header-icon-btn"
-                  onClick={() => setDownloadModalOpen(true)}
-                  disabled={!fullTranscript}
-                  title={t("verseAi.downloadTranscriptTitle")}
-                >
-                  <Download size={14} />
-                </button>
-              </div>
-            </div>
-            <div className="sts3-header-mic-status">
-              <div className="sts3-status-pills">
-                <span className={`sts3-pill${isListening ? " sts3-pill--on" : ""}`}>
-                  <span className="sts3-pill__dot" />
-                  {isListening ? t("verseAi.listening") : t("verseAi.stopped")}
-                </span>
-                <span className={`sts3-pill${isBroadcastConnected ? " sts3-pill--on" : " sts3-pill--warn"}`}>
-                  <Radio size={12} />
-                  {isBroadcastConnected ? t("verseAi.broadcastConnected") : t("verseAi.broadcastDisconnected")}
-                </span>
-              </div>
-              <div className="sts3-sens" title={t("verseAi.micGainTitle", "Microphone Sensitivity / Boost (50% - 400%)")}>
-                <div className="sts3-sens__row">
-                  <Mic size={13} className="sts3-sens__icon" />
-                  <span className="sts3-sens__label">{t("verseAi.micSensitivity", "Mic sensitivity")}</span>
-                  <input
-                    type="range"
-                    min="50"
-                    max="400"
-                    step="25"
-                    value={inputGain}
-                    onChange={(e) => handleGainChange(Number(e.target.value))}
-                    className="sts3-gain-slider"
-                    style={{ "--sts3-fill": `${((inputGain - 50) / 350) * 100}%` } as CSSProperties}
-                    aria-label="Microphone Sensitivity Boost"
-                  />
-                  <span className="sts3-sens__value">{inputGain}%</span>
-                </div>
-                <MicLevelMeter active={isListening} />
-              </div>
-            </div>
-
-            {/* Search */}
-            <div className="sts3-search-box">
-              <Search size={13} className="sts3-search-icon" />
-              <input
-                className="sts3-search-input"
-                type="text"
-                placeholder={t("verseAi.searchTranscript")}
-                value={transcriptSearch}
-                onChange={(e) => setTranscriptSearch(e.target.value)}
-              />
-            </div>
-
-            <div className="sts3-sidebar-title">
-              {isListening && <span className="sts3-live-badge">{t("verseAi.live")}</span>}
-              {t("verseAi.liveTranscript")}
-            </div>
-
-            <div
-              className={`sts3-transcript-toggle${transcriptCollapsed ? " sts3-transcript-toggle--collapsed" : ""}`}
-              onClick={() => setTranscriptCollapsed((c) => !c)}
-            >
-              <span>{t("verseAi.liveTranscriptLabel")}</span>
-              <ChevronDown size={14} />
-            </div>
-
-            <div className={`sts3-transcript-list${transcriptCollapsed ? " sts3-transcript-collapsed" : ""}`} ref={transcriptRef} onScroll={handleTranscriptScroll}>
-              {/* Empty state */}
-              {filteredEntries.length === 0 && !isListening && (
-                <div className="sts3-transcript-empty">
-
-                  <p className="sts3-transcript-empty-text">
-                    {t("verseAi.transcriptEmpty")}
-                  </p>
-
-                </div>
-              )}
-
-              {/* Transcript entries */}
-              {hiddenEntryCount > 0 && (
-                <div className="sts3-transcript-item sts3-transcript-item--placeholder">
-                  <div className="sts3-transcript-time"></div>
-                  <div className="sts3-transcript-text-wrap">
-                    <div className="sts3-t-dot" />
-                    <div className="sts3-transcript-text sts3-transcript-text--muted">
-                      Showing latest {visibleEntries.length} of {filteredEntries.length} transcript lines
+      <div className={`vai-main${inSession ? " is-listening" : ""}`}>
+        <div className="vai-scroll">
+          <div className="vai-left">
+            <section className="vai-panel vai-setup" aria-label="Setup">
+              <button type="button" className="vai-setup__head" aria-expanded={setupOpen} onClick={() => setSetupOpen((open) => !open)}>
+                <Mic size={16} aria-hidden="true" />
+                <span className="vai-setup__summary">{setupOpen ? "Setup" : micLabel}</span>
+                <ChevronDown size={14} aria-hidden="true" />
+              </button>
+              <MicLevelMeter active={isListening} />
+              {setupOpen && (
+                <div className="vai-setup__body">
+                  <div ref={micRowRef}>
+                    <MacSelect
+                      options={mics.map((mic) => ({ value: mic.id, label: mic.label }))}
+                      value={selectedMic}
+                      onChange={(micId) => {
+                        track("sts_mic_changed", { mic: micId });
+                        selectMic(micId);
+                      }}
+                      onReload={() => void enumerateMics()}
+                      ariaLabel={t("verseAi.selectMicrophone")}
+                      quickStartLabel={t("verseAi.quickStart")}
+                      allDevicesLabel={t("verseAi.allDevices")}
+                      reloadLabel={t("verseAi.reloadDevices")}
+                      loadingLabel={t("verseAi.loadingMics")}
+                      placeholder={t("verseAi.noMicrophone")}
+                      emptyLabel={t("verseAi.noMicrophonesFound")}
+                      loading={micLoading}
+                      disabled={inSession || isConnecting}
+                    />
+                  </div>
+                  {noMic && (
+                    <div className="vai-held">
+                      <span>No microphone found. Connect one, then check again.</span>
+                      <button type="button" className="app-btn" onClick={() => void enumerateMics()}>Check again</button>
                     </div>
-                  </div>
-                </div>
-              )}
-
-              {visibleEntries.map((entry, index) => (
-                <TranscriptRow
-                  key={entry.id}
-                  entry={entry}
-                  isActive={index === visibleEntries.length - 1 && entry.finalized}
-                  isCopied={copiedId === entry.id}
-                  elapsed={entry.startTime ? 0 : elapsed}
-                  copiedLabel={t("verseAi.copiedLabel")}
-                  onCopy={handleCopyLine}
-                />
-              ))}
-
-              {/* Listening placeholder */}
-              {isListening && (
-                <div className="sts3-transcript-item sts3-transcript-item--placeholder">
-                  <div className="sts3-transcript-time"></div>
-                  <div className="sts3-transcript-text-wrap">
-                    <div className="sts3-t-dot sts3-t-dot--live" />
-                    <div className="sts3-transcript-text sts3-transcript-text--muted">
-                      {t("verseAi.listeningForSegment")}
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-            <VerseAiOutputCard verse={activePreview} />
-          </aside>
-
-          {/* ── Center: Detected Scriptures (Enlarged Cards) ── */}
-          <section className="sts3-detected-panel" aria-label="Detected Scriptures">
-            <div className="sts3-detected-header">
-              <div className="sts3-detected-header-left">
-                <BookOpen size={16} />
-                <span>{t("verseAi.detectedScriptures", "Detected Scriptures")}</span>
-                {detectedList.length > 0 && (
-                  <span className="sts3-detected-count">{detectedList.length}</span>
-                )}
-              </div>
-              <div className="sts3-detected-header-actions">
-                <button
-                  type="button"
-                  className="app-btn sts3-guide-btn"
-                  onClick={() => setShowObsGuideModal(true)}
-                  title="How to display on OBS Studio"
-                >
-                  <ExternalLink size={13} />
-                  <span>OBS Setup Guide</span>
-                </button>
-              </div>
-            </div>
-
-            <div className="sts3-detected-list">
-              {detectedList.length === 0 ? (
-                <div className="sts3-detected-empty">
-                  <div className="sts3-detected-empty-icon">
-                    <BookOpen size={24} />
-                  </div>
-                  <h4 className="sts3-detected-empty-title">
-                    {isListening
-                      ? t("verseAi.listeningForScripture", "Listening for Scripture...")
-                      : t("verseAi.startToDetect", "No Scriptures Detected Yet")}
-                  </h4>
-                  <p className="sts3-detected-empty-desc">
-                    {isListening
-                      ? "Speak or quote scripture into your microphone. Detected verses will appear here automatically."
-                      : "Start listening to detect Bible verses in real-time speech."}
-                  </p>
-                  {!isListening && (
-                    <button
-                      type="button"
-                      className="sts3-btn sts3-btn-hero sts3-btn--primary"
-                      onClick={handleStart}
-                      disabled={checkingAccess || !hasCredits}
-                      style={{ marginTop: "16px", gap: "10px" }}
-                    >
-                      <Mic size={18} />
-                      <span>{t("verseAi.showInObs", "Start Listening")}</span>
-                    </button>
                   )}
-                </div>
-              ) : (
-                detectedList.map((candidate, i) => {
-                  const isTop = topMatch?.book === candidate.book && topMatch?.chapter === candidate.chapter && topMatch?.verse === candidate.verse;
-                  const isSelected = activePreview?.book === candidate.book && activePreview?.chapter === candidate.chapter && activePreview?.verse === candidate.verse;
-                  const isCopied = copiedVerseRef === candidate.label;
-
-                  return (
-                    <div
-                      key={`card-${candidate.book}-${candidate.chapter}-${candidate.verse}-${i}`}
-                      className={`sts3-detected-card ${isTop ? "sts3-detected-card--top" : ""} ${isSelected ? "sts3-detected-card--selected" : ""}`}
-                      onClick={() => setSelectedCandidate(candidate)}
-                    >
-                      <div className="sts3-card-top-row">
-                        <div className="sts3-card-ref-group">
-                          <span className="sts3-card-ref-title">{candidate.label}</span>
-                          {isTop && (
-                            <span className="sts3-card-badge-top">
-                              {t("verseAi.topMatch", "Top Match")}
-                            </span>
-                          )}
-                          {isSelected && (
-                            <span className="sts3-card-badge-preview">
-                              Previewing
-                            </span>
-                          )}
-                          <span className="sts3-card-version-tag">
-                            {candidate.translation || "KJV"}
-                          </span>
-                        </div>
-
-                        <div className="sts3-card-actions">
-                          <button
-                            type="button"
-                            className={`sts3-card-action-btn ${isCopied ? "sts3-card-action-btn--copied" : ""}`}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              void handleCopyVerse(candidate);
-                            }}
-                            title="Copy scripture to clipboard"
-                          >
-                            {isCopied ? <Check size={14} /> : <Copy size={14} />}
-                          </button>
-                        </div>
-                      </div>
-
-                      <p className="sts3-card-snippet">
-                        &ldquo;{candidate.snippet}&rdquo;
-                      </p>
-
-                      <div className="sts3-card-footer">
-                        <span>{Math.round(candidate.confidence * 100)}% match</span>
-                        <span className="sts3-card-click-hint">Click to preview →</span>
-                      </div>
-                    </div>
-                  );
-                })
-              )}
-            </div>
-          </section>
-
-          {/* ── Right: Scripture Preview Panel ── */}
-          <aside className="sts3-preview-panel" aria-label="Scripture Preview">
-            <div className="sts3-preview-header">
-              <div className="sts3-preview-header-left">
-                <Eye size={15} />
-                <span>Scripture Preview</span>
-              </div>
-              {activePreview && (
-                <div className="sts3-preview-header-actions">
-                  <button
-                    type="button"
-                    className={`sts3-preview-copy-btn ${copiedVerseRef === activePreview.label ? "sts3-preview-copy-btn--copied" : ""}`}
-                    onClick={() => void handleCopyVerse(activePreview)}
-                    title="Copy full passage"
-                  >
-                    {copiedVerseRef === activePreview.label ? <Check size={13} /> : <Copy size={13} />}
-                    <span>{copiedVerseRef === activePreview.label ? "Copied!" : "Copy"}</span>
-                  </button>
+                  <label className="vai-gain">
+                    <span>{t("verseAi.micSensitivity", "Mic sensitivity")}</span>
+                    <input
+                      type="range"
+                      min="50"
+                      max="400"
+                      step="25"
+                      value={inputGain}
+                      onChange={(e) => handleGainChange(Number(e.target.value))}
+                      style={{ "--vai-fill": `${((inputGain - 50) / 350) * 100}%` } as CSSProperties}
+                    />
+                    <output>{inputGain}%</output>
+                  </label>
+                  <VerseAiOutputCard output={output} onShowGuide={() => setShowGuide(true)} />
                 </div>
               )}
-            </div>
+            </section>
+            <LiveTranscript
+              entries={snapshot.entries}
+              listening={isListening}
+              onCopyText={copyToClipboardRobust}
+              onCopyAll={copyTranscript}
+              onDownload={() => setDownloadOpen(true)}
+            />
+          </div>
 
-            <div className="sts3-preview-body">
-              {!activePreview ? (
-                <div className="sts3-preview-empty">
-                  <div className="sts3-preview-empty-icon">
-                    <BookOpen size={22} />
-                  </div>
-                  <div className="sts3-preview-empty-title">No Verse Selected</div>
-                  <div className="sts3-preview-empty-desc">
-                    Click any detected verse in the center column to preview the complete scripture passage and copy it.
-                  </div>
-                </div>
-              ) : (
-                <div className="sts3-preview-content">
-                  <div className="sts3-preview-meta-row">
-                    <div className="sts3-preview-title-wrap">
-                      <h3 className="sts3-preview-title">{activePreview.label}</h3>
-                      <span className="sts3-card-version-tag">
-                        {activePreview.translation || "KJV"}
-                      </span>
-                      <span className="sts3-preview-confidence-tag">
-                        {Math.round(activePreview.confidence * 100)}% match
-                      </span>
-                    </div>
-                  </div>
+          <DetectedVerses
+            verses={selection.list}
+            latestKey={latestKey}
+            shownKey={verseKey(shown)}
+            onScreenKey={verseOnOutput}
+            title={t("verseAi.detectedScriptures", "Detected verses")}
+            latestLabel="Latest"
+            onPick={choose}
+            onRemove={removeVerse}
+            empty={(
+              <>
+                <Mic size={26} aria-hidden="true" />
+                <h3>{inSession ? "Listening for verses" : "Ready when the message starts"}</h3>
+                <p>{inSession
+                  ? "Say a reference such as “John 3:16”, or quote a verse. It will show here."
+                  : noMic ? "Connect a microphone, then start listening." : "Choose your microphone, then start listening. Verses show here as they are spoken."}
+                </p>
+              </>
+            )}
+          />
 
-                  <div className="sts3-preview-text-box">
-                    {loadingPreview ? (
-                      <div className="sts3-preview-loading">
-                        <span className="sts3-preview-spinner" />
-                        <span>Loading passage...</span>
-                      </div>
-                    ) : (
-                      <blockquote className="sts3-preview-passage">
-                        &ldquo;{resolvedPreviewText || activePreview.snippet || ""}&rdquo;
-                      </blockquote>
-                    )}
-                  </div>
-
-                  <div className="sts3-preview-actions-row">
-                    <button
-                      type="button"
-                      className={`sts3-preview-main-copy-btn ${copiedVerseRef === activePreview.label ? "sts3-preview-main-copy-btn--copied" : ""}`}
-                      onClick={() => void handleCopyVerse(activePreview)}
-                    >
-                      {copiedVerseRef === activePreview.label ? <Check size={15} /> : <Copy size={15} />}
-                      <span>
-                        {copiedVerseRef === activePreview.label
-                          ? "Passage Copied to Clipboard"
-                          : "Copy Full Passage"}
-                      </span>
-                    </button>
-                    <button
-                      type="button"
-                      className={`sts3-preview-sub-copy-btn ${copiedVerseRef === `ref-${activePreview.label}` ? "sts3-preview-sub-copy-btn--copied" : ""}`}
-                      onClick={() => void handleCopyReferenceOnly(activePreview)}
-                    >
-                      {copiedVerseRef === `ref-${activePreview.label}` ? <Check size={13} /> : <BookOpen size={13} />}
-                      <span>
-                        {copiedVerseRef === `ref-${activePreview.label}`
-                          ? "Reference Copied!"
-                          : "Copy Reference Only"}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          </aside>
+          <VersePreview
+            verse={shown}
+            held={Boolean(pick?.held)}
+            manual={Boolean(pick?.manual)}
+            waiting={waiting}
+            defaultTranslation={loadLmSettings().translation}
+            onChoose={choose}
+            onShowWaiting={release}
+            onRelease={release}
+          />
         </div>
+
+        <VerseActions
+          verse={shown}
+          output={output}
+          locked={planLocked}
+          copied={copiedVerse}
+          onProject={(verse) => void handleProject(verse)}
+          onCopyVerse={() => void copyVerse()}
+          onCopyReference={() => void copyReference()}
+          onSetUp={() => openSetup(() => document.getElementById("vao-connect"))}
+          onShowGuide={() => setShowGuide(true)}
+        />
       </div>
 
-      {/* ── Footer ── */}
+      <div className="vai-notices">
+        {savedTranscript && (
+          <Notice icon={<CheckCircle size={16} />} onDismiss={() => lmDockService.clearSavedTranscript()}>
+            {savedTranscript.synced ? t("verseAi.transcriptSaved") : t("verseAi.savedLocallyCloudFailed")}
+            <button type="button" className="app-btn" onClick={() => navigate(`/transcripts/${savedTranscript.id}`)}>View</button>
+          </Notice>
+        )}
+        {translationNotice && (
+          <Notice icon={<Info size={16} />} testId="sts-translation-notice" onDismiss={() => lmDockService.clearTranslationNotice()}>{translationNotice}</Notice>
+        )}
+        {inactivityNotice && (
+          <Notice icon={<Clock size={16} />} onDismiss={() => lmDockService.clearInactivityNotice()}>{inactivityNotice}</Notice>
+        )}
+        {toast && (
+          <Notice icon={toast.isError ? <AlertTriangle size={16} /> : <CheckCircle size={16} />} onDismiss={() => setToast(null)}>{toast.message}</Notice>
+        )}
+      </div>
 
-
-      {/* ── Audio Level Bar ── */}
-      {isListening && (
-        <MicLevelBar />
+      {downloadOpen && (
+        <DownloadDialog lineCount={lmDockService.getSessionLines().length} busy={downloading} onCancel={() => setDownloadOpen(false)} onDownload={(format) => void downloadTranscript(format)} />
       )}
-
-      {/* ── Search Telemetry (dev mode only) ── */}
-      {isListening && import.meta.env.DEV && snapshot.telemetry && snapshot.telemetry.searchCount > 0 && (
-        <div className="sts3-telemetry">
-          <div className="sts3-telemetry-row">
-            <span className="sts3-telemetry-label">{t("verseAi.searches")}:</span>
-            <span className="sts3-telemetry-value">{snapshot.telemetry.searchCount}</span>
-          </div>
-          <div className="sts3-telemetry-row">
-            <span className="sts3-telemetry-label">{t("verseAi.searchToResults")}:</span>
-            <span className="sts3-telemetry-value">{snapshot.telemetry.searchToResultsMs}ms</span>
-          </div>
-          <div className="sts3-telemetry-row">
-            <span className="sts3-telemetry-label">{t("verseAi.avgLatency")}:</span>
-            <span className="sts3-telemetry-value">{snapshot.telemetry.avgLatencyMs}ms</span>
-          </div>
-        </div>
-      )}
-
-      {/* ── Toasts ── */}
-      {downloadToast && (
-        <div className="sts3-toast sts3-toast--success">
-          <Check size={14} /> {downloadToast}
-        </div>
-      )}
-      {saveToast && (
-        <div className={`sts3-toast ${saveToast.isError ? "sts3-toast--error" : "sts3-toast--success"}`}>
-          {saveToast.isError ? <span>⚠</span> : <Check size={14} />} {saveToast.message}
-        </div>
-      )}
-
-      {/* ── Download Modal ── */}
-      {downloadModalOpen && (
-        <div className="sts3-modal-overlay" onClick={() => !downloading && setDownloadModalOpen(false)}>
-          <div className="sts3-modal" onClick={(e) => e.stopPropagation()}>
-            <div className="sts3-modal-header">
-              <h3 className="sts3-modal-title">{t("verseAi.downloadTranscript")}</h3>
-              <button className="sts3-modal-close" onClick={() => setDownloadModalOpen(false)} disabled={downloading} title={t("verseAi.close")}>✕</button>
-            </div>
-            <div className="sts3-modal-body">
-              <label className="sts3-modal-label">{t("verseAi.selectFormat")}</label>
-              <div
-                className={`sts3-modal-option ${downloadFormat === "txt" ? "sts3-modal-option--active" : ""}`}
-                onClick={() => !downloading && setDownloadFormat("txt")}
-              >
-                <div className="sts3-modal-radio">
-                  <div className={`sts3-modal-radio-dot ${downloadFormat === "txt" ? "sts3-modal-radio-dot--on" : ""}`} />
-                </div>
-                <div className="sts3-modal-option-info">
-                  <span className="sts3-modal-option-name">TXT</span>
-                  <span className="sts3-modal-option-desc">{t("verseAi.plainTextTranscript")}</span>
-                </div>
-              </div>
-              <div
-                className={`sts3-modal-option ${downloadFormat === "srt" ? "sts3-modal-option--active" : ""}`}
-                onClick={() => !downloading && setDownloadFormat("srt")}
-              >
-                <div className="sts3-modal-radio">
-                  <div className={`sts3-modal-radio-dot ${downloadFormat === "srt" ? "sts3-modal-radio-dot--on" : ""}`} />
-                </div>
-                <div className="sts3-modal-option-info">
-                  <span className="sts3-modal-option-name">SRT</span>
-                  <span className="sts3-modal-option-desc">{t("verseAi.subtitlesWithTimestamps")}</span>
-                </div>
-              </div>
-              {finalizedEntries.length > 0 && (
-                <div className="sts3-modal-preview">
-                  <div className="sts3-modal-preview-row">
-                    <span>{t("verseAi.subtitleBlockCount", { count: finalizedEntries.length })}</span>
-                  </div>
-                  <div className="sts3-modal-preview-row">
-                    <span>{t("verseAi.duration")}: {formatTime(elapsed)}</span>
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="sts3-modal-footer">
-              <button className="sts3-modal-btn sts3-modal-btn--ghost" onClick={() => setDownloadModalOpen(false)} disabled={downloading} title={t("verseAi.cancel")}>{t("verseAi.cancel")}</button>
-              <button
-                className="sts3-modal-btn sts3-modal-btn--primary"
-                onClick={() => void handleDownloadConfirm()}
-                disabled={downloading || finalizedEntries.length === 0}
-                title={t("verseAi.generating")}>
-                {downloading ? t("verseAi.generating") : t("verseAi.download")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Stop Confirmation ── */}
-      {showStopConfirm && (
-        <div className="sts3-modal-overlay" onClick={() => setShowStopConfirm(false)}>
-          <div className="sts3-modal sts3-modal--small" onClick={(e) => e.stopPropagation()}>
-            <div className="sts3-modal-header">
-              <h3 className="sts3-modal-title">{t("verseAi.stopListeningTitle")}</h3>
-            </div>
-            <div className="sts3-modal-body">
-              <p className="sts3-modal-text">{t("verseAi.stopListeningConfirm")}</p>
-            </div>
-            <div className="sts3-modal-footer">
-              <button className="sts3-modal-btn sts3-modal-btn--ghost" onClick={() => setShowStopConfirm(false)} title={t("verseAi.cancel")}>{t("verseAi.cancel")}</button>
-              <button className="sts3-modal-btn sts3-modal-btn--danger" onClick={confirmStop} title={t("verseAi.stopListening")}>
-                <StopCircle size={14} /> {t("verseAi.stopListening")}
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Inactivity Prompt Modal ── */}
-      {snapshot.inactivityPrompt?.active && (
-        <div className="sts3-modal-overlay">
-          <div className="sts3-modal sts3-modal--small" onClick={(e) => e.stopPropagation()}>
-            <div className="sts3-modal-header" style={{ display: "flex", alignItems: "center", gap: 10 }}>
-              <Clock size={20} style={{ color: "var(--warning)" }} />
-              <h3 className="sts3-modal-title">Are you still using Voice AI?</h3>
-            </div>
-            <div className="sts3-modal-body">
-              <p className="sts3-modal-text">
-                No speech detected for {snapshot.inactivityPrompt.intervalMinutes} minutes. Voice AI will stop in{" "}
-                <strong>{snapshot.inactivityPrompt.remainingSeconds}s</strong> unless you keep it on.
-              </p>
-            </div>
-            <div className="sts3-modal-footer">
-              <button
-                className="sts3-modal-btn sts3-modal-btn--ghost"
-                onClick={handleInactivityStop}
-                title="No, stop"
-              >
-                No, stop
-              </button>
-              <button
-                className="sts3-modal-btn sts3-modal-btn--primary"
-                onClick={() => lmDockService.confirmStillUsing()}
-                title="Keep listening"
-              >
-                Yes, keep listening
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* ── Bible version not installed ── */}
-      {snapshot.translationNotice && (
-        <div className="sts3-inactivity-toast" role="status" data-testid="sts-translation-notice">
-          <Info size={18} className="sts3-inactivity-toast__icon" />
-          <span>{snapshot.translationNotice}</span>
-          <button
-            className="sts3-inactivity-toast__close"
-            onClick={() => lmDockService.clearTranslationNotice()}
-            title="Dismiss"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* ── Inactivity Notice Toast ── */}
-      {snapshot.inactivityNotice && (
-        <div className="sts3-inactivity-toast">
-          <Clock size={18} className="sts3-inactivity-toast__icon" />
-          <span>{snapshot.inactivityNotice}</span>
-          <button
-            className="sts3-inactivity-toast__close"
-            onClick={() => lmDockService.clearInactivityNotice()}
-            title="Dismiss"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
-      {/* ── Access Denied Modal ── */}
+      {showStopConfirm && <StopDialog onCancel={() => setShowStopConfirm(false)} onStop={stopSession} />}
       {accessDenied && (
-        <div className="sts3-lock-overlay">
-          <div className="sts3-lock-card">
-            {(accessDenied.reason === "subscription_expired" || accessDenied.reason === "trial_expired") && (
-              <>
-                <Zap size={40} style={{ color: "var(--warning)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">
-                  {t(accessDenied.reason === "trial_expired" ? "verseAi.freeTrialEnded" : "verseAi.subscriptionRequired")}
-                </h2>
-                <p className="sts3-lock-desc">
-                  {t(accessDenied.reason === "trial_expired" ? "verseAi.freeTrialEndedDesc" : "verseAi.subscriptionRequiredDesc")}
-                  {" "}
-                  {t("common.upgradePlansStartToday", { amount: "3,500" })}
-                </p>
-                <button
-                  className="sts3-btn sts3-btn--primary"
-                  onClick={() => void openDashboardSubscriptionPlans()}
-                  title={t(accessDenied.reason === "trial_expired" ? "verseAi.chooseAPlan" : "verseAi.manageSubscription")}>
-                  {t(accessDenied.reason === "trial_expired" ? "verseAi.chooseAPlan" : "verseAi.manageSubscription")}
-                </button>
-              </>
-            )}
-            {accessDenied.reason === "device_revoked" && (
-              <>
-                <ShieldAlert size={40} style={{ color: "var(--error)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">{t("verseAi.deviceRemoved")}</h2>
-                <p className="sts3-lock-desc">
-                  {t("verseAi.deviceRemovedDesc")}
-                </p>
-                <button
-                  className="sts3-btn sts3-btn--primary"
-                  onClick={() => {
-                    setAccessDenied(null);
-                    logout();
-                  }}
-                  title={t("verseAi.signOut")}>
-                  {t("verseAi.signOut")}
-                </button>
-              </>
-            )}
-            {accessDenied.reason === "account_suspended" && (
-              <>
-                <Lock size={40} style={{ color: "var(--error)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">{t("verseAi.accountRestricted")}</h2>
-                <p className="sts3-lock-desc">
-                  {t("verseAi.accountRestrictedDesc")}
-                </p>
-                <button
-                  className="sts3-btn sts3-btn--primary"
-                  onClick={() => setAccessDenied(null)}
-                  title={t("verseAi.contactSupport")}>
-                  {t("verseAi.contactSupport")}
-                </button>
-              </>
-            )}
-            {accessDenied.reason === "insufficient_credits" && (
-              <>
-                <Zap size={40} style={{ color: "var(--warning)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">{t("verseAi.insufficientCredits")}</h2>
-                <p className="sts3-lock-desc">
-                  {t("verseAi.insufficientCreditsDesc")}
-                </p>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button
-                    className="sts3-btn sts3-btn--primary"
-                    onClick={() => void openDashboardSubscriptionPlans()}
-                    title={t("verseAi.upgradePlan")}>
-                    {t("verseAi.upgradePlan")}
-                  </button>
-                  <button
-                    className="sts3-btn sts3-btn--ghost"
-                    onClick={() => setAccessDenied(null)}
-                    title={t("verseAi.dismiss")}>
-                    {t("verseAi.dismiss")}
-                  </button>
-                </div>
-              </>
-            )}
-            {accessDenied.reason === "feature_disabled" && (
-              <>
-                <Clock size={40} style={{ color: "var(--warning)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">Paused for maintenance</h2>
-                <p className="sts3-lock-desc">
-                  {accessDenied.message || ADMIN_FEATURE_OFF_MESSAGES.speechToScripture}
-                </p>
-                <button className="sts3-btn sts3-btn--ghost" onClick={() => setAccessDenied(null)} title="Dismiss">Dismiss</button>
-              </>
-            )}
-            {accessDenied.reason === "daily_speech_limit" && accessDenied.paidDailyLimitMinutes != null && (
-              <>
-                <Clock size={40} style={{ color: "var(--warning)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">Daily limit reached</h2>
-                <p className="sts3-lock-desc">
-                  You've used today's {accessDenied.paidDailyLimitMinutes} minutes of Speech to Scripture. It will be available again tomorrow.
-                </p>
-                <button className="sts3-btn sts3-btn--ghost" onClick={() => setAccessDenied(null)} title="Dismiss">Dismiss</button>
-              </>
-            )}
-            {accessDenied.reason === "daily_speech_limit" && accessDenied.paidDailyLimitMinutes == null && (
-              <>
-                <Clock size={40} style={{ color: "var(--warning)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">Daily free allowance used</h2>
-                <p className="sts3-lock-desc">
-                  Free accounts can use Speech to Scripture for {FREE_SPEECH_TO_SCRIPTURE_MINUTES} minutes each day and {FREE_SPEECH_TO_SCRIPTURE_SUNDAY_MINUTES} minutes on Sundays. Your allowance will be available again tomorrow.
-                </p>
-                <div style={{ display: "flex", gap: 8 }}>
-                  <button className="sts3-btn sts3-btn--primary" onClick={() => void openDashboardSubscriptionPlans()} title="View plans">View plans</button>
-                  <button className="sts3-btn sts3-btn--ghost" onClick={() => setAccessDenied(null)} title="Dismiss">Dismiss</button>
-                </div>
-              </>
-            )}
-            {accessDenied.reason === "feature_not_available" && (
-              <>
-                <Lock size={40} style={{ color: "var(--warning)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">{t("verseAi.verseAINotAvailable")}</h2>
-                <p className="sts3-lock-desc">
-                  {t("verseAi.featureNotAvailableDesc")}
-                  {accessDenied.requiredPlan && (
-                    <>
-                      {" "}{t("verseAi.upgradeToUnlock", { plan: accessDenied.requiredPlan.charAt(0).toUpperCase() + accessDenied.requiredPlan.slice(1) })}
-                    </>
-                  )}
-                </p>
-                <button
-                  className="sts3-btn sts3-btn--primary"
-                  onClick={() => void openDashboardSubscriptionPlans()}
-                  title={t("verseAi.viewPlans")}>
-                  {t("verseAi.viewPlans")}
-                </button>
-              </>
-            )}
-            {accessDenied.reason === "internet_verification_required" && (
-              <>
-                <Wifi size={40} style={{ color: "var(--warning)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">{t("verseAi.connectionRequired")}</h2>
-                <p className="sts3-lock-desc">
-                  {t("verseAi.connectionRequiredDesc")}
-                </p>
-                <button
-                  className="sts3-btn sts3-btn--primary"
-                  onClick={() => setAccessDenied(null)}
-                  title={t("verseAi.retry")}>
-                  {t("verseAi.retry")}
-                </button>
-              </>
-            )}
-            {accessDenied.reason === "server_error" && (
-              <>
-                <AlertTriangle size={40} style={{ color: "var(--warning)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">{t("verseAi.serverError")}</h2>
-                <p className="sts3-lock-desc">
-                  {t("verseAi.serverErrorDesc")}
-                </p>
-                <button
-                  className="sts3-btn sts3-btn--primary"
-                  onClick={() => setAccessDenied(null)}
-                  title={t("verseAi.retry")}>
-                  {t("verseAi.retry")}
-                </button>
-              </>
-            )}
-            {accessDenied.reason === "device_not_found" && (
-              <>
-                <ShieldAlert size={40} style={{ color: "var(--danger)", marginBottom: 16 }} />
-                <h2 className="sts3-lock-title">{t("verseAi.deviceNotFound")}</h2>
-                <p className="sts3-lock-desc">
-                  {t("verseAi.deviceNotFoundDesc")}
-                </p>
-                <button
-                  className="sts3-btn sts3-btn--primary"
-                  onClick={() => setAccessDenied(null)}
-                  title={t("verseAi.retry")}>
-                  {t("verseAi.retry")}
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+        <AccessDialog
+          denial={accessDenied}
+          freeAllowance={freeAllowance}
+          onClose={() => setAccessDenied(null)}
+          onRetry={() => { setAccessDenied(null); void handleStart(); }}
+          onSignOut={() => { setAccessDenied(null); logout(); }}
+        />
       )}
-
-      {/* ── Service Error ── */}
-      {assemblyAIError && (
-        <div className="sts3-lock-overlay">
-          <div className="sts3-lock-card" style={{ position: "relative" }}>
-            <button
-              onClick={() => {
-                setAssemblyAIError(false);
-                lmDockService.stopListening();
-              }}
-              title={t("common.close", "Close and Stop")}
-              style={{
-                position: "absolute",
-                top: 14,
-                right: 14,
-                background: "transparent",
-                border: "none",
-                color: "var(--text-muted)",
-                cursor: "pointer",
-                padding: 6,
-                borderRadius: "50%",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}>
-              <X size={18} />
-            </button>
-            <h2 className="sts3-lock-title">{t("verseAi.voiceBibleUnavailable")}</h2>
-            <p className="sts3-lock-desc">
-              {t("verseAi.voiceBibleUnavailableDesc")}
-            </p>
-            {snapshot.error && (
-              <p className="sts3-lock-desc" role="alert" style={{ color: "var(--error)" }}>
-                {snapshot.error}
-              </p>
-            )}
-            <div style={{ display: "flex", gap: 10, justifyContent: "center", marginTop: 16 }}>
-              <button
-                className="sts3-btn sts3-btn--primary"
-                onClick={() => {
-                  setAssemblyAIError(false);
-                  void lmDockService.startListening(selectedMic || undefined);
-                }}
-                title={t("verseAi.retryConnection")}>
-                {t("verseAi.retryConnection")}
-              </button>
-              <button
-                className="sts3-btn sts3-btn--red"
-                onClick={() => {
-                  setAssemblyAIError(false);
-                  lmDockService.stopListening();
-                }}
-                title={t("verseAi.stopListening", "Stop Listening")}>
-                <StopCircle size={15} /> {t("verseAi.stopListening", "Stop")}
-              </button>
-            </div>
-          </div>
-        </div>
+      {startProblem && !accessDenied && (
+        <StartProblemDialog
+          message={snapshot.error}
+          onClose={() => lmDockService.stopListening()}
+          onChooseMic={() => {
+            lmDockService.stopListening();
+            openSetup(() => micRowRef.current?.querySelector("button"));
+          }}
+          onRetry={() => void handleStart()}
+        />
       )}
-
-      {/* ── OBS Guide Modal ── */}
-      {showObsGuideModal && (
-        <div className="sts3-lock-overlay" onClick={() => setShowObsGuideModal(false)}>
-          <div className="sts3-modal sts3-modal--guide" onClick={(e) => e.stopPropagation()}>
-            <div className="sts3-modal-header" style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-              <div style={{ display: "flex", alignItems: "center", gap: "8px", fontWeight: 700, fontSize: "16px" }}>
-                <Radio size={18} style={{ color: "var(--primary)" }} />
-                <span>OBS Live Projection Setup</span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowObsGuideModal(false)}
-                style={{ background: "transparent", border: "none", color: "var(--text-muted)", cursor: "pointer", padding: 4 }}
-              >
-                <X size={18} />
-              </button>
-            </div>
-            <div className="sts3-guide-body">
-              <div className="sts3-guide-intro">
-                <HelpCircle size={18} className="sts3-guide-intro-icon" />
-                <div>
-                  To project detected scriptures on your OBS stream or projector, add the <strong>Live Scripture Dock</strong> inside OBS as a Custom Browser Dock.
-                </div>
-              </div>
-
-              {tutorialVideoUrl && (
-                <div
-                  className="sts3-guide-video-card"
-                  onClick={() => void openExternal(tutorialVideoUrl)}
-                >
-                  <div className="sts3-guide-video-left">
-                    <div className="sts3-guide-video-icon">
-                      <Radio size={16} />
-                    </div>
-                    <div>
-                      <div className="sts3-guide-video-title">Watch Video Tutorial</div>
-                      <div className="sts3-guide-video-sub">Learn how to configure the OBS Custom Browser Dock</div>
-                    </div>
-                  </div>
-                  <ExternalLink size={16} style={{ color: "var(--text-muted)" }} />
-                </div>
-              )}
-
-              <div className="sts3-guide-steps">
-                <div className="sts3-guide-step">
-                  <div className="sts3-guide-step-num">1</div>
-                  <div className="sts3-guide-step-content">
-                    <div className="sts3-guide-step-title">Open OBS Studio</div>
-                    <div className="sts3-guide-step-desc">
-                      In OBS Studio, navigate to the top menu and select <strong>Docks &gt; Custom Browser Docks...</strong>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="sts3-guide-step">
-                  <div className="sts3-guide-step-num">2</div>
-                  <div className="sts3-guide-step-content">
-                    <div className="sts3-guide-step-title">Add the Custom Dock</div>
-                    <div className="sts3-guide-step-desc">
-                      Name the dock <strong>Live Scripture</strong> and paste your dedicated dock URL below:
-                    </div>
-                    <div className="sts3-guide-copy-row">
-                      <span className="sts3-guide-url-text">{lmDockUrl}</span>
-                      <button
-                        type="button"
-                        className={`sts3-guide-copy-btn ${copiedDockLink ? "sts3-guide-copy-btn--copied" : ""}`}
-                        onClick={handleCopyDockUrl}
-                      >
-                        {copiedDockLink ? <Check size={13} /> : <Copy size={13} />}
-                        <span>{copiedDockLink ? "Copied!" : "Copy URL"}</span>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="sts3-guide-step">
-                  <div className="sts3-guide-step-num">3</div>
-                  <div className="sts3-guide-step-content">
-                    <div className="sts3-guide-step-title">Apply and Dock Window</div>
-                    <div className="sts3-guide-step-desc">
-                      Click <strong>Apply</strong>. The Live Scripture dock will open directly in OBS with full projection controls, lower-thirds casting, and live preview.
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-            <div className="sts3-modal-footer" style={{ display: "flex", justifyContent: "flex-end" }}>
-              <button
-                type="button"
-                className="sts3-btn sts3-btn--primary"
-                onClick={() => setShowObsGuideModal(false)}
-              >
-                Got It
-              </button>
-            </div>
-          </div>
-        </div>
+      {showGuide && (
+        <OutputGuideDialog
+          dockUrl={dockUrl}
+          tutorialUrl={tutorialVideoUrl}
+          showNdi={output.supported}
+          copied={copiedDockLink}
+          onCopy={() => void copyToClipboardRobust(dockUrl).then((ok) => {
+            if (!ok) return;
+            setCopiedDockLink(true);
+            window.setTimeout(() => setCopiedDockLink(false), 2000);
+          })}
+          onClose={() => setShowGuide(false)}
+          onOpenVideo={() => void openExternalUrl(toYouTubeWatchUrl(tutorialVideoUrl))}
+        />
       )}
+    </div>
+  );
+}
 
+function Notice({ icon, testId, onDismiss, children }: { icon: ReactNode; testId?: string; onDismiss: () => void; children: ReactNode }) {
+  return (
+    <div className="vai-notice" role="status" data-testid={testId}>
+      {icon}
+      <div>{children}</div>
+      <button type="button" className="vai-icon-btn" onClick={onDismiss} aria-label="Dismiss"><X size={14} /></button>
     </div>
   );
 }

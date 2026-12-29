@@ -99,6 +99,7 @@ import { requireEntitlement } from "../dockEntitlement";
 import {
   LOWER_THIRD_FIT_MIN_FONT_SIZE,
   LOWER_THIRD_FIT_MIN_REFERENCE_FONT_SIZE,
+  FULLSCREEN_FONT_SIZE_MAX,
   LOWER_THIRD_FONT_SIZE_MAX,
   LOWER_THIRD_REFERENCE_FONT_SIZE_MAX,
   normalizeLowerThirdFitSettings,
@@ -1230,7 +1231,7 @@ function sanitizeLowerThirdTextDirection(value: unknown): BibleThemeSettings["lo
 function extractQuickThemeSettings(settings: BibleThemeSettings): DockFullscreenQuickThemeSettings {
   const compareSettings = normalizeCompareThemeSettings(settings as unknown as Record<string, unknown>);
   return {
-    fontSize: clampNumber(settings.fontSize, 28, 200),
+    fontSize: clampNumber(settings.fontSize, 28, FULLSCREEN_FONT_SIZE_MAX),
     autoFontScale: true,
     fontFamily: withScriptureFontFallback(settings.fontFamily || DEFAULT_THEME_SETTINGS.fontFamily),
     refFontSize: clampNumber(settings.refFontSize, 14, 150),
@@ -1345,7 +1346,7 @@ function sanitizeQuickThemeSettings(
     fontSize: clampNumber(
       Number(source.fontSize ?? DEFAULT_THEME_SETTINGS.fontSize),
       mode === "lower-third" ? LOWER_THIRD_FIT_MIN_FONT_SIZE : 16,
-      mode === "lower-third" ? LOWER_THIRD_FONT_SIZE_MAX : 200,
+      mode === "lower-third" ? LOWER_THIRD_FONT_SIZE_MAX : FULLSCREEN_FONT_SIZE_MAX,
     ),
     autoFontScale: true,
     fontFamily: withScriptureFontFallback(
@@ -2688,7 +2689,7 @@ function DockWorshipTab({
     if (!option) return null;
     const preset = LOWER_THIRD_SIZE_PRESETS[option.preset];
     const minFontSize = isFullscreen ? 16 : LOWER_THIRD_FIT_MIN_FONT_SIZE;
-    const maxFontSize = isFullscreen ? 200 : LOWER_THIRD_FONT_SIZE_MAX;
+    const maxFontSize = isFullscreen ? FULLSCREEN_FONT_SIZE_MAX : LOWER_THIRD_FONT_SIZE_MAX;
     const minRefFontSize = isFullscreen ? 10 : LOWER_THIRD_FIT_MIN_REFERENCE_FONT_SIZE;
     const maxRefFontSize = isFullscreen ? 150 : LOWER_THIRD_REFERENCE_FONT_SIZE_MAX;
     const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value));
@@ -5486,7 +5487,7 @@ function DockWorshipTab({
                   lineMode={effectiveAutoSplit ? "count" : "original"}
                   maxLineCount={MAX_LINES_PER_SLIDE}
                   minFontSize={fullscreenOnlyMode || overlayMode === "fullscreen" ? 16 : LOWER_THIRD_FIT_MIN_FONT_SIZE}
-                  maxFontSize={fullscreenOnlyMode || overlayMode === "fullscreen" ? 200 : LOWER_THIRD_FONT_SIZE_MAX}
+                  maxFontSize={fullscreenOnlyMode || overlayMode === "fullscreen" ? FULLSCREEN_FONT_SIZE_MAX : LOWER_THIRD_FONT_SIZE_MAX}
                   updateImmediately={quickUpdateImmediately}
                   isLive={worshipOverlayVisible}
                   top={quickActionsTop}

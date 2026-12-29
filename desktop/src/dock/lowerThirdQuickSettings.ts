@@ -13,6 +13,8 @@ export const LOWER_THIRD_FIT_MIN_REFERENCE_FONT_SIZE = 10;
  */
 export const LOWER_THIRD_FONT_SIZE_MAX = 320;
 export const LOWER_THIRD_REFERENCE_FONT_SIZE_MAX = 160;
+/** Largest full-screen text size. Quick Edits, the Quick panel and saving all share this limit. */
+export const FULLSCREEN_FONT_SIZE_MAX = 200;
 
 export interface DockOverlayFontFitMeasurement {
   mode?: "fullscreen" | "lower-third";

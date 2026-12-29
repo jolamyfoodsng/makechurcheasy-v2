@@ -1,0 +1,168 @@
+/* Verse AI page. Left: setup + transcript. Middle: detected verses. Right: preview + actions. */
+.vai-root { position: relative; display: flex; flex-direction: column; flex: 1; gap: 12px; min-height: 0; padding: 16px; color: var(--text); font-size: 13px; }
+.vai-root h1, .vai-root h2, .vai-root h3, .vai-root p { margin: 0; }
+.vai-root .app-btn { font-size: 12px; font-weight: 600; }
+
+.vai-header { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+.vai-header h1 { font-size: 18px; font-weight: 700; }
+.vai-header__title p { color: var(--text-secondary); font-size: 12px; }
+.vai-header__actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.vai-root .vai-start, .vai-root .vai-stop { min-height: 40px; padding: 0 16px; font-size: 13px; }
+.vai-root .vai-stop { border-color: var(--error-pressed); background: var(--error-pressed); color: #ffffff; }
+.vai-root .vai-stop:hover { border-color: var(--error-pressed); background: color-mix(in srgb, var(--error-pressed) 85%, black); }
+
+.vai-status { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.vai-status__note { color: var(--text-secondary); font-size: 12px; }
+.vai-pill { display: inline-flex; align-items: center; gap: 8px; min-height: 28px; padding: 0 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); font-size: 12px; }
+.vai-pill.is-warn { border-color: var(--warning); background: var(--warning-bg); }
+.vai-pill.is-auto { border-color: var(--primary); background: var(--primary-soft); font-weight: 600; }
+.vai-dot { flex: none; width: 8px; height: 8px; border-radius: 50%; background: var(--text-muted); }
+.vai-pill.is-on .vai-dot, .is-live > .vai-dot { background: var(--success); }
+.vai-timer { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.vai-spinner { flex: none; width: 14px; height: 14px; border: 2px solid currentColor; border-top-color: transparent; border-radius: 50%; animation: vai-spin 0.8s linear infinite; }
+@keyframes vai-spin { to { transform: rotate(360deg); } }
+.vai-banner { flex: none; border-radius: var(--radius); }
+.vai-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+.vai-main { display: grid; flex: 1; grid-template-columns: minmax(240px, 28fr) minmax(280px, 38fr) minmax(300px, 34fr); grid-template-rows: minmax(0, 1fr) auto; column-gap: 12px; min-height: 0; }
+.vai-scroll { display: contents; }
+.vai-left { display: flex; grid-row: 1 / -1; flex-direction: column; gap: 12px; min-width: 0; min-height: 0; }
+.vai-detected { grid-row: 1 / -1; }
+.vai-main > .vai-actions { grid-column: 3; grid-row: 2; border-top: 1px solid var(--border); border-radius: 0 0 var(--radius) var(--radius); }
+.vai-preview { grid-column: 3; grid-row: 1; border-bottom: 0; border-radius: var(--radius) var(--radius) 0 0; }
+
+.vai-panel { display: flex; flex-direction: column; min-width: 0; min-height: 0; overflow: hidden; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.vai-panel__head { display: flex; flex: none; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border-bottom: 1px solid var(--border); color: var(--text-secondary); }
+.vai-panel__head h2 { margin-right: auto; color: var(--text); font-size: 13px; font-weight: 600; }
+.vai-count { min-width: 20px; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; text-align: right; }
+.vai-icon-btn { display: inline-grid; flex: none; place-items: center; width: 28px; height: 28px; padding: 0; border: 0; border-radius: var(--radius); background: transparent; color: var(--text-secondary); cursor: pointer; }
+.vai-icon-btn:hover:not(:disabled) { background: var(--surface-hover); color: var(--text); }
+.vai-icon-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.vai-input { min-width: 0; height: 34px; padding: 0 12px; border: 1px solid var(--input-border); border-radius: var(--radius); background: var(--input-bg); color: var(--text); font: inherit; font-size: 12px; }
+.vai-input::placeholder { color: var(--text-secondary); opacity: 1; }
+.vai-input:hover { border-color: var(--text-muted); }
+
+.vai-setup { flex: 0 1 auto; max-height: 62%; }
+.vai-setup__head { display: flex; flex: none; align-items: center; gap: 8px; width: 100%; min-height: 42px; padding: 0 12px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; font-weight: 600; text-align: left; cursor: pointer; }
+.vai-setup__head:hover { background: var(--surface-hover); }
+.vai-setup__head[aria-expanded="true"] > svg:last-child { transform: rotate(180deg); }
+.vai-setup__summary { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vai-setup__body { display: flex; flex-direction: column; gap: 12px; padding: 12px; overflow-y: auto; }
+.vai-setup__body > .vao { padding-top: 12px; border-top: 1px solid var(--border); }
+.vai-meter { flex: none; height: 3px; overflow: hidden; background: var(--border); }
+.vai-meter > i { display: block; height: 100%; transform-origin: left; transition: transform 120ms linear; }
+.vai-gain { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12px; }
+.vai-gain > span { white-space: nowrap; }
+.vai-gain input { flex: 1; min-width: 60px; height: 4px; margin: 0; border-radius: 2px; appearance: none; background: linear-gradient(to right, var(--primary) var(--vai-fill), var(--input-border) var(--vai-fill)); cursor: pointer; }
+.vai-gain input::-webkit-slider-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; appearance: none; background: var(--primary); }
+.vai-gain output { min-width: 36px; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
+
+.vai-transcript { flex: 1 1 0; min-height: 120px; }
+.vai-search { flex: none; padding: 8px 12px 0; }
+.vai-search .vai-input { width: 100%; }
+.vai-lines { flex: 1; min-height: 0; padding: 8px 0; overflow-y: auto; }
+.vai-lines__empty { padding: 16px 12px; color: var(--text-secondary); line-height: 1.5; }
+.vai-line { display: flex; gap: 8px; width: 100%; padding: 6px 12px; border: 0; background: transparent; color: var(--text); font: inherit; font-size: 13px; line-height: 1.5; text-align: left; overflow-wrap: anywhere; }
+button.vai-line { cursor: pointer; }
+button.vai-line:hover { background: var(--surface-hover); }
+.vai-line.is-interim { color: var(--text-secondary); }
+.vai-line__time { flex: none; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; line-height: 1.65; }
+.vai-line__copied { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; color: var(--success); font-size: 12px; font-style: normal; }
+
+.vai-verses { flex: 1; min-height: 0; margin: 0; padding: 0; overflow-y: auto; list-style: none; }
+.vai-verse { display: flex; align-items: flex-start; gap: 4px; padding-right: 8px; border-bottom: 1px solid var(--border); }
+.vai-verse:hover { background: var(--surface-hover); }
+.vai-verse.is-shown { background: var(--primary-soft); }
+.vai-verse > .vai-icon-btn { margin-top: 8px; }
+.vai-verse__main { display: flex; flex: 1; flex-direction: column; gap: 4px; min-width: 0; padding: 12px 4px 12px 12px; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.vai-verse__top { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.vai-verse__top strong { font-size: 14px; font-weight: 600; }
+.vai-verse__score { margin-left: auto; color: var(--text-secondary); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.vai-verse__text { display: -webkit-box; overflow: hidden; color: var(--text-secondary); font-size: 13px; line-height: 1.5; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.vai-tag { padding: 0 6px; border: 1px solid var(--border); border-radius: var(--radius); color: var(--text-secondary); font-size: 11px; line-height: 18px; }
+.vai-tag--accent { border-color: var(--primary); color: var(--text); }
+.vai-tag--live { border-color: var(--success-border); background: var(--success-bg); color: var(--text); }
+.vai-verse__main:focus-visible, .vai-line:focus-visible, .vai-setup__head:focus-visible { outline-offset: -2px !important; }
+
+.vai-find { display: flex; flex: none; gap: 8px; padding: 12px; }
+.vai-find .vai-input { flex: 1; }
+.vai-note { padding: 0 12px 8px; color: var(--text-secondary); font-size: 12px; line-height: 1.5; }
+.vai-note--error { color: var(--error); }
+.vai-preview__body > .vai-note, .vai-actions > .vai-note, .vai-guide .vai-note { padding: 0; }
+.vai-preview__body { display: flex; flex: 1; flex-direction: column; gap: 12px; min-height: 0; padding: 4px 12px 12px; overflow-y: auto; }
+.vai-preview__title { display: flex; align-items: baseline; gap: 8px; }
+.vai-preview__title h3 { font-size: 18px; font-weight: 700; }
+.vai-preview__tools { display: flex; flex-wrap: wrap; gap: 8px; }
+.vai-preview__tools select { flex: 1; min-width: 80px; padding: 0 8px; }
+.vai-held { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
+.vai-held strong { color: var(--text); }
+.vai-held .app-btn { flex: none; }
+.vai-passage { margin: 0; color: var(--text); font-size: 14px; line-height: 1.6; text-wrap: pretty; }
+
+.vai-actions { gap: 12px; padding: 12px; }
+.vai-actions__state { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 34px; color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
+.vai-actions__state strong { color: var(--text); }
+.vai-actions__state .vai-dot { display: inline-block; margin-right: 8px; }
+.vai-actions__state .app-btn { flex: none; }
+.vai-actions__row, .vai-actions__copy { display: flex; gap: 8px; }
+.vai-root .vai-project { flex: 1; min-width: 0; min-height: 40px; font-size: 13px; }
+.vai-project span { overflow: hidden; text-overflow: ellipsis; }
+.vai-root .vai-clear { min-height: 40px; }
+.vai-actions__copy .app-btn { flex: 1; }
+.vai-auto { display: flex; align-items: flex-start; gap: 8px; color: var(--text); font-size: 12px; cursor: pointer; }
+.vai-auto input { width: 16px; height: 16px; margin: 0; accent-color: var(--primary); }
+.vai-auto small { display: block; color: var(--text-secondary); font-size: 12px; line-height: 1.4; }
+
+.vai-empty { display: flex; flex: 1; flex-direction: column; align-items: center; justify-content: center; gap: 8px; min-height: 0; padding: 24px; overflow-y: auto; color: var(--text-secondary); text-align: center; }
+.vai-empty h3 { color: var(--text); font-size: 14px; font-weight: 600; }
+.vai-empty p { max-width: 320px; line-height: 1.5; text-wrap: balance; }
+.vai-empty > * { flex: none; }
+
+/* On the left, so a notice never covers Project or Clear. */
+.vai-notices { position: absolute; bottom: 24px; left: 24px; z-index: 1200; display: flex; flex-direction: column; gap: 8px; width: min(400px, calc(100vw - 32px)); pointer-events: none; }
+.vai-notice { display: flex; align-items: center; gap: 8px; padding: 8px 8px 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); box-shadow: 0 8px 24px rgba(var(--shadow-rgb, 0, 0, 0), 0.25); color: var(--text); font-size: 13px; line-height: 1.4; pointer-events: auto; }
+.vai-notice > svg { flex: none; }
+.vai-notice > div { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 8px; }
+
+.vai-diagnostics { position: fixed; right: 16px; bottom: 16px; z-index: 1200; width: 320px; padding: 12px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface-raised); font-size: 12px; }
+.vai-diagnostics header, .vai-diagnostics dl > div { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.vai-diagnostics h2 { font-size: 13px; }
+.vai-diagnostics dl { margin: 8px 0 0; line-height: 1.8; }
+.vai-diagnostics dt { color: var(--text-secondary); }
+.vai-diagnostics dd { margin: 0; }
+
+/* Inside the shared dialog, which renders outside .vai-root. */
+.vai-wide { width: 100%; }
+.vai-guide { display: flex; flex-direction: column; gap: 16px; color: var(--text-secondary); font-size: 13px; line-height: 1.5; text-align: left; }
+.vai-guide h3 { margin: 0; color: var(--text); font-size: 14px; font-weight: 600; }
+.vai-guide p { margin: 4px 0 8px; }
+.vai-guide ol { display: flex; flex-direction: column; gap: 8px; margin: 0 0 12px; padding-left: 20px; }
+.vai-guide strong { color: var(--text); }
+.vai-guide__link { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.vai-guide__link code { flex: 1; min-width: 0; padding: 8px 12px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--input-bg); color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+
+/* Medium windows: verses over transcript, preview beside them. */
+@media (max-width: 1180px) {
+  .vai-main { grid-template-columns: minmax(0, 1fr) minmax(300px, 1fr); grid-template-rows: minmax(0, 1fr) minmax(0, 1fr) auto; }
+  .vai-detected { grid-column: 1; grid-row: 1; margin-bottom: 12px; }
+  .vai-left { grid-column: 1; grid-row: 2 / -1; }
+  .vai-preview { grid-column: 2; grid-row: 1 / 3; }
+  .vai-main > .vai-actions { grid-column: 2; grid-row: 3; }
+}
+
+/* Small windows: one column that scrolls, with the buttons always in view under it. */
+@media (max-width: 900px) {
+  .vai-root { gap: 8px; padding: 8px 12px; }
+  .vai-header__title p, .vai-status__note { display: none; }
+  .vai-main { display: flex; flex-direction: column; }
+  .vai-scroll { display: flex; flex: 1; flex-direction: column; gap: 8px; min-height: 0; overflow-y: auto; }
+  .vai-scroll .vai-panel { flex: none; max-height: none; overflow: visible; margin: 0; border: 1px solid var(--border); border-radius: var(--radius); }
+  .vai-main.is-listening .vai-preview { order: -2; }
+  .vai-main.is-listening .vai-detected { order: -1; }
+  .vai-left { flex: none; gap: 8px; }
+  .vai-verses, .vai-preview__body, .vai-setup__body, .vai-empty { overflow: visible; }
+  .vai-lines { max-height: none; overflow: visible; }
+  .vai-main > .vai-actions { flex: none; gap: 8px; padding: 8px 12px; border-top: 1px solid var(--border); border-radius: var(--radius); }
+  .vai-actions__copy, .vai-auto small { display: none; }
+  .vai-notices { bottom: 160px; left: 16px; }
+}

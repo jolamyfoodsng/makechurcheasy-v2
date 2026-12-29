@@ -24,6 +24,8 @@ jobs:
           cache-dependency-path: desktop/package-lock.json
       - run: npm ci
       - run: npx tsc --noEmit
+      - name: OBS dock plugin and lower-third checks
+        run: npx vitest run src/services/obsBridgeBundle.test.ts src/themes/layout/modeSwitch.test.ts
 
   build-desktop:
     if: ${{ github.repository == 'jolamyfoodsng/makechurcheasy-v2' }}

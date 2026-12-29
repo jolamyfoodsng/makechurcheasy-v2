@@ -169,11 +169,12 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
     const base = PREVIEW_CONTENT[scope === "global" ? "bible" : scope];
     return canChooseTitleContent ? { ...base, reference: previewLabel(labelTab, titleContentMode) } : base;
   }, [scope, canChooseTitleContent, labelTab, titleContentMode]);
-  const previewLayout = useMemo(
-    () => applyLayoutAdjust(layout, { ...adjust, layoutShowTitle: titleOverride, layoutHeadingAlign: headingAlignOverride, layoutTextAlign: textAlignOverride }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [layout, adjust.layoutTextScale, adjust.layoutRefScale, adjust.layoutLineHeight, adjust.layoutOffsetY, titleOverride, headingAlignOverride, textAlignOverride],
-  );
+  // The same settings the output reads, so the preview also shows the chosen background.
+  const previewLayout = useMemo(() => {
+    const next = applyLayoutAdjust(layout, quickSettings);
+    // Bible always shows its reference, whatever a shared Show title setting says.
+    return isBible && next.showHeading !== layout.showHeading ? { ...next, showHeading: layout.showHeading } : next;
+  }, [layout, quickSettings, isBible]);
 
   const set = (patch: Partial<DockFullscreenQuickThemeSettings>) =>
     onQuickSettingsChange((prev) => ({ ...prev, ...patch }));

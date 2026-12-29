@@ -42,6 +42,7 @@ import DockTimeTab from "./DockTimeTab";
 import { readLiveTimer } from "./stageTimer";
 import DockSearchableSelect from "../components/DockSearchableSelect";
 import DockThemePreviewFrame from "../components/DockThemePreviewFrame";
+import { firstWithinPlan } from "../../lowerthirds/dockPlanSlots";
 import { buildThemePreviewHtml, obsPreviewSandbox, type BroadcastTheme } from "../../lowerthirds/broadcastPreviewHtml";
 import { requireEntitlement, getDockPlan, showUpgradeModal, getDockEntitlementLimit, refreshDockPlanNow } from "../dockEntitlement";
 import { getStoredLocalDevPlanOverride } from "../../services/localDevPlanOverride";
@@ -727,7 +728,10 @@ export default function DockMinistryTab({
       }
 
       // LowerThirdTheme favorites — only show themes favorited/added to OBS
-      const ltThemes = pool.filter((t) => ltIdSet.has(t.id));
+      // In the order they were added, the same order Broadcast Graphics uses for the plan limit.
+      const ltThemes = [...ltIdSet]
+        .map((id) => pool.find((t) => t.id === id))
+        .filter((t): t is LowerThirdTheme => Boolean(t));
       for (const t of ltThemes) {
         entries.push({ kind: "lt", theme: t, label: t.name });
       }
@@ -741,7 +745,7 @@ export default function DockMinistryTab({
         const starterCount = ltLimit >= 0 && Number.isFinite(ltLimit) ? Math.max(ltLimit, 1) : 12;
         for (const t of pool.slice(0, starterCount)) entries.push({ kind: "lt", theme: t, label: t.name });
       }
-      setLtFavorites(ltLimit >= 0 && Number.isFinite(ltLimit) ? entries.slice(0, ltLimit) : entries);
+      setLtFavorites(firstWithinPlan(entries, ltLimit));
     } catch (err) {
       console.warn("[DockMinistry] Failed to load LT favorites:", err);
       setLtFavorites([]);
@@ -759,9 +763,7 @@ export default function DockMinistryTab({
       if (policy) setDockTickerAdminPolicy({ blocked: policy.blocked, packageTickers: policy.packageTickers });
       const tickerLimit = getDockEntitlementLimit("tickerThemes");
       const usableFavIds = [...allFavIds].filter((id) => !isDockTickerBlocked(id));
-      const favIds = tickerLimit >= 0 && Number.isFinite(tickerLimit)
-        ? new Set(usableFavIds.slice(0, tickerLimit))
-        : new Set(usableFavIds);
+      const favIds = new Set(firstWithinPlan(usableFavIds, tickerLimit));
       setTickerFavIds(favIds);
       setTickerPolicyVersion((v) => v + 1);
       const available = getDockTickerThemeOptionsForFavorites(favIds, remoteProductionThemes, tickerLimit);

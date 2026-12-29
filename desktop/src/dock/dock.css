@@ -37531,6 +37531,26 @@ button.dock-btm-toolbar__clear--inline,
   pointer-events: none;
 }
 
+.dock-lt-new-version {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+  padding: 8px;
+  border: 1px solid var(--dock-accent-soft-border);
+  border-radius: 4px;
+  background: var(--dock-accent-soft);
+  color: var(--dock-text);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.dock-lt-new-version__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
 .dock-lt-editor-layout__scroll {
   flex: 1;
   overflow-y: auto;
@@ -42592,9 +42612,9 @@ textarea.dock-lt-field-input {
   --qs-border: var(--dock-border);
   --qs-text: var(--dock-text);
   --qs-text-muted: var(--dock-text-muted);
-  --qs-accent: #f05a16;
-  --qs-accent-soft: rgba(240, 90, 22, 0.12);
-  --qs-accent-border: rgba(240, 90, 22, 0.45);
+  --qs-accent: var(--primary);
+  --qs-accent-soft: color-mix(in srgb, var(--qs-accent) 12%, transparent);
+  --qs-accent-border: color-mix(in srgb, var(--qs-accent) 45%, transparent);
 }
 
 .dtb-studio__modal--picker {
@@ -42650,14 +42670,14 @@ textarea.dock-lt-field-input {
 .dtb-studio__modal--picker .dtb-studio__header-label {
   font-size: 14px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--dock-text);
   line-height: 1.25;
 }
 
 .dtb-studio__header-subtitle {
   font-size: 11px;
   font-weight: 400;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   line-height: 1.2;
 }
 
@@ -42666,8 +42686,8 @@ textarea.dock-lt-field-input {
   height: 28px;
   border-radius: var(--radius-lg);
   border: 1px solid var(--border);
-  background: rgba(255, 255, 255, 0.04);
-  color: #a39ca9;
+  background: color-mix(in srgb, var(--dock-text) 4%, transparent);
+  color: var(--dock-text-secondary);
   cursor: pointer;
   transition: all 0.15s ease;
   display: inline-flex;
@@ -42700,7 +42720,7 @@ textarea.dock-lt-field-input {
   height: auto !important;
   gap: 6px !important;
   padding: 4px !important;
-  background: rgba(255, 255, 255, 0.03) !important;
+  background: color-mix(in srgb, var(--dock-text) 3%, transparent) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-lg, 6px) !important;
   margin-bottom: 2px !important;
@@ -42723,7 +42743,7 @@ textarea.dock-lt-field-input {
   border-radius: var(--radius-lg, 6px) !important;
   font-size: 13px !important;
   font-weight: 600 !important;
-  color: var(--qs-text-muted, var(--text-muted)) !important;
+  color: var(--qs-text-muted, var(--dock-text-muted)) !important;
   background: transparent !important;
   border: 1px solid transparent !important;
   cursor: pointer !important;
@@ -42757,11 +42777,11 @@ textarea.dock-lt-field-input {
 
 .dtb-studio__modal--picker .dtb-bg-picker__tab--active,
 .dtb-studio__modal--picker .dtb-bg-picker__layout--compact .dtb-bg-picker__tab--active {
-  background: rgba(240, 90, 22, 0.12) !important;
-  border-color: var(--qs-accent, #f05a16) !important;
-  color: var(--qs-accent, #f05a16) !important;
+  background: color-mix(in srgb, var(--qs-accent) 12%, transparent) !important;
+  border-color: var(--qs-accent) !important;
+  color: var(--dock-text) !important;
   font-weight: 650 !important;
-  box-shadow: 0 0 12px rgba(240, 90, 22, 0.22), inset 0 -2px 0 0 var(--qs-accent, #f05a16) !important;
+  box-shadow: inset 0 -2px 0 0 var(--qs-accent) !important;
 }
 
 /* Secondary Selector: Subtabs (All, Bible, Reference) */
@@ -42783,8 +42803,8 @@ textarea.dock-lt-field-input {
   padding: 0 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius, 4px);
-  background: rgba(255, 255, 255, 0.03);
-  color: var(--qs-text-muted, var(--text-muted));
+  background: color-mix(in srgb, var(--dock-text) 3%, transparent);
+  color: var(--qs-text-muted, var(--dock-text-muted));
   font: inherit;
   font-size: 11px;
   font-weight: 600;
@@ -42799,16 +42819,16 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-bg-picker__subtab--active {
-  background: var(--qs-accent-soft, rgba(240, 90, 22, 0.12)) !important;
-  border: 1px solid var(--qs-accent-border, rgba(240, 90, 22, 0.45)) !important;
+  background: var(--qs-accent-soft) !important;
+  border: 1px solid var(--qs-accent-border) !important;
   color: var(--dock-text) !important;
   font-weight: 650;
   box-shadow: none;
 }
 
 .dtb-bg-picker__subtab--active:hover {
-  background: rgba(240, 90, 22, 0.18) !important;
-  border-color: var(--qs-accent, #f05a16) !important;
+  background: color-mix(in srgb, var(--qs-accent) 18%, transparent) !important;
+  border-color: var(--qs-accent) !important;
   color: var(--dock-text) !important;
 }
 
@@ -42843,7 +42863,7 @@ textarea.dock-lt-field-input {
   justify-content: space-between !important;
   gap: 12px !important;
   padding: 10px 14px !important;
-  background: rgba(255, 255, 255, 0.02) !important;
+  background: color-mix(in srgb, var(--dock-text) 2%, transparent) !important;
   border: 1px solid var(--border) !important;
   border-radius: 8px !important;
   flex-wrap: wrap !important;
@@ -42865,7 +42885,7 @@ textarea.dock-lt-field-input {
   justify-content: space-between !important;
   gap: 10px !important;
   padding: 8px 12px !important;
-  background: rgba(255, 255, 255, 0.02) !important;
+  background: color-mix(in srgb, var(--dock-text) 2%, transparent) !important;
   border: 1px solid var(--border) !important;
   border-radius: var(--radius-lg, 6px) !important;
 }
@@ -42890,7 +42910,7 @@ textarea.dock-lt-field-input {
 .dtb-setting-info .dtb-position-label {
   font-size: 12.5px;
   font-weight: 600;
-  color: var(--text-primary);
+  color: var(--dock-text);
   line-height: 1.25;
   white-space: nowrap;
 }
@@ -42898,7 +42918,7 @@ textarea.dock-lt-field-input {
 .dtb-setting-description {
   font-size: 11px;
   font-weight: 400;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   line-height: 1.25;
 }
 
@@ -42908,7 +42928,7 @@ textarea.dock-lt-field-input {
   align-items: center !important;
   gap: 3px !important;
   padding: 3px !important;
-  background: rgba(0, 0, 0, 0.35) !important;
+  background: color-mix(in srgb, var(--dock-bg) 60%, transparent) !important;
   border: 1px solid var(--border) !important;
   border-radius: 7px !important;
   flex-shrink: 0 !important;
@@ -42921,7 +42941,7 @@ textarea.dock-lt-field-input {
   border-radius: 5px !important;
   border: 1px solid transparent !important;
   background: transparent !important;
-  color: #a49da9 !important;
+  color: var(--dock-text-secondary) !important;
   font-size: 12px !important;
   font-weight: 500 !important;
   cursor: pointer !important;
@@ -42940,16 +42960,16 @@ textarea.dock-lt-field-input {
 
 .dtb-studio__modal--picker .dtb-position-btn--active,
 .dtb-studio__modal--picker .dtb-icon-segmented__button--active {
-  background: rgba(240, 90, 22, 0.18) !important;
-  border-color: var(--qs-accent, #f05a16) !important;
+  background: color-mix(in srgb, var(--qs-accent) 18%, transparent) !important;
+  border-color: var(--qs-accent) !important;
   color: var(--dock-text) !important;
   font-weight: 600 !important;
-  box-shadow: 0 0 10px rgba(240, 90, 22, 0.25) !important;
+  box-shadow: none !important;
 }
 
 .dtb-studio__modal--picker .dtb-position-btn--active svg,
 .dtb-studio__modal--picker .dtb-icon-segmented__button--active svg {
-  color: var(--qs-accent, #f05a16) !important;
+  color: var(--qs-accent) !important;
 }
 
 .dtb-setting-control {
@@ -42969,7 +42989,7 @@ textarea.dock-lt-field-input {
   border: 1px solid var(--qs-border, var(--border));
   border-radius: var(--radius, 4px);
   background: var(--qs-panel-2, var(--surface-hover));
-  color: var(--qs-text, var(--text-primary));
+  color: var(--qs-text, var(--dock-text));
   font: inherit;
   font-size: 11.5px;
   font-weight: 500;
@@ -42981,20 +43001,20 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-select-control:hover {
-  border-color: rgba(255, 255, 255, 0.2);
-  background: rgba(255, 255, 255, 0.06);
+  border-color: color-mix(in srgb, var(--dock-text) 20%, transparent);
+  background: color-mix(in srgb, var(--dock-text) 6%, transparent);
 }
 
 .dtb-select-control:focus-visible,
 .dtb-select-control:focus {
   outline: none;
-  border-color: var(--qs-accent-border, rgba(240, 90, 22, 0.6));
-  box-shadow: 0 0 0 1px rgba(240, 90, 22, 0.25);
+  border-color: var(--qs-accent-border);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--qs-accent) 25%, transparent);
 }
 
 .dtb-select-control option {
   background: var(--qs-panel-2, var(--surface-hover));
-  color: var(--qs-text, var(--text-primary));
+  color: var(--qs-text, var(--dock-text));
   padding: 4px 6px;
 }
 
@@ -43002,7 +43022,7 @@ textarea.dock-lt-field-input {
   position: absolute;
   right: 5px;
   pointer-events: none;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   font-size: 12px;
 }
 
@@ -43030,7 +43050,7 @@ textarea.dock-lt-field-input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   font-size: 13px;
 }
 
@@ -43060,7 +43080,7 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-color-picker-card__label {
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   font-size: 11px;
   font-weight: 500;
   line-height: 1.2;
@@ -43084,8 +43104,8 @@ textarea.dock-lt-field-input {
 
 .dtb-color-inline__trigger--card:hover {
   transform: none !important;
-  border-color: rgba(255, 255, 255, 0.2) !important;
-  background: rgba(255, 255, 255, 0.05) !important;
+  border-color: color-mix(in srgb, var(--dock-text) 20%, transparent) !important;
+  background: color-mix(in srgb, var(--dock-text) 5%, transparent) !important;
 }
 
 .dtb-color-inline__card-inner {
@@ -43106,7 +43126,7 @@ textarea.dock-lt-field-input {
   min-height: 24px !important;
   border-radius: 4px !important;
   box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.2) !important;
-  border: 1px solid rgba(255, 255, 255, 0.15) !important;
+  border: 1px solid color-mix(in srgb, var(--dock-text) 15%, transparent) !important;
   box-sizing: border-box !important;
 }
 
@@ -43114,7 +43134,7 @@ textarea.dock-lt-field-input {
   display: block !important;
   width: 1px !important;
   height: 18px !important;
-  background: rgba(255, 255, 255, 0.1) !important;
+  background: color-mix(in srgb, var(--dock-text) 10%, transparent) !important;
   flex-shrink: 0 !important;
 }
 
@@ -43128,7 +43148,7 @@ textarea.dock-lt-field-input {
   background: conic-gradient(from 90deg, #ff0000, #ff8800, #ffff00, #00ff00, #00ffff, #0000ff, #8800ff, #ff00ff, #ff0000) !important;
   flex-shrink: 0 !important;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.35) !important;
-  border: 1.5px solid rgba(255, 255, 255, 0.25) !important;
+  border: 1.5px solid color-mix(in srgb, var(--dock-text) 25%, transparent) !important;
   box-sizing: border-box !important;
 }
 
@@ -43140,7 +43160,7 @@ textarea.dock-lt-field-input {
 .dtb-studio__modal--picker .dtb-slider-field__head {
   font-size: 11px;
   font-weight: 500;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   line-height: 1.2;
 }
 
@@ -43156,15 +43176,15 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__modal--picker .dtb-slider-field__stepper:focus-within {
-  border-color: rgba(240, 90, 22, 0.55);
-  box-shadow: 0 0 0 1px rgba(240, 90, 22, 0.25);
+  border-color: color-mix(in srgb, var(--qs-accent) 55%, transparent);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--qs-accent) 25%, transparent);
 }
 
 .dtb-studio__modal--picker .dtb-slider-field__step-button {
   width: 32px;
   min-width: 32px;
   height: 34px;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   font-size: 16px;
   font-weight: 400;
   transition: background 0.12s ease, color 0.12s ease;
@@ -43177,7 +43197,7 @@ textarea.dock-lt-field-input {
 
 .dtb-studio__modal--picker .dtb-slider-field__number {
   height: 34px;
-  color: var(--qs-text, var(--text-primary)) !important;
+  color: var(--qs-text, var(--dock-text)) !important;
   font-size: 12px;
   font-weight: 600;
 }
@@ -43206,7 +43226,7 @@ textarea.dock-lt-field-input {
   border: 1px solid var(--qs-border, var(--border));
   border-radius: var(--radius, 4px);
   background: var(--qs-panel-2, var(--surface-hover));
-  color: var(--qs-text, var(--text-primary));
+  color: var(--qs-text, var(--dock-text));
   font: inherit;
   font-size: 12px;
   font-weight: 500;
@@ -43221,15 +43241,15 @@ textarea.dock-lt-field-input {
 
 .dtb-compact-select-field__select:focus-visible {
   outline: none;
-  border-color: var(--qs-accent-border, rgba(240, 90, 22, 0.6));
-  box-shadow: 0 0 0 1px rgba(240, 90, 22, 0.25);
+  border-color: var(--qs-accent-border);
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--qs-accent) 25%, transparent);
 }
 
 .dtb-compact-select-field__chevron {
   position: absolute;
   right: 8px;
   pointer-events: none;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
 }
 
 /* Effects Section */
@@ -43302,24 +43322,24 @@ textarea.dock-lt-field-input {
 }
 
 .qs-choice-card:hover {
-  background: rgba(255, 255, 255, 0.06);
+  background: color-mix(in srgb, var(--dock-text) 6%, transparent);
   border-color: var(--border);
 }
 
 .qs-choice-card--active {
-  border: 1px solid var(--qs-accent, #f05a16) !important;
-  background: var(--qs-accent-soft, rgba(240, 90, 22, 0.12)) !important;
+  border: 1px solid var(--qs-accent) !important;
+  background: var(--qs-accent-soft) !important;
 }
 
 .qs-choice-card__title {
   font-size: 12px;
   font-weight: 600;
-  color: var(--qs-text, var(--text-primary));
+  color: var(--qs-text, var(--dock-text));
 }
 
 .qs-choice-card__subtitle {
   font-size: 10px;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
 }
 
 .qs-choice-card--active .qs-choice-card__title {
@@ -43353,12 +43373,12 @@ textarea.dock-lt-field-input {
 .qs-toggle-label {
   font-size: 12px;
   font-weight: 600;
-  color: var(--qs-text, var(--text-primary));
+  color: var(--qs-text, var(--dock-text));
 }
 
 .qs-toggle-hint {
   font-size: 10.5px;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   line-height: 1.25;
 }
 
@@ -43378,7 +43398,7 @@ textarea.dock-lt-field-input {
   background: var(--qs-panel, var(--surface-raised));
   border: 1px solid var(--qs-border, var(--border));
   border-radius: var(--radius, 4px);
-  color: #c2bcc8;
+  color: var(--dock-text-secondary);
   font: inherit;
   font-size: 12px;
   font-weight: 600;
@@ -43388,7 +43408,7 @@ textarea.dock-lt-field-input {
 
 .dtb-more-options-header:hover {
   background: var(--qs-panel-2, var(--surface-hover));
-  color: var(--text-primary);
+  color: var(--dock-text);
 }
 
 .dtb-more-options-title {
@@ -43437,7 +43457,7 @@ textarea.dock-lt-field-input {
   gap: 10px;
   padding: 12px 14px;
   background: var(--dock-surface-alt);
-  border: 1px solid rgba(240, 90, 22, 0.22);
+  border: 1px solid color-mix(in srgb, var(--qs-accent) 22%, transparent);
   border-radius: var(--radius, 4px);
   width: 90%;
 }
@@ -43461,20 +43481,20 @@ textarea.dock-lt-field-input {
   gap: 7px;
   font-size: 13px;
   font-weight: 700;
-  color: var(--text-primary);
+  color: var(--dock-text);
   text-transform: none;
   letter-spacing: normal;
 }
 
 .dtb-studio__sync-title svg {
-  color: var(--qs-accent, #f05a16);
+  color: var(--qs-accent);
   font-size: 16px;
   flex-shrink: 0;
 }
 
 .dtb-studio__sync-subtitle {
   font-size: 11px;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   line-height: 1.25;
 }
 
@@ -43482,7 +43502,7 @@ textarea.dock-lt-field-input {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   flex-shrink: 0;
   margin-top: 2px;
 }
@@ -43513,8 +43533,8 @@ textarea.dock-lt-field-input {
 
 .dtb-studio__sync-dropdown-trigger:hover,
 .dtb-studio__sync-dropdown-trigger--open {
-  border-color: rgba(240, 90, 22, 0.5);
-  background: rgba(240, 90, 22, 0.08);
+  border-color: color-mix(in srgb, var(--qs-accent) 50%, transparent);
+  background: color-mix(in srgb, var(--qs-accent) 8%, transparent);
 }
 
 .dtb-studio__sync-dropdown-trigger-main {
@@ -43525,7 +43545,7 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__sync-dropdown-trigger-icon {
-  color: var(--qs-accent, #f05a16);
+  color: var(--qs-accent);
   flex-shrink: 0;
 }
 
@@ -43539,7 +43559,7 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__sync-dropdown-chevron {
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   flex-shrink: 0;
   transition: transform 0.15s ease;
 }
@@ -43557,7 +43577,7 @@ textarea.dock-lt-field-input {
   display: flex;
   flex-direction: column;
   gap: 3px;
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.75), 0 0 0 1px rgba(240, 90, 22, 0.2);
+  box-shadow: var(--mce-modal-shadow, 0 16px 36px rgba(0, 0, 0, 0.35));
   backdrop-filter: none;
   animation: dtb-studio-fadeIn 0.15s ease;
 }
@@ -43571,7 +43591,7 @@ textarea.dock-lt-field-input {
   border-radius: var(--radius, 4px);
   border: 1px solid transparent;
   background: transparent;
-  color: #d1cbd6;
+  color: var(--dock-text-secondary);
   text-align: left;
   cursor: pointer;
   transition: all 0.12s ease;
@@ -43583,8 +43603,8 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__sync-dropdown-item--active {
-  background: rgba(240, 90, 22, 0.12) !important;
-  border-color: rgba(240, 90, 22, 0.35) !important;
+  background: color-mix(in srgb, var(--qs-accent) 12%, transparent) !important;
+  border-color: color-mix(in srgb, var(--qs-accent) 35%, transparent) !important;
   color: var(--dock-text) !important;
 }
 
@@ -43592,12 +43612,12 @@ textarea.dock-lt-field-input {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   flex-shrink: 0;
 }
 
 .dtb-studio__sync-dropdown-item--active .dtb-studio__sync-dropdown-item-icon {
-  color: var(--qs-accent, #f05a16);
+  color: var(--qs-accent);
 }
 
 .dtb-studio__sync-dropdown-item-content {
@@ -43616,14 +43636,14 @@ textarea.dock-lt-field-input {
 
 .dtb-studio__sync-dropdown-item-desc {
   font-size: 10.5px;
-  color: var(--qs-text-muted, var(--text-muted));
+  color: var(--qs-text-muted, var(--dock-text-muted));
   line-height: 1.25;
 }
 
 .dtb-studio__sync-dropdown-item-check {
   display: flex;
   align-items: center;
-  color: var(--qs-accent, #f05a16);
+  color: var(--qs-accent);
   flex-shrink: 0;
 }
 
@@ -43631,7 +43651,7 @@ textarea.dock-lt-field-input {
   display: flex;
   align-items: center;
   gap: 4px;
-  background: rgba(0, 0, 0, 0.35);
+  background: color-mix(in srgb, var(--dock-bg) 60%, transparent);
   border: 1px solid var(--border);
   border-radius: var(--radius, 4px);
   padding: 3px;
@@ -43648,7 +43668,7 @@ textarea.dock-lt-field-input {
   border-radius: var(--radius, 4px);
   border: 1px solid transparent;
   background: transparent;
-  color: #a49da9;
+  color: var(--dock-text-secondary);
   font-size: 11.5px;
   font-weight: 600;
   cursor: pointer;
@@ -43663,10 +43683,10 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__sync-seg-btn--active {
-  background: rgba(240, 90, 22, 0.16) !important;
-  border-color: var(--qs-accent, #f05a16) !important;
+  background: color-mix(in srgb, var(--qs-accent) 16%, transparent) !important;
+  border-color: var(--qs-accent) !important;
   color: var(--dock-text) !important;
-  box-shadow: 0 0 10px rgba(240, 90, 22, 0.25) !important;
+  box-shadow: none !important;
 }
 
 .dtb-studio__sync-seg-btn svg {
@@ -43676,18 +43696,18 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__sync-seg-btn--active svg {
-  color: var(--qs-accent, #f05a16);
+  color: var(--qs-accent);
 }
 
 .dtb-studio__sync-hint {
   font-size: 11.5px;
-  color: var(--text-secondary);
+  color: var(--dock-text-secondary);
   line-height: 1.35;
   padding: 2px 4px;
 }
 
 .dtb-studio__sync-hint--all {
-  color: var(--text-secondary);
+  color: var(--dock-text-secondary);
 }
 
 .dtb-studio__sync-custom {
@@ -43722,7 +43742,7 @@ textarea.dock-lt-field-input {
 .dtb-studio__sync-toggle-all {
   background: transparent;
   border: none;
-  color: var(--qs-accent, #f05a16);
+  color: var(--qs-accent);
   font-size: 11px;
   font-weight: 600;
   cursor: pointer;
@@ -43733,7 +43753,7 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__sync-toggle-all:hover {
-  background: rgba(240, 90, 22, 0.12);
+  background: color-mix(in srgb, var(--qs-accent) 12%, transparent);
   text-decoration: underline;
 }
 
@@ -43752,9 +43772,9 @@ textarea.dock-lt-field-input {
   padding: 6px 12px;
   min-height: 30px;
   border-radius: 6px;
-  background: rgba(255, 255, 255, 0.03);
+  background: color-mix(in srgb, var(--dock-text) 3%, transparent);
   border: 1px solid var(--border);
-  color: #a49da9;
+  color: var(--dock-text-secondary);
   font-size: 11.5px;
   font-weight: 500;
   cursor: pointer;
@@ -43768,7 +43788,7 @@ textarea.dock-lt-field-input {
 
 .dtb-studio__sync-chip svg {
   font-size: 14px;
-  color: #8e8896;
+  color: var(--dock-text-secondary);
   flex-shrink: 0;
 }
 
@@ -43779,14 +43799,14 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__sync-chip--active {
-  background: rgba(240, 90, 22, 0.14) !important;
-  border-color: var(--qs-accent, #f05a16) !important;
+  background: color-mix(in srgb, var(--qs-accent) 14%, transparent) !important;
+  border-color: var(--qs-accent) !important;
   color: var(--dock-text) !important;
   font-weight: 600 !important;
 }
 
 .dtb-studio__sync-chip--active svg {
-  color: var(--qs-accent, #f05a16) !important;
+  color: var(--qs-accent) !important;
 }
 
 /* Footer Action Buttons */
@@ -43812,7 +43832,7 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__modal--picker .dtb-studio__footer-btn--reset:hover {
-  background: rgba(255, 255, 255, 0.08) !important;
+  background: color-mix(in srgb, var(--dock-text) 8%, transparent) !important;
   border-color: var(--border) !important;
 }
 
@@ -43821,18 +43841,18 @@ textarea.dock-lt-field-input {
   min-height: 42px !important;
   padding: 0 16px !important;
   border-radius: var(--radius-lg, 6px) !important;
-  border: 1px solid var(--qs-accent, #f05a16) !important;
-  background: var(--qs-accent, #f05a16) !important;
+  border: 1px solid var(--qs-accent) !important;
+  background: var(--qs-accent) !important;
   color: #ffffff !important;
   font-size: 13px !important;
   font-weight: 650 !important;
-  box-shadow: 0 2px 14px rgba(240, 90, 22, 0.45) !important;
+  box-shadow: none !important;
   gap: 8px !important;
 }
 
 .dtb-studio__modal--picker .dtb-studio__footer-btn--save:hover {
-  background: #e04f0f !important;
-  border-color: #e04f0f !important;
+  background: var(--dock-accent-hover) !important;
+  border-color: var(--dock-accent-hover) !important;
 }
 
 .dtb-studio__modal--picker .dtb-studio__footer-btn--save:disabled {
@@ -44320,13 +44340,24 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-layout-adjust__preview {
-  position: relative;
+  /* Stays in view while the sizes below it are changed. */
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  flex: none;
   width: 100%;
   aspect-ratio: 16 / 9;
   border-radius: 10px;
   overflow: hidden;
   background: linear-gradient(135deg, #273246 0%, #10151f 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+/* Short windows: a pinned preview would hide the sliders. */
+@media (max-height: 560px) {
+  .dtb-layout-adjust__preview {
+    position: relative;
+  }
 }
 
 .dtb-layout-adjust__theme {
@@ -44574,7 +44605,7 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-studio__modal--picker .dtb-studio__footer-btn--save {
-  box-shadow: 0 1px 8px rgba(240, 90, 22, 0.35) !important;
+  box-shadow: none !important;
 }
 
 /* Short windows (a 1420px-wide Windows laptop leaves the dock about 700px tall):
@@ -48641,4 +48672,19 @@ textarea.dock-lt-field-input {
 .dock-edit-pen:disabled {
   opacity: 0.4;
   cursor: not-allowed;
+}
+
+/* Quick Edits: full-width boxes keep their padding and border inside the window. */
+.dtb-studio__modal--picker .dtb-bg-picker__tabs,
+.dtb-studio__modal--picker .dtb-gradient-preview,
+.dtb-studio__modal--picker .dtb-studio__sync-panel,
+.dtb-studio__modal--picker .dtb-layout-adjust__preview {
+  box-sizing: border-box;
+}
+
+/* Tabs share the row by the length of their names, so "Background" is not cut off. */
+.dtb-studio__modal--picker .dtb-bg-picker__tab,
+.dtb-studio__modal--picker .dtb-bg-picker__layout--compact .dtb-bg-picker__tab {
+  flex: 1 1 auto !important;
+  padding: 0 6px !important;
 }

@@ -1,16 +1,11 @@
 const MINUTE = 60_000;
 const DAY = 86_400_000;
 
-/** "5d 12h left", "3h 20m left" or "12m left". "Ended" once the time is up. */
-export function formatTrialTimeLeft(msLeft: number): string {
-  if (!(msLeft > 0)) return "Ended";
-  const minutes = Math.floor(msLeft / MINUTE);
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  const mins = minutes % 60;
-  if (days > 0) return `${days}d ${hours}h left`;
-  if (hours > 0) return `${hours}h ${mins}m left`;
-  return `${Math.max(1, mins)}m left`;
+/** The time left as numbers, so the wording can be translated. Null once the time is up. */
+export function trialTimeParts(msLeft: number): { days: number; hours: number; minutes: number } | null {
+  if (!(msLeft > 0)) return null;
+  const total = Math.max(1, Math.floor(msLeft / MINUTE));
+  return { days: Math.floor(total / 1440), hours: Math.floor((total % 1440) / 60), minutes: total % 60 };
 }
 
 /** How far through the trial the user is, from 0 to 1, or null when the length isn't known. */

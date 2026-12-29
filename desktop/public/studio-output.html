@@ -314,17 +314,21 @@ video { outline: none; }
       var idleEl = document.getElementById('idle');
       var baseSrc = {};
       ['bible', 'worship', 'notes'].forEach(function (key) {
-        baseSrc[key] = layers[key].getAttribute('data-src');
+        // Each feed has its own name. The overlay pages share what they show with every open page of the
+        // same name (saved storage and a broadcast channel), so one name for all feeds put the verse that
+        // was only in Preview, or the Alternate look, on the audience's screen.
+        baseSrc[key] = layers[key].getAttribute('data-src').replace('mceSource=studio-output-', 'mceSource=studio-output-' + feed + '-');
       });
       var LITE = /iPhone|iPad|iPod|Android|Mobile/i.test(navigator.userAgent || '') && !winLabel;
       function ensureLoaded(key) { if (!layers[key].getAttribute('src') && baseSrc[key]) layers[key].setAttribute('src', baseSrc[key]); }
-      if (!LITE) ['bible', 'worship', 'notes'].forEach(ensureLoaded);
+      // The Studio's own Live monitor loads a layer only when it is needed, to stay light.
+      if (!LITE && !(isMonitor && feed === 'program')) ['bible', 'worship', 'notes'].forEach(ensureLoaded);
       var loaded = { bible: false, worship: false, notes: false };
       var queued = {};
       var appliedPacket = {};
       var hideTimers = {};
       var lastRevision = 0;
-      var PAGE_REV = 13;
+      var PAGE_REV = 14;
       var lastScreenKey = '';
       var lastMediaKey = '';
 

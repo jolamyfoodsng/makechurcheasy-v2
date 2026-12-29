@@ -70,6 +70,9 @@ jobs:
       - name: Prepare bundled assets
         run: node scripts/prepare-bundle-assets.cjs
 
+      - name: Verify the app can find the OBS dock plugin
+        run: node scripts/verify-obs-bridge.cjs win32
+
       - name: Prepare bundled mobile client
         run: npm run mobile:web
 
@@ -224,7 +227,6 @@ jobs:
           set -euo pipefail
           plugin_bundles=(
             "src-tauri/resources/obs-mce-bridge/darwin/mce-obs-bridge.plugin"
-            "src-tauri/resources/obs-move-transition/darwin/move-transition.plugin"
           )
           for bundle in "${plugin_bundles[@]}"; do
             test -d "$bundle" || { echo "Expected OBS plugin bundle was not found: $bundle"; exit 1; }
@@ -389,7 +391,6 @@ jobs:
           set -euo pipefail
           plugin_bundles=(
             "src-tauri/resources/obs-mce-bridge/darwin/mce-obs-bridge.plugin"
-            "src-tauri/resources/obs-move-transition/darwin/move-transition.plugin"
           )
           for bundle in "${plugin_bundles[@]}"; do
             test -d "$bundle" || { echo "Expected OBS plugin bundle was not found: $bundle"; exit 1; }

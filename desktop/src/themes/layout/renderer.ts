@@ -12,6 +12,7 @@
  *   • Loops pause while the theme is hidden; the stage is visibility:hidden.
  *   • Text auto-fit is a bounded binary search (≤ 10 measurements) per change.
  */
+import { modeSwitchFrames } from "./modeSwitch";
 import {
   isSplitPreset,
   layerKeyframes,
@@ -628,12 +629,8 @@ export class ThemeRenderer {
     // Keep a live mode switch snappy even if the theme's out is long.
     if (this.visibleState) {
       // Full <-> Lower third: the leaving layout shrinks down to the bottom edge.
-      this.stage.style.transformOrigin = "50% 100%";
       await finished([
-        this.animate(this.stage, [
-          { transform: "scaleY(1)", opacity: 1 },
-          { transform: "scaleY(0.04)", opacity: 0 },
-        ], { duration: MODE_SWITCH_RESIZE_MS, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }),
+        this.animate(this.stage, modeSwitchFrames(this.stage.style.transform, "out"), { duration: MODE_SWITCH_RESIZE_MS, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }),
       ]);
     }
     // Something else set a newer layout while we were fading out: it owns the stage now.
@@ -1390,11 +1387,7 @@ export class ThemeRenderer {
     const resizeIn = this.fadeInNext && !wasVisible;
     this.fadeInNext = false;
     if (resizeIn) {
-      this.stage.style.transformOrigin = "50% 100%";
-      this.animate(this.stage, [
-        { transform: "scaleY(0.04)", opacity: 0 },
-        { transform: "scaleY(1)", opacity: 1 },
-      ], { duration: MODE_SWITCH_RESIZE_MS, easing: "cubic-bezier(0,0,.2,1)" });
+      this.animate(this.stage, modeSwitchFrames(this.stage.style.transform, "in"), { duration: MODE_SWITCH_RESIZE_MS, easing: "cubic-bezier(0,0,.2,1)" });
     }
     // Cancel any held "out" frames on these nodes so the in starts clean.
     this.cancelOn(nodes);

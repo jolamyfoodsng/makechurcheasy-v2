@@ -1,15 +1,14 @@
 import { describe, expect, it } from "vitest";
-import { formatTrialTimeLeft, trialProgress } from "./trialCountdown";
+import { trialProgress, trialTimeParts } from "./trialCountdown";
 
 const H = 3_600_000;
 const D = 24 * H;
 
-describe("formatTrialTimeLeft", () => {
-  it("shows days and hours", () => expect(formatTrialTimeLeft(5 * D + 12 * H + 5000)).toBe("5d 12h left"));
-  it("shows hours and minutes under a day", () => expect(formatTrialTimeLeft(3 * H + 20 * 60_000)).toBe("3h 20m left"));
-  it("shows minutes under an hour", () => expect(formatTrialTimeLeft(12 * 60_000)).toBe("12m left"));
-  it("never says 0m left while time remains", () => expect(formatTrialTimeLeft(10_000)).toBe("1m left"));
-  it("says Ended when the time is up", () => expect(formatTrialTimeLeft(0)).toBe("Ended"));
+describe("trialTimeParts", () => {
+  it("splits days and hours", () => expect(trialTimeParts(5 * D + 12 * H + 5000)).toEqual({ days: 5, hours: 12, minutes: 0 }));
+  it("splits hours and minutes under a day", () => expect(trialTimeParts(3 * H + 20 * 60_000)).toEqual({ days: 0, hours: 3, minutes: 20 }));
+  it("never gives 0 minutes while time remains", () => expect(trialTimeParts(10_000)).toEqual({ days: 0, hours: 0, minutes: 1 }));
+  it("is null when the time is up", () => expect(trialTimeParts(0)).toBeNull());
 });
 
 describe("trialProgress", () => {

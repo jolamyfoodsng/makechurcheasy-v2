@@ -21,7 +21,7 @@ import {
   type DockDisplayOutput,
   type DockDisplayResolution,
 } from "../dock/dockDisplayOutput";
-import { clearProgram, getProgramState, goLiveItem, type StudioItem, type StudioMode, type StudioTextModule } from "./studioEngine";
+import { clearProgram, getProgramState, goLiveItem, restoreProgram, type StudioItem, type StudioMode, type StudioTextModule } from "./studioEngine";
 import {
   adoptStrayProjectors,
   closeAllProjectors,
@@ -133,6 +133,8 @@ export async function hostCloseAllProjectors(): Promise<void> {
 
 /** Clear the display when this tab's content is what it shows. */
 export async function hostClearDisplay(module: StudioTextModule): Promise<void> {
+  // After a reload, wait until it is known what is on the screen.
+  await restoreProgram();
   if (getProgramState().active !== module) return;
   await clearProgram(lastMode, { preserveAlternate: true }).catch(() => false);
 }
@@ -171,6 +173,8 @@ export function startDockDisplayHost(): () => void {
     return () => undefined;
   }
   hookProjectors();
+  // Before the Dock changes anything: read back what is on the screen.
+  void restoreProgram();
   // Projectors left open from before the app window reloaded: reuse them, close duplicates.
   void adoptStrayProjectors();
   const unsubscribe = overlayBridge.subscribe((packet) => { void handleRequest(packet); });

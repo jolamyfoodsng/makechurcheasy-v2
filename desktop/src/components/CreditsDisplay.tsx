@@ -14,7 +14,11 @@ import {
   syncCreditsWithBackend,
   getPendingCount,
   getOfflineCreditBalance,
+  getTRANSCRIPTION_CREDITS_PER_MINUTE,
 } from "../services/credits";
+import { getDashboardUrl, openExternalUrl } from "../services/subscriptionNavigation";
+import { creditsToMinutes, formatAiTime } from "../utils/aiTime";
+import "./CreditsDisplay.css";
 
 interface CreditsDisplayProps {
   /** Force a re-render when external state changes (e.g. after deduction). */
@@ -26,23 +30,15 @@ interface CreditsDisplayProps {
 }
 
 const BACKGROUND_REFRESH_MS = 10 * 60 * 1000;
+/** Time left at which the badge turns into a warning. */
+const LOW_MINUTES = 10;
 
 function PendingBadge({ count }: { count: number }) {
   if (count <= 0) return null;
   return (
-    <span
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        gap: 3,
-        fontSize: 10,
-        color: "var(--text-muted)",
-        marginLeft: 4,
-      }}
-      title={`${count} transaction(s) pending sync`}
-    >
-      <CloudOff size={10} />
-      {count} pending
+    <span className="credits-pill__pending" title="These will be counted when you are back online">
+      <CloudOff size={12} aria-hidden="true" />
+      {count} waiting to sync
     </span>
   );
 }
@@ -127,51 +123,51 @@ export default function CreditsDisplay({ refreshKey, userId, sessionCreditsUsed 
     return unsub;
   }, []);
 
+  // The price of a minute is set by the plan, so ask rather than assume.
+  const [perMinute, setPerMinute] = useState(1);
+  useEffect(() => {
+    let cancelled = false;
+    getTRANSCRIPTION_CREDITS_PER_MINUTE()
+      .then((cost) => { if (!cancelled) setPerMinute(cost); })
+      .catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+
   if (isUnlimited) {
     return (
-      <div
-        className="sts3-usage-pill"
-        style={{ gap: 6, cursor: "help" }}
-        title="Unlimited Coins — Active plan includes unlimited live sermon transcription"
-      >
-        <Zap size={12} style={{ color: "var(--gold)" }} />
-        <span className="sts3-usage-label">COINS</span>
-        <span className="sts3-usage-value" style={{ color: "var(--gold)" }}>
-          Unlimited Coins
-        </span>
+      <div className="credits-pill" title="Your plan includes unlimited Verse AI time">
+        <Zap size={14} aria-hidden="true" />
+        <span>Unlimited credits</span>
         <PendingBadge count={pendingCount} />
       </div>
     );
   }
 
-  const effectiveBalance = Math.max(0, getOfflineCreditBalance(balance) - sessionCreditsUsed);
-  const tier =
-    effectiveBalance <= 0 ? "red" : effectiveBalance <= 10 ? "orange" : "gold";
-
-  const hours = Math.floor(effectiveBalance / 60);
-  const minutes = effectiveBalance % 60;
-  const timeDesc =
-    hours > 0
-      ? `${hours} hr${hours > 1 ? "s" : ""}${minutes > 0 ? ` ${minutes} min${minutes > 1 ? "s" : ""}` : ""}`
-      : `${minutes} min${minutes > 1 ? "s" : ""}`;
-  const hoverTooltip = `${effectiveBalance} Coins (~${timeDesc} of live transcription remaining · 1 Coin = 1 min)`;
+  const credits = Math.max(0, getOfflineCreditBalance(balance) - sessionCreditsUsed);
+  const minutes = creditsToMinutes(credits, perMinute);
+  const loading = !synced && Boolean(userId);
+  const empty = !loading && credits <= 0;
+  const low = !loading && !empty && minutes <= LOW_MINUTES;
 
   return (
     <div
-      className={`sts3-usage-pill sts3-usage-pill--${tier}`}
-      style={{ gap: 6, cursor: "help" }}
-      title={hoverTooltip}
+      className={`credits-pill${empty ? " credits-pill--empty" : low ? " credits-pill--low" : ""}`}
+      title={`About ${formatAiTime(minutes)} of Verse AI time left`}
     >
-      <Zap size={12} />
-      <span className="sts3-usage-label">COINS</span>
-      <span className="sts3-usage-value">
-        {!synced && userId
-          ? "…"
-          : effectiveBalance <= 0
-            ? "0 Coins — Top Up"
-            : `${effectiveBalance} Coins`}
+      <Zap size={14} aria-hidden="true" />
+      <span role={low || empty ? "status" : undefined}>
+        {loading
+          ? "Checking credits…"
+          : empty
+            ? "No credits left"
+            : low
+              ? `About ${formatAiTime(minutes)} left`
+              : `${credits} credit${credits === 1 ? "" : "s"}`}
       </span>
       <PendingBadge count={pendingCount} />
+      {(low || empty) && (
+        <button type="button" className="app-btn" onClick={() => void openExternalUrl(getDashboardUrl("/credits"))}>Add credits</button>
+      )}
     </div>
   );
 }

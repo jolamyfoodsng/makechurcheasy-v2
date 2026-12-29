@@ -30,15 +30,17 @@ export interface PlanLimitModalProps {
   requiredPlan?: string;
   /** Why the plans page was opened (kept in the link for analytics). */
   reason?: string;
+  /** What the plan gives for the thing that ran out, e.g. "15 broadcast graphics". Listed first. */
+  benefit?: string;
   /** How much of the limit is used, e.g. 3 of 3. Shows a small meter above the plan details. */
   usage?: { used: number; limit: number; unit?: string };
 }
 
-export default function PlanLimitModal({ open, onClose, title, message, requiredPlan, reason, usage }: PlanLimitModalProps) {
+export default function PlanLimitModal({ open, onClose, title, message, requiredPlan, reason, benefit, usage }: PlanLimitModalProps) {
   const planLabel = requiredPlan ? requiredPlan.charAt(0).toUpperCase() + requiredPlan.slice(1) : "";
   const { pricing, getFormattedPlanPrice } = useCountryPricing();
   const planKey = (requiredPlan || "").toLowerCase();
-  const highlights = PLAN_HIGHLIGHTS[planKey];
+  const highlights = PLAN_HIGHLIGHTS[planKey] && [...(benefit ? [benefit] : []), ...PLAN_HIGHLIGHTS[planKey]];
   // Only show a price once the local price is known; never a placeholder.
   const price = pricing && (planKey === "basic" || planKey === "growth") ? getFormattedPlanPrice(planKey, "monthly") : "";
   const showPlan = Boolean(highlights && planLabel);

@@ -1,5 +1,6 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import "../i18n";
 import { BroadcastSettingsPanel } from "./BroadcastSettingsPanel";
 
 // Mock dockObsClient

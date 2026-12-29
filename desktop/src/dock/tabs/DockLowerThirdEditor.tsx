@@ -8,7 +8,7 @@ import { Camera, X, ImagePlus, RotateCcw } from "../../components/icons/NativeIc
  */
 
 import TextStyleControls from "../../components/TextStyleControls";
-import { textStyleCapabilityFor, textStyleKey } from "../../lowerthirds/textStyle";
+import { isTextStyleKey, textStyleCapabilityFor, textStyleKey } from "../../lowerthirds/textStyle";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { DockFieldVersionHistory } from "../components/DockFieldVersionHistory";
@@ -32,6 +32,13 @@ import {
   saveSlotStyleScope,
 } from "../../lowerthirds/contentSlots";
 import type { SlotStylePatch, SlotStyleScope } from "../../lowerthirds/contentSlots";
+import {
+  clearOutdatedSlot,
+  slotDefaultPosition,
+  slotDefaults,
+  slotThemeVersion,
+  syncSlotsWithSavedGraphic,
+} from "../../lowerthirds/savedGraphicSlots";
 import { buildOverlayUrl } from "../../lowerthirds/lowerThirdObsService";
 import { resolveOverlayAssetUrl } from "../../lowerthirds/runtimeBranding";
 import { isSpeakerTheme } from "../../lowerthirds/speakerThemeUtils";
@@ -274,16 +281,13 @@ function loadInitialSlotState(themeId: string, slotIndex: number, theme: LowerTh
     const saved = slots[slotIndex];
     if (saved) return resolveSlotState(saved);
   } catch { /* ignore */ }
-  const defaults: Record<string, string> = {};
-  for (const v of theme.variables) {
-    defaults[v.key] = v.defaultValue ?? "";
-  }
+  const defaults = slotDefaults(theme);
   // An empty slot starts with the style the other slots share.
   return applyStylePatchToState({
     variableValues: defaults,
     customStyles: { ...LT_DEFAULT_CUSTOM_STYLE },
     // Graphics saved in Broadcast Graphics start where the user placed them.
-    position: (theme as LowerThirdTheme & { defaultPosition?: LTPosition }).defaultPosition || "bottom-left",
+    position: slotDefaultPosition(theme),
     animationIn: (theme.animation?.name as LTAnimationIn) || "slide-left",
     exitStyle: "fade",
   }, loadSharedSlotStyle(themeId, editorId));
@@ -309,6 +313,9 @@ export default function DockLowerThirdEditor({
 }: DockLTEditorProps) {
   const { t } = useTranslation();
 
+  // Slots that kept their own text after this graphic was edited in Broadcast Graphics.
+  // First, because it brings the stored slots up to date before they are read below.
+  const [outdatedSlots, setOutdatedSlots] = useState<number[]>(() => syncSlotsWithSavedGraphic(theme, editorId));
   const [activeSlotIndex, setActiveSlotIndex] = useState<number>(() => {
     return loadActiveSlotIndex(theme.id, editorId);
   });
@@ -544,10 +551,12 @@ export default function DockLowerThirdEditor({
     setShowSpeakerHint(false);
   }, []);
 
-  // ── Reset state when theme changes ──
+  // ── Reset state when theme changes, or when the graphic was edited in Broadcast Graphics ──
   const prevThemeId = useRef(theme.id);
+  const themeVersion = slotThemeVersion(theme);
+  const prevThemeVersion = useRef(themeVersion);
   useEffect(() => {
-    if (prevThemeId.current !== theme.id) {
+    if (prevThemeId.current !== theme.id || prevThemeVersion.current !== themeVersion) {
       // Flush pending auto-save for the OLD theme before switching
       if (autoSaveTimerRef.current) {
         clearTimeout(autoSaveTimerRef.current);
@@ -564,6 +573,8 @@ export default function DockLowerThirdEditor({
         }
       }
       prevThemeId.current = theme.id;
+      prevThemeVersion.current = themeVersion;
+      setOutdatedSlots(syncSlotsWithSavedGraphic(theme, editorId));
       const targetSlotIdx = loadActiveSlotIndex(theme.id, editorId);
       const newSlots = loadSlots(theme.id, editorId);
       setSlots(newSlots);
@@ -577,7 +588,7 @@ export default function DockLowerThirdEditor({
       skipAutoSaveRef.current = true;
       setCardsOpen(true);
     }
-  }, [theme, activeSlotIndex]);
+  }, [theme, themeVersion, activeSlotIndex]);
 
   // ── Church details (church name, pastor, website, phone, socials …) saved on the website ──
   const [ministryTick, setMinistryTick] = useState(0);
@@ -701,6 +712,22 @@ export default function DockLowerThirdEditor({
     const matchIdx = speakerName ? speakers.findIndex((s) => s.name.trim().toLowerCase() === speakerName) : -1;
     setSelectedSpeakerIdx(matchIdx !== -1 ? matchIdx : null);
   }, [theme.id, speakers]);
+
+  /** Put the text, colours and position from Broadcast Graphics in the open slot. */
+  const takeNewVersion = useCallback(() => {
+    if (activeSlotIndex === null) return;
+    const next = slotDefaults(theme);
+    setVariableValues((prev) => ({
+      // Text styles the new version doesn't have go back to the design's own.
+      ...Object.fromEntries(Object.entries(prev).filter(([key]) => !isTextStyleKey(key))),
+      ...next,
+    }));
+    setPosition(slotDefaultPosition(theme));
+    setOutdatedSlots(clearOutdatedSlot(theme, editorId, activeSlotIndex));
+  }, [theme, editorId, activeSlotIndex]);
+  const keepDockText = useCallback(() => {
+    if (activeSlotIndex !== null) setOutdatedSlots(clearOutdatedSlot(theme, editorId, activeSlotIndex));
+  }, [theme, editorId, activeSlotIndex]);
 
   const handleDeleteSlot = useCallback((index: number) => {
     deleteSlot(theme.id, editorId, index);
@@ -849,14 +876,11 @@ export default function DockLowerThirdEditor({
       handleRecallSlot(targetSlot);
     } else {
       // Empty slot: select it with default text and the style the other slots share
-      const init: Record<string, string> = {};
-      for (const v of theme.variables) {
-        init[v.key] = v.defaultValue ?? "";
-      }
+      const init = slotDefaults(theme);
       const shared = loadSharedSlotStyle(theme.id, editorId);
       setVariableValues({ ...init, ...(shared.values ?? {}) });
       setCustomStyles({ ...LT_DEFAULT_CUSTOM_STYLE, ...(shared.customStyles ?? {}) });
-      setPosition(shared.position ?? "bottom-left");
+      setPosition(shared.position ?? slotDefaultPosition(theme));
       setAnimationIn((theme.animation?.name as LTAnimationIn) || "slide-left");
       setExitStyle("fade");
       setSelectedSpeakerIdx(null);
@@ -1003,6 +1027,19 @@ export default function DockLowerThirdEditor({
 
       {/* ── Scrollable settings ── */}
       <div className="dock-lt-editor-layout__scroll">
+        {activeSlotIndex !== null && outdatedSlots.includes(activeSlotIndex) && (
+          <div className="dock-lt-new-version" role="status">
+            <span>{t("lowerThird.newVersion", "This graphic was edited in Broadcast Graphics. This slot still has its own text.")}</span>
+            <div className="dock-lt-new-version__actions">
+              <button type="button" className="dock-btn dock-btn--primary" onClick={takeNewVersion}>
+                {t("lowerThird.useNewVersion", "Use the new version")}
+              </button>
+              <button type="button" className="dock-btn" onClick={keepDockText}>
+                {t("lowerThird.keepThisText", "Keep this text")}
+              </button>
+            </div>
+          </div>
+        )}
         {isCurrentThemeSpeaker && showSpeakerHint && speakers.length > 0 && (
           <div style={{
             background: "var(--dock-accent-soft)",

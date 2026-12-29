@@ -21,6 +21,7 @@ import {
   buildLinkedLowerThirdQuickThemeSettings,
   LOWER_THIRD_FIT_MIN_FONT_SIZE,
   LOWER_THIRD_FIT_MIN_REFERENCE_FONT_SIZE,
+  FULLSCREEN_FONT_SIZE_MAX,
   LOWER_THIRD_FONT_SIZE_MAX,
   LOWER_THIRD_REFERENCE_FONT_SIZE_MAX,
 } from "./lowerThirdQuickSettings";
@@ -306,7 +307,7 @@ export function extractFullscreenQuickThemeSettings(
 ): DockFullscreenQuickThemeSettings {
   const compareSettings = normalizeCompareThemeSettings(settings as unknown as Record<string, unknown>);
   const fontColor = settings.fontColor || DEFAULT_THEME_SETTINGS.fontColor;
-  const fontSize = clampNumber(settings.fontSize, 28, 200);
+  const fontSize = clampNumber(settings.fontSize, 28, FULLSCREEN_FONT_SIZE_MAX);
   const fontWeight = settings.fontWeight || "black";
   return {
     backgroundType,
@@ -416,7 +417,7 @@ function normalizeQuickThemeSettings(
   if (!source) return null;
   const compareSettings = normalizeCompareThemeSettings(source);
   const fontSizeMin = mode === "lower-third" ? LOWER_THIRD_FIT_MIN_FONT_SIZE : 16;
-  const fontSizeMax = mode === "lower-third" ? LOWER_THIRD_FONT_SIZE_MAX : 200;
+  const fontSizeMax = mode === "lower-third" ? LOWER_THIRD_FONT_SIZE_MAX : FULLSCREEN_FONT_SIZE_MAX;
   const refFontSizeMin = mode === "lower-third" ? LOWER_THIRD_FIT_MIN_REFERENCE_FONT_SIZE : 10;
   const refFontSizeMax = mode === "lower-third" ? LOWER_THIRD_REFERENCE_FONT_SIZE_MAX : 150;
 

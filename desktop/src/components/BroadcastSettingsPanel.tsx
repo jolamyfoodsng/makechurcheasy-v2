@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from "react";
+import { useTranslation } from "react-i18next";
 import {
   PLATFORM_INFO,
   PLATFORM_KEY_GUIDES,
@@ -24,6 +25,7 @@ import {
   ensureObsConnected,
   syncChannelToObs,
   syncProfileToObs,
+  type ObsSyncResult,
 } from "../services/broadcastObsSyncService";
 import { dockObsClient } from "../dock/dockObsClient";
 import { getStoredUser } from "../services/authService";
@@ -142,10 +144,10 @@ function PlatformBadgeIcon({ platform, size = 20 }: { platform: BroadcastPlatfor
   }
 }
 
-function getPlatformSubtitle(platform: BroadcastPlatform, serverUrl?: string): string {
+function getPlatformSubtitle(t: (key: string) => string, platform: BroadcastPlatform, serverUrl?: string): string {
   switch (platform) {
     case "youtube":
-      if (!serverUrl || serverUrl === "auto") return "YouTube Live • Auto Ingest";
+      if (!serverUrl || serverUrl === "auto") return `YouTube Live • ${t("broadcastSettings.autoIngest")}`;
       return `YouTube Live • ${serverUrl}`;
     case "facebook":
       return "Facebook Live";
@@ -156,12 +158,12 @@ function getPlatformSubtitle(platform: BroadcastPlatform, serverUrl?: string): s
     case "kick":
       return "Kick Stream";
     case "twitch":
-      if (!serverUrl || serverUrl === "auto") return "Twitch • Auto Ingest";
+      if (!serverUrl || serverUrl === "auto") return `Twitch • ${t("broadcastSettings.autoIngest")}`;
       return `Twitch • ${serverUrl}`;
     case "custom":
-      return serverUrl ? `Custom RTMP • ${serverUrl}` : "Custom RTMP Server";
+      return serverUrl ? `Custom RTMP • ${serverUrl}` : t("broadcastSettings.customServer");
     default:
-      return "Live Stream";
+      return t("broadcastSettings.liveStream");
   }
 }
 
@@ -185,6 +187,7 @@ export function BroadcastSettingsPanel({
 }: {
   onToast?: (message: string, tone?: "success" | "accent" | "error" | "info") => void;
 }) {
+  const { t, i18n } = useTranslation();
   const [store, setStore] = useState<BroadcastStoreState>(loadBroadcastStore);
   const [obsConnected, setObsConnected] = useState(dockObsClient.isConnected);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -252,89 +255,98 @@ export function BroadcastSettingsPanel({
     if (onToast) onToast(msg, tone);
   };
 
+  /** The sync service answers in English; say the common outcomes in the app's language. */
+  const syncText = (res: ObsSyncResult, name: string) => {
+    if (i18n.language.startsWith("en")) return res.message;
+    if (res.success && !res.warning) return t("broadcastSettings.result.synced", { name });
+    if (res.errorCode === "LIVE") return t("broadcastSettings.result.live");
+    if (!res.success && !dockObsClient.isConnected) return t("broadcastSettings.connectFailed");
+    return res.message;
+  };
+
   const handleSelectPerson = useCallback((profileId: string) => {
     const updated = setActiveProfileId(profileId);
     setStore(updated);
     const profile = updated.profiles.find((p) => p.id === profileId);
     if (profile) {
-      notify(`Switched active profile to ${profile.nickname}`, "info");
+      notify(t("broadcastSettings.switched", { name: profile.nickname }), "info");
     }
-  }, []);
+  }, [t]);
 
   const handleConnectObsDirectly = useCallback(async () => {
     if (obsConnected) {
-      notify("OBS Studio is already connected and ready.", "info");
+      notify(t("broadcastSettings.alreadyConnected"), "info");
       return;
     }
     setIsConnectingObs(true);
-    notify("Connecting to OBS Studio...", "info");
+    notify(t("broadcastSettings.connectingObs"), "info");
     try {
       const res = await ensureObsConnected();
       if (res.connected) {
         setObsConnected(true);
-        notify("Connected to OBS Studio!", "success");
+        notify(t("broadcastSettings.connectedObs"), "success");
       } else {
         notify(
-          "Could not connect to OBS Studio. Please make sure OBS is running on this computer with WebSocket enabled.",
+          t("broadcastSettings.connectFailed"),
           "error",
         );
       }
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || "Connection refused";
-      notify(`OBS connection error: ${msg}`, "error");
+      const msg = (err as { message?: string })?.message || t("broadcastSettings.refused");
+      notify(t("broadcastSettings.obsError", { error: msg }), "error");
     } finally {
       setIsConnectingObs(false);
     }
-  }, [obsConnected]);
+  }, [obsConnected, t]);
 
   const handleApplyChannelToObs = useCallback(async (channel: BroadcastChannel, personName: string) => {
     if (!channel.streamKey.trim()) {
-      notify(`Stream key for "${channel.name}" is empty. Please enter your stream key first.`, "error");
+      notify(t("broadcastSettings.emptyKey", { name: channel.name }), "error");
       return;
     }
     setIsSyncing(true);
     setSyncingChannelId(channel.id);
     try {
       if (!dockObsClient.isConnected) {
-        notify("Connecting to OBS Studio...", "info");
+        notify(t("broadcastSettings.connectingObs"), "info");
       }
       const res = await syncChannelToObs(channel, personName);
       if (res.success) {
         setObsConnected(true);
-        notify(res.message, "success");
+        notify(syncText(res, channel.name), "success");
       } else {
-        notify(res.message, "error");
+        notify(syncText(res, channel.name), "error");
       }
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || "Unknown error";
-      notify(`Failed to sync channel with OBS: ${msg}`, "error");
+      const msg = (err as { message?: string })?.message || t("broadcastSettings.unknownError");
+      notify(t("broadcastSettings.channelFailed", { error: msg }), "error");
     } finally {
       setIsSyncing(false);
       setSyncingChannelId(null);
     }
-  }, []);
+  }, [t]);
 
   const handleApplyActivePersonToObs = useCallback(async () => {
     if (!activeProfile) return;
     setIsSyncing(true);
     try {
       if (!dockObsClient.isConnected) {
-        notify("Connecting to OBS Studio...", "info");
+        notify(t("broadcastSettings.connectingObs"), "info");
       }
       const res = await syncProfileToObs(activeProfile, dockObsClient, store);
       if (res.success) {
         setObsConnected(true);
-        notify(res.message, "success");
+        notify(syncText(res, activeProfile.nickname), "success");
       } else {
-        notify(res.message, "error");
+        notify(syncText(res, activeProfile.nickname), "error");
       }
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || "Unknown error";
-      notify(`Failed to sync profile with OBS: ${msg}`, "error");
+      const msg = (err as { message?: string })?.message || t("broadcastSettings.unknownError");
+      notify(t("broadcastSettings.profileFailed", { error: msg }), "error");
     } finally {
       setIsSyncing(false);
     }
-  }, [activeProfile, store]);
+  }, [activeProfile, store, t]);
 
   // Profile modal
   const openNewPersonModal = () => {
@@ -355,7 +367,7 @@ export function BroadcastSettingsPanel({
 
   const handleSavePerson = () => {
     if (!personNameInput.trim()) {
-      notify("Please enter a person/profile name.", "error");
+      notify(t("broadcastSettings.needProfileName"), "error");
       return;
     }
     if (editingPerson) {
@@ -364,22 +376,22 @@ export function BroadcastSettingsPanel({
         nickname: personNicknameInput.trim() || personNameInput.trim(),
         color: personColorInput,
       });
-      notify(`Updated profile: ${personNicknameInput.trim() || personNameInput.trim()}`, "success");
+      notify(t("broadcastSettings.profileUpdated", { name: personNicknameInput.trim() || personNameInput.trim() }), "success");
     } else {
       const added = addPersonProfile(
         personNameInput.trim(),
         personNicknameInput.trim() || personNameInput.trim(),
         personColorInput,
       );
-      notify(`Created profile: ${added.nickname}`, "success");
+      notify(t("broadcastSettings.profileCreated", { name: added.nickname }), "success");
     }
     setShowPersonModal(false);
   };
 
   const handleDeletePerson = (p: BroadcastPersonProfile) => {
-    if (confirm(`Delete profile "${p.nickname}" and its tied channels?`)) {
+    if (confirm(t("broadcastSettings.confirmDeleteProfile", { name: p.nickname }))) {
       deletePersonProfile(p.id);
-      notify(`Deleted profile: ${p.nickname}`, "info");
+      notify(t("broadcastSettings.profileDeleted", { name: p.nickname }), "info");
     }
   };
 
@@ -416,7 +428,7 @@ export function BroadcastSettingsPanel({
   const handleSaveChannel = () => {
     if (!editingChannel) return;
     if (!channelNameInput.trim()) {
-      notify("Please enter a channel name.", "error");
+      notify(t("broadcastSettings.needChannelName"), "error");
       return;
     }
     if (editingChannel.channel) {
@@ -426,7 +438,7 @@ export function BroadcastSettingsPanel({
         streamKey: channelKeyInput.trim(),
         serverUrl: channelServerInput.trim() || PLATFORM_INFO[channelPlatformInput].defaultServer,
       });
-      notify(`Updated channel: ${channelNameInput.trim()}`, "success");
+      notify(t("broadcastSettings.channelUpdated", { name: channelNameInput.trim() }), "success");
     } else {
       addChannelToProfile(editingChannel.personId, {
         name: channelNameInput.trim(),
@@ -435,15 +447,15 @@ export function BroadcastSettingsPanel({
         serverUrl: channelServerInput.trim() || PLATFORM_INFO[channelPlatformInput].defaultServer,
         enabled: true,
       });
-      notify(`Added channel: ${channelNameInput.trim()}`, "success");
+      notify(t("broadcastSettings.channelAdded", { name: channelNameInput.trim() }), "success");
     }
     setShowChannelModal(false);
   };
 
   const handleDeleteChannel = (personId: string, ch: BroadcastChannel) => {
-    if (confirm(`Remove "${ch.name}" from this profile?`)) {
+    if (confirm(t("broadcastSettings.confirmRemoveChannel", { name: ch.name }))) {
       deleteChannel(personId, ch.id);
-      notify(`Removed channel: ${ch.name}`, "info");
+      notify(t("broadcastSettings.channelRemoved", { name: ch.name }), "info");
     }
   };
 
@@ -467,11 +479,9 @@ export function BroadcastSettingsPanel({
               }`}
             />
             <div className="broadcast-settings-overview__copy">
-              <h2 className="broadcast-settings-title">
-                Multi-Platform Live Streaming & OBS Control
-              </h2>
+              <h2 className="broadcast-settings-title">{t("broadcastSettings.title")}</h2>
               <p className="broadcast-settings-description">
-                Save profiles for your pastors and guest ministers with their YouTube, Facebook, and custom channels ({enabledChannels.length} active). Click &ldquo;Sync with OBS&rdquo; to connect and switch stream keys in 1 click.
+                {t("broadcastSettings.desc", { count: enabledChannels.length, button: t("broadcastSettings.sync") })}
               </p>
             </div>
           </div>
@@ -482,14 +492,14 @@ export function BroadcastSettingsPanel({
               onClick={handleConnectObsDirectly}
               className="broadcast-obs-status-btn action-btn secondary"
               disabled={isConnectingObs}
-              title={obsConnected ? "OBS is connected" : "Click to connect to OBS Studio"}
+              title={obsConnected ? t("broadcastSettings.obsIsConnected") : t("broadcastSettings.clickConnect")}
             >
               {isConnectingObs ? (
                 <Loader2 size={13} className="spin" />
               ) : (
                 <span className={`broadcast-pulse-dot ${obsConnected ? "broadcast-pulse-dot--ready" : "broadcast-pulse-dot--amber"}`} />
               )}
-              <span>{obsConnected ? "OBS Connected" : isConnectingObs ? "Connecting..." : "OBS Disconnected • Connect"}</span>
+              <span>{obsConnected ? t("broadcastSettings.obsConnected") : isConnectingObs ? t("broadcastSettings.connecting") : t("broadcastSettings.obsOff")}</span>
             </button>
 
             <button
@@ -497,14 +507,14 @@ export function BroadcastSettingsPanel({
               className="broadcast-secondary-button action-btn"
               onClick={handleApplyActivePersonToObs}
               disabled={isSyncing}
-              title={`Connects to OBS and sends ${activeProfile?.nickname || "active speaker"}'s stream key`}
+              title={t("broadcastSettings.sendsKey", { name: activeProfile?.nickname || t("broadcastSettings.activeSpeaker") })}
             >
               {isSyncing && !syncingChannelId ? (
                 <RefreshCw size={13} className="spin" />
               ) : (
                 <Send size={13} />
               )}
-              <span>{isSyncing && !syncingChannelId ? "Connecting & Syncing..." : "Sync with OBS"}</span>
+              <span>{isSyncing && !syncingChannelId ? t("broadcastSettings.connectingSyncing") : t("broadcastSettings.sync")}</span>
             </button>
           </div>
         </div>
@@ -514,12 +524,12 @@ export function BroadcastSettingsPanel({
           <div className="broadcast-plan-bar__summary">
             <span className={`broadcast-quota-badge broadcast-quota-badge--${allocation.plan}`}>
               {allocation.allowed ? <Crown size={14} /> : <Lock size={14} />}
-              {allocation.label}
+              {t(`broadcastSettings.plan.${allocation.hours === 40 ? "pro" : allocation.plan}`, { hours: allocation.hours })}
             </span>
             <span className="broadcast-plan-bar__description">
               {allocation.allowed
-                ? "Multi-platform streaming is included in your plan."
-                : "Your plan supports one destination at a time."}
+                ? t("broadcastSettings.planYes")
+                : t("broadcastSettings.planNo")}
             </span>
           </div>
           <div className="broadcast-plan-bar__actions">
@@ -527,19 +537,15 @@ export function BroadcastSettingsPanel({
               type="button"
               onClick={() => setShowInfoModal(true)}
               className="broadcast-info-btn action-btn secondary"
-              title="Learn how multi-platform streaming works"
+              title={t("broadcastSettings.learnHow")}
             >
               <HelpCircle size={15} />
-              <span>How it works</span>
+              <span>{t("broadcastSettings.how")}</span>
             </button>
             {!allocation.allowed ? (
-              <button type="button" onClick={() => setShowUpgradeModal(true)} className="broadcast-upgrade-action-btn action-btn btn-primary">
-                View plans
-              </button>
+              <button type="button" onClick={() => setShowUpgradeModal(true)} className="broadcast-upgrade-action-btn action-btn btn-primary">{t("broadcastSettings.viewPlans")}</button>
             ) : (
-              <button type="button" onClick={() => setShowUpgradeModal(true)} className="broadcast-info-btn action-btn">
-                Change plan
-              </button>
+              <button type="button" onClick={() => setShowUpgradeModal(true)} className="broadcast-info-btn action-btn">{t("broadcastSettings.changePlan")}</button>
             )}
           </div>
         </div>
@@ -550,15 +556,13 @@ export function BroadcastSettingsPanel({
         <div className="broadcast-multistream-notice">
           <AlertTriangle size={16} style={{ flexShrink: 0, color: "var(--warning)" }} />
           <span>
-            Free Plan streams to 1 channel at a time. Upgrade to Growth (20 hrs/mo) or Basic (10 hrs/mo) to stream to all {enabledChannels.length} platforms at once with no extra plugins.
+            {t("broadcastSettings.freeNotice", { count: enabledChannels.length })}
           </span>
           <button
             type="button"
             onClick={() => setShowUpgradeModal(true)}
             className="broadcast-notice-upgrade-btn action-btn small btn-primary"
-          >
-            Upgrade now
-          </button>
+          >{t("broadcastSettings.upgradeNow")}</button>
         </div>
       )}
 
@@ -568,12 +572,8 @@ export function BroadcastSettingsPanel({
         <section className="broadcast-settings-card broadcast-settings-profiles">
           <div className="broadcast-settings-card__header">
             <div>
-              <h3 className="broadcast-settings-card__title">
-                Speaker Profiles
-              </h3>
-              <div className="broadcast-settings-card__description">
-                Create a profile (e.g. church account, pastor account, etc.)
-              </div>
+              <h3 className="broadcast-settings-card__title">{t("broadcastSettings.profiles")}</h3>
+              <div className="broadcast-settings-card__description">{t("broadcastSettings.profilesHint")}</div>
             </div>
             <button
               type="button"
@@ -581,7 +581,7 @@ export function BroadcastSettingsPanel({
               className="broadcast-primary-button action-btn btn-primary"
             >
               <Plus size={14} />
-              <span>Add</span>
+              <span>{t("broadcastSettings.add")}</span>
             </button>
           </div>
 
@@ -617,7 +617,7 @@ export function BroadcastSettingsPanel({
                       {p.nickname}
                     </div>
                     <div className="broadcast-profile-desc">
-                      {p.channels.length} destination{p.channels.length !== 1 ? "s" : ""}
+                      {t("broadcastSettings.destinations", { count: p.channels.length })}
                     </div>
                   </div>
 
@@ -628,7 +628,7 @@ export function BroadcastSettingsPanel({
                         e.stopPropagation();
                         openEditPersonModal(p);
                       }}
-                      title="Edit Profile"
+                      title={t("broadcastSettings.editProfile")}
                       className="broadcast-icon-button"
                     >
                       <Edit2 size={13} />
@@ -640,7 +640,7 @@ export function BroadcastSettingsPanel({
                           e.stopPropagation();
                           handleDeletePerson(p);
                         }}
-                        title="Delete Profile"
+                        title={t("broadcastSettings.deleteProfile")}
                         className="broadcast-icon-button broadcast-icon-button--danger"
                       >
                         <Trash2 size={13} />
@@ -660,14 +660,14 @@ export function BroadcastSettingsPanel({
               <div>
                 <div className="broadcast-settings-card__title-row">
                   <h4 className="broadcast-settings-card__title">
-                    Destinations for {activeProfile.nickname}
+                    {t("broadcastSettings.destinationsFor", { name: activeProfile.nickname })}
                   </h4>
                   <span className="broadcast-settings-card__count">
-                    ({enabledChannels.length} active)
+                    {t("broadcastSettings.active", { count: enabledChannels.length })}
                   </span>
                 </div>
                 <div className="broadcast-settings-card__description">
-                  {activeProfile.name} • Click &ldquo;Sync with OBS&rdquo; to load into OBS
+                  {t("broadcastSettings.loadHint", { name: activeProfile.name, button: t("broadcastSettings.sync") })}
                 </div>
               </div>
               <button
@@ -676,14 +676,12 @@ export function BroadcastSettingsPanel({
                 onClick={() => openNewChannelModal(activeProfile.id)}
               >
                 <Plus size={14} />
-                <span>Add Channel</span>
+                <span>{t("broadcastSettings.addChannel")}</span>
               </button>
             </div>
 
             {activeProfile.channels.length === 0 ? (
-              <div className="broadcast-settings-empty">
-                No channels added yet. Add YouTube or Facebook to start broadcasting.
-              </div>
+              <div className="broadcast-settings-empty">{t("broadcastSettings.noChannels")}</div>
             ) : (
               <div className="broadcast-channel-list">
                 {activeProfile.channels.map((ch) => {
@@ -713,7 +711,7 @@ export function BroadcastSettingsPanel({
                               {ch.name}
                             </div>
                             <div className="broadcast-channel-meta">
-                              {getPlatformSubtitle(ch.platform, ch.serverUrl)}
+                              {getPlatformSubtitle(t, ch.platform, ch.serverUrl)}
                             </div>
                           </div>
                         </div>
@@ -725,7 +723,7 @@ export function BroadcastSettingsPanel({
                             aria-checked={ch.enabled}
                             className={`broadcast-toggle ${ch.enabled ? "broadcast-toggle--checked" : ""}`}
                             onClick={() => toggleChannelEnabled(activeProfile.id, ch.id)}
-                            title={ch.enabled ? "Channel active" : "Channel disabled"}
+                            title={ch.enabled ? t("broadcastSettings.channelOn") : t("broadcastSettings.channelOff")}
                           >
                             <span className="broadcast-toggle-thumb" />
                           </button>
@@ -749,7 +747,7 @@ export function BroadcastSettingsPanel({
                       <div className="broadcast-channel-bottom">
                         {hasKey ? (
                           <div className="broadcast-channel-key">
-                            <span className="broadcast-channel-key__label">Key:</span>
+                            <span className="broadcast-channel-key__label">{t("broadcastSettings.key")}</span>
                             <span className="broadcast-channel-key__value">
                               {keyRevealed ? ch.streamKey : "••••••••••••••••"}
                             </span>
@@ -761,21 +759,19 @@ export function BroadcastSettingsPanel({
                               {keyRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
                             </button>
                             <span className="broadcast-channel-key__saved">
-                              <Check size={13} /> Saved
+                              <Check size={13} /> {t("broadcastSettings.saved")}
                             </span>
                           </div>
                         ) : (
                           <div className="broadcast-channel-key broadcast-channel-key--missing">
                             <span className="broadcast-channel-key__warning">
-                              <AlertTriangle size={14} /> Key missing
+                              <AlertTriangle size={14} /> {t("broadcastSettings.keyMissing")}
                             </span>
                             <button
                               type="button"
                               onClick={() => openEditChannelModal(activeProfile.id, ch, true)}
                               className="broadcast-key-entry-button action-btn small secondary"
-                            >
-                              + Enter Key
-                            </button>
+                            >{t("broadcastSettings.enterKey")}</button>
                           </div>
                         )}
 
@@ -784,10 +780,10 @@ export function BroadcastSettingsPanel({
                           onClick={() => handleApplyChannelToObs(ch, activeProfile.nickname)}
                           disabled={isSyncing}
                           className="broadcast-secondary-button broadcast-secondary-button--small action-btn small secondary"
-                          title={`Connect to OBS and set stream destination to ${ch.name}`}
+                          title={t("broadcastSettings.syncOneHint", { name: ch.name })}
                         >
                           {syncingChannelId === ch.id && <RefreshCw size={12} className="spin" />}
-                          <span>{syncingChannelId === ch.id ? "Syncing..." : "Sync to OBS"}</span>
+                          <span>{syncingChannelId === ch.id ? t("broadcastSettings.syncing") : t("broadcastSettings.syncOne")}</span>
                         </button>
                       </div>
                     </div>
@@ -833,7 +829,7 @@ export function BroadcastSettingsPanel({
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--border)", paddingBottom: "14px" }}>
               <h3 style={{ margin: 0, fontSize: "20px", fontWeight: 700, color: "var(--text-primary)" }}>
-                {editingPerson ? "Edit Speaker Profile" : "Add Speaker Profile"}
+                {editingPerson ? t("broadcastSettings.editSpeaker") : t("broadcastSettings.addSpeaker")}
               </h3>
               <button
                 type="button"
@@ -845,12 +841,10 @@ export function BroadcastSettingsPanel({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                Profile Name (e.g. Church Account, Sunday Service, Youth Ministry)
-              </label>
+              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{t("broadcastSettings.profileName")}</label>
               <input
                 type="text"
-                placeholder="e.g. Church Main Account or Sunday Service"
+                placeholder={t("broadcastSettings.profileNameExample")}
                 value={personNameInput}
                 onChange={(e) => setPersonNameInput(e.target.value)}
                 style={{
@@ -866,12 +860,10 @@ export function BroadcastSettingsPanel({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                Short Nickname (Shown on quick switch buttons)
-              </label>
+              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{t("broadcastSettings.nickname")}</label>
               <input
                 type="text"
-                placeholder="e.g. Church Account or Pastor Account"
+                placeholder={t("broadcastSettings.nicknameExample")}
                 value={personNicknameInput}
                 onChange={(e) => setPersonNicknameInput(e.target.value)}
                 style={{
@@ -887,9 +879,7 @@ export function BroadcastSettingsPanel({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                Tag Color
-              </label>
+              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{t("broadcastSettings.tagColor")}</label>
               <div style={{ display: "flex", gap: "8px" }}>
                 {["#F59E0B", "#EF4444", "#3B82F6", "#10B981", "#8B5CF6", "#EC4899"].map((c) => (
                   <button
@@ -914,16 +904,12 @@ export function BroadcastSettingsPanel({
                 type="button"
                 onClick={() => setShowPersonModal(false)}
                 style={{ padding: "8px 18px", borderRadius: "var(--radius)", background: "var(--surface-raised)", color: "var(--text-primary)", border: "1px solid var(--border)", cursor: "pointer", fontSize: "14px", fontWeight: 500 }}
-              >
-                Cancel
-              </button>
+              >{t("broadcastSettings.cancel")}</button>
               <button
                 type="button"
                 onClick={handleSavePerson}
                 style={{ padding: "8px 18px", borderRadius: "var(--radius)", background: "var(--primary)", color: "#ffffff", fontWeight: 600, border: "none", cursor: "pointer", fontSize: "14px" }}
-              >
-                Save Profile
-              </button>
+              >{t("broadcastSettings.saveProfile")}</button>
             </div>
           </div>
         </div>
@@ -963,7 +949,7 @@ export function BroadcastSettingsPanel({
           >
             <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", borderBottom: "1px solid var(--border)", paddingBottom: "14px" }}>
               <h3 style={{ margin: 0, fontSize: "20px", fontWeight: 700, color: "var(--text-primary)" }}>
-                {editingChannel?.channel ? "Edit Social Destination" : "Add Social Destination"}
+                {editingChannel?.channel ? t("broadcastSettings.editDestination") : t("broadcastSettings.addDestination")}
               </h3>
               <button
                 type="button"
@@ -975,9 +961,7 @@ export function BroadcastSettingsPanel({
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                Platform
-              </label>
+              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{t("broadcastSettings.platform")}</label>
               <select
                 value={channelPlatformInput}
                 onChange={(e) => {
@@ -1001,17 +985,15 @@ export function BroadcastSettingsPanel({
                 <option value="tiktok">TikTok Live</option>
                 <option value="kick">Kick Stream</option>
                 <option value="twitch">Twitch</option>
-                <option value="custom">Custom RTMP Server</option>
+                <option value="custom">{t("broadcastSettings.customServer")}</option>
               </select>
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                Channel Nickname / Label
-              </label>
+              <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{t("broadcastSettings.channelName")}</label>
               <input
                 type="text"
-                placeholder="e.g. Church Main YouTube"
+                placeholder={t("broadcastSettings.channelNameExample")}
                 value={channelNameInput}
                 onChange={(e) => setChannelNameInput(e.target.value)}
                 style={{
@@ -1028,9 +1010,7 @@ export function BroadcastSettingsPanel({
 
             <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
               <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                  Stream Key
-                </label>
+                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{t("broadcastSettings.streamKey")}</label>
                 <button
                   type="button"
                   onClick={() => setShowKeyInModal((v) => !v)}
@@ -1046,13 +1026,13 @@ export function BroadcastSettingsPanel({
                   }}
                 >
                   {showKeyInModal ? <EyeOff size={15} /> : <Eye size={15} />}
-                  <span>{showKeyInModal ? "Hide" : "Show"}</span>
+                  <span>{showKeyInModal ? t("broadcastSettings.hide") : t("broadcastSettings.show")}</span>
                 </button>
               </div>
               <input
                 ref={streamKeyInputRef}
                 type={showKeyInModal ? "text" : "password"}
-                placeholder="Paste platform stream key..."
+                placeholder={t("broadcastSettings.keyExample")}
                 value={channelKeyInput}
                 onChange={(e) => setChannelKeyInput(e.target.value)}
                 style={{
@@ -1071,8 +1051,8 @@ export function BroadcastSettingsPanel({
               {PLATFORM_KEY_GUIDES[channelPlatformInput] && (
                 <div className="broadcast-key-guide">
                   <div className="broadcast-key-guide__text">
-                    <strong className="broadcast-key-guide__label">How to get this key:</strong>{" "}
-                    <span>{PLATFORM_KEY_GUIDES[channelPlatformInput].instructions}</span>
+                    <strong className="broadcast-key-guide__label">{t("broadcastSettings.howKey")}</strong>{" "}
+                    <span>{t(`broadcastSettings.guide.${channelPlatformInput}`)}</span>
                   </div>
                   {PLATFORM_KEY_GUIDES[channelPlatformInput].url && (
                     <button
@@ -1080,7 +1060,7 @@ export function BroadcastSettingsPanel({
                       onClick={() => handleOpenExternalLink(PLATFORM_KEY_GUIDES[channelPlatformInput].url!)}
                       className="broadcast-key-guide__link"
                     >
-                      <span>{PLATFORM_KEY_GUIDES[channelPlatformInput].actionLabel}</span>
+                      <span>{t("broadcastSettings.guide.open", { name: PLATFORM_KEY_GUIDES[channelPlatformInput].actionLabel?.replace(/^Open\s+/, "") })}</span>
                       <ExternalLink size={12} />
                     </button>
                   )}
@@ -1090,9 +1070,7 @@ export function BroadcastSettingsPanel({
 
             {channelPlatformInput === "youtube" && (
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                  Stream Server (YouTube Ingest)
-                </label>
+                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{t("broadcastSettings.server")}</label>
                 <select
                   value={
                     channelServerInput && channelServerInput !== "auto"
@@ -1115,17 +1093,13 @@ export function BroadcastSettingsPanel({
                   <option value="Backup YouTube ingest server">Backup YouTube ingest server</option>
                   <option value="Backup YouTube ingest server (legacy RTMP)">Backup YouTube ingest server (legacy RTMP)</option>
                 </select>
-                <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>
-                  Standard RTMP matches your YouTube Studio URL (rtmp://a.rtmp.youtube.com/live2) for reliable delivery.
-                </span>
+                <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>{t("broadcastSettings.serverHint")}</span>
               </div>
             )}
 
             {channelPlatformInput === "custom" && (
               <div style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>
-                  Server RTMP URL
-                </label>
+                <label style={{ fontSize: "14px", fontWeight: 600, color: "var(--text-primary)" }}>{t("broadcastSettings.serverUrl")}</label>
                 <input
                   type="text"
                   placeholder="rtmp://custom.server.com/live"
@@ -1150,16 +1124,12 @@ export function BroadcastSettingsPanel({
                 type="button"
                 onClick={() => setShowChannelModal(false)}
                 style={{ padding: "8px 18px", borderRadius: "var(--radius)", background: "var(--surface-raised)", color: "var(--text-primary)", border: "1px solid var(--border)", cursor: "pointer", fontSize: "14px", fontWeight: 500 }}
-              >
-                Cancel
-              </button>
+              >{t("broadcastSettings.cancel")}</button>
               <button
                 type="button"
                 onClick={handleSaveChannel}
                 style={{ padding: "8px 18px", borderRadius: "var(--radius)", background: "var(--primary)", color: "#ffffff", fontWeight: 600, border: "none", cursor: "pointer", fontSize: "14px" }}
-              >
-                Save Channel
-              </button>
+              >{t("broadcastSettings.saveChannel")}</button>
             </div>
           </div>
         </div>

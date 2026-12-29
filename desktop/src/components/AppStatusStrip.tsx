@@ -11,6 +11,7 @@
  */
 
 import { useCallback, useEffect, useState, useSyncExternalStore } from "react";
+import { useTranslation } from "react-i18next";
 import { useLocation } from "react-router-dom";
 import Icon from "./Icon";
 import LiveStatusBar from "./LiveStatusBar";
@@ -46,6 +47,7 @@ function readIsFreePlan(): boolean {
 }
 
 export default function AppStatusStrip() {
+  const { t } = useTranslation();
   const { pathname } = useLocation();
   const onDashboard = pathname === "/" || pathname === "";
   const forced = useSyncExternalStore(
@@ -131,17 +133,17 @@ export default function AppStatusStrip() {
         {isFree && (
           <div className="app-status-strip__chip app-status-strip__chip--plan">
             <Icon name="star" size={13} />
-            <span className="app-status-strip__label">You&apos;re on the Free plan</span>
+            <span className="app-status-strip__label">{t("sidebar.onFreePlan")}</span>
             <span className="app-status-strip__limits">
-              1 stream channel · 2 custom themes · 3 graphics · Verse AI 15 min a day
+              {t("home.strip.freeLimits")}
             </span>
             <button
               type="button"
               className="app-status-strip__action app-status-strip__action--plan"
               onClick={() => void openDashboardSubscriptionPlans({ source: "free-plan-strip" })}
-              title="See paid plans"
+              title={t("home.strip.seePlans")}
             >
-              Upgrade
+              {t("sidebar.upgrade")}
             </button>
           </div>
         )}
@@ -150,15 +152,15 @@ export default function AppStatusStrip() {
       <div className="app-status-strip__side app-status-strip__side--end">
         {!onDashboard && (
           <div className="app-status-strip__support">
-            <span className="app-status-strip__support-text">Having any issues?</span>
+            <span className="app-status-strip__support-text">{t("home.help.havingIssues")}</span>
             <button
               type="button"
               className="app-status-strip__support-link"
               onClick={openSupportDialog}
-              title="Open Support"
+              title={t("home.help.openSupport")}
             >
               <HelpCircle size={13} aria-hidden="true" />
-              Contact support
+              {t("home.help.contactSupport")}
             </button>
             {whatsapp && (
               <a

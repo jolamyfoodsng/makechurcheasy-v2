@@ -1,0 +1,124 @@
+/* "Connect to OBS or vMix" card on the dashboard. Theme tokens only — see docs/DESIGN_SYSTEM.md. */
+.connect-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 24px;
+  margin-bottom: 16px;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.connect-card__copy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.connect-card__title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  line-height: 1.2;
+  color: var(--text-primary);
+}
+
+.connect-card__text {
+  margin: 4px 0 16px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: var(--text-secondary);
+}
+
+.connect-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.connect-card__btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-width: 200px;
+  min-height: 48px;
+  padding: 0 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 18px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background var(--transition), border-color var(--transition);
+}
+
+.connect-card__btn:hover {
+  border-color: var(--border-strong);
+  background: var(--surface-hover);
+}
+
+.connect-card__btn--primary {
+  border-color: var(--primary);
+  background: var(--primary);
+  color: #ffffff;
+}
+
+.connect-card__btn--primary:hover {
+  border-color: var(--primary-hover);
+  background: var(--primary-hover);
+}
+
+.connect-card__btn--primary:active {
+  background: var(--primary-pressed);
+}
+
+.connect-card__btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+/* ── The drawing ── */
+.connect-card__drawing {
+  flex: none;
+  display: flex;
+  align-items: center;
+  margin-right: clamp(0px, 4vw, 80px);
+  color: var(--text-secondary);
+}
+
+.connect-card__node {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+}
+
+.connect-card__node--app {
+  width: 88px;
+  height: 88px;
+}
+
+.connect-card__lines {
+  color: var(--border-strong);
+}
+
+.connect-card__apps {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+@media (max-width: 1000px) {
+  .connect-card__drawing {
+    display: none;
+  }
+}

@@ -99,6 +99,7 @@ import {
   normalizeLowerThirdFitSettings,
   LOWER_THIRD_FIT_MIN_FONT_SIZE,
   LOWER_THIRD_FIT_MIN_REFERENCE_FONT_SIZE,
+  FULLSCREEN_FONT_SIZE_MAX,
   LOWER_THIRD_FONT_SIZE_MAX,
   LOWER_THIRD_REFERENCE_FONT_SIZE_MAX,
   type DockOverlayFontFitMeasurement,
@@ -944,7 +945,7 @@ function extractFullscreenQuickThemeSettings(
 ): DockFullscreenQuickThemeSettings {
   const compareSettings = normalizeCompareThemeSettings(settings as unknown as Record<string, unknown>);
   const fontColor = settings.fontColor || DEFAULT_THEME_SETTINGS.fontColor;
-  const fontSize = clampNumber(settings.fontSize, 28, 200);
+  const fontSize = clampNumber(settings.fontSize, 28, FULLSCREEN_FONT_SIZE_MAX);
   const fontWeight = settings.fontWeight || "bold";
   return {
     backgroundType: backgroundType ?? settings.backgroundType,
@@ -1148,7 +1149,7 @@ function sanitizeFullscreenQuickThemeSettings(
   const fontSize = clampNumber(
     Number(source.fontSize ?? DEFAULT_THEME_SETTINGS.fontSize),
     mode === "lower-third" ? LOWER_THIRD_FIT_MIN_FONT_SIZE : 16,
-    mode === "lower-third" ? LOWER_THIRD_FONT_SIZE_MAX : 200,
+    mode === "lower-third" ? LOWER_THIRD_FONT_SIZE_MAX : FULLSCREEN_FONT_SIZE_MAX,
   );
   const fontColor = sanitizeColor(source.fontColor, DEFAULT_THEME_SETTINGS.fontColor);
   const rawRefFontColor = sanitizeColor(source.refFontColor, DEFAULT_THEME_SETTINGS.refFontColor);
@@ -5180,7 +5181,7 @@ function DockBibleTab({
   const browserFontSizeMin = browserFontMode === "fullscreen"
     ? 16
     : LOWER_THIRD_FIT_MIN_FONT_SIZE;
-  const browserFontSizeMax = browserFontMode === "fullscreen" ? 200 : LOWER_THIRD_FONT_SIZE_MAX;
+  const browserFontSizeMax = browserFontMode === "fullscreen" ? FULLSCREEN_FONT_SIZE_MAX : LOWER_THIRD_FONT_SIZE_MAX;
   const browserReferenceFontSizeMin = browserFontMode === "fullscreen"
     ? 10
     : LOWER_THIRD_FIT_MIN_REFERENCE_FONT_SIZE;
@@ -9999,7 +10000,7 @@ function DockBibleTab({
             }
             resolveThemeQuickSettings={resolveThemeQuickSettings}
             displayMode={displayMode}
-            title={t("bible.quickSettings")}
+            title={t("bible.quickEdits", "Quick Edits")}
             subtitle={t("bible.quickSettingsSubtitle")}
             isOpen={showThemeSettings}
             onClose={() => setShowThemeSettings(false)}

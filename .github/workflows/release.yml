@@ -171,6 +171,9 @@ jobs:
       - name: Prepare bundled assets
         run: node scripts/prepare-bundle-assets.cjs
 
+      - name: Verify the app can find the OBS dock plugin
+        run: node scripts/verify-obs-bridge.cjs win32
+
       - name: Verify bundled mobile web client
         run: npm run mobile:web
 

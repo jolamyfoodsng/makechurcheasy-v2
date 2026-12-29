@@ -4,27 +4,21 @@
  * Built on the app's one dialog (ModalDialog) so it follows dark / light mode and the accent
  * colour like every other dialog: five numbered steps in a panel, one "Got it" button.
  */
+import type { TFunction } from "i18next";
+import { useTranslation } from "react-i18next";
 import ModalDialog, { ModalPanel } from "./ModalDialog";
 import { Radio } from "./icons/NativeIcons";
 import type { MultistreamPlanAllocation } from "../services/broadcastSettingsService";
 import { getMultistreamPlanAllocation } from "../services/broadcastSettingsService";
 import "./BroadcastHowItWorksModal.css";
 
-function getPlanContinuationText(allocation: MultistreamPlanAllocation): string {
-  if (!allocation.allowed) {
-    return "The Free Plan includes 1 channel. Upgrade to stream to several platforms at once.";
-  }
-  const planName = allocation.label.replace(/\s*\(.*\)$/, "");
-  return `Your ${planName} includes ${allocation.hours} hours of multi-streaming a month.`;
+function getPlanContinuationText(allocation: MultistreamPlanAllocation, t: TFunction): string {
+  if (!allocation.allowed) return t("home.how.freeHint");
+  const plan = allocation.label.replace(/\s*\(.*\)$/, "");
+  return t("home.how.planHint", { plan, hours: allocation.hours });
 }
 
-const STEPS: Array<{ title: string; text: string }> = [
-  { title: "Create profiles", text: "Make one for each account: Church Account, Pastor Account, Pastor’s Wife Account." },
-  { title: "Add channels", text: "Save YouTube and Facebook streaming details to each profile once." },
-  { title: "Choose a profile", text: "Choose which setup you want to use for the current service." },
-  { title: "Send to OBS", text: "MakeChurchEazy puts that profile's streaming details into OBS for you." },
-  { title: "Go live", text: "Start streaming in OBS. It goes to every channel you turned on. OBS sends one stream, so there is no extra load on your church PC." },
-];
+const STEPS = ["profiles", "channels", "choose", "send", "live"] as const;
 
 export interface BroadcastHowItWorksModalProps {
   open: boolean;
@@ -38,6 +32,7 @@ export function BroadcastHowItWorksModal({
   onClose,
   allocation: passedAllocation,
 }: BroadcastHowItWorksModalProps) {
+  const { t } = useTranslation();
   if (!open) return null;
   const allocation = passedAllocation || getMultistreamPlanAllocation("free");
 
@@ -45,29 +40,29 @@ export function BroadcastHowItWorksModal({
     <ModalDialog
       tone="brand"
       icon={<Radio size={26} />}
-      title="How Multi-Stream works"
+      title={t("home.how.title")}
       width={520}
       zIndex={10000}
       onClose={onClose}
-      hint={getPlanContinuationText(allocation)}
+      hint={getPlanContinuationText(allocation, t)}
       extra={
         <ModalPanel>
           <ol className="broadcast-how-steps">
             {STEPS.map((step, index) => (
-              <li key={step.title} className="broadcast-how-steps__item">
+              <li key={step} className="broadcast-how-steps__item">
                 <span className="broadcast-how-steps__number" aria-hidden="true">{index + 1}</span>
                 <span className="broadcast-how-steps__copy">
-                  <strong>{step.title}</strong>
-                  <span>{step.text}</span>
+                  <strong>{t(`home.how.${step}Title`)}</strong>
+                  <span>{t(`home.how.${step}Text`)}</span>
                 </span>
               </li>
             ))}
           </ol>
         </ModalPanel>
       }
-      actions={[{ label: "Got it", variant: "primary", autoFocus: true, onClick: onClose }]}
+      actions={[{ label: t("home.how.gotIt"), variant: "primary", autoFocus: true, onClick: onClose }]}
     >
-      Set up once, then switch without copying stream keys. Multi-Stream works with OBS; it does not control vMix.
+      {t("home.how.intro")}
     </ModalDialog>
   );
 }

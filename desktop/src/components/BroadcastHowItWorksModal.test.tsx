@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
+import "../i18n";
 import BroadcastHowItWorksModal from "./BroadcastHowItWorksModal";
 import { getMultistreamPlanAllocation } from "../services/broadcastSettingsService";
 

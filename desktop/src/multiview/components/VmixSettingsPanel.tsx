@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { AlertCircle, CheckCircle, ExternalLink, RefreshCw } from "../../components/icons/NativeIcons";
 import {
   DEFAULT_VMIX_SETTINGS,
@@ -19,15 +20,15 @@ const POLL_MS = 3000;
 type Connection =
   | { state: "checking" }
   | { state: "connected"; version: string }
-  | { state: "error"; message: string };
+  | { state: "error"; messageKey: string };
 
-function errorText(error: unknown, settings: VmixSettings): string {
+function errorKey(error: unknown): string {
   const code = error instanceof VmixError ? error.code : "unreachable";
   if (code === "not_vmix") {
-    return `Something answered at ${settings.host}:${settings.port} but it isn't vMix. Check the port in vMix → Settings → Web Controller.`;
+    return "vmixSettings.notVmix";
   }
-  if (code === "http") return `vMix answered with an error. Check the address and port.`;
-  return `Can't reach vMix at ${settings.host}:${settings.port}. In vMix open Settings → Web Controller and tick "Enable".`;
+  if (code === "http") return "vmixSettings.http";
+  return "vmixSettings.unreachable";
 }
 
 /**
@@ -35,6 +36,7 @@ function errorText(error: unknown, settings: VmixSettings): string {
  * Uses the same saved settings as the vMix Dock card, so a change here applies there too.
  */
 export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
+  const { t } = useTranslation();
   const [settings, setSettings] = useState<VmixSettings>(() => loadVmixSettings());
   // Host and port are typed freely and saved when the field is left.
   const [hostDraft, setHostDraft] = useState(settings.host);
@@ -49,9 +51,9 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
       const status = await client.getStatus();
       setConnection({ state: "connected", version: status.version || "?" });
     } catch (err) {
-      setConnection({ state: "error", message: errorText(err, settings) });
+      setConnection({ state: "error", messageKey: errorKey(err) });
     }
-  }, [client, settings]);
+  }, [client]);
 
   useEffect(() => {
     void check();
@@ -99,8 +101,8 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
     <>
       <div className="settings-section">
         <div className="section-header">
-          <h3 className="section-title">vMix connection</h3>
-          <p className="section-desc">MakeChurchEazy talks to vMix through its Web Controller.</p>
+          <h3 className="section-title">{t("vmixSettings.connection")}</h3>
+          <p className="section-desc">{t("vmixSettings.connectionDesc")}</p>
         </div>
 
         <div className="settings-card fields-rows-stack">
@@ -109,17 +111,17 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
             <div className="vmix-settings__status-text">
               <strong>
                 {connection.state === "connected"
-                  ? `Connected to vMix ${connection.version}`
+                  ? t("vmixSettings.connectedTo", { version: connection.version })
                   : connection.state === "checking"
-                    ? "Looking for vMix…"
-                    : "vMix not found"}
+                    ? t("vmixSettings.looking")
+                    : t("vmixSettings.notFound")}
               </strong>
               <span>
                 {connection.state === "connected"
-                  ? `Web Controller answering at ${settings.host}:${settings.port}`
+                  ? t("vmixSettings.answering", { address: `${settings.host}:${settings.port}` })
                   : connection.state === "checking"
-                    ? `Checking ${settings.host}:${settings.port}`
-                    : connection.message}
+                    ? t("vmixSettings.checkingAt", { address: `${settings.host}:${settings.port}` })
+                    : t(connection.messageKey, { address: `${settings.host}:${settings.port}` })}
               </span>
             </div>
           </div>
@@ -127,7 +129,7 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
           <hr className="settings-divider" />
 
           <div className="form-group">
-            <label className="form-label" htmlFor="vmix-host">vMix computer address</label>
+            <label className="form-label" htmlFor="vmix-host">{t("vmixSettings.address")}</label>
             <div className="custom-input-container vmix-settings__address">
               <input
                 id="vmix-host"
@@ -143,7 +145,7 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
               <input
                 type="number"
                 className="custom-textbox vmix-settings__port"
-                aria-label="Web Controller port"
+                aria-label={t("vmixSettings.port")}
                 value={portDraft}
                 min={1}
                 max={65535}
@@ -157,17 +159,16 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
                 className="action-btn btn-primary"
                 onClick={testNow}
                 disabled={connection.state === "checking"}
-                title="Test vMix connection"
+                title={t("vmixSettings.testHint")}
               >
                 {connection.state === "checking"
-                  ? (<><RefreshCw size={14} className="animate-spin" /><span>Checking…</span></>)
-                  : (<><CheckCircle size={14} /><span>Test connection</span></>)}
+                  ? (<><RefreshCw size={14} className="animate-spin" /><span>{t("vmixSettings.checking")}</span></>)
+                  : (<><CheckCircle size={14} /><span>{t("vmixSettings.test")}</span></>)}
               </button>
             </div>
             <span className="vmix-settings__hint">
-              Use {DEFAULT_VMIX_SETTINGS.host} when vMix runs on this computer, or the other PC's IP address.
-              The port is shown in vMix → Settings → Web Controller (usually {DEFAULT_VMIX_SETTINGS.port}).{" "}
-              <button type="button" className="vmix-settings__link" onClick={resetAddress}>Use defaults</button>
+              {t("vmixSettings.addressHint", { host: DEFAULT_VMIX_SETTINGS.host, port: DEFAULT_VMIX_SETTINGS.port })}{" "}
+              <button type="button" className="vmix-settings__link" onClick={resetAddress}>{t("vmixSettings.useDefaults")}</button>
             </span>
           </div>
         </div>
@@ -175,38 +176,35 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
 
       <div className="settings-section">
         <div className="section-header">
-          <h3 className="section-title">Showing in vMix</h3>
-          <p className="section-desc">How verses, lyrics and names appear in vMix.</p>
+          <h3 className="section-title">{t("vmixSettings.showing")}</h3>
+          <p className="section-desc">{t("vmixSettings.showingDesc")}</p>
         </div>
 
         {isFreePlan && (
           <div className="vmix-settings__notice" role="note">
             <AlertCircle size={16} />
-            <span>
-              On the free plan, MakeChurchEazy doesn&apos;t control vMix: add the presentation link to vMix yourself.
-              These options apply on the paid plans.
-            </span>
+            <span>{t("vmixSettings.freeNote")}</span>
           </div>
         )}
 
         <div className="settings-card fields-rows-stack">
           <div className="switch-row vmix-settings__row">
             <div className="switch-left">
-              <span className="switch-title">Output</span>
+              <span className="switch-title">{t("vmixSettings.output")}</span>
               <span className="switch-subtitle">
                 {settings.outputMode === "titles"
-                  ? "vMix titles: text updates instantly and uses vMix's own title designs."
-                  : "Browser input: shows the MakeChurchEazy theme exactly as on the presentation screen."}
+                  ? t("vmixSettings.titlesHint")
+                  : t("vmixSettings.browserHint")}
               </span>
             </div>
             <select
               className="custom-select vmix-settings__select"
               value={settings.outputMode}
               onChange={(e) => apply({ outputMode: e.target.value === "browser" ? "browser" : "titles" })}
-              aria-label="Output"
+              aria-label={t("vmixSettings.output")}
             >
-              <option value="titles">vMix titles</option>
-              <option value="browser">Browser input</option>
+              <option value="titles">{t("vmixSettings.titles")}</option>
+              <option value="browser">{t("vmixSettings.browser")}</option>
             </select>
           </div>
 
@@ -214,17 +212,17 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
 
           <div className="switch-row vmix-settings__row">
             <div className="switch-left">
-              <span className="switch-title">Overlay channel</span>
-              <span className="switch-subtitle">The vMix overlay MakeChurchEazy uses.</span>
+              <span className="switch-title">{t("vmixSettings.overlay")}</span>
+              <span className="switch-subtitle">{t("vmixSettings.overlayHint")}</span>
             </div>
             <select
               className="custom-select vmix-settings__select"
               value={settings.overlay}
               onChange={(e) => apply({ overlay: Number(e.target.value) as VmixOverlayChannel })}
-              aria-label="Overlay channel"
+              aria-label={t("vmixSettings.overlay")}
             >
               {VMIX_OVERLAY_CHANNELS.map((channel) => (
-                <option key={channel} value={channel}>Overlay {channel}</option>
+                <option key={channel} value={channel}>{t("vmixSettings.overlayN", { number: channel })}</option>
               ))}
             </select>
           </div>
@@ -233,10 +231,8 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
 
           <div className="switch-row vmix-settings__row">
             <div className="switch-left">
-              <span className="switch-title">Bring the overlay in and out</span>
-              <span className="switch-subtitle">
-                Turns the overlay on when you show something and off when you clear it.
-              </span>
+              <span className="switch-title">{t("vmixSettings.auto")}</span>
+              <span className="switch-subtitle">{t("vmixSettings.autoHint")}</span>
             </div>
             <label className="switch-toggle-label">
               <input
@@ -252,17 +248,17 @@ export function VmixSettingsPanel({ isFreePlan }: { isFreePlan: boolean }) {
 
       <div className="settings-section">
         <div className="section-header">
-          <h3 className="section-title">vMix Dock</h3>
+          <h3 className="section-title">{t("vmixSettings.dock")}</h3>
           <p className="section-desc">
             {isFreePlan
-              ? "A small window that sits beside vMix. It has the link to add to vMix and the steps."
-              : "A small window that sits beside vMix. Set up the MakeChurchEazy inputs and pick your own titles there."}
+              ? t("vmixSettings.dockFree")
+              : t("vmixSettings.dockPaid")}
           </p>
         </div>
         <div className="settings-card">
           <button type="button" className="action-btn" onClick={openDock}>
             <ExternalLink size={14} />
-            <span>Open vMix Dock</span>
+            <span>{t("vmixSettings.openDock")}</span>
           </button>
           {dockError && <p className="vmix-settings__error" role="alert">{dockError}</p>}
         </div>

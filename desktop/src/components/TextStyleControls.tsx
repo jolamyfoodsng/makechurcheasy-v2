@@ -37,14 +37,15 @@ export default function TextStyleControls({ value, onChange, capability = "full"
   const [open, setOpen] = useState(hasExtras);
   const set = (patch: Partial<TextStyle>) => onChange(serializeTextStyle({ ...style, ...patch }));
 
-  const fs = compact ? 10 : 11;
+  const fs = compact ? 10 : 12;
   const pad = compact ? "2px 6px" : "3px 8px";
-  const border = "1px solid var(--dock-border, rgba(148,163,184,.35))";
-  const activeBorder = "1px solid var(--dock-accent, #6366f1)";
-  const activeBg = "color-mix(in srgb, var(--dock-accent, #6366f1) 22%, transparent)";
+  const border = "1px solid var(--dock-border, var(--border))";
+  const activeBorder = "1px solid var(--dock-accent, var(--primary))";
+  const activeBg = "color-mix(in srgb, var(--dock-accent, var(--primary)) 22%, transparent)";
   const chip = (active: boolean): CSSProperties => ({
     padding: pad,
     minWidth: compact ? 24 : 28,
+    minHeight: compact ? undefined : 26,
     borderRadius: 4,
     fontSize: fs,
     fontWeight: 700,
@@ -56,6 +57,7 @@ export default function TextStyleControls({ value, onChange, capability = "full"
   });
   const selectStyle: CSSProperties = {
     fontSize: fs,
+    minHeight: compact ? undefined : 26,
     padding: compact ? "1px 4px" : "2px 6px",
     borderRadius: 4,
     border,

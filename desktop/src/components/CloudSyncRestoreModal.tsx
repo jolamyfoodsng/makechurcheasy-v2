@@ -30,7 +30,7 @@ export function CloudSyncRestoreModal({
   onClose,
   onRestored,
 }: CloudSyncRestoreModalProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(true);
   const [restoring, setRestoring] = useState(false);
   const [snapshot, setSnapshot] = useState<CloudSyncSnapshot | null>(null);
@@ -54,12 +54,12 @@ export function CloudSyncRestoreModal({
         setSnapshot(snap);
       })
       .catch((err) => {
-        setError(err instanceof Error ? err.message : "Failed to load cloud snapshot");
+        setError(err instanceof Error ? err.message : t("cloudSync.loadFailed"));
       })
       .finally(() => {
         setLoading(false);
       });
-  }, [isOpen]);
+  }, [isOpen, t]);
 
   if (!isOpen) return null;
 
@@ -73,7 +73,7 @@ export function CloudSyncRestoreModal({
       setResult(res);
       onRestored?.(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Restoration failed");
+      setError(err instanceof Error ? err.message : t("cloudSync.restoreFailed"));
     } finally {
       setRestoring(false);
     }
@@ -267,7 +267,7 @@ export function CloudSyncRestoreModal({
                     {t("cloudSync.sourceDevice", "Source Machine:")}
                   </span>
                   <strong style={{ fontSize: "0.85rem", color: "var(--text-primary)" }}>
-                    {manifest?.deviceName || "Media Laptop"}
+                    {manifest?.deviceName || t("cloudSync.unknownPc")}
                   </strong>
                 </div>
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
@@ -275,7 +275,7 @@ export function CloudSyncRestoreModal({
                     {t("cloudSync.backupDate", "Backup Timestamp:")}
                   </span>
                   <span style={{ fontSize: "0.85rem", color: "var(--text-secondary)" }}>
-                    {manifest?.createdAt ? new Date(manifest.createdAt).toLocaleString() : "Recent"}
+                    {manifest?.createdAt ? new Date(manifest.createdAt).toLocaleString(i18n.language) : t("cloudSync.recent")}
                   </span>
                 </div>
               </div>
@@ -301,9 +301,9 @@ export function CloudSyncRestoreModal({
                 >
                   <Music size={18} style={{ color: "var(--success)" }} />
                   <div>
-                    <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>Worship Songs</div>
+                    <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("cloudSync.songs")}</div>
                     <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--text-primary)" }}>
-                      {manifest?.counts.worshipSongs || 0} Songs
+                      {t("cloudSync.songsN", { count: manifest?.counts.worshipSongs || 0 })}
                     </div>
                   </div>
                 </div>
@@ -321,10 +321,12 @@ export function CloudSyncRestoreModal({
                 >
                   <Radio size={18} style={{ color: "var(--accent-blue)" }} />
                   <div>
-                    <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>Broadcast Engine</div>
+                    <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("cloudSync.broadcast")}</div>
                     <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--text-primary)" }}>
-                      {manifest?.counts.broadcastProfiles || 0} Profiles (
-                      {manifest?.counts.broadcastChannels || 0} Ch)
+                      {t("cloudSync.broadcastN", {
+                        profiles: manifest?.counts.broadcastProfiles || 0,
+                        channels: manifest?.counts.broadcastChannels || 0,
+                      })}
                     </div>
                   </div>
                 </div>
@@ -342,9 +344,9 @@ export function CloudSyncRestoreModal({
                 >
                   <FileText size={18} style={{ color: "var(--warning)" }} />
                   <div>
-                    <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>Preacher Notes</div>
+                    <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("cloudSync.notes")}</div>
                     <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--text-primary)" }}>
-                      {manifest?.counts.notesCount || 0} Notes
+                      {t("cloudSync.notesN", { count: manifest?.counts.notesCount || 0 })}
                     </div>
                   </div>
                 </div>
@@ -362,10 +364,8 @@ export function CloudSyncRestoreModal({
                 >
                   <Paintbrush size={18} style={{ color: "var(--primary)" }} />
                   <div>
-                    <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>Church Branding</div>
-                    <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--text-primary)" }}>
-                      Themes & OBS
-                    </div>
+                    <div style={{ fontSize: "0.75rem", color: "var(--text-secondary)" }}>{t("cloudSync.branding")}</div>
+                    <div style={{ fontSize: "0.95rem", fontWeight: 700, color: "var(--text-primary)" }}>{t("cloudSync.themesObs")}</div>
                   </div>
                 </div>
               </div>
@@ -389,8 +389,7 @@ export function CloudSyncRestoreModal({
                     onChange={() => setRestoreMode("merge")}
                   />
                   <span>
-                    <strong>Merge with local catalog</strong> (Recommended — keeps any songs added on
-                    this computer)
+                    <strong>{t("cloudSync.merge")}</strong> {t("cloudSync.mergeHint")}
                   </span>
                 </label>
                 <label
@@ -410,7 +409,7 @@ export function CloudSyncRestoreModal({
                     onChange={() => setRestoreMode("replace")}
                   />
                   <span>
-                    <strong>Replace local catalog</strong> (Overwrites local data with exact cloud backup)
+                    <strong>{t("cloudSync.replace")}</strong> {t("cloudSync.replaceHint")}
                   </span>
                 </label>
               </div>

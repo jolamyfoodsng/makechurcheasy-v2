@@ -1,5 +1,6 @@
 import { trackProblem } from "../services/activityTracking";
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { open } from "@tauri-apps/plugin-dialog";
 import ModalDialog, { ModalProgress } from "../components/ModalDialog";
 import { AlertCircle, CheckCircle2, FolderDown, FolderOpen, Loader2, Music2 } from "../components/icons/NativeIcons";
@@ -32,12 +33,13 @@ interface EasyWorshipOneClickImportModalProps {
 type Stage = "choose" | "running" | "completed";
 
 export default function EasyWorshipOneClickImportModal({ onClose, onImported }: EasyWorshipOneClickImportModalProps) {
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const [stage, setStage] = useState<Stage>("choose");
   const [libraries, setLibraries] = useState<EWLibrary[] | null>(null);
   const [selected, setSelected] = useState<string>("");
   const [checkingFolder, setCheckingFolder] = useState(false);
-  const [progress, setProgress] = useState<EWImportProgress>({ stage: "Preparing…", percent: 0 });
+  const [progress, setProgress] = useState<EWImportProgress>({ stage: t("easyWorshipImport.preparing"), percent: 0 });
   const [summary, setSummary] = useState<EWImportSummary | null>(null);
   const [error, setError] = useState("");
   const [includeMedia, setIncludeMedia] = useState(true);
@@ -54,7 +56,7 @@ export default function EasyWorshipOneClickImportModal({ onClose, onImported }: 
       onImported?.();
     };
     const handleError = (event: Event) => {
-      setError(String((event as CustomEvent<string>).detail || "The import stopped."));
+      setError(String((event as CustomEvent<string>).detail || t("easyWorshipImport.stopped")));
       setStage("choose");
     };
     window.addEventListener(EW_IMPORT_PROGRESS_EVENT, handleProgress);
@@ -84,11 +86,11 @@ export default function EasyWorshipOneClickImportModal({ onClose, onImported }: 
       window.removeEventListener(EW_IMPORT_COMPLETE_EVENT, handleComplete);
       window.removeEventListener(EW_IMPORT_ERROR_EVENT, handleError);
     };
-  }, [onImported]);
+  }, [onImported, t]);
 
   const chooseFolder = async () => {
     setError("");
-    const picked = await open({ directory: true, multiple: false, title: "Choose your EasyWorship folder" }).catch(() => null);
+    const picked = await open({ directory: true, multiple: false, title: t("easyWorshipImport.chooseTitle") }).catch(() => null);
     if (!picked || Array.isArray(picked)) return;
     setCheckingFolder(true);
     try {
@@ -130,20 +132,19 @@ export default function EasyWorshipOneClickImportModal({ onClose, onImported }: 
     }
   };
 
-  const plural = (n: number, one: string, many: string) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  const amount = (n: number) => n.toLocaleString(i18n.language);
+  const counted = (key: string, n: number) => t(key, { count: n, amount: amount(n) });
 
   if (stage === "running") {
     return (
       <ModalDialog
         icon={<Loader2 size={26} className="ew-spin" />}
-        title="Importing from EasyWorship…"
+        title={t("easyWorshipImport.running")}
         extra={<ModalProgress label={progress.stage} value={`${progress.percent}%`} percent={progress.percent} />}
-        hint="You can close this window and keep working. The import carries on in the background."
-        actions={[{ label: "Close (keeps importing)", onClick: onClose, variant: "ghost" }]}
+        hint={t("easyWorshipImport.runningHint")}
+        actions={[{ label: t("easyWorshipImport.closeKeep"), onClick: onClose, variant: "ghost" }]}
         onClose={onClose}
-      >
-        Songs first, then pictures, videos and themes.
-      </ModalDialog>
+      >{t("easyWorshipImport.order")}</ModalDialog>
     );
   }
 
@@ -156,29 +157,29 @@ export default function EasyWorshipOneClickImportModal({ onClose, onImported }: 
       <ModalDialog
         tone="success"
         icon={<CheckCircle2 size={26} />}
-        title={anything ? "Imported from EasyWorship" : "Nothing new to import"}
+        title={anything ? t("easyWorshipImport.imported") : t("easyWorshipImport.nothingNew")}
         extra={
           <>
             <dl className="ew-summary">
-              <div><dt>Songs added</dt><dd>{summary.importedCount.toLocaleString()}</dd></div>
-              <div><dt>Songs already in your library</dt><dd>{summary.alreadyInLibraryCount.toLocaleString()}</dd></div>
-              {assets && <div><dt>Pictures and videos added</dt><dd>{assets.mediaImported.toLocaleString()}</dd></div>}
-              {assets && <div><dt>Themes created</dt><dd>{assets.themesImported.toLocaleString()}</dd></div>}
+              <div><dt>{t("easyWorshipImport.songsAdded")}</dt><dd>{summary.importedCount.toLocaleString(i18n.language)}</dd></div>
+              <div><dt>{t("easyWorshipImport.songsAlready")}</dt><dd>{summary.alreadyInLibraryCount.toLocaleString(i18n.language)}</dd></div>
+              {assets && <div><dt>{t("easyWorshipImport.mediaAdded")}</dt><dd>{assets.mediaImported.toLocaleString(i18n.language)}</dd></div>}
+              {assets && <div><dt>{t("easyWorshipImport.themesCreated")}</dt><dd>{assets.themesImported.toLocaleString(i18n.language)}</dd></div>}
             </dl>
             {summary.assetsError && (
-              <p className="ew-note ew-note--warn">The songs came in, but the pictures, videos and themes couldn’t be read: {summary.assetsError}</p>
+              <p className="ew-note ew-note--warn">{t("easyWorshipImport.assetsError", { error: summary.assetsError })}</p>
             )}
             {overLimit > 0 && (
               <p className="ew-note ew-note--warn">
-                {plural(overLimit, "item wasn’t", "items weren’t")} imported because your plan’s limit was reached. Upgrade your plan, then import again: anything you already have is skipped.
+                {counted("easyWorshipImport.overLimit", overLimit)}
               </p>
             )}
           </>
         }
-        actions={[{ label: "Done", onClick: finish, variant: "primary", autoFocus: true }]}
+        actions={[{ label: t("easyWorshipImport.done"), onClick: finish, variant: "primary", autoFocus: true }]}
         onClose={finish}
       >
-        From “{summary.libraryName}” in EasyWorship.
+        {t("easyWorshipImport.from", { name: summary.libraryName })}
       </ModalDialog>
     );
   }
@@ -186,17 +187,17 @@ export default function EasyWorshipOneClickImportModal({ onClose, onImported }: 
   return (
     <ModalDialog
       icon={<FolderDown size={26} />}
-      title="Import from EasyWorship"
+      title={t("easyWorshipImport.title")}
       width={480}
       extra={
         <div className="ew-choose">
-          <div className="ew-library-list" role="radiogroup" aria-label="EasyWorship libraries">
+          <div className="ew-library-list" role="radiogroup" aria-label={t("easyWorshipImport.libraries")}>
             {libraries === null && (
-              <p className="ew-library-empty"><Loader2 size={14} className="ew-spin" /> Looking for EasyWorship on this computer…</p>
+              <p className="ew-library-empty"><Loader2 size={14} className="ew-spin" /> {t("easyWorshipImport.looking")}</p>
             )}
             {libraries !== null && libraries.length === 0 && (
               <p className="ew-library-empty">
-                EasyWorship wasn’t found on this computer. Choose the folder that holds <strong>Songs.db</strong> and <strong>SongWords.db</strong>, for example a copy from your EasyWorship computer.
+                {t("easyWorshipImport.notFound", { file1: "Songs.db", file2: "SongWords.db" })}
               </p>
             )}
             {libraries?.map((lib) => (
@@ -204,7 +205,7 @@ export default function EasyWorshipOneClickImportModal({ onClose, onImported }: 
                 <input type="radio" name="ew-library" checked={selected === lib.dataDir} onChange={() => setSelected(lib.dataDir)} />
                 <Music2 size={18} className="ew-library-icon" />
                 <span className="ew-library-text">
-                  <strong>{lib.name} · {plural(lib.songCount, "song", "songs")}</strong>
+                  <strong>{lib.name} · {counted("easyWorshipImport.songCount", lib.songCount)}</strong>
                   <span title={lib.dataDir}>{lib.dataDir}</span>
                 </span>
               </label>
@@ -212,28 +213,26 @@ export default function EasyWorshipOneClickImportModal({ onClose, onImported }: 
           </div>
           <button type="button" className="app-btn ew-choose-folder" onClick={() => void chooseFolder()} disabled={checkingFolder}>
             {checkingFolder ? <Loader2 size={16} className="ew-spin" /> : <FolderOpen size={16} />}
-            <span>{checkingFolder ? "Checking the folder…" : "Choose folder…"}</span>
+            <span>{checkingFolder ? t("easyWorshipImport.checking") : t("easyWorshipImport.chooseFolder")}</span>
           </button>
           <label className="ew-option">
             <input type="checkbox" checked={includeMedia} onChange={(e) => setIncludeMedia(e.target.checked)} />
-            <span>Also import pictures, videos and themes</span>
+            <span>{t("easyWorshipImport.alsoMedia")}</span>
           </label>
           {error && <p className="ew-note ew-note--error" role="alert"><AlertCircle size={16} /> <span>{error}</span></p>}
         </div>
       }
-      hint="Anything already in your library is skipped. Pictures and videos are copied into your Media library, and each EasyWorship theme becomes a theme with the same background. Your plan’s limits apply."
+      hint={t("easyWorshipImport.skipHint")}
       actions={[
-        { label: "Cancel", onClick: onClose, variant: "ghost" },
+        { label: t("common.cancel"), onClick: onClose, variant: "ghost" },
         {
-          label: chosen ? `Import ${plural(chosen.songCount, "song", "songs")}${includeMedia ? " and media" : ""}` : "Import",
+          label: chosen ? counted(includeMedia ? "easyWorshipImport.importSongsMedia" : "easyWorshipImport.importSongs", chosen.songCount) : t("easyWorshipImport.import"),
           onClick: () => void startImport(),
           variant: "primary",
           disabled: !chosen || chosen.songCount === 0,
         },
       ]}
       onClose={onClose}
-    >
-      Brings in your EasyWorship 6 or 7 songs with their lyrics, and its pictures, videos and themes. EasyWorship can stay open, and nothing in it is changed.
-    </ModalDialog>
+    >{t("easyWorshipImport.intro")}</ModalDialog>
   );
 }

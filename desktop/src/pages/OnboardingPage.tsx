@@ -1,32 +1,28 @@
 /**
  * OnboardingPage — Desktop onboarding wizard for MakeChurchEazy.
  *
- * Flow: Choose workspace → Connect OBS (when selected) → Install Dock → Ready
+ * Flow: Choose workspace → Connect OBS (when selected) → Install Dock → Dashboard
  *
  * Every step fires a milestone to the backend.
  * Persisted in localStorage so future launches skip straight to dashboard.
  */
 
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { openUrl } from "@tauri-apps/plugin-opener";
 import {
   ArrowRight,
-  ExternalLink,
   Copy,
   Check,
   ChevronRight,
-  CheckCircle,
   Loader2,
   AlertTriangle,
-  Play,
-  LayoutDashboard,
   LogOut,
   Church,
-  MonitorPlay,
-  Clapperboard,
-  Tv,
 } from "../components/icons/NativeIcons";
+import { ChurchMark, VmixMark } from "../components/icons/AppMarks";
+import PreAppSupport from "../components/PreAppSupport";
+import { OBS_LOGO_BASE64 } from "../assets/obsLogoBase64";
 import { obsService } from "../services/obsService";
 import { useDockBaseUrl } from "../services/overlayUrl";
 import {
@@ -59,7 +55,7 @@ const STORAGE_KEY = "mce-onboarding-complete";
 const STEP_KEY = "mce-onboarding-step";
 const FLOW_VERSION_KEY = "mce-onboarding-flow-version";
 const FLOW_VERSION = 5;
-const TOTAL_STEPS = 4;
+const TOTAL_STEPS = 3;
 
 const API_BASE =
   import.meta.env.VITE_AUTH_API_URL ||
@@ -69,30 +65,7 @@ const STEP_NAMES = [
   "Workspace",
   "OBS Connection",
   "OBS Docks",
-  "Ready",
 ];
-
-type OnboardingTutorial = {
-  title: string;
-  description: string;
-  videoId: string;
-  watchUrl: string;
-  startAt?: number;
-};
-
-/**
- * Keep onboarding videos in one place so they can be replaced without
- * changing the step components or the tutorial panel layout.
- */
-const ONBOARDING_TUTORIALS: Record<number, OnboardingTutorial> = {
-  2: {
-    title: "Connect MakeChurchEazy to OBS",
-    description: "Follow the OBS connection setup before moving on.",
-    videoId: "i-WnFFnuCMA",
-    watchUrl: "https://youtu.be/i-WnFFnuCMA?si=bnyZ0huirCa_oIaZ&t=16",
-    startAt: 16,
-  },
-};
 
 /* ── Helpers ── */
 function readLocalValue(key: string): string | null {
@@ -182,64 +155,9 @@ function completeOnboarding() {
 }
 
 
-/**
- * The video guide for a setup step. It is a card: a picture of the video and a Watch button. The video
- * opens on YouTube in the person's browser. (YouTube refuses to play an embedded video inside the
- * desktop app's windows, which showed "Error 153", so it is never played in here.)
- */
-function OnboardingTutorialPanel({ step }: { step: number }) {
-  const tutorial = ONBOARDING_TUTORIALS[step] ?? ONBOARDING_TUTORIALS[2];
-
-  const openTutorial = useCallback(() => {
-    void openUrl(tutorial.watchUrl).catch(() => {
-      window.open(tutorial.watchUrl, "_blank", "noopener,noreferrer");
-    });
-  }, [tutorial.watchUrl]);
-
-  return (
-    <aside className="ob-tutorial-panel" aria-label={`Step ${step} tutorial`}>
-      <div className="ob-tutorial-header">
-        <div className="ob-tutorial-heading">
-          <span className="ob-tutorial-kicker">Video Guide</span>
-          <h2>{tutorial.title}</h2>
-        </div>
-      </div>
-
-      <button
-        type="button"
-        className="ob-tutorial-card"
-        onClick={openTutorial}
-        title="Opens on YouTube in your browser"
-        aria-label={`Watch on YouTube: ${tutorial.title}`}
-      >
-        <img src={`https://i.ytimg.com/vi/${tutorial.videoId}/hqdefault.jpg`} alt="" loading="lazy" />
-        <span className="ob-tutorial-card__play" aria-hidden="true">
-          <Play size={26} fill="currentColor" />
-        </span>
-      </button>
-      <p className="ob-tutorial-note">{tutorial.description}</p>
-
-      <div className="ob-tutorial-footer">
-        <span className="ob-tutorial-playing">
-          <span className="ob-tutorial-live-dot" />
-          Step {step} Walkthrough
-        </span>
-        <button
-          className="ob-tutorial-watch-btn"
-          type="button"
-          onClick={openTutorial}
-          title="Watch tutorial on YouTube"
-        >
-          <span>Watch on YouTube</span>
-          <ExternalLink size={12} />
-        </button>
-      </div>
-    </aside>
-  );
-}
-
 /* ── Resume Banner (exported for dashboard) ── */
 export function OnboardingResumeBanner() {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   if (isOnboardingComplete()) return null;
@@ -253,14 +171,20 @@ export function OnboardingResumeBanner() {
       onClick={() => navigate("/onboarding")}
     >
       <AlertTriangle size={16} />
-      <span className="ob-resume-text">Complete Setup</span>
+      <span className="ob-resume-text">{t("home.resume.completeSetup")}</span>
       <span className="ob-resume-steps">
-        {remaining} step{remaining !== 1 ? "s" : ""} remaining
+        {t("home.resume.stepsRemaining", { count: remaining })}
       </span>
       <ChevronRight size={14} className="ob-resume-arrow" />
     </div>
   );
 }
+
+/** How wide the OBS step is: a small box, except for the manual steps and the success screen. */
+const OBS_LAYOUT: Partial<Record<ObsPhase, string>> = {
+  failed: " ob-layout--obs-manual",
+  success: " ob-layout--obs-success",
+};
 
 /* ── Main Component ── */
 export default function OnboardingPage() {
@@ -269,7 +193,6 @@ export default function OnboardingPage() {
   const [step, setStep] = useState(() => getSavedStep());
   const [showSkipModal, setShowSkipModal] = useState(false);
   const [obsPhase, setObsPhase] = useState<ObsPhase>("default");
-  const showTutorial = step === 2 && obsPhase === "failed";
 
   const goNext = useCallback(() => {
     if (step < TOTAL_STEPS) {
@@ -284,14 +207,6 @@ export default function OnboardingPage() {
       });
     }
   }, [step]);
-
-  // The dock is already in OBS, so the separate dock step is not needed.
-  const skipDock = useCallback(() => {
-    setStep(4);
-    saveStep(4);
-    track("onboarding_step_completed", { step: STEP_NAMES[2] ?? "Dock" });
-    trackProductEvent("onboarding_step_completed", { step: STEP_NAMES[2] ?? "Dock" });
-  }, []);
 
   const goPrev = useCallback(() => {
     if (step > 1) {
@@ -317,6 +232,15 @@ export default function OnboardingPage() {
     completeOnboarding();
     navigate("/", { replace: true });
   }, [navigate]);
+
+  // The last step (or a dock that is already in OBS) goes straight to the dashboard. The step
+  // names below are only for usage reports, which still count a finished setup as "Ready".
+  const finishAfter = useCallback((stepName: string) => {
+    if (hasFinishedRef.current) return;
+    track("onboarding_step_completed", { step: stepName });
+    trackProductEvent("onboarding_step_completed", { step: stepName });
+    finish();
+  }, [finish]);
 
   const skip = useCallback(() => {
     if (hasFinishedRef.current) return;
@@ -436,20 +360,21 @@ export default function OnboardingPage() {
 
       {/* Content */}
       <div className="ob-content">
-        <div className={`ob-layout${showTutorial ? " ob-layout--with-tutorial" : ""}${step === 2 && !showTutorial ? (obsPhase === "success" ? " ob-layout--obs-success" : " ob-layout--obs-center") : ""}`}>
+        <div className={`ob-layout${step === 1 ? " ob-layout--choose" : ""}${step === 2 ? OBS_LAYOUT[obsPhase] ?? " ob-layout--obs-center" : ""}`}>
           <main className="ob-step-stage">
             {step === 1 && <StepChooseWorkspace onChoose={chooseWorkspace} />}
             {step === 2 && (
-              <ObsConnectFlow onNext={goNext} onSkipDock={skipDock} onBack={goPrev} onPhaseChange={setObsPhase} />
+              <ObsConnectFlow onNext={goNext} onSkipDock={() => finishAfter("OBS Docks")} onBack={goPrev} onPhaseChange={setObsPhase} />
             )}
             {step === 3 && (
-              <StepInstallDock onNext={goNext} onBack={goPrev} />
+              <StepInstallDock onNext={() => finishAfter("Ready")} onBack={goPrev} />
             )}
-            {step === 4 && <StepReady onFinish={finish} onBack={goPrev} />}
           </main>
-          {showTutorial && <OnboardingTutorialPanel step={step} />}
         </div>
       </div>
+
+      {/* The first step has its own line of help. */}
+      {step !== 1 && <PreAppSupport />}
 
       {/* Skip modal */}
       {showSkipModal && (
@@ -487,45 +412,45 @@ export default function OnboardingPage() {
 
 function StepChooseWorkspace({ onChoose }: { onChoose: (workspace: PreferredWorkspace) => void }) {
   return (
-    <section className="ob-workspace-step" aria-labelledby="ob-workspace-title">
-      <div className="ob-workspace-intro">
-        <span className="ob-welcome-pill"><MonitorPlay size={13} /> Choose your workspace</span>
-        <h1 id="ob-workspace-title">How would you like to get started?</h1>
-        <p>Choose your preferred production workspace to continue.</p>
+    <section className="ob-choose" aria-labelledby="ob-choose-title">
+      <div className="ob-choose__intro">
+        <h1 id="ob-choose-title">Which app do you use?</h1>
+        <p>Choose where you want to show Bible verses and worship lyrics.</p>
       </div>
-      <div className="ob-workspace-options">
-        <article className="ob-workspace-option ob-workspace-option--recommended">
-          <div className="ob-workspace-option__top">
-            <span className="ob-workspace-option__icon"><MonitorPlay size={22} /></span>
-            <span className="ob-workspace-option__badge">Recommended</span>
+      <div className="ob-choose__options">
+        <article className="ob-choose__option ob-choose__option--main">
+          <div className="ob-choose__name">
+            <img className="ob-choose__obs" src={OBS_LOGO_BASE64} alt="" />
+            <h2>OBS Studio</h2>
           </div>
-          <h2>MakeChurchEazy Studio</h2>
-          <p>Run your church presentation directly. No OBS required.</p>
-          <button type="button" className="ob-btn ob-btn--primary ob-workspace-option__action" onClick={() => onChoose("studio")}>
-            Continue with Studio <ArrowRight size={16} />
+          <p className="ob-choose__lead">Show verses and lyrics directly inside OBS.</p>
+          <p className="ob-choose__point"><Check size={24} aria-hidden="true" /> MCE creates your scenes and sources for you.</p>
+          <button type="button" className="ob-btn ob-btn--primary ob-choose__btn" onClick={() => onChoose("obs")}>
+            Set up OBS <ArrowRight size={24} aria-hidden="true" />
           </button>
         </article>
-        <article className="ob-workspace-option">
-          <div className="ob-workspace-option__top">
-            <span className="ob-workspace-option__icon"><Clapperboard size={22} /></span>
+        <article className="ob-choose__option">
+          <div className="ob-choose__name">
+            <VmixMark size={44} brand />
+            <h2>vMix</h2>
           </div>
-          <h2>OBS Studio</h2>
-          <p>Connect to OBS for livestreaming and production control.</p>
-          <button type="button" className="ob-btn ob-btn--secondary ob-workspace-option__action" onClick={() => onChoose("obs")}>
-            Set up OBS <ArrowRight size={16} />
+          <p>Show verses and lyrics over your vMix cameras.</p>
+          <button type="button" className="ob-btn ob-btn--secondary ob-choose__btn" onClick={() => onChoose("vmix")}>
+            Set up vMix <ArrowRight size={18} aria-hidden="true" />
           </button>
         </article>
-        <article className="ob-workspace-option">
-          <div className="ob-workspace-option__top">
-            <span className="ob-workspace-option__icon"><Tv size={22} /></span>
+        <article className="ob-choose__option">
+          <div className="ob-choose__name">
+            <ChurchMark height={48} />
+            <h2>MakeChurchEazy Studio</h2>
           </div>
-          <h2>vMix</h2>
-          <p>Show verses, lyrics and lower thirds over your vMix cameras from the Dock.</p>
-          <button type="button" className="ob-btn ob-btn--secondary ob-workspace-option__action" onClick={() => onChoose("vmix")}>
-            Set up vMix <ArrowRight size={16} />
+          <p>Present without OBS or vMix.</p>
+          <button type="button" className="ob-btn ob-btn--secondary ob-choose__btn" onClick={() => onChoose("studio")}>
+            Open Studio <ArrowRight size={18} aria-hidden="true" />
           </button>
         </article>
       </div>
+      <PreAppSupport inline />
     </section>
   );
 }
@@ -760,65 +685,9 @@ function StepInstallDock({
         <button className="ob-btn ob-btn--ghost" onClick={onBack} title="Go back">
           Back
         </button>
-        <button className="ob-btn ob-btn--primary" onClick={onNext} title="Continue">
-          <span>{state === "ready" || state === "unavailable" ? "Continue" : "Continue anyway"}</span>
+        <button className="ob-btn ob-btn--primary" onClick={onNext} title="Go to Dashboard">
+          <span>{state === "ready" || state === "unavailable" ? "Go to Dashboard" : "Continue anyway"}</span>
           <ArrowRight size={15} />
-        </button>
-      </div>
-    </div>
-  );
-}
-
-/* ══════════════════════════════════════════════════════════════
-   Step 4 — Ready
-   ══════════════════════════════════════════════════════════════ */
-
-function StepReady({
-  onFinish,
-}: {
-  onFinish: () => void;
-  onBack?: () => void;
-}) {
-  return (
-    <div className="ob-card ob-card--ready">
-      <div className="ob-ready-hero">
-        <div className="ob-ready-icon">
-          <CheckCircle size={36} />
-        </div>
-        <h1 className="ob-card-title">Setup Complete</h1>
-        <p className="ob-card-subtitle">
-          MakeChurchEazy is configured and ready for live presentation.
-        </p>
-      </div>
-
-      <div className="ob-summary-grid">
-        <div className="ob-summary-item">
-          <Check size={14} className="ob-summary-check" />
-          <span>OBS Connected</span>
-        </div>
-        <div className="ob-summary-item">
-          <Check size={14} className="ob-summary-check" />
-          <span>Bible Resources Ready</span>
-        </div>
-        <div className="ob-summary-item">
-          <Check size={14} className="ob-summary-check" />
-          <span>Custom Docks Available</span>
-        </div>
-        <div className="ob-summary-item">
-          <Check size={14} className="ob-summary-check" />
-          <span>Verse AI Active</span>
-        </div>
-      </div>
-
-      <div className="ob-ready-actions">
-        <button
-          className="ob-btn ob-btn--primary ob-ready-btn"
-          onClick={onFinish}
-          title="Go to Dashboard"
-        >
-          <LayoutDashboard size={16} />
-          <span>Go to Dashboard</span>
-          <ArrowRight size={16} />
         </button>
       </div>
     </div>

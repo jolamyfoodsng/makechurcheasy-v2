@@ -19,16 +19,12 @@
  * so dialogs follow dark / light mode and the accent chosen in Settings → Appearance.
  * Buttons: ghost, primary, danger, dangerGhost. Put the safe / cancel button first.
  */
-import { useEffect, useId, useRef } from "react";
-import type { KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
+import { useId } from "react";
+import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "./icons/NativeIcons";
+import { useDialogFocus } from "./useDialogFocus";
 import "./ModalDialog.css";
-
-/** Open dialogs, oldest first: Escape only reaches the one on top. */
-const openDialogs: string[] = [];
-
-const FOCUSABLE = 'button:not(:disabled), a[href], input:not(:disabled), select:not(:disabled), textarea:not(:disabled), [tabindex]:not([tabindex="-1"])';
 
 export type ModalTone = "brand" | "info" | "warning" | "danger" | "success";
 export type ModalActionVariant = "ghost" | "primary" | "danger" | "dangerGhost";
@@ -114,73 +110,8 @@ export default function ModalDialog({
   const escapeCloses = closeOnEscape ?? Boolean(onClose);
   const closeShown = showClose ?? Boolean(onClose);
 
-  const backdropRef = useRef<HTMLDivElement>(null);
-  const cardRef = useRef<HTMLElement | null>(null);
   const blocking = role !== "status";
-
-  // Remember what had focus before the dialog (and any autoFocus inside it) takes over.
-  const wasOpenRef = useRef(false);
-  const returnFocusRef = useRef<HTMLElement | null>(null);
-  if (open && !wasOpenRef.current && typeof document !== "undefined") {
-    returnFocusRef.current = document.activeElement as HTMLElement | null;
-  }
-  wasOpenRef.current = open;
-
-  useEffect(() => {
-    if (!open || !blocking) return;
-    openDialogs.push(titleId);
-    if (!backdropRef.current?.contains(document.activeElement)) cardRef.current?.focus({ preventScroll: true });
-    // The buttons stick to the bottom, so focusing one must not scroll a tall dialog past its start.
-    if (cardRef.current && document.activeElement?.closest(".mce-modal__actions")) cardRef.current.scrollTop = 0;
-    return () => {
-      openDialogs.splice(openDialogs.lastIndexOf(titleId), 1);
-      const target = returnFocusRef.current;
-      window.setTimeout(() => {
-        const focusIsFree = !document.activeElement || document.activeElement === document.body;
-        if (!backdropRef.current && focusIsFree && target?.isConnected) target.focus({ preventScroll: true });
-      }, 0);
-    };
-  }, [open, blocking, titleId]);
-
-  useEffect(() => {
-    if (!open || !escapeCloses || !onClose) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Escape") return;
-      if (blocking && openDialogs[openDialogs.length - 1] !== titleId) return;
-      onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, escapeCloses, onClose, blocking, titleId]);
-
-  // Focus can end up on nothing (a click on the backdrop): Tab brings it back to the top dialog.
-  useEffect(() => {
-    if (!open || !blocking) return;
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key !== "Tab" || document.activeElement !== document.body) return;
-      if (openDialogs[openDialogs.length - 1] !== titleId) return;
-      event.preventDefault();
-      cardRef.current?.focus({ preventScroll: true });
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [open, blocking, titleId]);
-
-  // Tab stays inside the dialog.
-  const keepFocusInside = (event: ReactKeyboardEvent) => {
-    const card = cardRef.current;
-    if (event.key !== "Tab" || !blocking || !card?.contains(event.target as Node)) return;
-    const items = Array.from(card.querySelectorAll<HTMLElement>(FOCUSABLE)).filter((el) => el.getClientRects().length > 0);
-    if (items.length === 0) {
-      event.preventDefault();
-      return;
-    }
-    const active = document.activeElement;
-    const edge = event.shiftKey ? items[0] : items[items.length - 1];
-    if (active !== edge && !(event.shiftKey && active === card)) return;
-    event.preventDefault();
-    (event.shiftKey ? items[items.length - 1] : items[0]).focus();
-  };
+  const { backdropRef, cardRef, keepFocusInside } = useDialogFocus({ open, blocking, onEscape: escapeCloses ? onClose : undefined });
 
   if (!open) return null;
 

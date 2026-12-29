@@ -10,7 +10,7 @@
 //! 1. **Screen off / sleep → stop.** macOS: polls `CGDisplayIsAsleep`.
 //!    Windows: `GUID_CONSOLE_DISPLAY_STATE` + suspend notifications.
 //! 2. **No speech for too long → stop.** The UI tells us the current prompt
-//!    interval (5, 10, 15 min). If no transcript arrives and the user does not
+//!    interval (20, 30, 45 min; 5 while live). If no transcript arrives and the user does not
 //!    confirm within interval + countdown + grace, the stream is stopped.
 //!
 //! In both cases the reason is emitted on `assemblyai-status` *before* the

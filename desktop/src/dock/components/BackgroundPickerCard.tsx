@@ -36,6 +36,7 @@ import { dockAreaFromScope, type DockThemeArea } from "../../services/dockThemeA
 import {
   LOWER_THIRD_FIT_MIN_FONT_SIZE,
   LOWER_THIRD_FIT_MIN_REFERENCE_FONT_SIZE,
+  FULLSCREEN_FONT_SIZE_MAX,
   LOWER_THIRD_FONT_SIZE_MAX,
   LOWER_THIRD_REFERENCE_FONT_SIZE_MAX,
 } from "../lowerThirdQuickSettings";
@@ -524,22 +525,26 @@ export default function BackgroundPickerCard({
   // Full-screen layer themes draw their own background layer; the Background tab swaps it
   // (colour / image / video / off) and darkens it. Lower thirds have no full-screen background.
   const layerBackdropMode = simpleLayerMode && layerTheme?.layout.format === "fullscreen";
+  // Layer themes read one darkness value (layoutBackdropDarkness), never the classic Darkness / Opacity.
+  // Full screen: any background but Off. Lower thirds: only a picture or video in the bar is darkened.
+  const showLayerDarkness = layerBackdropMode
+    ? bgType !== "off"
+    : simpleLayerMode && (bgType === "image" || bgType === "video");
 
-  // Restore scroll position on mount or tab change
+  // Restore this tab's own scroll position on mount or tab change
+  const scrollStorageKey = `${storageKeys.scrollTop}:${activeTab}`;
   useEffect(() => {
     const el = scrollRef.current;
     if (!el) return;
     try {
-      const savedScroll = readNativeDockSetting<number>(storageKeys.scrollTop);
-      if (typeof savedScroll === "number" && savedScroll > 0) {
-        requestAnimationFrame(() => {
-          if (scrollRef.current) {
-            scrollRef.current.scrollTop = savedScroll;
-          }
-        });
-      }
+      // Size always opens at the top, with the text size next to its preview.
+      const savedScroll = simpleLayerMode && activeTab !== "background" ? 0 : readNativeDockSetting<number>(scrollStorageKey);
+      const top = typeof savedScroll === "number" && savedScroll > 0 ? savedScroll : 0;
+      requestAnimationFrame(() => {
+        if (scrollRef.current) scrollRef.current.scrollTop = top;
+      });
     } catch { /* ignore */ }
-  }, [activeTab, storageKeys.scrollTop]);
+  }, [scrollStorageKey, simpleLayerMode, activeTab]);
 
   const handleScroll = useCallback(() => {
     if (scrollTimerRef.current) {
@@ -547,10 +552,10 @@ export default function BackgroundPickerCard({
     }
     scrollTimerRef.current = window.setTimeout(() => {
       if (scrollRef.current) {
-        writeNativeDockSetting(storageKeys.scrollTop, scrollRef.current.scrollTop);
+        writeNativeDockSetting(scrollStorageKey, scrollRef.current.scrollTop);
       }
     }, 120);
-  }, [storageKeys.scrollTop]);
+  }, [scrollStorageKey]);
 
   const handleTabChange = useCallback((tab: BackgroundPickerTab) => {
     setActiveTab(tab);
@@ -915,8 +920,8 @@ export default function BackgroundPickerCard({
                     type="button"
                     role="tab"
                     aria-selected={activeTab === "text" || (simpleLayerMode && activeTab === "layout")}
-                    aria-label={t('bgPicker.text')}
-                    title={t('bgPicker.text')}
+                    aria-label={simpleLayerMode ? t('bgPicker.sizeTab', 'Size') : t('bgPicker.text')}
+                    title={simpleLayerMode ? t('bgPicker.sizeTab', 'Size') : t('bgPicker.text')}
                     className={`dtb-bg-picker__tab${activeTab === "text" || (simpleLayerMode && activeTab === "layout") ? " dtb-bg-picker__tab--active" : ""}`}
                     onClick={() => {
                       setActiveTab("text");
@@ -1021,6 +1026,7 @@ export default function BackgroundPickerCard({
                         quickSettings={quickSettings}
                         onQuickSettingsChange={onQuickSettingsChange}
                         onBackgroundPresetChange={onBackgroundPresetChange}
+                        showAppearance={!simpleLayerMode}
                       />
                     )}
                     {bgType === "pattern" && (
@@ -1102,7 +1108,7 @@ export default function BackgroundPickerCard({
                     </div>
                   )}
 
-                  {layerBackdropMode && bgType !== "off" && hasMotionScope && (
+                  {showLayerDarkness && hasMotionScope && (
                     <div className={`dtb-colors__section dtb-collapsible${darkMotionOpen ? " dtb-collapsible--open" : ""}`}>
                       <button
                         type="button"
@@ -1133,7 +1139,7 @@ export default function BackgroundPickerCard({
                     </div>
                   )}
 
-                  {layerBackdropMode && bgType !== "off" && !hasMotionScope && (
+                  {showLayerDarkness && !hasMotionScope && (
                     <LayerBackdropControls
                       quickSettings={quickSettings}
                       onQuickSettingsChange={onQuickSettingsChange}
@@ -1141,7 +1147,7 @@ export default function BackgroundPickerCard({
                     />
                   )}
 
-                  {!layerBackdropMode && (bgType === "image" || bgType === "video" || bgType === "pattern") && (
+                  {!simpleLayerMode && (bgType === "image" || bgType === "video" || bgType === "pattern") && (
                     <BackgroundAppearanceControls
                       quickSettings={quickSettings}
                       onQuickSettingsChange={onQuickSettingsChange}
@@ -1149,7 +1155,7 @@ export default function BackgroundPickerCard({
                     />
                   )}
 
-                  {hasMotionScope && !(layerBackdropMode && bgType !== "off") && (
+                  {hasMotionScope && !showLayerDarkness && (
                     <MotionSection
                       quickSettings={quickSettings}
                       onQuickSettingsChange={onQuickSettingsChange}
@@ -1187,7 +1193,11 @@ export default function BackgroundPickerCard({
                           <div>
                             <div className="dtb-section-title">{t('bgPicker.text')}</div>
                             <p className="dtb-compare-section__description">
-                              {t('bgPicker.textSectionDescription', 'Style the main verse text people will read on screen.')}
+                              {storageScope === "worship"
+                                ? t('bgPicker.lyricsSectionDescription', 'Style the lyrics people will read on screen.')
+                                : storageScope === "notes"
+                                  ? t('bgPicker.notesSectionDescription', 'Style the notes people will read on screen.')
+                                  : t('bgPicker.textSectionDescription', 'Style the main verse text people will read on screen.')}
                             </p>
                           </div>
                         )}
@@ -1210,7 +1220,7 @@ export default function BackgroundPickerCard({
                                 label={t('bgPicker.fontSize')}
                                 value={quickSettings.fontSize}
                                 min={overlayMode === "lower-third" ? LOWER_THIRD_FIT_MIN_FONT_SIZE : 16}
-                                max={overlayMode === "lower-third" ? LOWER_THIRD_FONT_SIZE_MAX : 240}
+                                max={overlayMode === "lower-third" ? LOWER_THIRD_FONT_SIZE_MAX : FULLSCREEN_FONT_SIZE_MAX}
                                 step={1}
                                 onChange={(value) => onQuickSettingsChange((prev) => ({
                                   ...prev,
@@ -2338,7 +2348,10 @@ function ColorSection({
   quickSettings,
   onQuickSettingsChange,
   onBackgroundPresetChange,
+  showAppearance = true,
 }: {
+  /** Darkness and Opacity. Off for layer themes, which have their own darkness control. */
+  showAppearance?: boolean;
   quickSettings: DockFullscreenQuickThemeSettings;
   onQuickSettingsChange: (updater: (prev: DockFullscreenQuickThemeSettings) => DockFullscreenQuickThemeSettings) => void;
   onBackgroundPresetChange?: (preset: DockBackgroundPreset) => void;
@@ -2532,6 +2545,7 @@ function ColorSection({
       )}
 
       {/* ── Darkness slider (shared) — collapsed until opened ── */}
+      {showAppearance && (<>
       <div className={`dtb-colors__section dtb-collapsible${darknessOpen ? " dtb-collapsible--open" : ""}`}>
         <button
           type="button"
@@ -2594,6 +2608,7 @@ function ColorSection({
           />
         </div>
       </div>
+      </>)}
     </div>
   );
 }
@@ -2631,6 +2646,12 @@ function LayerBackdropControls({
       {open && (
         <>
           <div className="dtb-slider-field">
+            {bare && (
+              <div className="dtb-slider-field__head">
+                <span>{t("bgPicker.darkness")}</span>
+                <span className="dtb-slider-field__value">{darkness}%</span>
+              </div>
+            )}
             <input
               type="range"
               className="dtb-slider dtb-slider--filled"
@@ -2736,7 +2757,7 @@ function BackgroundAppearanceControls({
 /* ── Gradient Presets ── */
 const GRADIENT_PRESETS = [
   { label: "Sunset", start: "#AD0000", end: "#000000", angle: 135 },
-  { label: "Sunset", start: "#AE0000", end: "#FF0000", angle: 135 },
+  { label: "Ember", start: "#AE0000", end: "#FF0000", angle: 135 },
   { label: "Dusk", start: "#2D1B69", end: "#11001C", angle: 135 },
   { label: "Slate", start: "#334155", end: "#0F172A", angle: 180 },
 ];

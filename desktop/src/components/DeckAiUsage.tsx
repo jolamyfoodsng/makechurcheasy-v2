@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { Clock, Coins, Plus } from "./icons/NativeIcons";
 import {
   fetchCreditDetails,
@@ -49,6 +50,7 @@ function useAiUsage(): Usage | null {
 
 /** The AI time and credits strip at the bottom of the Verse AI card on the dashboard. */
 export default function DeckAiUsage() {
+  const { t, i18n } = useTranslation();
   const usage = useAiUsage();
   if (!usage) return null;
 
@@ -59,13 +61,13 @@ export default function DeckAiUsage() {
       <Clock size={26} className="deck-usage__icon" aria-hidden="true" />
       <div className="deck-usage__time">
         <div className="deck-usage__row">
-          <span className="deck-usage__label">AI time remaining</span>
+          <span className="deck-usage__label">{t("home.usage.timeRemaining")}</span>
           {usage.unlimited ? (
-            <span className="deck-usage__value">Unlimited</span>
+            <span className="deck-usage__value">{t("home.usage.unlimited")}</span>
           ) : (
             <span className="deck-usage__value">
               {formatAiTime(usage.minutesLeft)}
-              {usage.minutesTotal > 0 && <span className="deck-usage__of"> of {formatAiTime(usage.minutesTotal)}</span>}
+              {usage.minutesTotal > 0 && <span className="deck-usage__of"> {t("home.usage.ofTotal", { total: formatAiTime(usage.minutesTotal) })}</span>}
             </span>
           )}
         </div>
@@ -73,7 +75,7 @@ export default function DeckAiUsage() {
           <div
             className="deck-usage__bar"
             role="progressbar"
-            aria-label="AI time remaining"
+            aria-label={t("home.usage.timeRemaining")}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={Math.round(share * 100)}
@@ -87,9 +89,9 @@ export default function DeckAiUsage() {
 
       <Coins size={26} className="deck-usage__icon" aria-hidden="true" />
       <div className="deck-usage__credits">
-        <span className="deck-usage__label">Available credits</span>
+        <span className="deck-usage__label">{t("home.usage.availableCredits")}</span>
         <span className="deck-usage__credit-value">
-          {usage.unlimited ? "Unlimited" : `${usage.credits.toLocaleString()} credits`}
+          {usage.unlimited ? t("home.usage.unlimited") : t("home.usage.creditAmount", { amount: usage.credits.toLocaleString(i18n.language) })}
         </span>
       </div>
 
@@ -100,7 +102,7 @@ export default function DeckAiUsage() {
           onClick={() => void openExternalUrl(getDashboardUrl("/credits"))}
         >
           <Plus size={14} aria-hidden="true" />
-          <span>Add credits</span>
+          <span>{t("home.usage.addCredits")}</span>
         </button>
       )}
     </div>

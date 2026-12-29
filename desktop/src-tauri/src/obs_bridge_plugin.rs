@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::fs;
 use std::path::{Path, PathBuf};
+use std::sync::Mutex;
 use tauri::{AppHandle, Manager};
 
 const BRIDGE_PLUGIN_VERSION: &str = "1.5.4";
@@ -20,11 +21,12 @@ pub(crate) struct ObsBridgeStatus {
 }
 
 fn platform_folder() -> Option<&'static str> {
-    // Matches the folder scripts/build-obs-bridge.cjs stages the plugin into.
+    // Must match the folder scripts/build-obs-bridge.cjs stages the plugin into (Node's platform
+    // names). scripts/verify-obs-bridge.cjs stops the Windows build when they differ.
     if cfg!(target_os = "macos") {
         Some("darwin")
     } else if cfg!(target_os = "windows") {
-        Some("windows")
+        Some("win32")
     } else {
         None
     }
@@ -339,6 +341,8 @@ pub(crate) struct ObsInstallInfo {
     pub installed: bool,
     pub running: bool,
     pub install_path: Option<String>,
+    /// Automatic setup cannot change a portable copy: its settings and plugins live elsewhere.
+    pub portable: bool,
     pub platform: String,
 }
 
@@ -351,7 +355,144 @@ pub(crate) struct ObsWebsocketSetup {
     pub backup_path: Option<String>,
 }
 
-fn obs_executable_path() -> Option<PathBuf> {
+/// A copy of OBS on this computer: `OBS.app` on macOS, `obs64.exe` on Windows.
+#[derive(Clone, Debug, PartialEq)]
+struct ObsCopy {
+    path: PathBuf,
+    /// A portable copy keeps its settings and plugins in its own folder.
+    portable: bool,
+}
+
+/// The copy of OBS last seen running, so it can be opened again after it closes, wherever it lives.
+static LAST_RUNNING_OBS: Mutex<Option<ObsCopy>> = Mutex::new(None);
+
+/// Keeps that copy across restarts of this app, so it is still found when OBS is closed.
+fn last_obs_file() -> Option<PathBuf> {
+    crate::app_dir().ok().map(|dir| dir.join("last-obs.json"))
+}
+
+fn save_obs_copy(file: &Path, copy: &ObsCopy) {
+    let _ = fs::write(file, serde_json::json!({ "path": copy.path, "portable": copy.portable }).to_string());
+}
+
+fn load_obs_copy(file: &Path) -> Option<ObsCopy> {
+    let saved: serde_json::Value = serde_json::from_str(&fs::read_to_string(file).ok()?).ok()?;
+    Some(ObsCopy {
+        path: PathBuf::from(saved.get("path")?.as_str()?),
+        portable: saved.get("portable").and_then(|value| value.as_bool()).unwrap_or(false),
+    })
+}
+
+fn remember_running_obs(copy: ObsCopy) {
+    let Ok(mut last) = LAST_RUNNING_OBS.lock() else { return };
+    if last.as_ref() == Some(&copy) {
+        return;
+    }
+    if let Some(file) = last_obs_file() {
+        save_obs_copy(&file, &copy);
+    }
+    *last = Some(copy);
+}
+
+fn windows_obs_exe(install_dir: &Path) -> PathBuf {
+    install_dir.join("bin").join("64bit").join("obs64.exe")
+}
+
+/// The app a running macOS program belongs to: `…/OBS.app/Contents/MacOS/OBS` gives `…/OBS.app`.
+fn macos_app_of(executable: &Path) -> Option<PathBuf> {
+    let app = executable.ancestors().find(|path| path.extension().is_some_and(|ext| ext == "app"))?;
+    // macOS runs a freshly downloaded app from a temporary copy that disappears when it closes.
+    if app.to_string_lossy().contains("/AppTranslocation/") {
+        return None;
+    }
+    Some(app.to_path_buf())
+}
+
+/// Whether OBS runs in portable mode: started with `--portable` / `-p`, or marked by a file in its folder.
+fn is_portable_obs(path: &Path, args: &[String]) -> bool {
+    if !cfg!(target_os = "windows") {
+        return false;
+    }
+    args.iter().any(|arg| arg == "--portable" || arg == "-p") || has_portable_marker(path)
+}
+
+/// `<folder>/bin/64bit/obs64.exe` is portable when `<folder>` holds one of OBS's marker files.
+fn has_portable_marker(obs_exe: &Path) -> bool {
+    obs_exe.ancestors().nth(3).is_some_and(|root| {
+        ["portable_mode", "obs_portable_mode", "portable_mode.txt", "obs_portable_mode.txt"]
+            .iter()
+            .any(|name| root.join(name).exists())
+    })
+}
+
+/// The text value in `reg query` output. The value's name is translated on some systems, its type is not.
+fn parse_reg_string(output: &str) -> Option<String> {
+    output
+        .lines()
+        .find_map(|line| line.split_once("REG_SZ"))
+        .map(|(_, value)| value.trim().to_string())
+        .filter(|value| !value.is_empty())
+}
+
+fn registry_string(key: &str, value_args: &[&str]) -> Option<String> {
+    let mut command = std::process::Command::new("reg");
+    command.arg("query").arg(key).args(value_args);
+    let output = hidden(&mut command).output().ok()?;
+    if !output.status.success() {
+        return None;
+    }
+    parse_reg_string(&String::from_utf8_lossy(&output.stdout))
+}
+
+/// The folders Steam installs into, from its `libraryfolders.vdf`.
+fn parse_steam_libraries(vdf: &str) -> Vec<PathBuf> {
+    vdf.lines()
+        .filter_map(|line| {
+            let mut parts = line.split('"').skip(1).step_by(2);
+            if parts.next()? != "path" {
+                return None;
+            }
+            Some(PathBuf::from(parts.next()?.replace("\\\\", "\\")))
+        })
+        .collect()
+}
+
+/// Where the OBS installer and Steam say they put OBS on Windows.
+fn windows_registered_obs() -> Vec<PathBuf> {
+    let mut found = Vec::new();
+    for view in ["/reg:64", "/reg:32"] {
+        if let Some(dir) = registry_string("HKLM\\SOFTWARE\\OBS Studio", &["/ve", view]) {
+            push_unique(&mut found, windows_obs_exe(Path::new(&dir)));
+        }
+    }
+    if let Some(steam) = registry_string("HKCU\\Software\\Valve\\Steam", &["/v", "SteamPath"]) {
+        let steam = PathBuf::from(steam);
+        let list = fs::read_to_string(steam.join("steamapps").join("libraryfolders.vdf")).unwrap_or_default();
+        for library in std::iter::once(steam).chain(parse_steam_libraries(&list)) {
+            let dir = library.join("steamapps").join("common").join("OBS Studio");
+            push_unique(&mut found, windows_obs_exe(&dir));
+        }
+    }
+    found
+}
+
+/// Copies of OBS that Spotlight knows about, ones on this Mac's own disk first.
+fn macos_registered_obs() -> Vec<PathBuf> {
+    let output = std::process::Command::new("mdfind")
+        .arg("kMDItemCFBundleIdentifier == 'com.obsproject.obs-studio'")
+        .output();
+    let Ok(output) = output else { return Vec::new() };
+    let mut found: Vec<PathBuf> = String::from_utf8_lossy(&output.stdout)
+        .lines()
+        .filter(|line| !line.contains("/.Trash"))
+        .map(PathBuf::from)
+        .collect();
+    // An open OBS installer also shows up, under /Volumes.
+    found.sort_by_key(|path| path.starts_with("/Volumes"));
+    found
+}
+
+fn standard_obs_paths() -> Vec<PathBuf> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if cfg!(target_os = "macos") {
         candidates.push(PathBuf::from("/Applications/OBS.app"));
@@ -359,27 +500,75 @@ fn obs_executable_path() -> Option<PathBuf> {
             candidates.push(home.join("Applications").join("OBS.app"));
         }
     } else if cfg!(target_os = "windows") {
-        let relative = Path::new("obs-studio").join("bin").join("64bit").join("obs64.exe");
         for var in ["PROGRAMFILES", "PROGRAMW6432", "PROGRAMFILES(X86)", "LOCALAPPDATA"] {
             if let Ok(base) = std::env::var(var) {
                 let base = PathBuf::from(base);
-                candidates.push(base.join(&relative));
+                candidates.push(windows_obs_exe(&base.join("obs-studio")));
                 if var == "LOCALAPPDATA" {
-                    candidates.push(base.join("Programs").join(&relative));
+                    candidates.push(windows_obs_exe(&base.join("Programs").join("obs-studio")));
                 }
             }
         }
+        if let Some(home) = dirs::home_dir() {
+            candidates.push(windows_obs_exe(&home.join("scoop").join("apps").join("obs-studio").join("current")));
+        }
     }
-    candidates.into_iter().find(|path| path.exists())
+    candidates
 }
 
+/// Finds OBS: the copy last seen running, then the usual folders, then wherever it was installed.
+fn find_obs() -> Option<ObsCopy> {
+    let last = LAST_RUNNING_OBS
+        .lock()
+        .ok()
+        .and_then(|last| last.clone())
+        .or_else(|| load_obs_copy(&last_obs_file()?));
+    if let Some(copy) = last.filter(|copy| copy.path.exists()) {
+        return Some(copy);
+    }
+    let existing = |paths: Vec<PathBuf>| paths.into_iter().find(|path| path.exists());
+    let path = existing(standard_obs_paths()).or_else(|| {
+        existing(if cfg!(target_os = "macos") {
+            macos_registered_obs()
+        } else if cfg!(target_os = "windows") {
+            windows_registered_obs()
+        } else {
+            Vec::new()
+        })
+    })?;
+    let portable = is_portable_obs(&path, &[]);
+    Some(ObsCopy { path, portable })
+}
+
+/// Whether OBS is running. Also remembers which copy it is.
 fn is_obs_running() -> bool {
+    use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, UpdateKind};
     let mut system = sysinfo::System::new();
-    system.refresh_processes(sysinfo::ProcessesToUpdate::All, true);
-    system.processes().values().any(|process| {
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::All,
+        true,
+        ProcessRefreshKind::nothing()
+            .with_exe(UpdateKind::OnlyIfNotSet)
+            .with_cmd(UpdateKind::OnlyIfNotSet),
+    );
+    let mut running = false;
+    for process in system.processes().values() {
         let name = process.name().to_string_lossy().to_ascii_lowercase();
-        name == "obs" || name == "obs64.exe" || name == "obs64" || name == "obs.exe"
-    })
+        if !matches!(name.as_str(), "obs" | "obs64.exe" | "obs64" | "obs.exe") {
+            continue;
+        }
+        running = true;
+        let path = process.exe().and_then(|exe| {
+            if cfg!(target_os = "macos") { macos_app_of(exe) } else { Some(exe.to_path_buf()) }
+        });
+        if let Some(path) = path.filter(|path| path.exists()) {
+            let args: Vec<String> = process.cmd().iter().map(|arg| arg.to_string_lossy().to_string()).collect();
+            let portable = is_portable_obs(&path, &args);
+            remember_running_obs(ObsCopy { path, portable });
+            break;
+        }
+    }
+    running
 }
 
 #[cfg(target_os = "windows")]
@@ -394,13 +583,16 @@ fn hidden(command: &mut std::process::Command) -> &mut std::process::Command {
 }
 
 /// Whether OBS Studio is installed and running.
-#[tauri::command]
+#[tauri::command(async)]
 pub(crate) fn obs_detect() -> ObsInstallInfo {
-    let path = obs_executable_path();
+    // First, because it remembers where a running OBS lives.
+    let running = is_obs_running();
+    let copy = find_obs();
     ObsInstallInfo {
-        installed: path.is_some(),
-        running: is_obs_running(),
-        install_path: path.map(|p| p.to_string_lossy().to_string()),
+        installed: copy.is_some(),
+        running,
+        portable: copy.as_ref().is_some_and(|copy| copy.portable),
+        install_path: copy.map(|copy| copy.path.to_string_lossy().to_string()),
         platform: platform_name().to_string(),
     }
 }
@@ -463,10 +655,12 @@ pub(crate) fn obs_enable_websocket() -> Result<ObsWebsocketSetup, String> {
 /// Starts OBS Studio.
 #[tauri::command]
 pub(crate) fn obs_launch() -> Result<(), String> {
-    let path = obs_executable_path().ok_or_else(|| "OBS Studio is not installed.".to_string())?;
     if is_obs_running() {
         return Ok(());
     }
+    let path = find_obs()
+        .map(|copy| copy.path)
+        .ok_or_else(|| "OBS Studio could not be found.".to_string())?;
     if cfg!(target_os = "macos") {
         let mut command = std::process::Command::new("open");
         command.arg(&path);
@@ -558,6 +752,63 @@ fn enable_obs_websocket() -> Result<(u16, Option<String>), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn finds_the_app_a_running_mac_program_belongs_to() {
+        let app = |path: &str| macos_app_of(Path::new(path));
+        assert_eq!(app("/Volumes/Media/Apps/OBS.app/Contents/MacOS/OBS"), Some(PathBuf::from("/Volumes/Media/Apps/OBS.app")));
+        assert_eq!(app("/usr/local/bin/obs"), None);
+        assert_eq!(app("/private/var/folders/x/AppTranslocation/1/d/OBS.app/Contents/MacOS/OBS"), None);
+    }
+
+    #[test]
+    fn reads_the_install_folder_from_the_registry_in_any_language() {
+        let english = "\r\nHKEY_LOCAL_MACHINE\\SOFTWARE\\OBS Studio\r\n    (Default)    REG_SZ    D:\\Church Apps\\obs-studio\r\n\r\n";
+        assert_eq!(parse_reg_string(english).as_deref(), Some("D:\\Church Apps\\obs-studio"));
+        let french = "    (par défaut)    REG_SZ    D:\\obs-studio\r\n";
+        assert_eq!(parse_reg_string(french).as_deref(), Some("D:\\obs-studio"));
+        assert_eq!(parse_reg_string("ERROR: The system was unable to find the key"), None);
+    }
+
+    #[test]
+    fn reads_every_steam_library() {
+        let vdf = "\"libraryfolders\"\n{\n\t\"0\"\n\t{\n\t\t\"path\"\t\t\"C:\\\\Program Files (x86)\\\\Steam\"\n\t\t\"label\"\t\t\"\"\n\t}\n\t\"1\"\n\t{\n\t\t\"path\"\t\t\"E:\\\\SteamLibrary\"\n\t}\n}\n";
+        assert_eq!(
+            parse_steam_libraries(vdf),
+            vec![PathBuf::from("C:\\Program Files (x86)\\Steam"), PathBuf::from("E:\\SteamLibrary")]
+        );
+    }
+
+    #[test]
+    fn recognises_a_portable_copy_by_its_marker_file() {
+        let folder = tempfile::tempdir().expect("temp folder");
+        let exe = windows_obs_exe(folder.path());
+        assert!(!has_portable_marker(&exe));
+        fs::write(folder.path().join("portable_mode.txt"), "").expect("marker");
+        assert!(has_portable_marker(&exe));
+    }
+
+    #[test]
+    fn remembers_the_last_obs_across_restarts() {
+        let folder = tempfile::tempdir().expect("temp folder");
+        let file = folder.path().join("last-obs.json");
+        assert_eq!(load_obs_copy(&file), None);
+        let copy = ObsCopy { path: PathBuf::from("D:\\Église\\obs-studio\\bin\\64bit\\obs64.exe"), portable: true };
+        save_obs_copy(&file, &copy);
+        assert_eq!(load_obs_copy(&file), Some(copy));
+        fs::write(&file, "broken").expect("write");
+        assert_eq!(load_obs_copy(&file), None);
+    }
+
+    /// Looks for OBS on this computer without changing OBS: `cargo test detects_obs_here -- --ignored --nocapture`.
+    #[test]
+    #[ignore]
+    fn detects_obs_here() {
+        let info = obs_detect();
+        println!("installed={} running={} portable={} path={:?}", info.installed, info.running, info.portable, info.install_path);
+        println!("spotlight={:?}", macos_registered_obs());
+        assert!(info.installed);
+    }
 
     /// Runs the real one-click setup against the OBS on this computer: close OBS, install the
     /// dock plugin, turn on the WebSocket server, start OBS. It changes the local OBS install,

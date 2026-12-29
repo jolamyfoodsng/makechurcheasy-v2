@@ -14,7 +14,12 @@ import {
 import { readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
 
 /** Where the "Apply changes to" choice is kept, so the window reopens on the last one saved. */
-const SYNC_SCOPE_SETTING_KEY = "dtb-theme-sync-scope";
+const SYNC_SCOPE_SETTING_KEY = "dtb-theme-sync-scope-v2";
+/**
+ * The first version started on "all" and stored it on every save, so an "all" kept here may never
+ * have been chosen. Only a Current only / Custom choice is carried over from it.
+ */
+const LEGACY_SYNC_SCOPE_SETTING_KEY = "dtb-theme-sync-scope";
 
 type SyncScopeMode = "current" | "all" | "custom";
 interface SavedSyncScope {
@@ -23,16 +28,18 @@ interface SavedSyncScope {
   modes: Record<DockOverlayMode, boolean>;
 }
 
-/** The last saved "Apply changes to" choice; All Tabs & Scenes until something else is saved. */
+/** The last saved "Apply changes to" choice; Current Only until something else is saved. */
 export function readSavedSyncScope(): SavedSyncScope {
   const fallback: SavedSyncScope = {
-    mode: "all",
+    mode: "current",
     tabs: { bible: true, worship: true, notes: true },
     modes: { fullscreen: true, "lower-third": true },
   };
-  const raw = readNativeDockSetting<Partial<SavedSyncScope>>(SYNC_SCOPE_SETTING_KEY);
+  const legacy = readNativeDockSetting<Partial<SavedSyncScope>>(LEGACY_SYNC_SCOPE_SETTING_KEY);
+  const raw = readNativeDockSetting<Partial<SavedSyncScope>>(SYNC_SCOPE_SETTING_KEY)
+    ?? (legacy?.mode === "current" || legacy?.mode === "custom" ? legacy : null);
   if (!raw || typeof raw !== "object") return fallback;
-  const mode = raw.mode === "current" || raw.mode === "custom" || raw.mode === "all" ? raw.mode : "all";
+  const mode = raw.mode === "current" || raw.mode === "custom" || raw.mode === "all" ? raw.mode : "current";
   const bool = (value: unknown, otherwise: boolean) => (typeof value === "boolean" ? value : otherwise);
   return {
     mode,
@@ -224,7 +231,7 @@ export default function DockThemeSettingsModal({
   const currentMode: DockOverlayMode =
     overlayMode === "lower-third" ? "lower-third" : "fullscreen";
 
-  const [syncScopeMode, setSyncScopeMode] = useState<"current" | "all" | "custom">("all");
+  const [syncScopeMode, setSyncScopeMode] = useState<"current" | "all" | "custom">("current");
   const [isSyncDropdownOpen, setIsSyncDropdownOpen] = useState(false);
   const syncDropdownRef = useRef<HTMLDivElement | null>(null);
 
@@ -514,7 +521,7 @@ export default function DockThemeSettingsModal({
             {/* ── Header ── */}
             <div className="dtb-studio__header">
               <div className="dtb-studio__header-content">
-                <span className="dtb-studio__header-label">{title || subtitle || t("bible.quickSettings", "Quick Settings")}</span>
+                <span className="dtb-studio__header-label">{title || subtitle || t("bible.quickEdits", "Quick Edits")}</span>
                 {subtitle && <span className="dtb-studio__header-subtitle">{subtitle}</span>}
               </div>
               <button

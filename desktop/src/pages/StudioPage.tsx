@@ -14,7 +14,7 @@
  * Project / Go Live. Everything goes through one controller (studio/studioEngine.ts) to one
  * output page; only what reached the output is written to History.
  */
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, startTransition } from "react";
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, startTransition, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -76,10 +76,15 @@ import {
   bibleSlides,
   clearProgram,
   getLastOutputError,
+  getProgramState,
   goLive,
   noteSlides,
+  programFrameUrl,
   previewMonitorUrl,
+  restoreProgram,
   setPreviewState,
+  setRestoredThemes,
+  subscribeProgram,
   setProgramBrand,
   setProgramCamera,
   setPreviewMediaControl,
@@ -102,7 +107,7 @@ import {
   type StudioSlide,
   type StudioTextModule,
 } from "../studio/studioEngine";
-import { mediaSlide, songSlides, type DeckSlide } from "../studio/studioSlides";
+import { documentDeck, mediaSlide, noteDeck, songDeck, songSlides, type DeckSlide } from "../studio/studioSlides";
 import { useStudioBible } from "../studio/useStudioBible";
 import { useVerseAi } from "../studio/useVerseAi";
 import { useStudioThemes } from "../studio/useStudioThemes";
@@ -443,6 +448,8 @@ const WorshipSongModal = lazy(() => import("../worship/WorshipSongModal"));
 const DocumentSongImport = lazy(() => import("../../others/SongImportFullprocess"));
 
 export default function StudioPage() {
+  // Before anything is published: read back what is already on the screen (after a reload).
+  const [restored] = useState(restoreProgram);
   const navigate = useNavigate();
   const { user } = useAuth();
   const canUseAlternateOutput = getEffectivePlan(user) !== "free" || isProUnlocked();
@@ -499,6 +506,8 @@ export default function StudioPage() {
   const [message, setMessage] = useState<Message>(null);
   const [immersive, setImmersive] = useState(false);
   const [previewTab, setPreviewTab] = useState<PreviewTab>("preview");
+  const previewTabRef = useRef(previewTab);
+  previewTabRef.current = previewTab;
 
   // Graphics live in the bottom drawer (Verse AI has the side panel to itself).
   const openGraphics = useCallback(() => {
@@ -617,7 +626,8 @@ export default function StudioPage() {
   // Picking something (Preview first) flips the monitor from Alternate back to Preview.
   const previewKeyNow = previewSlide?.key ?? "";
   useEffect(() => {
-    if (previewKeyNow && previewFirst) setPreviewTab("preview");
+    // Only when it is another tab: setting the same one again made every click draw the page twice.
+    if (previewKeyNow && previewFirst && previewTabRef.current !== "preview") setPreviewTab("preview");
   }, [previewKeyNow, previewFirst]);
   const [mediaCtl, setMediaCtl] = useState<StudioMediaControl>(DEFAULT_MEDIA_CONTROL);
   const [audioSlide, setAudioSlide] = useState<StudioSlide | null>(null);
@@ -706,7 +716,8 @@ export default function StudioPage() {
       return next;
     });
     setSongIdx(0);
-  }, [songId]);
+    if (song) setPreviewSlide(songDeck(song, lines, worshipTranslation)[0] ?? null);
+  }, [songId, song, worshipTranslation]);
   const saveNoteEdit = useCallback((id: string, changes: { title: string; content: string }) => {
     // Read the saved notes again first, so a note Verse AI added a moment ago is not lost.
     const next = loadDockNotes().map((x) => (x.id === id ? { ...x, title: changes.title || x.title, content: changes.content, updatedAt: Date.now() } : x));
@@ -722,14 +733,16 @@ export default function StudioPage() {
     saveDockNotes(next);
     setNotes(next);
     setDocIdx(0);
-  }, [openNote]);
+    const changed = next.find((x) => x.id === openNote.id);
+    if (changed) setPreviewSlide(noteDeck(changed, noteTranslation)[0] ?? null);
+  }, [openNote, noteTranslation]);
   const libraryMedia = useMemo(() => media.filter((m) => !m.documentId && m.source !== "document-conversion"), [media]);
   const mediaDeck = useMemo(() => libraryMedia.map((m) => mediaSlide(m)).filter((s): s is DeckSlide => s !== null), [libraryMedia]);
   const documents = useMemo(() => groupDocuments(media), [media]);
   const docsDeck = useMemo<StudioSlide[]>(() => {
     if (docsSel?.kind === "doc") {
       const doc = documents.find((d) => d.id === docsSel.id);
-      return doc ? doc.pages.map((p) => mediaSlide(p, docFit)).filter((s): s is DeckSlide => s !== null) : [];
+      return doc ? documentDeck(doc.pages, docFit) : [];
     }
     if (docsSel?.kind === "note") return applyTranslation(noteBase, noteTranslation);
     return [];
@@ -755,6 +768,34 @@ export default function StudioPage() {
   useEffect(() => {
     void setPreviewState(compareFor(previewSlide), themes, displayMode);
   }, [previewSlide, themes, displayMode, textScale, textBold, textItalic, textLook, compareFor]);
+
+  // The Dock can change the screen too (it lifts Black, or shows something new): follow the real state.
+  const programScreen = useSyncExternalStore(subscribeProgram, () => getProgramState().screen);
+  useEffect(() => setScreen(programScreen), [programScreen]);
+
+  const restoredLiveKey = useRef("");
+  // Back in the Studio (after a reload or from another page): show what is still on the screen as live.
+  useEffect(() => {
+    let cancelled = false;
+    void restored.then((state) => {
+      if (cancelled || liveSlideRef.current) return;
+      if (state.live?.slide) {
+        restoredLiveKey.current = state.live.slide.key;
+        setLiveSlide(state.live.slide);
+        if (state.live.slide.module !== "media") liveModeRef.current = state.live.mode;
+        if (state.mediaControl) setMediaCtl(state.mediaControl);
+      }
+      if (state.audio) {
+        const name = decodeURIComponent(state.audio.url.split("/").pop() ?? "") || "Sound";
+        setAudioSlide({ key: `restored:${state.audio.url}`, module: "media", label: "Sound", text: "", reference: "", itemTitle: name, media: state.audio });
+        if (state.audioControl) setAudioCtl(state.audioControl);
+      }
+      if (state.camera?.enabled) setLiveCamera(state.camera);
+      if (state.scrollY) setScreenScroll(state.scrollY);
+    });
+    return () => { cancelled = true; };
+  }, [restored]);
+  useEffect(() => { if (themes) void restored.then(() => setRestoredThemes(themes)); }, [themes, restored]);
 
   // ── Outputs (projector windows) ──
   const [monitors, setMonitors] = useState<StudioMonitor[]>([]);
@@ -1759,6 +1800,10 @@ export default function StudioPage() {
   const pageScrollable = docFit === "cover" && (previewSlide?.origin?.kind === "doc" || liveSlide?.origin?.kind === "doc");
   // A new page on the screen starts at its top.
   useEffect(() => {
+    // Still on the screen from before a reload: it stays where it was scrolled to.
+    const wasRestored = Boolean(liveSlide) && restoredLiveKey.current === liveSlide?.key;
+    restoredLiveKey.current = "";
+    if (wasRestored) return;
     if (liveSlide?.origin?.kind === "doc") changeScreenScroll(0);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [liveSlide?.key]);
@@ -2104,8 +2149,12 @@ export default function StudioPage() {
         setTextTab("worship");
         setSongId(found.id);
         setSongIdx(r.index);
-        // Picking a song only takes you there; it is never previewed or projected (Shift+Enter still schedules it).
+        // The highlighted slide goes in Preview (what Space sends). Picking a song never projects it.
         if (how === "schedule") show(songSlides(found)[r.index] ?? null);
+        else {
+          const deck = songDeck(found, songLines[found.id], translations[`song:${found.id}`]);
+          if (deck.length) setPreviewSlide(deck[Math.min(r.index, deck.length - 1)]);
+        }
         return;
       }
       case "note": {
@@ -2116,6 +2165,10 @@ export default function StudioPage() {
         setDocsSel({ kind: "note", id: note.id });
         setDocIdx(r.index);
         if (how === "schedule") show(noteSlides(note.id, note.title || "Note", note.content, noteLinesOf(note))[r.index] ?? null);
+        else {
+          const deck = noteDeck(note, translations[`note:${note.id}`]);
+          if (deck.length) setPreviewSlide(deck[Math.min(r.index, deck.length - 1)]);
+        }
         return;
       }
       case "media":
@@ -2134,7 +2187,7 @@ export default function StudioPage() {
         return;
       }
     }
-  }, [previewFirst, schedule, project, toggleMixLayer, chooseSection, bible, slideForReference, goToReference, songs, notes, mediaDeck, documents, docFit, setTextTab]);
+  }, [previewFirst, schedule, project, toggleMixLayer, chooseSection, bible, slideForReference, goToReference, songs, notes, mediaDeck, documents, docFit, setTextTab, songLines, translations]);
 
   const globalCommands = useMemo<GlobalCommand[]>(() => [
     { id: "auto", title: autoMode ? "Turn Auto mode off" : "Turn Auto mode on", hint: "Detected Bible references go on the screen by themselves", keywords: "auto mode automatic verse ai detect", run: () => setAutoMode(!autoMode) },
@@ -2469,6 +2522,7 @@ export default function StudioPage() {
   // ── Labels ──
   const previewUrl = base ? previewMonitorUrl(base) : "";
   const alternateUrl = base ? alternateFrameUrl(base) : "";
+  const programUrl = base ? programFrameUrl(base) : "";
   const outputMonitorName = projectorList.find((p) => p.feed === "program")?.where ?? "";
   const liveKey = liveSlide?.key ?? "";
   const versesOf = (slide: StudioSlide | null): number[] => {
@@ -2535,9 +2589,13 @@ export default function StudioPage() {
         songs={songs}
         songId={songId}
         onSong={(id) => {
-          // Opening a song only opens it. Preview and Program change when a slide is clicked.
+          // Opening a song highlights its first slide, so that slide goes in Preview too: what is
+          // highlighted is always what Space sends. The screen itself does not change.
           setSongId(id);
           setSongIdx(0);
+          const opened = songs.find((s) => s.id === id);
+          const first = opened ? songDeck(opened, songLines[id], translations[`song:${id}`])[0] : undefined;
+          if (first) setPreviewSlide(first);
         }}
         onSendSong={(id) => {
           const found = songs.find((x) => x.id === id);
@@ -2633,6 +2691,11 @@ export default function StudioPage() {
         onSelect={(sel) => {
           setDocsSel(sel);
           setDocIdx(0);
+          // As with songs: the highlighted first slide or page is the one Space sends.
+          const doc = sel?.kind === "doc" ? documents.find((d) => d.id === sel.id) : undefined;
+          const note = sel?.kind === "note" ? notes.find((n) => n.id === sel.id) : undefined;
+          const first = doc ? documentDeck(doc.pages, docFit)[0] : note ? noteDeck(note, translations[`note:${note.id}`])[0] : undefined;
+          if (first) setPreviewSlide(first);
         }}
         slides={docsDeck}
         selectedKey={docsDeck[docIdx]?.key ?? ""}
@@ -2711,7 +2774,7 @@ export default function StudioPage() {
 
 
   return (
-    <div className={`studio st${immersive ? " studio--immersive" : ""}`}>
+    <div className={`studio st${immersive ? " studio--immersive" : ""}${screen !== "live" ? " is-screen-covered" : ""}`}>
       <header className={`st-head${sectionsInBody ? " is-small" : ""}`}>
         <div className="st-head__left">
           <button type="button" className="st-back" onClick={goBack} title="Back to the app" aria-label="Back to the app">
@@ -2881,6 +2944,7 @@ export default function StudioPage() {
                 onTab={setPreviewTab}
                 previewUrl={previewUrl}
                 alternateUrl={alternateUrl}
+                programUrl={programUrl}
                 canUseAlternateOutput={canUseAlternateOutput}
                 onUpgradeAlternate={promptAlternateOutputUpgrade}
                 previewSlide={previewSlide}
@@ -2923,6 +2987,8 @@ export default function StudioPage() {
                 onPreviewFirst={setPreviewFirst}
                 logoOn={screen === "logo"}
                 onLogo={() => toggleScreen("logo")}
+                blackOn={screen === "black"}
+                onBlack={() => toggleScreen("black")}
                 onEditLogo={() => { setSettingsTab("general"); setSettingsFocus("logo"); setSettingsPanel(true); }}
                 onWheelScroll={pageScrollable ? (deltaY) => changeScreenScroll(screenScroll + deltaY / 6) : undefined}
                 pageScroll={pageScrollable ? { value: screenScroll, onChange: changeScreenScroll } : null}

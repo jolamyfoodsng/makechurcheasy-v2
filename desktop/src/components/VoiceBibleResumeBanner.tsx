@@ -20,7 +20,7 @@ export default function VoiceBibleResumeBanner() {
     return null;
   }
 
-  const latestReference = snapshot.candidates[snapshot.candidates.length - 1]?.label;
+  const latestReference = (snapshot.latestMatch ?? snapshot.candidates[0])?.label;
 
   return (
     <div className="app-banner app-banner--info voice-bible-resume-banner" role="status" aria-live="polite">
@@ -28,7 +28,7 @@ export default function VoiceBibleResumeBanner() {
         <Icon name="mic" size={16} />
         <div className="voice-bible-resume-banner__copy">
           <strong className="voice-bible-resume-banner__title">
-            {t("verseAi.resumeBannerTitle", { defaultValue: "Speech to Scripture is still transcribing" })}
+            {t("verseAi.resumeBannerTitle", { defaultValue: "Verse AI is still listening" })}
           </strong>
           <span>
             {latestReference
@@ -47,9 +47,9 @@ export default function VoiceBibleResumeBanner() {
         type="button"
         className="app-btn app-btn--primary voice-bible-resume-banner__action"
         onClick={() => navigate("/speech-to-scripture")}
-        title={t("verseAi.returnToVoiceBible", { defaultValue: "Return to Speech to Scripture" })}
+        title={t("verseAi.returnToVoiceBible", { defaultValue: "Return to Verse AI" })}
       >
-        <span>{t("verseAi.returnToVoiceBible", { defaultValue: "Return to Speech to Scripture" })}</span>
+        <span>{t("verseAi.returnToVoiceBible", { defaultValue: "Return to Verse AI" })}</span>
         <Icon name="arrow_forward" size={14} />
       </button>
     </div>

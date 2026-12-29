@@ -2332,3 +2332,27 @@ html.st-resizing iframe { pointer-events: none !important; }
 /* New song / Import document: side by side when they fit, stacked when the list is narrow. */
 .st-lib__foot--pair { flex-wrap: wrap; }
 .st-lib__foot--pair .studio-btn { flex: 1 1 auto; min-width: fit-content; }
+
+/* Live beside Preview: two equal screens in the row the single Preview had. In a narrow column they
+   stack. */
+.st-work .st-lo.st-preview > .st-preview__stage.st-stage2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; align-items: start; max-width: 100%; margin: 0; }
+.st-work:not(.is-stacked) .st-lo.st-preview > .st-preview__stage.st-stage2 { max-width: min(100%, calc(72cqh * 16 / 9 + 10px)); margin: 0 auto; }
+.st-stage2 > * { min-width: 0; }
+.st-stage2 > .st-altlook { grid-column: 1 / -1; }
+/* Live is right beside it, so Preview no longer needs "not on the screen yet". */
+.st-stage2 .st-monitor__hint { display: none; }
+.st-livemon__black:focus-visible, .st-lo__black:focus-visible { outline: 2px solid var(--st-text); outline-offset: 2px; }
+.st-livemon__screen { position: relative; }
+.st-livemon.is-black .st-frame, .st-livemon.is-logo .st-frame, .st-livemon.is-empty .st-frame { border-color: var(--st-line-strong) !important; box-shadow: none; }
+.st-tag--covered { background: var(--st-raised); color: var(--st-text); border: 1px solid var(--st-line-strong); }
+.st-livemon.is-black .st-tag--covered { background: var(--st-orange); border-color: var(--st-orange); color: #18181b; }
+.st-livemon__black { position: absolute; inset: 0; z-index: 6; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 8px; border: 2px solid var(--st-orange); border-radius: 9px; background: #000; color: var(--st-text); text-align: center; cursor: pointer; }
+.st-livemon__black strong { font-size: 13px; }
+.st-livemon__black span { font-size: 12px; color: var(--st-text-2); }
+.st-livemon__black:hover span { text-decoration: underline; }
+.st-lo__black.is-on { background: var(--st-orange); border-color: var(--st-orange); color: #18181b; }
+/* Black or the logo covers the screen: LIVE tags in the lists step back, because nobody sees that item now. */
+.is-screen-covered .st-workspace__body .st-tag--live { background: var(--st-raised); color: var(--st-text-2); }
+@container (max-width: 339px) {
+  .st-work .st-lo.st-preview > .st-preview__stage.st-stage2 { grid-template-columns: minmax(0, 1fr); }
+}

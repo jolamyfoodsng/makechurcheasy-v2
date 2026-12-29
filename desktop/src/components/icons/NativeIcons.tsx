@@ -1,5 +1,5 @@
 /** Shared Fluent System Icons. Semantic aliases keep UI actions consistent across pages. */
-import { forwardRef, type SVGProps } from "react";
+import { forwardRef, memo, type SVGProps } from "react";
 import type { FluentIcon } from "@fluentui/react-icons/headless";
 import "@fluentui/react-icons/headless/styles.css";
 import "./native-icons.css";
@@ -530,7 +530,8 @@ export type LucideProps = NativeIconProps;
 export type LucideIcon = ReturnType<typeof nativeIcon>;
 
 function nativeIcon(name: string, Regular: FluentIcon, Filled: FluentIcon = Regular) {
-  const Icon = forwardRef<SVGSVGElement, NativeIconProps>(function NativeIcon(
+  // memo: an icon only redraws when its own size, colour or style changes.
+  const Icon = memo(forwardRef<SVGSVGElement, NativeIconProps>(function NativeIcon(
     { size = 20, strokeWidth: _strokeWidth, absoluteStrokeWidth: _absoluteStrokeWidth,
       stroke: _stroke, fill, color, className, style, ...props }, ref,
   ) {
@@ -538,7 +539,7 @@ function nativeIcon(name: string, Regular: FluentIcon, Filled: FluentIcon = Regu
     return <Glyph {...props} ref={ref} primaryFill={color ?? "currentColor"}
       className={["native-icon", className].filter(Boolean).join(" ")}
       style={{ fontSize: size, width: size, height: size, ...style }} />;
-  });
+  }));
   Icon.displayName = name;
   return Icon;
 }

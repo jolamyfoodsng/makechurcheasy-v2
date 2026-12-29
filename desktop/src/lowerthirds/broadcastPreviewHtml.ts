@@ -87,9 +87,43 @@ export function kineticPreviewBackdrop(theme: BroadcastTheme, customBackdrop?: s
 
 export interface PreviewHtmlOptions {
   loop?: boolean;
+  /** A thumbnail: holds the finished design completely still until told to play. */
   hover?: boolean;
+  /** Thumbnail only: zoom in on the graphic, so a small strap can be read on a card. */
+  crop?: boolean;
+  /** Show the finished design straight away instead of playing the entrance (while editing). */
+  startHeld?: boolean;
+  /** Show the graphic at this screen position (e.g. "bottom-left"); default is the middle. */
+  position?: string;
   customVariables?: Record<string, string>;
   backdrop?: string;
+}
+
+/** The theme's markup with its text, colours and text styles filled in. */
+export function buildThemePreviewBody(theme: BroadcastTheme, customVariables?: Record<string, string>): string {
+  const values: Record<string, string> = {};
+  for (const v of theme.variables ?? []) {
+    const varDef = v as Record<string, unknown>;
+    if (typeof varDef.key === "string") values[varDef.key] = (varDef.defaultValue as string) ?? "";
+  }
+  // Saved graphics listed in the Dock carry their text styles beside the variables.
+  Object.assign(values, theme.defaultTextStyles as Record<string, string> | undefined, customVariables);
+  // Fills {{key}} and applies each text's style (letter case, size, weight…).
+  return substituteStyledVariables(theme.html ?? "", values).split("{{state}}").join("in");
+}
+
+/**
+ * Stops CSS animations part-way through while <html> has the "mce-still" class, so a thumbnail
+ * costs nothing. The page removes the class while the pointer is over the card (LazyPreviewFrame).
+ */
+const STILL_CSS = "html.mce-still *, html.mce-still *::before, html.mce-still *::after { animation-play-state: paused !important; animation-delay: -6s !important; }";
+
+/** Make a ticker or plain HTML preview a still thumbnail. */
+export function stillPreviewHtml(html: string): string {
+  if (!html) return "";
+  return html
+    .replace(/<html(?![^>]*\bclass=)([^>]*)>/i, '<html class="mce-still"$1>')
+    .replace(/<\/head>/i, `<style>${STILL_CSS}</style></head>`);
 }
 
 /**
@@ -100,26 +134,7 @@ export function buildThemePreviewHtml(
   options: PreviewHtmlOptions = {},
 ): string {
   if (!theme.html || !theme.css) return "";
-  let html = theme.html;
-  const resolvedValues: Record<string, string> = {};
-
-  if (theme.variables) {
-    for (const v of theme.variables) {
-      const varDef = v as Record<string, unknown>;
-      if (typeof varDef.key === "string") {
-        resolvedValues[varDef.key] = (varDef.defaultValue as string) ?? "";
-      }
-    }
-  }
-
-  // Overlay custom variables
-  if (options.customVariables) {
-    Object.assign(resolvedValues, options.customVariables);
-  }
-
-  // Fills {{key}} and applies each text's style (letter case, size, weight…).
-  html = substituteStyledVariables(html, resolvedValues);
-  html = html.split("{{state}}").join("in");
+  const html = buildThemePreviewBody(theme, options.customVariables);
 
   if (isKineticObsTheme(theme)) {
     const kineticFontLinks = (Array.isArray(theme.fontImports) ? theme.fontImports : [])
@@ -136,8 +151,9 @@ export function buildThemePreviewHtml(
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <style>
 html, body { margin: 0; width: 100%; height: 100%; overflow: hidden; }
-#kx-canvas { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; transform-origin: 0 0; display: flex; align-items: center; justify-content: center; }
-#kx-canvas > .kx-root { width: auto; padding: 0; }
+#kx-canvas { position: absolute; left: 0; top: 0; width: 1440px; height: 810px; transform-origin: 0 0; }
+#kx-place { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
+#kx-place > .kx-root { width: auto; padding: 0; }
 ${theme.css}
 html, body { background: ${bg} !important; }
 </style>
@@ -151,40 +167,96 @@ ${kineticFontLinks}
 <script src="/kinetic/mce-graphic-packages.js?v=4"></script>
 </head>
 <body>
-<div id="kx-canvas">${html}</div>
+<div id="kx-canvas"><div id="kx-place">${html}</div></div>
 <script>
 (function () {
-  var canvas = document.getElementById("kx-canvas");
+  var canvas = document.getElementById("kx-canvas"), placeEl = document.getElementById("kx-place");
   var loop = ${options.loop ? "true" : "false"};
-  var hover = ${options.hover ? "true" : "false"};
+  // Thumbnails and the editor hold still; the editor moves again after Animate in or out.
+  var quiet = ${options.hover || options.startHeld ? "true" : "false"}, animated = false;
+  var crop = ${options.crop ? "true" : "false"};
+  var position = ${JSON.stringify(/^[a-z-]*$/.test(options.position ?? "") ? options.position ?? "" : "")};
+  var W = 1440, H = 810, focusBox = null, beat = 0, timer = 0;
   function fit() {
-    var scale = Math.min(window.innerWidth / 1440, window.innerHeight / 810);
-    canvas.style.transform = "translate(" + ((window.innerWidth - 1440 * scale) / 2) + "px," + ((window.innerHeight - 810 * scale) / 2) + "px) scale(" + scale + ")";
+    var vw = window.innerWidth, vh = window.innerHeight, b = focusBox;
+    var scale = Math.min(vw / W, vh / H), cx = W / 2, cy = H / 2;
+    // Zoom in on a strap; a full-screen design already fills the card.
+    if (b) { scale = Math.max(scale, Math.min(vw * 0.86 / b.w, vh * 0.56 / b.h)); cx = b.x + b.w / 2; cy = b.y + b.h / 2; }
+    canvas.style.transform = "translate(" + (vw / 2 - cx * scale) + "px," + (vh / 2 - cy * scale) + "px) scale(" + scale + ")";
   }
+  /* Where the design is actually painted, in canvas pixels. */
+  function painted() {
+    var k = canvas.getBoundingClientRect().width / W || 1, o = canvas.getBoundingClientRect(), out = null;
+    function clip(r, c) { return { l: Math.max(r.l, c.l), t: Math.max(r.t, c.t), r: Math.min(r.r, c.r), b: Math.min(r.b, c.b) }; }
+    function box(el) { var r = el.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom }; }
+    function clear(c) { return !c || c === "transparent" || /rgba?\\([^)]*,\\s*0(\\.0+)?\\)$/.test(c); }
+    (function walk(el, limit) {
+      var cs = getComputedStyle(el);
+      if (cs.display === "none" || parseFloat(cs.opacity) < 0.05) return;
+      var r = box(el), seen = clip(r, limit), i, n;
+      if (cs.visibility !== "hidden" && seen.r - seen.l > 1 && seen.b - seen.t > 1) {
+        var ink = /^(img|svg|canvas|video)$/i.test(el.tagName) || !clear(cs.backgroundColor) || cs.backgroundImage !== "none"
+          || (parseFloat(cs.borderTopWidth) > 0 && !clear(cs.borderTopColor));
+        for (i = 0; !ink && i < el.childNodes.length; i++) { n = el.childNodes[i]; ink = n.nodeType === 3 && /\\S/.test(n.nodeValue); }
+        if (ink) out = out ? { l: Math.min(out.l, seen.l), t: Math.min(out.t, seen.t), r: Math.max(out.r, seen.r), b: Math.max(out.b, seen.b) } : seen;
+      }
+      if (/^svg$/i.test(el.tagName)) return;
+      if (cs.overflow !== "visible") limit = seen;
+      for (i = 0; i < el.children.length; i++) walk(el.children[i], limit);
+    })(placeEl, { l: o.left, t: o.top, r: o.left + W * k, b: o.top + H * k });
+    return out && { x: (out.l - o.left) / k, y: (out.t - o.top) / k, w: (out.r - out.l) / k, h: (out.b - out.t) / k };
+  }
+  /* Settle the framing (thumbnail) or the screen position (editor) from the finished design. */
+  function arrange() {
+    placeEl.style.transform = "";
+    var b = crop || position ? painted() : null;
+    focusBox = crop && b ? b : null;
+    if (position && b) {
+      var m = 48, full = b.w > W * 0.92 && b.h > H * 0.8;
+      var x = b.w > W * 0.92 ? b.x : /left/.test(position) ? m : /right/.test(position) ? W - m - b.w : (W - b.w) / 2;
+      var y = /^top/.test(position) ? m : /^bottom/.test(position) ? H - m - b.h : (H - b.h) / 2;
+      if (!full) placeEl.style.transform = "translate(" + (x - b.x) + "px," + (y - b.y) + "px)";
+    }
+    fit();
+  }
+  /* A still thumbnail runs nothing at all: no timer, no endless loops. */
+  function wake() {
+    if (!window.gsap) return;
+    gsap.ticker.wake(); gsap.globalTimeline.resume();
+    if (!beat) beat = setInterval(function () { gsap.ticker.tick(); }, 33);
+  }
+  function rest() {
+    clearInterval(beat); beat = 0;
+    if (window.gsap) { gsap.globalTimeline.pause(); gsap.ticker.sleep(); }
+  }
+  function hold() { clearTimeout(timer); if (window.MCEKinetic) window.MCEKinetic.run(canvas, "hold"); }
   function play() {
     if (!window.MCEKinetic) return;
+    wake(); hold(); arrange();
     var inMs = window.MCEKinetic.run(canvas, "in");
-    if (!loop) {
-      setTimeout(still, inMs + 100);
-      return;
-    }
-    setTimeout(function () {
+    timer = setTimeout(loop ? function () {
       var outMs = window.MCEKinetic.run(canvas, "out");
-      setTimeout(play, outMs + 600);
-    }, inMs + 2200);
+      timer = setTimeout(play, outMs + 600);
+    } : still, inMs + (loop ? 2200 : 100));
   }
-  function still() { if (window.MCEKinetic) window.MCEKinetic.run(canvas, "hold"); }
-  if (window.gsap && window.gsap.ticker) setInterval(function () { window.gsap.ticker.tick(); }, 33);
-  fit();
+  function still() { wake(); hold(); arrange(); if (quiet && !animated) rest(); }
   window.addEventListener("resize", fit);
   window.addEventListener("message", function (e) {
     if (e.source !== window.parent || !e.data || !window.MCEKinetic) return;
     if (e.data.type === "mce-kx-play") play();
     else if (e.data.type === "mce-kx-stop") still();
-    else if (e.data.type === "mce-kx-in") { loop = false; play(); }
-    else if (e.data.type === "mce-kx-out") { loop = false; window.MCEKinetic.run(canvas, "out"); }
+    else if (e.data.type === "mce-kx-in") { loop = false; animated = true; play(); }
+    else if (e.data.type === "mce-kx-out") { loop = false; animated = true; clearTimeout(timer); wake(); window.MCEKinetic.run(canvas, "out"); }
+    else if (e.data.type === "mce-kx-update" && typeof e.data.html === "string") {
+      // New words or colours while editing: swap them in without reloading or replaying.
+      placeEl.innerHTML = e.data.html;
+      position = String(e.data.position || "");
+      animated = false;
+      still();
+    }
   });
-  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(hover ? still : play);
+  fit();
+  (document.fonts && document.fonts.ready ? document.fonts.ready : Promise.resolve()).then(${options.hover || options.startHeld ? "still" : "play"});
 })();
 </script>
 </body>
@@ -199,7 +271,7 @@ ${kineticFontLinks}
         .join("\n")
     : "";
 
-  return `<!DOCTYPE html>
+  const page = `<!DOCTYPE html>
 <html>
 <head>
 <meta charset="utf-8">
@@ -216,6 +288,7 @@ ${theme.css}
 ${html}
 </body>
 </html>`;
+  return options.hover ? stillPreviewHtml(page) : page;
 }
 
 export function buildTickerPreviewHtml(ticker: TickerTheme): string {

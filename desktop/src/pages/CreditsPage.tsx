@@ -89,8 +89,8 @@ function getFeatureIcon(name: string): typeof Zap {
 }
 
 const FEATURE_LABELS: Record<string, string> = {
-  transcription: "Speech-to-Scripture",
-  speech_to_scripture: "Speech-to-Scripture",
+  transcription: "Verse AI",
+  speech_to_scripture: "Verse AI",
   translation: "Live Translation",
   ai_generation: "AI Generation",
   ai_summary: "AI Sermon Summary",
@@ -468,7 +468,7 @@ export default function CreditsPage() {
             )}
           </div>
           <p className="credits-subtitle">
-            Monitors real-time credit consumption for Speech-to-Scripture, live translation, and sermon generation.
+            Monitors real-time credit consumption for Verse AI, live translation, and sermon generation.
           </p>
         </div>
 
@@ -838,7 +838,7 @@ export default function CreditsPage() {
               ]).map((cost) => (
                 <div key={cost.name} className="credits-rate-row">
                   <div className="credits-rate-info">
-                    <span className="credits-rate-name">{cost.name}</span>
+                    <span className="credits-rate-name">{cost.name === "Speech-to-Scripture" ? "Verse AI" : cost.name}</span>
                     <span className="credits-rate-unit">per {cost.unit}</span>
                   </div>
                   <span className="credits-rate-pill">

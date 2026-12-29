@@ -4,7 +4,14 @@ import { fileURLToPath } from "node:url";
 import { SETTINGS_CATEGORIES, type SettingsTab } from "./MVSettings";
 
 const mvSettingsSource = readFileSync(fileURLToPath(new URL("./MVSettings.tsx", import.meta.url)), "utf8");
+const english: Record<string, string> = JSON.parse(readFileSync(fileURLToPath(new URL("../../locales/app-en-US.json", import.meta.url)), "utf8"));
 const mvSettingsCssSource = readFileSync(fileURLToPath(new URL("./MVSettings.css", import.meta.url)), "utf8");
+
+/** The page shows this text through its translation key. */
+function expectShown(key: string, text: string) {
+  expect(mvSettingsSource).toContain(`t("${key}"`);
+  expect(english[key]).toBe(text);
+}
 
 describe("MVSettings Critical Vocabulary & Tab Completeness", () => {
   it("strictly enforces zero occurrences of the prohibited word anywhere in MVSettings source", () => {
@@ -41,11 +48,11 @@ describe("MVSettings Critical Vocabulary & Tab Completeness", () => {
     expect(allTabIds.length).toBe(12);
   });
 
-  it("lists Mobile Companion under Coming soon, not under Production & Stream", () => {
+  it("lists Mobile Companion and Automations under Coming soon, not under Production & Stream", () => {
     const production = SETTINGS_CATEGORIES.find((c) => c.group === "Production & Stream")!;
     expect(production.items.map((i) => i.id)).not.toContain("mobile");
     const soon = SETTINGS_CATEGORIES.find((c) => c.group === "Coming soon")!;
-    expect(soon.items.map((i) => i.id)).toEqual(["mobile"]);
+    expect(soon.items.map((i) => i.id)).toEqual(["mobile", "automation"]);
     expect(soon.items.every((i) => i.comingSoon === true)).toBe(true);
   });
 
@@ -58,8 +65,10 @@ describe("MVSettings Critical Vocabulary & Tab Completeness", () => {
 describe("MVSettings Audio & Microphone Input Tab", () => {
   it("formats Input Gain & Digital Pre-amp without text collision using switch-left and block display", () => {
     expect(mvSettingsSource).toContain('<div className="switch-left">');
-    expect(mvSettingsSource).toContain('<label className="form-label" style={{ marginBottom: "2px", display: "block" }}>Input Gain & Digital Pre-amp</label>');
-    expect(mvSettingsSource).toContain('<span className="switch-subtitle" style={{ display: "block" }}>Boost microphone pickup sensitivity before speech recognition processing.</span>');
+    expect(mvSettingsSource).toContain('<label className="form-label" style={{ marginBottom: "2px", display: "block" }}>{t("mvSettings.mic.gain")}</label>');
+    expect(mvSettingsSource).toContain('<span className="switch-subtitle" style={{ display: "block" }}>{t("mvSettings.mic.gainHint")}</span>');
+    expectShown("mvSettings.mic.gain", "Input Gain & Digital Pre-amp");
+    expectShown("mvSettings.mic.gainHint", "Boost microphone pickup sensitivity before speech recognition processing.");
     expect(mvSettingsCssSource).toMatch(/\.form-label\s*\{[^}]*display:\s*block;/);
     expect(mvSettingsCssSource).toMatch(/\.switch-subtitle\s*\{[^}]*display:\s*block;/);
   });
@@ -90,30 +99,31 @@ describe("MVSettings Audio & Microphone Input Tab", () => {
   });
 
   it("renders a live VU meter with active signal percentage and glowing indicator", () => {
-    expect(mvSettingsSource).toContain("Input Level Meter");
-    expect(mvSettingsSource).toContain("Signal Active ({Math.round(liveAudioLevel * 100)}%)");
-    expect(mvSettingsSource).toContain("No Signal");
+    expectShown("mvSettings.mic.meter", "Input Level Meter");
+    expectShown("mvSettings.mic.signal", "Signal Active ({{percent}}%)");
+    expect(mvSettingsSource).toContain("percent: Math.round(liveAudioLevel * 100)");
+    expectShown("mvSettings.mic.noSignal", "No Signal");
     expect(mvSettingsSource).toContain("backgroundColor: liveAudioLevel > 0.85 ?");
   });
 
   it("provides microphone selection and device rescanning", () => {
-    expect(mvSettingsSource).toContain("Preferred Microphone Input");
-    expect(mvSettingsSource).toContain("Default System Microphone");
+    expectShown("mvSettings.mic.preferred", "Preferred Microphone Input");
+    expectShown("mvSettings.mic.systemDefault", "Default System Microphone");
     expect(mvSettingsSource).toContain("refreshAudioMics");
-    expect(mvSettingsSource).toContain("Scanning...");
-    expect(mvSettingsSource).toContain("Rescan");
+    expectShown("mvSettings.mic.scanning", "Scanning...");
+    expectShown("mvSettings.mic.rescan", "Rescan");
   });
 });
 
 describe("MVSettings Production, Appearance, and System Tabs", () => {
   it("includes OBS Studio WebSocket connection controls and test action", () => {
-    expect(mvSettingsSource).toContain("OBS Studio WebSocket");
+    expectShown("mvSettings.obs.title", "OBS Studio WebSocket");
     expect(mvSettingsSource).toContain("handleTestObs");
     expect(mvSettingsSource).toContain("obsStatus === \"connected\"");
     expect(mvSettingsSource).toContain("mvSettings.obs.autoReconnectFallback");
     expect(mvSettingsSource).toContain("settings.obsAutoReconnect");
-    expect(mvSettingsSource).toContain("Force Reconnect");
-    expect(mvSettingsSource).toContain("View Logs");
+    expectShown("mvSettings.obs.forceReconnect", "Force Reconnect");
+    expectShown("mvSettings.obs.viewLogs", "View Logs");
   });
 
   it("includes Scripture & Bible controls with themes and formatting", () => {
@@ -133,16 +143,16 @@ describe("MVSettings Production, Appearance, and System Tabs", () => {
   });
 
   it("includes Church & Branding sync and lower-third duration settings", () => {
-    expect(mvSettingsSource).toContain("Lower-Third Display Duration");
+    expectShown("mvSettings.show.duration", "Lower-Third Display Duration");
     expect(mvSettingsSource).toContain("applyLowerThirdDefaultDuration");
     expect(mvSettingsSource).toContain("defaultBibleOverlayMode");
-    expect(mvSettingsSource).toContain("Stream Ticker Crawl Speed");
+    expectShown("mvSettings.show.ticker", "Stream Ticker Crawl Speed");
     expect(mvSettingsSource).toContain("runSync");
   });
 
   it("includes Appearance customization with theme modes and layout densities", () => {
     expect(mvSettingsSource).toContain("APP_APPEARANCE_PALETTES");
-    expect(mvSettingsSource).toContain("Custom accent");
+    expectShown("mvSettings.appearance.customAccent", "Custom accent");
     expect(mvSettingsSource).toContain("density-comfortable");
     expect(mvSettingsSource).toContain("density-balanced");
     expect(mvSettingsSource).toContain("density-compact");

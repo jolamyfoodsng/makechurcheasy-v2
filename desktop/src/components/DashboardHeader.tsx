@@ -181,10 +181,15 @@ export default function DashboardHeader({
 
   const workspaceLabel = current ? t(current.labelKey, current.label) : t("dashboard.workspace.choose", "Choose workspace");
 
+  // OBS keeps a live connection, so its state sits beside the name instead of only inside the menu.
+  const connectionLabel = workspace === "obs"
+    ? (obsConnected ? t("dashboard.workspace.connected", "Connected") : t("dashboard.workspace.notConnected", "Not connected"))
+    : null;
+
   return (
     <header className="dash-head">
       <h2 className="dash-head__title">
-        {greeting}, {userName || "User"}
+        {greeting}, {userName || t("home.friend")}
       </h2>
 
       <div className="dash-head__right">
@@ -251,11 +256,17 @@ export default function DashboardHeader({
             className="dash-head__workspace"
             aria-haspopup="menu"
             aria-expanded={menuOpen}
-            aria-label={t("dashboard.workspace.label", "How you send to your screens")}
+            aria-label={[t("dashboard.workspace.label", "How you send to your screens"), workspaceLabel, connectionLabel].filter(Boolean).join(", ")}
             onClick={() => setMenuOpen((open) => !open)}
           >
             {current ? <WorkspaceIcon icon={current.icon} size={20} /> : <Monitor size={20} aria-hidden="true" />}
             <span className="dash-head__workspace-name">{workspaceLabel}</span>
+            {connectionLabel && (
+              <span className={`dash-head__status${obsConnected ? " dash-head__status--on" : ""}`}>
+                <span className="dash-head__status-dot" aria-hidden="true" />
+                {connectionLabel}
+              </span>
+            )}
             <ChevronDown size={16} aria-hidden="true" className="dash-head__chevron" />
           </button>
 

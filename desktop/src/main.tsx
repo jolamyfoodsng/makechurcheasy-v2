@@ -12,6 +12,7 @@ import { initAuthStore } from "./services/authService";
 import { initAnalytics, captureException } from "./services/analytics";
 import { migrateStorageKeys } from "./services/storageMigration";
 import { startUsageTracking } from "./services/usageTracker";
+import { startDockCheckIn } from "./services/dockPresence";
 import { trackAppError, trackDockOpened } from "./services/activityTracking";
 import { readDockOutputSoftware } from "./dock/dockOutputSoftware";
 
@@ -146,6 +147,7 @@ if (isDock) {
   // The vMix Dock window opens here, not through dock-main.tsx.
   startUsageTracking("dock");
   trackDockOpened(readDockOutputSoftware());
+  startDockCheckIn();
 
   // 1. Kick off Dock bundle chunk downloads immediately in parallel with hydration
   const dockBundlePromise = Promise.all([

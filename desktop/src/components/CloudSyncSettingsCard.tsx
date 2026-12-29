@@ -34,7 +34,7 @@ interface CloudSyncSettingsCardProps {
 }
 
 export function CloudSyncSettingsCard({ onOpenUpgrade }: CloudSyncSettingsCardProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const hasEntitlement = canUseCloudSync(user);
 
@@ -96,7 +96,7 @@ export function CloudSyncSettingsCard({ onOpenUpgrade }: CloudSyncSettingsCardPr
       setTimeout(() => setSuccessMsg(null), 15000);
       refreshStatus();
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : "Backup failed");
+      setErrorMsg(err instanceof Error ? err.message : t("cloudSync.failed"));
     } finally {
       setSyncing(false);
       setProgress(null);
@@ -157,7 +157,7 @@ export function CloudSyncSettingsCard({ onOpenUpgrade }: CloudSyncSettingsCardPr
                 <Cloud size={18} />
               </div>
               <span className="switch-title" style={{ color: "var(--text-primary)", fontSize: "1.05rem", fontWeight: 700 }}>
-                {t("cloudSync.lockedTitle", "Make Church Eazy Cloud Backup & Sync")}
+                {t("cloudSync.lockedTitle", "MakeChurchEazy Cloud Backup & Sync")}
               </span>
               <span
                 style={{
@@ -169,9 +169,7 @@ export function CloudSyncSettingsCard({ onOpenUpgrade }: CloudSyncSettingsCardPr
                   borderRadius: 6,
                   border: "1px solid rgba(99, 102, 241, 0.35)",
                 }}
-              >
-                BASIC & GROWTH
-              </span>
+              >{t("cloudSync.plans")}</span>
             </div>
             <span className="switch-subtitle" style={{ color: "var(--text-secondary)", lineHeight: 1.5, fontSize: "0.875rem" }}>
               {t(
@@ -216,7 +214,7 @@ export function CloudSyncSettingsCard({ onOpenUpgrade }: CloudSyncSettingsCardPr
   const nextText = status?.nextBackupAt && frequency !== "off"
     ? new Date(status.nextBackupAt).getTime() <= Date.now()
       ? t("cloudSync.nextDue", "Next backup: due now")
-      : t("cloudSync.nextAt", "Next backup: {{time}}", { time: new Date(status.nextBackupAt).toLocaleDateString() })
+      : t("cloudSync.nextAt", "Next backup: {{time}}", { time: new Date(status.nextBackupAt).toLocaleDateString(i18n.language) })
     : null;
 
   return (
@@ -285,7 +283,7 @@ export function CloudSyncSettingsCard({ onOpenUpgrade }: CloudSyncSettingsCardPr
               <p style={{ margin: "4px 0 0 0", fontSize: "0.825rem", color: "var(--text-secondary)" }}>
                 {status?.lastSyncedAt
                   ? t("cloudSync.lastSyncedText", "Last synced {{time}} from {{device}}", {
-                      time: new Date(status.lastSyncedAt).toLocaleString(),
+                      time: new Date(status.lastSyncedAt).toLocaleString(i18n.language),
                       device: status.lastSyncedDevice || getSyncDeviceName(),
                     })
                   : t("cloudSync.neverSyncedText", "Ready to sync worship songs, broadcast profiles & notes")}
@@ -518,9 +516,7 @@ export function CloudSyncSettingsCard({ onOpenUpgrade }: CloudSyncSettingsCardPr
                     className="action-btn"
                     onClick={handleSaveDeviceName}
                     style={{ padding: "4px 12px", fontSize: "0.8rem", fontWeight: 600 }}
-                  >
-                    Save
-                  </button>
+                  >{t("cloudSync.save")}</button>
                 </>
               ) : (
                 <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
@@ -552,9 +548,7 @@ export function CloudSyncSettingsCard({ onOpenUpgrade }: CloudSyncSettingsCardPr
                       cursor: "pointer",
                       textDecoration: "underline",
                     }}
-                  >
-                    Rename
-                  </button>
+                  >{t("cloudSync.rename")}</button>
                 </div>
               )}
             </div>

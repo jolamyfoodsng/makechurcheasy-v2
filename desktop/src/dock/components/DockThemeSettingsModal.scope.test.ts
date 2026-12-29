@@ -11,8 +11,8 @@ import { readSavedSyncScope } from "./DockThemeSettingsModal";
 describe("Apply changes to: reopens on the last saved choice", () => {
   beforeEach(() => store.clear());
 
-  it("is All Tabs & Scenes until something else is saved", () => {
-    expect(readSavedSyncScope().mode).toBe("all");
+  it("is Current Only until something else is saved", () => {
+    expect(readSavedSyncScope().mode).toBe("current");
   });
 
   it("returns the saved Current only / Custom choice", () => {
@@ -23,7 +23,17 @@ describe("Apply changes to: reopens on the last saved choice", () => {
   });
 
   it("ignores a broken saved value", () => {
-    store.set("dtb-theme-sync-scope", { mode: "everything" });
+    store.set("dtb-theme-sync-scope-v2", { mode: "everything" });
+    expect(readSavedSyncScope().mode).toBe("current");
+  });
+
+  it("keeps All Tabs & Scenes once it is chosen and saved", () => {
+    store.set("dtb-theme-sync-scope-v2", { mode: "all" });
     expect(readSavedSyncScope().mode).toBe("all");
+  });
+
+  it("does not carry over the All that older versions saved by default", () => {
+    store.set("dtb-theme-sync-scope", { mode: "all" });
+    expect(readSavedSyncScope().mode).toBe("current");
   });
 });

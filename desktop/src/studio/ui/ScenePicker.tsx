@@ -12,6 +12,7 @@
  * Media and Docs (`fillLabel`): just two choices, the picture / document or the camera.
  */
 import { Monitor, PanelBottom, Video } from "../../components/icons/NativeIcons";
+import { memoHandlers } from "./memoHandlers";
 import { comboLabel, useShortcutBindings, type ShortcutId } from "../shortcuts";
 
 export type StudioScene = "fullscreen" | "lower-third" | "camera" | "camera-lt";
@@ -48,7 +49,7 @@ export function sceneChoices(fillLabel?: string): typeof SCENES {
   ];
 }
 
-export default function ScenePicker({ active, onChoose, fillLabel }: ScenePickerProps) {
+function ScenePicker({ active, onChoose, fillLabel }: ScenePickerProps) {
   const bindings = useShortcutBindings();
   const keyText = (scene: StudioScene) => {
     const combo = bindings[SCENE_SHORTCUT[scene]]?.[0];
@@ -72,3 +73,5 @@ export default function ScenePicker({ active, onChoose, fillLabel }: ScenePicker
     </div>
   );
 }
+
+export default memoHandlers(ScenePicker);

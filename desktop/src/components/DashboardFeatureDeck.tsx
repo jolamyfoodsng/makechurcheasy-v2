@@ -12,6 +12,7 @@
  */
 import { useLayoutEffect, useRef } from "react";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import {
   ArrowRight,
   ChevronRight,
@@ -132,6 +133,7 @@ export default function DashboardFeatureDeck({
   onOpenBroadcast,
   onHowItWorks,
 }: DashboardFeatureDeckProps) {
+  const { t } = useTranslation();
   const ref = useFitToWindow();
   return (
     <div ref={ref} className="dashboard-feature-deck">
@@ -142,20 +144,20 @@ export default function DashboardFeatureDeck({
             <h2 className="deck-hero__title">Verse AI</h2>
           </div>
           <p className="deck-hero__tagline">
-            <span>The pastor speaks.</span>
-            <span>The verse is ready.</span>
+            <span>{t("home.deck.taglineSpeaks")}</span>
+            <span>{t("home.deck.taglineReady")}</span>
           </p>
           <p className="deck-hero__description">
-            Detects Scripture as the pastor speaks. Send it to your screen in one click.
+            {t("home.deck.description")}
           </p>
           <div className="deck-hero__actions">
             <button type="button" className="deck-btn deck-btn--primary" onClick={onOpenVerseAi}>
-              <span>Open Verse AI</span>
+              <span>{t("home.deck.openVerseAi")}</span>
               <ArrowRight size={16} />
             </button>
             <button type="button" className="deck-btn deck-btn--outline" onClick={onOpenTranscripts}>
               <FileText size={16} />
-              <span>View transcripts</span>
+              <span>{t("home.deck.viewTranscripts")}</span>
             </button>
           </div>
         </div>
@@ -164,14 +166,14 @@ export default function DashboardFeatureDeck({
         <div className="deck-hero__visual" aria-hidden="true">
           <Waveform bars={WAVE_LEFT} />
           <div className="deck-verse">
-            <span className="deck-verse__badge">Detected verse</span>
+            <span className="deck-verse__badge">{t("home.deck.detectedVerse")}</span>
             <p className="deck-verse__ref">
               John 3:16 <span>KJV</span>
             </p>
             <p className="deck-verse__text">For God so loved the world, that he gave his only begotten Son…</p>
             <p className="deck-verse__send">
               <Monitor size={16} />
-              <span>Send to screen</span>
+              <span>{t("home.deck.sendToScreen")}</span>
             </p>
           </div>
           <Waveform bars={WAVE_RIGHT} />
@@ -180,13 +182,13 @@ export default function DashboardFeatureDeck({
         <DeckAiUsage />
       </section>
 
-      <section className="deck-graphics" aria-label="Broadcast Graphics">
+      <section className="deck-graphics" aria-label={t("sidebar.broadcastGraphics")}>
         <div className="deck-graphics__copy">
           <span className="deck-graphics__icon" aria-hidden="true"><Layers size={26} /></span>
-          <h3 className="deck-graphics__title">Broadcast Graphics</h3>
-          <p className="deck-graphics__tagline">Create lower thirds, titles and live tickers.</p>
+          <h3 className="deck-graphics__title">{t("sidebar.broadcastGraphics")}</h3>
+          <p className="deck-graphics__tagline">{t("home.deck.graphicsText")}</p>
           <button type="button" className="deck-btn deck-btn--soft" onClick={onOpenGraphics}>
-            <span>Open Graphics</span>
+            <span>{t("home.deck.openGraphics")}</span>
             <ArrowRight size={16} />
           </button>
         </div>
@@ -195,31 +197,31 @@ export default function DashboardFeatureDeck({
         <div className="deck-stage" aria-hidden="true" />
       </section>
 
-      <nav className="deck-links" aria-label="More tools">
+      <nav className="deck-links" aria-label={t("home.deck.moreTools")}>
         <LinkRow
           icon={<Monitor size={22} />}
-          title="Studio"
-          note="Project to your screens, no OBS needed"
+          title={t("sidebar.studio")}
+          note={t("home.deck.studioNote")}
           onClick={onOpenStudio}
         />
         <LinkRow
           icon={<Music size={22} />}
-          title="Worship"
-          note="Songs and lyrics on your church screens"
+          title={t("sidebar.worship")}
+          note={t("home.deck.worshipNote")}
           onClick={onOpenWorship}
         />
         <LinkRow
           icon={<Radio size={22} />}
-          title="Multi-Stream"
-          note="Go live to every channel from OBS"
+          title={t("sidebar.multiStream")}
+          note={t("home.deck.multiStreamNote")}
           onClick={onOpenBroadcast}
           extra={
             <button
               type="button"
               className="deck-icon-btn"
               onClick={onHowItWorks}
-              title="How multi-streaming works"
-              aria-label="How multi-streaming works"
+              title={t("home.how.title")}
+              aria-label={t("home.how.title")}
             >
               <HelpCircle size={16} />
             </button>

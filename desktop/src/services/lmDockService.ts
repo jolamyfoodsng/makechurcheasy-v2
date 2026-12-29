@@ -22,6 +22,7 @@ import { writeVerseAiLogLine } from "./verseAiLog";
 import { hasTauriInvoke, safeTauriInvoke, safeTauriListen, type TauriUnlisten } from "./tauriSafe";
 import { getSpeechCredential, SpeechAccessDeniedError } from "./speechCredential";
 import { transcriptionMeter } from "./transcriptionMeter";
+import { saveVerseAiSession, type SavedTranscriptNotice, type SessionLine } from "./verseAiTranscript";
 
 /**
  * Bible abbreviations and common honorifics/contractions that should not trigger sentence splits.
@@ -213,6 +214,10 @@ export interface LmDockSnapshot {
   suggestions: VoiceBibleCandidate[]; // Manual push only (quote matches)
   matching: boolean;
   error?: string;
+  /** The connection dropped and is coming back by itself. The verses and transcript are kept. */
+  reconnecting?: boolean;
+  /** The transcript of the session that just ended, once it is saved. */
+  savedTranscript?: SavedTranscriptNotice | null;
   inputLevel: number;
   startedAt?: number;
   lastSpeechAt?: number;
@@ -247,6 +252,10 @@ export function retainSuggestionsUntilReplacement(
   next: VoiceBibleCandidate[],
 ): VoiceBibleCandidate[] {
   return next.length > 0 ? next.slice(0, 20) : current;
+}
+
+function verseKey(verse: VoiceBibleCandidate): string {
+  return `${verse.book}:${verse.chapter}:${verse.verse}`;
 }
 
 type SnapshotListener = (snapshot: LmDockSnapshot) => void;
@@ -347,7 +356,7 @@ export class LmDockService {
   private creditMeterTimer: ReturnType<typeof setInterval> | null = null;
   /** Charge every 15 s: often enough to cap a runaway session, light on the API. */
   private static readonly CREDIT_METER_INTERVAL_MS = 15_000;
-  /** Prompt intervals: first after 5 min of silence, then 10, then every 15. */
+  /** Prompt intervals: first after 20 min of silence, then 30, then every 45. */
   // Five minutes is a quiet moment in a service - a long prayer, a song, a slow reading -
   // not someone walking away, and being asked then is interruption rather than a safety net.
   private static readonly INACTIVITY_STEPS_MIN = [20, 30, 45];
@@ -982,6 +991,7 @@ export class LmDockService {
             nextEntries = nextEntries.filter((_, i) => i !== activeIndex);
           }
           this.snapshot = { ...this.snapshot, entries: nextEntries };
+          this.archiveLine(updatedEntry);
           this.lastFinalizedLineText = trimmed;
           this.lastFinalizedAt = now;
           this.turnCommittedText = trimmed;
@@ -1015,9 +1025,8 @@ export class LmDockService {
     }
 
     this.snapshot = { ...this.snapshot, entries: nextEntries };
+    this.archiveLine(finalizedEntry);
   }
-
-
 
   // ── Bible matching (incremental) ────────────────────────────────────────
 
@@ -1137,6 +1146,7 @@ export class LmDockService {
         const newKeys = new Set(newCandidates.map((c) => `${c.book}:${c.chapter}:${c.verse}`));
         const queue = [...newCandidates, ...this.snapshot.queue.filter((c) => !newKeys.has(`${c.book}:${c.chapter}:${c.verse}`))].slice(0, 20);
         this.snapshot = { ...this.snapshot, queue, suggestions: [] };
+        for (const verse of newCandidates) this.sessionVerses.set(verseKey(verse), verse);
 
 
       } else {
@@ -1295,6 +1305,8 @@ export class LmDockService {
     const isConfigurationFailure = /api key|unauthori[sz]ed|forbidden|invalid.*key/i.test(reason);
     if (isConfigurationFailure) {
       this.shouldKeepListening = false;
+      this.snapshot = { ...this.snapshot, reconnecting: false };
+      this.notifyListeners();
       void this.cleanup();
       return;
     }
@@ -1305,6 +1317,8 @@ export class LmDockService {
     const nextAttempt = this.reconnectAttempts + 1;
 
     this.reconnectAttempts = nextAttempt;
+    this.snapshot = { ...this.snapshot, reconnecting: true };
+    this.notifyListeners();
     void this.cleanup().finally(() => {
       if (!this.shouldKeepListening || this.reconnectTimer) return;
 
@@ -1467,7 +1481,7 @@ export class LmDockService {
     }
 
     // Filter hallucinated transcripts (non-Latin script garbage or repetitive loops).
-    // These must not count as speech, or background noise keeps Voice AI alive forever.
+    // These must not count as speech, or background noise keeps Verse AI alive forever.
     if (isHallucinated(text)) {
       console.warn("[Transcript] Hallucinated entry discarded:", text.substring(0, 60));
       return;
@@ -1663,7 +1677,10 @@ export class LmDockService {
       // A reconnect keeps billing the same session, so only a real start resets it.
       transcriptionMeter.beginSession();
       this.startCreditMeter();
+      // Trying again after an error starts a new session: keep what the last one heard.
+      this.saveSession();
     }
+    this.streamOffsetSeconds = (startAt - sessionStartAt) / 1000;
     this.inactivityPromptActive = false;
     this.inactivityPromptExpiresAt = 0;
     this.lastSpeechReceivedAt = lastSpeechAt;
@@ -1676,12 +1693,13 @@ export class LmDockService {
 
     this.snapshot = {
       status: "requesting-mic",
-      candidates: [],
+      reconnecting: Boolean(options.reconnect),
+      candidates: options.reconnect ? this.snapshot.candidates : [],
       // A reconnect is the same service: the verses already heard must stay on
       // the operator's list, not vanish because the internet blinked.
       queue: options.reconnect ? this.snapshot.queue : [],
-      suggestions: [],
-      latestMatch: null,
+      suggestions: options.reconnect ? this.snapshot.suggestions : [],
+      latestMatch: options.reconnect ? this.snapshot.latestMatch : null,
       matching: false,
       inputLevel: 0,
       startedAt: sessionStartAt,
@@ -1772,7 +1790,7 @@ export class LmDockService {
             this.reconnectAttempts = 0;
             this.stopConnectionWatchdog();
             this.startAudioSignalMonitor();
-            this.snapshot = { ...this.snapshot, status: "listening", error: undefined };
+            this.snapshot = { ...this.snapshot, status: "listening", error: undefined, reconnecting: false };
             this.pushStatus();
             this.startInactivityMonitor();
             this.syncNativeGuard();
@@ -1820,7 +1838,7 @@ export class LmDockService {
           }
           if (this.snapshot.status === "connecting") {
             this.stopConnectionWatchdog();
-            this.snapshot = { ...this.snapshot, status: "listening", error: undefined };
+            this.snapshot = { ...this.snapshot, status: "listening", error: undefined, reconnecting: false };
             this.pushStatus();
             this.startInactivityMonitor();
           }
@@ -1953,7 +1971,7 @@ export class LmDockService {
         }
         void this.cleanup();
       }
-      this.snapshot = { ...this.snapshot, status: "error", error: msg };
+      this.snapshot = { ...this.snapshot, status: "error", error: msg, reconnecting: !stopStartup };
       this.pushStatus();
       if (!stopStartup) {
         this.recoverFromUnexpectedStreamEnd(msg);
@@ -2026,10 +2044,13 @@ export class LmDockService {
     this.currentInactivityThresholdMs = LmDockService.INACTIVITY_STEPS_MIN[0] * 60 * 1000;
 
     void this.cleanup();
+    // Every way of stopping comes through here, so no ending loses the transcript.
+    this.saveSession();
 
     this.snapshot = {
       ...this.snapshot,
       status: "idle",
+      reconnecting: false,
       inputLevel: 0,
       startedAt: undefined,
       lastSpeechAt: undefined,
@@ -2094,6 +2115,88 @@ export class LmDockService {
     void transcriptionMeter.endSession(elapsed, { serviceFailed });
   }
 
+  /** Every line and confident verse of the session. The snapshot only keeps the most recent ones. */
+  private sessionLines = new Map<string, SessionLine>();
+  private sessionVerses = new Map<string, VoiceBibleCandidate>();
+  /** Seconds from the start of the session to the start of the current connection. */
+  private streamOffsetSeconds = 0;
+  private transcriptSave: Promise<void> = Promise.resolve();
+
+  private archiveLine(entry: TranscriptEntry): void {
+    const known = this.sessionLines.get(entry.id);
+    const sinceStart = this.snapshot.startedAt ? (Date.now() - this.snapshot.startedAt) / 1000 : 0;
+    const time = known?.time
+      ?? (entry.startTime != null && entry.startTime > 0 ? this.streamOffsetSeconds + entry.startTime : sinceStart);
+    this.sessionLines.set(entry.id, { text: entry.text, time });
+  }
+
+  /** Saves the session that is ending and empties the record, so nothing is saved twice. */
+  private saveSession(): void {
+    // The sentence being spoken at the moment of stopping counts too.
+    for (const entry of this.snapshot.entries) {
+      if (!entry.finalized && entry.text.trim()) this.archiveLine(entry);
+    }
+    const lines = [...this.sessionLines.values()];
+    const verses = new Map(this.sessionVerses);
+    for (const verse of this.snapshot.suggestions) {
+      if ((verse.source === "alias" || verse.source === "keyword") && verse.confidence >= 0.9) {
+        verses.set(verseKey(verse), verse);
+      }
+    }
+    const startedAt = this.snapshot.startedAt;
+    this.sessionLines.clear();
+    this.sessionVerses.clear();
+    if (lines.length === 0) return;
+
+    const durationSeconds = startedAt
+      ? Math.max(0, Math.floor((Date.now() - startedAt) / 1000))
+      : Math.ceil(lines[lines.length - 1].time);
+    this.transcriptSave = saveVerseAiSession({ lines, verses: [...verses.values()], durationSeconds })
+      .then((saved) => {
+        this.snapshot = { ...this.snapshot, savedTranscript: saved };
+        this.notifyListeners();
+      })
+      .catch((err) => {
+        console.warn("[LmDockService] Could not save the transcript:", err);
+        vaiDiag("transcript save failed", { error: err instanceof Error ? err.message : String(err), lines: lines.length });
+      });
+  }
+
+  /** The whole session so far, for copying and downloading. */
+  getSessionLines(): SessionLine[] {
+    return [...this.sessionLines.values()];
+  }
+
+  /** Resolves when the last session is saved, or after `timeoutMs`. For closing the app. */
+  whenTranscriptSaved(timeoutMs: number): Promise<void> {
+    return Promise.race([
+      this.transcriptSave,
+      new Promise<void>((resolve) => { setTimeout(resolve, timeoutMs); }),
+    ]);
+  }
+
+  clearSavedTranscript(): void {
+    if (!this.snapshot.savedTranscript) return;
+    this.snapshot = { ...this.snapshot, savedTranscript: null };
+    this.notifyListeners();
+  }
+
+  /** The operator removed a wrong detection. */
+  dismissCandidate(candidate: VoiceBibleCandidate): void {
+    const key = verseKey(candidate);
+    const keep = (other: VoiceBibleCandidate) => verseKey(other) !== key;
+    this.sessionVerses.delete(key);
+    const latest = this.snapshot.latestMatch;
+    this.snapshot = {
+      ...this.snapshot,
+      queue: this.snapshot.queue.filter(keep),
+      suggestions: this.snapshot.suggestions.filter(keep),
+      candidates: this.snapshot.candidates.filter(keep),
+      latestMatch: latest && !keep(latest) ? null : latest,
+    };
+    this.pushCandidates();
+  }
+
   private obsLive = false;
   private obsLiveCheckedAt = 0;
 
@@ -2133,7 +2236,7 @@ export class LmDockService {
 
     const now = Date.now();
     // While OBS or vMix is live, "no words" is normal (worship, prayer) and must not trigger
-    // "Are you still using Voice AI?". What matters is whether audio is reaching the mic: if
+    // "Are you still using Verse AI?". What matters is whether audio is reaching the mic: if
     // sound is arriving, stay on and stay quiet; only if it has been silent/flat for a while
     // (dead or muted mic) ask, and judge it by the last loud audio, not the last words.
     this.refreshObsLive(now);
@@ -2148,8 +2251,12 @@ export class LmDockService {
       this.syncNativeGuard();
       return;
     }
-    if (this.obsLive && !this.inactivityPromptActive && this.currentInactivityThresholdMs !== liveSilenceMs) {
-      this.currentInactivityThresholdMs = liveSilenceMs;
+    // Live uses the short wait; once the stream or recording ends, go back to the normal one.
+    const thresholdMs = this.obsLive
+      ? liveSilenceMs
+      : LmDockService.INACTIVITY_STEPS_MIN[this.inactivityStep] * 60 * 1000;
+    if (!this.inactivityPromptActive && this.currentInactivityThresholdMs !== thresholdMs) {
+      this.currentInactivityThresholdMs = thresholdMs;
       this.syncNativeGuard();
     }
     const lastSpeech = this.snapshot.lastSpeechAt ?? this.snapshot.startedAt ?? now;
@@ -2228,7 +2335,7 @@ export class LmDockService {
       ...this.snapshot,
       inactivityPrompt: null,
       inactivityNotice: reason === "screen-off"
-        ? "Voice AI stopped because the screen turned off"
+        ? "Verse AI stopped because the screen turned off"
         : "Stopped due to inactivity",
     };
     this.pushStatus();

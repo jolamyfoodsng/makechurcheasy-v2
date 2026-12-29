@@ -7,7 +7,7 @@
  *          Shift-click = several verses on one screen, right-click = more.
  *          Blue = selected / in Preview. Red LIVE = on the screen (they are independent).
  */
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Bookmark, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Columns2, Copy, Eye, ListPlus, MoreHorizontal, Monitor, Play, Search, X } from "../../components/icons/NativeIcons";
 import { BIBLE_BOOKS } from "../../bible/types";
 import { parseBibleSearch } from "../../dock/bibleSearchParser";
@@ -15,6 +15,7 @@ import { formatBiblePassageReference, parseBiblePassageReference } from "../../d
 import { warmQuoteIndex } from "../../bible/quoteIndexStore";
 import { searchQuoteIndex } from "../../bible/quoteIndex";
 import type { StudioBible } from "../useStudioBible";
+import { memoHandlers } from "./memoHandlers";
 import StudioMenu, { menuAt, type StudioMenuState } from "./StudioMenu";
 import StudioModal from "./StudioModal";
 import { getChapter, searchBible } from "../../bible/bibleData";
@@ -75,6 +76,122 @@ interface Hit {
   installed?: boolean;
   trigger?: string;
 }
+
+interface ChapterPickProps {
+  book: string;
+  chapter: number;
+  count: number;
+  onGoTo: (book: string, chapter: number) => void;
+}
+
+// The pieces below redraw on their own: a verse click changes a row or two, not the whole chapter.
+
+const BookSelect = memoHandlers(function BookSelect({ book, onGoTo }: Pick<ChapterPickProps, "book" | "onGoTo">) {
+  return (
+    <select className="st-sel st-bsel" value={book} onChange={(e) => { onGoTo(e.target.value, 1); e.currentTarget.blur(); }} aria-label="Book">
+      {(BIBLE_BOOKS as readonly string[]).map((b) => <option key={b} value={b}>{b}</option>)}
+    </select>
+  );
+});
+
+const ChapterSelect = memoHandlers(function ChapterSelect({ book, chapter, count, onGoTo }: ChapterPickProps) {
+  return (
+    <select className="st-sel st-bsel st-bsel--ch" value={chapter} onChange={(e) => { onGoTo(book, Number(e.target.value)); e.currentTarget.blur(); }} aria-label="Chapter">
+      {Array.from({ length: count }, (_, i) => i + 1).map((n) => <option key={n} value={n}>Chapter {n}</option>)}
+    </select>
+  );
+});
+
+const ChapterGrid = memoHandlers(function ChapterGrid({ book, chapter, count, onGoTo }: ChapterPickProps) {
+  return (
+    <div className="st-chaps" role="group" aria-label="Chapters">
+      {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
+        <button
+          key={n}
+          type="button"
+          className={n === chapter ? "is-on" : ""}
+          onClick={() => onGoTo(book, n)}
+          aria-label={`Chapter ${n}`}
+          aria-current={n === chapter ? "true" : undefined}
+        >{n}</button>
+      ))}
+    </div>
+  );
+});
+
+interface VerseRowProps {
+  verse: number;
+  text: string;
+  isSelected: boolean;
+  isFirstSelected: boolean;
+  isPreview: boolean;
+  isLive: boolean;
+  compact: boolean;
+  translation: string;
+  /** The second translation shown with the verse ("" = off), and its words. */
+  compareWith: string;
+  compareText: string;
+  sideBySide: boolean;
+  onPick: (verse: number, extend: boolean) => void;
+  onProject: (verse: number) => void;
+  onQueue: (verse: number) => void;
+  onCopy: (verse: number, text: string) => void;
+  onMenu: (at: { clientX: number; clientY: number }, verse: number) => void;
+}
+
+const VerseRow = memoHandlers(function VerseRow(props: VerseRowProps) {
+  const { verse, text, isSelected, isPreview, isLive, compact } = props;
+  const openMenu = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    props.onMenu({ clientX: r.left, clientY: r.bottom + 4 }, verse);
+  };
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      data-selected={isSelected && props.isFirstSelected ? "true" : undefined}
+      data-verse={verse}
+      className={`st-verse${isSelected ? " is-selected" : ""}${isPreview && !isSelected ? " is-preview" : ""}${isLive ? " is-live" : ""}${compact ? " is-compact" : ""}`}
+      onClick={(e) => props.onPick(verse, e.shiftKey || e.metaKey || e.ctrlKey)}
+      onDoubleClick={() => props.onProject(verse)}
+      onKeyDown={(e) => { if (e.key === "Enter") props.onPick(verse, e.shiftKey); }}
+      onContextMenu={(e) => {
+        e.preventDefault();
+        props.onMenu(e, verse);
+      }}
+    >
+      <span className="st-verse__num">{verse}</span>
+      {props.compareWith ? (
+        <div className={`st-verse__cmp ${props.sideBySide ? "is-side" : "is-stack"}${compact ? " is-compact" : ""}`}>
+          <div className="st-verse__blk">
+            <span className="st-verse__tr">{props.translation}</span>
+            <span className="st-verse__text">{text}</span>
+          </div>
+          <div className="st-verse__blk">
+            <span className="st-verse__tr">{props.compareWith}</span>
+            <span className="st-verse__text">{props.compareText || <em>Not in this translation.</em>}</span>
+          </div>
+        </div>
+      ) : (
+        <span className="st-verse__text">{text}</span>
+      )}
+      {isLive && <span className="st-tag st-tag--live">LIVE</span>}
+      <div className={`st-verse__acts${compact ? " is-compact" : ""}`} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+        {!compact && (
+          <button type="button" className={`st-verse__send${isSelected || isPreview ? " is-primary" : ""}`} onClick={() => props.onProject(verse)} title="Show this on the screen (double-click)">
+            <Monitor size={13} /> Send
+          </button>
+        )}
+        <span className="st-verse__icons">
+          {compact && <button type="button" onClick={() => props.onProject(verse)} aria-label="Send to screen" title="Send to screen"><Monitor size={14} /></button>}
+          <button type="button" onClick={() => props.onCopy(verse, text)} aria-label="Copy the verse" title="Copy the verse"><Copy size={14} /></button>
+          {!compact && <button type="button" onClick={() => props.onQueue(verse)} aria-label="Add to Queue" title="Add to Queue"><Bookmark size={14} /></button>}
+          {!compact && <button type="button" onClick={openMenu} aria-label="More" title="More"><MoreHorizontal size={14} /></button>}
+        </span>
+      </div>
+    </div>
+  );
+});
 
 export default function BibleWorkspace(props: BibleWorkspaceProps) {
   const { bible, selected, previewVerses, liveVerses } = props;
@@ -333,7 +450,8 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
   }, [liveHere, props.live?.verse, bible.verses.length]);
   const showLiveBar = Boolean(props.live) && (!liveHere || !liveVisible);
   const liveAbove = (() => {
-    if (!liveHere) return false;
+    // Asks the browser for positions, so only while the bar is there to use it.
+    if (!liveHere || !showLiveBar) return false;
     const box = listRef.current;
     const el = box?.querySelector<HTMLElement>(`[data-verse='${props.live?.verse}']`);
     return Boolean(box && el && el.offsetTop < box.scrollTop);
@@ -387,16 +505,8 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
     void navigator.clipboard?.writeText(`${text} — ${bible.book} ${bible.chapter}:${verse} (${bible.translation})`).catch(() => undefined);
   };
 
-  const bookSelect = (
-    <select className="st-sel st-bsel" value={bible.book} onChange={(e) => { props.onGoTo(e.target.value, 1); e.currentTarget.blur(); }} aria-label="Book">
-      {(BIBLE_BOOKS as readonly string[]).map((b) => <option key={b} value={b}>{b}</option>)}
-    </select>
-  );
-  const chapterSelect = (
-    <select className="st-sel st-bsel st-bsel--ch" value={bible.chapter} onChange={(e) => { props.onGoTo(bible.book, Number(e.target.value)); e.currentTarget.blur(); }} aria-label="Chapter">
-      {Array.from({ length: chapters }, (_, i) => i + 1).map((n) => <option key={n} value={n}>Chapter {n}</option>)}
-    </select>
-  );
+  const bookSelect = <BookSelect book={bible.book} onGoTo={props.onGoTo} />;
+  const chapterSelect = <ChapterSelect book={bible.book} chapter={bible.chapter} count={chapters} onGoTo={props.onGoTo} />;
 
   return (
     <section className="st-bible" aria-label="Bible" ref={sectionRef}>
@@ -466,18 +576,7 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
           <nav className="st-bnav st-bnav--grid" aria-label="Book and chapter">
             {bookSelect}
             {chapterSelect}
-            <div className="st-chaps" role="group" aria-label="Chapters">
-              {Array.from({ length: chapters }, (_, i) => i + 1).map((n) => (
-                <button
-                  key={n}
-                  type="button"
-                  className={n === bible.chapter ? "is-on" : ""}
-                  onClick={() => props.onGoTo(bible.book, n)}
-                  aria-label={`Chapter ${n}`}
-                  aria-current={n === bible.chapter ? "true" : undefined}
-                >{n}</button>
-              ))}
-            </div>
+            <ChapterGrid book={bible.book} chapter={bible.chapter} count={chapters} onGoTo={props.onGoTo} />
           </nav>
         )}
         <div className="st-bible__read">
@@ -512,58 +611,27 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
           {!bible.loading && bible.verses.length === 0 && (
             <div className="st-empty">This chapter isn't in {bible.translation}. Pick another translation.</div>
           )}
-          {bible.verses.map((v) => {
-            const isSelected = selectedSet.has(v.verse);
-            const isPreview = previewSet.has(v.verse);
-            const isLive = liveSet.has(v.verse);
-            return (
-              <div
-                key={v.verse}
-                role="button"
-                tabIndex={0}
-                data-selected={isSelected && v.verse === selected[0] ? "true" : undefined}
-                data-verse={v.verse}
-                className={`st-verse${isSelected ? " is-selected" : ""}${isPreview && !isSelected ? " is-preview" : ""}${isLive ? " is-live" : ""}${compact ? " is-compact" : ""}`}
-                onClick={(e) => props.onPick(v.verse, e.shiftKey || e.metaKey || e.ctrlKey)}
-                onDoubleClick={() => props.onProject(versesFor(v.verse))}
-                onKeyDown={(e) => { if (e.key === "Enter") props.onPick(v.verse, e.shiftKey); }}
-                onContextMenu={(e) => {
-                  e.preventDefault();
-                  setMenu(menuAt(e, verseMenu(v.verse)));
-                }}
-              >
-                <span className="st-verse__num">{v.verse}</span>
-                {cmpOn ? (
-                  <div className={`st-verse__cmp ${props.compareLayout === "side-by-side" ? "is-side" : "is-stack"}${compact ? " is-compact" : ""}`}>
-                    <div className="st-verse__blk">
-                      <span className="st-verse__tr">{bible.translation}</span>
-                      <span className="st-verse__text">{v.text}</span>
-                    </div>
-                    <div className="st-verse__blk">
-                      <span className="st-verse__tr">{props.compareWith}</span>
-                      <span className="st-verse__text">{secondOf(v.verse) || <em>Not in this translation.</em>}</span>
-                    </div>
-                  </div>
-                ) : (
-                  <span className="st-verse__text">{v.text}</span>
-                )}
-                {isLive && <span className="st-tag st-tag--live">LIVE</span>}
-                <div className={`st-verse__acts${compact ? " is-compact" : ""}`} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-                  {!compact && (
-                    <button type="button" className={`st-verse__send${isSelected || isPreview ? " is-primary" : ""}`} onClick={() => props.onProject(versesFor(v.verse))} title="Show this on the screen (double-click)">
-                      <Monitor size={13} /> Send
-                    </button>
-                  )}
-                  <span className="st-verse__icons">
-                    {compact && <button type="button" onClick={() => props.onProject(versesFor(v.verse))} aria-label="Send to screen" title="Send to screen"><Monitor size={14} /></button>}
-                    <button type="button" onClick={() => copyVerse(v.verse, v.text)} aria-label="Copy the verse" title="Copy the verse"><Copy size={14} /></button>
-                    {!compact && <button type="button" onClick={() => props.onQueue(versesFor(v.verse))} aria-label="Add to Queue" title="Add to Queue"><Bookmark size={14} /></button>}
-                    {!compact && <button type="button" onClick={(e) => { const r = e.currentTarget.getBoundingClientRect(); setMenu(menuAt({ clientX: r.left, clientY: r.bottom + 4 }, verseMenu(v.verse))); }} aria-label="More" title="More"><MoreHorizontal size={14} /></button>}
-                  </span>
-                </div>
-              </div>
-            );
-          })}
+          {bible.verses.map((v) => (
+            <VerseRow
+              key={v.verse}
+              verse={v.verse}
+              text={v.text}
+              isSelected={selectedSet.has(v.verse)}
+              isFirstSelected={v.verse === selected[0]}
+              isPreview={previewSet.has(v.verse)}
+              isLive={liveSet.has(v.verse)}
+              compact={compact}
+              translation={bible.translation}
+              compareWith={cmpOn ? props.compareWith : ""}
+              compareText={cmpOn ? secondOf(v.verse) : ""}
+              sideBySide={props.compareLayout === "side-by-side"}
+              onPick={props.onPick}
+              onProject={(verse) => props.onProject(versesFor(verse))}
+              onQueue={(verse) => props.onQueue(versesFor(verse))}
+              onCopy={copyVerse}
+              onMenu={(at, verse) => setMenu(menuAt(at, verseMenu(verse)))}
+            />
+          ))}
         </div>
         </div>
       </div>

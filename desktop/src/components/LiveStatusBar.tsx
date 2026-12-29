@@ -8,6 +8,7 @@ import Icon from "./Icon";
  */
 
 import { useState, useEffect, useCallback } from "react";
+import { useTranslation } from "react-i18next";
 import { useNavigate } from "react-router-dom";
 import { obsService, type ConnectionStatus } from "../services/obsService";
 import { lmDockService, type LmDockSnapshot } from "../services/lmDockService";
@@ -45,6 +46,7 @@ const COLORS = {
 // ---------------------------------------------------------------------------
 
 export default function LiveStatusBar({ inline = false }: { inline?: boolean } = {}) {
+  const { t } = useTranslation();
   const navigate = useNavigate();
 
   const [obsStatus, setObsStatus] = useState<ConnectionStatus>(obsService.status);
@@ -71,7 +73,7 @@ export default function LiveStatusBar({ inline = false }: { inline?: boolean } =
     items.push({
       id: "obs",
       icon: "check_circle",
-      label: "OBS Connected",
+      label: t("home.status.obsConnected"),
       ...COLORS.green,
       animate: "pulse",
       navigateTo: "/settings?tab=obs",
@@ -80,7 +82,7 @@ export default function LiveStatusBar({ inline = false }: { inline?: boolean } =
     items.push({
       id: "obs",
       icon: "sync",
-      label: "OBS Connecting",
+      label: t("home.status.obsConnecting"),
       ...COLORS.orange,
       animate: "glow",
       navigateTo: "/settings?tab=obs",
@@ -89,7 +91,7 @@ export default function LiveStatusBar({ inline = false }: { inline?: boolean } =
     items.push({
       id: "obs",
       icon: "error",
-      label: "OBS Error",
+      label: t("home.status.obsError"),
       ...COLORS.red,
       navigateTo: "/settings?tab=obs",
     });
@@ -103,7 +105,7 @@ export default function LiveStatusBar({ inline = false }: { inline?: boolean } =
       items.push({
         id: "listening",
         icon: "mic",
-        label: "Listening",
+        label: t("home.status.listening"),
         ...COLORS.purple,
         animate: "pulse",
         navigateTo: "/speech-to-scripture",
@@ -112,7 +114,7 @@ export default function LiveStatusBar({ inline = false }: { inline?: boolean } =
       items.push({
         id: "listening",
         icon: "mic",
-        label: "Connecting…",
+        label: t("home.status.connecting"),
         ...COLORS.purple,
         animate: "glow",
         navigateTo: "/speech-to-scripture",
@@ -121,7 +123,7 @@ export default function LiveStatusBar({ inline = false }: { inline?: boolean } =
       items.push({
         id: "listening",
         icon: "mic",
-        label: "Requesting Mic…",
+        label: t("home.status.requestingMic"),
         ...COLORS.orange,
         navigateTo: "/speech-to-scripture",
       });
@@ -129,16 +131,14 @@ export default function LiveStatusBar({ inline = false }: { inline?: boolean } =
       items.push({
         id: "listening",
         icon: "mic",
-        label: "Mic Error",
+        label: t("home.status.micError"),
         ...COLORS.red,
         navigateTo: "/speech-to-scripture",
       });
     }
 
-    // Current scripture (from latest candidate) — updates live as detections come in
-    const latestCandidate = lmSnapshot.candidates.length > 0
-      ? lmSnapshot.candidates[lmSnapshot.candidates.length - 1]
-      : undefined;
+    // Current scripture — updates live as detections come in. Candidates are newest first.
+    const latestCandidate = lmSnapshot.latestMatch ?? lmSnapshot.candidates[0];
 
     if (status === "listening") {
       if (latestCandidate?.label) {

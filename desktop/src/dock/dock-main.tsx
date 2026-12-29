@@ -23,6 +23,7 @@ import "./dock.css";
 import "./dock-auth.css";
 import { startUsageTracking } from "../services/usageTracker";
 import { trackAppError, trackDockOpened } from "../services/activityTracking";
+import { startDockCheckIn } from "../services/dockPresence";
 import { readDockOutputSoftware } from "./dockOutputSoftware";
 
 // Initialize BroadcastChannel before React renders so child components
@@ -44,6 +45,7 @@ dockClient.onState((msg) => {
 function bootstrapDock() {
   startUsageTracking("dock");
   trackDockOpened(readDockOutputSoftware());
+  startDockCheckIn();
   window.addEventListener("error", (event) => trackAppError(event.error ?? event.message, "Dock: "));
   window.addEventListener("unhandledrejection", (event) => trackAppError(event.reason, "Dock: "));
   // The dock runs outside the main app bootstrap, so seed the shared

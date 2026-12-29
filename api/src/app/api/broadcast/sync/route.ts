@@ -109,7 +109,7 @@ export async function POST(req: NextRequest) {
     }
     if (quota.exhausted) {
       return NextResponse.json(
-        { success: false, error: "QUOTA_EXHAUSTED", message: quotaExhaustedMessage(quota), quota },
+        { success: false, error: "QUOTA_EXHAUSTED", message: await quotaExhaustedMessage(quota), quota },
         { status: 403 },
       );
     }

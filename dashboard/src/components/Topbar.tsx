@@ -59,6 +59,7 @@ export function Topbar({
     if (pathname.startsWith('/error')) return t("pageTitles.actionRequired");
     if (pathname === '/settings/deactivate') return t("pageTitles.deactivateAccount");
     if (pathname === '/credits/history') return t("pageTitles.creditsHistory");
+    if (pathname === '/multistream-hours') return "Multi-Stream hours";
     if (pathname.startsWith('/referrals')) return "Referrals";
 
     switch (pathname) {

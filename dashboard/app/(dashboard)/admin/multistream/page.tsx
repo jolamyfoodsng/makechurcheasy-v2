@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { Download, RefreshCw, Search } from "lucide-react";
 import { AdminLoadError, AdminPage, AdminSkeleton, AdminTableSkeleton, describeAdminError, formatAdminDate } from "@/components/admin/AdminUi";
+import { MultistreamHoursPrice } from "@/components/admin/MultistreamHoursPrice";
 import { getCountryDisplayName } from "@/lib/countryDisplay";
 
 type PeriodDays = 7 | 30 | 90;
@@ -183,6 +184,8 @@ export default function AdminMultiStreamPage() {
       <p className="adm-banner" style={{ marginBottom: 16 }}>
         Tracking starts when this version is deployed and users run the updated desktop app. Channel stream keys and ingest addresses are not collected. The page refreshes every 30 seconds while this tab is open.
       </p>
+
+      <MultistreamHoursPrice />
 
       {error ? (
         <div style={{ marginBottom: 16 }}>

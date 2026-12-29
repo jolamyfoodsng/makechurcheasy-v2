@@ -16,6 +16,7 @@ import {
   Loader2,
   Lock,
   Mic,
+  Radio,
   RefreshCw,
   Settings,
   Sparkles,
@@ -255,12 +256,20 @@ export default function Credits() {
           <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Credits &amp; transcription</h1>
           <p className="mt-1 text-sm text-slate-500">Track your balance, understand usage, and top up when you need to.</p>
         </div>
-        <Link
-          href="/subscription"
-          className="inline-flex items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
-        >
-          <CreditCard className="h-4 w-4" /> View plan
-        </Link>
+        <div className="flex flex-wrap gap-2 self-start">
+          <Link
+            href="/multistream-hours"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <Radio className="h-4 w-4" /> Multi-Stream hours
+          </Link>
+          <Link
+            href="/subscription"
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
+          >
+            <CreditCard className="h-4 w-4" /> View plan
+          </Link>
+        </div>
       </div>
 
       {topupSuccessMessage && (

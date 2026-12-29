@@ -7,13 +7,20 @@
 
 import type { Db } from "mongodb";
 import { getLimitsForPlan } from "./planLimits";
+import { monthKeyOf, settlePurchasedSeconds } from "./multistreamHours";
+import { getPlatformSettings } from "./platformSettings";
 import { resolveEffectivePlan, type RawMongoUser } from "./trial";
 
 export interface MultistreamQuota {
   plan: string;
   allowed: boolean;
   unlimited: boolean;
+  /** Hours available this month: the plan's plus bought ones, so installed apps count both. */
   hours: number;
+  /** Hours that come with the plan. -1 = unlimited. */
+  planHours: number;
+  /** Bought time left. It never expires and is used after the plan's hours. */
+  purchasedSeconds: number;
   usedSeconds: number;
   /** -1 when unlimited. */
   remainingSeconds: number;
@@ -56,12 +63,26 @@ export async function getMultistreamQuota(db: Db, user: Record<string, any>, now
 
   const unlimited = hours < 0;
   const allowed = unlimited || hours > 0;
-  const remainingSeconds = unlimited ? -1 : Math.max(0, hours * 3600 - usedSeconds);
+  const planSeconds = unlimited ? 0 : hours * 3600;
+  const purchasedSeconds = await settlePurchasedSeconds(db, userId, {
+    monthKey: monthKeyOf(now),
+    usedSeconds,
+    planSeconds,
+    chargeable: allowed && !unlimited,
+  });
+  const planLeft = Math.max(0, planSeconds - usedSeconds);
+  // Bought hours wait, unused, while the church has no plan with multi-streaming.
+  const remainingSeconds = unlimited ? -1 : allowed ? planLeft + purchasedSeconds : 0;
+  const totalHours = purchasedSeconds > 0 && allowed
+    ? Math.round(((usedSeconds + remainingSeconds) / 3600) * 100) / 100
+    : hours;
   return {
     plan,
     allowed,
     unlimited,
-    hours: unlimited ? -1 : hours,
+    hours: unlimited ? -1 : totalHours,
+    planHours: unlimited ? -1 : hours,
+    purchasedSeconds,
     usedSeconds,
     remainingSeconds,
     exhausted: allowed && !unlimited && remainingSeconds <= 0,
@@ -70,6 +91,12 @@ export async function getMultistreamQuota(db: Db, user: Record<string, any>, now
   };
 }
 
-export function quotaExhaustedMessage(quota: MultistreamQuota): string {
-  return `This month's ${quota.hours} multi-stream hours are used up. They renew on ${new Date(quota.periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long" })}.`;
+/** Only mentions buying hours while they are on sale (Admin → Multi-Stream). */
+export async function quotaExhaustedMessage(quota: MultistreamQuota): Promise<string> {
+  const onSale = await getPlatformSettings().then((settings) => settings.multistreamHours.enabled).catch(() => false);
+  const renews = new Date(quota.periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  const next = onSale
+    ? `Add hours on your MakeChurchEazy dashboard, or wait until they renew on ${renews}.`
+    : `They renew on ${renews}.`;
+  return `This month's ${quota.planHours} multi-stream hours are used up. ${next}`;
 }

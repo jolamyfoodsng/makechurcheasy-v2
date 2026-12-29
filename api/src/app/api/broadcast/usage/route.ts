@@ -102,7 +102,7 @@ async function heartbeatReply(db: Db, user: Record<string, any>) {
       ok: true,
       exhausted: quota.exhausted,
       remainingSeconds: quota.remainingSeconds,
-      ...(quota.exhausted ? { message: quotaExhaustedMessage(quota) } : {}),
+      ...(quota.exhausted ? { message: await quotaExhaustedMessage(quota) } : {}),
     });
   } catch {
     return NextResponse.json({ ok: true });

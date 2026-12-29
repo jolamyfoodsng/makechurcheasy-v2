@@ -44,6 +44,8 @@ import {
   addPurchasedTranscriptionSeconds,
   resetMonthlyIncludedSeconds,
 } from "@/lib/transcriptionCredits";
+import { settlePaystackHours } from "@/lib/multistreamHoursPayments";
+import { MULTISTREAM_HOURS_PURCHASE } from "@/lib/multistreamHours";
 import { reportPaymentToTelegram } from "@/lib/paymentTelegramNotifications";
 import { CreditTransactionType, type PlanTier, type TransactionSource } from "@/types/schemas";
 import { ObjectId } from "mongodb";
@@ -162,6 +164,12 @@ export async function POST(req: NextRequest) {
 
         if (!targetUserId) {
           console.warn("[Paystack Webhook] No user found for charge.success");
+          break;
+        }
+
+        // Extra multi-stream hours: priced and owned by our stored checkout, not by this message.
+        if (metadata.type === MULTISTREAM_HOURS_PURCHASE) {
+          await settlePaystackHours(String(data.reference || ""), "Paystack webhook");
           break;
         }
 
@@ -728,7 +736,9 @@ export async function POST(req: NextRequest) {
           reference: String(data.reference || data.id || ""),
           userId: metadata.user_id || metadata.userId || null,
           email: data.customer?.email || data.email,
-          ...(isTopup
+          ...(metadata.type === MULTISTREAM_HOURS_PURCHASE
+            ? { purchase: "multistream_hours" as const, hours: Number(metadata.hours) || null }
+            : isTopup
             ? { purchase: "credits" as const, credits: seconds ? Math.round(seconds / 60) : null }
             : {
               plan: metadata.plan ? String(metadata.plan) : null,

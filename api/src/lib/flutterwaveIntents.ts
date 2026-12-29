@@ -6,6 +6,8 @@ import {
   isFlutterwaveConfigured,
 } from "@/lib/flutterwave";
 import { completeFlutterwavePayment } from "@/lib/completeMtnMomoPayment";
+import { completeHoursPurchase } from "@/lib/multistreamHoursPayments";
+import { MULTISTREAM_HOURS_PURCHASE } from "@/lib/multistreamHours";
 import { paymentReceiptEmail, sendEmail } from "@/lib/emailTemplates";
 import { formatPlanName } from "@/lib/telegramNotifications";
 import { paymentDetailsFromIntent, reportPaymentToTelegram } from "@/lib/paymentTelegramNotifications";
@@ -65,9 +67,21 @@ export async function createFlutterwaveSettlementDeps(source: string): Promise<F
     },
     getTransactionById: findFlutterwaveTransactionById,
     getTransactionByReference: findFlutterwaveTransactionByReference,
-    completePayment: (input) => completeFlutterwavePayment(input) as Promise<Record<string, unknown>>,
+    completePayment: (input) => (input.metadata.type === MULTISTREAM_HOURS_PURCHASE
+      ? completeHoursPurchase({
+        provider: "flutterwave",
+        reference: input.providerReference,
+        userId: input.userId,
+        email: input.email,
+        hours: Number(input.metadata.hours),
+        amount: input.amount,
+        currency: input.currency,
+        source,
+      })
+      : completeFlutterwavePayment(input)) as Promise<Record<string, unknown>>,
     async activatedByAdmin(intent) {
-      if (!intent.createdAt) return false;
+      // A plan set by an admin does not cover extra hours the church paid for.
+      if (!intent.createdAt || intent.metadata?.type === MULTISTREAM_HOURS_PURCHASE) return false;
       const manual = await db.collection("billing_transactions").findOne({
         userId: String(intent.userId),
         paymentProvider: "admin_collected",

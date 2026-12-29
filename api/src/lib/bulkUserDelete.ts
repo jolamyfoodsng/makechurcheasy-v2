@@ -21,7 +21,7 @@ import {
 } from "./userDeleteRules";
 
 /** Collections that hold a user's personal data, and the field that points at the user. */
-export const PERSONAL_DATA: ReadonlyArray<{ collection: string; field: "userId" | "ownerId" }> = [
+export const PERSONAL_DATA: ReadonlyArray<{ collection: string; field: "userId" | "ownerId" | "_id" }> = [
   { collection: "devices", field: "userId" },
   { collection: "security_sessions", field: "userId" },
   { collection: "church_profiles", field: "userId" },
@@ -35,6 +35,7 @@ export const PERSONAL_DATA: ReadonlyArray<{ collection: string; field: "userId" 
   { collection: "user_usage", field: "userId" },
   { collection: "api_keys", field: "userId" },
   { collection: "transcription_balances", field: "userId" },
+  { collection: "multistream_hour_balances", field: "_id" },
   { collection: "transcription_transactions", field: "userId" },
   { collection: "credit_transactions", field: "userId" },
   { collection: "activity_events", field: "userId" },

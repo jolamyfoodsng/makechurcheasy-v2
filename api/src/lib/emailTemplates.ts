@@ -1415,6 +1415,34 @@ export function paymentReceiptEmail(
   };
 }
 
+export function hoursReceiptEmail(params: {
+  userName: string;
+  userEmail: string;
+  hours: number;
+  amount: string;
+  paidAt: string;
+  receiptNumber: string;
+}): SendEmailOptions {
+  return {
+    to: params.userEmail,
+    subject: `Payment receipt: ${params.hours} extra multi-stream hours`,
+    html: wrap(
+      "Payment receipt",
+      `
+        ${heading("Payment receipt")}
+        ${paragraph(`Hi ${escapeEmailText(params.userName)}, thank you for your payment. Your extra multi-stream hours are ready to use. They never expire, and are only used after your plan's hours for the month run out.`)}
+        ${card([
+        ["Item", `${params.hours} extra multi-stream hours`],
+        ["Amount", params.amount],
+        ["Paid on", params.paidAt],
+        ["Receipt number", params.receiptNumber],
+      ])}
+        ${button(`${APP_URL}/multistream-hours`, "See your hours")}
+  `
+    ),
+  };
+}
+
 export function planUpgradeEmail(
   params: {
     userName: string;

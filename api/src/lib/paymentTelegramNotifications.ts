@@ -31,7 +31,9 @@ export interface TelegramPaymentDetails {
   billingCycle?: string | null;
   /** Plan credits allocated, or transcription credits bought on a top-up. */
   credits?: number | null;
-  purchase?: "plan" | "credits";
+  purchase?: "plan" | "credits" | "multistream_hours";
+  /** Extra multi-stream hours bought. */
+  hours?: number | null;
   amount?: number | null;
   currency?: string | null;
   failureReason?: unknown;
@@ -87,6 +89,8 @@ function displayPurchase(details: TelegramPaymentDetails): string {
     ? `${details.credits.toLocaleString("en-US")} credits`
     : "";
   if (details.purchase === "credits") return credits ? `Top-up: ${credits}` : "Credit top-up";
+
+  if (details.purchase === "multistream_hours") return `Extra multi-stream hours: ${details.hours ?? "?"}h`;
 
   const plan = details.plan ? `${formatPlanName(details.plan)} plan` : "Plan";
   const cycle = text(details.billingCycle);
@@ -263,6 +267,7 @@ export function paymentDetailsFromIntent(
     email: intent?.email,
     plan: intent?.plan || metadata.plan || null,
     billingCycle: intent?.billingCycle || metadata.billingCycle || null,
+    ...(metadata.type === "multistream_hours" ? { purchase: "multistream_hours" as const, hours: Number(metadata.hours) || null } : {}),
     amount: Number.isFinite(amount) ? amount : null,
     currency: intent?.expectedCurrency || intent?.currency || null,
     ...base,

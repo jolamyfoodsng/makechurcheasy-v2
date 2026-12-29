@@ -885,6 +885,58 @@ export async function createTranscriptionTopup(
   });
 }
 
+// ─── Extra multi-stream hours ────────────────────────────────────────────────
+
+export interface MultistreamHoursSummary {
+  quota: {
+    allowed: boolean;
+    unlimited: boolean;
+    planHours: number;
+    usedSeconds: number;
+    remainingSeconds: number;
+    purchasedSeconds: number;
+    periodStart: string;
+    periodEnd: string;
+  };
+  packs: Array<{ id: string; hours: number; price: number; currency: string }>;
+  providers: TopupProvider[];
+  purchases: Array<{ reference: string; hours: number; amount: number; currency: string; createdAt: string }>;
+}
+
+export async function getMultistreamHours(): Promise<MultistreamHoursSummary> {
+  return request<MultistreamHoursSummary>("/api/broadcast/hours", { cache: "no-store" });
+}
+
+export async function startMultistreamHoursCheckout(packId: string, provider: TopupProvider) {
+  return request<{ authorization_url: string; reference: string }>("/api/broadcast/hours", {
+    method: "POST",
+    body: JSON.stringify({ packId, provider }),
+  });
+}
+
+/** Asks whether a payment went through. Network trouble counts as "not yet", never as a failed payment. */
+export async function checkMultistreamHoursPayment(
+  provider: TopupProvider,
+  reference: string,
+  returned: URLSearchParams,
+): Promise<{ status: "SUCCESSFUL" | "PENDING" | "FAILED"; error?: string }> {
+  const query = new URLSearchParams({ reference });
+  for (const key of ["transaction_id", "status"]) {
+    const value = returned.get(key);
+    if (value) query.set(key, value);
+  }
+  const path = provider === "paystack" ? "/api/broadcast/hours/verify" : "/api/payments/flutterwave/status";
+  try {
+    const response = await fetch(`${path}?${query}`, { credentials: "include", cache: "no-store" });
+    const body = (await response.json().catch(() => ({}))) as { status?: string; error?: string };
+    if (body.status === "SUCCESSFUL") return { status: "SUCCESSFUL" };
+    if (body.status === "FAILED" || response.status === 404) return { status: "FAILED", error: body.error };
+  } catch {
+    // Try again.
+  }
+  return { status: "PENDING" };
+}
+
 export async function verifyTranscriptionTopup(
   reference: string,
   transactionId?: string

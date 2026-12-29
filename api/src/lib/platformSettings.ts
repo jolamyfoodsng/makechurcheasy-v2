@@ -140,6 +140,12 @@ export interface PlatformSettings {
       ambassador: number;
     };
   };
+  /** Extra multi-stream hours churches can buy (Admin → Multi-Stream). */
+  multistreamHours: {
+    enabled: boolean;
+    packHours: number;
+    packPriceNGN: number;
+  };
   ambassador: {
     enabled: boolean;
     creditsPerAmbassador: number;
@@ -339,6 +345,11 @@ const DEFAULTS: Omit<PlatformSettings, "_id" | "updatedAt" | "updatedBy"> = {
       pro: 30,
       ambassador: 30,
     },
+  },
+  multistreamHours: {
+    enabled: false,
+    packHours: 6,
+    packPriceNGN: 500,
   },
   ambassador: {
     enabled: true,

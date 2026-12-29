@@ -156,7 +156,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
           <Link
             href="/credits"
             onClick={() => setIsOpen?.(false)}
-            className={navLinkClass(pathname.startsWith("/credits"))}
+            className={navLinkClass(pathname.startsWith("/credits") || pathname === "/multistream-hours")}
           >
             <Zap className="w-6 h-6 shrink-0" />
             <span>{t("navigation.credits")}</span>

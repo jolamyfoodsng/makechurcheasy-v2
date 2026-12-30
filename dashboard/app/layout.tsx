@@ -9,6 +9,7 @@ import I18nProvider from "@/i18n/provider";
 import { DEFAULT_LOCALE, resolveLocalePreference } from "@/i18n/routing";
 import { getInitialMongoUser } from "@/lib/serverAuth";
 import GoogleAnalytics from "@/components/GoogleAnalytics";
+import TikTokPixel from "@/components/TikTokPixel";
 import ClientErrorTelemetry from "@/components/ClientErrorTelemetry";
 import TrafficSourceCapture from "@/components/TrafficSourceCapture";
 
@@ -195,6 +196,7 @@ export default async function RootLayout({
           }}
         />
         <GoogleAnalytics />
+        <TikTokPixel />
         <TrafficSourceCapture />
         <I18nProvider locale={locale} messages={messages}>
           <AuthProvider initialMongoUser={initialMongoUser}>

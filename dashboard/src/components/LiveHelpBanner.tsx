@@ -190,7 +190,7 @@ export default function LiveHelpBanner() {
     <>
       <section
         aria-label="Help"
-        className={`grid rounded-xl border border-border-subtle bg-surface shadow-xs ${sessions.length > 0 ? "md:grid-cols-2" : ""}`}
+        className={`grid rounded-xl border border-border-subtle bg-surface shadow-xs ${sessions.length > 0 ? "@2xl:grid-cols-2" : ""}`}
       >
         <div className="flex items-start gap-4 p-5">
           <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand-blue-tint text-brand-blue" aria-hidden="true">
@@ -218,7 +218,7 @@ export default function LiveHelpBanner() {
         </div>
 
         {sessions.length > 0 && (
-          <div className="flex items-start gap-4 border-t border-border-subtle p-5 md:border-l md:border-t-0">
+          <div className="flex items-start gap-4 border-t border-border-subtle p-5 @2xl:border-l @2xl:border-t-0">
             <span
               className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-lg ${booked ? "bg-emerald-50 text-emerald-600" : "bg-brand-blue-tint text-brand-blue"}`}
               aria-hidden="true"

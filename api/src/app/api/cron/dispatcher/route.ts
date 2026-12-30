@@ -22,6 +22,7 @@ import { checkAllExpiredAmbassadors } from "@/lib/ambassadorExpiration";
 import { checkAllExpiredAdminTemporaryPlans } from "@/lib/adminTemporaryPlan";
 import { runLiveSessionReminders } from "@/lib/liveSessions";
 import { settleRecentFlutterwavePayments } from "@/lib/flutterwaveIntents";
+import { settleRecentFlutterwaveTopups } from "@/lib/transcriptionTopupSettlement";
 import { runTutorialSync } from "@/lib/tutorialSync";
 import { runCronStep, sendCronHealthDigest, sendCronRunReport, type CronStepOutcome } from "@/lib/cronMonitor";
 
@@ -93,6 +94,7 @@ async function handleDispatch(req: NextRequest) {
       // 1a. Churches that paid through Flutterwave but never returned to the site. Runs first,
       // so the trial and payment checks below already see their new plan.
       await step("flutterwavePayments", () => settleRecentFlutterwavePayments());
+      await step("flutterwaveTopups", () => settleRecentFlutterwaveTopups());
       await step("userTrialAndPayments", () => runAllUserTrialAndPaymentChecks());
       // 1b. Scheduled Admin > Broadcast Email sends that are now due.
       // 1c. Live help: repeat weekly bookings and email reminders an hour before.

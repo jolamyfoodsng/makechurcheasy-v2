@@ -782,7 +782,7 @@ export async function addPurchasedTranscriptionSeconds(params: {
   reference?: string;
   packId?: string;
   description?: string;
-}): Promise<TranscriptionBalanceSummary> {
+}): Promise<{ balance: TranscriptionBalanceSummary; credited: boolean }> {
   const { userId, seconds, amountPaid, currency, reference, packId, description } = params;
   const addedSeconds = Math.max(0, Math.round(seconds));
 
@@ -792,13 +792,34 @@ export async function addPurchasedTranscriptionSeconds(params: {
   await getOrCreateTranscriptionBalance(userId);
   const nowIso = new Date().toISOString();
 
-  await db.collection("transcription_balances").updateOne(
-    { userId },
-    {
-      $inc: { purchasedSeconds: addedSeconds },
-      $set: { updatedAt: nowIso },
+  // One payment reference is credited once. Payment pages and webhooks can ask at the same moment,
+  // so the reference is claimed with a unique _id before anything is added.
+  const claims = db.collection<{ _id: string; userId: string; createdAt: string }>("transcription_topup_claims");
+  if (reference) {
+    try {
+      await claims.insertOne({ _id: reference, userId, createdAt: nowIso });
+    } catch (error) {
+      if ((error as { code?: number })?.code !== 11000) throw error;
+      return { balance: await getTranscriptionBalanceSummary(userId), credited: false };
     }
-  );
+    // Payments credited before claims existed.
+    const earlier = await db.collection("transcription_transactions").findOne({ requestId: reference, type: "credit_purchase" });
+    if (earlier) return { balance: await getTranscriptionBalanceSummary(userId), credited: false };
+  }
+
+  try {
+    await db.collection("transcription_balances").updateOne(
+      { userId },
+      {
+        $inc: { purchasedSeconds: addedSeconds },
+        $set: { updatedAt: nowIso },
+      }
+    );
+  } catch (error) {
+    // Nothing was added, so a retry must be allowed.
+    if (reference) await claims.deleteOne({ _id: reference }).catch(() => {});
+    throw error;
+  }
 
   const updatedDoc = await db.collection<TranscriptionBalance>("transcription_balances").findOne({ userId });
   const included = updatedDoc?.includedSeconds ?? 0;
@@ -852,7 +873,7 @@ export async function addPurchasedTranscriptionSeconds(params: {
     }
   }
 
-  return getTranscriptionBalanceSummary(userId);
+  return { balance: await getTranscriptionBalanceSummary(userId), credited: true };
 }
 
 /**

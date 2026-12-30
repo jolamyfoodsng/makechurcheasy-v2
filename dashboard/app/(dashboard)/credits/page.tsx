@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
   ArrowRight,
@@ -105,6 +105,8 @@ export default function Credits() {
   const [loading, setLoading] = useState(true);
   const [topupSuccessMessage, setTopupSuccessMessage] = useState("");
   const [isVerifyingTopup, setIsVerifyingTopup] = useState(false);
+  // The effect below runs again when the currency loads; one return from checkout is confirmed once.
+  const verifiedReference = useRef("");
   // Which payment options are switched on for top-ups, and the one chosen. null until we have asked.
   const [topupProviders, setTopupProviders] = useState<TopupProvider[] | null>(null);
   const [topupProvider, setTopupProvider] = useState<TopupProvider>("flutterwave");
@@ -138,7 +140,8 @@ export default function Credits() {
       const isTopupSuccess = params.get("topup") === "success";
       const reference = params.get("reference") || params.get("tx_ref");
       const transactionId = params.get("transaction_id") || undefined;
-      if (isTopupSuccess && reference) {
+      if (isTopupSuccess && reference && verifiedReference.current !== reference) {
+        verifiedReference.current = reference;
         setIsVerifyingTopup(true);
         verifyTranscriptionTopup(reference, transactionId)
           .then((res) => {

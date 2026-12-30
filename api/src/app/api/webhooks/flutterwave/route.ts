@@ -6,6 +6,7 @@ import {
 } from "@/lib/flutterwave";
 import { settleFlutterwaveIntent, type FlutterwaveIntent } from "@/lib/flutterwaveSettlement";
 import { createFlutterwaveSettlementDeps, getFlutterwaveIntentsCollection } from "@/lib/flutterwaveIntents";
+import { FLUTTERWAVE_TOPUP_PREFIX, settleTopupByReference } from "@/lib/transcriptionTopupSettlement";
 
 function received(reference?: string, status?: string) {
   return NextResponse.json({
@@ -54,9 +55,14 @@ export async function POST(req: NextRequest) {
   if (!reference) return received();
 
   try {
+    if (reference.startsWith(FLUTTERWAVE_TOPUP_PREFIX)) {
+      const status = await settleTopupByReference(reference, transactionId);
+      return received(reference, status === "unknown" ? "ignored" : status);
+    }
+
     const intents = await getFlutterwaveIntentsCollection();
     const intent = (await intents.findOne({ _id: reference })) as FlutterwaveIntent | null;
-    // Not a plan checkout (e.g. a transcription top-up).
+    // Not a checkout of ours.
     if (!intent) return received(reference, "ignored");
 
     await intents.updateOne({ _id: intent._id }, { $set: { lastWebhookAt: new Date().toISOString() } });

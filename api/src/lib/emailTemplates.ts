@@ -1443,6 +1443,35 @@ export function hoursReceiptEmail(params: {
   };
 }
 
+export function topupReceiptEmail(params: {
+  userName: string;
+  userEmail: string;
+  credits: number;
+  amount: string;
+  paidAt: string;
+  receiptNumber: string;
+}): SendEmailOptions {
+  const credits = params.credits.toLocaleString("en-US");
+  return {
+    to: params.userEmail,
+    subject: `Payment receipt: ${credits} transcription credits`,
+    html: wrap(
+      "Payment receipt",
+      `
+        ${heading("Payment receipt")}
+        ${paragraph(`Hi ${escapeEmailText(params.userName)}, thank you for your payment. Your credits have been added to your account.`)}
+        ${card([
+        ["Item", `${credits} transcription credits`],
+        ["Amount", params.amount],
+        ["Paid on", params.paidAt],
+        ["Receipt number", params.receiptNumber],
+      ])}
+        ${button(`${APP_URL}/credits`, "See your credits")}
+  `
+    ),
+  };
+}
+
 export function planUpgradeEmail(
   params: {
     userName: string;

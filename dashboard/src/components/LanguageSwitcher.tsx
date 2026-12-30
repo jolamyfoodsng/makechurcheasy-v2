@@ -78,8 +78,8 @@ export function LanguageSwitcher() {
         title="Change language"
       >
         <Globe className="w-5 h-5" />
-        <span className="hidden md:inline text-base">{currentLocale.nativeName.replace("United States", "US").replace("United Kingdom", "UK")}</span>
-        <ChevronDown className="hidden md:block w-4 h-4" aria-hidden="true" />
+        <span className="hidden lg:inline whitespace-nowrap text-base">{currentLocale.nativeName.replace("United States", "US").replace("United Kingdom", "UK")}</span>
+        <ChevronDown className="hidden lg:block w-4 h-4" aria-hidden="true" />
       </button>
 
       {isOpen && (

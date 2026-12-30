@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUserFromRequest } from "@/lib/auth";
-import { addPurchasedTranscriptionSeconds, getTranscriptionBalanceSummary } from "@/lib/transcriptionCredits";
+import { getTranscriptionBalanceSummary } from "@/lib/transcriptionCredits";
+import { creditTopup, paidForTopup } from "@/lib/transcriptionTopups";
 import { verifyFlutterwaveTransaction, isFlutterwaveConfigured } from "@/lib/flutterwave";
 import clientPromise from "@/lib/mongodb";
 import { reportPaymentToTelegram } from "@/lib/paymentTelegramNotifications";
@@ -73,18 +74,21 @@ export async function POST(req: NextRequest) {
 
     // Flutterwave verification
     if (reference.startsWith("topup_fw_") || transactionId) {
-      const intent = await db.collection("transcription_topup_intents").findOne({ reference });
-      const txIdToVerify = transactionId || intent?.providerTransactionId;
+      // Only a checkout this account started can be credited.
+      const intent = await db.collection("transcription_topup_intents").findOne({ reference, userId });
+      const txIdToVerify = intent ? transactionId || intent.providerTransactionId : null;
 
       if (txIdToVerify) {
         const verified = await verifyFlutterwaveTransaction(txIdToVerify).catch(() => null);
-        if (verified && String(verified.data?.status || "").toLowerCase() === "successful") {
+        if (intent && verified && paidForTopup(verified.data, intent as { reference?: unknown; price?: unknown; currency?: unknown })) {
           const txData = verified.data;
-          const seconds = Number(intent?.seconds) || 3600;
+          const seconds = Number(intent.seconds) || 3600;
           const amountPaid = Number(txData?.amount) || Number(intent?.price) || 0;
           const currency = String(txData?.currency || intent?.currency || "NGN");
 
-          const balance = await addPurchasedTranscriptionSeconds({
+          const { balance } = await creditTopup({
+            email: authUser.mongoUser.email,
+            name: authUser.mongoUser.name,
             userId,
             seconds,
             amountPaid,
@@ -135,7 +139,9 @@ export async function POST(req: NextRequest) {
       // If intent exists and has been marked successful by webhook
       if (intent?.status === "SUCCESSFUL") {
         const seconds = Number(intent.seconds) || 3600;
-        const balance = await addPurchasedTranscriptionSeconds({
+        const { balance } = await creditTopup({
+          email: authUser.mongoUser.email,
+          name: authUser.mongoUser.name,
           userId,
           seconds,
           amountPaid: Number(intent.price) || 0,
@@ -197,6 +203,10 @@ export async function POST(req: NextRequest) {
 
     const txData = verifyData.data;
     const metadata = txData.metadata || {};
+    // A plan or multi-stream payment, or someone else's top-up, must not add credits here.
+    if (metadata.type !== "transcription_topup" || String(metadata.userId || "") !== userId) {
+      return NextResponse.json({ error: "This payment is not a top-up for your account" }, { status: 400, headers: CORS_HEADERS });
+    }
     const seconds = Number(metadata.seconds) || (Number(metadata.hours) * 3600) || (Number(metadata.credits) * 60) || 0;
     const amountPaid = (Number(txData.amount) || 0) / 100;
     const currency = txData.currency || "NGN";
@@ -205,7 +215,9 @@ export async function POST(req: NextRequest) {
       return NextResponse.json({ error: "Invalid transaction seconds metadata" }, { status: 400, headers: CORS_HEADERS });
     }
 
-    const balance = await addPurchasedTranscriptionSeconds({
+    const { balance } = await creditTopup({
+      email: authUser.mongoUser.email,
+      name: authUser.mongoUser.name,
       userId,
       seconds,
       amountPaid,

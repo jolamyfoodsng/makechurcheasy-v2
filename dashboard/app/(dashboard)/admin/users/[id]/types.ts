@@ -304,6 +304,13 @@ export interface UserDetail {
     method?: string;
   }) | null;
   engagement?: Record<"day" | "week" | "month", EngagementCounts> | null;
+  /** Calendar weeks (Monday first), newest first. */
+  activityWeeks?: Array<{
+    start: string;
+    activeDays: number;
+    actions: number;
+    days: Array<{ date: string; actions: number; opened: boolean; streamSeconds: number; counts: Record<string, number> }>;
+  }> | null;
   insights?: UserInsights;
   activity?: Array<{
     event: string;

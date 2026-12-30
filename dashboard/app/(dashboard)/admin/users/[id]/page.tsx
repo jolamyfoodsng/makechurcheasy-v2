@@ -20,7 +20,8 @@ import {
   type AdminMenuItem,
 } from "@/components/admin/AdminUi";
 import { UserUsagePanel } from "@/components/admin/UsageAnalytics";
-import { deriveUserState, getMultiPeriodActivity, planBadgeClasses, type UserActionProps } from "./derived";
+import { deriveUserState, planBadgeClasses, type UserActionProps } from "./derived";
+import { weekName } from "./weeks";
 import { formatRelativeTime, getCountryDisplayName, getSubscriptionExpiringInfo, type UserDetail } from "./types";
 import { useAdminDefaults } from "./useAdminDefaults";
 import { useTabCounts } from "./useTabCounts";
@@ -145,7 +146,6 @@ export default function AdminUserDetailPage() {
     notify("info", "User data refreshed.");
   };
 
-  const multiPeriodActivity = useMemo(() => (user ? getMultiPeriodActivity(user) : null), [user]);
   const expiringInfo = useMemo(() => (user ? getSubscriptionExpiringInfo(user) : null), [user]);
 
   if (loading) {
@@ -195,11 +195,7 @@ export default function AdminUserDetailPage() {
     id,
     label: TAB_LABELS[id],
     badge:
-      id === "activity" && multiPeriodActivity ? (
-        <span className="text-xs font-mono">
-          D {multiPeriodActivity.daily.score}% · W {multiPeriodActivity.weekly.score}% · M {multiPeriodActivity.monthly.score}%
-        </span>
-      ) : id === "referrals" && counts.referrals ? (
+      id === "referrals" && counts.referrals ? (
         <span className="adm-badge adm-badge--success">{counts.referrals}</span>
       ) : id === "logs" && counts.logs ? (
         <span className="adm-badge adm-badge--danger">{counts.logs}</span>
@@ -347,23 +343,17 @@ export default function AdminUserDetailPage() {
         <div className="adm-card p-4">
           <p className="adm-label flex items-center justify-between gap-1.5">
             <span className="flex items-center gap-1.5">
-              <Activity className="w-3.5 h-3.5" aria-hidden="true" /> Activity: daily, weekly, monthly
+              <Activity className="w-3.5 h-3.5" aria-hidden="true" /> Activity by week
             </span>
             <span className="text-xs font-medium text-(--mce-admin-text-secondary)">{user.credits.toLocaleString()} credits</span>
           </p>
-          {multiPeriodActivity ? (
+          {user.activityWeeks?.length ? (
             <div className="flex items-center gap-1.5 pt-0.5">
-              {(
-                [
-                  ["Daily", multiPeriodActivity.daily],
-                  ["Weekly", multiPeriodActivity.weekly],
-                  ["Monthly", multiPeriodActivity.monthly],
-                ] as const
-              ).map(([label, period]) => (
-                <div key={label} className="flex-1 border border-(--mce-admin-border) rounded-lg px-2 py-1 text-center">
-                  <div className="text-xs uppercase tracking-wider text-(--mce-admin-text-muted) font-bold">{label}</div>
-                  <div className={`text-sm font-mono font-bold ${period.color}`}>{period.score}%</div>
-                  <div className="text-xs text-(--mce-admin-text-secondary)">{period.grade}</div>
+              {user.activityWeeks.slice(0, 2).map((week, i) => (
+                <div key={week.start} className="flex-1 border border-(--mce-admin-border) rounded-lg px-2 py-1 text-center">
+                  <div className="text-xs uppercase tracking-wider text-(--mce-admin-text-muted) font-bold">{weekName(week, i)}</div>
+                  <div className="text-sm font-bold text-(--mce-admin-text)">{week.activeDays} of 7 days</div>
+                  <div className="text-xs text-(--mce-admin-text-secondary)">{week.actions} action{week.actions === 1 ? "" : "s"}</div>
                 </div>
               ))}
             </div>
@@ -372,13 +362,6 @@ export default function AdminUserDetailPage() {
           )}
         </div>
       </div>
-      <details className="mb-5 text-sm text-(--mce-admin-text-secondary)">
-        <summary className="cursor-pointer">How the activity scores work</summary>
-        <p className="mt-2 max-w-3xl">
-          Daily, weekly and monthly are engagement scores from 0 to 100% for real use in the last 24 hours, 7 days and 30 days: presenting, searching, importing, uploading and voice. Opening the app or
-          signing in adds only a small amount. The grade next to each score is the band the score falls in, from Dormant to Champion. The Activity tab shows the full breakdown.
-        </p>
-      </details>
 
       <AdminTabs tabs={tabs} value={tab} onChange={(id) => setTab(id)} label="User profile sections" idPrefix="user-tab" />
 

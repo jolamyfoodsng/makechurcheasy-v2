@@ -1,8 +1,9 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { getMultiPeriodActivity, type UserActionProps } from "../derived";
-import ActivityScoreCards from "./ActivityScoreCards";
+import { useState } from "react";
+import { type UserActionProps } from "../derived";
+import WeeklyActivity from "./WeeklyActivity";
+import ConnectedHardwareCard from "./ConnectedHardwareCard";
 import ActivityMilestone from "./ActivityMilestone";
 import ActivityUsage from "./ActivityUsage";
 import RecentActivity from "./RecentActivity";
@@ -15,13 +16,13 @@ export default function ActivityTab({
   onPatch,
   onNavigate,
 }: Pick<UserActionProps, "user" | "onPatch"> & { onNavigate: (tab: "emails" | "logs") => void }) {
-  const multiPeriodActivity = useMemo(() => getMultiPeriodActivity(user), [user]);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
 
   return (
     <>
       <section aria-label="User activity" className="space-y-4">
-      <ActivityScoreCards user={user} multiPeriodActivity={multiPeriodActivity} />
+      <WeeklyActivity user={user} />
+      <ConnectedHardwareCard user={user} />
       <ActivityMilestone user={user} onPreview={setPreviewUrl} />
       <ActivityUsage user={user} onNavigate={onNavigate} />
 

@@ -268,7 +268,8 @@ export default function Overview() {
     .slice(0, 3);
 
   return (
-    <div className="p-4 md:p-8 max-w-6xl mx-auto w-full space-y-6 pb-16">
+    <div className="@container p-4 md:p-8 max-w-6xl mx-auto w-full space-y-6 pb-16">
+      {/* Columns follow the room the cards have (@), not the window: the sidebar takes 280px of it. */}
       <header className="pb-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-text-primary">Welcome back, {firstName}</h1>
@@ -355,7 +356,7 @@ export default function Overview() {
 
       <section aria-labelledby="account-heading">
         <h2 id="account-heading" className="sr-only">Account summary</h2>
-        <dl className="grid gap-4 md:grid-cols-3">
+        <dl className="grid gap-4 @3xl:grid-cols-3">
           <Stat
             icon={Layers}
             tint="blue"
@@ -389,14 +390,14 @@ export default function Overview() {
       {/* Help: support on the left, live class on the right */}
       <LiveHelpBanner />
 
-      <div className="grid gap-4 md:grid-cols-2">
-        <section aria-labelledby="devices-heading" className={`${CARD} p-5`}>
+      <div className="grid gap-4 @3xl:grid-cols-2">
+        <section aria-labelledby="devices-heading" className={`${CARD} min-w-0 p-5`}>
           <div className="mb-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <IconTile icon={Laptop} tint="blue" size="sm" />
               <h2 id="devices-heading" className="text-lg font-semibold text-text-primary">Connected devices</h2>
             </div>
-            <Link href="/devices" className={LINK}>
+            <Link href="/devices" className={`${LINK} shrink-0`}>
               Manage all
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
@@ -424,13 +425,13 @@ export default function Overview() {
           )}
         </section>
 
-        <section aria-labelledby="activity-heading" className={`${CARD} p-5`}>
+        <section aria-labelledby="activity-heading" className={`${CARD} min-w-0 p-5`}>
           <div className="mb-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <IconTile icon={Clock} tint="blue" size="sm" />
               <h2 id="activity-heading" className="text-lg font-semibold text-text-primary">Recent activity</h2>
             </div>
-            <Link href="/credits/history" className={LINK}>
+            <Link href="/credits/history" className={`${LINK} shrink-0`}>
               View history
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>

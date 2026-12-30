@@ -1,3 +1,4 @@
+import { mergePaymentHistory } from "@/lib/paymentHistory";
 import { describeActivity, PROBLEM_EVENTS } from "@/lib/activityDescribe";
 import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
@@ -9,6 +10,7 @@ import { getEffectivePlan } from "@/lib/trial";
 import { logAuditEvent } from "@/lib/auditLog";
 import { loadUserEngagement, scoreUserEngagement } from "@/lib/userEngagement";
 import { findPossibleTrialAccounts } from "@/lib/adminTrialAccountLinks";
+import { loadWeeklyActivity } from "@/lib/weeklyActivity";
 import { loadRealUseTimes } from "@/lib/userRetention";
 
 export async function GET(
@@ -103,6 +105,7 @@ export async function GET(
       streamAgg, streamRecent, streamErrorsTotal, streamErrorsRecent,
       graphicsTop,
       realUseMap,
+      weekMap,
     ] = await Promise.all([
       loadUserEngagement(db, [userIdString]).catch(() => null),
       db.collection("email_logs").countDocuments(emailMatch).catch(() => 0),
@@ -134,12 +137,13 @@ export async function GET(
       db.collection("broadcast_graphic_usage").find({ userId: userIdString }, { projection: { graphicId: 1, name: 1, addedCount: 1, shownCount: 1, lastShownAt: 1 } })
         .sort({ shownCount: -1, addedCount: -1 }).limit(8).toArray().catch(() => []),
       loadRealUseTimes(db, [userIdString]).catch(() => null),
+      loadWeeklyActivity(db, [userIdString], 8).catch(() => null),
     ]);
     const lastUsed = realUseMap?.get(userIdString)?.lastUseAt || null;
     const engagement = engagementMap?.get(userIdString) || null;
     const streamSummary = (streamAgg as any[])[0] || null;
 
-    const [activity, activityCount, devices, payments, paymentTotals, paymentCount, paymentStatusAgg] = await Promise.all([
+    const [activity, activityCount, devices, billing, topups] = await Promise.all([
       eventsCol
         .find(
           listMatch,
@@ -164,34 +168,17 @@ export async function GET(
           { userId: id },
           { projection: { plan: 1, planName: 1, amount: 1, currency: 1, paymentProvider: 1, providerReference: 1, paystackReference: 1, type: 1, status: 1, paidAt: 1, createdAt: 1 } },
         )
-        .sort({ paidAt: -1, createdAt: -1 })
-        .skip((paymentPage - 1) * paymentPageSize)
-        .limit(paymentPageSize)
         .toArray(),
       db
-        .collection("billing_transactions")
-        .aggregate([
-          { $match: { userId: id, status: "success" } },
-          {
-            $group: {
-              _id: { $toUpper: { $ifNull: ["$currency", "NGN"] } },
-              amount: { $sum: { $convert: { input: "$amount", to: "double", onError: 0, onNull: 0 } } },
-              count: { $sum: 1 },
-            },
-          },
-          { $sort: { _id: 1 } },
-        ])
-        .toArray(),
-      db.collection("billing_transactions").countDocuments({ userId: id }),
-      db
-        .collection("billing_transactions")
-        .aggregate([
-          { $match: { userId: id } },
-          { $group: { _id: { $ifNull: ["$status", "unknown"] }, count: { $sum: 1 } } },
-        ])
+        .collection("transcription_transactions")
+        .find(
+          { userId: userIdString, type: "credit_purchase" },
+          { projection: { requestId: 1, credits: 1, amountPaid: 1, currency: 1, createdAt: 1 } },
+        )
         .toArray(),
     ]);
 
+    const history = mergePaymentHistory(billing, topups);
     const creditResult = await calculateUserCredits(id, user);
     const effectivePlan = getEffectivePlan(user);
     const possibleTrialAccounts = await findPossibleTrialAccounts(db, userIdString, user).catch((error) => {
@@ -369,6 +356,7 @@ export async function GET(
         appOpens: eventCounts["app_started"] || 0,
       },
       activityScore: engagement ? scoreUserEngagement(engagement) : null,
+      activityWeeks: weekMap?.get(userIdString) ?? null,
       engagement: engagement
         ? { day: engagement.day, week: engagement.week, month: engagement.month }
         : null,
@@ -439,26 +427,12 @@ export async function GET(
         createdAt: device.createdAt || null,
         status: String(device.status || "active"),
       })),
-      payments: payments.map((payment) => ({
-        plan: String(payment.planName || payment.plan || payment.type || "Payment"),
-        amount: Number(payment.amount) || 0,
-        currency: String(payment.currency || "NGN").toUpperCase(),
-        provider: String(payment.paymentProvider || "unknown"),
-        reference: String(payment.providerReference || payment.paystackReference || ""),
-        status: String(payment.status || "unknown"),
-        paidAt: payment.paidAt || payment.createdAt || null,
-      })),
-      paymentTotals: paymentTotals.map((total) => ({
-        currency: String(total._id || "NGN"),
-        amount: Number(total.amount) || 0,
-        count: Number(total.count) || 0,
-      })),
-      paymentStatusCounts: Object.fromEntries(
-        (paymentStatusAgg as any[]).map((row) => [String(row._id || "unknown"), Number(row.count) || 0]),
-      ),
+      payments: history.rows.slice((paymentPage - 1) * paymentPageSize, paymentPage * paymentPageSize),
+      paymentTotals: history.totals,
+      paymentStatusCounts: history.statusCounts,
       paymentPage,
-      paymentPageCount: Math.max(1, Math.ceil(paymentCount / paymentPageSize)),
-      paymentCount,
+      paymentPageCount: Math.max(1, Math.ceil(history.rows.length / paymentPageSize)),
+      paymentCount: history.rows.length,
     });
   } catch (error) {
     console.error("Admin get user error:", error);

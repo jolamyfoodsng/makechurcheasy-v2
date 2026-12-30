@@ -14,6 +14,7 @@
  * The desktop app picks up changes on its next 5-min sync cycle.
  */
 
+import { creditTopup } from "@/lib/transcriptionTopups";
 import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
 import {
@@ -41,7 +42,6 @@ import { discountFromPaymentMetadata, recordDiscountRedemption } from "@/lib/dis
 import { markReferralPaidForUser } from "@/lib/referrals";
 import { stopActiveTrialForPaidPlan } from "@/lib/trialRecords";
 import {
-  addPurchasedTranscriptionSeconds,
   resetMonthlyIncludedSeconds,
 } from "@/lib/transcriptionCredits";
 import { settlePaystackHours } from "@/lib/multistreamHoursPayments";
@@ -191,7 +191,9 @@ export async function POST(req: NextRequest) {
             break;
           }
           if (seconds > 0) {
-            await addPurchasedTranscriptionSeconds({
+            await creditTopup({
+              email,
+              name: data.customer?.first_name,
               userId: targetUserId,
               seconds,
               amountPaid,

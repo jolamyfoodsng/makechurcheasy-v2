@@ -21,6 +21,7 @@ export async function GET(req: NextRequest) {
         isPaystackConfigured() &&
         isPaystackCurrencySupported(pricing.checkoutPricing.currency),
       paymentMethod: "paystack",
+      defaultProvider: platformSettings.controls?.defaultPaymentProvider ?? "auto",
       country: pricing.countryCode,
       currency: pricing.checkoutPricing.currency,
     });

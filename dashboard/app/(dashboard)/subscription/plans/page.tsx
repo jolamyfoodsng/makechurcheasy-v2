@@ -23,7 +23,7 @@ import { Card, Badge } from "@/components/ui";
 import { trackProductEvent } from "@/lib/productTracking";
 import { requestCountrySelection } from "@/components/ProfileCompletionModal";
 import { PlansErrorBanner, PlansFloatingHelp, PlansHelpStrip, PlansPaymentHelp, contactAdminHref } from "./PlansSupport";
-import { PaymentMethodChoice, resolvePaymentMethod, type PaymentMethod } from "./PaymentMethodChoice";
+import { PaymentMethodChoice, resolvePaymentMethod, preferredFirst, type PaymentMethod } from "./PaymentMethodChoice";
 import { PlanCheckoutModal } from "./PlanCheckoutModal";
 
 type BillingCycle = "monthly" | "yearly";
@@ -226,6 +226,12 @@ export default function ComparePlansPage() {
   const [flutterwaveEnabled, setFlutterwaveEnabled] = useState(false);
   const [flutterwaveConfigLoaded, setFlutterwaveConfigLoaded] = useState(false);
   const [paystackEnabled, setPaystackEnabled] = useState(false);
+  // Admin → Settings → Controls. Null means "by country".
+  const [adminDefault, setAdminDefault] = useState<PaymentMethod | null>(null);
+  const readAdminDefault = (data: { defaultProvider?: string }) => {
+    const value = data?.defaultProvider;
+    if (value === "flutterwave" || value === "paystack" || value === "bachs") setAdminDefault(value);
+  };
   const [paystackConfigLoaded, setPaystackConfigLoaded] = useState(false);
   const [bachsConfig, setBachsConfig] = useState<{ enabled: boolean; currency: string; chargesLocalCurrency: boolean } | null>(null);
   // The discount code is checked against each paid plan, because a code can be for one plan only.
@@ -287,10 +293,10 @@ export default function ComparePlansPage() {
     bachs: {
       label: "Pay with Bachs.io",
       caption: bachsConfig?.currency === "NGN"
-        ? "Cards, Bank Transfer, Crypto · Bachs.io"
+        ? "Cards, Bank Transfer, Crypto"
         : bachsChargesLocal
-          ? "Cards, Crypto · Bachs.io"
-          : "Cards, Crypto · charged in USD · Bachs.io",
+          ? "Cards, Crypto"
+          : "Cards, Crypto · charged in USD",
     },
   };
   const isAnyUpgrading = Boolean(upgradingState || offerCheckout);
@@ -366,6 +372,7 @@ export default function ComparePlansPage() {
       .then((data) => {
         if (cancelled) return;
         setFlutterwaveEnabled(data?.enabled === true);
+        readAdminDefault(data);
         setFlutterwaveConfigLoaded(true);
       })
       .catch(() => {
@@ -385,6 +392,7 @@ export default function ComparePlansPage() {
       .then((data) => {
         if (cancelled) return;
         setPaystackEnabled(data?.enabled === true);
+        readAdminDefault(data);
         setPaystackConfigLoaded(true);
       })
       .catch(() => {
@@ -411,6 +419,7 @@ export default function ComparePlansPage() {
       .then(async (res) => (res.ok ? res.json() : { enabled: false }))
       .then((data) => {
         if (cancelled) return;
+        readAdminDefault(data);
         setBachsConfig({
           enabled: data?.enabled === true,
           currency: String(data?.currency || "USD").toUpperCase(),
@@ -799,12 +808,12 @@ export default function ComparePlansPage() {
                 : offer.billingCycle === "yearly"
                   ? "first yearly payment"
                   : "first monthly payment";
-              const offerMethods: PaymentMethod[] = [
+              const offerMethods = preferredFirst([
                 ...(flutterwaveReady ? (["flutterwave"] as const) : []),
                 ...(paystackReady ? (["paystack"] as const) : []),
                 ...(bachsReady ? (["bachs"] as const) : []),
-              ];
-              const offerMethod = resolvePaymentMethod(chosenPaymentMethod, offerMethods, payCountry);
+              ], adminDefault);
+              const offerMethod = resolvePaymentMethod(chosenPaymentMethod, offerMethods, payCountry, adminDefault);
               const isCheckingOutThisOffer = offerCheckout?.offerId === offer.id;
               return (
                 <Card key={offer.id} padding="lg" className="border-blue-200 bg-blue-50/40">
@@ -916,12 +925,12 @@ export default function ComparePlansPage() {
           // Bachs.io, when it charges USD instead of the local price, is not offered
           // on a plan change that has unused days credited to it. Crypto is paid
           // through Bachs.io checkout, so there is no separate crypto option.
-          const availableMethods: PaymentMethod[] = [
+          const availableMethods = preferredFirst([
             ...(flutterwaveReady ? (["flutterwave"] as const) : []),
             ...(paystackReady ? (["paystack"] as const) : []),
             ...(bachsReady && (!creditQuote || bachsChargesLocal) ? (["bachs"] as const) : []),
-          ];
-          const payMethod = resolvePaymentMethod(chosenPaymentMethod, availableMethods, payCountry);
+          ], adminDefault);
+          const payMethod = resolvePaymentMethod(chosenPaymentMethod, availableMethods, payCountry, adminDefault);
           const isUpgradingThisPlan = upgradingState?.plan === planKey;
 
           const PlanIcon = PLAN_ICON[planKey];

@@ -152,6 +152,9 @@ export async function POST(req: NextRequest) {
     }
 
     // Flutterwave (the default)
+    if (platformSettings.controls?.paymentProviders?.flutterwave === false) {
+      return NextResponse.json({ error: "Flutterwave is not available right now" }, { status: 403, headers: CORS_HEADERS });
+    }
     if (isFlutterwaveConfigured()) {
       const reference = `topup_fw_${Date.now()}_${crypto.randomBytes(4).toString("hex")}`;
       const callbackUrl = returnUrl || `${appUrl}/credits?topup=success&reference=${reference}`;

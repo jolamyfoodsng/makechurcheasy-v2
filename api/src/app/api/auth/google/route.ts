@@ -60,6 +60,9 @@ export async function GET(req: NextRequest) {
   const rawRef = req.nextUrl.searchParams.get("referralCode") || req.nextUrl.searchParams.get("ref");
   const ref = rawRef ? rawRef.trim().toUpperCase().replace(/[^A-Z0-9]/g, "") : undefined;
 
+  // Browser id, so the "accounts per computer" limit covers Google sign-ups too.
+  const deviceId = req.nextUrl.searchParams.get("installationId")?.trim().slice(0, 200) || undefined;
+
   const intent = req.nextUrl.searchParams.get("intent") === "link" ? "link" : "login";
   let userId: string | undefined;
   if (intent === "link") {
@@ -70,7 +73,7 @@ export async function GET(req: NextRequest) {
   }
   const authSecret = process.env.AUTH_SECRET;
   if (!authSecret) return NextResponse.json({ error: "Google OAuth is not configured" }, { status: 500 });
-  const statePayload = await new SignJWT({ o: clientOrigin, r: returnUrl, ref: ref || undefined, intent, uid: userId })
+  const statePayload = await new SignJWT({ o: clientOrigin, r: returnUrl, ref: ref || undefined, intent, uid: userId, d: deviceId })
     .setProtectedHeader({ alg: "HS256" }).setIssuedAt().setExpirationTime("10m").setJti(crypto.randomUUID())
     .sign(new TextEncoder().encode(authSecret));
 

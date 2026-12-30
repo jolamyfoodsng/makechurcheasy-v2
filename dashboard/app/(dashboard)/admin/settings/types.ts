@@ -9,6 +9,7 @@ export type FeatureSwitchKey =
   | "presentationLink";
 
 export interface AdminControls {
+  defaultPaymentProvider: "auto" | "flutterwave" | "paystack" | "bachs";
   paymentProviders: Record<PaymentProviderKey, boolean>;
   features: Record<FeatureSwitchKey, boolean>;
   speech: {
@@ -279,6 +280,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
     allowPayments: true,
   },
   controls: {
+    defaultPaymentProvider: "auto",
     paymentProviders: { flutterwave: true, paystack: true, mtnMomo: true, nowpayments: true, bachs: true },
     features: {
       speechToScripture: true,

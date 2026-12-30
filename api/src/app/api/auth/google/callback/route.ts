@@ -64,6 +64,7 @@ export async function GET(req: NextRequest) {
   let returnUrl = appUrl;
   let referralCodeFromState: string | undefined = undefined;
   let oauthIntent: "login" | "link" = "login";
+  let signupDeviceId = "";
   let oauthUserId: string | undefined;
   if (state) {
     try {
@@ -80,6 +81,7 @@ export async function GET(req: NextRequest) {
       }
       oauthIntent = parsed.intent === "link" ? "link" : "login";
       oauthUserId = typeof parsed.uid === "string" ? parsed.uid : undefined;
+      signupDeviceId = typeof parsed.d === "string" ? parsed.d : "";
     } catch {
       // Older unsigned states are accepted only as login redirects during rollout.
       try {
@@ -254,7 +256,7 @@ export async function GET(req: NextRequest) {
       const clientTimezone = location.timezone;
       const clientIp = location.ip;
 
-      const abuse = await checkSignupAbuse(db, { email: normalizedEmail, ip: clientIp });
+      const abuse = await checkSignupAbuse(db, { email: normalizedEmail, ip: clientIp, deviceId: signupDeviceId });
       if (!abuse.ok) {
         return NextResponse.redirect(`${clientOrigin}/login?error=${abuse.code}`);
       }
@@ -278,6 +280,7 @@ export async function GET(req: NextRequest) {
         signupCountry: effectiveCountry,
         signupCity: clientCity,
         signupIp: clientIp,
+        ...(signupDeviceId ? { signupDeviceId } : {}),
         lastLoginCountry: effectiveCountry,
         lastLoginCity: clientCity,
         lastLoginIp: clientIp,

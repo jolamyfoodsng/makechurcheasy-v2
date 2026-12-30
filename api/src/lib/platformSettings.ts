@@ -32,7 +32,11 @@ export type FeatureSwitchKey =
   | "multistream"
   | "presentationLink";
 
+export type DefaultPaymentProvider = "auto" | "flutterwave" | "paystack" | "bachs";
+
 export interface AdminControls {
+  /** Listed first and preselected at checkout. "auto" picks by the church's country. */
+  defaultPaymentProvider: DefaultPaymentProvider;
   /** Turn each checkout provider on/off (on top of system.allowPayments). */
   paymentProviders: Record<PaymentProviderKey, boolean>;
   /** Emergency off switches. false = feature turned off for everyone. */
@@ -60,6 +64,7 @@ export interface AdminControls {
 }
 
 export const DEFAULT_ADMIN_CONTROLS: AdminControls = {
+  defaultPaymentProvider: "auto",
   paymentProviders: { flutterwave: true, paystack: true, mtnMomo: true, nowpayments: true, bachs: true },
   features: {
     speechToScripture: true,

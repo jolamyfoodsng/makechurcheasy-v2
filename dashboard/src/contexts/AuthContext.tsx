@@ -370,7 +370,7 @@ export function AuthProvider({
       pendingRef = localStorage.getItem("mce_pending_referral_code") || "";
     } catch { }
     const refParam = pendingRef ? `&referralCode=${encodeURIComponent(pendingRef)}` : "";
-    window.location.href = `/api/auth/google?origin=${encodeURIComponent(origin)}&returnUrl=${encodeURIComponent(origin + safeReturnUrl)}${refParam}`;
+    window.location.href = `/api/auth/google?origin=${encodeURIComponent(origin)}&returnUrl=${encodeURIComponent(origin + safeReturnUrl)}${refParam}&installationId=${encodeURIComponent(getSignupBrowserId())}`;
     return false;
   }
 

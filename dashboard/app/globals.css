@@ -136,8 +136,8 @@ code, kbd, pre, samp {
 .mce-admin-mode .border-slate-600,
 .mce-admin-mode .border-slate-200,
 .mce-admin-mode .border-slate-100,
-.mce-admin-mode .divide-slate-100 > :not([hidden]) ~ :not([hidden]),
-.mce-admin-mode .divide-slate-200 > :not([hidden]) ~ :not([hidden]) {
+.mce-admin-mode .divide-slate-100 > :not(:last-child),
+.mce-admin-mode .divide-slate-200 > :not(:last-child) {
     border-color: var(--mce-admin-border) !important;
 }
 
@@ -168,6 +168,17 @@ code, kbd, pre, samp {
 .mce-admin-mode .bg-indigo-600,
 .mce-admin-mode .bg-indigo-500 {
     background-color: var(--mce-admin-accent) !important;
+}
+
+/* Switches: the utility mappings above would make them nearly invisible. */
+.mce-admin-mode button[role="switch"][aria-checked="false"] {
+    background-color: var(--mce-admin-border-strong) !important;
+}
+.mce-admin-mode button[role="switch"][aria-checked="true"]:not(.bg-red-600) {
+    background-color: var(--mce-admin-accent) !important;
+}
+.mce-admin-mode button[role="switch"] > span {
+    background-color: var(--mce-admin-text) !important;
 }
 
 /* Older admin screens use indigo/purple/violet/sky utility classes. Map them

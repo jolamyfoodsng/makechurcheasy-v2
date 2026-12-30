@@ -25,6 +25,7 @@ export async function GET(req: NextRequest) {
         isBachsConfigured() &&
         isBachsCurrencySupported(currency),
       paymentMethod: "bachs",
+      defaultProvider: platformSettings.controls?.defaultPaymentProvider ?? "auto",
       country: pricingResolution.countryCode,
       currency,
       chargesLocalCurrency,

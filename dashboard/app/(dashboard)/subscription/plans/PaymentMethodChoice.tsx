@@ -25,16 +25,23 @@ export function defaultPaymentMethod(countryCode?: string): PaymentMethod {
   return PAYSTACK_FIRST_COUNTRIES.has(country) ? "paystack" : "flutterwave";
 }
 
+/** The admin's default goes to the top of the list. */
+export function preferredFirst(methods: PaymentMethod[], preferred?: PaymentMethod | null): PaymentMethod[] {
+  return [...methods].sort((a, b) => Number(b === preferred) - Number(a === preferred));
+}
+
 /**
  * Pick the method to use: the church's choice when that provider is on offer,
- * otherwise the country's default, otherwise whatever is left.
+ * otherwise the admin's default, otherwise the country's default, otherwise whatever is left.
  */
 export function resolvePaymentMethod(
   chosen: PaymentMethod | null,
   available: PaymentMethod[],
   countryCode?: string,
+  preferred?: PaymentMethod | null,
 ): PaymentMethod | null {
   if (chosen && available.includes(chosen)) return chosen;
+  if (preferred && available.includes(preferred)) return preferred;
   const fallback = defaultPaymentMethod(countryCode);
   if (available.includes(fallback)) return fallback;
   return available[0] ?? null;

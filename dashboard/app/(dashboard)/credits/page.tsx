@@ -185,10 +185,12 @@ export default function Credits() {
   // Which payment providers are on. If none answers, fall back to Flutterwave, which is how top-ups always worked.
   useEffect(() => {
     let cancelled = false;
+    let preferred = "";
     const enabled = async (url: string) => {
       try {
         const res = await fetch(url, { credentials: "include", cache: "no-store" });
-        const body = (await res.json().catch(() => ({}))) as { enabled?: boolean };
+        const body = (await res.json().catch(() => ({}))) as { enabled?: boolean; defaultProvider?: string };
+        if (body.defaultProvider) preferred = body.defaultProvider;
         return res.ok && body.enabled === true;
       } catch {
         return false;
@@ -197,9 +199,10 @@ export default function Credits() {
     void Promise.all([enabled("/api/payments/flutterwave/config"), enabled("/api/payments/paystack/config")]).then(([fw, ps]) => {
       if (cancelled) return;
       const list: TopupProvider[] = [...(fw ? (["flutterwave"] as const) : []), ...(ps ? (["paystack"] as const) : [])];
+      list.sort((a, b) => Number(b === preferred) - Number(a === preferred));
       const usable: TopupProvider[] = list.length > 0 ? list : ["flutterwave"];
       setTopupProviders(usable);
-      setTopupProvider((current) => (usable.includes(current) ? current : usable[0]));
+      setTopupProvider((current) => (usable.includes(current) && !preferred.match(/^(flutterwave|paystack)$/) ? current : usable[0]));
     });
     return () => { cancelled = true; };
   }, []);

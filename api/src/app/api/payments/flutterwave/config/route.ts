@@ -31,6 +31,7 @@ export async function GET(req: NextRequest) {
         isFlutterwaveConfigured() &&
         isFlutterwaveCurrencySupported(flutterwavePricing.currency),
       paymentMethod: "flutterwave",
+      defaultProvider: platformSettings.controls?.defaultPaymentProvider ?? "auto",
       country: countryCode,
       currency: flutterwavePricing.currency,
       currencySource: flutterwavePricing.checkoutCurrencySource,

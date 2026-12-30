@@ -172,6 +172,19 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
           />
         </div>
         <div className="divide-y divide-slate-100">
+          <div className="px-6 py-4">
+            <Select
+              label="Default at checkout (listed first and preselected)"
+              value={data.defaultPaymentProvider ?? "auto"}
+              onChange={(e) => set("defaultPaymentProvider", e.target.value as AdminControls["defaultPaymentProvider"])}
+              options={[
+                { value: "auto", label: "Automatic, by country" },
+                { value: "paystack", label: "Paystack" },
+                { value: "flutterwave", label: "Flutterwave" },
+                { value: "bachs", label: "Bachs.io" },
+              ]}
+            />
+          </div>
           {PROVIDERS.map((p) => (
             <div key={p.key} className="px-6 py-4">
               <Toggle

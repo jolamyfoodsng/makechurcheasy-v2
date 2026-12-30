@@ -7,6 +7,8 @@ import { rateLimit } from "@/lib/rateLimit";
 import { isKnownCountryCode, normalizeCountryCode } from "@/lib/countryNormalization";
 import { notifyTelegramNewSignup } from "@/lib/telegramNotifications";
 import { signupSourceFromRequest } from "@/lib/signupSource";
+import { checkSignupAbuse, clientIpFromRequest, signupDeviceIdFromRequest } from "@/lib/adminControls";
+import { getPlatformSettings } from "@/lib/platformSettings";
 
 const CORS_HEADERS: Record<string, string> = {
   "Access-Control-Allow-Origin": "*",
@@ -72,6 +74,16 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!(await getPlatformSettings()).system.allowRegistrations) {
+      return NextResponse.json({ error: "New sign-ups are paused right now." }, { status: 403, headers: CORS_HEADERS });
+    }
+    const signupIp = req.headers.get("x-mce-client-ip")?.trim() || clientIpFromRequest(req);
+    const signupDeviceId = signupDeviceIdFromRequest(req);
+    const abuse = await checkSignupAbuse(db, { email: normalizedEmail, ip: signupIp, deviceId: signupDeviceId });
+    if (!abuse.ok) {
+      return NextResponse.json({ error: abuse.error, code: abuse.code }, { status: 429, headers: CORS_HEADERS });
+    }
+
     const hashedPassword = await bcrypt.hash(password, 12);
 
     const now = new Date().toISOString();
@@ -93,6 +105,8 @@ export async function POST(req: NextRequest) {
       trial: null,
       isActive: true,
       signupDate: now,
+      signupIp,
+      ...(signupDeviceId ? { signupDeviceId } : {}),
       // Where they came from (ChatGPT, TikTok, a friend...), from the website's first-visit cookie.
       signupSource: signupSourceFromRequest(req),
       createdAt: now,

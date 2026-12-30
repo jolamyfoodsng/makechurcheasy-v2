@@ -110,6 +110,7 @@ export function sanitizeAdminControls(raw: Record<string, unknown>): AdminContro
     ? su.blockedDomains
     : String(su.blockedDomains ?? "").split(/[\s,]+/);
   return {
+    defaultPaymentProvider: (["flutterwave", "paystack", "bachs"] as const).find((p) => p === r.defaultPaymentProvider as unknown) ?? "auto",
     paymentProviders: {
       flutterwave: bool(pp.flutterwave, d.paymentProviders.flutterwave),
       paystack: bool(pp.paystack, d.paymentProviders.paystack),

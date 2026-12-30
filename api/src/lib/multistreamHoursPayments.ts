@@ -31,6 +31,8 @@ export async function getHoursOffer(currency: string): Promise<{ packs: Multistr
     if (switches?.flutterwave !== false && isFlutterwaveConfigured() && isFlutterwaveCurrencySupported(charged)) providers.push("flutterwave");
     if (switches?.paystack !== false && isPaystackConfigured() && isPaystackCurrencySupported(charged)) providers.push("paystack");
   }
+  const preferred = settings.controls?.defaultPaymentProvider;
+  providers.sort((a, b) => Number(b === preferred) - Number(a === preferred));
   return { packs, providers };
 }
 

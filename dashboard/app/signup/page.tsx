@@ -1,6 +1,7 @@
 "use client";
 
 import { isTrafficSourceWord } from "@/lib/trafficSource";
+import { TRIAL_LENGTH } from "@/lib/trialOffer";
 import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -364,7 +365,7 @@ function SignupInner() {
           </div>
           <h2 className="text-xl font-bold text-slate-900 mb-2">Account Created!</h2>
           <p className="text-sm text-slate-500 mb-6 leading-relaxed">
-            Your 30-day (1 month) free trial has been activated. Redirecting you to your dashboard…
+            Your {TRIAL_LENGTH} free trial has been activated. Redirecting you to your dashboard…
           </p>
           <Loader2 className="w-6 h-6 animate-spin text-blue-600 mx-auto" />
         </div>
@@ -377,7 +378,7 @@ function SignupInner() {
     <AuthCentered>
       <div className="mb-8 text-center">
         <h1 className="text-balance text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-          Start your <span className="whitespace-nowrap">1-month</span> free trial
+          Start your <span className="whitespace-nowrap">{TRIAL_LENGTH}</span> free trial
         </h1>
         <p className="mt-3 text-base text-slate-600">
           Full access to offline Bibles, Studio, and AI speech-to-scripture. No credit card required.
@@ -529,7 +530,7 @@ function SignupInner() {
 
         <button type="submit" disabled={loading} className="mt-1 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-blue-600 text-base font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">
           {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {loading ? "Creating account…" : "Start 1-month free trial"}
+          {loading ? "Creating account…" : `Start ${TRIAL_LENGTH} free trial`}
         </button>
       </form>
 
@@ -546,7 +547,7 @@ function SignupInner() {
 
       <ul className="mt-6 flex flex-col gap-2 text-sm text-slate-600">
         {[
-          "1-month free trial with full Growth plan features",
+          `${TRIAL_LENGTH} free trial with full Growth plan features`,
           "No credit card required to start",
           "Unlimited offline Bible access (KJV, NIV, ESV...)",
         ].map((perk) => (

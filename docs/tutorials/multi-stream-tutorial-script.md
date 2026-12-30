@@ -153,6 +153,6 @@ I read the code but did not run the app or make a real test stream. These points
 5. **Status wording in the app.** A row can say **Currently set in OBS** instead of **Ready**. This is checked only when the page connects to OBS, so it may be out of date after you save a new key.
 6. **Version 4.3.25.** The new Dock panel is in the `v4.3.25` tag, but the version number in the code still says 4.3.20. Check that your installed app has the new panel.
 7. **The Pro plan.** The code gives Pro 40 hours, but the pricing page data only lists hours for Basic and Growth, so the script's on-screen note names only Basic and Growth.
-8. **The free trial.** The code gives new users a trial that includes Multi-Stream, 30 days by default, but this can be changed in your admin settings. Check it before you publish.
+8. **The free trial.** The code gives new users a trial that includes Multi-Stream, 14 days by default, but this can be changed in your admin settings. Check it before you publish.
 9. **The install steps at the end of this file.** I read them in the code, but did not install the app. Windows or Mac may also show a safety warning when people open the file.
 10. **The "Open YouTube Studio" button in the key box.** I could not confirm that it opens your normal browser from inside OBS. The script tells people to open YouTube Studio themselves.

@@ -15,13 +15,13 @@ export const metadata: Metadata = {
     description,
     type: "website",
     url: "/pricing",
-    images: [{ url: "/og-image.jpg", width: 1376, height: 768, alt: "MakeChurchEazy Pricing Plans" }],
+    images: [{ url: "/og-image.jpg?v=2", width: 1376, height: 768, alt: "MakeChurchEazy Pricing Plans" }],
   },
   twitter: {
     card: "summary_large_image",
     title,
     description,
-    images: ["/og-image.jpg"],
+    images: ["/og-image.jpg?v=2"],
   },
 };
 

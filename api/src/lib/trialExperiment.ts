@@ -8,6 +8,8 @@
 
 import crypto from "node:crypto";
 import clientPromise from "./mongodb";
+import { getDefaultTrialDays } from "./trial";
+import { DEFAULT_TRIAL_DAYS } from "./trialDuration";
 import { COLLECTIONS, ensureIndexes } from "./db";
 import type {
   TrialExperimentAssignment,
@@ -20,9 +22,9 @@ export const TRIAL_EXPERIMENT_ID = "activated_trial_7d_v1";
 export const DEFAULT_TRIAL_EXPERIMENT_SETTINGS: TrialExperimentSettings = {
   enabled: false,
   enabledAt: null,
-  activatedTrialDurationDays: 30,
-  controlTrialDurationDays: 30,
-  betaTrialDurationDays: 30,
+  activatedTrialDurationDays: DEFAULT_TRIAL_DAYS,
+  controlTrialDurationDays: DEFAULT_TRIAL_DAYS,
+  betaTrialDurationDays: DEFAULT_TRIAL_DAYS,
   activatedVariantAllocationPercent: 50,
   updatedAt: new Date().toISOString(),
 };
@@ -37,10 +39,10 @@ function normalizeSettings(raw: Partial<TrialExperimentSettings> | null | undefi
   return {
     enabled: raw?.enabled === true,
     enabledAt: typeof raw?.enabledAt === "string" ? raw.enabledAt : null,
-    // All new free trials are one month regardless of activation cohort.
-    activatedTrialDurationDays: 30,
-    controlTrialDurationDays: 30,
-    betaTrialDurationDays: 30,
+    // Every cohort gets the normal trial length.
+    activatedTrialDurationDays: DEFAULT_TRIAL_DAYS,
+    controlTrialDurationDays: DEFAULT_TRIAL_DAYS,
+    betaTrialDurationDays: DEFAULT_TRIAL_DAYS,
     activatedVariantAllocationPercent: clampInteger(raw?.activatedVariantAllocationPercent, 50, 0, 100),
     updatedAt: typeof raw?.updatedAt === "string" ? raw.updatedAt : new Date().toISOString(),
   };
@@ -117,11 +119,12 @@ export async function getOrAssignTrialExperiment(
 
   const stored = user?.trialExperiment;
   if (stored && isVariant(stored.variant) && stored.experimentId === TRIAL_EXPERIMENT_ID) {
-    if (stored.durationDays !== 30) {
-      const normalized = { ...stored, durationDays: 30 };
+    // Keep what this person was promised, but never less than the normal trial.
+    if (!(stored.durationDays >= DEFAULT_TRIAL_DAYS)) {
+      const normalized = { ...stored, durationDays: DEFAULT_TRIAL_DAYS };
       await db.collection("users").updateOne(
         { _id: new (await import("mongodb")).ObjectId(userId) },
-        { $set: { "trialExperiment.durationDays": 30 } },
+        { $set: { "trialExperiment.durationDays": DEFAULT_TRIAL_DAYS } },
       );
       return normalized as TrialExperimentAssignment;
     }
@@ -147,7 +150,7 @@ export async function getOrAssignTrialExperiment(
     : stableBucket(userId) < settings.activatedVariantAllocationPercent
       ? "activated_7d"
       : "control";
-  const durationDays = 30;
+  const durationDays = await getDefaultTrialDays();
   const assignment: TrialExperimentAssignment = {
     experimentId: TRIAL_EXPERIMENT_ID,
     variant,

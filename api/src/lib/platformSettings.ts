@@ -6,6 +6,7 @@
  */
 
 import clientPromise from "./mongodb";
+import { DEFAULT_TRIAL_DAYS } from "./trialDuration";
 import {
   DEFAULT_EMAIL_BRANDING,
   type EmailBrandingSettings,
@@ -310,7 +311,7 @@ const DEFAULTS: Omit<PlatformSettings, "_id" | "updatedAt" | "updatedBy"> = {
   },
   trial: {
     enabled: true,
-    defaultDurationDays: 30,
+    defaultDurationDays: DEFAULT_TRIAL_DAYS,
     sendExtensionEmails: true,
     sendRestartEmails: true,
     sendStopEmails: true,
@@ -553,31 +554,32 @@ export async function getPlatformSettings(): Promise<PlatformSettings> {
     doc = seed;
   }
 
-  // Migrate existing installations from the previous 14-day default once.
+  // Move the saved setting to the current default once (version 2: 30 days to 14, December 2026).
+  // Trials already running keep their own end date.
   // A version marker lets admins change the duration again after this rollout.
-  if (Number((doc as any).trialDurationMigrationVersion || 0) < 1) {
+  if (Number((doc as any).trialDurationMigrationVersion || 0) < 2) {
     const migratedAt = new Date().toISOString();
     await db.collection<PlatformSettings>(COLLECTION).updateOne(
       { _id: DOC_ID as any },
       {
         $set: {
-          "trial.defaultDurationDays": 30,
-          trialDurationMigrationVersion: 1,
+          "trial.defaultDurationDays": DEFAULT_TRIAL_DAYS,
+          trialDurationMigrationVersion: 2,
           updatedAt: migratedAt,
         },
       },
     );
     await db.collection("trial_settings").updateOne(
       { _id: "default" as any },
-      { $set: { defaultDurationDays: 30, updatedAt: migratedAt } },
+      { $set: { defaultDurationDays: DEFAULT_TRIAL_DAYS, updatedAt: migratedAt } },
       { upsert: true },
     );
     doc = {
       ...doc,
-      trial: { ...doc.trial, defaultDurationDays: 30 },
+      trial: { ...doc.trial, defaultDurationDays: DEFAULT_TRIAL_DAYS },
       updatedAt: migratedAt,
     } as PlatformSettings;
-    (doc as any).trialDurationMigrationVersion = 1;
+    (doc as any).trialDurationMigrationVersion = 2;
   }
 
   // Deep-merge each section with defaults to fill in any missing fields

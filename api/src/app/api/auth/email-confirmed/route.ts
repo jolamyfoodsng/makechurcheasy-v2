@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getAuthUser } from "@/lib/auth";
 import clientPromise from "@/lib/mongodb";
+import { DEFAULT_TRIAL_DAYS } from "@/lib/trialDuration";
 import { getPlanConfig } from "@/lib/db";
 import { getTrialForUser } from "@/lib/trialRecords";
 import { claimTrialForUserIfEligible } from "@/lib/trialAbuse";
@@ -89,13 +90,13 @@ export async function POST(req: NextRequest) {
         const { sendWelcomeEmailOnce } = await import("@/lib/lifecycleWelcome");
         if (trialData) {
           await sendWelcomeEmailOnce(db, mongoUser as any, {
-            trialDays: trialData.durationDays ?? 30,
+            trialDays: trialData.durationDays ?? DEFAULT_TRIAL_DAYS,
             trialEndsAt: trialData.endsAt ?? "",
           });
         } else if (trialClaimResult?.reason === "activation_required") {
           await sendWelcomeEmailOnce(db, mongoUser as any, {
             variant: "activation_required",
-            trialDays: trialClaimResult.assignment?.durationDays || 30,
+            trialDays: trialClaimResult.assignment?.durationDays || DEFAULT_TRIAL_DAYS,
           });
         } else {
           await sendWelcomeEmailOnce(db, mongoUser as any);

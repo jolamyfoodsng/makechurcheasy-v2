@@ -1,3 +1,4 @@
+import { TRIAL_OFFER } from "@/lib/trialOffer";
 import type { Metadata } from "next";
 import { socialPreview, socialTitle, socialDescription } from "@/lib/social-preview";
 import { Open_Sans, Sora } from "next/font/google";
@@ -54,10 +55,10 @@ export const metadata: Metadata = {
       "MakeChurchEazy is an all-in-one church presentation and OBS software for displaying Bible verses, worship lyrics, media, lower thirds, announcements, AI tools, and livestream graphics.",
     images: [
       {
-        url: "/og-image.jpg",
+        url: "/og-image.jpg?v=2",
         width: 1376,
         height: 768,
-        alt: "MakeChurchEazy — Church Presentation Software for OBS Studio. Get Your First Month Free!",
+        alt: `MakeChurchEazy — Church Presentation Software for OBS Studio. ${TRIAL_OFFER}`,
       },
     ],
   },
@@ -65,8 +66,8 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "MakeChurchEazy | Church Presentation Software for OBS",
     description:
-      "All-in-one church presentation and OBS software for Bible verses, worship lyrics, media, lower thirds, AI tools, and livestream graphics. Get your first month free!",
-    images: ["/og-image.jpg"],
+      `All-in-one church presentation and OBS software for Bible verses, worship lyrics, media, lower thirds, AI tools, and livestream graphics. ${TRIAL_OFFER}`,
+    images: ["/og-image.jpg?v=2"],
   },
   robots: {
     index: true,

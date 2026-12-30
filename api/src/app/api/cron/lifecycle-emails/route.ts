@@ -18,6 +18,7 @@
 
 import { NextRequest, NextResponse } from "next/server";
 import clientPromise from "@/lib/mongodb";
+import { DEFAULT_TRIAL_DAYS, LEGACY_TRIAL_DAYS } from "@/lib/trialDuration";
 import {
   sendEmail,
   trialActivatedEmail,
@@ -180,7 +181,7 @@ export async function GET(req: NextRequest) {
       try {
         const userTrial = user.trial;
         const trialEndsAt = userTrial?.endsAt || user.trialEndsAt;
-        const trialDays = userTrial?.durationDays || 30;
+        const trialDays = userTrial?.durationDays || LEGACY_TRIAL_DAYS;
 
         if (sendExtensionEmails && trialEndsAt) {
           await sendOrThrow(
@@ -230,7 +231,7 @@ export async function GET(req: NextRequest) {
       try {
         const userTrial = user.trial;
         const trialEndsAt = userTrial?.endsAt || user.trialEndsAt;
-        const trialDays = userTrial?.durationDays || 30;
+        const trialDays = userTrial?.durationDays || LEGACY_TRIAL_DAYS;
 
         if (sendExtensionEmails && trialEndsAt) {
           await sendOrThrow(
@@ -284,7 +285,7 @@ export async function GET(req: NextRequest) {
             activationNudgeEmail({
               userName: user.name || "there",
               userEmail: user.email,
-              trialDays: user.trialExperiment?.durationDays || 30,
+              trialDays: user.trialExperiment?.durationDays || DEFAULT_TRIAL_DAYS,
               activationRequired: true,
             }),
           );
@@ -326,7 +327,7 @@ export async function GET(req: NextRequest) {
       try {
         const userTrial = user.trial;
         const trialEndsAt = userTrial?.endsAt || user.trialEndsAt;
-        const trialDays = userTrial?.durationDays || 30;
+        const trialDays = userTrial?.durationDays || LEGACY_TRIAL_DAYS;
 
         if (sendExtensionEmails && trialEndsAt) {
           await sendOrThrow(
@@ -376,7 +377,7 @@ export async function GET(req: NextRequest) {
       try {
         const userTrial = user.trial;
         const trialEndsAt = userTrial?.endsAt || user.trialEndsAt;
-        const trialDays = userTrial?.durationDays || 30;
+        const trialDays = userTrial?.durationDays || LEGACY_TRIAL_DAYS;
 
         if (sendExtensionEmails && trialEndsAt) {
           await sendOrThrow(
@@ -443,7 +444,7 @@ export async function GET(req: NextRequest) {
     for (const user of trialEnding2Users) {
       try {
         const userTrialEndsAt = user.trial?.endsAt || user.trialEndsAt;
-        const trialDays = user.trial?.durationDays || 30;
+        const trialDays = user.trial?.durationDays || LEGACY_TRIAL_DAYS;
 
         if (sendExtensionEmails && sendTrialExpiryEmails && userTrialEndsAt) {
           await sendOrThrow(
@@ -502,7 +503,7 @@ export async function GET(req: NextRequest) {
     for (const user of trialEndingTomorrowUsers) {
       try {
         const userTrialEndsAt = user.trial?.endsAt || user.trialEndsAt;
-        const trialDays = user.trial?.durationDays || 30;
+        const trialDays = user.trial?.durationDays || LEGACY_TRIAL_DAYS;
 
         if (sendExtensionEmails && sendTrialExpiryEmails && userTrialEndsAt) {
           await sendOrThrow(

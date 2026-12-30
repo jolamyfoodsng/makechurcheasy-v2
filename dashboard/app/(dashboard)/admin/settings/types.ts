@@ -177,7 +177,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
   },
   trial: {
     enabled: true,
-    defaultDurationDays: 30,
+    defaultDurationDays: 14,
     sendExtensionEmails: true,
     sendRestartEmails: true,
     sendStopEmails: true,

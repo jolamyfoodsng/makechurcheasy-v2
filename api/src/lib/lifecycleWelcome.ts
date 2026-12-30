@@ -6,6 +6,7 @@
  * signup request and the cron from sending it twice at the same moment.
  */
 
+import { DEFAULT_TRIAL_DAYS } from "@/lib/trialDuration";
 import type { Db, ObjectId } from "mongodb";
 import {
   sendEmail,
@@ -56,7 +57,7 @@ export async function sendWelcomeEmailOnce(
       ? activationRequiredWelcomeEmail({
           userName,
           userEmail: user.email,
-          trialDays: trialDays || 30,
+          trialDays: trialDays || DEFAULT_TRIAL_DAYS,
           custom: settings.notifications,
         })
       : welcomeEmail({

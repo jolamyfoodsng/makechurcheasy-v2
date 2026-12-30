@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import bcrypt from "bcryptjs";
 import clientPromise from "@/lib/mongodb";
+import { LEGACY_TRIAL_DAYS } from "@/lib/trialDuration";
 import { claimTrialForUserIfEligible } from "@/lib/trialAbuse";
 import { rateLimit } from "@/lib/rateLimit";
 import { getPlanConfig } from "@/lib/db";
@@ -194,7 +195,7 @@ export async function POST(req: NextRequest) {
     } else if (user.trial?.endsAt) {
       trialForWelcome = {
         endsAt: user.trial.endsAt,
-        durationDays: user.trial.durationDays || 30,
+        durationDays: user.trial.durationDays || LEGACY_TRIAL_DAYS,
       };
     }
 

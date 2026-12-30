@@ -6,6 +6,7 @@
  */
 
 import clientPromise from "./mongodb";
+import { DEFAULT_TRIAL_DAYS } from "./trialDuration";
 import type { TrialSettings } from "@/types/schemas";
 
 const COLLECTION = "trial_settings";
@@ -13,7 +14,7 @@ const COLLECTION = "trial_settings";
 export const DEFAULT_TRIAL_SETTINGS: TrialSettings = {
   enableForNewUsers: true,
   enableForExistingUsers: false,
-  defaultDurationDays: 30,
+  defaultDurationDays: DEFAULT_TRIAL_DAYS,
   sendExtensionEmails: true,
   sendRestartEmails: true,
   sendStopEmails: true,

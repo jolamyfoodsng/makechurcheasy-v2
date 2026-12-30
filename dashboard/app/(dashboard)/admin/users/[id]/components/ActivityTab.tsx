@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { type UserActionProps } from "../derived";
 import WeeklyActivity from "./WeeklyActivity";
+import OverallActivity from "./OverallActivity";
 import ConnectedHardwareCard from "./ConnectedHardwareCard";
 import ActivityMilestone from "./ActivityMilestone";
 import ActivityUsage from "./ActivityUsage";
@@ -21,6 +22,7 @@ export default function ActivityTab({
   return (
     <>
       <section aria-label="User activity" className="space-y-4">
+      <OverallActivity user={user} />
       <WeeklyActivity user={user} />
       <ConnectedHardwareCard user={user} />
       <ActivityMilestone user={user} onPreview={setPreviewUrl} />

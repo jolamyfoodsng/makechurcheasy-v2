@@ -304,6 +304,8 @@ export interface UserDetail {
     method?: string;
   }) | null;
   engagement?: Record<"day" | "week" | "month", EngagementCounts> | null;
+  /** Real use since the account was created. */
+  activityOverall?: { activeDays: number; actions: number; firstUseAt: string | null } | null;
   /** Calendar weeks (Monday first), newest first. */
   activityWeeks?: Array<{
     start: string;

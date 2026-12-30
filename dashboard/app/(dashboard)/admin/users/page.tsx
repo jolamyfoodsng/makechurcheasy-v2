@@ -154,8 +154,8 @@ interface AdminUser {
   retention?: RetentionInfo | null;
   /** Where they came from at sign-up (ChatGPT, TikTok, a friend...). Null for older accounts. */
   signupSource?: SignupSourceInfo | null;
-  /** [this week, last week]; `days` is Monday to Sunday. */
-  weeks?: Array<{ start: string; activeDays: number; actions: number; days: boolean[] }> | null;
+  /** Real use since the account was created. */
+  overall?: OverallActivity | null;
   activityScore?: {
     score: number;
     grade: ActivityScoreBreakdown["grade"];
@@ -166,6 +166,17 @@ interface AdminUser {
     weekly?: { score: number; grade: string; color: string; badgeBg: string };
     monthly?: { score: number; grade: string; color: string; badgeBg: string };
   };
+}
+
+interface OverallActivity {
+  activeDays: number;
+  actions: number;
+  firstUseAt: string | null;
+}
+
+function formatOverall({ activeDays, actions }: OverallActivity): string {
+  if (!activeDays) return "never used";
+  return `${activeDays.toLocaleString()} day${activeDays === 1 ? "" : "s"} used · ${actions.toLocaleString()} action${actions === 1 ? "" : "s"}`;
 }
 
 type ExpiryTone = "danger" | "warning" | "success";
@@ -886,9 +897,8 @@ export default function AdminUsersPage() {
         bv = b.lastUsed || "";
       }
       else if (sortField === "activityScore") {
-        // Days used this week, then last week.
-        av = (a.weeks?.[0]?.activeDays ?? -1) * 10 + (a.weeks?.[1]?.activeDays ?? 0);
-        bv = (b.weeks?.[0]?.activeDays ?? -1) * 10 + (b.weeks?.[1]?.activeDays ?? 0);
+        av = typeof a.activityScore?.score === "number" ? a.activityScore.score : -1;
+        bv = typeof b.activityScore?.score === "number" ? b.activityScore.score : -1;
       }
       if (typeof av === "string") return sortDir === "asc" ? av.localeCompare(bv as string) : (bv as string).localeCompare(av);
       return sortDir === "asc" ? (av as number) - (bv as number) : (bv as number) - (av as number);
@@ -949,8 +959,9 @@ export default function AdminUsersPage() {
         "Monthly Activity %",
         "Overall Activity Score",
         "Activity Grade",
-        "Days Used This Week",
-        "Days Used Last Week",
+        "Days Used (All Time)",
+        "Actions (All Time)",
+        "First Used At",
         "Subscription Expiry Date",
         "Expiry / Grace Status",
         "Bible Searches",
@@ -994,8 +1005,9 @@ export default function AdminUsersPage() {
           `${mScore}%`,
           oScore,
           oGrade,
-          u.weeks?.[0]?.activeDays ?? "",
-          u.weeks?.[1]?.activeDays ?? "",
+          u.overall?.activeDays ?? "",
+          u.overall?.actions ?? "",
+          u.overall?.firstUseAt ?? "",
           u.subscriptionExpiresAt ? new Date(u.subscriptionExpiresAt).toISOString() : "",
           expText,
           u.usage?.bibleSearches || 0,
@@ -1793,6 +1805,9 @@ export default function AdminUsersPage() {
                   {paged.map((user) => {
                     const expInfo = getSubscriptionExpiringInfo(user);
                     const displayName = user.name || t('common.unnamed');
+                    const multi = user.activityScore?.daily && user.activityScore?.weekly && user.activityScore?.monthly
+                      ? { daily: user.activityScore.daily, weekly: user.activityScore.weekly, monthly: user.activityScore.monthly }
+                      : null;
                     return (
                       <tr
                         key={user.id}
@@ -1892,40 +1907,37 @@ export default function AdminUsersPage() {
                         </td>
                         <td className="hidden lg:table-cell">{renderStatus(user)}</td>
                         <td>
-                          <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                            {!user.weeks ? (
-                              <span style={{ fontSize: 12, ...MUTED }}>No usage data</span>
-                            ) : (
-                              user.weeks.map((week, i) => (
-                                <div
-                                  key={week.start}
-                                  style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, whiteSpace: "nowrap" }}
-                                  title={`${i === 0 ? "This week" : "Last week"}: ${week.actions} actions`}
-                                >
-                                  <span style={{ width: 62, ...MUTED }}>{i === 0 ? "This week" : "Last week"}</span>
-                                  <span aria-hidden="true" style={{ display: "inline-flex", gap: 2 }}>
-                                    {week.days.map((used, d) => (
-                                      <span
-                                        key={d}
-                                        style={{ width: 8, height: 8, borderRadius: 2, background: used ? "var(--mce-admin-success)" : "var(--mce-admin-border)" }}
-                                      />
-                                    ))}
+                          {!multi ? (
+                            <span style={{ fontSize: 12, ...MUTED }}>No usage data</span>
+                          ) : (
+                            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+                              <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
+                                {([["Daily", multi.daily], ["Weekly", multi.weekly], ["Monthly", multi.monthly]] as const).map(([label, p]) => (
+                                  <span key={label} className={`rounded border px-1.5 py-0.5 font-mono font-bold ${p.badgeBg}`} style={{ fontSize: 12 }}>
+                                    {label} {p.score}%
                                   </span>
-                                  <span style={{ ...STRONG, fontVariantNumeric: "tabular-nums" }}>{week.activeDays}/7 days</span>
-                                </div>
-                              ))
-                            )}
-                            {user.retention && (
-                              <span
-                                className={`inline-flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 font-semibold ${RETENTION_STYLE[user.retention.status].badge}`}
-                                style={{ fontSize: 12 }}
-                              >
-                                <span className={`h-1.5 w-1.5 rounded-full ${RETENTION_STYLE[user.retention.status].dot}`} aria-hidden="true" />
-                                {RETENTION_STYLE[user.retention.status].label}
-                                <span style={{ fontWeight: 400, opacity: 0.85 }}>· {formatDaysSinceUse(user.retention)}</span>
+                                ))}
+                              </div>
+                              <span className={`font-medium ${multi.monthly.color}`} style={{ fontSize: 12 }}>
+                                {multi.monthly.grade}
                               </span>
-                            )}
-                          </div>
+                              {user.retention && (
+                                <span
+                                  className={`inline-flex w-fit items-center gap-1 rounded border px-1.5 py-0.5 font-semibold ${RETENTION_STYLE[user.retention.status].badge}`}
+                                  style={{ fontSize: 12 }}
+                                >
+                                  <span className={`h-1.5 w-1.5 rounded-full ${RETENTION_STYLE[user.retention.status].dot}`} aria-hidden="true" />
+                                  {RETENTION_STYLE[user.retention.status].label}
+                                  <span style={{ fontWeight: 400, opacity: 0.85 }}>· {formatDaysSinceUse(user.retention)}</span>
+                                </span>
+                              )}
+                            </div>
+                          )}
+                          {user.overall && (
+                            <div style={{ marginTop: 4, fontSize: 12, fontVariantNumeric: "tabular-nums", ...SECONDARY }}>
+                              All time: {formatOverall(user.overall)}
+                            </div>
+                          )}
                         </td>
                         <td className="hidden md:table-cell">{renderLastUsed(user)}</td>
                         <td className="hidden xl:table-cell">{renderCreated(user)}</td>

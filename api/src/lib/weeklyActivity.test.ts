@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildWeeks } from "./weeklyActivity";
+import { buildWeeks, summarizeUse } from "./weeklyActivity";
 
 describe("buildWeeks", () => {
   // Wednesday
@@ -24,5 +24,15 @@ describe("buildWeeks", () => {
     expect(thisWeek.activeDays).toBe(2);
     expect(lastWeek.days[6].actions).toBe(2);
     expect(lastWeek.activeDays).toBe(1);
+  });
+});
+
+describe("summarizeUse", () => {
+  it("counts distinct days and actions, including multi-stream", () => {
+    const summary = summarizeUse(
+      [{ userId: "u", day: "2026-03-02", count: 4 }, { userId: "u", day: "2026-03-09", count: 1 }],
+      [{ userId: "u", startedAt: new Date("2026-03-09T10:00:00Z"), usedSeconds: 60 }, { userId: "u", startedAt: new Date("2026-02-01T10:00:00Z"), usedSeconds: 60 }],
+    );
+    expect(summary.get("u")).toEqual({ activeDays: 3, actions: 7, firstUseAt: "2026-02-01" });
   });
 });

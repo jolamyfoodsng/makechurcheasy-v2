@@ -116,3 +116,55 @@ export async function loadWeeklyActivity(db: Db, userIds: string[], weeks: numbe
   const streamsOf = group(streams);
   return new Map(userIds.map((id) => [id, buildWeeks(bucketsOf.get(id) || [], streamsOf.get(id) || [], weeks, now)]));
 }
+
+export interface OverallActivity {
+  /** UTC days with real use. */
+  activeDays: number;
+  actions: number;
+  firstUseAt: string | null;
+}
+
+/** One row per user and day; a multi-stream session counts as one action, as in the weeks. */
+export function summarizeUse(days: Array<{ userId: string; day: string; count: number }>, streams: StreamRow[]): Map<string, OverallActivity> {
+  const seen = new Map<string, { days: Set<string>; actions: number; first: string }>();
+  const add = (userId: string, day: string, count: number) => {
+    const row = seen.get(userId) ?? { days: new Set<string>(), actions: 0, first: day };
+    row.days.add(day);
+    row.actions += count;
+    if (day < row.first) row.first = day;
+    seen.set(userId, row);
+  };
+  for (const d of days) add(String(d.userId), d.day, d.count);
+  for (const s of streams) {
+    const started = new Date(s.startedAt).getTime();
+    if (Number.isFinite(started)) add(String(s.userId), isoDay(started), 1);
+  }
+  return new Map([...seen].map(([id, row]) => [id, { activeDays: row.days.size, actions: row.actions, firstUseAt: row.first }]));
+}
+
+/** All-time use for many users, in two queries. Every requested user gets a row. */
+export async function loadOverallActivity(db: Db, userIds: string[]): Promise<Map<string, OverallActivity>> {
+  if (!userIds.length) return new Map();
+  const idVariants: Array<string | ObjectId> = [
+    ...userIds,
+    ...userIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)),
+  ];
+  const [days, streams] = await Promise.all([
+    db.collection("activity_events").aggregate<{ userId: string; day: string; count: number }>([
+      { $match: { userId: { $in: idVariants }, event: { $in: USE_EVENT_NAMES } } },
+      {
+        $group: {
+          _id: { userId: { $toString: "$userId" }, day: { $dateToString: { format: "%Y-%m-%d", date: "$timestamp" } } },
+          count: { $sum: 1 },
+        },
+      },
+      { $project: { _id: 0, userId: "$_id.userId", day: "$_id.day", count: 1 } },
+    ], { allowDiskUse: true }).toArray(),
+    db.collection("multistream_sessions").find(
+      { userId: { $in: userIds } },
+      { projection: { userId: 1, startedAt: 1, usedSeconds: 1 } },
+    ).toArray() as unknown as Promise<StreamRow[]>,
+  ]);
+  const summary = summarizeUse(days.filter((d) => d.day), streams);
+  return new Map(userIds.map((id) => [id, summary.get(id) ?? { activeDays: 0, actions: 0, firstUseAt: null }]));
+}

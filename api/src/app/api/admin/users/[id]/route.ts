@@ -10,7 +10,7 @@ import { getEffectivePlan } from "@/lib/trial";
 import { logAuditEvent } from "@/lib/auditLog";
 import { loadUserEngagement, scoreUserEngagement } from "@/lib/userEngagement";
 import { findPossibleTrialAccounts } from "@/lib/adminTrialAccountLinks";
-import { loadWeeklyActivity } from "@/lib/weeklyActivity";
+import { loadOverallActivity, loadWeeklyActivity } from "@/lib/weeklyActivity";
 import { loadRealUseTimes } from "@/lib/userRetention";
 
 export async function GET(
@@ -106,6 +106,7 @@ export async function GET(
       graphicsTop,
       realUseMap,
       weekMap,
+      overallMap,
     ] = await Promise.all([
       loadUserEngagement(db, [userIdString]).catch(() => null),
       db.collection("email_logs").countDocuments(emailMatch).catch(() => 0),
@@ -138,6 +139,7 @@ export async function GET(
         .sort({ shownCount: -1, addedCount: -1 }).limit(8).toArray().catch(() => []),
       loadRealUseTimes(db, [userIdString]).catch(() => null),
       loadWeeklyActivity(db, [userIdString], 8).catch(() => null),
+      loadOverallActivity(db, [userIdString]).catch(() => null),
     ]);
     const lastUsed = realUseMap?.get(userIdString)?.lastUseAt || null;
     const engagement = engagementMap?.get(userIdString) || null;
@@ -357,6 +359,7 @@ export async function GET(
       },
       activityScore: engagement ? scoreUserEngagement(engagement) : null,
       activityWeeks: weekMap?.get(userIdString) ?? null,
+      activityOverall: overallMap?.get(userIdString) ?? null,
       engagement: engagement
         ? { day: engagement.day, week: engagement.week, month: engagement.month }
         : null,

@@ -6,7 +6,7 @@ import { checkAllExpiredAdminTemporaryPlans } from "@/lib/adminTemporaryPlan";
 import { checkAndApplyScheduledDowngrade } from "@/lib/scheduledDowngrade";
 import { getEffectivePlan } from "@/lib/trial";
 import { loadUserEngagement, scoreUserEngagement, presentsOf, type UserEngagement } from "@/lib/userEngagement";
-import { loadWeeklyActivity, type ActivityWeek } from "@/lib/weeklyActivity";
+import { loadOverallActivity, type OverallActivity } from "@/lib/weeklyActivity";
 import { classifyRetention, loadRealUseTimes } from "@/lib/userRetention";
 import { hasFutureDate } from "@/lib/adminSegments";
 import { GROWTH_REACTIVATION_CAMPAIGN_KEY } from "@/lib/reactivationAudience";
@@ -202,12 +202,12 @@ export async function GET(req: NextRequest) {
       console.warn("Could not load user engagement:", err);
     }
 
-    // This week and last week, one total each, for the list.
-    let weekMap = new Map<string, ActivityWeek[]>();
+    // All-time use, summarised for the list.
+    let overallMap = new Map<string, OverallActivity>();
     try {
-      weekMap = await loadWeeklyActivity(db, userIds, 2);
+      overallMap = await loadOverallActivity(db, userIds);
     } catch (err) {
-      console.warn("Could not load weekly activity:", err);
+      console.warn("Could not load overall activity:", err);
     }
 
     // The last time each user really used the product (not just opened it): drives "still with us".
@@ -452,13 +452,7 @@ export async function GET(req: NextRequest) {
           }
           : null,
         retention,
-        // Newest first: [this week, last week]. `days` is Monday to Sunday, true when used.
-        weeks: weekMap.get(id)?.map((w) => ({
-          start: w.start,
-          activeDays: w.activeDays,
-          actions: w.actions,
-          days: w.days.map((d) => d.actions > 0),
-        })) ?? null,
+        overall: overallMap.get(id) ?? null,
         engagement30d: engagement
           ? {
             activeDays: engagement.month.activeDays,

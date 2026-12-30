@@ -29,7 +29,7 @@ import type { CountdownConfig, BackgroundSettings, BackgroundType, CountdownText
 // countdownDefaults removed — editBg initialized inline
 import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
 import { createLayoutCountdown } from "../../countdowns/countdownDefaults";
-import { RETIRED_PRESET_IDS, COUNTDOWN_PRESETS } from "../../countdowns/layouts/presets";
+import { RETIRED_PRESET_IDS, COUNTDOWN_PRESETS, countdownDesignName } from "../../countdowns/layouts/presets";
 import { isCountdownLocked, lockedTimeDesignMessage, openFirst } from "../../countdowns/timeLocks";
 import { attachLayoutMode, isLayoutDesign } from "../../countdowns/layoutMode";
 import { isCountdownTextSize } from "../../countdowns/textSize";
@@ -517,7 +517,7 @@ export default function DockCountdownsTab({
   );
 
   /** Background first, then the countdown, on one output. */
-  async function showOnTarget(target: ObsTarget, cd: CountdownConfig, contentUrl: () => string): Promise<void> {
+  async function showOnTarget(target: ObsTarget, cd: CountdownConfig, contentUrl: () => string, keepProgramScene: boolean): Promise<void> {
     // Hide any old countdown text before preparing the new background.
     // This prevents the previous text from appearing over a still-loading background.
     // A design with its own scene (routing off) may still create it, as before.
@@ -537,7 +537,7 @@ export default function DockCountdownsTab({
     await ensureObsSource(target.contentSourceName, contentUrl(), target.sceneName, { setTransform: true });
     if (isPresentationCountdown(target)) {
       await dockObsClient.applyMcePresentationSourceVisibility(COUNTDOWN_SOURCE);
-      await dockObsClient.bringPresentationToPreview().catch(() => { });
+      await dockObsClient.showPresentationAfterSend(undefined, keepProgramScene).catch(() => { });
     }
   }
 
@@ -594,7 +594,7 @@ export default function DockCountdownsTab({
       liveIdRef.current = cd.id;
       setLiveId(cd.id);
       saveLive(cd.id);
-      trackOutputShown("countdown_shown");
+      trackOutputShown("countdown_shown", "dock", { themeName: countdownDesignName(cd) });
     };
     setOutputError("");
     setStarting(true);
@@ -629,7 +629,8 @@ export default function DockCountdownsTab({
       const { error } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
         name: target.sceneName,
         run: async () => {
-          await showOnTarget(target, cd, contentUrl);
+          // With chosen scenes, those are where it shows: the live scene stays as it is.
+          await showOnTarget(target, cd, contentUrl, targets.length > 1);
           markLive();
         },
       }))));
@@ -658,7 +659,8 @@ export default function DockCountdownsTab({
       };
       const { error } = await dockObsClient.liveSend(() => settleRouteSends((added ? getObsTargets(cd, added) : []).map((target) => ({
         name: target.sceneName,
-        run: () => showOnTarget(target, cd, contentUrl),
+        // A Save in Output is not a click to show it: the live scene stays as it is.
+        run: () => showOnTarget(target, cd, contentUrl, true),
       }))));
       // The pages that were already open keep their id, so later changes still reach every output in place.
       if (open?.countdownId === cd.id) {
@@ -765,6 +767,7 @@ export default function DockCountdownsTab({
         hideObsSource(target.backgroundSourceName, target.sceneName),
         hideObsSource(target.contentSourceName, target.sceneName),
       ]));
+      await dockObsClient.returnToSceneBeforeSend().catch(() => { });
     } catch (err) {
       console.warn("[DockCountdowns] Failed to hide OBS sources:", err);
       setOutputError(err instanceof Error ? err.message : String(err));

@@ -23,6 +23,7 @@ import { buildDockBackgroundPresetOverrides, type DockBackgroundPreset } from ".
 import { loadDockFavoriteBibleThemes, loadDockLTFavorites, loadDockTickerFavorites } from "../dock/dockThemeData";
 import { getCountdowns } from "../countdowns/countdownStore";
 import { hideAllCountdowns, sendCountdownToObs } from "../countdowns/countdownObsService";
+import { countdownDesignName } from "../countdowns/layouts/presets";
 import type { CountdownConfig } from "../countdowns/types";
 import { HARDCODED_COUNTDOWNS } from "../dock/tabs/DockCountdownsTab";
 import { loadDockNotes, saveDockNotes, type DockNote } from "../dock/dockNotesStorage";
@@ -1182,7 +1183,8 @@ function saveTickerSettingsPayload(
   return getTickerPresentationStylePayload();
 }
 
-async function showMobileTicker(command: Extract<MobileCommand, { type: "show_ticker" }>) {
+/** Returns the name of the ticker theme it was shown with. */
+async function showMobileTicker(command: Extract<MobileCommand, { type: "show_ticker" }>): Promise<string> {
   const messages = (Array.isArray(command.messages) ? command.messages : [command.ticker_text])
     .map((message) => String(message || "").trim())
     .filter(Boolean)
@@ -1210,6 +1212,7 @@ async function showMobileTicker(command: Extract<MobileCommand, { type: "show_ti
     html,
     position: presentation.settings.position,
   });
+  return presentation.option.name;
 }
 
 function getTickerMessagesPayload() {
@@ -1444,6 +1447,7 @@ async function handleMediaCommand(command: Extract<MobileCommand, { type: "show_
     fitMode: command.fit_mode ?? "cover",
     transition: command.transition ?? "cut",
   });
+  return item;
 }
 
 async function handleMediaToSceneCommand(
@@ -1482,6 +1486,7 @@ async function handleMediaToSceneCommand(
       fitMode: command.fit_mode ?? "cover",
     });
   }
+  return item;
 }
 
 async function handleWorshipNavigation(
@@ -1506,7 +1511,7 @@ async function handleWorshipNavigation(
     slide_text: slide.content,
     section_label: slide.label || `Slide ${slideIndex + 1}`,
   });
-  return { songId: song.id, slideIndex };
+  return { songId: song.id, slideIndex, songTitle: song.metadata.title, section: slide.label };
 }
 
 async function handleBibleCommand(command: Extract<MobileCommand, { type: "show_scripture" }>) {
@@ -1694,7 +1699,8 @@ async function handleBibleCommand(command: Extract<MobileCommand, { type: "show_
   }
 }
 
-async function handleLowerThirdCommand(command: Extract<MobileCommand, { type: "show_lower_third" }>) {
+/** Returns the name of the lower-third theme it was shown with. */
+async function handleLowerThirdCommand(command: Extract<MobileCommand, { type: "show_lower_third" }>): Promise<string> {
   const favoriteIds = await loadDockLTFavorites().catch(() => new Set<string>());
   const favoriteThemes = LT_THEMES.filter((item) => favoriteIds.has(item.id));
   const theme = favoriteThemes.find((item) => item.id === command.theme_id)
@@ -1734,7 +1740,7 @@ async function handleLowerThirdCommand(command: Extract<MobileCommand, { type: "
       name: sceneName,
       run: () => lowerThirdObsService.pushToScene(sceneName, theme, values, true, false, size),
     })));
-    return;
+    return theme.name;
   }
 
   // Match the Dock's default output: when no alternate route is enabled,
@@ -1745,6 +1751,7 @@ async function handleLowerThirdCommand(command: Extract<MobileCommand, { type: "
   } else {
     await lowerThirdObsService.pushToAll(theme, values, true, false, size);
   }
+  return theme.name;
 }
 
 async function handleWorshipSlideCommand(command: Extract<MobileCommand, { type: "show_slide" }>) {
@@ -1822,7 +1829,7 @@ async function runMobileCommand(command: MobileCommand): Promise<unknown> {
       return getCountdownsPayload();
     case "show_countdown":
       await sendCountdownToObs(command.config, true, command.sync);
-      trackOutputShown("countdown_shown", "mobile_remote");
+      trackOutputShown("countdown_shown", "mobile_remote", { themeName: countdownDesignName(command.config) });
       return getCurrentStatePayload();
     case "clear_countdown":
       await hideAllCountdowns();
@@ -1887,7 +1894,7 @@ async function runMobileCommand(command: MobileCommand): Promise<unknown> {
       return getCurrentStatePayload();
     case "show_slide":
       await handleWorshipSlideCommand(command);
-      trackWorshipSongPresented({ source: "mobile_remote" });
+      trackWorshipSongPresented({ songTitle: command.song_title, section: command.section_label, source: "mobile_remote" });
       return getCurrentStatePayload();
     case "clear_worship":
       await dockObsClient.clearWorshipLyrics();
@@ -1895,30 +1902,30 @@ async function runMobileCommand(command: MobileCommand): Promise<unknown> {
     case "next_slide":
     case "prev_slide": {
       const result = await handleWorshipNavigation(command);
-      trackWorshipSongPresented({ source: "mobile_remote" });
-      return result;
+      trackWorshipSongPresented({ songTitle: result.songTitle, section: result.section, source: "mobile_remote" });
+      return { songId: result.songId, slideIndex: result.slideIndex };
     }
-    case "show_media":
-      await handleMediaCommand(command);
-      trackMediaPresented({ type: "library", source: "mobile_remote" });
+    case "show_media": {
+      const shown = await handleMediaCommand(command);
+      trackMediaPresented({ type: shown.type, mediaName: shown.name, source: "mobile_remote" });
       return getCurrentStatePayload();
-    case "send_media_to_scene":
-      await handleMediaToSceneCommand(command);
-      trackMediaPresented({ type: "scene", source: "mobile_remote" });
+    }
+    case "send_media_to_scene": {
+      const sent = await handleMediaToSceneCommand(command);
+      trackMediaPresented({ type: sent.type, mediaName: sent.name, source: "mobile_remote" });
       return getCurrentStatePayload();
+    }
     case "clear_media":
       await dockObsClient.clearMedia();
       return getCurrentStatePayload();
     case "show_ticker":
-      await showMobileTicker(command);
-      trackOutputShown("ticker_shown", "mobile_remote");
+      trackOutputShown("ticker_shown", "mobile_remote", { themeName: await showMobileTicker(command) });
       return getCurrentStatePayload();
     case "clear_ticker":
       await dockObsClient.clearTicker();
       return getCurrentStatePayload();
     case "show_lower_third":
-      await handleLowerThirdCommand(command);
-      trackOutputShown("lower_third_shown", "mobile_remote");
+      trackOutputShown("lower_third_shown", "mobile_remote", { themeName: await handleLowerThirdCommand(command) });
       return getCurrentStatePayload();
     case "get_lower_third_themes":
       return getLowerThirdThemesPayload();

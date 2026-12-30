@@ -15,7 +15,10 @@ export interface ActivityRow {
   trialDaysLeft: number | null;
 }
 
-/** "Showed a Bible verse" twenty times in a row is one row with ×20, so the steps around it stay readable. */
+/**
+ * The same thing twenty times in a row is one row with ×20, so the steps around it stay readable.
+ * Two different verses, songs, themes or problems are different things: each keeps its own row.
+ */
 export function toActivityRows(events: ActivityEvent[]): ActivityRow[] {
   const rows: ActivityRow[] = [];
   events.forEach((event, index) => {
@@ -32,11 +35,9 @@ export function toActivityRows(events: ActivityEvent[]): ActivityRow[] {
     };
     const previous = rows[rows.length - 1];
     const sameThing = previous && previous.title === row.title && previous.tone === row.tone && !row.screenshotUrl && !previous.screenshotUrl
-      // Two different problems, or two different setup facts, must both be seen.
-      && (row.tone === "use" || previous.detail === row.detail);
+      && previous.detail === row.detail;
     if (sameThing) {
       previous.count += 1;
-      if (previous.detail !== row.detail) previous.detail = "";
     } else {
       rows.push(row);
     }

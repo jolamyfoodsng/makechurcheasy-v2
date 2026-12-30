@@ -1817,7 +1817,10 @@ function DockBibleTab({
       };
     });
     return sendToPresentationAndScenes({
-      presentation: route.syncPresentation ? () => dockObsClient.pushBible(data, options) : undefined,
+      presentation: route.syncPresentation
+        // The chosen scenes are where this shows, so the live scene stays as it is.
+        ? () => dockObsClient.pushBible(data, { ...options, keepProgramScene: true })
+        : undefined,
       scenes: () => dockObsClient.pushBibleToScenes(sceneSends),
       onSceneError: setActionError,
     });
@@ -1840,7 +1843,7 @@ function DockBibleTab({
       const live = lastSentRef.current;
       if (!live || !added) return;
       try {
-        await pushBibleToConfiguredOutput(live, undefined, { route: added });
+        await pushBibleToConfiguredOutput(live, { keepProgramScene: true }, { route: added });
       } catch (error) {
         setActionError(error instanceof Error ? error.message : String(error));
       }
@@ -2154,6 +2157,20 @@ function DockBibleTab({
   const overlayModeRef = useRef(overlayMode);
   const selectedBibleThemeRef = useRef(selectedBibleTheme);
   const selectedLowerThirdThemeRef = useRef(selectedLowerThirdTheme);
+  /** Records which verse, version and theme went on screen for the admin's activity list. Never the words. */
+  const trackShownVerse = useCallback((shown: Record<string, unknown>) => {
+    const columns = (shown.compare as { columns?: Array<Record<string, unknown>> } | undefined)?.columns ?? [];
+    const refOf = (item: Record<string, unknown>) => `${item.book} ${item.chapter}:${item.verseRange || item.verse}`;
+    const versions = [shown.translationA, shown.translationB].filter(Boolean).join("/");
+    const theme = [selectedBibleThemeRef.current, selectedLowerThirdThemeRef.current, ...BUILTIN_THEMES]
+      .find((item) => item.id === shown.theme);
+    trackBiblePresent({
+      ref: shown.compareMode === "passages" && columns.length > 0 ? columns.map(refOf).join(" / ") : refOf(shown),
+      translation: shown.compareEnabled && versions ? versions : String(shown.translation ?? ""),
+      overlayMode: shown.overlayMode === "lower-third" ? "lower-third" : "fullscreen",
+      themeName: theme?.name,
+    });
+  }, []);
   const backgroundPresetRef = useRef(backgroundPreset);
   const liveFullscreenThemeSettingsRef = useRef<BibleThemeSettings | null>(null);
   const liveLowerThirdThemeSettingsRef = useRef<BibleThemeSettings | null>(null);
@@ -3578,6 +3595,7 @@ function DockBibleTab({
     reveal = false,
     draftsOverride,
     awaitFontFit = false,
+    restyleOnly = false,
     overlayMode: overlayModeOverride,
   }: {
     lineCount: number;
@@ -3587,6 +3605,7 @@ function DockBibleTab({
     reveal?: boolean;
     draftsOverride?: ComparePassageDraft[];
     awaitFontFit?: boolean;
+    restyleOnly?: boolean;
     overlayMode?: OverlayMode;
   }): Promise<DockOverlayFontFitMeasurement | null | undefined> => {
     if (!translationsLoaded) return null;
@@ -3704,7 +3723,7 @@ function DockBibleTab({
 
       if (presentationLinkMode) {
         if (visibilityEpoch === visibilityEpochRef.current) setBibleOverlayVisible(true);
-        trackBiblePresent(first.verseText);
+        trackShownVerse(stageData);
         return null;
       }
 
@@ -3723,7 +3742,7 @@ function DockBibleTab({
         translationA: stageData.translationA,
         translationB: stageData.translationB,
       };
-      const fitOptions = awaitFontFit ? { waitForFit: true } : undefined;
+      const fitOptions = { waitForFit: awaitFontFit, keepProgramScene: restyleOnly };
       const pushLive = () => hasSceneRoute
         ? pushBibleToConfiguredOutput(stageData as unknown as DockBiblePushData, fitOptions)
         : liveOverlayMode === "lower-third"
@@ -3733,7 +3752,7 @@ function DockBibleTab({
       const measurement = await pushLive();
       if (requestId !== liveVerseRequestIdRef.current || visibilityEpoch !== visibilityEpochRef.current) return;
       setBibleOverlayVisible(true);
-      trackBiblePresent(first.verseText);
+      trackShownVerse(stageData);
       return measurement;
     } catch (error) {
       if (requestId !== liveVerseRequestIdRef.current) return;
@@ -4082,6 +4101,8 @@ function DockBibleTab({
         awaitFontFit?: boolean;
         compareTranslationsOverride?: { translationA: string; translationB: string };
         bypassSceneRoute?: boolean;
+        /** The verse is only being redrawn with a new look, so the live scene must not change. */
+        restyleOnly?: boolean;
         /** Show this text instead of the verse (one part of a verse that was split). */
         textOverride?: string;
       },
@@ -4110,6 +4131,7 @@ function DockBibleTab({
             themeOverride: options?.themeOverride,
             reveal: options?.reveal !== false,
             awaitFontFit: options?.awaitFontFit,
+            restyleOnly: options?.restyleOnly,
             overlayMode: liveOverlayMode,
           });
         }
@@ -4130,6 +4152,7 @@ function DockBibleTab({
             reveal: options?.reveal !== false,
             draftsOverride: nextDrafts,
             awaitFontFit: options?.awaitFontFit,
+            restyleOnly: options?.restyleOnly,
             overlayMode: liveOverlayMode,
           });
         }
@@ -4394,7 +4417,7 @@ function DockBibleTab({
 
       if (presentationLinkMode) {
         if (visibilityEpoch === visibilityEpochRef.current) setBibleOverlayVisible(true);
-        trackBiblePresent(selection.text);
+        trackShownVerse(stageData);
         if (shouldRecordHistory && book && chapter && verse) {
           recordBibleHistory(book, chapter, verse, selection.text);
         }
@@ -4416,7 +4439,7 @@ function DockBibleTab({
         translationA: (stageData.translationA as string | undefined) ?? (shouldCompareTranslations ? effectiveTranslationA : undefined),
         translationB: (stageData.translationB as string | undefined) ?? (shouldCompareTranslations ? effectiveTranslationB : undefined),
       };
-      const fitOptions = options?.awaitFontFit ? { waitForFit: true } : undefined;
+      const fitOptions = { waitForFit: Boolean(options?.awaitFontFit), keepProgramScene: options?.restyleOnly };
       const effectiveUseSceneRoute = hasSceneRoute && !options?.bypassSceneRoute;
       const pushLive = () => effectiveUseSceneRoute
         ? pushBibleToConfiguredOutput(stageData as unknown as DockBiblePushData, fitOptions)
@@ -4437,7 +4460,7 @@ function DockBibleTab({
           const measurement = await pushLive();
           if (requestId !== liveVerseRequestIdRef.current || visibilityEpoch !== visibilityEpochRef.current) return measurement;
           setBibleOverlayVisible(true);
-          trackBiblePresent(selection.text);
+          trackShownVerse(stageData);
           return measurement;
         } catch (err) {
           if (requestId === liveVerseRequestIdRef.current) {
@@ -4451,7 +4474,7 @@ function DockBibleTab({
         .then(() => {
           if (requestId !== liveVerseRequestIdRef.current || visibilityEpoch !== visibilityEpochRef.current) return;
           setBibleOverlayVisible(true);
-          trackBiblePresent(selection.text);
+          trackShownVerse(stageData);
         })
         .catch(async (err) => {
           if (requestId !== liveVerseRequestIdRef.current) return;
@@ -4463,7 +4486,7 @@ function DockBibleTab({
               await pushLive();
               if (requestId !== liveVerseRequestIdRef.current || visibilityEpoch !== visibilityEpochRef.current) return;
               setBibleOverlayVisible(true);
-              trackBiblePresent(selection.text);
+              trackShownVerse(stageData);
               return;
             } catch (retryErr) {
               message = retryErr instanceof Error ? retryErr.message : String(retryErr);
@@ -4579,6 +4602,7 @@ function DockBibleTab({
       referenceVersionVisible: effectiveReferenceVersionVisible,
       recordHistory: false,
       preserveComparePassages: true,
+      restyleOnly: true,
       awaitFontFit: true,
       ...(isSceneProfileSave ? {} : {
         themeOverride: {
@@ -4630,6 +4654,7 @@ function DockBibleTab({
       referenceVersionVisible,
       recordHistory: false,
       preserveComparePassages: true,
+      restyleOnly: true,
     });
   }, [
     activeColumnIndex,
@@ -6968,7 +6993,7 @@ function DockBibleTab({
       });
       if (presentationLinkMode) {
         if (visibilityEpoch === visibilityEpochRef.current) setBibleOverlayVisible(true);
-        trackBiblePresent(selA.text);
+        trackShownVerse(stageData);
         return;
       }
       ensureObsConnected()
@@ -6976,7 +7001,7 @@ function DockBibleTab({
         .then(() => {
           if (visibilityEpoch !== visibilityEpochRef.current) return;
           setBibleOverlayVisible(true);
-          trackBiblePresent(selA.text);
+          trackShownVerse(stageData);
         })
         .catch((err) => {
           const message = err instanceof Error ? err.message : String(err);
@@ -7111,7 +7136,7 @@ function DockBibleTab({
     });
     if (presentationLinkMode) {
       if (visibilityEpoch === visibilityEpochRef.current) setBibleOverlayVisible(true);
-      trackBiblePresent(first.text);
+      trackShownVerse(stageData);
       setShowComparePopover(false);
       return;
     }
@@ -7120,7 +7145,7 @@ function DockBibleTab({
       .then(() => {
         if (visibilityEpoch !== visibilityEpochRef.current) return;
         setBibleOverlayVisible(true);
-        trackBiblePresent(first.text);
+        trackShownVerse(stageData);
       })
       .catch((err) => {
         const message = err instanceof Error ? err.message : String(err);
@@ -7206,6 +7231,7 @@ function DockBibleTab({
         referenceVersionVisible,
         recordHistory: false,
         preserveComparePassages: true,
+        restyleOnly: true,
       });
     } else {
       setModeRefreshNonce((current) => current + 1);
@@ -8047,6 +8073,7 @@ function DockBibleTab({
       referenceFormat: format,
       referenceVersionVisible: versionVisible,
       preserveComparePassages: true,
+      restyleOnly: true,
     });
   }, [
     activeColumnIndex,

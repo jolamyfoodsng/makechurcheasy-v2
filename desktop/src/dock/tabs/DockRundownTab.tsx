@@ -36,6 +36,8 @@ import {
   formatDuration,
 } from "../../countdowns/rundownEngine";
 import { buildRundownPayload, resolveDesign, rundownBackgroundUrl, rundownOverlayUrl } from "../../countdowns/rundownOverlay";
+import { countdownDesignName } from "../../countdowns/layouts/presets";
+import { trackOutputShown } from "../../services/tracking";
 import { loadRundowns } from "../../countdowns/rundownStore";
 import type { Rundown, RundownLiveState, RundownMessage } from "../../countdowns/rundownTypes";
 import type { CountdownConfig } from "../../countdowns/types";
@@ -172,7 +174,7 @@ export default function DockRundownTab({
 
   // ── OBS push (serialized so the latest state always wins) ────────────────
 
-  const pushToObs = useCallback((state: RundownLiveState, mode: "show" | "update") => {
+  const pushToObs = useCallback((state: RundownLiveState, mode: "show" | "update", goLive = false) => {
     pushChainRef.current = pushChainRef.current.then(async () => {
       if (presentationLinkMode || !state.timer) return;
       try {
@@ -205,7 +207,7 @@ export default function DockRundownTab({
             await ensureRundownSource(target.contentSourceName, url, target.sceneName, { setTransform: mode === "show" });
             if (targetsIncludePresentationContent([target])) {
               await applyPresentationVisibility();
-              if (mode === "show") await dockObsClient.bringPresentationToPreview().catch(() => { });
+              if (mode === "show") await dockObsClient.showPresentationAfterSend(undefined, !goLive || targets.length > 1).catch(() => { });
             }
           },
         }))));
@@ -231,6 +233,7 @@ export default function DockRundownTab({
           hideRundownSource(target.backgroundSourceName, target.sceneName).catch(() => { }),
           hideRundownSource(target.contentSourceName, target.sceneName).catch(() => { }),
         ]));
+        await dockObsClient.returnToSceneBeforeSend().catch(() => { });
       } catch (err) {
         console.warn("[DockRundown] Failed to hide from OBS:", err);
       }
@@ -343,7 +346,9 @@ export default function DockRundownTab({
     setOnStream(true);
     if (st) {
       writePersisted({ live: st, onStream: true });
-      pushToObs(st, "show");
+      // Only this click changes the live scene. A timer that moves on by itself must not.
+      pushToObs(st, "show", true);
+      trackOutputShown("rundown_shown", "dock", { themeName: countdownDesignName(resolveDesign(st.timer?.designId, designsRef.current)) });
     }
   };
 

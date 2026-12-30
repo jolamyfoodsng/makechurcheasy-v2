@@ -122,4 +122,102 @@ describe("Studio Mode preview", () => {
     await client.bringPresentationToPreview("bible");
     expect(preview).toBe(PRESENTATION);
   });
+
+  describe("with Studio Mode off", () => {
+    let program: string;
+
+    beforeEach(() => {
+      studioMode = false;
+      program = "Camera 1";
+      stub("pushBibleInternal", vi.fn(async () => null));
+      stub("waitForSceneMatch", vi.fn(async () => { }));
+      const answer = client.call;
+      stub("call", vi.fn(async (method: string, payload: Record<string, unknown> = {}) => {
+        if (method === "SetCurrentProgramScene") program = String(payload.sceneName);
+        const result = await answer(method, payload);
+        return method === "GetCurrentProgramScene" ? { currentProgramSceneName: program } : result;
+      }));
+    });
+
+    it.each(["fullscreen", "lower-third"])("a click puts a %s verse on the live scene", async (overlayMode) => {
+      await client.pushBible({ ...verse, overlayMode });
+      expect(program).toBe(PRESENTATION);
+      expect(client._programSceneBeforePush.get("bible")).toBe("Camera 1");
+    });
+
+    it("asks OBS nothing more for the next verses", async () => {
+      await client.pushBible(verse);
+      await client.pushBible(verse);
+      calls = [];
+      await client.pushBible(verse);
+      expect(calls).toHaveLength(0);
+    });
+
+    it("brings the verse back after the operator cut to another camera, and remembers that camera", async () => {
+      await client.pushBible(verse);
+      program = "Camera 2";
+      client._programSceneCache = null;
+      await client.pushBible(verse);
+      expect(program).toBe(PRESENTATION);
+      expect(client._programSceneBeforePush.get("bible")).toBe("Camera 2");
+    });
+
+    it("leaves the live scene alone for a design change, a background or one chosen scene", async () => {
+      await client.pushBible(verse, { keepProgramScene: true });
+      await client.pushBible({ ...verse, backgroundOnly: true });
+      await client.pushBible({ ...verse, targetScene: "Camera 2" });
+      expect(program).toBe("Camera 1");
+    });
+
+    it.each([PRESENTATION, `MV: Multiview 1 box - ${PRESENTATION}`])("stays on a live Multi-View that holds %s", async (source) => {
+      program = "MV: Multiview 1";
+      scenes[program] = ["Camera 1", source];
+      await client.pushBible(verse);
+      expect(program).toBe("MV: Multiview 1");
+    });
+
+    it("a clock goes live, and clearing it returns only when nothing else is showing", async () => {
+      stub("readRestoreOriginalScene", () => true);
+      await client.pushTimeOverlayToScene({ mode: "clock" }, PRESENTATION);
+      expect(program).toBe(PRESENTATION);
+      scenes[PRESENTATION] = ["Countdown - MCE Presentation"];
+      await client.returnToSceneBeforeSend();
+      expect(program).toBe(PRESENTATION);
+      scenes[PRESENTATION] = ["Camera 1"];
+      await client.returnToSceneBeforeSend();
+      expect(program).toBe("Camera 1");
+    });
+
+    it("clearing a clock never moves a camera put live since, or anything with the setting off", async () => {
+      stub("readRestoreOriginalScene", () => false);
+      await client.pushTimeOverlayToScene({ mode: "clock" }, PRESENTATION);
+      await client.returnToSceneBeforeSend();
+      expect(program).toBe(PRESENTATION);
+      stub("readRestoreOriginalScene", () => true);
+      program = "Camera 2";
+      await client.returnToSceneBeforeSend();
+      expect(program).toBe("Camera 2");
+    });
+
+    it("a clock also sent to chosen scenes leaves the live scene alone", async () => {
+      await client.pushTimeOverlayToScene({ mode: "clock" }, PRESENTATION, { keepProgramScene: true });
+      expect(program).toBe("Camera 1");
+    });
+
+    it("leaves the live scene alone when OBS does not say whether Studio Mode is on", async () => {
+      const answer = client.call;
+      stub("call", vi.fn(async (method: string, payload?: Record<string, unknown>) => {
+        if (method === "GetStudioModeEnabled") throw new Error("timeout");
+        return answer(method, payload);
+      }));
+      await client.pushBible(verse);
+      expect(program).toBe("Camera 1");
+    });
+
+    it("leaves the live scene alone when the verse could not be sent", async () => {
+      stub("pushBibleInternal", vi.fn(async () => { throw new Error("no source"); }));
+      await expect(client.pushBible(verse)).rejects.toThrow("no source");
+      expect(program).toBe("Camera 1");
+    });
+  });
 });

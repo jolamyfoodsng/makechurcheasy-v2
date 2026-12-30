@@ -2924,6 +2924,7 @@ function DockWorshipTab({
 
       return {
         section,
+        themeName: theme.name,
         stageItem: {
           type: "worship" as const,
           label: stageItemLabel(selectedSong, section, selectedSongDisplayTitle),
@@ -3044,11 +3045,17 @@ function DockWorshipTab({
       setVisibleIdx(idx);
 
       onStage(payload.stageItem);
+      const trackShown = () => trackWorshipSongPresented({
+        songTitle: payload.obsData.songTitle,
+        section: payload.section.label,
+        overlayMode: payload.obsData.overlayMode,
+        themeName: payload.themeName,
+      });
 
       if (presentationLinkMode) {
         setWorshipOverlayVisible(true);
         track("song_presented");
-        trackWorshipSongPresented();
+        trackShown();
         return;
       }
 
@@ -3092,7 +3099,7 @@ function DockWorshipTab({
           if (requestId !== liveSectionRequestIdRef.current || visibilityEpoch !== visibilityEpochRef.current) return;
           setWorshipOverlayVisible(true);
           track("song_presented");
-          trackWorshipSongPresented();
+          trackShown();
         })
         .catch((err) => {
           if (requestId !== liveSectionRequestIdRef.current) return;

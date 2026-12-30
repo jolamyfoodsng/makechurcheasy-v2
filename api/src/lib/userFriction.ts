@@ -14,7 +14,7 @@ import { COLLECTIONS } from "./db";
 import { CORE_USE_EVENTS } from "./activation";
 import { PROBLEM_EVENTS, problemAreaLabel } from "./activityDescribe";
 
-const SHOWN_EVENTS = [...Array.from(CORE_USE_EVENTS), "note_shown", "countdown_shown", "ticker_shown", "lower_third_shown", "broadcast_graphic_shown"];
+const SHOWN_EVENTS = [...Array.from(CORE_USE_EVENTS), "note_shown", "countdown_shown", "clock_shown", "rundown_shown", "ticker_shown", "lower_third_shown", "broadcast_graphic_shown"];
 const OPENED_APP_EVENTS = ["first_app_open", "app_started", "user_login", "device_paired", "onboarding_started"];
 const SETUP_DONE_EVENTS = ["onboarding_completed", "onboarding_skipped"];
 const MAX_STUCK_LISTED = 30;

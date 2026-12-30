@@ -154,12 +154,22 @@ const STUDIO_SHOWN_EVENT = {
 
 /**
  * Something was put on the Studio output. It uses the same event names as the Dock (marked with where
- * it came from), so Studio churches count in the usage numbers too. No titles or text are sent.
+ * it came from), so Studio churches count in the usage numbers too. `details` says which verse, song,
+ * file and theme (see the privacy note in tracking.ts); the words themselves are never sent.
  */
-export function trackStudioShown(module: keyof typeof STUDIO_SHOWN_EVENT, overlayMode?: string, mediaType?: string): void {
+export function trackStudioShown(
+  module: keyof typeof STUDIO_SHOWN_EVENT,
+  overlayMode?: string,
+  mediaType?: string,
+  details: { ref?: string; translation?: string; songTitle?: string; section?: string; mediaName?: string; themeName?: string } = {},
+): void {
+  const known = Object.entries(details)
+    .map(([key, value]) => [key, (value ?? "").replace(/\s+/g, " ").trim().slice(0, 80)])
+    .filter(([, value]) => value);
   trackUseEvent(STUDIO_SHOWN_EVENT[module], {
     source: "studio",
     ...(module === "media" ? { type: mediaType || "unknown" } : overlayMode ? { overlayMode } : {}),
+    ...Object.fromEntries(known),
   });
 }
 

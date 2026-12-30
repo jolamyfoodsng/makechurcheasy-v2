@@ -24,7 +24,11 @@ export async function POST(req: NextRequest) {
       : "first_use";
     const userId = authUser.mongoUser._id.toString();
 
-    await recordActivationEvent(userId, event, { source: "trial_activation" });
+    // The app also sends "obs_connected" to /api/tracking/event; saving it here too counted one
+    // connection twice in the user's activity.
+    if (event !== "obs_connected") {
+      await recordActivationEvent(userId, event, { source: "trial_activation" });
+    }
     const result = await activateDeferredTrial(userId, event);
 
     return NextResponse.json({

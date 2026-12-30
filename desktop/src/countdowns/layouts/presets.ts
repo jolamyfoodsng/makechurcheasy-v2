@@ -667,6 +667,11 @@ export const COUNTDOWN_PRESETS: CountdownPreset[] = [
   },
 ];
 
+/** The built-in style a countdown uses, by name. Empty for one made from scratch: its title is the church's own words. */
+export function countdownDesignName(config: { presetId?: string }): string {
+  return countdownPresetById(config.presetId)?.name ?? "";
+}
+
 export function countdownPresetById(id: string | undefined | null): CountdownPreset | undefined {
   return COUNTDOWN_PRESETS.find((p) => p.id === id);
 }

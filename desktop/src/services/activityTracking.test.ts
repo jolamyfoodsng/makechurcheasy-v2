@@ -75,12 +75,14 @@ describe("activityTracking", () => {
     expect(sent()[0].event).toBe("obs_dock_opened");
   });
 
-  it("marks Studio use and sends no text", () => {
+  it("marks Studio use and says what was shown", () => {
     trackStudioShown("bible", "lower-third");
     trackStudioShown("media", "fullscreen", "video");
+    trackStudioShown("worship", "fullscreen", undefined, { songTitle: "Amazing Grace", section: "Chorus", themeName: undefined });
     expect(sent().map((e) => [e.event, e.properties])).toEqual([
       ["bible_present", { source: "studio", overlayMode: "lower-third" }],
       ["media_presented", { source: "studio", type: "video" }],
+      ["worship_song_presented", { source: "studio", overlayMode: "fullscreen", songTitle: "Amazing Grace", section: "Chorus" }],
     ]);
   });
 });

@@ -13,6 +13,7 @@ import { readNativeDockSetting, writeNativeDockSetting } from "../../services/lo
 import DockCountdownsTab from "./DockCountdownsTab";
 import { CLOCK_TEMPLATES, isSvgClockTheme, renderClockScene } from "../clockFaces";
 import { showUpgradeModal } from "../dockEntitlement";
+import { trackOutputShown } from "../../services/tracking";
 import { isClockDesignLocked, lockedTimeDesignMessage } from "../../countdowns/timeLocks";
 import {
   DOCK_TIME_LOWER_THIRD_SOURCE_NAME,
@@ -989,10 +990,19 @@ export default function DockTimeTab({
             : { ...packet, mode: target.mode, timestamp: Date.now() };
           await dockObsClient.pushTimeOverlayToScene(targetPacket, target.sceneName, {
             sourceName: target.sourceName,
+            // With chosen scenes, those are where it shows. A Save in Output (`route`) is not a click to show it.
+            keepProgramScene: targets.length > 1 || Boolean(route),
           });
         },
       }))));
-      if (sent.length > 0) setLiveTool(tool);
+      if (sent.length > 0) {
+        setLiveTool(tool);
+        // A Save in Output (`route`) only adds a scene: nothing new was shown.
+        if (!route) {
+          const clockTheme = CLOCK_THEMES.find((theme) => theme.id === packet.clock?.theme);
+          trackOutputShown(tool === "clock" ? "clock_shown" : "countdown_shown", "dock", { themeName: clockTheme?.name, overlayMode: packet.mode });
+        }
+      }
       if (failed) throw new Error(failed);
       setNotice(t("time.sent", "Time card is live in OBS."));
     } catch (publishError) {
@@ -1026,6 +1036,7 @@ export default function DockTimeTab({
         dockObsClient.clearTimeOverlayFromScene(DOCK_PRESENTATION_SCENE_NAME, { sourceName: DOCK_TIME_SOURCE_NAME }),
         dockObsClient.clearTimeOverlayFromScene(DOCK_PRESENTATION_SCENE_NAME, { sourceName: DOCK_TIME_LOWER_THIRD_SOURCE_NAME }),
       ]);
+      await dockObsClient.returnToSceneBeforeSend().catch(() => { });
 
       setLiveTool(null);
       setNotice(t("time.cleared", "Time card cleared from OBS."));

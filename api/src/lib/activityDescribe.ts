@@ -20,7 +20,8 @@ type Props = Record<string, unknown>;
 
 const text = (props: Props, key: string): string => {
   const value = props[key];
-  return typeof value === "string" ? value.trim() : typeof value === "number" ? String(value) : "";
+  // Anyone can post an event, so nothing longer than a sentence or two reaches the page.
+  return typeof value === "string" ? value.trim().slice(0, 300) : typeof value === "number" ? String(value) : "";
 };
 const join = (...parts: Array<string | false | null | undefined>): string => parts.filter(Boolean).join(" · ");
 
@@ -75,6 +76,17 @@ const LAYOUT = (props: Props): string => {
   return mode === "lower-third" ? "Lower third" : mode === "fullscreen" ? "Full screen" : "";
 };
 
+/** The theme or design it was shown with. App versions before 4.3.29 did not send it. */
+const THEME = (props: Props): string => (text(props, "themeName") ? `Theme: ${text(props, "themeName")}` : "");
+const DESIGN = (props: Props): string => (text(props, "themeName") ? `Design: ${text(props, "themeName")}` : "");
+
+/** "John 3:16 (KJV)" */
+const VERSE = (props: Props): string => {
+  const ref = text(props, "ref");
+  const version = text(props, "translation");
+  return ref && version && !ref.includes(`(${version})`) ? `${ref} (${version})` : ref || version;
+};
+
 const plural = (n: number, one: string, many: string) => `${n.toLocaleString("en-GB")} ${n === 1 ? one : many}`;
 
 function duration(seconds: number): string {
@@ -103,7 +115,6 @@ const FIXED: Record<string, [string, ActivityTone]> = {
   worship_song_created: ["Created a song", "use"],
   worship_presentation_created: ["Created a song presentation", "use"],
   voice_session_started: ["Started Verse AI listening", "use"],
-  sts_push_to_live: ["Sent a Verse AI verse to the screen", "use"],
   first_use_started: ["Started using the app for the first time", "use"],
   first_use: ["Used the app for the first time", "use"],
   first_presentation_screenshot: ["First time on screen: screenshot saved", "use"],
@@ -187,18 +198,21 @@ export function describeActivity(event: string, rawProps?: unknown): ActivityDes
     case "bible_search":
       return say(`Searched the Bible${from(props)}`, "use", text(props, "version") ? `Version: ${text(props, "version")}` : "");
     case "bible_present":
-      return say(`Showed a Bible verse${from(props)}`, "use", join(text(props, "ref"), text(props, "translation"), LAYOUT(props)));
+      return say(`Showed a Bible verse${from(props)}`, "use", join(VERSE(props), THEME(props), LAYOUT(props)));
     case "worship_song_presented":
-      return say(`Showed song words${from(props)}`, "use", join(text(props, "songTitle"), LAYOUT(props)));
+      return say(`Showed song words${from(props)}`, "use", join(text(props, "songTitle"), text(props, "section"), THEME(props), LAYOUT(props)));
     case "media_presented": {
       const type = text(props, "type");
       const what = type === "image" ? "a picture" : type === "video" ? "a video" : type === "audio" ? "audio" : "a picture or video";
-      return say(`${type === "audio" ? "Played" : "Showed"} ${what}${from(props)}`, "use");
+      return say(`${type === "audio" ? "Played" : "Showed"} ${what}${from(props)}`, "use", text(props, "mediaName"));
     }
-    case "note_shown": return say(`Showed notes${from(props)}`, "use", LAYOUT(props));
-    case "countdown_shown": return say(`Showed a countdown${from(props)}`, "use");
-    case "ticker_shown": return say(`Showed a ticker${from(props)}`, "use");
-    case "lower_third_shown": return say(`Showed a lower third${from(props)}`, "use");
+    case "note_shown": return say(`Showed notes${from(props)}`, "use", join(THEME(props), LAYOUT(props)));
+    case "countdown_shown": return say(`Showed a countdown${from(props)}`, "use", join(DESIGN(props), LAYOUT(props)));
+    case "clock_shown": return say(`Showed a clock${from(props)}`, "use", join(DESIGN(props), LAYOUT(props)));
+    case "rundown_shown": return say(`Showed a rundown timer${from(props)}`, "use", DESIGN(props));
+    case "sts_push_to_live": return say("Sent a Verse AI verse to the screen", "use", join(VERSE(props), THEME(props), LAYOUT(props)));
+    case "ticker_shown": return say(`Showed a ticker${from(props)}`, "use", DESIGN(props));
+    case "lower_third_shown": return say(`Showed a lower third${from(props)}`, "use", DESIGN(props));
     case "broadcast_graphic_shown": return say("Showed a broadcast graphic", "use", text(props, "name"));
     case "broadcast_graphic_added_to_obs": return say("Added a broadcast graphic to the Dock", "use", text(props, "name"));
     case "first_presentation":

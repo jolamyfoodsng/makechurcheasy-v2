@@ -4,6 +4,8 @@ import {
   trackBiblePresent,
   trackWorshipSongPresented,
   trackMediaPresented,
+  trackOutputShown,
+  trackStsPushToLive,
   trackOverlayModeSwitched,
   trackFirstAppOpen,
 } from "./tracking";
@@ -135,6 +137,23 @@ describe("Tracking Service", () => {
       overlayMode: "lower-third",
       hasLyrics: true,
     });
+  });
+
+  it("says which theme and song part was used, and never sends verse text", () => {
+    trackBiblePresent({ ref: "John 3:16 / Romans 8:28", translation: "KJV/NIV", overlayMode: "lower-third", themeName: "  Royal\n Purple " });
+    trackBiblePresent("For God so loved the world, that he gave his only begotten Son");
+    trackWorshipSongPresented({ songTitle: "Amazing Grace", section: "Verse 1", themeName: "x".repeat(200) });
+    trackOutputShown("clock_shown", "dock", { themeName: "Wall Clock", overlayMode: "fullscreen" });
+    trackStsPushToLive({ ref: "John 3:16", translation: "KJV", overlayMode: "fullscreen", themeName: "Classic" });
+    const sent = fetchMock.mock.calls.map((c) => JSON.parse(c[1].body as string)).filter((b) => b.properties);
+    const of = (event: string) => sent.filter((b) => b.event === event).map((b) => b.properties);
+    expect(of("bible_present")[0]).toMatchObject({ ref: "John 3:16 / Romans 8:28", translation: "KJV/NIV", themeName: "Royal Purple" });
+    expect(of("bible_present")[1].ref).toBe("");
+    expect(JSON.stringify(sent)).not.toContain("God so loved");
+    expect(of("worship_song_presented")[0].section).toBe("Verse 1");
+    expect(of("worship_song_presented")[0].themeName).toHaveLength(80);
+    expect(of("clock_shown")[0]).toMatchObject({ source: "dock", themeName: "Wall Clock", overlayMode: "fullscreen" });
+    expect(of("sts_push_to_live")[0]).toEqual({ ref: "John 3:16", translation: "KJV", overlayMode: "fullscreen", themeName: "Classic" });
   });
 
   it("trackMediaPresented tracks media type and name", () => {

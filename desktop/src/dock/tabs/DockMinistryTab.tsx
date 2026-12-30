@@ -27,7 +27,7 @@ import { BROADCAST_GRAPHICS_CATALOG_UPDATED_EVENT } from "../../services/broadca
 import { BROADCAST_GRAPHICS_UPDATED_EVENT, buildSavedGraphicTheme } from "../../services/broadcastGraphicsStorage";
 import { FAVORITE_THEMES_UPDATED_EVENT } from "../../services/favoriteThemes";
 import { dockClient } from "../../services/dockBridge";
-import { trackGraphicUsage } from "../../services/tracking";
+import { trackGraphicUsage, trackOutputShown } from "../../services/tracking";
 import type { LowerThirdTheme } from "../../lowerthirds/types";
 import type { LTSize } from "../../lowerthirds/types";
 import { applyTextCase, TEXT_CASE_CONVERSIONS } from "../../lowerthirds/textStyle";
@@ -915,7 +915,7 @@ export default function DockMinistryTab({
       name: target.sceneName,
       run: () => dockObsClient.pushBibleToScene(data, target.sceneName, "lower-third"),
     })),
-    ...(route.syncPresentation ? [{ name: "MCE Presentation", run: () => dockObsClient.pushBible(data) }] : []),
+    ...(route.syncPresentation ? [{ name: "MCE Presentation", run: () => dockObsClient.pushBible(data, { keepProgramScene: true }) }] : []),
   ];
 
   /**
@@ -1243,7 +1243,7 @@ export default function DockMinistryTab({
   }, [editingId, editText]);
 
   // ── Push ticker to OBS ──
-  const handlePush = useCallback(async (tickerRoute: DockSceneRoute = tickerSceneRoute) => {
+  const handlePush = useCallback(async (tickerRoute: DockSceneRoute = tickerSceneRoute, redrawOnly = false) => {
     if (!(await requireEntitlement("tickers", 0))) return;
     if (activeMessages.length === 0) {
       setError(t("ministry.addAtLeastOne"));
@@ -1273,6 +1273,7 @@ export default function DockMinistryTab({
         setRunning(true);
         setIsPaused(false);
         setSuccess(t("ministry.tickerLive"));
+        if (!redrawOnly) trackOutputShown("ticker_shown", "dock", { themeName: selectedTickerTheme.name });
         return;
       }
 
@@ -1375,7 +1376,7 @@ export default function DockMinistryTab({
         await dockObsClient.ensureTickerAboveSource(targetScene, sourceName).catch(() => { });
         if (targetScene === presentationSceneName) {
           await dockObsClient.syncLowerThirdTickerClearance(targetScene).catch(() => { });
-          await dockObsClient.bringPresentationToPreview("ministry").catch(() => { });
+          await dockObsClient.showPresentationAfterSend(undefined, redrawOnly || routed).catch(() => { });
         }
       };
       const { sent, error: failed } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
@@ -1398,6 +1399,7 @@ export default function DockMinistryTab({
 
       setRunning(true);
       setIsPaused(false);
+      if (!redrawOnly) trackOutputShown("ticker_shown", "dock", { themeName: selectedTickerTheme.name });
       if (failed) setError(failed);
       else setSuccess(t("ministry.tickerLive"));
     } catch (err) {
@@ -1413,7 +1415,7 @@ export default function DockMinistryTab({
   handlePushRef.current = handlePush;
   const onTickerRouteSaved = useApplySavedRoute("ticker", tickerSceneRoute, {
     apply: ({ added }) => {
-      if (running && added) return handlePushRef.current(added);
+      if (running && added) return handlePushRef.current(added, true);
     },
   });
   const liveSyncKeyRef = useRef("");
@@ -1444,7 +1446,7 @@ export default function DockMinistryTab({
         if (presentationLinkMode || liveSyncPositionRef.current !== settings.position) {
           // Position changes need the OBS transform updated, so run a full push.
           liveSyncPositionRef.current = settings.position;
-          await handlePushRef.current();
+          await handlePushRef.current(undefined, true);
           return;
         }
         const html = renderDockTickerThemeHtml({
@@ -1601,6 +1603,7 @@ export default function DockMinistryTab({
         }
       }
       await dockObsClient.syncLowerThirdTickerClearance("MCE Presentation").catch(() => { });
+      await dockObsClient.returnToSceneBeforeSend().catch(() => { });
 
       setRunning(false);
       setIsPaused(false);
@@ -2807,6 +2810,7 @@ export default function DockMinistryTab({
                         }
                         const failed = await sendLowerThird({ bible: bibleLowerThirdData }, useSceneRoute ? currentRoute : null, ltLive);
                         setLtLive(true);
+                        trackOutputShown("lower_third_shown", "dock", { themeName: ltSelectedEntry.theme.name });
                         setLtFeedbackTone(failed ? "error" : "success");
                         setLtFeedback(failed ?? (options?.bypassSceneRoute ? t("ministry.routingDisabledSent", "Scene routing disabled. Sent to OBS") : t("ministry.lowerThirdLive")));
                       } catch (err) {

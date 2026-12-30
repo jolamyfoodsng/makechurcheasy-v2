@@ -936,6 +936,8 @@ export default function DockLmTab({
   const pushBibleCandidateToOutput = useCallback(async (
     candidate: VoiceBibleCandidate,
     overlayMode: LmOverlayMode,
+    /** The verse is only being redrawn in another mode, so the live scene must not change. */
+    restyleOnly = false,
   ) => {
     // A verse corrected in the Verse AI tab carries its own version and text.
     const edited = candidate as VerseAiEditedCandidate;
@@ -964,7 +966,15 @@ export default function DockLmTab({
       translation,
       resolveLmReferencePrefs(liveSnapshot, savedBiblePrefs),
     );
-    trackStsPushToLive();
+    // Redrawing the verse that is already on screen in a new look is not another verse.
+    if (!restyleOnly) {
+      trackStsPushToLive({
+        ref: `${candidate.book} ${candidate.chapter}:${verseRange}`,
+        translation,
+        overlayMode,
+        themeName: bibleTheme.theme.id === bibleTheme.themeId ? bibleTheme.theme.name : undefined,
+      });
+    }
 
     // Open the Bible browser source and put it on top first, exactly as a click in the Bible tab does.
     // Without this a verse could be written to a source that OBS still had hidden or buried under others,
@@ -1036,7 +1046,9 @@ export default function DockLmTab({
       themeId: bibleTheme.themeId,
       overlayMode,
     };
-    const pushLive = () => dockObsClient.pushBibleOverlayFast(overlayPayload);
+    const pushLive = (keepProgramScene = restyleOnly) => (
+      dockObsClient.pushBibleOverlayFast(overlayPayload, { keepProgramScene })
+    );
 
     const bibleSceneRoute = loadDockSceneRoute("bible");
     if (bibleSceneRoute.enabled && bibleSceneRoute.targets.length > 0) {
@@ -1048,7 +1060,7 @@ export default function DockLmTab({
             target.sceneName,
           ),
         })),
-        ...(bibleSceneRoute.syncPresentation ? [{ name: "MCE Presentation", run: pushLive }] : []),
+        ...(bibleSceneRoute.syncPresentation ? [{ name: "MCE Presentation", run: () => pushLive(true) }] : []),
       ]);
       return candidate;
     }
@@ -1076,7 +1088,7 @@ export default function DockLmTab({
     if (!presentationLinkMode && obsStatus !== "connected") return;
 
     setPushError(null);
-    void pushBibleCandidateToOutput(live, effectiveMode)
+    void pushBibleCandidateToOutput(live, effectiveMode, true)
       .then((projected) => {
         setLiveVerse(projected);
         setPushSuccess(effectiveMode === "lower-third" ? "Switched to LT" : "Switched to Full");

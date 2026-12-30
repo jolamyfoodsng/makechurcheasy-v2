@@ -69,7 +69,14 @@ export function useVerseAiOutput() {
   const project = useCallback(async (verse: VoiceBibleCandidate) => {
     const before = getVerseAiScreen().verse?.label;
     const sent = await send(verse, latest.current);
-    if (sent && before !== verse.label) trackStsPushToLive();
+    if (sent && before !== verse.label) {
+      trackStsPushToLive({
+        ref: `${verse.book} ${verse.chapter}:${verse.verse}${verse.endVerse && verse.endVerse !== verse.verse ? `-${verse.endVerse}` : ""}`,
+        translation: verse.translation,
+        overlayMode: latest.current.mode,
+        themeName: latest.current.theme?.name,
+      });
+    }
     return sent;
   }, [send]);
 

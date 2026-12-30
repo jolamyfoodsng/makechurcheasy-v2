@@ -70,6 +70,8 @@ const VALID_EVENTS = new Set([
   // Other output put on screen
   "note_shown",
   "countdown_shown",
+  "clock_shown",
+  "rundown_shown",
   "ticker_shown",
   "lower_third_shown",
   // General

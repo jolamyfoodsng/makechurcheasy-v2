@@ -1362,6 +1362,7 @@ export default function DockNotesTab({
       })();
 
       return {
+        themeName: theme.name,
         stageItem: {
           type: "notes" as const,
           label: displayLabel,
@@ -1415,7 +1416,7 @@ export default function DockNotesTab({
       setSelectedSlideIdx(idx);
       setVisibleSlideIdx(idx);
       onStage(payload.stageItem);
-      trackOutputShown("note_shown");
+      trackOutputShown("note_shown", "dock", { themeName: payload.themeName, overlayMode });
 
       if (presentationLinkMode) {
         setOverlayVisible(true);

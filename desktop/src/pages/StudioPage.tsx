@@ -107,6 +107,7 @@ import {
   type StudioScreen,
   type StudioSlide,
   type StudioTextModule,
+  type StudioThemes,
 } from "../studio/studioEngine";
 import { documentDeck, mediaSlide, noteDeck, songDeck, songSlides, type DeckSlide } from "../studio/studioSlides";
 import { useStudioBible } from "../studio/useStudioBible";
@@ -333,6 +334,23 @@ function isTyping(target: EventTarget | null): boolean {
   const el = target as HTMLElement | null;
   if (!el || !el.tagName) return false;
   return el.tagName === "INPUT" || el.tagName === "TEXTAREA" || el.tagName === "SELECT" || el.isContentEditable;
+}
+
+/** Which verse, song or file and which theme went live, for the admin's activity list. Never the words. */
+function shownDetails(slide: StudioSlide, themes: StudioThemes | null, mode: StudioMode) {
+  if (slide.module === "media") return { mediaName: slide.itemTitle };
+  const set = themes?.[slide.module];
+  const themeName = (mode === "lower-third" ? set?.lowerThird ?? set?.fullscreen : set?.fullscreen ?? set?.lowerThird)?.name;
+  if (slide.module === "worship") return { songTitle: slide.itemTitle, section: slide.label, themeName };
+  if (slide.module === "notes") return { themeName };
+  const origin = slide.origin;
+  if (slide.compare?.length) {
+    const refs = [...new Set(slide.compare.map((c) => `${c.book} ${c.chapter}:${c.verseRange}`))];
+    return { ref: refs.join(" / "), translation: [...new Set(slide.compare.map((c) => c.translation))].join("/"), themeName };
+  }
+  if (!origin?.book || !origin.chapter || !origin.verse) return { ref: slide.reference, themeName };
+  const range = origin.endVerse && origin.endVerse !== origin.verse ? `${origin.verse}-${origin.endVerse}` : `${origin.verse}`;
+  return { ref: `${origin.book} ${origin.chapter}:${range}`, translation: origin.translation, themeName };
 }
 
 function slideName(slide: StudioSlide | null): string {
@@ -1096,7 +1114,7 @@ export default function StudioPage() {
       say(`Couldn't show “${slideName(slide)}” on the screen: ${getLastOutputError() || "the output did not answer"}.`, "error");
       return false;
     }
-    trackStudioShown(slide.module, displayMode, slide.media?.kind);
+    trackStudioShown(slide.module, displayMode, slide.media?.kind, shownDetails(outgoing, themes, displayMode));
     if (slide.media?.kind === "audio") {
       setAudioSlide(slide);
       setAudioCtl({ ...DEFAULT_MEDIA_CONTROL, loop: slide.media.loop, muted: slide.media.muted });

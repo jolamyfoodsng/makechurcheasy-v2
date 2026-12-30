@@ -583,6 +583,8 @@ export interface DockOverlayFitOptions {
   /** Wait for the browser source to finish measuring the rendered text. */
   waitForFit?: boolean;
   timeoutMs?: number;
+  /** Not a click to show something (a design change, or a send to chosen scenes): leave the live scene alone. */
+  keepProgramScene?: boolean;
 }
 
 function readPersistedDockOverlayMode(
@@ -3652,6 +3654,61 @@ export class DockObsClient {
     if (this._previewSceneName === DOCK_PRESENTATION_SCENE) return;
     if (await this.isPresentationInPreview()) return;
     await this.ensurePresentationPreviewActive(tabId);
+  }
+
+  /**
+   * After a click sent something to MCE Presentation: Studio Mode brings MCE Presentation into Preview.
+   * With Studio Mode off there is no Preview, so the click makes it the live scene.
+   */
+  async showPresentationAfterSend(tabId?: DockPreviewTab, keepProgramScene = false): Promise<void> {
+    if (!this.isConnected) return;
+    if (await this.isStudioModeEnabled()) {
+      await this.bringPresentationToPreview(tabId);
+      return;
+    }
+    // No answer from OBS also reads as "off". Never change what is live on a guess.
+    if (keepProgramScene || this._studioModeCache?.value !== false) return;
+    const liveScene = await this.getCurrentProgramSceneName();
+    if (!liveScene || liveScene === DOCK_PRESENTATION_SCENE) return;
+    // A Multi-View (or any scene) that already holds MCE Presentation shows the verse where it is.
+    if (await this.sceneShowsPresentation(liveScene)) return;
+    // Clearing returns to the scene that was live at this click, not to one from an earlier send.
+    this._programSceneBeforePush.set(tabId || "__global__", liveScene);
+    await this.promotePresentationScene(tabId);
+  }
+
+  /**
+   * After a clock, countdown, rundown or ticker was cleared: go back to the scene that was live before it,
+   * when "Return to previous Program scene after clear" is on. Stays while anything else is showing, and
+   * never moves a scene the operator has since put live.
+   */
+  async returnToSceneBeforeSend(): Promise<void> {
+    if (!this.isConnected || !this.getRememberedSceneBeforePush() || !this.readRestoreOriginalScene()) return;
+    // In Studio Mode the send never changed the live scene.
+    if (await this.isStudioModeEnabled() || this._studioModeCache?.value !== false) return;
+    if (await this.getCurrentProgramSceneName(true) !== DOCK_PRESENTATION_SCENE) {
+      this.clearRememberedSceneBeforePush();
+      return;
+    }
+    const { sceneItems } = await this.call("GetSceneItemList", { sceneName: DOCK_PRESENTATION_SCENE }) as {
+      sceneItems?: Array<{ sourceName: string; sceneItemEnabled?: boolean }>;
+    };
+    const stillShowing = (sceneItems ?? []).some(({ sourceName, sceneItemEnabled }) => (
+      sceneItemEnabled !== false && isMcePresentationManagedSource(sourceName) && !isMceAudioSource(sourceName)
+    ));
+    if (!stillShowing) await this.restoreProgramSceneBeforePush();
+  }
+
+  private async sceneShowsPresentation(sceneName: string): Promise<boolean> {
+    const { sceneItems } = await this.call("GetSceneItemList", { sceneName }) as {
+      sceneItems?: Array<{ sourceName: string; sceneItemEnabled?: boolean }>;
+    };
+    const isMultiView = /^MV:/i.test(sceneName);
+    return (sceneItems ?? []).some(({ sourceName, sceneItemEnabled }) => (
+      // A hidden Multi-View box counts too: Multi-View opens it when a verse shows.
+      (sourceName === DOCK_PRESENTATION_SCENE && (isMultiView || sceneItemEnabled !== false))
+      || (isMultiView && sourceName.endsWith(` box - ${DOCK_PRESENTATION_SCENE}`))
+    ));
   }
 
   /** MCE Presentation is the Preview scene, or is part of the Multi-View scene that is in Preview. */
@@ -8529,7 +8586,7 @@ export class DockObsClient {
   async pushTimeOverlayToScene(
     data: DockTimeOverlayData,
     sceneName: string,
-    options?: { sourceName?: string },
+    options?: { sourceName?: string; keepProgramScene?: boolean },
   ): Promise<string> {
     const targetScene = sceneName.trim();
     const sourceName = options?.sourceName ?? this.getSceneRouteSourceName("time", targetScene);
@@ -8552,7 +8609,8 @@ export class DockObsClient {
 
     if (targetScene === PRESENTATION_SCENE_NAME) {
       await this.applyMcePresentationSourceVisibility(source).catch(() => { });
-      await this.bringPresentationToPreview().catch(() => { });
+      await this.showPresentationAfterSend(undefined, options?.keepProgramScene)
+        .catch((err) => console.warn("[DockOBS] Could not bring the clock on screen:", err));
     }
 
     return source;
@@ -8583,7 +8641,8 @@ export class DockObsClient {
   ): Promise<DockOverlayFontFitMeasurement | null | undefined> {
     const result = await this.pushBibleInternal(data, options);
     if (!data.targetScene) {
-      await this.bringPresentationToPreview("bible").catch(() => { });
+      await this.showPresentationAfterSend("bible", options?.keepProgramScene || data.backgroundOnly)
+        .catch((err) => console.warn("[DockOBS] Could not bring the verse on screen:", err));
     }
     if (!data.backgroundOnly) this.setBibleShown(true);
     return result;
@@ -9438,7 +9497,8 @@ export class DockObsClient {
       // the active MCE source. This prevents OBS from revealing the previous
       // verse during the visibility/focus mutation.
       await this.focusMcePresentationModule("bible").catch(() => { });
-      await this.bringPresentationToPreview("bible").catch(() => { });
+      await this.showPresentationAfterSend("bible", options?.keepProgramScene)
+        .catch((err) => console.warn("[DockOBS] Could not bring the verse on screen:", err));
       this.setBibleShown(true);
 
       if (options?.waitForFit) {
@@ -10809,7 +10869,7 @@ export class DockObsClient {
         await this.deliverCssOverlayPacket(sourceName, tab, packet, cssOverlayBaseUrl, themeCss);
         if (isWorship || isNotes) {
           await this.focusMcePresentationModule(isWorship ? "worship" : "notes").catch(() => { });
-          await this.bringPresentationToPreview(tab).catch(() => { });
+          await this.showPresentationAfterSend(tab, options?.keepProgramScene).catch(() => { });
         }
         this._lastOverlayMode[sourceName] = mode;
         setLastPushSignature("");

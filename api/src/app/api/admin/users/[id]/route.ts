@@ -23,7 +23,7 @@ export async function GET(
     const paymentPage = Math.max(1, Number.parseInt(req.nextUrl.searchParams.get("paymentsPage") || "1", 10) || 1);
     const paymentPageSize = 50;
     const activityPage = Math.max(1, Number.parseInt(req.nextUrl.searchParams.get("activityPage") || "1", 10) || 1);
-    const activityPageSize = Math.max(1, Math.min(100, Number.parseInt(req.nextUrl.searchParams.get("activityLimit") || "15", 10) || 15));
+    const activityPageSize = Math.max(1, Math.min(100, Number.parseInt(req.nextUrl.searchParams.get("activityLimit") || "50", 10) || 50));
     const client = await clientPromise;
     const db = client.db();
     const { ObjectId } = await import("mongodb");
@@ -53,10 +53,13 @@ export async function GET(
         { userId: objectId },
         { userId: objectId.toString() },
       ],
+      // Second copies of a connection, saved by the trial check until 30 Dec 2026.
+      $nor: [{ event: "obs_connected", "properties.source": "trial_activation" }],
     };
 
     // ?activityFilter=problems lists only what went wrong for this person.
-    const listMatch = req.nextUrl.searchParams.get("activityFilter") === "problems"
+    const activityFilter = req.nextUrl.searchParams.get("activityFilter") === "problems" ? "problems" : "all";
+    const listMatch = activityFilter === "problems"
       ? { ...activityMatch, event: { $in: [...PROBLEM_EVENTS] } }
       : activityMatch;
 
@@ -423,6 +426,8 @@ export async function GET(
         timestamp: event.timestamp || event.createdAt || null,
       })),
       activityPage,
+      activityPageSize,
+      activityFilter,
       activityPageCount: Math.max(1, Math.ceil(activityCount / activityPageSize)),
       activityCount,
       devices: devices.map((device) => ({

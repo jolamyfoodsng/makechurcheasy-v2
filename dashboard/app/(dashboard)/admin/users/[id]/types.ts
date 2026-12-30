@@ -315,6 +315,8 @@ export interface UserDetail {
     timestamp: string | null;
   }>;
   activityPage?: number;
+  activityPageSize?: number;
+  activityFilter?: "all" | "problems";
   activityPageCount?: number;
   activityCount?: number;
   devices?: Array<{

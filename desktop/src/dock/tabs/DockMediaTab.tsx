@@ -1864,7 +1864,7 @@ let _cachedGlobalUploadsDir: string | null = null;
           });
           setSendError(null);
           track("media_presented");
-          trackMediaPresented("uploaded");
+          trackMediaPresented({ type: getUploadMediaKind(fileName) ?? "uploaded", mediaName: fileName });
           return true;
         } catch (err) {
           const msg = err instanceof Error ? err.message : t('media.failedToSendMedia');
@@ -1912,7 +1912,7 @@ let _cachedGlobalUploadsDir: string | null = null;
         }
         setSendError(null);
         track("media_presented");
-        trackMediaPresented("uploaded");
+        trackMediaPresented({ type: getUploadMediaKind(fileName) ?? "uploaded", mediaName: fileName });
         return true;
       } catch (err) {
         const msg = err instanceof Error ? err.message : t('media.failedToSendMedia');
@@ -1942,7 +1942,7 @@ let _cachedGlobalUploadsDir: string | null = null;
           });
           setSendError(null);
           track("media_presented");
-          trackMediaPresented("library");
+          trackMediaPresented({ type: item.type, mediaName: item.name });
           return true;
         } catch (err) {
           const msg = err instanceof Error ? err.message : t('media.failedToSendMedia');
@@ -1985,7 +1985,7 @@ let _cachedGlobalUploadsDir: string | null = null;
         }
         setSendError(null);
         track("media_presented");
-        trackMediaPresented("library");
+        trackMediaPresented({ type: item.type, mediaName: item.name });
         return true;
       } catch (err) {
         const msg = err instanceof Error ? err.message : t('media.failedToSendMedia');

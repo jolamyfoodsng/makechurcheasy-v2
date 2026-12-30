@@ -147,7 +147,7 @@ describe("DockLmTab settings helpers", () => {
 
   it("tracks actual pushed verses as the live card source", () => {
     expect(dockLmTabSource).toContain("setLiveVerse(candidate)");
-    expect(dockLmTabSource).toContain("pushBibleCandidateToOutput(live, effectiveMode)");
+    expect(dockLmTabSource).toContain("pushBibleCandidateToOutput(live, effectiveMode, true)");
   });
 
   it("projects with the Bible tab's current style and keeps the Bible tab in step", () => {

@@ -33,6 +33,18 @@ describe("describeActivity", () => {
     expect(title("studio_output_opened", { feed: "program", where: "screen" })).toBe("Opened the Studio output on a projector or TV");
   });
 
+  it("says which verse, song, file and theme was shown", () => {
+    const detail = (event: string, props?: Record<string, unknown>) => describeActivity(event, props)?.detail;
+    expect(detail("bible_present", { ref: "John 3:16", translation: "KJV", themeName: "Royal Purple", overlayMode: "fullscreen" })).toBe("John 3:16 (KJV) · Theme: Royal Purple · Full screen");
+    expect(detail("sts_push_to_live", { ref: "John 3:16", translation: "KJV" })).toBe("John 3:16 (KJV)");
+    expect(detail("sts_push_to_live")).toBe("");
+    expect(detail("worship_song_presented", { songTitle: "Amazing Grace", section: "Chorus", themeName: "Classic", overlayMode: "lower-third" })).toBe("Amazing Grace · Chorus · Theme: Classic · Lower third");
+    expect(detail("media_presented", { type: "video", mediaName: "Welcome.mp4" })).toBe("Welcome.mp4");
+    expect(describeActivity("clock_shown", { source: "dock", output: "obs", themeName: "Wall Clock" })).toEqual({ title: "Showed a clock in OBS from the Dock", detail: "Design: Wall Clock", tone: "use" });
+    // Older apps sent no details.
+    expect(detail("countdown_shown", { source: "dock" })).toBe("");
+  });
+
   it("explains a problem with its reason and what they were doing", () => {
     const d = describeActivity("app_problem", { area: "vmix_connect", reason: "vMix did not answer in time", step: "Connecting the Dock to vMix" });
     expect(d).toEqual({ title: "Problem: Connecting to vMix", detail: "vMix did not answer in time · While: Connecting the Dock to vMix", tone: "problem" });

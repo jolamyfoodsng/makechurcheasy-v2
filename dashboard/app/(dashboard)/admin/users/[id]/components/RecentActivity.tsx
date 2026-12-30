@@ -1,14 +1,15 @@
 "use client";
 
 import { useCallback, useState } from "react";
-import { Activity, AlertTriangle } from "lucide-react";
+import { Activity, AlertTriangle, RefreshCw } from "lucide-react";
 import { AdminPagination } from "@/components/admin/AdminUi";
 import type { UserActionProps } from "../derived";
 import { formatDateTime } from "../types";
 import { toActivityRows, type ActivityRow } from "./activityRows";
 import { versionWithoutProblemReports } from "./problemReports";
 
-const PAGE_SIZE = 15;
+const PAGE_SIZES = [10, 50, 100];
+const DEFAULT_PAGE_SIZE = 50;
 
 const DOT: Record<ActivityRow["tone"], string> = {
   problem: "border-(--mce-admin-danger) bg-(--mce-admin-danger)",
@@ -31,26 +32,31 @@ export default function RecentActivity({
   onPatch,
   onPreview,
 }: Pick<UserActionProps, "user" | "onPatch"> & { onPreview: (url: string) => void }) {
-  const [filter, setFilter] = useState<"all" | "problems">("all");
+  // What the server last sent, so the controls always match the rows below them.
+  const filter = user.activityFilter ?? "all";
+  const page = user.activityPage || 1;
+  const pageSize = user.activityPageSize || DEFAULT_PAGE_SIZE;
+  const total = user.activityCount ?? 0;
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const rows = toActivityRows(user.activity ?? []);
   const oldVersion = filter === "problems" ? versionWithoutProblemReports(user.devices) : null;
 
   const load = useCallback(
-    async (page: number, nextFilter: "all" | "problems") => {
+    async (nextPage: number, nextFilter: "all" | "problems", nextSize: number) => {
       setLoading(true);
       setError("");
       try {
-        const query = new URLSearchParams({ activityPage: String(page), paymentsPage: String(user.paymentPage || 1) });
+        const query = new URLSearchParams({ activityPage: String(nextPage), activityLimit: String(nextSize), paymentsPage: String(user.paymentPage || 1) });
         if (nextFilter === "problems") query.set("activityFilter", "problems");
         const res = await fetch(`/api/admin/users/${user.id}?${query}`, { credentials: "include" });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
-        setFilter(nextFilter);
         onPatch({
           activity: data.activity || [],
-          activityPage: data.activityPage || page,
+          activityPage: data.activityPage || nextPage,
+          activityPageSize: data.activityPageSize || nextSize,
+          activityFilter: nextFilter,
           activityPageCount: data.activityPageCount || 1,
           activityCount: data.activityCount || 0,
         });
@@ -73,19 +79,25 @@ export default function RecentActivity({
             <p className="text-xs text-(--mce-admin-text-muted)">What they did and what went wrong, newest first</p>
           </div>
         </div>
-        <div className="adm-seg" role="group" aria-label="Which activity to show">
-          {(["all", "problems"] as const).map((id) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={filter === id}
-              disabled={loading}
-              onClick={() => { if (filter !== id) void load(1, id); }}
-              className={`adm-seg__item ${filter === id ? "adm-seg__item--active" : ""}`}
-            >
-              {id === "all" ? "Everything" : "Problems only"}
-            </button>
-          ))}
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className="adm-btn" disabled={loading} onClick={() => void load(page, filter, pageSize)}>
+            <RefreshCw className={`h-4 w-4 ${loading ? "animate-spin motion-reduce:animate-none" : ""}`} aria-hidden="true" />
+            Reload
+          </button>
+          <div className="adm-seg" role="group" aria-label="Which activity to show">
+            {(["all", "problems"] as const).map((id) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={filter === id}
+                disabled={loading}
+                onClick={() => { if (filter !== id) void load(1, id, pageSize); }}
+                className={`adm-seg__item ${filter === id ? "adm-seg__item--active" : ""}`}
+              >
+                {id === "all" ? "Everything" : "Problems only"}
+              </button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -138,15 +150,29 @@ export default function RecentActivity({
         <p role="alert" className="mt-4 rounded-xl border border-(--mce-admin-danger)/50 bg-(--mce-admin-danger)/15 px-4 py-2.5 text-xs text-(--mce-admin-danger)">{error}</p>
       )}
 
-      {(user.activityPageCount ?? 1) > 1 && (
+      {total > PAGE_SIZES[0] && (
         <div className="mt-4">
           <AdminPagination
-            page={user.activityPage || 1}
-            pageSize={PAGE_SIZE}
-            total={user.activityCount ?? 0}
+            page={page}
+            pageSize={pageSize}
+            total={total}
             noun="events"
-            onPage={(page) => { if (!loading) void load(page, filter); }}
+            onPage={(next) => { if (!loading) void load(next, filter, pageSize); }}
           />
+          <div className="adm-pager" style={{ justifyContent: "flex-end", borderTop: 0, paddingTop: 0 }}>
+            <label style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+              Events per page
+              <select
+                value={pageSize}
+                disabled={loading}
+                onChange={(event) => void load(1, filter, Number(event.target.value))}
+                className="adm-input"
+                style={{ width: "auto", height: 28 }}
+              >
+                {PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+              </select>
+            </label>
+          </div>
         </div>
       )}
     </div>

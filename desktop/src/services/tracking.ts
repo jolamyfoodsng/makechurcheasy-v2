@@ -5,8 +5,10 @@
  * This is separate from the Cloudflare analytics (anonymous telemetry).
  * This tracks per-user actions for the admin dashboard.
  *
- * Privacy: Only sends event name, userId, and non-sensitive metadata.
- * Never sends Bible content, lyrics, transcript text, or personal info.
+ * Privacy: sends what was used, never what it says. That is the event name, userId, the Bible
+ * reference and version, song titles and section names, media file names, and theme or design names.
+ * Never sends Bible text, lyrics, note or ticker text, note titles, names typed into a lower third,
+ * countdown titles, or transcripts.
  */
 
 import {
@@ -361,6 +363,15 @@ export function trackBibleSearch(version?: string, source: TrackingSource = "doc
   trackUseEvent("bible_search", { version, source });
 }
 
+const MAX_NAME = 80;
+
+/** A name for the admin's activity list: one line, kept short. Left out when there is none. */
+function named<K extends string>(key: K, value: string | null | undefined): Partial<Record<K, string>> {
+  const text = (value ?? "").replace(/\s+/g, " ").trim();
+  if (!text) return {};
+  return { [key]: text.length > MAX_NAME ? `${text.slice(0, MAX_NAME - 1)}…` : text } as Partial<Record<K, string>>;
+}
+
 export function trackBiblePresent(
   params?:
     | string
@@ -372,6 +383,7 @@ export function trackBiblePresent(
         chapter?: number;
         verse?: number;
         verseRange?: string;
+        themeName?: string;
         source?: TrackingSource;
       },
 ): void {
@@ -379,7 +391,7 @@ export function trackBiblePresent(
   const rawRef = (isObject ? params.ref : params) || "";
   // Some callers pass the verse text instead of a reference. Never send Bible
   // content (see the privacy note above): keep only short "Book 3:16"-style refs.
-  const ref = rawRef.length <= 48 && /\d+\s*[:.]\s*\d+/.test(rawRef) ? rawRef : "";
+  const ref = rawRef.length <= MAX_NAME && /\d+\s*[:.]\s*\d+/.test(rawRef) ? rawRef : "";
   const translation = isObject ? params.translation : undefined;
   const overlayMode = isObject ? params.overlayMode : undefined;
   const book = isObject ? params.book : undefined;
@@ -398,6 +410,7 @@ export function trackBiblePresent(
     chapter: chapter || undefined,
     verse: verse || undefined,
     verseRange: verseRange || "",
+    ...named("themeName", isObject ? params.themeName : undefined),
   });
 
   if (!isFirstPresentationDone()) {
@@ -426,6 +439,9 @@ export function trackWorshipSongPresented(
     | string
     | {
         songTitle?: string;
+        /** "Chorus", "Verse 2". */
+        section?: string;
+        themeName?: string;
         overlayMode?: "fullscreen" | "lower-third";
         hasLyrics?: boolean;
         source?: TrackingSource;
@@ -443,9 +459,11 @@ export function trackWorshipSongPresented(
 
   trackUseEvent("worship_song_presented", {
     source,
-    songTitle: songTitle || "",
+    songTitle: named("songTitle", songTitle).songTitle ?? "",
     overlayMode: overlayMode || "fullscreen",
     hasLyrics: Boolean(hasLyrics),
+    ...named("section", isObject ? params.section : undefined),
+    ...named("themeName", isObject ? params.themeName : undefined),
   });
 
   if (!isFirstPresentationDone()) {
@@ -464,11 +482,20 @@ export function trackMediaUploaded(type: string = "unknown"): void {
   trackUseEvent("media_uploaded", { type });
 }
 
-/** Notes, countdowns, tickers and lower thirds put on screen. */
-export type OutputShownEvent = "note_shown" | "countdown_shown" | "ticker_shown" | "lower_third_shown";
+/** Notes, countdowns, clocks, rundown timers, tickers and lower thirds put on screen. */
+export type OutputShownEvent = "note_shown" | "countdown_shown" | "clock_shown" | "rundown_shown" | "ticker_shown" | "lower_third_shown";
 
-export function trackOutputShown(event: OutputShownEvent, source: TrackingSource = "dock"): void {
-  trackUseEvent(event, { source });
+/** `themeName` is the theme or design it was shown with. */
+export function trackOutputShown(
+  event: OutputShownEvent,
+  source: TrackingSource = "dock",
+  look: { themeName?: string; overlayMode?: string } = {},
+): void {
+  trackUseEvent(event, {
+    source,
+    ...named("themeName", look.themeName),
+    ...(look.overlayMode ? { overlayMode: look.overlayMode } : {}),
+  });
 }
 
 export function trackMediaPresented(
@@ -492,7 +519,7 @@ export function trackMediaPresented(
   trackUseEvent("media_presented", {
     source,
     type: type || "unknown",
-    mediaName: mediaName || "",
+    mediaName: named("mediaName", mediaName).mediaName ?? "",
   });
 
   if (!isFirstPresentationDone()) {
@@ -581,7 +608,15 @@ export function trackFirstUseStarted(): void {
   activateTrial("first_use_started");
 }
 
-export function trackStsPushToLive(): void {
-  trackUseEvent("sts_push_to_live");
+/** A verse Verse AI heard was sent to the screen. */
+export function trackStsPushToLive(
+  verse: { ref?: string; translation?: string; overlayMode?: string; themeName?: string } = {},
+): void {
+  trackUseEvent("sts_push_to_live", {
+    ...named("ref", verse.ref),
+    ...named("translation", verse.translation),
+    ...(verse.overlayMode ? { overlayMode: verse.overlayMode } : {}),
+    ...named("themeName", verse.themeName),
+  });
   activateTrial("first_use");
 }

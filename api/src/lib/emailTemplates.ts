@@ -2195,3 +2195,52 @@ export function setupTutorialsEmail(params: { email: string; name: string; unsub
     }),
   };
 }
+
+/** The setup video the app itself shows beside "Connect to OBS" (desktop ObsManualSetup.tsx). */
+const OBS_CONNECT_VIDEO_ID = "i-WnFFnuCMA";
+
+/** Sent when OBS turned down the password someone used to connect (lib/obsPasswordEmail.ts). */
+export function obsPasswordHelpEmail(params: { email: string; name: string; unsubscribeUrl: string }): SendEmailOptions {
+  const { email, name, unsubscribeUrl } = params;
+  const video = `https://youtu.be/${OBS_CONNECT_VIDEO_ID}?t=16`;
+  const subheading = (text: string) => `<h2 style="margin:32px 0 12px;font-family:${FONT};font-size:18px;font-weight:700;line-height:1.3;color:${C.text};">${text}</h2>`;
+  const cell = `font-family:${FONT};font-size:15px;line-height:1.55;`;
+  const rows = [
+    "Open OBS. At the top, click <strong>Tools</strong>, then <strong>WebSocket Server Settings</strong>.",
+    "Make sure <strong>Enable WebSocket server</strong> is ticked.",
+    "Untick <strong>Enable Authentication</strong>. This is the password setting.",
+    "Click <strong>Apply</strong>, then <strong>OK</strong>.",
+    "In MakeChurchEazy, leave the password box empty and connect again.",
+  ].map((text, i) => `<tr>
+      <td width="24" valign="top" style="width:24px;padding:0 0 8px;${cell}font-weight:700;color:{{brand.primaryColor}};">${i + 1}.</td>
+      <td valign="top" style="padding:0 0 8px;${cell}color:${C.body};">${text}</td>
+    </tr>`).join("");
+  return {
+    to: email,
+    subject: "Can't connect to OBS? Here's a quick fix",
+    headers: unsubscribeHeaders(unsubscribeUrl),
+    metadata: { emailType: "obs_password_help" },
+    html: wrap(
+      "Watch a short tutorial, or turn off the password in OBS",
+      `
+        <p style="margin:0 0 8px;font-family:${FONT};font-size:13px;font-weight:700;line-height:1.4;color:{{brand.primaryColor}};">OBS connection help</p>
+        ${heading("Can't connect to OBS?")}
+        ${paragraph(`Hi ${name ? escapeEmailText(name) : "there"}, MakeChurchEazy tried to connect to OBS, but OBS did not accept the password. You can fix it in one of two ways. Already connected? You can ignore this email.`)}
+        ${subheading("Option 1: Watch the tutorial")}
+        ${paragraph("It shows you how to connect, step by step.")}
+        <a href="${video}" target="_blank" style="display:block;margin:0 0 16px;text-decoration:none;"><img src="https://i.ytimg.com/vi/${OBS_CONNECT_VIDEO_ID}/maxresdefault.jpg" width="520" alt="Video: how to connect MakeChurchEazy to OBS" style="display:block;width:100%;max-width:520px;height:auto;border:0;border-radius:4px;"></a>
+        ${button(video, "Watch the tutorial")}
+        ${subheading("Option 2: Turn off the password in OBS")}
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:collapse;">${rows}</table>
+        <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="border-collapse:separate;background:${C.surface};border:1px solid ${C.border};border-radius:4px;margin:12px 0 24px;">
+          <tr><td style="padding:16px 20px;${cell}color:${C.body};">
+            <strong style="font-size:16px;color:${C.text};">Only do this on a network you trust</strong><br>
+            Without a password, other devices on your network may be able to control OBS. If guests use your Wi-Fi, keep the password on and type it into MakeChurchEazy instead. In OBS, <strong>Show Connect Info</strong> shows you the password.
+          </td></tr>
+        </table>
+        ${paragraph(`Still stuck? Email <a href="mailto:{{brand.supportEmail}}" style="color:{{brand.primaryColor}};">{{brand.supportEmail}}</a> with a screenshot of what you see, and we'll help you.`)}
+        <p style="margin:26px 0 0;font-size:12px;color:${C.body};line-height:1.6;">Don't want emails like this? <a href="${unsubscribeUrl}" style="color:${C.muted};text-decoration:underline;">Unsubscribe</a>. Account, security and billing emails will still reach you.</p>
+      `,
+    ),
+  };
+}

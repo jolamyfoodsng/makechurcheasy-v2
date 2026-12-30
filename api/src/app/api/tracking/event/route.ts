@@ -15,6 +15,7 @@ import { getAuthUserFromRequest } from "@/lib/auth";
 import { sendSetupTutorials } from "@/lib/downloadSetup";
 import { recordActivationEvent } from "@/lib/activation";
 import { alertProblem } from "@/lib/problemTelegramAlerts";
+import { emailObsPasswordHelp } from "@/lib/obsPasswordEmail";
 import { recordGraphicUsage } from "@/lib/broadcastGraphicUsage";
 
 // Simple in-memory rate limiter (per-IP, resets on cold start)
@@ -205,6 +206,16 @@ export async function POST(req: NextRequest) {
     const db = client.db();
 
     // Only the authenticated account can trigger mail, never a tracking payload ID.
+    if (event === "app_problem" && authUser?.mongoUser?._id) {
+      const { name, email, emailVerified, emailPreferences } = authUser.mongoUser;
+      await emailObsPasswordHelp(
+        db,
+        { id: authUser.mongoUser._id.toString(), name, email, emailVerified, emailPreferences },
+        event,
+        eventProps,
+        Number.isFinite(eventDate.getTime()) ? eventDate : new Date(),
+      );
+    }
     if (event === "onboarding_completed" && req.headers.get("x-device-secret") && authUser?.mongoUser?._id) {
       await sendSetupTutorials(db, authUser.mongoUser).catch(() => {
         console.warn("[tracking] Tutorial email could not be delivered");

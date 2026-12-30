@@ -16,7 +16,6 @@ import {
   Edit2,
   FileCode,
   FileText,
-  Globe,
   Info,
   Languages,
   Search,
@@ -24,36 +23,16 @@ import {
   Timer,
   X,
   Zap,
-  AlertCircle
 } from '../components/icons/NativeIcons';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import LanguagePicker from '../components/LanguagePicker';
-import languageData from '../../full_langugae_list.json';
 import { checkPremiumAccess, getPremiumAccessDeniedMessage } from '../services/premiumActionGuard';
-import { useLicenseGuardState } from '../services/licenseGuard';
 import { useAuth } from '../contexts/AuthContext';
-import { applyCreditSnapshotFromServer, calculateTranslationCredits, countWords, fetchCreditsFromBackend, isProUnlocked, reserveTranslationCredits, commitTranslationCredits, refundTranslationCredits } from '../services/credits';
 import { trackTranscriptExported } from '../services/tracking';
-import { translateTranscript } from '../services/translationService';
-import { addTranslationToTranscript, loadTranscripts, saveTranscript } from '../transcripts/transcriptService';
+import { loadTranscripts } from '../transcripts/transcriptService';
 import type { Transcript, TranscriptScripture } from '../transcripts/transcriptTypes';
 import './TranscriptDetailPage.css';
-import { UPGRADE_ENTRY_PRICE_NGN, UPGRADE_PROMO_FALLBACK } from '../lib/upgradePromo';
 
 /* ── Helpers ── */
-
-const CREDITS_URL = 'https://makechurcheazy.com/credits';
-
-async function openCreditsPage(): Promise<void> {
-  try {
-    const { openUrl } = await import('@tauri-apps/plugin-opener');
-    await openUrl(CREDITS_URL);
-  } catch {
-    window.open(CREDITS_URL, '_blank', 'noopener,noreferrer');
-  }
-}
 
 interface ParsedLine {
   time: string;
@@ -448,528 +427,6 @@ function AccessDeniedDialog({ isOpen, reason, onClose }: AccessDeniedDialogProps
   );
 }
 
-/* ── TranslationModal ── */
-
-interface TranslationModalProps {
-  isOpen: boolean;
-  onClose: () => void;
-  onStart: (language: string) => void;
-  onBeforeStart?: () => Promise<boolean>;
-  onBuyCredits?: () => void;
-  savedTranslations: { language: string; createdAt: string }[];
-  transcriptTitle: string;
-  transcriptText: string;
-  userId?: string;
-  isAdmin?: boolean;
-}
-
-const languageLookup = new Map(
-  (languageData as { code: string; name: string }[]).map(l => [l.code, l.name]),
-);
-
-function TranslationModal({ isOpen, onClose, onStart, onBeforeStart, onBuyCredits, savedTranslations, transcriptTitle, transcriptText, userId, isAdmin }: TranslationModalProps) {
-  const [targetLanguage, setTargetLanguage] = useState('yo');
-  const [transOption, setTransOption] = useState<'full' | 'detected'>('full');
-  const [estimatedCredits, setEstimatedCredits] = useState(0);
-  const [availableCredits, setAvailableCredits] = useState(0);
-  const [verifyingAccess, setVerifyingAccess] = useState(false);
-  const fullAccess = isProUnlocked() || Boolean(isAdmin);
-  const wordCount = countWords(transcriptText);
-  useEffect(() => {
-    calculateTranslationCredits(wordCount).then(setEstimatedCredits);
-  }, [wordCount]);
-  // Fetch credits from backend — never from localStorage
-  useEffect(() => {
-    if (!userId || fullAccess) return;
-    fetchCreditsFromBackend().then((credits) => {
-      if (credits !== null && (credits === -1 || credits >= 0)) {
-        setAvailableCredits(credits);
-        applyCreditSnapshotFromServer(credits);
-      }
-    });
-  }, [userId, fullAccess]);
-  const isUnlimitedCredits = fullAccess || availableCredits === -1;
-  const canAfford = isUnlimitedCredits || availableCredits >= estimatedCredits;
-  return (
-    <div className={`modal-overlay ${isOpen ? 'open' : ''}`}>
-      <div className="modal-panel">
-
-        <div className="modal-header">
-          <h2 className="modal-title">Translate Transcript</h2>
-          <button className="close-btn" onClick={onClose} title="Close">
-            <X size={20} />
-          </button>
-        </div>
-
-        <div className="modal-body">
-          <p className="modal-desc">Translate your transcript to another language.</p>
-
-          {/* Step 1 */}
-          <div>
-            <div className="step-label">
-              <span className="step-num">1</span>
-              Select Language
-            </div>
-
-            <LanguagePicker value={targetLanguage} onChange={setTargetLanguage} />
-          </div>
-
-          {/* Step 2 */}
-          <div>
-            <div className="step-label">
-              <span className="step-num">2</span>
-              Translation Options
-            </div>
-
-            <div className="radio-group">
-              <div
-                className={`radio-card ${transOption === 'full' ? 'active' : ''}`}
-                onClick={() => setTransOption('full')}
-              >
-                <div className="custom-radio"></div>
-                <div>
-                  <div className="rc-title">Translate full transcript</div>
-                  <div className="rc-desc">Translate the entire transcript</div>
-                </div>
-              </div>
-
-              <div
-                className={`radio-card ${transOption === 'detected' ? 'active' : ''}`}
-                onClick={() => setTransOption('detected')}
-              >
-                <div className="custom-radio"></div>
-                <div>
-                  <div className="rc-title">Translate detected scriptures only</div>
-                  <div className="rc-desc">Translate only the scripture references</div>
-                </div>
-              </div>
-            </div>
-          </div>
-
-        </div>
-
-        {/* Footer Actions */}
-        <div className="modal-footer">
-          {/* Credit estimate */}
-          <div style={{
-            display: 'flex', flexDirection: 'column', gap: 6,
-            padding: '12px 16px', background: 'var(--app-surface)', borderRadius: 6,
-            border: '1px solid var(--app-border)', marginBottom: 12,
-          }}>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-              <span style={{ color: 'var(--text-muted)' }}>Word Count</span>
-              <span style={{ fontWeight: 600 }}>{wordCount.toLocaleString()}</span>
-            </div>
-            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-              <span style={{ color: 'var(--text-muted)' }}>Estimated Cost</span>
-              <span style={{ fontWeight: 600, color: 'var(--gold)' }}>
-                <Zap size={12} style={{ verticalAlign: -1, marginRight: 3 }} />
-                {isUnlimitedCredits ? 'Included (Unlimited)' : `${estimatedCredits} credit${estimatedCredits !== 1 ? 's' : ''}`}
-              </span>
-            </div>
-            {!isUnlimitedCredits && (
-              <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 13 }}>
-                <span style={{ color: 'var(--text-muted)' }}>Available Credits</span>
-                <span style={{ fontWeight: 600, color: availableCredits >= estimatedCredits ? 'var(--green)' : 'var(--error)' }}>
-                  {availableCredits}
-                </span>
-              </div>
-            )}
-          </div>
-
-          {!canAfford && (
-            <div style={{
-              display: 'flex', alignItems: 'center', gap: 8,
-              padding: '10px 14px', background: 'rgba(239,68,68,0.08)',
-              border: '1px solid rgba(239,68,68,0.2)', borderRadius: 6,
-              marginBottom: 12, fontSize: 13, color: 'var(--error)',
-            }}>
-              <Info size={14} />
-              <span>Not enough credits. Required: {estimatedCredits} — Available: {availableCredits}</span>
-            </div>
-          )}
-
-          <button
-            className="btn btn-primary btn-block"
-            onClick={async () => {
-              if (onBeforeStart) {
-                setVerifyingAccess(true);
-                try {
-                  const allowed = await onBeforeStart();
-                  if (!allowed) {
-                    setVerifyingAccess(false);
-                    return;
-                  }
-                } catch {
-                  setVerifyingAccess(false);
-                  return;
-                }
-                setVerifyingAccess(false);
-              }
-              onStart(languageLookup.get(targetLanguage) || targetLanguage);
-            }}
-            disabled={!canAfford || verifyingAccess}
-            style={!canAfford || verifyingAccess ? { opacity: 0.5, cursor: 'not-allowed' } : {}}
-            title="Language">
-            {verifyingAccess ? (
-              <><div className="btn-spinner" /> Verifying access...</>
-            ) : (
-              <><Globe size={18} /> {canAfford ? 'Start Translation' : 'Insufficient Credits'}</>
-            )}
-          </button>
-
-          {!isUnlimitedCredits && (
-            <button
-              className="btn btn-outline btn-block"
-              style={{ marginTop: 8 }}
-              onClick={onBuyCredits}
-              title="Buy credits">
-              <Zap size={16} /> Buy Credits
-            </button>
-          )}
-
-
-
-          {savedTranslations.length > 0 && (
-            <div style={{ marginTop: '16px', borderTop: '1px solid var(--app-border)', paddingTop: '24px' }}>
-              <h3 className="section-title" style={{ marginBottom: '16px' }}>Saved Translations</h3>
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                {savedTranslations.map((t, i) => (
-                  <div key={i} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                    <div>
-                      <div className="rc-title">{transcriptTitle} → {t.language}</div>
-                      <div className="rc-desc">{new Date(t.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-        </div>
-
-      </div>
-    </div>
-  );
-}
-
-/* ── TranslationView ── */
-
-interface TranslationViewProps {
-  onBack: () => void;
-  lines: ParsedLine[];
-  transcript: Transcript;
-  transcriptText: string;
-  targetLanguage: string;
-  onComplete: (translatedText: string) => void;
-  onError?: (error: string) => void;
-}
-
-function TranslationView({ onBack, lines, transcript, transcriptText, targetLanguage, onComplete, onError }: TranslationViewProps) {
-  const [progress, setProgress] = useState(0);
-  const [translatedText, setTranslatedText] = useState('');
-  const [error, setError] = useState('');
-  const [isRetrying, setIsRetrying] = useState(false);
-  const [downloadState, setDownloadState] = useState<'idle' | 'pdf' | 'docx' | 'done_pdf' | 'done_docx'>('idle');
-
-  // Simulated progress while waiting for API
-  useEffect(() => {
-    if (progress >= 100 || translatedText || error) return;
-    const timer = setTimeout(() => {
-      setProgress(p => {
-        if (p < 90) return p + Math.random() * 3 + 0.5;
-        if (p < 95) return p + 0.2;
-        return p;
-      });
-    }, 400);
-    return () => clearTimeout(timer);
-  }, [progress, translatedText, error]);
-
-  // Call translation API on mount
-  useEffect(() => {
-    let cancelled = false;
-
-    (async () => {
-      try {
-        const result = await translateTranscript(transcriptText, targetLanguage);
-        if (cancelled) return;
-        setTranslatedText(result.translatedText);
-        setProgress(100);
-        onComplete(result.translatedText);
-      } catch (err: unknown) {
-        if (cancelled) return;
-        const msg = err instanceof Error ? err.message
-          : typeof err === 'string' ? err
-            : JSON.stringify(err);
-        const errorMsg = msg || 'Translation failed';
-        setError(errorMsg);
-        setProgress(0);
-        onError?.(errorMsg);
-      }
-    })();
-
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
-  const handleRetry = useCallback(async () => {
-    setError('');
-    setProgress(0);
-    setIsRetrying(true);
-    try {
-      const result = await translateTranscript(transcriptText, targetLanguage);
-      setTranslatedText(result.translatedText);
-      setProgress(100);
-      onComplete(result.translatedText);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message
-        : typeof err === 'string' ? err
-          : JSON.stringify(err);
-      const errorMsg = msg || 'Translation failed';
-      setError(errorMsg);
-      setProgress(0);
-      onError?.(errorMsg);
-    } finally {
-      setIsRetrying(false);
-    }
-  }, [transcriptText, targetLanguage, onComplete, onError]);
-
-  const translatedLines = translatedText
-    ? translatedText.split('\n').filter(l => l.trim()).map(l => {
-      const m = l.match(/^(\d{2}:\d{2}:\d{2})\s+(.*)$/);
-      return m ? { time: m[1], text: m[2] } : { time: '', text: l };
-    })
-    : [];
-
-  const isComplete = !!translatedText;
-  const dashOffset = 283 - (283 * Math.min(progress, 100)) / 100;
-
-  const handleDownload = (type: 'pdf' | 'docx') => {
-    const exportLines = translatedLines.map((l, i) => ({
-      time: l.time || lines[i]?.time || '',
-      text: l.text,
-    }));
-    const translatedTranscript = { ...transcript, title: `${transcript.title} (${targetLanguage})`, transcriptText: translatedText };
-    setDownloadState(type);
-    setTimeout(() => {
-      if (type === 'pdf') exportPDF(translatedTranscript, exportLines.map(l => ({ ...l, text: l.text })), []);
-      else exportDOCX(translatedTranscript, exportLines.map(l => ({ ...l, text: l.text })), []);
-      setDownloadState(`done_${type}` as 'done_pdf' | 'done_docx');
-      setTimeout(() => setDownloadState('idle'), 2000);
-    }, 500);
-  };
-
-  return (
-    <div className="translation-view">
-      <div className="t-header-row">
-        <button className="back-link" onClick={onBack} style={{ marginBottom: 0 }} title="Go back">
-          <ArrowLeft size={16} /> Back to Transcript
-        </button>
-      </div>
-
-      <h1 className="main-title" style={{ marginBottom: 24 }}>Translate Transcript</h1>
-
-      {isComplete && (
-        <div className="success-banner">
-          <div className="success-icon-wrap">
-            <CheckCircle2 size={32} />
-          </div>
-          <h3 style={{ fontSize: '1.5rem', fontWeight: 800, marginBottom: 8, marginTop: 0 }}>Translation Complete</h3>
-          <p style={{ color: 'var(--app-text-muted)' }}>Your transcript has been successfully translated to {targetLanguage}. Please review the text below.</p>
-        </div>
-      )}
-
-      {error && (
-        <div style={{ background: 'rgba(239,68,68,0.1)', border: '1px solid rgba(239,68,68,0.3)', borderRadius: 8, padding: '16px 20px', marginBottom: 24 }}>
-          <p style={{ color: '#f87171', margin: 0, fontSize: '14px' }}>Translation failed: {error}</p>
-          <div style={{ display: 'flex', gap: 8, marginTop: 12 }}>
-            <button className="btn btn-outline" style={{ fontSize: '12px' }} onClick={onBack} title="Go back">Go Back</button>
-            <button className="btn btn-primary" style={{ fontSize: '12px' }} onClick={handleRetry} disabled={isRetrying} title="Retry">
-              {isRetrying ? (
-                <span style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-                  <span style={{ width: 12, height: 12, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 1s linear infinite', display: 'inline-block' }} />
-                  Retrying…
-                </span>
-              ) : 'Retry'}
-            </button>
-          </div>
-        </div>
-      )}
-
-      <div style={{ display: 'flex', gap: '24px', flex: 1, overflow: 'hidden' }}>
-
-        {/* Dual Panes */}
-        <div className="two-pane-container" style={{ flex: 1, opacity: !isComplete ? 0.3 : 1, transition: '0.3s' }}>
-
-          <div className="pane">
-            <div className="pane-header">
-              <span>Original (English)</span>
-              <span style={{ fontSize: '10px', color: 'var(--app-text-muted)' }}>AUTO SCROLL OFF</span>
-            </div>
-            <div className="pane-content">
-              {lines.map((line, i) => (
-                <div key={i} style={{ display: 'flex', gap: 16 }}>
-                  <div style={{ width: 60, color: 'var(--app-text-accent)', fontSize: '12px', fontFamily: 'monospace' }}>{line.time}</div>
-                  <div style={{ flex: 1, fontSize: '14px', color: 'var(--app-text-main)', fontFamily: 'var(--font-user, "Charis SIL", "CMG Sans", sans-serif)' }}>{line.text}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="pane" style={{ borderColor: isComplete ? 'var(--app-primary)' : 'var(--app-border)' }}>
-            <div className="pane-header" style={{ background: isComplete ? 'rgba(79,70,229,0.1)' : '' }}>
-              <span style={{ color: isComplete ? 'var(--app-text-accent)' : '' }}>Translation ({targetLanguage})</span>
-              {isComplete && <Edit2 size={14} className="text-muted" />}
-            </div>
-            <div className="pane-content">
-              {isComplete ? translatedLines.map((line, i) => (
-                <div key={i} style={{ display: 'flex', gap: 16 }}>
-                  <div style={{ width: 60, color: 'var(--app-text-accent)', fontSize: '12px', fontFamily: 'monospace' }}>{line.time || lines[i]?.time}</div>
-                  <div
-                    className="editable-line"
-                    style={{ flex: 1, fontSize: '14px', color: 'var(--app-text-main)', fontFamily: 'var(--font-user, "Charis SIL", "CMG Sans", sans-serif)' }}
-                    contentEditable
-                    suppressContentEditableWarning
-                  >
-                    {line.text}
-                  </div>
-                </div>
-              )) : lines.map((line, i) => (
-                <div key={i} style={{ display: 'flex', gap: 16 }}>
-                  <div style={{ width: 60, color: 'var(--app-text-accent)', fontSize: '12px', fontFamily: 'monospace' }}>{line.time}</div>
-                  <div style={{ flex: 1, fontSize: '14px', color: 'var(--app-text-main)' }}>…</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {!isComplete && !error && (
-            <div className="progress-overlay">
-              <div className="progress-card">
-                <div className="circ-progress">
-                  <svg viewBox="0 0 100 100" className="circ-svg">
-                    <circle cx="50" cy="50" r="45" className="circ-bg" />
-                    <circle cx="50" cy="50" r="45" className="circ-val" style={{ strokeDashoffset: dashOffset }} />
-                  </svg>
-                  <div className="circ-text">{progress}%</div>
-                </div>
-                <h2 style={{ fontSize: '1.25rem', fontWeight: 600, marginBottom: 8, marginTop: 0 }}>Translating to {targetLanguage}…</h2>
-                <p style={{ color: 'var(--app-text-muted)', fontSize: '12px', letterSpacing: 1, textTransform: 'uppercase' }}>
-                  Estimated time remaining: 0m 12s
-                </p>
-                <button className="btn btn-outline" style={{ marginTop: 24, borderRadius: 24 }} onClick={() => setProgress(100)} title="Cancel">Cancel</button>
-              </div>
-            </div>
-          )}
-
-        </div>
-
-        {/* Right Sidebar Stats */}
-        <div className="t-stats-sidebar">
-          <div className="stat-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 16, borderTop: isComplete ? '' : '4px solid var(--app-primary)' }}>
-            <h3 style={{ fontSize: '0.875rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: 8 }}>
-              {isComplete ? <ShieldCheck size={18} /> : <Timer size={18} />}
-              {isComplete ? 'Translation Stats' : 'Translation Progress'}
-            </h3>
-            <div className="stat-row">
-              <span className="stat-label">{!isComplete ? 'Status' : <><Timer size={16} /> Total Duration</>}</span>
-              {!isComplete ? (
-                <span className="brand-badge" style={{ backgroundColor: 'rgba(79,70,229,0.2)', color: 'var(--app-text-accent)', padding: '4px 8px', borderRadius: 4, display: 'flex', alignItems: 'center', gap: 4 }}>
-                  <div style={{ width: 6, height: 6, borderRadius: '50%', backgroundColor: 'var(--app-text-accent)' }}></div>
-                  Translating
-                </span>
-              ) : (
-                <span className="stat-val">{formatDurationLabel(lines.length * 5)}</span>
-              )}
-            </div>
-            <div className="stat-row">
-              <span className="stat-label">{!isComplete ? 'Total Duration' : <><Languages size={16} /> Translated</>}</span>
-              <span className="stat-val">{formatDurationLabel(lines.length * 5)}</span>
-            </div>
-            <div className="stat-row">
-              <span className="stat-label">{!isComplete ? 'Translated Time' : <><Zap size={16} /> Speed</>}</span>
-              <span className="stat-val" style={{ color: !isComplete ? 'var(--app-text-accent)' : '' }}>
-                {!isComplete ? '01:11:38' : '~2.3x real-time'}
-              </span>
-            </div>
-            <div className="stat-row">
-              <span className="stat-label">{!isComplete ? 'Speed' : <><Info size={16} /> Status</>}</span>
-              {!isComplete ? (
-                <span className="stat-val">2.3x Real-time</span>
-              ) : (
-                <span className="stat-val" style={{ display: 'flex', alignItems: 'center', gap: 6, color: '#34d399' }}>
-                  <div style={{ width: 8, height: 8, borderRadius: '50%', backgroundColor: '#34d399', boxShadow: '0 0 8px #34d399' }}></div>
-                  Completed
-                </span>
-              )}
-            </div>
-          </div>
-
-          {isComplete ? (
-            <div className="stat-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 12 }}>
-              <h3 style={{ fontSize: '0.875rem', fontWeight: 700, margin: 0, marginBottom: 8 }}>Export Options</h3>
-              <button
-                className={`btn ${downloadState === 'done_pdf' ? 'btn-outline' : 'btn-primary'}`}
-                style={{
-                  display: 'flex', justifyContent: 'center', transition: 'all 0.3s',
-                  backgroundColor: downloadState === 'done_pdf' ? 'rgba(16, 185, 129, 0.1)' : undefined,
-                  borderColor: downloadState === 'done_pdf' ? 'rgba(16, 185, 129, 0.3)' : undefined,
-                  color: downloadState === 'done_pdf' ? '#34d399' : undefined
-                }}
-                onClick={() => handleDownload('pdf')}
-                disabled={downloadState !== 'idle'}
-                title="Download">
-                {downloadState === 'pdf' ? (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                    Downloading…
-                  </span>
-                ) : downloadState === 'done_pdf' ? (
-                  <><CheckCircle2 size={18} /> Downloaded</>
-                ) : (
-                  <><FileText size={18} /> Download PDF</>
-                )}
-              </button>
-              <button
-                className="btn btn-outline"
-                style={{
-                  display: 'flex', justifyContent: 'center', transition: 'all 0.3s',
-                  backgroundColor: downloadState === 'done_docx' ? 'rgba(16, 185, 129, 0.1)' : undefined,
-                  borderColor: downloadState === 'done_docx' ? 'rgba(16, 185, 129, 0.3)' : undefined,
-                  color: downloadState === 'done_docx' ? '#34d399' : undefined
-                }}
-                onClick={() => handleDownload('docx')}
-                disabled={downloadState !== 'idle'}
-                title="Download">
-                {downloadState === 'docx' ? (
-                  <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-                    <div style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                    Downloading…
-                  </span>
-                ) : downloadState === 'done_docx' ? (
-                  <><CheckCircle2 size={18} /> Downloaded</>
-                ) : (
-                  <><FileCode size={18} /> Download Word (DOCX)</>
-                )}
-              </button>
-
-            </div>
-          ) : (
-            <div className="stat-card" style={{ display: 'flex', flexDirection: 'column', alignItems: 'stretch', gap: 16 }}>
-              <h3 style={{ fontSize: '0.875rem', fontWeight: 700, margin: 0 }}>Translation Settings</h3>
-
-              <div>
-                <span className="stat-label" style={{ marginBottom: 4 }}>Target Language</span>
-                <div style={{ background: 'var(--app-surface-variant)', padding: '8px 12px', borderRadius: 4, fontSize: '14px' }}>{targetLanguage}</div>
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    </div>
-  );
-}
-
 /* ── Main Component ── */
 
 interface TranscriptDetailProps {
@@ -978,48 +435,22 @@ interface TranscriptDetailProps {
 }
 
 export default function TranscriptDetailPage({ transcriptId, onBack }: TranscriptDetailProps) {
-  const { user, isAdmin } = useAuth();
+  const { isAdmin } = useAuth();
   const isAdminUser = Boolean(isAdmin);
-  const { t } = useTranslation();
-  const upgradePromoText = t("common.upgradePlansStartToday", {
-    amount: UPGRADE_ENTRY_PRICE_NGN.toLocaleString("en-US"),
-    defaultValue: UPGRADE_PROMO_FALLBACK,
-  });
   const [transcript, setTranscript] = useState<Transcript | null>(null);
   const [loading, setLoading] = useState(true);
   const [exporting, setExporting] = useState<'idle' | 'pdf' | 'docx' | 'done_pdf' | 'done_docx'>('idle');
   const [copyState, setCopyState] = useState<'idle' | 'done'>('idle');
   const [showExportMenu, setShowExportMenu] = useState(false);
   const [translationExporting, setTranslationExporting] = useState<Record<string, 'idle' | 'pdf' | 'docx' | 'done_pdf' | 'done_docx'>>({});
-  const [isTranslateOpen, setIsTranslateOpen] = useState(false);
-  const [isTranslating, setIsTranslating] = useState(false);
-  const [targetLanguage, setTargetLanguage] = useState('');
   const [sidebarTab, setSidebarTab] = useState<'scriptures' | 'translations'>('scriptures');
   const [selectedTranslationId, setSelectedTranslationId] = useState<string | null>(null);
   const [accessDeniedDialog, setAccessDeniedDialog] = useState<{ open: boolean; reason: string }>({ open: false, reason: '' });
   const transcriptScrollRef = useRef<HTMLDivElement>(null);
-  const isLicenseUnlocked = useLicenseGuardState();
-  const navigate = useNavigate();
 
-  // ── Translation monetization state ────────────────────────────────────
+  // New translations can't be made. The ones already saved stay readable and exportable.
   const [userPlan, setUserPlan] = useState<string>(isAdminUser ? 'admin' : 'free');
-  const [userCredits, setUserCredits] = useState<number>(isAdminUser ? -1 : 0);
-  const [creditReservationId, setCreditReservationId] = useState<string | null>(null);
-  const [translationStatus, setTranslationStatus] = useState<'idle' | 'reserving' | 'translating' | 'committing' | 'success' | 'error'>('idle');
-  const [translationError, setTranslationError] = useState<string | null>(null);
-
-  // Derived plan flags
-  const canTranslate = isAdminUser || ['basic', 'growth', 'admin', 'unlimited'].includes(userPlan);
-
-  // Runtime license change: cancel in-progress work if license revoked
-  const isTranslatingRef = useRef(isTranslating);
-  isTranslatingRef.current = isTranslating;
-
-  useEffect(() => {
-    if (!isLicenseUnlocked && isTranslatingRef.current) {
-      setIsTranslating(false);
-    }
-  }, [isLicenseUnlocked]);
+  const canUseTranslations = isAdminUser || ['basic', 'growth', 'admin', 'unlimited'].includes(userPlan);
 
   useEffect(() => {
     loadTranscripts()
@@ -1030,22 +461,10 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
       .catch(() => setLoading(false));
   }, [transcriptId]);
 
-  // ── Fetch plan & credits on mount ─────────────────────────────────────
   useEffect(() => {
-    (async () => {
-      const access = await checkPremiumAccess('translation');
-      if (access.allowed) {
-        setUserPlan(access.plan ?? (isAdminUser ? 'admin' : 'free'));
-        setUserCredits(isAdminUser || access.unlimited || access.isAdmin ? -1 : (access.credits ?? 0));
-      } else if (access.plan) {
-        // Blocked but we still got plan info
-        setUserPlan(access.plan);
-        setUserCredits(isAdminUser || access.unlimited || access.isAdmin ? -1 : (access.credits ?? 0));
-      } else if (isAdminUser) {
-        setUserPlan('admin');
-        setUserCredits(-1);
-      }
-    })();
+    void checkPremiumAccess('translation').then((access) => {
+      setUserPlan(access.plan ?? (isAdminUser ? 'admin' : 'free'));
+    });
   }, [isAdminUser]);
 
   const parsedLines = useMemo(
@@ -1214,55 +633,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
   const timeLabel = createdDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
   const durationLabel = formatDurationLabel(transcript.durationSeconds);
 
-  if (isTranslating && transcript) {
-    return (
-      <TranslationView
-        onBack={() => setIsTranslating(false)}
-        lines={displayLines}
-        transcript={transcript}
-        transcriptText={transcript.transcriptText}
-        targetLanguage={targetLanguage}
-        onComplete={async (translatedText) => {
-          const updated = addTranslationToTranscript(transcript, targetLanguage, translatedText);
-          setTranscript(updated);
-          saveTranscript(updated).catch(() => { });
-
-          // Commit reserved credits (or deduct directly if no reservation)
-          if (creditReservationId) {
-            setTranslationStatus('committing');
-            const committed = await commitTranslationCredits(creditReservationId);
-            setCreditReservationId(null);
-            if (committed) {
-              const newBal = await fetchCreditsFromBackend();
-              if (newBal !== null && newBal >= 0) {
-                setUserCredits(newBal);
-                applyCreditSnapshotFromServer(newBal);
-              }
-              setTranslationStatus('success');
-            } else {
-              console.warn("[Credits] Translation completed but commit failed");
-              setTranslationStatus('success'); // translation succeeded, treat as success
-            }
-          } else {
-            // Full-access user or zero-cost — no reservation to commit
-            setTranslationStatus('success');
-          }
-          setIsTranslating(false);
-        }}
-        onError={async (error) => {
-          // Refund reserved credits on failure
-          if (creditReservationId) {
-            const result = await refundTranslationCredits(creditReservationId);
-            setCreditReservationId(null);
-            if (result) setUserCredits(result.credits);
-          }
-          setTranslationStatus('error');
-          setTranslationError(error);
-          setIsTranslating(false);
-        }}
-      />
-    );
-  }
+  const showTranslations = canUseTranslations && transcript.translations.length > 0;
 
   return (
     <div className="detail-view">
@@ -1342,20 +713,6 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                 </>
               )}
             </div>
-            <button
-              className="btn-translate-action"
-              onClick={async () => {
-                const access = await checkPremiumAccess('translation');
-                if (!access.allowed) {
-                  setAccessDeniedDialog({ open: true, reason: access.reason || 'feature_not_available' });
-                  return;
-                }
-                setIsTranslateOpen(true);
-              }}
-              title="Translate"
-            >
-              <Languages size={16} /> Translate
-            </button>
           </div>
         </div>
 
@@ -1435,17 +792,19 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                 <span className="tab-count">{detected.length}</span>
               )}
             </button>
-            <button
-              className={`sidebar-tab ${sidebarTab === 'translations' ? 'active' : ''}`}
-              onClick={() => setSidebarTab('translations')}
-              title="Translations"
-            >
-              <Languages size={14} />
-              Translations
-              {transcript.translations.length > 0 && (
-                <span className="tab-count">{transcript.translations.length}</span>
-              )}
-            </button>
+            {showTranslations && (
+              <button
+                className={`sidebar-tab ${sidebarTab === 'translations' ? 'active' : ''}`}
+                onClick={() => setSidebarTab('translations')}
+                title="Translations"
+              >
+                <Languages size={14} />
+                Translations
+                {transcript.translations.length > 0 && (
+                  <span className="tab-count">{transcript.translations.length}</span>
+                )}
+              </button>
+            )}
           </div>
 
           {/* Scriptures Tab */}
@@ -1481,257 +840,95 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
           )}
 
           {/* Translations Tab */}
-          {sidebarTab === 'translations' && (
+          {showTranslations && sidebarTab === 'translations' && (
             <div className="sidebar-tab-content">
-              {/* Plan gate: Free/Basic users see upgrade prompt */}
-              {!canTranslate && (
-                <div className="sidebar-upgrade-gate" style={{ textAlign: 'center', padding: '24px 16px' }}>
-                  <Languages size={32} style={{ opacity: 0.3, marginBottom: 12 }} />
-                  <p style={{ fontWeight: 600, marginBottom: 4 }}>Available on Growth Plan</p>
-                  <p style={{ fontSize: 13, opacity: 0.7, marginBottom: 16 }}>
-                    Translate transcripts into multiple languages with a Growth plan or higher.
-                  </p>
-                  <p style={{ fontSize: 12, fontWeight: 600, marginBottom: 16 }}>
-                    {upgradePromoText}
-                  </p>
-                  <button
-                    className="btn btn-primary btn-small"
-                    onClick={() => navigate('/settings')}
-                  >
-                    Upgrade Plan
-                  </button>
-                </div>
-              )}
-
-              {/* Growth+: translate controls + credit info */}
-              {canTranslate && (
-                <>
-                  {/* Critical credits banner */}
-                  {translationStatus === 'idle' && !isAdminUser && userCredits >= 0 && userCredits <= 5 && (
-                    <div className="credit-warning-banner" style={{
-                      padding: '10px 12px', marginBottom: 12, borderRadius: 8,
-                      background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)',
-                      display: 'flex', alignItems: 'center', gap: 8, fontSize: 13
-                    }}>
-                      <AlertCircle size={16} style={{ color: '#ef4444', flexShrink: 0 }} />
-                      <span style={{ flex: 1 }}>Low credits — <button
-                        style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', padding: 0, font: 'inherit', textDecoration: 'underline' }}
-                        onClick={() => void openCreditsPage()}
-                      >Buy Credits</button></span>
-                    </div>
-                  )}
-
-                  {/* Translation status messages */}
-                  {translationStatus === 'success' && (
-                    <div className="translation-status-message" style={{
-                      padding: '10px 12px', marginBottom: 12, borderRadius: 8,
-                      background: 'rgba(34, 197, 94, 0.08)', border: '1px solid rgba(34, 197, 94, 0.2)',
-                      fontSize: 13, color: '#22c55e'
-                    }}>
-                      <CheckCircle2 size={14} style={{ verticalAlign: 'middle', marginRight: 6 }} />
-                      Translation complete. Credits used will be shown below.
-                    </div>
-                  )}
-                  {translationStatus === 'error' && (
-                    <div className="translation-status-message" style={{
-                      padding: '10px 12px', marginBottom: 12, borderRadius: 8,
-                      background: 'rgba(239, 68, 68, 0.08)', border: '1px solid rgba(239, 68, 68, 0.2)',
-                      fontSize: 13
-                    }}>
-                      <AlertCircle size={14} style={{ color: '#ef4444', verticalAlign: 'middle', marginRight: 6 }} />
-                      <span style={{ color: '#ef4444' }}>{translationError || 'Translation failed.'} No credits were used.</span>
-                    </div>
-                  )}
-
-                  <div className="translation-cards">
-                    {transcript.translations.map((t) => {
-                      const expState = translationExporting[t.id] || 'idle';
-                      const isExporting = expState !== 'idle' && !expState.startsWith('done');
-                      return (
-                        <div key={t.id} className="translation-card">
-                          <div className="translation-card-header">
-                            <div className="translation-lang">
-                              <Languages size={14} />
-                              <span>{t.language}</span>
-                            </div>
-                            <div className="translation-date">
-                              {new Date(t.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
-                            </div>
-                          </div>
-                          <div className="translation-preview">
-                            {t.translatedText.substring(0, 150)}...
-                          </div>
-                          <div className="translation-actions">
-                            <button
-                              className="btn-icon-small"
-                              title="View translation"
-                              aria-label={`View ${t.language} transcript`}
-                              onClick={() => {
-                                setSelectedTranslationId(t.id);
-                                setSidebarTab('translations');
-                                setCopyState('idle');
-                              }}
-                            >
-                              <ArrowUpRight size={12} />
-                            </button>
-                            <button
-                              className="btn-icon-small"
-                              title="Copy translation"
-                              onClick={async () => {
-                                const access = await checkPremiumAccess('translationExport');
-                                if (!access.allowed) {
-                                  setAccessDeniedDialog({ open: true, reason: access.reason || 'feature_not_available' });
-                                  return;
-                                }
-                                navigator.clipboard.writeText(t.translatedText);
-                              }}
-                            >
-                              <Copy size={12} />
-                            </button>
-                            {canTranslate && (
-                              <div className="translation-export-group">
-                                <button
-                                  className={`btn-icon-small ${expState === 'done_pdf' ? 'export-success' : ''}`}
-                                  title="Export as PDF"
-                                  disabled={isExporting}
-                                  onClick={() => doExportTranslation(t.id, t.translatedText, t.language, 'pdf')}
-                                >
-                                  {isExporting && expState === 'pdf' ? (
-                                    <div className="btn-spinner" />
-                                  ) : expState === 'done_pdf' ? (
-                                    <CheckCircle2 size={12} />
-                                  ) : (
-                                    <FileText size={12} />
-                                  )}
-                                </button>
-                                <button
-                                  className={`btn-icon-small ${expState === 'done_docx' ? 'export-success' : ''}`}
-                                  title="Export as Word"
-                                  disabled={isExporting}
-                                  onClick={() => doExportTranslation(t.id, t.translatedText, t.language, 'docx')}
-                                >
-                                  {isExporting && expState === 'docx' ? (
-                                    <div className="btn-spinner" />
-                                  ) : expState === 'done_docx' ? (
-                                    <CheckCircle2 size={12} />
-                                  ) : (
-                                    <FileCode size={12} />
-                                  )}
-                                </button>
-                              </div>
-                            )}
-                          </div>
+              <div className="translation-cards">
+                {transcript.translations.map((t) => {
+                  const expState = translationExporting[t.id] || 'idle';
+                  const isExporting = expState !== 'idle' && !expState.startsWith('done');
+                  return (
+                    <div key={t.id} className="translation-card">
+                      <div className="translation-card-header">
+                        <div className="translation-lang">
+                          <Languages size={14} />
+                          <span>{t.language}</span>
                         </div>
-                      );
-                    })}
-                  </div>
-
-                  {/* Translate button + credits info */}
-                  {translationStatus === 'idle' && (
-                    <div style={{ padding: '8px 0' }}>
-                      {!isAdminUser && userCredits >= 0 && userCredits <= 20 && userCredits > 5 && (
-                        <p style={{ fontSize: 12, color: '#f59e0b', marginBottom: 8 }}>
-                          <AlertCircle size={12} style={{ verticalAlign: 'middle', marginRight: 4 }} />
-                          Low credits ({userCredits} remaining)
-                        </p>
-                      )}
-                      <button
-                        className="btn btn-outline btn-small"
-                        onClick={async () => {
-                          setTranslationError(null);
-                          setIsTranslateOpen(true);
-                        }}
-                        disabled={!isAdminUser && userCredits === 0}
-                        title="Add Translation"
-                        style={!isAdminUser && userCredits === 0 ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
-                      >
-                        <Languages size={14} /> Add Translation
-                        {isAdminUser ? (
-                          <span style={{ marginLeft: 8, fontSize: 11, opacity: 0.7 }}>Unlimited (Admin)</span>
-                        ) : userCredits === -1 ? (
-                          <span style={{ marginLeft: 8, fontSize: 11, opacity: 0.7 }}>Unlimited</span>
-                        ) : userCredits > 0 ? (
-                          <span style={{ marginLeft: 8, fontSize: 11, opacity: 0.7 }}>{userCredits} credits</span>
-                        ) : null}
-                      </button>
-                      {!isAdminUser && userCredits === 0 && (
-                        <p style={{ fontSize: 12, color: '#ef4444', marginTop: 8 }}>
-                          No credits remaining. <button
-                            style={{ background: 'none', border: 'none', color: '#3b82f6', cursor: 'pointer', padding: 0, font: 'inherit', textDecoration: 'underline' }}
-                            onClick={() => void openCreditsPage()}
-                          >Buy Credits</button>
-                        </p>
-                      )}
+                        <div className="translation-date">
+                          {new Date(t.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                        </div>
+                      </div>
+                      <div className="translation-preview">
+                        {t.translatedText.substring(0, 150)}...
+                      </div>
+                      <div className="translation-actions">
+                        <button
+                          className="btn-icon-small"
+                          title="View translation"
+                          aria-label={`View ${t.language} transcript`}
+                          onClick={() => {
+                            setSelectedTranslationId(t.id);
+                            setSidebarTab('translations');
+                            setCopyState('idle');
+                          }}
+                        >
+                          <ArrowUpRight size={12} />
+                        </button>
+                        <button
+                          className="btn-icon-small"
+                          title="Copy translation"
+                          onClick={async () => {
+                            const access = await checkPremiumAccess('translationExport');
+                            if (!access.allowed) {
+                              setAccessDeniedDialog({ open: true, reason: access.reason || 'feature_not_available' });
+                              return;
+                            }
+                            navigator.clipboard.writeText(t.translatedText);
+                          }}
+                        >
+                          <Copy size={12} />
+                        </button>
+                        {canUseTranslations && (
+                          <div className="translation-export-group">
+                            <button
+                              className={`btn-icon-small ${expState === 'done_pdf' ? 'export-success' : ''}`}
+                              title="Export as PDF"
+                              disabled={isExporting}
+                              onClick={() => doExportTranslation(t.id, t.translatedText, t.language, 'pdf')}
+                            >
+                              {isExporting && expState === 'pdf' ? (
+                                <div className="btn-spinner" />
+                              ) : expState === 'done_pdf' ? (
+                                <CheckCircle2 size={12} />
+                              ) : (
+                                <FileText size={12} />
+                              )}
+                            </button>
+                            <button
+                              className={`btn-icon-small ${expState === 'done_docx' ? 'export-success' : ''}`}
+                              title="Export as Word"
+                              disabled={isExporting}
+                              onClick={() => doExportTranslation(t.id, t.translatedText, t.language, 'docx')}
+                            >
+                              {isExporting && expState === 'docx' ? (
+                                <div className="btn-spinner" />
+                              ) : expState === 'done_docx' ? (
+                                <CheckCircle2 size={12} />
+                              ) : (
+                                <FileCode size={12} />
+                              )}
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </div>
-                  )}
-                  {(translationStatus === 'reserving' || translationStatus === 'committing') && (
-                    <div style={{ textAlign: 'center', padding: '16px 0', fontSize: 13, opacity: 0.7 }}>
-                      <div className="btn-spinner" style={{ marginBottom: 8 }} />
-                      <p>{translationStatus === 'reserving' ? 'Reserving credits...' : 'Finalizing...'}</p>
-                    </div>
-                  )}
-
-                  {transcript.translations.length === 0 && translationStatus === 'idle' && (
-                    <div className="sidebar-empty-state">
-                      <Languages size={32} style={{ opacity: 0.3, marginBottom: 8 }} />
-                      <p>No translations yet.</p>
-                    </div>
-                  )}
-                </>
-              )}
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
 
       </div>
-
-      <TranslationModal
-        isOpen={isTranslateOpen}
-        onClose={() => setIsTranslateOpen(false)}
-        onStart={(language) => {
-          setTargetLanguage(language);
-          setIsTranslateOpen(false);
-          setIsTranslating(true);
-          setTranslationStatus('translating');
-        }}
-        onBeforeStart={async () => {
-          if (isAdminUser) {
-            return true;
-          }
-          const wordCount = countWords(transcript?.transcriptText ?? '');
-          const credits = await calculateTranslationCredits(wordCount);
-          const access = await checkPremiumAccess('translation', { requiredCredits: credits });
-          if (!access.allowed) {
-            setAccessDeniedDialog({ open: true, reason: access.reason || 'feature_not_available' });
-            return false;
-          }
-
-          if (credits > 0) {
-            setTranslationStatus('reserving');
-            const reserved = await reserveTranslationCredits(
-              credits,
-              'translation',
-              `Translation reservation: ${wordCount} words`,
-              { transcriptId: transcript?.id, wordCount }
-            );
-            if (!reserved) {
-              setTranslationStatus('error');
-              setTranslationError('Failed to reserve credits. Please try again.');
-              return false;
-            }
-            setCreditReservationId(reserved.reservationId);
-            setUserCredits(reserved.credits);
-          }
-
-          return true;
-        }}
-        onBuyCredits={() => void openCreditsPage()}
-        savedTranslations={transcript?.translations ?? []}
-        transcriptTitle={transcript?.title ?? ''}
-        transcriptText={transcript?.transcriptText ?? ''}
-        userId={user?.id}
-        isAdmin={isAdminUser}
-      />
 
       <AccessDeniedDialog
         isOpen={accessDeniedDialog.open}

@@ -21,7 +21,7 @@ import {
 function makeApiResponse(overrides: Record<string, unknown> = {}) {
   return {
     success: true,
-    provider: "opencode",
+    provider: "api",
     processingTimeMs: 1234,
     chunksProcessed: 1,
     fallbackChunks: 0,

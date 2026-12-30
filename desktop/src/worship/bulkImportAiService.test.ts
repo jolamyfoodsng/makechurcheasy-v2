@@ -547,6 +547,17 @@ describe("Phase 2b: PDF lyric reflow", () => {
 
 // ── Phase 3: Large Documents ──
 
+describe("Text with no clear song layout", () => {
+  it("opens as editable text, offline and without AI", async () => {
+    const text = "grace flows down like a river\nand carries me home";
+    const result = await processDocumentLocally(text, "notes.txt");
+    expect(result.aiUsed).toBe(false);
+    expect(result.songs.length).toBeGreaterThan(0);
+    expect(result.songs.flatMap((song) => song.sections).map((section) => section.content).join("\n")).toContain("grace flows down");
+    expect(result.warnings.length).toBeGreaterThan(0);
+  });
+});
+
 describe("Phase 3: Large Documents", () => {
   it("Test 5: 100+ page equivalent chunks into multiple pieces", async () => {
     const line = "Amazing Grace Verse 1 Amazing grace how sweet the sound that saved a wretch like me\n";
@@ -703,7 +714,7 @@ describe("Phase 6: Retry Logic", () => {
     const provider: DocumentStructureProvider = {
       name: "rate-limit",
       async structureChunk() {
-        throw new Error('OpenCode API returned 429: {"type":"error","error":{"type":"FreeUsageLimitError","message":"Rate limit exceeded. Please try again later."},"metadata":{}}');
+        throw new Error('AI API returned 429: {"type":"error","error":{"type":"FreeUsageLimitError","message":"Rate limit exceeded. Please try again later."},"metadata":{}}');
       },
     };
 
@@ -713,7 +724,7 @@ describe("Phase 6: Retry Logic", () => {
     expect(result.stats.fallbackChunks).toBe(1);
     expect(result.needsReview).toBe(true);
     expect(result.warnings[0]).toBe("1 section fell back because the AI provider rate limit was exceeded. Retry later.");
-    expect(result.warnings[1]).toContain("Chunk 1: OpenCode API returned 429");
+    expect(result.warnings[1]).toContain("Chunk 1: AI API returned 429");
   });
 });
 

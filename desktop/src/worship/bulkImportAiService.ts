@@ -1,12 +1,9 @@
 import { parseNumberedSongDrafts } from "./numberedSongImport";
-import { invoke } from "@tauri-apps/api/core";
-import { deductTranscriptionDurationWithSync, fetchTranscriptionBalance } from "../services/credits";
 import { parseCccHymnDrafts } from "./cccHymnImport";
 import { parseGenericSongDrafts, parseSlideDeckDrafts } from "./genericSongImport";
 import { detectSongs } from "./legacy/songDetector";
 import { parseWorshipLyricSections } from "./slideEngine";
 import { buildFallbackDraft } from "./smartImportService";
-import { hasTauriInvoke } from "../services/tauriSafe";
 import type {
   AiProcessResult,
   BulkImportChunkRequest,
@@ -31,9 +28,6 @@ const CCC_HYMN_FAST_PATH_MIN_DRAFTS = 20;
 const LARGE_NUMBERED_HYMNAL_MIN_CHARS = 12_000;
 const LARGE_NUMBERED_HYMNAL_MIN_SONGS = 25;
 const LARGE_NUMBERED_HYMNAL_MIN_CONFIDENCE = 55;
-const LOCAL_SETUP_TIMEOUT_MS = 5_000;
-const WORSHIP_IMPORT_CREDIT_CHECK_TIMEOUT_MS = 7_000;
-const WORSHIP_IMPORT_CREDIT_DEDUCT_TIMEOUT_MS = 7_000;
 const CHUNK_STRUCTURE_TIMEOUT_MS = 30_000;
 
 // ── Provider abstraction ──
@@ -359,144 +353,6 @@ class NoopProvider implements DocumentStructureProvider {
 
   async structureChunk(_request: BulkImportChunkRequest): Promise<{ songs: SmartImportSongDraft[] }> {
     throw new Error("No AI provider configured");
-  }
-}
-
-interface LocalWorshipImportAiStatus {
-  aiConfigured: boolean;
-  model: string;
-}
-
-interface LocalStructuredSongResponse {
-  title: string;
-  hymnNumber?: string;
-  warnings?: string[];
-  sections: Array<{
-    type: string;
-    label?: string;
-    number?: string;
-    content: string;
-  }>;
-}
-
-interface LocalWorshipImportStructureResponse {
-  songs: LocalStructuredSongResponse[];
-}
-
-class TauriOpenCodeProvider implements DocumentStructureProvider {
-  readonly name = "opencode-local";
-
-  async structureChunk(request: BulkImportChunkRequest): Promise<{ songs: SmartImportSongDraft[] }> {
-    if (!hasTauriInvoke()) {
-      throw new Error("Local worship import AI is only available inside the desktop application.");
-    }
-    const response = await invoke<LocalWorshipImportStructureResponse>("structure_worship_import_chunk", {
-      request,
-    });
-
-    return {
-      songs: response.songs.map((song) => ({
-        id: generateId(),
-        title: song.title,
-        hymnNumber: song.hymnNumber,
-        sections: song.sections.map((section) => ({
-          id: generateId(),
-          type: normalizeSectionType(section.type),
-          label: section.label ?? capitalize(section.type),
-          number: section.number,
-          content: section.content,
-          warnings: [],
-        })),
-        method: "ai" as const,
-        warnings: song.warnings ?? [],
-        reviewNotes: [],
-        rawExcerpt: request.text.slice(0, 2400),
-      })),
-    };
-  }
-}
-
-async function ensureLocalWorshipImportAiConfigured(): Promise<void> {
-  if (!hasTauriInvoke()) {
-    throw new Error("Local worship import AI is only available inside the desktop application.");
-  }
-  const status = await withTimeout(
-    invoke<LocalWorshipImportAiStatus>("get_worship_import_ai_status"),
-    LOCAL_SETUP_TIMEOUT_MS,
-    "Local worship import setup check timed out.",
-  );
-  if (!status.aiConfigured) {
-    throw new Error("Local worship import AI is not configured. Set OPENCODE_API_KEY for the desktop app.");
-  }
-}
-
-function estimateWorshipImportAiCredits(text: string): number {
-  return chunkText(text).length;
-}
-
-/** Song-import AI is paid for with Verse AI time: 1 credit = 1 minute, the same balance Verse AI listening uses. */
-const SECONDS_PER_VERSE_AI_CREDIT = 60;
-
-async function ensureWorshipImportCredits(creditsNeeded: number): Promise<void> {
-  if (creditsNeeded <= 0) return;
-
-  let balance: Awaited<ReturnType<typeof fetchTranscriptionBalance>> = null;
-  try {
-    balance = await withTimeout(
-      fetchTranscriptionBalance(),
-      WORSHIP_IMPORT_CREDIT_CHECK_TIMEOUT_MS,
-      "Credit check timed out.",
-    );
-  } catch (error) {
-    console.warn("[WorshipImport] Verse AI time check timed out/unavailable.", error);
-    throw new Error("Could not verify your Verse AI time. Check your connection and try again.");
-  }
-
-  if (!balance) {
-    throw new Error("Could not verify your Verse AI time. Check your connection and try again.");
-  }
-
-  if (!balance.unlimited && balance.totalAvailableCredits < creditsNeeded) {
-    throw new Error(
-      `Not enough Verse AI time for this import. Needed: ${creditsNeeded} credits, available: ${Math.floor(balance.totalAvailableCredits)}.`,
-    );
-  }
-}
-
-async function deductWorshipImportCredits(
-  creditsUsed: number,
-  fileName: string,
-  stats: AiProcessResult["stats"],
-): Promise<void> {
-  if (creditsUsed <= 0) return;
-
-  let ok = true;
-  try {
-    const result = await withTimeout(
-      deductTranscriptionDurationWithSync({
-        seconds: creditsUsed * SECONDS_PER_VERSE_AI_CREDIT,
-        requestId: `worship-import-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        description: `Worship import AI: ${fileName}`,
-        metadata: {
-          feature: "worship_import_ai",
-          fileName,
-          provider: stats.provider,
-          totalChunks: stats.totalChunks,
-          aiChunks: stats.aiChunks,
-          fallbackChunks: stats.fallbackChunks,
-        },
-      }),
-      WORSHIP_IMPORT_CREDIT_DEDUCT_TIMEOUT_MS,
-      "Credit deduction timed out.",
-    );
-    ok = result.success;
-  } catch (error) {
-    console.warn("[WorshipImport] Verse AI time deduction timed out/unavailable after import.", error);
-    throw new Error("Could not take the Verse AI time. Check your connection and try again.");
-  }
-
-  if (!ok) {
-    throw new Error(`Not enough Verse AI time for this import. Needed: ${creditsUsed} credits.`);
   }
 }
 
@@ -1352,49 +1208,13 @@ export async function processDocumentLocally(
     onProgress?.({ completed: generic.songs.length, total: generic.songs.length, label: `Found ${generic.songs.length} song${generic.songs.length === 1 ? "" : "s"}.` });
     return localResult([]);
   }
-
-  try {
-    return await processDocumentWithAiCredits(trimmed, fileName, onProgress);
-  } catch (error) {
-    // No AI structuring here (not set up, no credits, offline): split the songs by their layout instead.
-    if (generic.songs.length === 0) throw error;
-    console.warn("[worship import] AI structuring unavailable, using the layout:", error);
-    return localResult(["Automatic song structuring was unavailable, so the songs were split by their layout. Check them before importing."]);
+  if (generic.songs.length > 0) {
+    return localResult(["The songs were split by their layout. Check them before importing."]);
   }
-}
-
-async function processDocumentWithAiCredits(
-  trimmed: string,
-  fileName: string,
-  onProgress?: ImportAiProgressCallback,
-): Promise<AiProcessResult> {
-  const creditsNeeded = estimateWorshipImportAiCredits(trimmed);
-  onProgress?.({
-    completed: 0,
-    total: Math.max(creditsNeeded, 1),
-    label: "Checking local import setup...",
-  });
-  await yieldToUi();
-
-  await ensureLocalWorshipImportAiConfigured();
-
-  onProgress?.({
-    completed: 0,
-    total: Math.max(creditsNeeded, 1),
-    label: "Checking import credits...",
-  });
-  await yieldToUi();
-
-  await ensureWorshipImportCredits(creditsNeeded);
-  const result = await processDocumentWithAi(trimmed, fileName, new TauriOpenCodeProvider(), onProgress);
-  onProgress?.({
-    completed: result.stats.totalChunks,
-    total: result.stats.totalChunks,
-    label: "Finalizing structured songs...",
-  });
-  await yieldToUi();
-  await deductWorshipImportCredits(result.stats.aiChunks, fileName, result.stats);
-  return result;
+  return {
+    ...localResult(["No clear song layout was found. The document was opened as editable text for review."]),
+    songs: buildFallbackDraft(trimmed, fileName),
+  };
 }
 
 // ── API-based processing (desktop → backend API → AI provider) ──
@@ -1597,7 +1417,7 @@ async function pollImportSession(
           totalChunks: session.totalChunks ?? 0,
           aiChunks: (session.totalChunks ?? 0) - (session.failedChunks ?? 0),
           fallbackChunks: session.failedChunks ?? 0,
-          provider: "opencode",
+          provider: "api",
           durationMs: 0,
         },
       };

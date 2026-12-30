@@ -9,7 +9,7 @@
  *
  * Used by:
  * - Speech to Scripture matcher (for relative navigation: "next verse", "go to verse X")
- * - OpenCode/Ollama prompts (to inject current context)
+ * - AI prompts (to inject current context)
  * - Any component that needs to know the current displayed verse
  */
 

@@ -3,6 +3,7 @@
  * text size, start / pause / reset and Auto Scene Switch. It only draws and reports clicks;
  * DockCountdownsTab owns the clock and the output.
  */
+import { uiText } from "../../i18n/uiText";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type SelectHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
@@ -18,7 +19,23 @@ import type { ThemeContent, ThemeLayout } from "../../themes/layout/types";
 import { MAX_DURATION_SECONDS, bottomTextOf, formatTimer, parseTimer, type StageTimerPhase } from "./stageTimer";
 import "./StageTimerPanel.css";
 
-const TEXT_SIZE_LABELS: Record<CountdownTextSize, string> = { normal: "Normal", large: "Large", xlarge: "Extra large" };
+/** The icon always shows; the word joins it when the Dock is wide enough for it in any language. */
+function ActionButton({ icon, label, className = "", ...button }: {
+  icon: string;
+  label: string;
+  className?: string;
+  disabled?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button type="button" className={`dock-btn dock-btn--small stage-timer__action ${className}`} title={label} aria-label={label} {...button}>
+      <Icon name={icon} size={20} />
+      <span className="stage-timer__action-label">{label}</span>
+    </button>
+  );
+}
+
+const TEXT_SIZE_LABELS: Record<CountdownTextSize, string> = { get normal() { return uiText("dock.ui.normal", "Normal"); }, get large() { return uiText("dock.ui.large", "Large"); }, get xlarge() { return uiText("dock.ui.extraLarge", "Extra large"); } };
 
 // ── Preview ────────────────────────────────────────────────────────────────
 
@@ -368,10 +385,10 @@ interface CardProps {
 }
 
 const STEPS = [
-  { delta: -60, text: "-1m", key: "minusOneMinute", label: "-1 minute" },
-  { delta: -10, text: "-10s", key: "minusTenSeconds", label: "-10 seconds" },
-  { delta: 10, text: "+10s", key: "plusTenSeconds", label: "+10 seconds" },
-  { delta: 60, text: "+1m", key: "plusOneMinute", label: "+1 minute" },
+  { delta: -60, text: "-1m", key: "minusOneMinute", get label() { return uiText("dock.ui.1Minute", "-1 minute"); } },
+  { delta: -10, text: "-10s", key: "minusTenSeconds", get label() { return uiText("dock.ui.10Seconds", "-10 seconds"); } },
+  { delta: 10, text: "+10s", key: "plusTenSeconds", get label() { return uiText("dock.ui.10Seconds2", "+10 seconds"); } },
+  { delta: 60, text: "+1m", key: "plusOneMinute", get label() { return uiText("dock.ui.1Minute2", "+1 minute"); } },
 ];
 
 /** Memoised: only the timer on screen is drawn again each second. */
@@ -408,7 +425,7 @@ const TimerCard = memo(function TimerCard({ cd, phase, remaining, busy, scenes, 
         </PickList>
       </label>
       {cd.overtime && cd.timeUp && (
-        <WordField label={t("countdowns.timeUpText", "Time up text")} value={cd.timeUpLabel ?? ""} placeholder="TIME'S UP" required onSave={(text) => actions.onTimeUpLabel(id, text)} />
+        <WordField label={t("countdowns.timeUpText", "Time up text")} value={cd.timeUpLabel ?? ""} placeholder={t("dock.ui.timesUp", "TIME'S UP")} required onSave={(text) => actions.onTimeUpLabel(id, text)} />
       )}
 
       <div className="stage-timer__clock" role="timer">
@@ -448,23 +465,23 @@ const TimerCard = memo(function TimerCard({ cd, phase, remaining, busy, scenes, 
         ))}
       </div>
 
-      <div className="stage-timer__buttons">
+      <div className="stage-timer__buttons stage-timer__buttons--actions">
         {!live ? (
           <button type="button" className="dock-btn dock-btn--success stage-timer__go" disabled={busy} onClick={() => actions.onStart(id)}><Icon name="play_arrow" size={20} /> {t("countdowns.pushAndStart", "Push & Start")}</button>
         ) : (
           <>
-            <button type="button" className={`dock-btn dock-btn--small${running ? "" : " dock-btn--success"}`} disabled={busy} onClick={() => (running ? actions.onPause : actions.onStart)(id)}>
-              {running ? t("countdowns.pause", "Pause")
+            <ActionButton
+              icon={running ? "pause" : "play_arrow"}
+              label={running ? t("countdowns.pause", "Pause")
                 : phase === "paused" ? t("countdowns.resume", "Resume")
                   : phase === "finished" ? t("countdowns.startAgain", "Start again")
                     : t("common.start", "Start")}
-            </button>
-            <button type="button" className="dock-btn dock-btn--small" disabled={phase === "ready"} onClick={() => actions.onReset(id)}>
-              {t("countdowns.reset", "Reset")}
-            </button>
-            <button type="button" className="dock-btn dock-btn--small stage-timer__remove" onClick={() => actions.onRemove(id)}>
-              {t("countdowns.stopAndRemove", "Stop & Remove")}
-            </button>
+              className={running ? "" : "dock-btn--success"}
+              disabled={busy}
+              onClick={() => (running ? actions.onPause : actions.onStart)(id)}
+            />
+            <ActionButton icon="restart_alt" label={t("countdowns.reset", "Reset")} disabled={phase === "ready"} onClick={() => actions.onReset(id)} />
+            <ActionButton icon="stop" label={t("countdowns.stopAndRemove", "Stop & Remove")} className="stage-timer__remove" onClick={() => actions.onRemove(id)} />
           </>
         )}
       </div>

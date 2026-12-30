@@ -6,6 +6,7 @@
  * pattern, thumbnail generation, and local library persistence.
  */
 
+import { uiText } from "../i18n/uiText";
 import type { MediaItem } from "../library/libraryTypes";
 import { getOverlayBaseUrlSync } from "../services/overlayUrl";
 import { dockClient } from "../services/dockBridge";
@@ -42,7 +43,7 @@ function readDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(reader.error || new Error("Unable to read file."));
+    reader.onerror = () => reject(reader.error || new Error(uiText("dock.ui.unableToReadFile", "Unable to read file.")));
     reader.readAsDataURL(file);
   });
 }

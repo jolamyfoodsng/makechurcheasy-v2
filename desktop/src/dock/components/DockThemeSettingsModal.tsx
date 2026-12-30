@@ -444,11 +444,12 @@ export default function DockThemeSettingsModal({
             const tabsList = effectiveTargetTabs.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(", ");
             feedbackMsg = t(
               "dock.feedback.syncedTabsModes",
-              `Theme settings applied to ${tabsList} across Full Scene & Lower-Third.`,
+              "Theme settings applied to {{tabs}} across Full Scene & Lower-Third.",
+              { tabs: tabsList },
             );
           } else if (effectiveTargetTabs.length > 1) {
             const tabsList = effectiveTargetTabs.map((s) => s.charAt(0).toUpperCase() + s.slice(1)).join(", ");
-            feedbackMsg = t("dock.feedback.syncedTabs", `Theme settings applied to ${tabsList}.`);
+            feedbackMsg = t("dock.feedback.syncedTabs", "Theme settings applied to {{tabs}}.", { tabs: tabsList });
           } else if (effectiveTargetModes.length > 1) {
             feedbackMsg = t(
               "dock.feedback.syncedModes",
@@ -490,6 +491,11 @@ export default function DockThemeSettingsModal({
     draftSelectedThemeRef.current = null;
     updateDraft(() => nextSettings);
   }, [updateDraft, defaultQuickSettings]);
+
+  const currentScopeHint = t("dock.savingCurrentHint", "Applies only to {{tab}} · {{mode}}", {
+    tab: currentTab === "bible" ? t("dock.bible", "Bible") : currentTab === "worship" ? t("dock.worship", "Worship") : t("dock.notes", "Notes"),
+    mode: currentMode === "fullscreen" ? t("dock.fullScreen", "Full Screen") : t("dock.lowerThird", "Lower-Third"),
+  });
 
   /* ── Render ── */
   return (
@@ -700,15 +706,7 @@ export default function DockThemeSettingsModal({
                               {t("dock.currentOnly", "Current Only")}
                             </div>
                             <div className="dtb-studio__sync-dropdown-item-desc">
-                              {t("dock.savingCurrentHint", `Applies only to ${currentTab === "bible"
-                                  ? t("dock.bible", "Bible")
-                                  : currentTab === "worship"
-                                    ? t("dock.worship", "Worship")
-                                    : t("dock.notes", "Notes")
-                                } · ${currentMode === "fullscreen"
-                                  ? t("dock.fullScreen", "Full Screen")
-                                  : t("dock.lowerThird", "Lower-Third")
-                                }`)}
+                              {currentScopeHint}
                             </div>
                           </div>
                           {syncScopeMode === "current" && (
@@ -758,15 +756,7 @@ export default function DockThemeSettingsModal({
                   {syncScopeMode === "current" && (
                     <div className="dtb-studio__sync-hint">
                       <span>
-                        {t("dock.savingCurrentHint", `Applies only to ${currentTab === "bible"
-                            ? t("dock.bible", "Bible")
-                            : currentTab === "worship"
-                              ? t("dock.worship", "Worship")
-                              : t("dock.notes", "Notes")
-                          } · ${currentMode === "fullscreen"
-                            ? t("dock.fullScreen", "Full Screen")
-                            : t("dock.lowerThird", "Lower-Third")
-                          }`)}
+                        {currentScopeHint}
                       </span>
                     </div>
                   )}
@@ -868,9 +858,9 @@ export default function DockThemeSettingsModal({
                     type="button"
                     className="dtb-studio__footer-btn dtb-studio__footer-btn--reset"
                     onClick={handleReset}
-                    title={t('common.resetToDefault', t('common.reset', 'Reset to Default'))}>
+                    title={t('common.resetToDefault', 'Reset to Default')}>
                     <Icon name="restart_alt" size={15} />
-                    <span>{t('common.resetToDefault', t('common.reset', 'Reset to Default'))}</span>
+                    <span>{t('common.resetToDefault', 'Reset to Default')}</span>
                   </button>
                   <button
                     type="button"

@@ -168,7 +168,7 @@ export default function DockBibleMacrosModal({
                   <input
                     type="text"
                     className="dock-input"
-                    placeholder="e.g. offering"
+                    placeholder={t("dock.ui.eGOffering", "e.g. offering")}
                     value={newKeyword}
                     onChange={(e) => setNewKeyword(e.target.value)}
                     required
@@ -181,7 +181,7 @@ export default function DockBibleMacrosModal({
                   <input
                     type="text"
                     className="dock-input"
-                    placeholder="e.g. 2 Corinthians 9:7"
+                    placeholder={t("dock.ui.eG2Corinthians97", "e.g. 2 Corinthians 9:7")}
                     value={newReference}
                     onChange={(e) => setNewReference(e.target.value)}
                     required
@@ -222,7 +222,7 @@ export default function DockBibleMacrosModal({
                   <input
                     type="text"
                     className="dock-input"
-                    placeholder="e.g. Cheerfully Giving"
+                    placeholder={t("dock.ui.eGCheerfullyGiving", "e.g. Cheerfully Giving")}
                     value={newLabel}
                     onChange={(e) => setNewLabel(e.target.value)}
                   />
@@ -234,7 +234,7 @@ export default function DockBibleMacrosModal({
                   <input
                     type="text"
                     className="dock-input"
-                    placeholder="e.g. NIV, KJV"
+                    placeholder={t("dock.ui.eGNivKjv", "e.g. NIV, KJV")}
                     value={newTranslation}
                     onChange={(e) => setNewTranslation(e.target.value)}
                   />
@@ -295,10 +295,10 @@ export default function DockBibleMacrosModal({
                   <div className="dock-macro-card__actions" onClick={(e) => e.stopPropagation()}>
                     {hasCollision && (
                       <span
-                        title="Keyword collides with Bible book. Use # prefix to force macro."
+                        title={t("dock.ui.keywordCollidesWithBibleBookUsePrefix", "Keyword collides with Bible book. Use # prefix to force macro.")}
                         style={{ fontSize: "10px", padding: "1px 5px", borderRadius: "3px", background: "rgba(245, 158, 11, 0.2)", color: "#f59e0b" }}
                       >
-                        BOOK CLASH
+                        {t("dock.ui.bookClash", "BOOK CLASH")}
                       </span>
                     )}
                     <button

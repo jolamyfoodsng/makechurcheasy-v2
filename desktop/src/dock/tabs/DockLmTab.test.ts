@@ -91,8 +91,8 @@ describe("DockLmTab settings helpers", () => {
   });
 
   it("uses compact Full/LT mode labels", () => {
-    expect(dockLmTabSource).toContain('label: "Full"');
-    expect(dockLmTabSource).toContain('label: "LT"');
+    expect(dockLmTabSource).toContain('label: t("dock.ui.full2", "Full")');
+    expect(dockLmTabSource).toContain('label: t("dock.ui.lt", "LT")');
     expect(dockLmTabSource).not.toContain('label: t("dock.bottomToolbar.fullLabel", "FULL")');
     expect(dockLmTabSource).not.toContain('label: t("dock.bottomToolbar.ltLabel", "LT")');
     expect(dockLmTabSource).toContain("ariaLabel: t(\"lm.fullscreen\")");

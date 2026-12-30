@@ -6,6 +6,7 @@
  * "Auto" keeps the original behaviour. The choice is remembered per tab and handed
  * to dockObsClient, which fills the label on every slide it sends.
  */
+import { uiText } from "../i18n/uiText";
 import { useCallback, useEffect, useState } from "react";
 import { readDockPreference, saveDockPreference } from "../services/dockPreferenceStorage";
 import { dockObsClient, normalizeDockTabLabelMode, type DockTabLabelMode } from "./dockObsClient";
@@ -17,18 +18,18 @@ const PREF_KEY: Record<"worship" | "notes", string> = {
 
 export const DOCK_TAB_LABEL_OPTIONS: Record<"worship" | "notes", readonly { id: DockTabLabelMode; label: string; hint: string }[]> = {
   worship: [
-    { id: "auto", label: "Auto", hint: "As before: no label on songs" },
-    { id: "none", label: "Off", hint: "No heading: hides the label and the box behind it" },
-    { id: "title", label: "Song", hint: "Show the song title" },
-    { id: "section", label: "Section", hint: "Show the section, e.g. Chorus" },
-    { id: "title-section", label: "Both", hint: "Song title · section" },
+    { id: "auto", get label() { return uiText("dock.ui.auto", "Auto"); }, get hint() { return uiText("dock.ui.asBeforeNoLabelOnSongs", "As before: no label on songs"); } },
+    { id: "none", get label() { return uiText("dock.ui.off", "Off"); }, get hint() { return uiText("dock.ui.noHeadingHidesTheLabelAndThe", "No heading: hides the label and the box behind it"); } },
+    { id: "title", get label() { return uiText("dock.ui.song2", "Song"); }, get hint() { return uiText("dock.ui.showTheSongTitle", "Show the song title"); } },
+    { id: "section", get label() { return uiText("dock.ui.section", "Section"); }, get hint() { return uiText("dock.ui.showTheSectionEGChorus", "Show the section, e.g. Chorus"); } },
+    { id: "title-section", get label() { return uiText("dock.ui.both", "Both"); }, get hint() { return uiText("dock.ui.songTitleSection", "Song title · section"); } },
   ],
   notes: [
-    { id: "auto", label: "Auto", hint: "As before: the slide label in lower thirds" },
-    { id: "none", label: "Off", hint: "No heading: hides the label and the box behind it" },
-    { id: "title", label: "Note", hint: "Show the note title" },
-    { id: "section", label: "Slide", hint: "Show the slide label" },
-    { id: "title-section", label: "Both", hint: "Note title · slide label" },
+    { id: "auto", get label() { return uiText("dock.ui.auto", "Auto"); }, get hint() { return uiText("dock.ui.asBeforeTheSlideLabelInLower", "As before: the slide label in lower thirds"); } },
+    { id: "none", get label() { return uiText("dock.ui.off", "Off"); }, get hint() { return uiText("dock.ui.noHeadingHidesTheLabelAndThe", "No heading: hides the label and the box behind it"); } },
+    { id: "title", get label() { return uiText("dock.ui.note", "Note"); }, get hint() { return uiText("dock.ui.showTheNoteTitle", "Show the note title"); } },
+    { id: "section", get label() { return uiText("dock.ui.slide2", "Slide"); }, get hint() { return uiText("dock.ui.showTheSlideLabel", "Show the slide label"); } },
+    { id: "title-section", get label() { return uiText("dock.ui.both", "Both"); }, get hint() { return uiText("dock.ui.noteTitleSlideLabel", "Note title · slide label"); } },
   ],
 };
 

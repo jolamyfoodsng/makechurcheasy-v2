@@ -3,6 +3,7 @@
  * theme dropdown so a theme can be looked at without choosing it or closing the list.
  * The page is drawn at 1280x720 and scaled down, so it looks the way it will on the screen.
  */
+import { useTranslation } from "react-i18next";
 import "./DockSearchableSelect.css";
 
 const PAGE_W = 1280;
@@ -20,6 +21,7 @@ interface Props {
 }
 
 export default function DockThemePreviewFrame({ html, sandbox, title, backdrop = "#1c2230" }: Props) {
+  const { t } = useTranslation();
   const scale = PREVIEW_WIDTH / PAGE_W;
   return (
     <div className="dss__frame" style={{ width: PREVIEW_WIDTH, height: Math.round(PAGE_H * scale), background: backdrop }}>
@@ -33,7 +35,7 @@ export default function DockThemePreviewFrame({ html, sandbox, title, backdrop =
           style={{ width: PAGE_W, height: PAGE_H, transform: `scale(${scale})`, colorScheme: "light" }}
         />
       ) : (
-        <span className="dss__frame-empty">No preview</span>
+        <span className="dss__frame-empty">{t("dock.ui.noPreview", "No preview")}</span>
       )}
     </div>
   );

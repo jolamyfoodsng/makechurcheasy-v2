@@ -1,4 +1,5 @@
-/* Setting up OBS by hand (ObsManualSetup.tsx). Theme tokens only — see docs/DESIGN_SYSTEM.md. */
+/* Setting up OBS by hand (ObsManualSetup.tsx). Theme tokens only — see docs/DESIGN_SYSTEM.md.
+   Only the button to press next is coloured; everything else stays neutral. */
 .obs-manual { display: flex; flex-direction: column; scroll-margin-top: 16px; text-align: left; }
 .obs-manual strong { font-weight: 700; color: var(--text-primary); }
 
@@ -16,12 +17,12 @@
   gap: 16px;
   margin-bottom: 16px;
   padding: 8px 8px 8px 16px;
-  border: 1px solid var(--success-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
-  background: var(--success-bg);
+  background: var(--surface-raised);
   font-size: 16px;
 }
-.obs-manual__connected > svg { flex: none; color: var(--success); }
+.obs-manual__connected > svg { flex: none; color: var(--text-secondary); }
 .obs-manual__connected > strong { flex: 1; }
 
 /* ── Steps on the left, the guide on the right ── */
@@ -40,8 +41,10 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--primary);
-  color: #ffffff;
+  border: 1px solid var(--border-strong);
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  box-sizing: border-box;
   font-size: 18px;
   font-weight: 700;
 }
@@ -80,7 +83,7 @@
   font-weight: 600;
   color: var(--text-muted);
 }
-.obs-manual__locked .obs-manual__num { background: var(--surface-hover); color: var(--text-secondary); }
+.obs-manual__locked .obs-manual__num { border-color: var(--border); background: transparent; color: var(--text-muted); }
 .obs-manual__lockednote { margin-left: auto; font-size: 12px; font-weight: 400; }
 
 .obs-manual__copyrow { display: flex; align-items: stretch; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface-raised); }
@@ -93,7 +96,7 @@
 
 /* ── The guide ── */
 .obs-manual__aside { min-width: 0; display: flex; flex-direction: column; gap: 12px; padding: 0 12px 0 32px; border-left: 1px solid var(--border); }
-.obs-manual__eyebrow { font-size: 14px; font-weight: 600; color: var(--accent-blue); }
+.obs-manual__eyebrow { font-size: 14px; font-weight: 600; color: var(--text-secondary); }
 
 .obs-manual__video {
   box-sizing: border-box;
@@ -103,13 +106,13 @@
   align-items: center;
   justify-content: space-around;
   padding: 16px;
-  border: 1px solid var(--primary-soft-border);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--primary) 18%, var(--surface));
+  background: var(--surface-raised);
   cursor: pointer;
   transition: border-color var(--transition);
 }
-.obs-manual__video:hover { border-color: var(--primary); }
+.obs-manual__video:hover { border-color: var(--text-secondary); }
 .obs-manual__video img { width: 26%; max-width: 104px; height: auto; }
 .obs-manual__video--picture { position: relative; padding: 0; overflow: hidden; }
 .obs-manual__video .obs-manual__picture { width: 100%; max-width: none; height: 100%; object-fit: cover; }
@@ -124,28 +127,26 @@
   padding: 4px 0;
   border: 0;
   background: transparent;
-  color: var(--accent-blue);
+  color: var(--text-primary);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
 }
 .obs-manual__watch span { text-decoration: underline; text-underline-offset: 4px; }
-.obs-manual__watch:hover { color: var(--text-primary); }
+.obs-manual__watch:hover { color: var(--text-secondary); }
 
-.obs-manual__inline { padding: 0; border: 0; background: transparent; color: var(--accent-blue); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
-.obs-manual__inline:hover { color: var(--text-primary); }
+.obs-manual__inline { padding: 0; border: 0; background: transparent; color: var(--text-primary); font: inherit; text-decoration: underline; text-underline-offset: 4px; cursor: pointer; }
+.obs-manual__inline:hover { color: var(--text-secondary); }
 
 /* A drawing of OBS's Docks menu */
 .obs-manual__window { overflow: hidden; border: 1px solid var(--border-strong); border-radius: var(--radius-lg); background: var(--bg); font-size: 13px; color: var(--text-primary); }
 .obs-manual__titlebar { display: flex; align-items: center; gap: 8px; padding: 8px 12px; background: var(--surface-raised); }
-.obs-manual__titlebar i { width: 12px; height: 12px; border-radius: 50%; background: var(--error); }
-.obs-manual__titlebar i:nth-child(2) { background: var(--warning); }
-.obs-manual__titlebar i:nth-child(3) { background: var(--success); }
+.obs-manual__titlebar i { width: 12px; height: 12px; border-radius: 50%; background: var(--border-strong); }
 .obs-manual__titlebar strong { margin-left: 16px; }
 .obs-manual__menubar { display: flex; gap: 4px; height: 36px; margin-bottom: 160px; padding: 0 4px; background: var(--surface); }
 .obs-manual__menubar > span { position: relative; height: 36px; padding: 0 12px; line-height: 36px; border-radius: var(--radius); }
-.obs-manual__menubar > .is-open { background: var(--primary); color: #ffffff; }
+.obs-manual__menubar > .is-open { background: var(--text-primary); color: var(--bg); font-weight: 600; }
 .obs-manual__menu {
   position: absolute;
   top: 40px;
@@ -160,7 +161,7 @@
   color: var(--text-primary);
 }
 .obs-manual__menu > span { padding: 0 12px; line-height: 32px; border-radius: var(--radius); white-space: nowrap; }
-.obs-manual__menu > .is-picked { background: var(--primary); color: #ffffff; font-weight: 600; }
+.obs-manual__menu > .is-picked { background: var(--text-primary); color: var(--bg); font-weight: 600; }
 
 /* ── Buttons ── */
 .obs-manual__btn {

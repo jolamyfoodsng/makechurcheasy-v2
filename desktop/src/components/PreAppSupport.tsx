@@ -3,6 +3,7 @@
  * onboarding). The sidebar's Support isn't there yet, so this corner card gives churches a way
  * to reach us while they get set up. Same content as the Support window (Admin → Settings → Controls).
  */
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import SupportDialog, { supportChannelHref, visibleSupportChannels } from "./SupportDialog";
 import { Headphones, HelpCircle, MessageCircle } from "./icons/NativeIcons";
@@ -11,6 +12,7 @@ import "./preAppSupport.css";
 
 /** `inline` is one line of text for a page that has its own place for help, instead of the corner card. */
 export default function PreAppSupport({ inline = false }: { inline?: boolean }) {
+  const { t } = useTranslation();
   const support = useAdminControls().support;
   const [open, setOpen] = useState(false);
   const { primary } = visibleSupportChannels(support);
@@ -21,14 +23,14 @@ export default function PreAppSupport({ inline = false }: { inline?: boolean }) 
       <>
         <p className="pre-app-help-line">
           <Headphones size={24} aria-hidden="true" />
-          <span>Need help setting up?</span>
+          <span>{t("setup.needHelpSettingUp", "Need help setting up?")}</span>
           {chat ? (
             <a className="pre-app-help-line__link" href={supportChannelHref(chat)} target="_blank" rel="noopener noreferrer" title={chat.label}>
-              Chat with us
+              {t("setup.chatWithUs", "Chat with us")}
             </a>
           ) : (
             <button type="button" className="pre-app-help-line__link" onClick={() => setOpen(true)}>
-              Get help
+              {t("setup.getHelp", "Get help")}
             </button>
           )}
         </p>
@@ -39,13 +41,12 @@ export default function PreAppSupport({ inline = false }: { inline?: boolean }) 
 
   return (
     <>
-      <aside className="pre-app-support" aria-label="Support">
+      <aside className="pre-app-support" aria-label={t("setup.support", "Support")}>
         <div className="pre-app-support__copy">
           <strong>
-            {support.status.online && <span className="pre-app-support__dot" aria-hidden="true" />}
-            Need help getting set up?
+            {t("setup.needHelpGettingSetUp", "Need help getting set up?")}
           </strong>
-          <span>{support.status.text || "Chat with our team any time."}</span>
+          <span>{support.status.text || t("setup.chatWithOurTeamAnyTime", "Chat with our team any time.")}</span>
         </div>
         <div className="pre-app-support__actions">
           {chat && (
@@ -57,12 +58,12 @@ export default function PreAppSupport({ inline = false }: { inline?: boolean }) 
               title={chat.label}
             >
               <MessageCircle size={14} aria-hidden="true" />
-              Chat with us
+              {t("setup.chatWithUs", "Chat with us")}
             </a>
           )}
-          <button type="button" className="pre-app-support__btn" onClick={() => setOpen(true)} title="All the ways to reach us">
+          <button type="button" className="pre-app-support__btn" onClick={() => setOpen(true)} title={t("setup.allTheWaysToReachUs", "All the ways to reach us")}>
             <HelpCircle size={14} aria-hidden="true" />
-            {chat ? "More" : "Get help"}
+            {chat ? t("setup.more", "More") : t("setup.getHelp", "Get help")}
           </button>
         </div>
       </aside>

@@ -3,6 +3,8 @@
  * in the Dock editor (current text, text styles, colours and size), without sending
  * anything to OBS. Plays the animation in, holds, and can play it out again.
  */
+import { useTranslation } from "react-i18next";
+import { uiText } from "../../i18n/uiText";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { LowerThirdTheme } from "../../lowerthirds/types";
@@ -20,13 +22,14 @@ interface Props {
 }
 
 const BACKDROPS: { id: string; label: string; css: string }[] = [
-  { id: "dark", label: "Dark", css: "#1c2230" },
-  { id: "light", label: "Light", css: "#e9e8e4" },
-  { id: "camera", label: "Stage", css: "linear-gradient(160deg,#3a2f2a 0%,#6b5446 45%,#1d1a19 100%)" },
-  { id: "check", label: "Transparent", css: "repeating-conic-gradient(#3a3f4b 0% 25%, #2a2e37 0% 50%) 50% / 24px 24px" },
+  { id: "dark", get label() { return uiText("dock.ui.dark", "Dark"); }, css: "#1c2230" },
+  { id: "light", get label() { return uiText("dock.ui.light", "Light"); }, css: "#e9e8e4" },
+  { id: "camera", get label() { return uiText("dock.ui.stage", "Stage"); }, css: "linear-gradient(160deg,#3a2f2a 0%,#6b5446 45%,#1d1a19 100%)" },
+  { id: "check", get label() { return uiText("dock.ui.transparent", "Transparent"); }, css: "repeating-conic-gradient(#3a3f4b 0% 25%, #2a2e37 0% 50%) 50% / 24px 24px" },
 ];
 
 export default function DockGraphicPreviewModal({ theme, values, onClose, onSend }: Props) {
+  const { t } = useTranslation();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [backdrop, setBackdrop] = useState(BACKDROPS[0].id);
   const [nonce, setNonce] = useState(0);
@@ -70,7 +73,7 @@ export default function DockGraphicPreviewModal({ theme, values, onClose, onSend
       className="dock-dialog-backdrop"
       role="dialog"
       aria-modal="true"
-      aria-label={`Preview: ${theme.name}`}
+      aria-label={t("dock.ui.preview5", "Preview: {{name}}", { name: theme.name })}
       style={{ zIndex: 12500 }}
       onClick={onClose}
     >
@@ -92,9 +95,9 @@ export default function DockGraphicPreviewModal({ theme, values, onClose, onSend
       >
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <strong style={{ fontSize: 12, flex: 1, minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
-            Preview · {theme.name}
+            {t("dock.ui.preview6", "Preview ·")}{" "}{theme.name}
           </strong>
-          <button type="button" style={{ ...btn, padding: "2px 8px" }} onClick={onClose} aria-label="Close preview">
+          <button type="button" style={{ ...btn, padding: "2px 8px" }} onClick={onClose} aria-label={t("dock.ui.closePreview", "Close preview")}>
             ✕
           </button>
         </div>
@@ -103,7 +106,7 @@ export default function DockGraphicPreviewModal({ theme, values, onClose, onSend
           <iframe
             key={nonce}
             ref={frameRef}
-            title={`Preview of ${theme.name}`}
+            title={t("dock.ui.previewOf", "Preview of {{name}}", { name: theme.name })}
             srcDoc={html}
             sandbox={obsPreviewSandbox(theme as unknown as BroadcastTheme)}
             style={{ position: "absolute", inset: 0, width: "100%", height: "100%", border: 0, background: "transparent" }}
@@ -113,14 +116,14 @@ export default function DockGraphicPreviewModal({ theme, values, onClose, onSend
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
           {isKinetic ? (
             <>
-              <button type="button" style={btn} onClick={() => post("mce-kx-in")}>▶ Animate in</button>
-              <button type="button" style={btn} onClick={() => post("mce-kx-out")}>Animate out</button>
+              <button type="button" style={btn} onClick={() => post("mce-kx-in")}>{t("dock.ui.animateIn", "▶ Animate in")}</button>
+              <button type="button" style={btn} onClick={() => post("mce-kx-out")}>{t("dock.ui.animateOut", "Animate out")}</button>
             </>
           ) : (
-            <button type="button" style={btn} onClick={() => setNonce((n) => n + 1)}>↻ Replay</button>
+            <button type="button" style={btn} onClick={() => setNonce((n) => n + 1)}>{t("dock.ui.replay", "↻ Replay")}</button>
           )}
           <span style={{ flex: 1 }} />
-          <span style={{ fontSize: 10, opacity: 0.75 }}>Background</span>
+          <span style={{ fontSize: 10, opacity: 0.75 }}>{t("dock.ui.background", "Background")}</span>
           {BACKDROPS.map((b) => (
             <button
               key={b.id}
@@ -141,7 +144,7 @@ export default function DockGraphicPreviewModal({ theme, values, onClose, onSend
 
         <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
           <span style={{ fontSize: 10, opacity: 0.7, flex: 1 }}>
-            Nothing is sent to OBS from this preview.
+            {t("dock.ui.nothingIsSentToObsFromThis", "Nothing is sent to OBS from this preview.")}
           </span>
           {onSend && (
             <button
@@ -152,7 +155,7 @@ export default function DockGraphicPreviewModal({ theme, values, onClose, onSend
                 onClose();
               }}
             >
-              Send to OBS
+              {t("dock.ui.sendToObs", "Send to OBS")}
             </button>
           )}
         </div>

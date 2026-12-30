@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/uiText";
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 import JSZip from "jszip";
 import mammoth from "mammoth";
@@ -67,7 +68,7 @@ function canvasToPngFile(canvas: HTMLCanvasElement, fileName: string): Promise<F
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
       if (!blob) {
-        reject(new Error("Could not render document page."));
+        reject(new Error(uiText("dock.ui.couldNotRenderDocumentPage", "Could not render document page.")));
         return;
       }
       resolve(new File([blob], fileName, { type: "image/png" }));
@@ -106,7 +107,7 @@ async function renderPdfToPageFiles(
   const pageCount = pdf.numPages;
 
   for (let pageNumber = 1; pageNumber <= pageCount; pageNumber += 1) {
-    onProgress?.(`Preparing ${baseName(sourceName)} page ${pageNumber} of ${pageCount}…`);
+    onProgress?.(uiText("dock.ui.preparingPageOf", "Preparing {{sourceName}} page {{pageNumber}} of {{pageCount}}…", { sourceName: baseName(sourceName), pageNumber, pageCount }));
     const page = await pdf.getPage(pageNumber);
     const baseViewport = page.getViewport({ scale: 1 });
     const maxWidth = 1800;
@@ -141,7 +142,7 @@ function paginateText(text: string): string[] {
     .join("\n")
     .replace(/\n{3,}/g, "\n\n")
     .trim();
-  if (!cleaned) return ["No readable text found in this document."];
+  if (!cleaned) return [uiText("dock.ui.noReadableTextFoundInThisDocument", "No readable text found in this document.")];
 
   const paragraphs = cleaned.split(/\n{2,}/).map((p) => p.trim()).filter(Boolean);
   const pages: string[] = [];
@@ -188,7 +189,7 @@ async function renderDocxToPageFiles(
   file: File,
   onProgress?: (status: string) => void,
 ): Promise<DocumentPageFile[]> {
-  onProgress?.(`Reading ${baseName(file.name)}…`);
+  onProgress?.(uiText("dock.ui.reading", "Reading {{name}}…", { name: baseName(file.name) }));
   const arrayBuffer = await file.arrayBuffer();
   const result = await mammoth.extractRawText({ arrayBuffer });
   return renderTextPagesToFiles(file.name, paginateText(result.value), onProgress);
@@ -277,7 +278,7 @@ async function renderTextLikeToPageFiles(
   ext: string,
   onProgress?: (status: string) => void,
 ): Promise<DocumentPageFile[]> {
-  onProgress?.(`Reading ${baseName(file.name)}…`);
+  onProgress?.(uiText("dock.ui.reading", "Reading {{name}}…", { name: baseName(file.name) }));
   if (ext === "odp") {
     const content = await readZipXml(file, "content.xml");
     const slides = Array.from(content.getElementsByTagName("draw:page"));
@@ -285,7 +286,7 @@ async function renderTextLikeToPageFiles(
       const text = odfParagraphs(slide).join("\n");
       return text ? paginateText(text) : [`(No text on slide ${index + 1})`];
     });
-    return renderTextPagesToFiles(file.name, pages.length ? pages : ["No readable text found in this document."], onProgress);
+    return renderTextPagesToFiles(file.name, pages.length ? pages : [uiText("dock.ui.noReadableTextFoundInThisDocument", "No readable text found in this document.")], onProgress);
   }
   let text = "";
   if (ext === "odt") text = odfParagraphs(await readZipXml(file, "content.xml")).join("\n\n");
@@ -307,7 +308,7 @@ async function renderTextPagesToFiles(
 
   for (let index = 0; index < textPages.length; index += 1) {
     const pageNumber = index + 1;
-    onProgress?.(`Preparing ${baseName(sourceName)} slide ${pageNumber} of ${pageCount}…`);
+    onProgress?.(uiText("dock.ui.preparingSlideOf", "Preparing {{sourceName}} slide {{pageNumber}} of {{pageCount}}…", { sourceName: baseName(sourceName), pageNumber, pageCount }));
     const pageW = 1620;
     const pageH = 860;
     const canvas = document.createElement("canvas");
@@ -596,7 +597,7 @@ function blobToDataUrl(blob: Blob): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result ?? ""));
-    reader.onerror = () => reject(reader.error ?? new Error("Could not read embedded PowerPoint image."));
+    reader.onerror = () => reject(reader.error ?? new Error(uiText("dock.ui.couldNotReadEmbeddedPowerpointImage", "Could not read embedded PowerPoint image.")));
     reader.readAsDataURL(blob);
   });
 }
@@ -605,7 +606,7 @@ function loadImage(dataUrl: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Could not render an embedded PowerPoint image."));
+    image.onerror = () => reject(new Error(uiText("dock.ui.couldNotRenderAnEmbeddedPowerpointImage", "Could not render an embedded PowerPoint image.")));
     image.src = dataUrl;
   });
 }
@@ -614,7 +615,7 @@ async function renderPptxToPageFiles(
   file: File,
   onProgress?: (status: string) => void,
 ): Promise<DocumentPageFile[]> {
-  onProgress?.(`Reading ${baseName(file.name)}…`);
+  onProgress?.(uiText("dock.ui.reading", "Reading {{name}}…", { name: baseName(file.name) }));
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const presentationPath = "ppt/presentation.xml";
   const presentation = parsePptxXml(await readZipText(zip, presentationPath));
@@ -664,7 +665,7 @@ async function renderPptxToPageFiles(
 
   for (let index = 0; index < slidePaths.length; index += 1) {
     const pageNumber = index + 1;
-    onProgress?.(`Preparing ${baseName(sourceName)} slide ${pageNumber} of ${slidePaths.length}…`);
+    onProgress?.(uiText("dock.ui.preparingSlideOf2", "Preparing {{sourceName}} slide {{pageNumber}} of {{length}}…", { sourceName: baseName(sourceName), pageNumber, length: slidePaths.length }));
     const slidePath = slidePaths[index];
     const slide = parsePptxXml(await readZipText(zip, slidePath));
     const relationshipsPath = relationshipPathFor(slidePath);

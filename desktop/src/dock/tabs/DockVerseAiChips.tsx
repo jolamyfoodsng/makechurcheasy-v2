@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import Icon from "../DockIcon";
 import type { VerseAiChipVerse } from "../dockVerseAi";
@@ -28,6 +29,7 @@ interface DockVerseAiChipsProps {
  * One tap puts a verse on screen, so the Bible tab is never replaced by a panel.
  */
 export function DockVerseAiChips({ verses, shownKeys, onShow, onClear }: DockVerseAiChipsProps) {
+  const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement | null>(null);
   const [collapsed, setCollapsed] = useState(readCollapsed);
 
@@ -64,7 +66,7 @@ export function DockVerseAiChips({ verses, shownKeys, onShow, onClear }: DockVer
         type="button"
         className={`dock-verse-ai-chip${verse.suggestion ? " dock-verse-ai-chip--blue" : " dock-verse-ai-chip--amber"}${isNew ? " dock-verse-ai-chip--new" : ""}${shown ? " dock-verse-ai-chip--shown" : ""}${verse.suggestion ? " dock-verse-ai-chip--suggestion" : ""}`}
         onClick={() => onShow(verse.key)}
-        title={verse.snippet ? `Show ${verse.label}: ${verse.snippet}` : `Show ${verse.label}`}
+        title={verse.snippet ? t("dock.ui.show2", "Show {{label}}: {{snippet}}", { label: verse.label, snippet: verse.snippet }) : t("dock.ui.show3", "Show {{label}}", { label: verse.label })}
         data-testid="dock-verse-ai-chip"
       >
         {number !== undefined && <span className="dock-verse-ai-chip__number">{number}</span>}
@@ -78,22 +80,22 @@ export function DockVerseAiChips({ verses, shownKeys, onShow, onClear }: DockVer
   const suggestedCount = suggestions.length;
 
   return (
-    <div className="dock-verse-ai-chips" role="group" aria-label="Verses Verse AI heard" data-testid="dock-verse-ai-chips">
+    <div className="dock-verse-ai-chips" role="group" aria-label={t("dock.ui.versesVerseAiHeard", "Verses Verse AI heard")} data-testid="dock-verse-ai-chips">
       <div className="dock-verse-ai-row">
         <div className="dock-verse-ai-help">
-          <button type="button" className="dock-verse-ai-help__button" aria-label="How Verse AI works" aria-describedby="dock-verse-ai-help-popover">
+          <button type="button" className="dock-verse-ai-help__button" aria-label={t("dock.ui.howVerseAiWorks", "How Verse AI works")} aria-describedby="dock-verse-ai-help-popover">
             <Icon name="info" size={16} />
           </button>
           <div className="dock-verse-ai-help__popover" id="dock-verse-ai-help-popover" role="tooltip">
-            <strong>How Verse AI works</strong>
+            <strong>{t("dock.ui.howVerseAiWorks", "How Verse AI works")}</strong>
             <ol>
-              <li>Tap <b>AI Off</b> to open Verse AI, then press <b>Start Listening</b>.</li>
-              <li>Preach or read as normal. When a verse is said, it appears here.</li>
-              <li><span className="dock-verse-ai-help__amber">Amber, numbered</span> verses are in your queue, in the order they will go. Tap one to put it on screen.</li>
-              <li><span className="dock-verse-ai-help__blue">Blue +</span> verses are suggestions the message seems to be about. Tap one to add it.</li>
-              <li>Say a version name, like "give me NLT", to change the Bible version. It must be installed first.</li>
+              <li>{t("dock.ui.tap", "Tap")}{" "}<b>{t("dock.ui.aiOff", "AI Off")}</b>{" "}{t("dock.ui.toOpenVerseAiThenPress", "to open Verse AI, then press")}{" "}<b>{t("dock.ui.startListening2", "Start Listening")}</b>.</li>
+              <li>{t("dock.ui.preachOrReadAsNormalWhenA", "Preach or read as normal. When a verse is said, it appears here.")}</li>
+              <li><span className="dock-verse-ai-help__amber">{t("dock.ui.amberNumbered", "Amber, numbered")}</span>{" "}{t("dock.ui.versesAreInYourQueueInThe", "verses are in your queue, in the order they will go. Tap one to put it on screen.")}</li>
+              <li><span className="dock-verse-ai-help__blue">{t("dock.ui.blue2", "Blue +")}</span>{" "}{t("dock.ui.versesAreSuggestionsTheMessageSeemsTo", "verses are suggestions the message seems to be about. Tap one to add it.")}</li>
+              <li>{t("dock.ui.sayAVersionNameLikeGiveMe", "Say a version name, like \"give me NLT\", to change the Bible version. It must be installed first.")}</li>
             </ol>
-            <button type="button" className="dock-verse-ai-help__clear" onClick={onClear}>Clear list</button>
+            <button type="button" className="dock-verse-ai-help__clear" onClick={onClear}>{t("dock.ui.clearList", "Clear list")}</button>
           </div>
         </div>
         {collapsed ? (
@@ -112,8 +114,8 @@ export function DockVerseAiChips({ verses, shownKeys, onShow, onClear }: DockVer
           className="dock-verse-ai-chips__collapse"
           onClick={toggleCollapsed}
           aria-expanded={!collapsed}
-          aria-label={collapsed ? "Show heard verses" : "Hide heard verses"}
-          title={collapsed ? "Show heard verses" : "Hide heard verses"}
+          aria-label={collapsed ? t("dock.ui.showHeardVerses", "Show heard verses") : t("dock.ui.hideHeardVerses", "Hide heard verses")}
+          title={collapsed ? t("dock.ui.showHeardVerses", "Show heard verses") : t("dock.ui.hideHeardVerses", "Hide heard verses")}
         >
           <Icon name={collapsed ? "expand_more" : "expand_less"} size={16} />
         </button>

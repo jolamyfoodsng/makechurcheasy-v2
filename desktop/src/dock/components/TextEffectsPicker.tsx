@@ -1,3 +1,4 @@
+import { uiText } from "../../i18n/uiText";
 import React, { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
@@ -34,9 +35,9 @@ const OUTLINE_MAX = 12;
 const OUTLINE_DEFAULT = 2;
 
 export const SHADOW_STYLES: Array<{ id: "soft" | "classic" | "strong"; label: string; values: Omit<ShadowValues, "color"> }> = [
-  { id: "soft", label: "Soft", values: { distance: 3, blur: 8, opacity: 70 } },
-  { id: "classic", label: "Classic", values: { distance: 4, blur: 2, opacity: 95 } },
-  { id: "strong", label: "Strong", values: { distance: 6, blur: 6, opacity: 100 } },
+  { id: "soft", get label() { return uiText("dock.ui.soft", "Soft"); }, values: { distance: 3, blur: 8, opacity: 70 } },
+  { id: "classic", get label() { return uiText("dock.ui.classic", "Classic"); }, values: { distance: 4, blur: 2, opacity: 95 } },
+  { id: "strong", get label() { return uiText("dock.ui.strong", "Strong"); }, values: { distance: 6, blur: 6, opacity: 100 } },
 ];
 
 const DEFAULT_SHADOW: ShadowValues = { color: "#000000", ...SHADOW_STYLES[1].values };
@@ -127,6 +128,7 @@ function SliderStepper({
   suffix?: string;
   onChange: (value: number) => void;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="dtb-fx-field">
       <span className="dtb-effect-slider-label">{label}</span>
@@ -142,9 +144,9 @@ function SliderStepper({
           aria-label={label}
         />
         <div className="dtb-effect-stepper">
-          <button type="button" onClick={() => onChange(Math.max(min, value - step))} aria-label={`Decrease ${label}`}>−</button>
+          <button type="button" onClick={() => onChange(Math.max(min, value - step))} aria-label={t("dock.ui.decrease", "Decrease {{label}}", { label })}>−</button>
           <span>{value}{suffix}</span>
-          <button type="button" onClick={() => onChange(Math.min(max, value + step))} aria-label={`Increase ${label}`}>+</button>
+          <button type="button" onClick={() => onChange(Math.min(max, value + step))} aria-label={t("dock.ui.increase", "Increase {{label}}", { label })}>+</button>
         </div>
       </div>
     </div>

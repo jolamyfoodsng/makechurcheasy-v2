@@ -172,6 +172,7 @@ export function OnboardingResumeBanner() {
 
 /* ── Main Component ── */
 export default function OnboardingPage() {
+  const { t } = useTranslation();
   const { logout } = useAuth();
   const navigate = useNavigate();
   const [step, setStep] = useState(() => getSavedStep());
@@ -288,13 +289,13 @@ export default function OnboardingPage() {
           </div>
           <div className="ob-brand-info">
             <span className="ob-brand-name">MakeChurchEazy</span>
-            <span className="ob-brand-sub">Setup Guide</span>
+            <span className="ob-brand-sub">{t("setup.setupGuide", "Setup Guide")}</span>
           </div>
         </div>
 
         {step === 1 ? (
-          <div className="ob-workspace-progress">Step 1 of 2 <span>·</span> Workspace setup</div>
-        ) : <nav className="ob-step-nav" aria-label="Setup steps">
+          <div className="ob-workspace-progress">{t("setup.step1Of2", "Step 1 of 2")}{" "}<span>·</span>{" "}{t("setup.workspaceSetup", "Workspace setup")}</div>
+        ) : <nav className="ob-step-nav" aria-label={t("setup.setupSteps", "Setup steps")}>
           {STEP_NAMES.map((name, i) => {
             const s = i + 1;
             const isDone = s < step;
@@ -319,11 +320,11 @@ export default function OnboardingPage() {
             type="button"
             className="ob-logout-btn"
             onClick={logout}
-            title="Log out"
-            aria-label="Log out"
+            title={t("setup.logOut", "Log out")}
+            aria-label={t("setup.logOut", "Log out")}
           >
             <LogOut size={13} aria-hidden="true" />
-            <span>Log out</span>
+            <span>{t("setup.logOut", "Log out")}</span>
           </button>
         </div>
       </header>
@@ -350,20 +351,19 @@ export default function OnboardingPage() {
           onClick={() => setShowSkipModal(false)}
         >
           <div className="ob-modal" onClick={(e) => e.stopPropagation()}>
-            <h3>Skip Setup?</h3>
+            <h3>{t("setup.skipSetup", "Skip Setup?")}</h3>
             <p>
-              Some features may not work until setup is completed. You can
-              resume setup later from the dashboard.
+              {t("setup.someFeaturesMayNotWorkUntilSetup", "Some features may not work until setup is completed. You can resume setup later from the dashboard.")}
             </p>
             <div className="ob-modal-actions">
               <button
                 className="ob-btn ob-btn--ghost"
                 onClick={() => setShowSkipModal(false)}
-                title="Continue">
-                Continue Setup
+                title={t("setup.continue", "Continue")}>
+                {t("setup.continueSetup", "Continue Setup")}
               </button>
-              <button className="ob-btn ob-btn--primary" onClick={skip} title="Skip">
-                Skip for Now
+              <button className="ob-btn ob-btn--primary" onClick={skip} title={t("setup.skip", "Skip")}>
+                {t("setup.skipForNow2", "Skip for Now")}
               </button>
             </div>
           </div>
@@ -378,42 +378,43 @@ export default function OnboardingPage() {
    ══════════════════════════════════════════════════════════════ */
 
 function StepChooseWorkspace({ onChoose }: { onChoose: (workspace: PreferredWorkspace) => void }) {
+  const { t } = useTranslation();
   return (
     <section className="ob-choose" aria-labelledby="ob-choose-title">
       <div className="ob-choose__intro">
-        <h1 id="ob-choose-title">Which app do you use?</h1>
-        <p>Choose where you want to show Bible verses and worship lyrics.</p>
+        <h1 id="ob-choose-title">{t("setup.whichAppDoYouUse", "Which app do you use?")}</h1>
+        <p>{t("setup.chooseWhereYouWantToShowBible", "Choose where you want to show Bible verses and worship lyrics.")}</p>
       </div>
       <div className="ob-choose__options">
         <article className="ob-choose__option ob-choose__option--main">
           <div className="ob-choose__name">
             <img className="ob-choose__obs" src={OBS_LOGO_BASE64} alt="" />
-            <h2>OBS Studio</h2>
+            <h2>{t("setup.obsStudio", "OBS Studio")}</h2>
           </div>
-          <p className="ob-choose__lead">Show verses and lyrics directly inside OBS.</p>
-          <p className="ob-choose__point"><Check size={24} aria-hidden="true" /> MCE creates your scenes and sources for you.</p>
+          <p className="ob-choose__lead">{t("setup.showVersesAndLyricsDirectlyInsideObs", "Show verses and lyrics directly inside OBS.")}</p>
+          <p className="ob-choose__point"><Check size={24} aria-hidden="true" />{" "}{t("setup.mceCreatesYourScenesAndSourcesFor", "MCE creates your scenes and sources for you.")}</p>
           <button type="button" className="ob-btn ob-btn--primary ob-choose__btn" onClick={() => onChoose("obs")}>
-            Set up OBS <ArrowRight size={24} aria-hidden="true" />
+            {t("setup.setUpObs", "Set up OBS")}{" "}<ArrowRight size={24} aria-hidden="true" />
           </button>
         </article>
         <article className="ob-choose__option">
           <div className="ob-choose__name">
             <VmixMark size={44} brand />
-            <h2>vMix</h2>
+            <h2>{t("setup.vmix", "vMix")}</h2>
           </div>
-          <p>Show verses and lyrics over your vMix cameras.</p>
+          <p>{t("setup.showVersesAndLyricsOverYourVmix", "Show verses and lyrics over your vMix cameras.")}</p>
           <button type="button" className="ob-btn ob-btn--secondary ob-choose__btn" onClick={() => onChoose("vmix")}>
-            Set up vMix <ArrowRight size={18} aria-hidden="true" />
+            {t("setup.setUpVmix", "Set up vMix")}{" "}<ArrowRight size={18} aria-hidden="true" />
           </button>
         </article>
         <article className="ob-choose__option">
           <div className="ob-choose__name">
             <ChurchMark height={48} />
-            <h2>MakeChurchEazy Studio</h2>
+            <h2>{t("setup.makechurcheazyStudio", "MakeChurchEazy Studio")}</h2>
           </div>
-          <p>Present without OBS or vMix.</p>
+          <p>{t("setup.presentWithoutObsOrVmix", "Present without OBS or vMix.")}</p>
           <button type="button" className="ob-btn ob-btn--secondary ob-choose__btn" onClick={() => onChoose("studio")}>
-            Open Studio <ArrowRight size={18} aria-hidden="true" />
+            {t("setup.openStudio", "Open Studio")}{" "}<ArrowRight size={18} aria-hidden="true" />
           </button>
         </article>
       </div>

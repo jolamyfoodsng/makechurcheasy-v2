@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/uiText";
 import type { CSSProperties } from "react";
 import type { BibleThemeSettings } from "../bible/types";
 
@@ -17,12 +18,12 @@ export interface DockBackgroundPresetOption {
 }
 
 export const DOCK_BACKGROUND_PRESETS: DockBackgroundPresetOption[] = [
-  { id: "theme", label: "Theme" },
-  { id: "dark", label: "Dark" },
-  { id: "light", label: "Light" },
-  { id: "gradient", label: "Gradient" },
-  { id: "theme-art", label: "Theme Art" },
-  { id: "none", label: "None" },
+  { id: "theme", get label() { return uiText("dock.ui.theme", "Theme"); } },
+  { id: "dark", get label() { return uiText("dock.ui.dark", "Dark"); } },
+  { id: "light", get label() { return uiText("dock.ui.light", "Light"); } },
+  { id: "gradient", get label() { return uiText("dock.ui.gradient", "Gradient"); } },
+  { id: "theme-art", get label() { return uiText("dock.ui.themeArt", "Theme Art"); } },
+  { id: "none", get label() { return uiText("dock.ui.none", "None"); } },
 ];
 
 function hexToRgb(hex: string): [number, number, number] {

@@ -5,6 +5,7 @@
  * URL in OBS: http://127.0.0.1:<overlay-port>/lm-dock.html
  */
 
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import ReactDOM from "react-dom/client";
 import "../i18n";
@@ -43,6 +44,7 @@ function markBibleTabNoticeSeen(): void {
 
 /** This standalone Verse AI dock is superseded by the main Dock's Bible tab; tell first-time visitors once. */
 function LmDockRoot() {
+  const { t } = useTranslation();
   const [showNotice, setShowNotice] = useState(() => !hasSeenBibleTabNotice());
 
   return (
@@ -53,14 +55,14 @@ function LmDockRoot() {
         open={showNotice}
         tone="info"
         icon={<Megaphone size={26} />}
-        title="Verse AI is now in the Bible tab"
+        title={t("dock.ui.verseAiIsNowInTheBible", "Verse AI is now in the Bible tab")}
         onClose={() => {
           markBibleTabNoticeSeen();
           setShowNotice(false);
         }}
         actions={[
           {
-            label: "Got it",
+            label: t("dock.ui.gotIt2", "Got it"),
             variant: "primary",
             autoFocus: true,
             onClick: () => {
@@ -70,12 +72,12 @@ function LmDockRoot() {
           },
         ]}
       >
-        <p>You don't need this separate dock anymore. Verse AI now lives in the main Dock's Bible tab.</p>
-        <ModalPanel heading="To enable it">
+        <p>{t("dock.ui.youDontNeedThisSeparateDockAnymore", "You don't need this separate dock anymore. Verse AI now lives in the main Dock's Bible tab.")}</p>
+        <ModalPanel heading={t("dock.ui.toEnableIt", "To enable it")}>
           <ol style={{ margin: 0, paddingLeft: 18 }}>
-            <li>Open MakeChurchEazy and go to the Studio.</li>
-            <li>Open the Verse AI panel and click Start Listening.</li>
-            <li>Detected verses now appear live in the Dock's Bible tab.</li>
+            <li>{t("dock.ui.openMakechurcheazyAndGoToTheStudio", "Open MakeChurchEazy and go to the Studio.")}</li>
+            <li>{t("dock.ui.openTheVerseAiPanelAndClick", "Open the Verse AI panel and click Start Listening.")}</li>
+            <li>{t("dock.ui.detectedVersesNowAppearLiveInThe", "Detected verses now appear live in the Dock's Bible tab.")}</li>
           </ol>
         </ModalPanel>
       </ModalDialog>

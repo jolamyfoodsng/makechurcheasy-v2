@@ -3,6 +3,8 @@
  * Both use the shared ModalDialog, so they follow the theme, accent and font like every dialog.
  */
 
+import { useTranslation } from "react-i18next";
+import { uiText } from "../../i18n/uiText";
 import { useId, useState, type ReactNode } from "react";
 import Icon from "../DockIcon";
 import ModalDialog from "../../components/ModalDialog";
@@ -16,82 +18,82 @@ import {
 import { PlatformBadgeIcon } from "./DockBroadcastPlatformIcon";
 
 const PLATFORM_OPTIONS: Array<{ id: BroadcastPlatform; label: string; option: string }> = [
-  { id: "youtube", label: "YouTube", option: "YouTube Live" },
-  { id: "facebook", label: "Facebook", option: "Facebook Live" },
-  { id: "instagram", label: "Instagram", option: "Instagram Live" },
-  { id: "tiktok", label: "TikTok", option: "TikTok Live" },
-  { id: "kick", label: "Kick", option: "Kick" },
-  { id: "twitch", label: "Twitch", option: "Twitch" },
-  { id: "custom", label: "Custom RTMP", option: "Custom RTMP" },
+  { id: "youtube", get label() { return uiText("dock.ui.youtube", "YouTube"); }, option: "YouTube Live" },
+  { id: "facebook", get label() { return uiText("dock.ui.facebook", "Facebook"); }, option: "Facebook Live" },
+  { id: "instagram", get label() { return uiText("dock.ui.instagram", "Instagram"); }, option: "Instagram Live" },
+  { id: "tiktok", get label() { return uiText("dock.ui.tiktok", "TikTok"); }, option: "TikTok Live" },
+  { id: "kick", get label() { return uiText("dock.ui.kick", "Kick"); }, option: "Kick" },
+  { id: "twitch", get label() { return uiText("dock.ui.twitch", "Twitch"); }, option: "Twitch" },
+  { id: "custom", get label() { return uiText("dock.ui.customRtmp", "Custom RTMP"); }, option: "Custom RTMP" },
 ];
 
 /** Where each platform keeps the stream key. The address to open comes from PLATFORM_KEY_GUIDES. */
 const KEY_STEPS: Record<BroadcastPlatform, { open?: string; steps: ReactNode[] }> = {
   youtube: {
-    open: "Open YouTube Studio",
+    get open() { return uiText("dock.ui.openYoutubeStudio", "Open YouTube Studio"); },
     steps: [
-      <>Select <strong>Create → Go live.</strong></>,
-      <>Open the <strong>Stream tab.</strong></>,
-      <>Copy the stream key and paste it above.</>,
+      <>{uiText("dock.ui.select", "Select")}{" "}<strong>{uiText("dock.ui.createGoLive", "Create → Go live.")}</strong></>,
+      <>{uiText("dock.ui.openThe", "Open the")}{" "}<strong>{uiText("dock.ui.streamTab", "Stream tab.")}</strong></>,
+      <>{uiText("dock.ui.copyTheStreamKeyAndPasteIt", "Copy the stream key and paste it above.")}</>,
     ],
   },
   facebook: {
-    open: "Open Facebook Live Producer",
+    get open() { return uiText("dock.ui.openFacebookLiveProducer", "Open Facebook Live Producer"); },
     steps: [
-      <>Choose <strong>Streaming software</strong> as the video source.</>,
-      <>Find <strong>Stream setup.</strong></>,
-      <>Copy the stream key and paste it above.</>,
+      <>{uiText("dock.ui.choose2", "Choose")}{" "}<strong>{uiText("dock.ui.streamingSoftware", "Streaming software")}</strong>{" "}{uiText("dock.ui.asTheVideoSource", "as the video source.")}</>,
+      <>{uiText("dock.ui.find", "Find")}{" "}<strong>{uiText("dock.ui.streamSetup", "Stream setup.")}</strong></>,
+      <>{uiText("dock.ui.copyTheStreamKeyAndPasteIt", "Copy the stream key and paste it above.")}</>,
     ],
   },
   instagram: {
-    open: "Open Instagram",
+    get open() { return uiText("dock.ui.openInstagram", "Open Instagram"); },
     steps: [
-      <>Select <strong>Create → Live video.</strong></>,
-      <>Set a title and who can watch.</>,
-      <>Copy the stream key and paste it above.</>,
+      <>{uiText("dock.ui.select", "Select")}{" "}<strong>{uiText("dock.ui.createLiveVideo", "Create → Live video.")}</strong></>,
+      <>{uiText("dock.ui.setATitleAndWhoCanWatch", "Set a title and who can watch.")}</>,
+      <>{uiText("dock.ui.copyTheStreamKeyAndPasteIt", "Copy the stream key and paste it above.")}</>,
     ],
   },
   tiktok: {
-    open: "Open TikTok Live Center",
+    get open() { return uiText("dock.ui.openTiktokLiveCenter", "Open TikTok Live Center"); },
     steps: [
-      <>Create a live broadcast.</>,
-      <>Copy the stream key and paste it above.</>,
-      <>Copy the <strong>Server URL</strong> into <strong>Advanced settings</strong> below.</>,
+      <>{uiText("dock.ui.createALiveBroadcast", "Create a live broadcast.")}</>,
+      <>{uiText("dock.ui.copyTheStreamKeyAndPasteIt", "Copy the stream key and paste it above.")}</>,
+      <>{uiText("dock.ui.copyThe", "Copy the")}{" "}<strong>{uiText("dock.ui.serverUrl", "Server URL")}</strong> into <strong>{uiText("dock.ui.advancedSettings", "Advanced settings")}</strong>{" "}{uiText("dock.ui.below", "below.")}</>,
     ],
   },
   kick: {
-    open: "Open Kick settings",
+    get open() { return uiText("dock.ui.openKickSettings", "Open Kick settings"); },
     steps: [
-      <>Go to <strong>Settings → Stream Key.</strong></>,
-      <>Copy the stream key and paste it above.</>,
+      <>{uiText("dock.ui.goTo", "Go to")}{" "}<strong>{uiText("dock.ui.settingsStreamKey", "Settings → Stream Key.")}</strong></>,
+      <>{uiText("dock.ui.copyTheStreamKeyAndPasteIt", "Copy the stream key and paste it above.")}</>,
     ],
   },
   twitch: {
-    open: "Open Twitch settings",
+    get open() { return uiText("dock.ui.openTwitchSettings", "Open Twitch settings"); },
     steps: [
-      <>Go to <strong>Settings → Stream.</strong></>,
-      <>Copy the <strong>Primary Stream Key</strong> and paste it above.</>,
+      <>{uiText("dock.ui.goTo", "Go to")}{" "}<strong>{uiText("dock.ui.settingsStream", "Settings → Stream.")}</strong></>,
+      <>{uiText("dock.ui.copyThe", "Copy the")}{" "}<strong>{uiText("dock.ui.primaryStreamKey", "Primary Stream Key")}</strong>{" "}{uiText("dock.ui.andPasteItAbove", "and paste it above.")}</>,
     ],
   },
   custom: {
-    steps: [<>Your streaming provider gives you a server address and a stream key. Copy both here.</>],
+    steps: [<>{uiText("dock.ui.yourStreamingProviderGivesYouAServer", "Your streaming provider gives you a server address and a stream key. Copy both here.")}</>],
   },
 };
 
 const YOUTUBE_SERVERS: Array<{ id: string; label: string }> = [
-  { id: "Primary YouTube ingest server", label: "Primary YouTube ingest server (RTMPS - Default)" },
-  { id: "Primary YouTube ingest server (legacy RTMP)", label: "Primary YouTube ingest server (Standard RTMP - Matches YouTube Studio)" },
-  { id: "Backup YouTube ingest server", label: "Backup YouTube ingest server" },
-  { id: "Backup YouTube ingest server (legacy RTMP)", label: "Backup YouTube ingest server (legacy RTMP)" },
+  { id: "Primary YouTube ingest server", get label() { return uiText("dock.ui.primaryYoutubeIngestServerRtmpsDefault", "Primary YouTube ingest server (RTMPS - Default)"); } },
+  { id: "Primary YouTube ingest server (legacy RTMP)", get label() { return uiText("dock.ui.primaryYoutubeIngestServerStandardRtmpMatches", "Primary YouTube ingest server (Standard RTMP - Matches YouTube Studio)"); } },
+  { id: "Backup YouTube ingest server", get label() { return uiText("dock.ui.backupYoutubeIngestServer", "Backup YouTube ingest server"); } },
+  { id: "Backup YouTube ingest server (legacy RTMP)", get label() { return uiText("dock.ui.backupYoutubeIngestServerLegacyRtmp", "Backup YouTube ingest server (legacy RTMP)"); } },
 ];
 
 const PROFILE_COLORS: Array<{ value: string; label: string }> = [
-  { value: "#F59E0B", label: "Amber" },
-  { value: "#EF4444", label: "Red" },
-  { value: "#3B82F6", label: "Blue" },
-  { value: "#10B981", label: "Green" },
-  { value: "#8B5CF6", label: "Purple" },
-  { value: "#EC4899", label: "Pink" },
+  { value: "#F59E0B", get label() { return uiText("dock.ui.amber", "Amber"); } },
+  { value: "#EF4444", get label() { return uiText("dock.ui.red", "Red"); } },
+  { value: "#3B82F6", get label() { return uiText("dock.ui.blue", "Blue"); } },
+  { value: "#10B981", get label() { return uiText("dock.ui.green", "Green"); } },
+  { value: "#8B5CF6", get label() { return uiText("dock.ui.purple", "Purple"); } },
+  { value: "#EC4899", get label() { return uiText("dock.ui.pink", "Pink"); } },
 ];
 
 export function platformLabel(platform: BroadcastPlatform): string {
@@ -122,6 +124,7 @@ export function ChannelDialog({
   onSave: (values: ChannelFormValues) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const [platform, setPlatform] = useState<BroadcastPlatform>(channel?.platform ?? "youtube");
   const [name, setName] = useState(channel?.name ?? "");
@@ -160,21 +163,21 @@ export function ChannelDialog({
 
   const serverField = (
     <div className="dock-ms-form__field">
-      <label className="dock-ms-form__label" htmlFor={`${id}-server`}>Server address</label>
+      <label className="dock-ms-form__label" htmlFor={`${id}-server`}>{t("dock.ui.serverAddress", "Server address")}</label>
       <input
         id={`${id}-server`}
         className="dock-ms-form__mono"
         type="text"
         autoComplete="off"
         spellCheck={false}
-        placeholder={isCustom ? "rtmp://server.com/live" : "Leave empty for the normal server"}
+        placeholder={isCustom ? t("dock.ui.rtmpServerComLive", "rtmp://server.com/live") : t("dock.ui.leaveEmptyForTheNormalServer", "Leave empty for the normal server")}
         value={serverUrl}
         onChange={(e) => setServerUrl(e.target.value)}
         aria-invalid={serverInvalid || undefined}
         aria-describedby={serverInvalid ? `${id}-server-error` : undefined}
       />
       {serverInvalid && (
-        <p className="dock-ms-form__error" id={`${id}-server-error`}>Start the address with rtmp:// or rtmps://</p>
+        <p className="dock-ms-form__error" id={`${id}-server-error`}>{t("dock.ui.startTheAddressWithRtmpOrRtmps", "Start the address with rtmp:// or rtmps://")}</p>
       )}
     </div>
   );
@@ -182,19 +185,19 @@ export function ChannelDialog({
   return (
     <ModalDialog
       icon={null}
-      title={channel ? "Edit channel" : "Add channel"}
+      title={channel ? t("dock.ui.editChannel", "Edit channel") : t("dock.ui.addChannel", "Add channel")}
       className="dock-ms-dialog"
       zIndex={10002}
       closeOnBackdrop={false}
       onClose={onClose}
       actions={[
-        { label: "Cancel", variant: "ghost", onClick: onClose },
-        { label: "Save channel", variant: "primary", disabled: !canSave, onClick: save },
+        { label: t("dock.ui.cancel", "Cancel"), variant: "ghost", onClick: onClose },
+        { label: t("dock.ui.saveChannel", "Save channel"), variant: "primary", disabled: !canSave, onClick: save },
       ]}
       extra={
         <form className="dock-ms-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <div className="dock-ms-form__field">
-            <label className="dock-ms-form__label" htmlFor={`${id}-platform`}>Platform</label>
+            <label className="dock-ms-form__label" htmlFor={`${id}-platform`}>{t("dock.ui.platform", "Platform")}</label>
             {/* A real <select> under the logo, so keyboard and screen readers work as usual. */}
             <div className="dock-ms-form__platform">
               <span className="dock-ms-form__platform-icon"><PlatformBadgeIcon platform={platform} size={24} /></span>
@@ -214,14 +217,14 @@ export function ChannelDialog({
           </div>
 
           <div className="dock-ms-form__field">
-            <label className="dock-ms-form__label" htmlFor={`${id}-name`}>Channel name</label>
-            <input id={`${id}-name`} type="text" value={name} placeholder={isCustom ? "Church stream" : `Church ${platformLabel(platform)}`} onChange={(e) => setName(e.target.value)} />
+            <label className="dock-ms-form__label" htmlFor={`${id}-name`}>{t("dock.ui.channelName", "Channel name")}</label>
+            <input id={`${id}-name`} type="text" value={name} placeholder={isCustom ? t("dock.ui.churchStream", "Church stream") : t("dock.ui.church", "Church {{platform}}", { platform: platformLabel(platform) })} onChange={(e) => setName(e.target.value)} />
           </div>
 
           {isCustom && serverField}
 
           <div className="dock-ms-form__field">
-            <label className="dock-ms-form__label" htmlFor={`${id}-key`}>Stream key</label>
+            <label className="dock-ms-form__label" htmlFor={`${id}-key`}>{t("dock.ui.streamKey", "Stream key")}</label>
             <div className="dock-ms-form__key">
               <input
                 id={`${id}-key`}
@@ -229,7 +232,7 @@ export function ChannelDialog({
                 autoComplete="off"
                 spellCheck={false}
                 autoFocus={focusKey}
-                placeholder="Paste stream key"
+                placeholder={t("dock.ui.pasteStreamKey", "Paste stream key")}
                 value={streamKey}
                 onChange={(e) => setStreamKey(e.target.value)}
               />
@@ -237,8 +240,8 @@ export function ChannelDialog({
                 type="button"
                 className="dock-ms-form__eye"
                 onClick={() => setShowKey((v) => !v)}
-                aria-label={showKey ? "Hide stream key" : "Show stream key"}
-                title={showKey ? "Hide stream key" : "Show stream key"}
+                aria-label={showKey ? t("dock.ui.hideStreamKey", "Hide stream key") : t("dock.ui.showStreamKey", "Show stream key")}
+                title={showKey ? t("dock.ui.hideStreamKey", "Hide stream key") : t("dock.ui.showStreamKey", "Show stream key")}
               >
                 <Icon name={showKey ? "visibility_off" : "visibility"} size={16} />
               </button>
@@ -253,7 +256,7 @@ export function ChannelDialog({
               aria-expanded={helpOpen}
               aria-controls={`${id}-help`}
             >
-              <span>Where do I find my key?</span>
+              <span>{t("dock.ui.whereDoIFindMyKey", "Where do I find my key?")}</span>
               <Icon name={helpOpen ? "expand_less" : "expand_more"} size={16} />
             </button>
             {helpOpen && (
@@ -289,14 +292,14 @@ export function ChannelDialog({
                 aria-expanded={showAdvanced}
                 aria-controls={`${id}-advanced`}
               >
-                <span>Advanced settings</span>
+                <span>{t("dock.ui.advancedSettings", "Advanced settings")}</span>
                 <Icon name={showAdvanced ? "expand_more" : "chevron_right"} size={16} />
               </button>
               {showAdvanced && (
                 <div className="dock-ms-form__advanced-body" id={`${id}-advanced`}>
                   {platform === "youtube" ? (
                     <div className="dock-ms-form__field">
-                      <label className="dock-ms-form__label" htmlFor={`${id}-youtube-server`}>Stream server</label>
+                      <label className="dock-ms-form__label" htmlFor={`${id}-youtube-server`}>{t("dock.ui.streamServer", "Stream server")}</label>
                       <select id={`${id}-youtube-server`} value={server || YOUTUBE_SERVERS[0].id} onChange={(e) => setServerUrl(e.target.value)}>
                         {/* Keep a server saved elsewhere selectable, so opening this form never changes it. */}
                         {server && !YOUTUBE_SERVERS.some((s) => s.id === server) && <option value={server}>{server}</option>}
@@ -327,6 +330,7 @@ export function ProfileDialog({
   onSave: (values: ProfileFormValues) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [nickname, setNickname] = useState(profile.nickname || profile.name);
   const [name, setName] = useState(profile.name);
   const [color, setColor] = useState(profile.color);
@@ -340,27 +344,27 @@ export function ProfileDialog({
   return (
     <ModalDialog
       icon={null}
-      title="Edit profile"
+      title={t("dock.ui.editProfile", "Edit profile")}
       className="dock-ms-dialog"
       zIndex={10002}
       closeOnBackdrop={false}
       onClose={onClose}
       actions={[
-        { label: "Cancel", variant: "ghost", onClick: onClose },
-        { label: "Save profile", variant: "primary", disabled: !canSave, onClick: save },
+        { label: t("dock.ui.cancel", "Cancel"), variant: "ghost", onClick: onClose },
+        { label: t("dock.ui.saveProfile", "Save profile"), variant: "primary", disabled: !canSave, onClick: save },
       ]}
       extra={
         <form className="dock-ms-form" onSubmit={(e) => { e.preventDefault(); save(); }}>
           <label className="dock-ms-form__field">
-            <span className="dock-ms-form__label">Short name</span>
-            <input type="text" autoFocus value={nickname} placeholder="Sunday" onChange={(e) => setNickname(e.target.value)} />
+            <span className="dock-ms-form__label">{t("dock.ui.shortName", "Short name")}</span>
+            <input type="text" autoFocus value={nickname} placeholder={t("dock.ui.sunday", "Sunday")} onChange={(e) => setNickname(e.target.value)} />
           </label>
           <label className="dock-ms-form__field">
-            <span className="dock-ms-form__label">Full name</span>
-            <input type="text" value={name} placeholder="Sunday service" onChange={(e) => setName(e.target.value)} />
+            <span className="dock-ms-form__label">{t("dock.ui.fullName", "Full name")}</span>
+            <input type="text" value={name} placeholder={t("dock.ui.sundayService", "Sunday service")} onChange={(e) => setName(e.target.value)} />
           </label>
           <div className="dock-ms-form__field">
-            <span className="dock-ms-form__label" id="dock-ms-color-label">Colour</span>
+            <span className="dock-ms-form__label" id="dock-ms-color-label">{t("dock.ui.colour", "Colour")}</span>
             <div className="dock-ms-form__colors" role="radiogroup" aria-labelledby="dock-ms-color-label">
               {PROFILE_COLORS.map((c) => (
                 <button

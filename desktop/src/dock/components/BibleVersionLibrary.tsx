@@ -242,14 +242,13 @@ export default function BibleVersionLibrary({
     (abbr: string, locked: boolean) => {
       if (locked) {
         showUpgradeModal(
-          `You've reached your Bible version limit (${bibleVersionLimit}). Upgrade your plan to unlock more versions.`
-        );
+          t("dock.ui.youveReachedYourBibleVersionLimitUpgrade", "You've reached your Bible version limit ({{bibleVersionLimit}}). Upgrade your plan to unlock more versions.", { bibleVersionLimit }), true);
         return;
       }
       onVersionChange(abbr);
       setIsOpen(false);
     },
-    [onVersionChange, bibleVersionLimit]
+    [onVersionChange, bibleVersionLimit, t]
   );
 
   // ── Handle In-Dock Download ──
@@ -261,8 +260,7 @@ export default function BibleVersionLibrary({
 
       if (!unlimited && count >= limitCount) {
         showUpgradeModal(
-          `You've reached your Bible version limit (${limitCount}). Upgrade to Basic or Growth to download more versions.`
-        );
+          t("dock.ui.youveReachedYourBibleVersionLimitUpgrade2", "You've reached your Bible version limit ({{limitCount}}). Upgrade to Basic or Growth to download more versions.", { limitCount }), true);
         return;
       }
 
@@ -310,7 +308,7 @@ export default function BibleVersionLibrary({
         }));
       }
     },
-    [plan, availableTranslations.length, onTranslationsReload, onVersionChange],
+    [plan, availableTranslations.length, onTranslationsReload, onVersionChange, t],
   );
 
   return (
@@ -353,7 +351,7 @@ export default function BibleVersionLibrary({
                 className="bible-version-library__search-clear"
                 onClick={() => setSearchQuery("")}
                 aria-label={t("common.clear")}
-                title="Close">
+                title={t("dock.ui.close", "Close")}>
                 <Icon name="close" size={12} />
               </button>
             )}
@@ -412,7 +410,7 @@ export default function BibleVersionLibrary({
                           handleSelectVersion(translation.value, locked)
                         }
                         aria-label={`${translation.value}${languageTag ? ` ${languageTag}` : ""}${displayName ? `, ${displayName}` : ""}`}
-                        title={locked ? "Upgrade to unlock" : displayName}>
+                        title={locked ? t("dock.ui.upgradeToUnlock", "Upgrade to unlock") : displayName}>
                         <div className="bible-version-library__row-info" style={{ overflow: "hidden", display: "flex", alignItems: "center", gap: 6 }}>
                           <span className="bible-version-library__row-code">
                             {translation.value}
@@ -459,7 +457,7 @@ export default function BibleVersionLibrary({
                 <div className="bible-version-library__section-header">
                   <span>{t("bible.availableToDownload", "Available to Download")}</span>
                   <span style={{ fontSize: "10px", color: "var(--dock-accent)", fontWeight: 700 }}>
-                    {isUnlimited ? "UNLIMITED" : `${Math.max(0, bibleVersionLimit - installedCount)} AVAILABLE`}
+                    {isUnlimited ? t("dock.ui.unlimited", "UNLIMITED") : t("dock.ui.available", "{{installedCount}} AVAILABLE", { installedCount: Math.max(0, bibleVersionLimit - installedCount) })}
                   </span>
                 </div>
                 <div className="bible-version-library__list">
@@ -544,7 +542,7 @@ export default function BibleVersionLibrary({
                                   whiteSpace: "nowrap",
                                 }}
                               >
-                                {downloadState.error || "Download failed"}
+                                {downloadState.error || t("dock.ui.downloadFailed", "Download failed")}
                               </span>
                             ) : null}
                             <button

@@ -7,6 +7,8 @@
  * the operator changes something (start, pause, next, ±time, message).
  */
 
+import { useTranslation } from "react-i18next";
+import { uiText } from "../../i18n/uiText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../DockIcon";
 import { dockObsClient } from "../dockObsClient";
@@ -117,6 +119,7 @@ export default function DockRundownTab({
 }: {
   presentationOutputTarget?: DockPresentationOutputTarget;
 } = {}) {
+  const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const [sceneRoute] = useDockSceneRoute("countdown");
   const [rundowns, setRundowns] = useState<Rundown[]>([]);
@@ -179,7 +182,7 @@ export default function DockRundownTab({
       if (presentationLinkMode || !state.timer) return;
       try {
         await ensureObsConnected();
-        if (!dockObsClient.isConnected) { setNotice("OBS is not connected."); return; }
+        if (!dockObsClient.isConnected) { setNotice(t("dock.ui.obsIsNotConnected", "OBS is not connected.")); return; }
         setNotice("");
         const design = resolveDesign(state.timer.designId, designsRef.current);
         const baseUrl = getOverlayBaseUrlSync();
@@ -215,10 +218,10 @@ export default function DockRundownTab({
         if (error) setNotice(error);
       } catch (err) {
         console.warn("[DockRundown] Failed to push to OBS:", err);
-        setNotice("Could not update OBS.");
+        setNotice(t("dock.ui.couldNotUpdateObs", "Could not update OBS."));
       }
     });
-  }, [presentationLinkMode]);
+  }, [presentationLinkMode, t]);
 
   const hideFromObs = useCallback((state: RundownLiveState | null) => {
     pushChainRef.current = pushChainRef.current.then(async () => {
@@ -358,12 +361,12 @@ export default function DockRundownTab({
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ url: presenterUrl }),
-    }).catch(() => setNotice("Could not open the presenter screen."));
+    }).catch(() => setNotice(t("dock.ui.couldNotOpenThePresenterScreen", "Could not open the presenter screen.")));
   };
   const copyPresenter = async () => {
     try {
       await navigator.clipboard.writeText(presenterUrl);
-      setNotice("Presenter link copied.");
+      setNotice(t("dock.ui.presenterLinkCopied", "Presenter link copied."));
     } catch {
       setNotice(presenterUrl);
     }
@@ -372,14 +375,14 @@ export default function DockRundownTab({
   // ── Render ───────────────────────────────────────────────────────────────
 
   if (loading) {
-    return <div style={{ padding: 12, fontSize: 12, color: "var(--dock-text-dim)" }}>Loading rundowns…</div>;
+    return <div style={{ padding: 12, fontSize: 12, color: "var(--dock-text-dim)" }}>{t("dock.ui.loadingRundowns", "Loading rundowns…")}</div>;
   }
 
   if (rundowns.length === 0 || !rundown) {
     return (
       <div style={{ padding: 14, fontSize: 12, color: "var(--dock-text-dim)", lineHeight: 1.5 }}>
-        <div style={{ fontWeight: 700, color: "var(--dock-text)", marginBottom: 4 }}>No rundowns yet</div>
-        Open the MakeChurchEazy app → Countdowns → Rundowns to build timers and messages. They show up here automatically.
+        <div style={{ fontWeight: 700, color: "var(--dock-text)", marginBottom: 4 }}>{t("dock.ui.noRundownsYet", "No rundowns yet")}</div>
+        {t("dock.ui.openTheMakechurcheazyAppCountdownsRundownsTo", "Open the MakeChurchEazy app → Countdowns → Rundowns to build timers and messages. They show up here automatically.")}
       </div>
     );
   }
@@ -396,22 +399,22 @@ export default function DockRundownTab({
       {/* Rundown picker */}
       <div style={{ display: "flex", gap: 6, alignItems: "center" }}>
         <select
-          aria-label="Rundown"
+          aria-label={t("dock.ui.rundown", "Rundown")}
           value={rundown.id}
           disabled={running}
           onChange={(e) => chooseRundown(e.target.value)}
           style={{ flex: 1, minWidth: 0, minHeight: 28, borderRadius: 7, border: "1px solid var(--dock-border, var(--border))", background: "var(--dock-input-bg, var(--input-bg))", color: "var(--dock-text)", fontSize: 12, padding: "0 8px" }}
         >
-          {rundowns.map((r) => <option key={r.id} value={r.id}>{r.name || "Untitled"}</option>)}
+          {rundowns.map((r) => <option key={r.id} value={r.id}>{r.name || t("dock.ui.untitled", "Untitled")}</option>)}
         </select>
-        <button type="button" style={btn} title="Reload rundowns" aria-label="Reload rundowns" onClick={() => void refresh()}><Icon name="refresh" size={14} /></button>
+        <button type="button" style={btn} title={t("dock.ui.reloadRundowns", "Reload rundowns")} aria-label={t("dock.ui.reloadRundowns", "Reload rundowns")} onClick={() => void refresh()}><Icon name="refresh" size={14} /></button>
       </div>
 
       {/* Big timer */}
       <div style={{ borderRadius: 10, border: "1px solid var(--dock-border, var(--border))", background: "var(--dock-surface, var(--surface))", padding: "10px 12px", display: "flex", flexDirection: "column", gap: 6, alignItems: "center", textAlign: "center" }}>
         <div style={{ fontSize: 11, color: "var(--dock-text-dim)", minHeight: 14 }}>
-          {timer ? `${timer.name || "Timer"}${timer.speaker ? ` — ${timer.speaker}` : ""}` : "Ready"}
-          {st && st.status === "paused" ? " · Paused" : ""}
+          {timer ? `${timer.name || "Timer"}${timer.speaker ? ` — ${timer.speaker}` : ""}` : t("dock.ui.ready", "Ready")}
+          {st && st.status === "paused" ? t("dock.ui.paused", " · Paused") : ""}
         </div>
         <div style={{ fontSize: 40, fontWeight: 800, fontVariantNumeric: "tabular-nums", letterSpacing: "-0.03em", color, lineHeight: 1.05, opacity: st?.status === "paused" ? 0.6 : 1 }}>
           {st ? displayText(st, now) : "--:--"}
@@ -428,12 +431,12 @@ export default function DockRundownTab({
 
       {/* Transport */}
       <div style={{ display: "flex", gap: 6, flexWrap: "wrap" }}>
-        <button type="button" style={btn} aria-label="Previous timer" title="Previous timer" onClick={() => step(-1)} disabled={!st || st.index === 0}><Icon name="skip_previous" size={14} /></button>
+        <button type="button" style={btn} aria-label={t("dock.ui.previousTimer", "Previous timer")} title={t("dock.ui.previousTimer", "Previous timer")} onClick={() => step(-1)} disabled={!st || st.index === 0}><Icon name="skip_previous" size={14} /></button>
         <button type="button" style={{ ...btn, flex: 1, minWidth: 80, background: running ? "rgba(234,179,8,0.18)" : "var(--dock-accent, var(--primary))", borderColor: "transparent", color: "#fff" }} onClick={togglePlay}>
-          <Icon name={running ? "pause" : "play_arrow"} size={15} /> {running ? "Pause" : st?.status === "paused" ? "Resume" : "Start"}
+          <Icon name={running ? "pause" : "play_arrow"} size={15} /> {running ? t("dock.ui.pause", "Pause") : st?.status === "paused" ? t("dock.ui.resume", "Resume") : t("dock.ui.start", "Start")}
         </button>
-        <button type="button" style={btn} aria-label="Next timer" title="Next timer" onClick={() => step(1)} disabled={!st || st.index >= st.total - 1}><Icon name="skip_next" size={14} /></button>
-        <button type="button" style={btn} aria-label="Reset timer" title="Reset timer" onClick={reset} disabled={!st}><Icon name="restart_alt" size={14} /></button>
+        <button type="button" style={btn} aria-label={t("dock.ui.nextTimer", "Next timer")} title={t("dock.ui.nextTimer", "Next timer")} onClick={() => step(1)} disabled={!st || st.index >= st.total - 1}><Icon name="skip_next" size={14} /></button>
+        <button type="button" style={btn} aria-label={t("dock.ui.resetTimer", "Reset timer")} title={t("dock.ui.resetTimer", "Reset timer")} onClick={reset} disabled={!st}><Icon name="restart_alt" size={14} /></button>
       </div>
 
       {canAdjust && (
@@ -453,12 +456,12 @@ export default function DockRundownTab({
           style={{ ...btn, flex: 1, minWidth: 110, background: onStream ? "rgba(34,197,94,0.18)" : btn.background, borderColor: onStream ? "rgba(34,197,94,0.5)" : undefined, opacity: presentationLinkMode ? 0.5 : 1 }}
           onClick={() => void toggleStream()}
           disabled={presentationLinkMode}
-          title={presentationLinkMode ? "Stream output is available in OBS mode" : undefined}
+          title={presentationLinkMode ? t("dock.ui.streamOutputIsAvailableInObsMode", "Stream output is available in OBS mode") : undefined}
         >
-          <Icon name="cast" size={14} /> {onStream ? "On stream · Hide" : "Show on stream"}
+          <Icon name="cast" size={14} /> {onStream ? t("dock.ui.onStreamHide", "On stream · Hide") : t("dock.ui.showOnStream", "Show on stream")}
         </button>
-        <button type="button" style={btn} title="Open presenter screen" onClick={openPresenter}><Icon name="open_in_new" size={14} /> Presenter</button>
-        <button type="button" style={btn} title="Copy presenter link" aria-label="Copy presenter link" onClick={() => void copyPresenter()}><Icon name="content_copy" size={14} /></button>
+        <button type="button" style={btn} title={t("dock.ui.openPresenterScreen", "Open presenter screen")} onClick={openPresenter}><Icon name="open_in_new" size={14} />{" "}{t("dock.ui.presenter", "Presenter")}</button>
+        <button type="button" style={btn} title={t("dock.ui.copyPresenterLink", "Copy presenter link")} aria-label={t("dock.ui.copyPresenterLink", "Copy presenter link")} onClick={() => void copyPresenter()}><Icon name="content_copy" size={14} /></button>
       </div>
       {notice && <div style={{ fontSize: 11, color: "var(--dock-text-dim)" }}>{notice}</div>}
 
@@ -474,13 +477,13 @@ export default function DockRundownTab({
             >
               <span style={{ width: 18, fontSize: 10.5, color: "var(--dock-text-dim)", textAlign: "center" }}>{i + 1}</span>
               <div style={{ flex: 1, minWidth: 0 }}>
-                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--dock-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.name || "Timer"}</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: "var(--dock-text)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.name || uiText("dock.ui.timer", "Timer")}</div>
                 {t.speaker && <div style={{ fontSize: 10.5, color: "var(--dock-text-dim)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{t.speaker}</div>}
               </div>
               <span style={{ fontSize: 11, color: "var(--dock-text-dim)", fontVariantNumeric: "tabular-nums" }}>
-                {t.kind === "timeofday" ? "Clock" : t.kind === "countup" ? "Count up" : formatDuration(t.durationSeconds)}
+                {t.kind === "timeofday" ? uiText("dock.ui.clock", "Clock") : t.kind === "countup" ? uiText("dock.ui.countUp", "Count up") : formatDuration(t.durationSeconds)}
               </span>
-              <button type="button" style={{ ...btn, minHeight: 24, padding: "2px 6px" }} aria-label={`Start ${t.name || "timer"}`} title="Start this timer" onClick={(e) => { e.stopPropagation(); jump(i, true); }}><Icon name="play_arrow" size={13} /></button>
+              <button type="button" style={{ ...btn, minHeight: 24, padding: "2px 6px" }} aria-label={uiText("dock.ui.start2", "Start {{timer}}", { timer: t.name || "timer" })} title={uiText("dock.ui.startThisTimer", "Start this timer")} onClick={(e) => { e.stopPropagation(); jump(i, true); }}><Icon name="play_arrow" size={13} /></button>
             </div>
           );
         })}
@@ -488,7 +491,7 @@ export default function DockRundownTab({
 
       {/* Messages */}
       <div style={{ display: "flex", flexDirection: "column", gap: 6 }}>
-        <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--dock-text-dim)" }}>Messages</div>
+        <div style={{ fontSize: 10.5, fontWeight: 700, letterSpacing: "0.06em", textTransform: "uppercase", color: "var(--dock-text-dim)" }}>{t("dock.ui.messages", "Messages")}</div>
         <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
           {rundown.messages.map((m) => {
             const shown = st?.message?.id === m.id;
@@ -504,12 +507,12 @@ export default function DockRundownTab({
             value={customText}
             onChange={(e) => setCustomText(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && customText.trim()) { showMessage(createMessage({ text: customText.trim() })); setCustomText(""); } }}
-            placeholder="Type a message…"
-            aria-label="Custom message"
+            placeholder={t("dock.ui.typeAMessage", "Type a message…")}
+            aria-label={t("dock.ui.customMessage", "Custom message")}
             style={{ flex: 1, minWidth: 0, minHeight: 28, borderRadius: 7, border: "1px solid var(--dock-border, var(--border))", background: "var(--dock-input-bg, var(--input-bg))", color: "var(--dock-text)", fontSize: 12, padding: "0 8px" }}
           />
-          <button type="button" style={btn} disabled={!customText.trim()} onClick={() => { showMessage(createMessage({ text: customText.trim() })); setCustomText(""); }}>Show</button>
-          <button type="button" style={btn} disabled={!st?.message} onClick={() => showMessage(null)}>Hide</button>
+          <button type="button" style={btn} disabled={!customText.trim()} onClick={() => { showMessage(createMessage({ text: customText.trim() })); setCustomText(""); }}>{t("dock.ui.show", "Show")}</button>
+          <button type="button" style={btn} disabled={!st?.message} onClick={() => showMessage(null)}>{t("dock.ui.hide", "Hide")}</button>
         </div>
       </div>
     </div>

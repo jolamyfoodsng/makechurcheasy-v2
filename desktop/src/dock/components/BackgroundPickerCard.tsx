@@ -1,3 +1,4 @@
+import { uiText } from "../../i18n/uiText";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HexColorPicker } from "react-colorful";
 import { createPortal } from "react-dom";
@@ -62,12 +63,12 @@ type CompactTextAlign = "match" | "left" | "center" | "right" | "justify";
 export type TextShadowPresetId = "broadcast" | "soft" | "bold" | "easyworship" | "glow" | "none";
 
 export const TEXT_SHADOW_PRESETS: Array<{ id: TextShadowPresetId; label: string; value: string }> = [
-  { id: "broadcast", label: "Broadcast Bold", value: "4px 5px 2px rgba(0, 0, 0, 0.95)" },
-  { id: "soft", label: "Soft (0 2px 6px)", value: "0 2px 6px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.3)" },
-  { id: "bold", label: "Bold (0 3px 8px)", value: "0 3px 8px rgba(0,0,0,0.6), 0 1px 3px rgba(0,0,0,0.45)" },
-  { id: "easyworship", label: "Solid Contour", value: "0 2px 8px rgba(0,0,0,0.7), 0 1px 2px rgba(0,0,0,0.5)" },
-  { id: "glow", label: "Glow (0 0 16px)", value: "0 0 8px rgba(0,0,0,0.6), 0 0 16px rgba(0,0,0,0.4)" },
-  { id: "none", label: "None", value: "none" },
+  { id: "broadcast", get label() { return uiText("dock.ui.broadcastBold", "Broadcast Bold"); }, value: "4px 5px 2px rgba(0, 0, 0, 0.95)" },
+  { id: "soft", get label() { return uiText("dock.ui.soft02px6px", "Soft (0 2px 6px)"); }, value: "0 2px 6px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.3)" },
+  { id: "bold", get label() { return uiText("dock.ui.bold03px8px", "Bold (0 3px 8px)"); }, value: "0 3px 8px rgba(0,0,0,0.6), 0 1px 3px rgba(0,0,0,0.45)" },
+  { id: "easyworship", get label() { return uiText("dock.ui.solidContour", "Solid Contour"); }, value: "0 2px 8px rgba(0,0,0,0.7), 0 1px 2px rgba(0,0,0,0.5)" },
+  { id: "glow", get label() { return uiText("dock.ui.glow0016px", "Glow (0 0 16px)"); }, value: "0 0 8px rgba(0,0,0,0.6), 0 0 16px rgba(0,0,0,0.4)" },
+  { id: "none", get label() { return uiText("dock.ui.none", "None"); }, value: "none" },
 ];
 
 export function parseTextShadow(shadowStr?: string | null): { distance: number; blur: number; opacity: number } {
@@ -108,14 +109,14 @@ export function resolveActiveShadowPreset(textShadow?: string | null): TextShado
 export type StrokeThicknessOption = "none" | "thin" | "sm" | "md" | "lg" | "xl" | "xxl" | "max";
 
 export const STROKE_THICKNESS_OPTIONS: Array<{ value: StrokeThicknessOption; label: string; width: number; enabled: boolean }> = [
-  { value: "none", label: "Off (No stroke)", width: 0, enabled: false },
-  { value: "thin", label: "Thin (1px)", width: 1, enabled: true },
-  { value: "sm", label: "SM (2px)", width: 2, enabled: true },
-  { value: "md", label: "MD (4px)", width: 4, enabled: true },
-  { value: "lg", label: "LG (6px)", width: 6, enabled: true },
-  { value: "xl", label: "XL (8px)", width: 8, enabled: true },
-  { value: "xxl", label: "XXL (10px)", width: 10, enabled: true },
-  { value: "max", label: "Max (12px)", width: 12, enabled: true },
+  { value: "none", get label() { return uiText("dock.ui.offNoStroke", "Off (No stroke)"); }, width: 0, enabled: false },
+  { value: "thin", get label() { return uiText("dock.ui.thin1px", "Thin (1px)"); }, width: 1, enabled: true },
+  { value: "sm", get label() { return uiText("dock.ui.sm2px", "SM (2px)"); }, width: 2, enabled: true },
+  { value: "md", get label() { return uiText("dock.ui.md4px", "MD (4px)"); }, width: 4, enabled: true },
+  { value: "lg", get label() { return uiText("dock.ui.lg6px", "LG (6px)"); }, width: 6, enabled: true },
+  { value: "xl", get label() { return uiText("dock.ui.xl8px", "XL (8px)"); }, width: 8, enabled: true },
+  { value: "xxl", get label() { return uiText("dock.ui.xxl10px", "XXL (10px)"); }, width: 10, enabled: true },
+  { value: "max", get label() { return uiText("dock.ui.max12px", "Max (12px)"); }, width: 12, enabled: true },
 ];
 
 export function resolveActiveOutlinePreset(outline?: boolean, width?: number): StrokeThicknessOption {
@@ -392,7 +393,7 @@ function getScopeLabel(scope: BackgroundPickerStorageScope): string {
 }
 
 function getModeLabel(mode: NonNullable<Props["overlayMode"]>): string {
-  return mode === "lower-third" ? "Lower Third" : "Full Screen";
+  return mode === "lower-third" ? uiText("dock.ui.lowerThird2", "Lower Third") : uiText("dock.ui.fullScreen2", "Full Screen");
 }
 
 /* ── Main Component ── */
@@ -805,17 +806,17 @@ export default function BackgroundPickerCard({
     setBgType(style.backgroundType);
     writeNativeDockSetting(storageKeys.bgType, style.backgroundType);
     onQuickSettingsChange(() => cloneQuickSettings(style.settings));
-    setLocalStyleStatus(`Applied ${style.name}`);
+    setLocalStyleStatus(t("dock.ui.applied", "Applied {{name}}", { name: style.name }));
     setStyleMenuOpen(false);
-  }, [onQuickSettingsChange, savedStyles, storageKeys.bgType]);
+  }, [onQuickSettingsChange, savedStyles, storageKeys.bgType, t]);
 
   const handleDeleteSelectedLocalStyle = useCallback(() => {
     if (!selectedLocalStyle) return;
     persistSavedStyles(savedStyles.filter((style) => style.id !== selectedLocalStyle.id));
     setSelectedLocalStyleId("");
-    setLocalStyleStatus(`Deleted ${selectedLocalStyle.name}`);
+    setLocalStyleStatus(t("dock.ui.deleted2", "Deleted {{name}}", { name: selectedLocalStyle.name }));
     setStyleMenuOpen(false);
-  }, [persistSavedStyles, savedStyles, selectedLocalStyle]);
+  }, [persistSavedStyles, savedStyles, selectedLocalStyle, t]);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -840,25 +841,25 @@ export default function BackgroundPickerCard({
             onClick={() => setStyleMenuOpen((open) => !open)}
             aria-haspopup="menu"
             aria-expanded={styleMenuOpen}
-            aria-label="Saved style actions"
-            title="Saved style actions"
+            aria-label={t("dock.ui.savedStyleActions", "Saved style actions")}
+            title={t("dock.ui.savedStyleActions", "Saved style actions")}
           >
             <Icon name="more_vert" size={15} />
           </button>
           {styleMenuOpen && (
             <div className="dtb-local-styles__menu" role="menu">
-              <div className="dtb-local-styles__menu-label">Saved styles</div>
+              <div className="dtb-local-styles__menu-label">{t("dock.ui.savedStyles", "Saved styles")}</div>
               <select
                 id={localStylesSelectId}
                 className="dtb-local-styles__select"
                 value={selectedLocalStyleId}
                 onChange={(event) => handleApplyLocalStyle(event.target.value)}
                 disabled={savedStyles.length === 0}
-                aria-label="Saved Styles"
-                title="Saved Styles"
+                aria-label={t("dock.ui.savedStyles2", "Saved Styles")}
+                title={t("dock.ui.savedStyles2", "Saved Styles")}
               >
                 <option value="">
-                  {savedStyles.length === 0 ? "No saved styles yet" : "Choose a saved style"}
+                  {savedStyles.length === 0 ? t("dock.ui.noSavedStylesYet", "No saved styles yet") : t("dock.ui.chooseASavedStyle", "Choose a saved style")}
                 </option>
                 {savedStyles.map((style) => (
                   <option key={style.id} value={style.id}>
@@ -873,7 +874,7 @@ export default function BackgroundPickerCard({
                 onClick={handleSaveLocalStyle}
               >
                 <Icon name="save" size={14} />
-                <span>Save Current Style</span>
+                <span>{t("dock.ui.saveCurrentStyle", "Save Current Style")}</span>
               </button>
               <button
                 type="button"
@@ -883,7 +884,7 @@ export default function BackgroundPickerCard({
                 disabled={!selectedLocalStyle}
               >
                 <Icon name="delete_outline" size={14} />
-                <span>Delete Selected Style</span>
+                <span>{t("dock.ui.deleteSelectedStyle", "Delete Selected Style")}</span>
               </button>
             </div>
           )}
@@ -1825,7 +1826,7 @@ function ImageTab({
           )}
         </div>
         {Number.isFinite(limit) && limit >= 0 && (
-          <span className="dtb-bg-picker__limit-count" aria-label={`${media.length} of ${limit} images`}>
+          <span className="dtb-bg-picker__limit-count" aria-label={t("dock.ui.ofImages", "{{length}} of {{limit}} images", { length: media.length, limit })}>
             {media.length}/{limit}
           </span>
         )}
@@ -2056,7 +2057,7 @@ function VideoTab({
           )}
         </div>
         {Number.isFinite(limit) && limit >= 0 && (
-          <span className="dtb-bg-picker__limit-count" aria-label={`${media.length} of ${limit} videos`}>
+          <span className="dtb-bg-picker__limit-count" aria-label={t("dock.ui.ofVideos", "{{length}} of {{limit}} videos", { length: media.length, limit })}>
             {media.length}/{limit}
           </span>
         )}
@@ -2237,10 +2238,10 @@ function PatternTab({
         <button
           type="button"
           className="dtb-pattern-upgrade-pill"
-          onClick={() => showUpgradeModal(t('upgrade.patternsMessage', 'Upgrade to unlock all 30 background patterns.'))}
+          onClick={() => showUpgradeModal(t('upgrade.patternsMessage', 'Upgrade to unlock all 30 background patterns.'), true)}
         >
           <Icon name="lock" size={12} />
-          <span>{t('upgrade.unlockAllPatterns', `Upgrade to unlock all ${PATTERN_OPTIONS.length} patterns`)}</span>
+          <span>{t('upgrade.unlockAllPatterns', "Upgrade to unlock all {{total}} patterns", { total: PATTERN_OPTIONS.length })}</span>
         </button>
       )}
     </div>
@@ -2248,12 +2249,12 @@ function PatternTab({
 }
 
 const MOTION_OPTIONS: Array<{ value: NonNullable<DockFullscreenQuickThemeSettings["animation"]>; label: string }> = [
-  { value: "none", label: "Off" },
-  { value: "fade", label: "Fade" },
-  { value: "slide-up", label: "Slide up" },
-  { value: "slide-left", label: "Slide left" },
-  { value: "scale-in", label: "Scale in" },
-  { value: "reveal-bg-then-text", label: "Reveal background + text" },
+  { value: "none", get label() { return uiText("dock.ui.off", "Off"); } },
+  { value: "fade", get label() { return uiText("dock.ui.fade", "Fade"); } },
+  { value: "slide-up", get label() { return uiText("dock.ui.slideUp", "Slide up"); } },
+  { value: "slide-left", get label() { return uiText("dock.ui.slideLeft", "Slide left"); } },
+  { value: "scale-in", get label() { return uiText("dock.ui.scaleIn", "Scale in"); } },
+  { value: "reveal-bg-then-text", get label() { return uiText("dock.ui.revealBackgroundText", "Reveal background + text"); } },
 ];
 
 function MotionSection({
@@ -2292,7 +2293,7 @@ function MotionSection({
             {t("bgPicker.motion", "Motion")}
           </span>
           <span className="dtb-collapsible__summary">
-            {currentLabel}{animationEnabled ? ` · ${duration} ms` : ""}
+            {currentLabel}{animationEnabled ? t("dock.ui.ms", " · {{duration}} ms", { duration }) : ""}
           </span>
           <Icon name="expand_more" size={14} className="dtb-collapsible__chevron" />
         </button>
@@ -2756,10 +2757,10 @@ function BackgroundAppearanceControls({
 
 /* ── Gradient Presets ── */
 const GRADIENT_PRESETS = [
-  { label: "Sunset", start: "#AD0000", end: "#000000", angle: 135 },
-  { label: "Ember", start: "#AE0000", end: "#FF0000", angle: 135 },
-  { label: "Dusk", start: "#2D1B69", end: "#11001C", angle: 135 },
-  { label: "Slate", start: "#334155", end: "#0F172A", angle: 180 },
+  { get label() { return uiText("dock.ui.sunset", "Sunset"); }, start: "#AD0000", end: "#000000", angle: 135 },
+  { get label() { return uiText("dock.ui.ember", "Ember"); }, start: "#AE0000", end: "#FF0000", angle: 135 },
+  { get label() { return uiText("dock.ui.dusk", "Dusk"); }, start: "#2D1B69", end: "#11001C", angle: 135 },
+  { get label() { return uiText("dock.ui.slate", "Slate"); }, start: "#334155", end: "#0F172A", angle: 180 },
 ];
 
 function shortenBibleReference(reference: string): string {
@@ -3402,8 +3403,8 @@ function ThemeSection({
                 </span>
                 )}
                 <div className="dtb-theme-section__variants">
-                  {hasFs && <span className="dtb-theme-section__variant-badge">FS</span>}
-                  {hasLt && <span className="dtb-theme-section__variant-badge">LT</span>}
+                  {hasFs && <span className="dtb-theme-section__variant-badge">{t("dock.ui.fs", "FS")}</span>}
+                  {hasLt && <span className="dtb-theme-section__variant-badge">{t("dock.ui.lt", "LT")}</span>}
                 </div>
               </div>
               <span className="dtb-theme-section__name">{theme.name}</span>
@@ -3418,9 +3419,9 @@ function ThemeSection({
 /* ── Compare Settings (simplified) ── */
 
 const FONT_FAMILY_OPTIONS = [
-  { value: "", label: "Use Theme Font" },
-  { value: '"CMG Sans Black", "CMG Sans", "Charis SIL", "Noto Sans", Arial, sans-serif', label: "CMG Sans Black (recommended)" },
-  { value: '"Charis SIL", "Noto Sans", sans-serif', label: "Charis SIL (African languages)" },
+  { value: "", get label() { return uiText("dock.ui.useThemeFont", "Use Theme Font"); } },
+  { value: '"CMG Sans Black", "CMG Sans", "Charis SIL", "Noto Sans", Arial, sans-serif', get label() { return uiText("dock.ui.cmgSansBlackRecommended", "CMG Sans Black (recommended)"); } },
+  { value: '"Charis SIL", "Noto Sans", sans-serif', get label() { return uiText("dock.ui.charisSilAfricanLanguages", "Charis SIL (African languages)"); } },
   { value: '"CMG Sans", sans-serif', label: "CMG Sans" },
   { value: '"Inter", system-ui, sans-serif', label: "Inter" },
   { value: '"Charis SIL", serif', label: "Charis SIL" },
@@ -3430,24 +3431,24 @@ const FONT_FAMILY_OPTIONS = [
 ] as const;
 
 const COMPARE_WEIGHT_OPTIONS: Array<{ value: CompareFontWeight; label: string }> = [
-  { value: "regular", label: "Regular" },
-  { value: "medium", label: "Medium" },
-  { value: "semibold", label: "Semibold" },
-  { value: "bold", label: "Bold" },
-  { value: "extrabold", label: "Extra Bold" },
+  { value: "regular", get label() { return uiText("dock.ui.regular", "Regular"); } },
+  { value: "medium", get label() { return uiText("dock.ui.medium", "Medium"); } },
+  { value: "semibold", get label() { return uiText("dock.ui.semibold", "Semibold"); } },
+  { value: "bold", get label() { return uiText("dock.ui.bold", "Bold"); } },
+  { value: "extrabold", get label() { return uiText("dock.ui.extraBold", "Extra Bold"); } },
 ];
 
 const COMPARE_ALIGN_OPTIONS: Array<{ value: CompareTextAlign; label: string }> = [
-  { value: "left", label: "Left" },
-  { value: "center", label: "Center" },
-  { value: "right", label: "Right" },
-  { value: "justify", label: "Justify" },
+  { value: "left", get label() { return uiText("dock.ui.left", "Left"); } },
+  { value: "center", get label() { return uiText("dock.ui.center", "Center"); } },
+  { value: "right", get label() { return uiText("dock.ui.right", "Right"); } },
+  { value: "justify", get label() { return uiText("dock.ui.justify", "Justify"); } },
 ];
 
 const COMPARE_META_POSITION_OPTIONS: Array<{ value: CompareMetadataPosition; label: string }> = [
-  { value: "above-verse", label: "Above Verse" },
-  { value: "below-verse", label: "Below Verse" },
-  { value: "hidden", label: "Hidden" },
+  { value: "above-verse", get label() { return uiText("dock.ui.aboveVerse", "Above Verse"); } },
+  { value: "below-verse", get label() { return uiText("dock.ui.belowVerse", "Below Verse"); } },
+  { value: "hidden", get label() { return uiText("dock.ui.hidden", "Hidden"); } },
 ];
 
 function clampNumberValue(value: number, min: number, max: number): number {
@@ -3643,6 +3644,7 @@ function SliderNumberField({
   unit?: string;
   onChange: (value: number) => void;
 }) {
+  const { t } = useTranslation();
   const safeValue = Number(value) || 0;
   const normalizedStep = Number.isInteger(step) ? 0 : String(step).split(".")[1]?.length ?? 2;
   const formattedValue = Number(safeValue.toFixed(normalizedStep));
@@ -3676,7 +3678,7 @@ function SliderNumberField({
           className="dtb-slider-field__step-button"
           onClick={() => stepValue(-1)}
           disabled={safeValue <= min}
-          aria-label={`Decrease ${label}`}
+          aria-label={t("dock.ui.decrease", "Decrease {{label}}", { label })}
         >
           −
         </button>
@@ -3692,7 +3694,7 @@ function SliderNumberField({
           onBlur={() => {
             if (draftValue.trim() === "") setDraftValue(String(formattedValue));
           }}
-          aria-label={`${label} value`}
+          aria-label={t("dock.ui.value", "{{label}} value", { label })}
           aria-valuetext={`${formattedValue}${unit ? ` ${unit}` : ""}`}
         />
         <button
@@ -3700,7 +3702,7 @@ function SliderNumberField({
           className="dtb-slider-field__step-button"
           onClick={() => stepValue(1)}
           disabled={safeValue >= max}
-          aria-label={`Increase ${label}`}
+          aria-label={t("dock.ui.increase", "Increase {{label}}", { label })}
         >
           +
         </button>
@@ -3745,6 +3747,7 @@ function CompareLayoutPopover({
   onPresetChange: (value: string) => void;
   onGapChange: (value: number) => void;
 }) {
+  const { t } = useTranslation();
   const id = useId();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number; width: number }>({ top: 0, left: 0, width: 292 });
@@ -3796,8 +3799,8 @@ function CompareLayoutPopover({
         aria-haspopup="menu"
         aria-expanded={open}
         aria-controls={open ? id : undefined}
-        aria-label="Layout and gap"
-        title="Layout and gap"
+        aria-label={t("dock.ui.layoutAndGap", "Layout and gap")}
+        title={t("dock.ui.layoutAndGap", "Layout and gap")}
       >
         <Icon name="tune" size={16} />
       </button>
@@ -3811,20 +3814,20 @@ function CompareLayoutPopover({
         >
           <div className="dtb-compare-layout-popover__header">
             <div>
-              <span className="dtb-compare-layout-popover__eyebrow">Layout</span>
-              <strong>{selected?.label ?? "Custom"}</strong>
+              <span className="dtb-compare-layout-popover__eyebrow">{t("dock.ui.layout", "Layout")}</span>
+              <strong>{selected?.label ?? t("dock.ui.custom", "Custom")}</strong>
             </div>
             <button
               type="button"
               className="dtb-compare-layout-popover__close"
               onClick={() => setOpen(false)}
-              aria-label="Close layout settings"
+              aria-label={t("dock.ui.closeLayoutSettings", "Close layout settings")}
             >
               <Icon name="close" size={16} />
             </button>
           </div>
           <div className="dtb-compare-layout-popover__section">
-            <span className="dtb-compare-layout-popover__label">Preset</span>
+            <span className="dtb-compare-layout-popover__label">{t("dock.ui.preset", "Preset")}</span>
             <div className="dtb-compare-layout-popover__options">
               {options.map((option) => {
                 const active = option.value === value;
@@ -3856,7 +3859,7 @@ function CompareLayoutPopover({
           </div>
           <div className="dtb-compare-layout-popover__section">
             <SliderNumberField
-              label="Gap between columns"
+              label={t("dock.ui.gapBetweenColumns", "Gap between columns")}
               value={gap}
               min={0}
               max={100}
@@ -3914,11 +3917,11 @@ function CompareSettingsPanel({
       ...COMPARE_LAYOUT_PRESETS.map((preset) => ({
         value: preset.id,
         label: preset.label,
-        description: `${preset.leftWidth}/${preset.rightWidth} • ${preset.gap}px gap`,
+        description: t("dock.ui.pxGap", "{{leftWidth}}/{{rightWidth}} • {{gap}}px gap", { leftWidth: preset.leftWidth, rightWidth: preset.rightWidth, gap: preset.gap }),
       })),
-      { value: "custom", label: "Custom", description: "Manual spacing and padding" },
+      { value: "custom", label: t("dock.ui.custom", "Custom"), description: t("dock.ui.manualSpacingAndPadding", "Manual spacing and padding") },
     ],
-    [],
+    [t],
   );
 
   const applyPatch = useCallback((patch: Record<string, unknown>) => {
@@ -3974,7 +3977,7 @@ function CompareSettingsPanel({
       {/* Layout */}
       <div className="dtb-bg-picker__settings" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
         <div className="dtb-compare-layout-heading">
-          <div className="dtb-section-title">Layout</div>
+          <div className="dtb-section-title">{t("dock.ui.layout", "Layout")}</div>
           <CompareLayoutPopover
             value={resolvedLayoutPreset}
             gap={compare.gap}
@@ -3987,7 +3990,7 @@ function CompareSettingsPanel({
         </div>
 
         <SelectField
-          label="Background"
+          label={t("dock.ui.background", "Background")}
           value={resolvedCompareBackdropValue}
           onChange={(value) => onBackdropChange(value as BackgroundType)}
           options={BG_OPTIONS.map((option) => ({
@@ -4166,10 +4169,10 @@ function CompareSettingsPanel({
 
       {/* Style */}
       <div className="dtb-bg-picker__settings" style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-        <div className="dtb-section-title">Style</div>
+        <div className="dtb-section-title">{t("dock.ui.style", "Style")}</div>
 
         <SliderNumberField
-          label="Font size"
+          label={t("dock.ui.fontSize", "Font size")}
           value={compare.compareVerseFontSizeLeft}
           min={18} max={120} step={1} unit="px"
           onChange={(value) => applyPatch({
@@ -4182,7 +4185,7 @@ function CompareSettingsPanel({
 
         <div className="dtb-compare-style-grid">
           <IconSegmentedControl<CompareFontWeight>
-            label="Font weight"
+            label={t("dock.ui.fontWeight", "Font weight")}
             value={compare.compareFontWeightLeft}
             options={getCompareWeightOptions()}
             onChange={(value) => applyPatch({
@@ -4192,7 +4195,7 @@ function CompareSettingsPanel({
           />
 
           <IconSegmentedControl<CompareTextAlign>
-            label="Text alignment"
+            label={t("dock.ui.textAlignment", "Text alignment")}
             value={compare.compareTextAlignLeft}
             options={getCompareAlignOptions()}
             onChange={(value) => applyPatch({
@@ -4203,7 +4206,7 @@ function CompareSettingsPanel({
         </div>
 
         <SliderNumberField
-          label="Reference font size"
+          label={t("dock.ui.referenceFontSize", "Reference font size")}
           value={compare.compareReferenceFontSizeLeft}
           min={10} max={160} step={1} unit="px"
           onChange={(value) => applyPatch({
@@ -4223,13 +4226,13 @@ function CompareSettingsPanel({
           onClick={() => setAdvancedOpen((v) => !v)}
           aria-expanded={advancedOpen}
         >
-          <span className="dtb-section-title">Advanced</span>
+          <span className="dtb-section-title">{t("dock.ui.advanced", "Advanced")}</span>
           <Icon name={advancedOpen ? "expand_less" : "expand_more"} size={14} />
         </button>
         {advancedOpen && (
           <>
             <SelectField
-              label="Font family"
+              label={t("dock.ui.fontFamily", "Font family")}
               value={compare.compareFontFamilyLeft}
               onChange={(value) => applyPatch({
                 compareFontFamilyLeft: value,
@@ -4239,7 +4242,7 @@ function CompareSettingsPanel({
             />
 
             <SliderNumberField
-              label="Line height"
+              label={t("dock.ui.lineHeight", "Line height")}
               value={compare.compareLineHeightLeft}
               min={0.9} max={2} step={0.01} unit="x"
               onChange={(value) => applyPatch({
@@ -4249,7 +4252,7 @@ function CompareSettingsPanel({
             />
 
             <SliderNumberField
-              label="Outer padding"
+              label={t("dock.ui.outerPadding", "Outer padding")}
               value={compare.compareOuterPaddingTop}
               min={0} max={150} step={1} unit="px"
               onChange={(value) => applyPatch({
@@ -4262,7 +4265,7 @@ function CompareSettingsPanel({
             />
 
             <SliderNumberField
-              label="Inner padding"
+              label={t("dock.ui.innerPadding", "Inner padding")}
               value={compare.comparePanelInnerPadding}
               min={0} max={80} step={1} unit="px"
               onChange={(value) => applyPatch({
@@ -4272,7 +4275,7 @@ function CompareSettingsPanel({
             />
 
             <SelectField
-              label="Reference position"
+              label={t("dock.ui.referencePosition", "Reference position")}
               value={compare.compareReferencePositionLeft}
               onChange={(value) => applyPatch({
                 compareReferencePositionLeft: value,
@@ -4323,6 +4326,7 @@ function InlineColorPicker({
   variant?: "inline" | "card";
   label?: string;
 }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
   const popoverRef = useRef<HTMLDivElement>(null);
@@ -4376,7 +4380,7 @@ function InlineColorPicker({
         aria-label={`${label || "Color"}: ${normalizedValue}`}
         aria-haspopup="dialog"
         aria-expanded={open}
-        title={variant === "card" ? `Choose ${label || "color"}` : undefined}
+        title={variant === "card" ? t("dock.ui.choose", "Choose {{color}}", { color: label || "color" }) : undefined}
       >
         {variant === "card" ? (
           <div className="dtb-color-inline__card-inner">
@@ -4388,7 +4392,7 @@ function InlineColorPicker({
           <>
             <span className="dtb-color-inline__preview" style={{ backgroundColor: value }} />
             <span className="dtb-color-inline__meta">
-              <span className="dtb-color-inline__eyebrow">Color</span>
+              <span className="dtb-color-inline__eyebrow">{t("dock.ui.color", "Color")}</span>
               <span className="dtb-color-inline__hex">{normalizedValue}</span>
             </span>
             <Icon name={open ? "expand_less" : "expand_more"} size={14} className="dtb-color-inline__chevron" />
@@ -4401,12 +4405,12 @@ function InlineColorPicker({
           className="dtb-color-inline__popover"
           style={{ position: "fixed", top: pos.top, left: pos.left, zIndex: 10000 }}
           role="dialog"
-          aria-label={`Choose ${label || "color"}`}
+          aria-label={t("dock.ui.choose", "Choose {{color}}", { color: label || "color" })}
         >
           <div className="dtb-color-inline__popover-header">
             <span className="dtb-color-inline__popover-preview" style={{ backgroundColor: value }} />
             <div className="dtb-color-inline__popover-copy">
-              <span className="dtb-color-inline__popover-label">Selected color</span>
+              <span className="dtb-color-inline__popover-label">{t("dock.ui.selectedColor", "Selected color")}</span>
               <span className="dtb-color-inline__popover-value">{normalizedValue}</span>
             </div>
           </div>

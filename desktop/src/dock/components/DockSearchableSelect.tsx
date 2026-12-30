@@ -10,6 +10,7 @@
  * 14 days after the Dock first saw it; the first time a list is seen nothing is marked new.
  */
 
+import { useTranslation } from "react-i18next";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
@@ -77,6 +78,7 @@ function highlight(label: string, query: string): React.ReactNode {
 }
 
 export default function DockSearchableSelect({ options, value, onChange, storageKey, ariaLabel, placeholder, compact, canPreview, renderPreview }: Props) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<Tab>("recent");
@@ -249,9 +251,9 @@ export default function DockSearchableSelect({ options, value, onChange, storage
           <button
             type="button"
             className={`dss__eye${previewId === o.id ? " is-on" : ""}`}
-            aria-label={`Preview ${o.label}`}
+            aria-label={t("dock.ui.preview7", "Preview {{label}}", { label: o.label })}
             aria-pressed={previewId === o.id}
-            title="Preview (keeps this list open)"
+            title={t("dock.ui.previewKeepsThisListOpen", "Preview (keeps this list open)")}
             onClick={() => {
               setPreviewId((current) => (current === o.id ? null : o.id));
               setReplay((n) => n + 1);
@@ -282,12 +284,12 @@ export default function DockSearchableSelect({ options, value, onChange, storage
           ref={searchRef}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
-          placeholder="Search themes"
-          aria-label="Search themes"
+          placeholder={t("dock.ui.searchThemes", "Search themes")}
+          aria-label={t("dock.ui.searchThemes", "Search themes")}
           spellCheck={false}
         />
         {query && (
-          <button type="button" className="dss__clear" aria-label="Clear search" onClick={() => { setQuery(""); searchRef.current?.focus(); }}>
+          <button type="button" className="dss__clear" aria-label={t("dock.ui.clearSearch", "Clear search")} onClick={() => { setQuery(""); searchRef.current?.focus(); }}>
             <DockIcon name="close" size={12} />
           </button>
         )}
@@ -298,23 +300,23 @@ export default function DockSearchableSelect({ options, value, onChange, storage
           <>
             <div className="dss__tabs" role="tablist">
               <button type="button" role="tab" aria-selected={tab === "recent"} className={tab === "recent" ? "is-on" : ""} onClick={() => setTab("recent")}>
-                <DockIcon name="history" size={12} /> Last used <span>{recentOptions.length}</span>
+                <DockIcon name="history" size={12} />{" "}{t("dock.ui.lastUsed", "Last used")}{" "}<span>{recentOptions.length}</span>
               </button>
               <button type="button" role="tab" aria-selected={tab === "new"} className={tab === "new" ? "is-on" : ""} onClick={() => setTab("new")}>
-                <DockIcon name="star_border" size={12} /> New <span>{newOptions.length}</span>
+                <DockIcon name="star_border" size={12} />{" "}{t("dock.ui.new", "New")}{" "}<span>{newOptions.length}</span>
               </button>
             </div>
             {tabItems.length === 0 ? (
-              <div className="dss__empty">{tab === "recent" ? "Themes you use will show here." : "No new themes lately."}</div>
+              <div className="dss__empty">{tab === "recent" ? t("dock.ui.themesYouUseWillShowHere", "Themes you use will show here.") : t("dock.ui.noNewThemesLately", "No new themes lately.")}</div>
             ) : (
               tabItems.map((o, i) => row(o, i))
             )}
-            <div className="dss__group">All themes ({options.length})</div>
+            <div className="dss__group">{t("dock.ui.allThemes", "All themes (")}{options.length})</div>
           </>
         )}
 
         {filtered.length === 0 ? (
-          <div className="dss__empty">No theme matches “{query.trim()}”.</div>
+          <div className="dss__empty">{t("dock.ui.noThemeMatches", "No theme matches “")}{query.trim()}”.</div>
         ) : (
           groups.map((g) => (
             <div key={g.name || "all"}>
@@ -331,12 +333,12 @@ export default function DockSearchableSelect({ options, value, onChange, storage
           <div className="dss__preview-side">
             <strong title={options.find((o) => o.id === previewId)?.label}>{options.find((o) => o.id === previewId)?.label}</strong>
             <button type="button" className="dss__btn" onClick={() => setReplay((n) => n + 1)}>
-              <DockIcon name="replay" size={12} /> Replay
+              <DockIcon name="replay" size={12} />{" "}{t("dock.ui.replay2", "Replay")}
             </button>
             <button type="button" className="dss__btn dss__btn--use" onClick={() => pick(previewId)}>
-              <DockIcon name="check" size={12} /> Use this theme
+              <DockIcon name="check" size={12} />{" "}{t("dock.ui.useThisTheme", "Use this theme")}
             </button>
-            <button type="button" className="dss__btn dss__btn--quiet" onClick={() => setPreviewId(null)}>Close preview</button>
+            <button type="button" className="dss__btn dss__btn--quiet" onClick={() => setPreviewId(null)}>{t("dock.ui.closePreview", "Close preview")}</button>
           </div>
         </div>
       )}
@@ -358,7 +360,7 @@ export default function DockSearchableSelect({ options, value, onChange, storage
           if (e.key === "ArrowDown" || e.key === "ArrowUp") { e.preventDefault(); setOpen(true); }
         }}
       >
-        <span className="dss__value">{selected?.label ?? placeholder ?? "Choose"}</span>
+        <span className="dss__value">{selected?.label ?? placeholder ?? t("dock.ui.choose2", "Choose")}</span>
         {selected?.badge && <span className="dss__badge">{selected.badge}</span>}
         <DockIcon name="expand_more" size={14} />
       </button>

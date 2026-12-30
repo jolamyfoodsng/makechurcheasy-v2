@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/uiText";
 import type { LowerThirdSize, LowerThirdWidthPreset } from "../bible/types";
 
 export interface DockQuickSizeOption {
@@ -21,9 +22,9 @@ export interface DockQuickSizeOption {
  * unusually long passages while keeping every glyph inside the card.
  */
 export const DOCK_QUICK_SIZE_OPTIONS_LOWER_THIRD: readonly DockQuickSizeOption[] = [
-  { id: "lg", labelKey: "bible.sizeLg", label: "LG", fontSize: 48, refFontSize: 28, fontWeight: "black", refFontWeight: "black", refSpacing: 12, preset: "small", value: "small", width: "xxl", cardPadding: 20, cardMaxHeight: 280 },
-  { id: "xl", labelKey: "bible.sizeXl", label: "XL", fontSize: 56, refFontSize: 32, fontWeight: "black", refFontWeight: "black", refSpacing: 14, preset: "medium", value: "medium", width: "xl", cardPadding: 24, cardMaxHeight: 340 },
-  { id: "2xl", labelKey: "bible.size2xl", label: "2XL", fontSize: 64, refFontSize: 40, fontWeight: "black", refFontWeight: "black", refSpacing: 16, preset: "big", value: "big", width: "lg", cardPadding: 28, cardMaxHeight: 420 },
+  { id: "lg", labelKey: "bible.sizeLg", get label() { return uiText("dock.ui.lg", "LG"); }, fontSize: 48, refFontSize: 28, fontWeight: "black", refFontWeight: "black", refSpacing: 12, preset: "small", value: "small", width: "xxl", cardPadding: 20, cardMaxHeight: 280 },
+  { id: "xl", labelKey: "bible.sizeXl", get label() { return uiText("dock.ui.xl", "XL"); }, fontSize: 56, refFontSize: 32, fontWeight: "black", refFontWeight: "black", refSpacing: 14, preset: "medium", value: "medium", width: "xl", cardPadding: 24, cardMaxHeight: 340 },
+  { id: "2xl", labelKey: "bible.size2xl", get label() { return uiText("dock.ui.2xl", "2XL"); }, fontSize: 64, refFontSize: 40, fontWeight: "black", refFontWeight: "black", refSpacing: 16, preset: "big", value: "big", width: "lg", cardPadding: 28, cardMaxHeight: 420 },
 ];
 
 /**
@@ -31,9 +32,9 @@ export const DOCK_QUICK_SIZE_OPTIONS_LOWER_THIRD: readonly DockQuickSizeOption[]
  * High-visibility full display presets.
  */
 export const DOCK_QUICK_SIZE_OPTIONS_FULLSCREEN: readonly DockQuickSizeOption[] = [
-  { id: "lg", labelKey: "bible.sizeLg", label: "LG", fontSize: 80, refFontSize: 52, fontWeight: "black", refFontWeight: "black", refSpacing: 22, preset: "small", value: "small", width: "xxl" },
-  { id: "xl", labelKey: "bible.sizeXl", label: "XL", fontSize: 110, refFontSize: 72, fontWeight: "black", refFontWeight: "black", refSpacing: 30, preset: "medium", value: "medium", width: "xl" },
-  { id: "2xl", labelKey: "bible.size2xl", label: "2XL", fontSize: 145, refFontSize: 92, fontWeight: "black", refFontWeight: "black", refSpacing: 38, preset: "biggest", value: "biggest", width: "lg" },
+  { id: "lg", labelKey: "bible.sizeLg", get label() { return uiText("dock.ui.lg", "LG"); }, fontSize: 80, refFontSize: 52, fontWeight: "black", refFontWeight: "black", refSpacing: 22, preset: "small", value: "small", width: "xxl" },
+  { id: "xl", labelKey: "bible.sizeXl", get label() { return uiText("dock.ui.xl", "XL"); }, fontSize: 110, refFontSize: 72, fontWeight: "black", refFontWeight: "black", refSpacing: 30, preset: "medium", value: "medium", width: "xl" },
+  { id: "2xl", labelKey: "bible.size2xl", get label() { return uiText("dock.ui.2xl", "2XL"); }, fontSize: 145, refFontSize: 92, fontWeight: "black", refFontWeight: "black", refSpacing: 38, preset: "biggest", value: "biggest", width: "lg" },
 ];
 
 /**

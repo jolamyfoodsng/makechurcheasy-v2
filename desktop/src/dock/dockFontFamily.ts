@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/uiText";
 import {
   loadDockPreference,
   readDockPreference,
@@ -43,10 +44,10 @@ export interface DockTypographyPreferences {
 
 export const DEFAULT_DOCK_FONT_SCALE = 1;
 export const DOCK_FONT_SCALE_OPTIONS = [
-  { id: "small", label: "Small (90%)", value: 0.9 },
-  { id: "default", label: "Default (auto-fit)", value: 1 },
-  { id: "large", label: "Large (110%)", value: 1.1 },
-  { id: "extra-large", label: "Extra large (125%)", value: 1.25 },
+  { id: "small", get label() { return uiText("dock.ui.small90", "Small (90%)"); }, value: 0.9 },
+  { id: "default", get label() { return uiText("dock.ui.defaultAutoFit", "Default (auto-fit)"); }, value: 1 },
+  { id: "large", get label() { return uiText("dock.ui.large110", "Large (110%)"); }, value: 1.1 },
+  { id: "extra-large", get label() { return uiText("dock.ui.extraLarge125", "Extra large (125%)"); }, value: 1.25 },
 ] as const;
 
 export const DEFAULT_DOCK_FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI Variable Text", "Segoe UI", system-ui, "Charis SIL", "Noto Sans", sans-serif';

@@ -9,6 +9,7 @@
  *   - No detail pages, no back buttons, everything on one screen
  */
 
+import { uiText } from "../../i18n/uiText";
 import { useReportedProblem } from "../../services/activityTracking";
 import { toShownUploadUrl } from "../../services/overlayUrl";
 import { fuzzyFilter } from "../../services/fuzzySearch";
@@ -451,11 +452,11 @@ const FRAME_LIBRARY: MultiviewFrame[] = [
 ];
 
 const FRAME_CATEGORIES = [
-  { key: "all" as const, label: "All" },
-  { key: "clean" as const, label: "Clean" },
-  { key: "broadcast" as const, label: "Broadcast" },
-  { key: "glow" as const, label: "Glow" },
-  { key: "decorative" as const, label: "Decorative" },
+  { key: "all" as const, get label() { return uiText("dock.ui.all", "All"); } },
+  { key: "clean" as const, get label() { return uiText("dock.ui.clean", "Clean"); } },
+  { key: "broadcast" as const, get label() { return uiText("dock.ui.broadcast", "Broadcast"); } },
+  { key: "glow" as const, get label() { return uiText("dock.ui.glow", "Glow"); } },
+  { key: "decorative" as const, get label() { return uiText("dock.ui.decorative", "Decorative"); } },
 ];
 
 function resolveFrame(frameId: string | null | undefined): MultiviewFrame | undefined {
@@ -2016,7 +2017,7 @@ function FramingEditor({
               <img
                 className="dock-mv-framing-editor__preview-img"
                 src={screenshot}
-                alt={`Preview of ${selectedContentName}`}
+                alt={t("dock.ui.previewOf3", "Preview of {{selectedContentName}}", { selectedContentName })}
                 style={imageStyle}
                 onLoad={(event) => {
                   setPreviewSize(normalizeSourceSize(event.currentTarget.naturalWidth, event.currentTarget.naturalHeight));
@@ -2615,12 +2616,12 @@ function BackgroundSection({
       setLibraryMedia(items);
     } catch (err) {
       console.warn("[DockMultiview] Failed to load background media library", err);
-      setMediaLibraryError("Could not load saved media.");
+      setMediaLibraryError(t("dock.ui.couldNotLoadSavedMedia", "Could not load saved media."));
       setLibraryMedia([]);
     } finally {
       setLibraryLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
     if (!open || !isMediaType) return;
@@ -2644,12 +2645,12 @@ function BackgroundSection({
       onChange({ ...background, type, filePath: diskPath, sceneName: "" });
     } catch (err) {
       console.warn("[DockMultiview] Background upload failed", err);
-      setMediaLibraryError(err instanceof Error ? err.message : "Could not save media.");
+      setMediaLibraryError(err instanceof Error ? err.message : t("dock.ui.couldNotSaveMedia", "Could not save media."));
     } finally {
       setUploading(false);
       setUploadStatus("");
     }
-  }, [background, onChange]);
+  }, [background, onChange, t]);
 
   const handlePickerChange = useCallback((event: ChangeEvent<HTMLInputElement>, type: "image" | "video") => {
     const file = event.target.files?.[0];
@@ -2683,11 +2684,11 @@ function BackgroundSection({
       onChange({ ...background, type: item.type, filePath: diskPath, sceneName: "" });
     } catch (err) {
       console.warn("[DockMultiview] Failed to use library media as background", err);
-      setMediaLibraryError(err instanceof Error ? err.message : "Could not use this media file.");
+      setMediaLibraryError(err instanceof Error ? err.message : t("dock.ui.couldNotUseThisMediaFile", "Could not use this media file."));
     } finally {
       setResolvingMediaId(null);
     }
-  }, [background, onChange, resolvingMediaId, uploading]);
+  }, [background, onChange, resolvingMediaId, uploading, t]);
 
   const bgLabel = background.type === "color" ? t('multiview.bgColor')
     : background.type === "image" ? t('multiview.bgImage')
@@ -2703,10 +2704,10 @@ function BackgroundSection({
 
   const selectedMediaName = background.filePath ? getBackgroundMediaLabel(background.filePath) : "";
   const hasSelectedMedia = selectedMediaName.length > 0;
-  const mediaTitle = mediaType === "image" ? "Choose background image" : "Choose background video";
+  const mediaTitle = mediaType === "image" ? t("dock.ui.chooseBackgroundImage", "Choose background image") : t("dock.ui.chooseBackgroundVideo", "Choose background video");
   const mediaHint = mediaType === "image"
-    ? "Drop an image here or click to browse. PNG, JPG, WEBP, SVG."
-    : "Drop a video here or click to browse. MP4, MOV, WEBM, M4V.";
+    ? t("dock.ui.dropAnImageHereOrClickTo", "Drop an image here or click to browse. PNG, JPG, WEBP, SVG.")
+    : t("dock.ui.dropAVideoHereOrClickTo", "Drop a video here or click to browse. MP4, MOV, WEBM, M4V.");
   const mediaLibraryItems = libraryMedia.filter((item) => isSelectableBackgroundMediaItem(item, mediaType));
   const normalizedMediaQuery = mediaQuery.trim();
   const visibleMediaLibraryItems = normalizedMediaQuery
@@ -2760,7 +2761,7 @@ function BackgroundSection({
             </div>
 
             <div className="dock-mv-bg-editor__type-select-wrap">
-              <label htmlFor="dock-mv-background-type" className="dock-mv-bg-editor__type-label">Background type</label>
+              <label htmlFor="dock-mv-background-type" className="dock-mv-bg-editor__type-label">{t("dock.ui.backgroundType", "Background type")}</label>
               <div className="dock-mv-bg-editor__type-select-control">
                 <Icon name={BG_TYPE_OPTIONS.find((option) => option.type === selectedType)?.icon || "layers"} size={14} />
                 <select
@@ -2798,11 +2799,11 @@ function BackgroundSection({
               <div className="dock-mv-bg-editor__media">
                 <div className="dock-mv-bg-editor__library-head">
                   <span>
-                    {mediaType === "image" ? "Saved images" : "Saved videos"} · {mediaLibraryItems.length}
+                    {mediaType === "image" ? t("dock.ui.savedImages", "Saved images") : t("dock.ui.savedVideos", "Saved videos")} · {mediaLibraryItems.length}
                   </span>
                   <button type="button" onClick={() => void refreshMediaLibrary()} disabled={libraryLoading}>
                     <Icon name="refresh" size={12} />
-                    <span>{libraryLoading ? "Loading" : "Refresh"}</span>
+                    <span>{libraryLoading ? t("dock.ui.loading2", "Loading") : t("dock.ui.refresh", "Refresh")}</span>
                   </button>
                 </div>
                 {mediaLibraryItems.length > 8 && (
@@ -2812,14 +2813,14 @@ function BackgroundSection({
                       type="search"
                       value={mediaQuery}
                       onChange={(event) => setMediaQuery(event.target.value)}
-                      placeholder={mediaType === "image" ? "Search saved images..." : "Search saved videos..."}
+                      placeholder={mediaType === "image" ? t("dock.ui.searchSavedImages", "Search saved images...") : t("dock.ui.searchSavedVideos", "Search saved videos...")}
                     />
                   </div>
                 )}
                 {libraryLoading ? (
                   <div className="dock-mv-bg-editor__library-status" role="status">
                     <Icon name="hourglass_top" size={14} />
-                    <span>Loading saved media...</span>
+                    <span>{t("dock.ui.loadingSavedMedia", "Loading saved media...")}</span>
                   </div>
                 ) : visibleMediaLibraryItems.length > 0 ? (
                   <div className="dock-mv-bg-editor__library-grid">
@@ -2845,7 +2846,7 @@ function BackgroundSection({
                           </span>
                           <span className="dock-mv-bg-editor__library-copy">
                             <span className="dock-mv-bg-editor__library-name">{item.name}</span>
-                            <span className="dock-mv-bg-editor__library-meta">{resolving ? "Selecting..." : formatMediaItemMeta(item)}</span>
+                            <span className="dock-mv-bg-editor__library-meta">{resolving ? t("dock.ui.selecting", "Selecting...") : formatMediaItemMeta(item)}</span>
                           </span>
                           <span className="dock-mv-bg-editor__library-check">
                             <Icon name={selected ? "check" : "arrow_forward"} size={13} />
@@ -2857,7 +2858,7 @@ function BackgroundSection({
                 ) : (
                   <div className="dock-mv-bg-editor__library-status">
                     <Icon name={mediaType === "image" ? "image" : "movie"} size={14} />
-                    <span>{mediaLibraryItems.length > 0 ? "No media matches that search." : mediaType === "image" ? "No saved images yet." : "No saved videos yet."}</span>
+                    <span>{mediaLibraryItems.length > 0 ? t("dock.ui.noMediaMatchesThatSearch", "No media matches that search.") : mediaType === "image" ? t("dock.ui.noSavedImagesYet", "No saved images yet.") : t("dock.ui.noSavedVideosYet", "No saved videos yet.")}</span>
                   </div>
                 )}
                 <label
@@ -2891,12 +2892,12 @@ function BackgroundSection({
                   )}
                   <div className="dock-mv-bg-editor__media-copy">
                     <div className="dock-mv-bg-editor__media-title">
-                      {uploading ? (uploadStatus || "Saving original media...") : hasSelectedMedia ? selectedMediaName : mediaTitle}
+                      {uploading ? (uploadStatus || t("dock.ui.savingOriginalMedia", "Saving original media...")) : hasSelectedMedia ? selectedMediaName : mediaTitle}
                     </div>
                     <div className="dock-mv-bg-editor__media-hint">{hasSelectedMedia ? "" : mediaHint}</div>
                   </div>
                   <span className="dock-mv-bg-editor__media-cta">
-                    {uploading ? "Saving..." : hasSelectedMedia ? t('multiview.browseAndUpload') : t('common.upload')}
+                    {uploading ? t("dock.ui.saving2", "Saving...") : hasSelectedMedia ? t('multiview.browseAndUpload') : t('common.upload')}
                   </span>
                   <input
                     ref={mediaType === "image" ? imgInputRef : vidInputRef}
@@ -2924,7 +2925,7 @@ function BackgroundSection({
             {isPatternType && (
               <div className="dock-mv-bg-editor__visual-section">
                 <div className="dock-mv-bg-editor__visual-section-head">
-                  <span>Patterns</span>
+                  <span>{t("dock.ui.patterns", "Patterns")}</span>
                   <span>{BACKGROUND_PATTERNS.length}</span>
                 </div>
                 <div className="dock-mv-bg-editor__visual-grid dock-mv-bg-editor__visual-grid--patterns">
@@ -2951,7 +2952,7 @@ function BackgroundSection({
             {background.type === "scene" && (
               <div className="dock-mv-bg-editor__visual-section">
                 <div className="dock-mv-bg-editor__visual-section-head">
-                  <span>Scenes</span>
+                  <span>{t("dock.ui.scenes", "Scenes")}</span>
                   <span>{selectableObsScenes.length}</span>
                 </div>
                 {selectableObsScenes.length > 0 ? (
@@ -3016,6 +3017,7 @@ function NumberStepper({
   onChange: (val: number) => void;
   label: string;
 }) {
+  const { t } = useTranslation();
   return (
     <div className="dock-mv-stepper">
       <div className="dock-mv-stepper__control">
@@ -3024,8 +3026,8 @@ function NumberStepper({
           className="dock-mv-stepper__btn"
           disabled={value <= min}
           onClick={() => onChange(Math.max(min, value - step))}
-          aria-label={`Decrease ${label}`}
-          title={`Decrease ${label}`}
+          aria-label={t("dock.ui.decrease", "Decrease {{label}}", { label })}
+          title={t("dock.ui.decrease", "Decrease {{label}}", { label })}
         >
           <Icon name="remove" size={13} />
         </button>
@@ -3035,8 +3037,8 @@ function NumberStepper({
           className="dock-mv-stepper__btn"
           disabled={value >= max}
           onClick={() => onChange(Math.min(max, value + step))}
-          aria-label={`Increase ${label}`}
-          title={`Increase ${label}`}
+          aria-label={t("dock.ui.increase", "Increase {{label}}", { label })}
+          title={t("dock.ui.increase", "Increase {{label}}", { label })}
         >
           <Icon name="add" size={13} />
         </button>
@@ -3080,7 +3082,7 @@ function SpacingModal({
         <div className="dock-mv-content-picker__header">
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <Icon name="aspect_ratio" size={16} />
-            <span className="dock-mv-content-picker__title">Spacing & Layout Margins</span>
+            <span className="dock-mv-content-picker__title">{t("dock.ui.spacingLayoutMargins", "Spacing & Layout Margins")}</span>
           </div>
           <button type="button" className="dock-mv-content-picker__close" onClick={onClose} title={t("common.close")}>
             <Icon name="close" size={14} />
@@ -3092,11 +3094,11 @@ function SpacingModal({
           <div className="dock-mv-spacing-group">
             <div className="dock-mv-spacing-group-head">
               <div className="dock-mv-spacing-group-info">
-                <span className="dock-mv-spacing-group-title">Outer Margin</span>
-                <span className="dock-mv-spacing-group-desc">Spacing around the canvas edges</span>
+                <span className="dock-mv-spacing-group-title">{t("dock.ui.outerMargin", "Outer Margin")}</span>
+                <span className="dock-mv-spacing-group-desc">{t("dock.ui.spacingAroundTheCanvasEdges", "Spacing around the canvas edges")}</span>
               </div>
               <NumberStepper
-                label="Outer Margin"
+                label={t("dock.ui.outerMargin", "Outer Margin")}
                 value={margin}
                 min={0}
                 max={80}
@@ -3113,7 +3115,7 @@ function SpacingModal({
                 value={margin}
                 onChange={(e) => onChangeMargin(parseInt(e.target.value, 10) || 0)}
                 className="dock-mv-margin-slider"
-                aria-label="Outer margin slider"
+                aria-label={t("dock.ui.outerMarginSlider", "Outer margin slider")}
               />
             </div>
             <div className="dock-mv-margin-presets">
@@ -3124,7 +3126,7 @@ function SpacingModal({
                   className={`dock-mv-margin-preset-chip${margin === preset ? " dock-mv-margin-preset-chip--active" : ""}`}
                   onClick={() => onChangeMargin(preset)}
                 >
-                  {preset === 0 ? "None" : `${preset}px`}
+                  {preset === 0 ? t("dock.ui.none", "None") : `${preset}px`}
                 </button>
               ))}
             </div>
@@ -3134,11 +3136,11 @@ function SpacingModal({
           <div className="dock-mv-spacing-group">
             <div className="dock-mv-spacing-group-head">
               <div className="dock-mv-spacing-group-info">
-                <span className="dock-mv-spacing-group-title">Inner Gap</span>
-                <span className="dock-mv-spacing-group-desc">Spacing between camera slots</span>
+                <span className="dock-mv-spacing-group-title">{t("dock.ui.innerGap", "Inner Gap")}</span>
+                <span className="dock-mv-spacing-group-desc">{t("dock.ui.spacingBetweenCameraSlots", "Spacing between camera slots")}</span>
               </div>
               <NumberStepper
-                label="Inner Gap"
+                label={t("dock.ui.innerGap", "Inner Gap")}
                 value={slotGap}
                 min={0}
                 max={48}
@@ -3155,7 +3157,7 @@ function SpacingModal({
                 value={slotGap}
                 onChange={(e) => onChangeSlotGap(parseInt(e.target.value, 10) || 0)}
                 className="dock-mv-margin-slider"
-                aria-label="Inner gap slider"
+                aria-label={t("dock.ui.innerGapSlider", "Inner gap slider")}
               />
             </div>
             <div className="dock-mv-margin-presets">
@@ -3166,7 +3168,7 @@ function SpacingModal({
                   className={`dock-mv-margin-preset-chip${slotGap === preset ? " dock-mv-margin-preset-chip--active" : ""}`}
                   onClick={() => onChangeSlotGap(preset)}
                 >
-                  {preset === 0 ? "None" : `${preset}px`}
+                  {preset === 0 ? t("dock.ui.none", "None") : `${preset}px`}
                 </button>
               ))}
             </div>
@@ -3190,7 +3192,7 @@ function SpacingModal({
                 <div className="dock-mv-affect-bg-icon">
                   <Icon name={affectBackground ? "fit_screen" : "crop_free"} size={13} />
                 </div>
-                <span className="dock-mv-affect-bg-title">Affect Background</span>
+                <span className="dock-mv-affect-bg-title">{t("dock.ui.affectBackground", "Affect Background")}</span>
               </div>
               <div className={`dock-mv-switch${affectBackground ? " dock-mv-switch--active" : ""}`} aria-hidden="true">
                 <div className="dock-mv-switch-knob" />
@@ -3198,8 +3200,8 @@ function SpacingModal({
             </div>
             <p className="dock-mv-affect-bg-desc">
               {affectBackground
-                ? "Background shrinks with margin (lightbox border effect)."
-                : "Background stays full screen edge-to-edge behind slots."}
+                ? t("dock.ui.backgroundShrinksWithMarginLightboxBorderEffect", "Background shrinks with margin (lightbox border effect).")
+                : t("dock.ui.backgroundStaysFullScreenEdgeToEdge", "Background stays full screen edge-to-edge behind slots.")}
             </p>
           </div>
         </div>
@@ -3215,7 +3217,7 @@ function SpacingModal({
               }}
               style={{ background: "transparent", border: "1px solid var(--dock-border)" }}
             >
-              Reset All
+              {t("dock.ui.resetAll2", "Reset All")}
             </button>
           )}
           <button
@@ -3263,6 +3265,7 @@ function FramePicker({
   onSelect: (frameId: string | null) => void;
   onClose: () => void;
 }) {
+  const { t } = useTranslation();
   const [cat, setCat] = useState<"all" | "clean" | "broadcast" | "glow" | "decorative">("all");
   if (!open) return null;
 
@@ -3272,7 +3275,7 @@ function FramePicker({
     <div className="dock-mv-modal-overlay" onClick={onClose}>
       <div className="dock-mv-content-picker" onClick={(e) => e.stopPropagation()}>
         <div className="dock-mv-content-picker__header">
-          <span className="dock-mv-content-picker__title">Choose Frame</span>
+          <span className="dock-mv-content-picker__title">{t("dock.ui.chooseFrame", "Choose Frame")}</span>
           <button type="button" className="dock-mv-content-picker__close" onClick={onClose}>
             <Icon name="close" size={14} />
           </button>
@@ -3317,7 +3320,7 @@ function FramePicker({
             style={{ width: "100%" }}
             onClick={() => onSelect(null)}
           >
-            No Frame
+            {t("dock.ui.noFrame", "No Frame")}
           </button>
         </div>
       </div>
@@ -3381,6 +3384,7 @@ function LookMiniPreview({
   inObs: boolean;
   framing: LookCameraFraming;
 }) {
+  const { t } = useTranslation();
   const [shot, setShot] = useState<string | null>(null);
   const [boxWidth, setBoxWidth] = useState(0);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -3423,7 +3427,7 @@ function LookMiniPreview({
   const scale = boxWidth > 0 ? boxWidth / CANVAS_W : 0;
   const rect = target?.rect;
   return (
-    <div ref={boxRef} className="dock-mv-look-preview" aria-label="Look preview">
+    <div ref={boxRef} className="dock-mv-look-preview" aria-label={t("dock.ui.lookPreview", "Look preview")}>
       {shot ? (
         <img className="dock-mv-look-preview__shot" src={shot} alt="" draggable={false} />
       ) : (
@@ -3439,13 +3443,13 @@ function LookMiniPreview({
               }}
             >
               <Icon name="videocam" size={16} />
-              <span>Camera</span>
+              <span>{t("dock.ui.camera", "Camera")}</span>
             </div>
           )}
           {scale > 0 && (target?.panelUrl || target?.panelHtml) && (
             <iframe
               className="dock-mv-look-preview__panel"
-              title="Look panel"
+              title={t("dock.ui.lookPanel", "Look panel")}
               src={target?.panelHtml ? undefined : target?.panelUrl}
               srcDoc={target?.panelHtml}
               sandbox="allow-scripts allow-same-origin"
@@ -3453,7 +3457,7 @@ function LookMiniPreview({
               style={{ width: CANVAS_W, height: CANVAS_H, transform: `scale(${scale})` }}
             />
           )}
-          <span className="dock-mv-look-preview__note">Press Preview to see it with your camera</span>
+          <span className="dock-mv-look-preview__note">{t("dock.ui.pressPreviewToSeeItWithYour", "Press Preview to see it with your camera")}</span>
         </>
       )}
     </div>
@@ -3473,6 +3477,7 @@ function LookCameraAdjust({
   onChange: (framing: LookCameraFraming) => void;
   onReset: () => void;
 }) {
+  const { t } = useTranslation();
   const nudge = (dx: number, dy: number) => onChange({
     ...framing,
     focusX: Math.min(100, Math.max(0, framing.focusX + dx)),
@@ -3481,23 +3486,23 @@ function LookCameraAdjust({
   const zoomBy = (dz: number) => onChange({ ...framing, zoom: Math.min(3, Math.max(1, Math.round((framing.zoom + dz) * 100) / 100)) });
   const panDisabled = framing.zoom <= 1.001;
   return (
-    <div className="dock-mv-assign-section dock-mv-camera-adjust" role="group" aria-label="Camera">
+    <div className="dock-mv-assign-section dock-mv-camera-adjust" role="group" aria-label={t("dock.ui.camera", "Camera")}>
       <div className="dock-mv-assign-header">
         <Icon name="tune" size={13} />
-        <span>Camera</span>
+        <span>{t("dock.ui.camera", "Camera")}</span>
         <button
           type="button"
           className="dock-mv-camera-adjust__reset"
           onClick={onReset}
           disabled={!customised}
-          title="Go back to the theme's camera framing"
+          title={t("dock.ui.goBackToTheThemesCameraFraming", "Go back to the theme's camera framing")}
         >
-          Reset
+          {t("dock.ui.reset", "Reset")}
         </button>
       </div>
       <div className="dock-mv-camera-adjust__row">
-        <span className="dock-mv-property__label">Zoom</span>
-        <button type="button" className="dock-mv-camera-adjust__step" onClick={() => zoomBy(-0.1)} disabled={framing.zoom <= 1} aria-label="Zoom out" title="Zoom out">
+        <span className="dock-mv-property__label">{t("dock.ui.zoom", "Zoom")}</span>
+        <button type="button" className="dock-mv-camera-adjust__step" onClick={() => zoomBy(-0.1)} disabled={framing.zoom <= 1} aria-label={t("dock.ui.zoomOut", "Zoom out")} title={t("dock.ui.zoomOut", "Zoom out")}>
           <Icon name="remove" size={14} />
         </button>
         <input
@@ -3507,39 +3512,39 @@ function LookCameraAdjust({
           step={0.05}
           value={framing.zoom}
           onChange={(e) => onChange({ ...framing, zoom: Number(e.target.value) })}
-          aria-label="Zoom"
+          aria-label={t("dock.ui.zoom", "Zoom")}
           className="dock-mv-camera-adjust__slider"
         />
-        <button type="button" className="dock-mv-camera-adjust__step" onClick={() => zoomBy(0.1)} disabled={framing.zoom >= 3} aria-label="Zoom in" title="Zoom in">
+        <button type="button" className="dock-mv-camera-adjust__step" onClick={() => zoomBy(0.1)} disabled={framing.zoom >= 3} aria-label={t("dock.ui.zoomIn", "Zoom in")} title={t("dock.ui.zoomIn", "Zoom in")}>
           <Icon name="add" size={14} />
         </button>
         <span className="dock-mv-camera-adjust__value">{Math.round(framing.zoom * 100)}%</span>
       </div>
       <div className="dock-mv-camera-adjust__pan">
-        <span className="dock-mv-property__label">Move</span>
-        <div className="dock-mv-camera-adjust__pad" title={panDisabled ? "Zoom in first to move the picture" : "Move the picture inside the window"}>
+        <span className="dock-mv-property__label">{t("dock.ui.move", "Move")}</span>
+        <div className="dock-mv-camera-adjust__pad" title={panDisabled ? t("dock.ui.zoomInFirstToMoveThePicture", "Zoom in first to move the picture") : t("dock.ui.moveThePictureInsideTheWindow", "Move the picture inside the window")}>
           <span />
-          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => nudge(0, -10)} disabled={panDisabled || framing.focusY <= 0} aria-label="Show higher">
+          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => nudge(0, -10)} disabled={panDisabled || framing.focusY <= 0} aria-label={t("dock.ui.showHigher", "Show higher")}>
             <Icon name="expand_less" size={14} />
           </button>
           <span />
-          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => nudge(-10, 0)} disabled={panDisabled || framing.focusX <= 0} aria-label="Show further left">
+          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => nudge(-10, 0)} disabled={panDisabled || framing.focusX <= 0} aria-label={t("dock.ui.showFurtherLeft", "Show further left")}>
             <Icon name="chevron_left" size={14} />
           </button>
-          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => onChange({ ...framing, focusX: 50, focusY: 50 })} disabled={panDisabled || (framing.focusX === 50 && framing.focusY === 50)} aria-label="Centre" title="Centre">
+          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => onChange({ ...framing, focusX: 50, focusY: 50 })} disabled={panDisabled || (framing.focusX === 50 && framing.focusY === 50)} aria-label={t("dock.ui.centre", "Centre")} title={t("dock.ui.centre", "Centre")}>
             <Icon name="radio_button_checked" size={14} />
           </button>
-          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => nudge(10, 0)} disabled={panDisabled || framing.focusX >= 100} aria-label="Show further right">
+          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => nudge(10, 0)} disabled={panDisabled || framing.focusX >= 100} aria-label={t("dock.ui.showFurtherRight", "Show further right")}>
             <Icon name="chevron_right" size={14} />
           </button>
           <span />
-          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => nudge(0, 10)} disabled={panDisabled || framing.focusY >= 100} aria-label="Show lower">
+          <button type="button" className="dock-mv-camera-adjust__step" onClick={() => nudge(0, 10)} disabled={panDisabled || framing.focusY >= 100} aria-label={t("dock.ui.showLower", "Show lower")}>
             <Icon name="keyboard_arrow_down" size={14} />
           </button>
           <span />
         </div>
         <span className="dock-mv-camera-adjust__hint">
-          {panDisabled ? "Zoom in to move the picture." : "Changes show in OBS straight away after Preview."}
+          {panDisabled ? t("dock.ui.zoomInToMoveThePicture", "Zoom in to move the picture.") : t("dock.ui.changesShowInObsStraightAwayAfter", "Changes show in OBS straight away after Preview.")}
         </span>
       </div>
     </div>
@@ -3953,7 +3958,7 @@ const MVCard = memo(function MVCard({
           <CardRow
             icon="tune"
             label={t("multiview.styleSpacing", "Style & spacing")}
-            onLocked={plan === "free" ? () => showUpgradeModal(t("multiview.styleNeedsBasic", "Frames, backgrounds and corners are on the Basic plan. Upgrade to use them.")) : undefined}
+            onLocked={plan === "free" ? () => showUpgradeModal(t("multiview.styleNeedsBasic", "Frames, backgrounds and corners are on the Basic plan. Upgrade to use them."), true) : undefined}
             value={mv.layoutFrameId ? (resolveFrame(mv.layoutFrameId)?.name ?? t('multiview.frame', 'Frame')) : t('multiview.noFrame', 'No frame')}
           >
             {/* Frames */}
@@ -3961,13 +3966,13 @@ const MVCard = memo(function MVCard({
               <span className="dock-mv-property__label">{t('multiview.frame', 'Frame')}</span>
               <div className="dock-mv-property__row">
                 {mv.layoutFrameId ? (
-                  <span className="dock-mv-property__value">{resolveFrame(mv.layoutFrameId)?.name ?? "Unknown"}</span>
+                  <span className="dock-mv-property__value">{resolveFrame(mv.layoutFrameId)?.name ?? t("dock.ui.unknown", "Unknown")}</span>
                 ) : (
-                  <span className="dock-mv-property__value dock-mv-property__value--empty">No frame selected</span>
+                  <span className="dock-mv-property__value dock-mv-property__value--empty">{t("dock.ui.noFrameSelected", "No frame selected")}</span>
                 )}
                 <div style={{ display: "flex", gap: 4 }}>
                   <button type="button" className="dock-mv-property__action" onClick={() => setShowFramePicker(true)}>
-                    {mv.layoutFrameId ? "Change" : "+ Add Frame"}
+                    {mv.layoutFrameId ? t("dock.ui.change", "Change") : t("dock.ui.addFrame", "+ Add Frame")}
                   </button>
                   <div ref={frameSettingsRef} style={{ position: "relative" }}>
                     <button
@@ -3975,7 +3980,7 @@ const MVCard = memo(function MVCard({
                       className="dock-mv-property__action"
                       disabled={!mv.layoutFrameId}
                       onClick={() => setShowFrameSettings(s => !s)}
-                      title="Frame settings"
+                      title={t("dock.ui.frameSettings", "Frame settings")}
                       style={{ opacity: mv.layoutFrameId ? 1 : 0.4 }}
                     >
                       <Icon name="tune" size={12} />
@@ -3988,38 +3993,38 @@ const MVCard = memo(function MVCard({
                         display: "flex", flexDirection: "column", gap: 8,
                       }}>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>Thickness</span>
+                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.thickness", "Thickness")}</span>
                           <input type="range" min={1} max={16} step={1} value={mv.frameThickness ?? 2}
                             onChange={(e) => onUpdateFrameThickness(mv.id, parseInt(e.target.value))}
                             style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
                           <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameThickness ?? 2}px</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>Radius</span>
+                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.radius", "Radius")}</span>
                           <input type="range" min={0} max={40} step={2} value={mv.frameCornerRadius ?? 0}
                             onChange={(e) => onUpdateFrameCornerRadius(mv.id, parseInt(e.target.value))}
                             style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
                           <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameCornerRadius ?? 0}px</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>Opacity</span>
+                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.opacity", "Opacity")}</span>
                           <input type="range" min={10} max={100} step={5} value={mv.frameOpacity ?? 100}
                             onChange={(e) => onUpdateFrameOpacity(mv.id, parseInt(e.target.value))}
                             style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
                           <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameOpacity ?? 100}%</span>
                         </div>
                         <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>Color</span>
+                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.color", "Color")}</span>
                           <input type="color" value={mv.frameColor || "#D4A853"}
                             onChange={(e) => onUpdateFrameColor(mv.id, e.target.value)}
                             style={{ width: 28, height: 20, border: "none", borderRadius: 3, cursor: "pointer", padding: 0, background: "transparent" }} />
                           <button type="button" style={{ fontSize: 9, color: "var(--dock-text-dim)", border: "none", background: "transparent", cursor: "pointer" }}
-                            onClick={() => onUpdateFrameColor(mv.id, "")}>Reset</button>
+                            onClick={() => onUpdateFrameColor(mv.id, "")}>{t("dock.ui.reset", "Reset")}</button>
                         </div>
                         <div style={{ borderTop: "1px solid var(--dock-border)", paddingTop: 6 }}>
                           <button type="button" className="dock-btn dock-btn--sm dock-btn--danger" style={{ width: "100%", fontSize: 10 }}
                             onClick={() => { onUpdateFrame(mv.id, null); setShowFrameSettings(false); }}>
-                            Remove Frame
+                            {t("dock.ui.removeFrame", "Remove Frame")}
                           </button>
                         </div>
                       </div>
@@ -4047,13 +4052,13 @@ const MVCard = memo(function MVCard({
               <span className="dock-mv-property__label">{t('multiview.spacing', 'Spacing')}</span>
               <div className="dock-mv-property__row">
                 <span className="dock-mv-property__value">
-                  {`${mv.margin ?? DEFAULT_MULTIVIEW_MARGIN}px margin · ${mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP}px gap`}
+                  {t("dock.ui.pxMarginPxGap", "{{DEFAULT_MULTIVIEW_MARGIN}}px margin · {{DEFAULT_MULTIVIEW_SLOT_GAP}}px gap", { DEFAULT_MULTIVIEW_MARGIN: mv.margin ?? DEFAULT_MULTIVIEW_MARGIN, DEFAULT_MULTIVIEW_SLOT_GAP: mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP })}
                 </span>
                 <button
                   type="button"
                   className="dock-mv-property__action"
                   onClick={() => setShowSpacingModal(true)}
-                  title="Adjust layout margin and gap"
+                  title={t("dock.ui.adjustLayoutMarginAndGap", "Adjust layout margin and gap")}
                 >
                   <Icon name="tune" size={12} />
                   <span>{t('common.adjust', 'Adjust')}</span>
@@ -4252,12 +4257,12 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   const scriptureCircleStubLayouts = useMemo<GalleryLayout[]>(() => scriptureCircleThemes.map((theme) => ({
     id: scriptureCircleLayoutId(theme.id),
     name: theme.name,
-    description: "Camera in a circle with the verse you click in the Bible tab beside it.",
+    description: t("dock.ui.cameraInACircleWithTheVerse", "Camera in a circle with the verse you click in the Bible tab beside it."),
     category: "custom",
     slots: [],
     useCases: [],
     scenePrefix: SCRIPTURE_CIRCLE_SCENE_NAME,
-  })), [scriptureCircleThemes]);
+  })), [scriptureCircleThemes, t]);
 
   // Scripture Arch themes — same cross-process dock-data sync as Scripture Circle, its own channel.
   const [scriptureArchThemes, setScriptureArchThemes] = useState<ScriptureArchTheme[]>(() => listScriptureArchThemes());
@@ -4295,12 +4300,12 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   const scriptureArchStubLayouts = useMemo<GalleryLayout[]>(() => scriptureArchThemes.map((theme) => ({
     id: scriptureArchLayoutId(theme.id),
     name: theme.name,
-    description: "Camera in an arch window with the verse you click in the Bible tab beside it.",
+    description: t("dock.ui.cameraInAnArchWindowWithThe", "Camera in an arch window with the verse you click in the Bible tab beside it."),
     category: "custom",
     slots: [],
     useCases: [],
     scenePrefix: SCRIPTURE_ARCH_SCENE_NAME,
-  })), [scriptureArchThemes]);
+  })), [scriptureArchThemes, t]);
 
   // Scripture Gold Circle themes — same cross-process dock-data sync, its own channel.
   const [scriptureGoldCircleThemes, setScriptureGoldCircleThemes] = useState<ScriptureGoldCircleTheme[]>(() => listScriptureGoldCircleThemes());
@@ -4338,12 +4343,12 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   const scriptureGoldCircleStubLayouts = useMemo<GalleryLayout[]>(() => scriptureGoldCircleThemes.map((theme) => ({
     id: scriptureGoldCircleLayoutId(theme.id),
     name: theme.name,
-    description: "Camera in a gold-ringed circle with the verse you click in the Bible tab beside it.",
+    description: t("dock.ui.cameraInAGoldRingedCircleWith", "Camera in a gold-ringed circle with the verse you click in the Bible tab beside it."),
     category: "custom",
     slots: [],
     useCases: [],
     scenePrefix: SCRIPTURE_GOLD_CIRCLE_SCENE_NAME,
-  })), [scriptureGoldCircleThemes]);
+  })), [scriptureGoldCircleThemes, t]);
 
   // Scripture Gold Frame themes — same cross-process dock-data sync, its own channel.
   const [scriptureGoldFrameThemes, setScriptureGoldFrameThemes] = useState<ScriptureGoldFrameTheme[]>(() => listScriptureGoldFrameThemes());
@@ -4381,12 +4386,12 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   const scriptureGoldFrameStubLayouts = useMemo<GalleryLayout[]>(() => scriptureGoldFrameThemes.map((theme) => ({
     id: scriptureGoldFrameLayoutId(theme.id),
     name: theme.name,
-    description: "Camera in a gold-edged window with the verse you click in the Bible tab in a matching card beside it.",
+    description: t("dock.ui.cameraInAGoldEdgedWindowWith", "Camera in a gold-edged window with the verse you click in the Bible tab in a matching card beside it."),
     category: "custom",
     slots: [],
     useCases: [],
     scenePrefix: SCRIPTURE_GOLD_FRAME_SCENE_NAME,
-  })), [scriptureGoldFrameThemes]);
+  })), [scriptureGoldFrameThemes, t]);
 
   // Admin-uploaded custom Multi-View looks (see customLookCatalog.ts) — unlike the four Scripture
   // looks above, there can be an arbitrary, growing number of these, so they're iterated over
@@ -4423,12 +4428,12 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   const customLookStubLayouts = useMemo<GalleryLayout[]>(() => customLooks.map((look) => ({
     id: customLookLayoutId(look.lookId),
     name: look.name,
-    description: look.description || "Custom Multi-View look.",
+    description: look.description || t("dock.ui.customMultiViewLook", "Custom Multi-View look."),
     category: "custom",
     slots: [],
     useCases: [],
     scenePrefix: customLookSceneName(look.lookId),
-  })), [customLooks]);
+  })), [customLooks, t]);
 
   const addedLayouts = useMemo(() => {
     const visibleIds = new Set([
@@ -5160,7 +5165,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   const showLocked = useCallback((needs: LayoutPlan) => {
     showUpgradeModal(needs === "growth"
       ? t("multiview.needsGrowth", "This part of Multi-View is on the Growth plan. Upgrade to use it.")
-      : t("multiview.needsBasic", "Free includes the Full layout. Upgrade to Basic to put two scenes together."));
+      : t("multiview.needsBasic", "Free includes the Full layout. Upgrade to Basic to put two scenes together."), true);
   }, [t]);
 
   const handlePush = useCallback(async (mv: SavedMultiView) => {
@@ -5188,7 +5193,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         };
         const { sceneName } = await applyScriptureCircleLook(dockObsClient, settings);
         try { await dockObsClient.call("SetCurrentPreviewScene", { sceneName }); } catch { /* non-critical */ }
-        showFeedback("success", `"${sceneName}" previewed in OBS`);
+        showFeedback("success", t("dock.ui.previewedInObs", "\"{{sceneName}}\" previewed in OBS", { sceneName }));
         refreshObsScenes({ forceThumbnails: true });
       } catch (err) {
         showFeedback("error", err instanceof Error ? err.message : t('multiview.previewFailed', 'Preview failed'));
@@ -5206,7 +5211,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       const look = customLooks.find((entry) => entry.lookId === customLookId);
       if (!look || !look.package) { showFeedback("error", t('multiview.layoutNotFound')); return; }
       const cameraSceneName = mv.customLookCameraSceneName || customLookCameraScenes[customLookId] || getCustomLookCameraScene(customLookId);
-      if (!cameraSceneName) { showFeedback("error", "Choose which OBS scene has your camera first."); return; }
+      if (!cameraSceneName) { showFeedback("error", t("dock.ui.chooseWhichObsSceneHasYourCamera", "Choose which OBS scene has your camera first.")); return; }
       setPushingId(mv.id);
       try {
         const { sceneName } = await applyCustomMultiViewLook(dockObsClient, {
@@ -5217,7 +5222,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
           cameraSceneName,
         });
         try { await dockObsClient.call("SetCurrentPreviewScene", { sceneName }); } catch { /* non-critical */ }
-        showFeedback("success", `"${sceneName}" previewed in OBS`);
+        showFeedback("success", t("dock.ui.previewedInObs", "\"{{sceneName}}\" previewed in OBS", { sceneName }));
         refreshObsScenes({ forceThumbnails: true });
       } catch (err) {
         showFeedback("error", err instanceof Error ? err.message : t('multiview.previewFailed', 'Preview failed'));
@@ -5241,7 +5246,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         };
         const { sceneName } = await applyScriptureArchLook(dockObsClient, settings);
         try { await dockObsClient.call("SetCurrentPreviewScene", { sceneName }); } catch { /* non-critical */ }
-        showFeedback("success", `"${sceneName}" previewed in OBS`);
+        showFeedback("success", t("dock.ui.previewedInObs", "\"{{sceneName}}\" previewed in OBS", { sceneName }));
         refreshObsScenes({ forceThumbnails: true });
       } catch (err) {
         showFeedback("error", err instanceof Error ? err.message : t('multiview.previewFailed', 'Preview failed'));
@@ -5265,7 +5270,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         };
         const { sceneName } = await applyScriptureGoldFrameLook(dockObsClient, settings);
         try { await dockObsClient.call("SetCurrentPreviewScene", { sceneName }); } catch { /* non-critical */ }
-        showFeedback("success", `"${sceneName}" previewed in OBS`);
+        showFeedback("success", t("dock.ui.previewedInObs", "\"{{sceneName}}\" previewed in OBS", { sceneName }));
         refreshObsScenes({ forceThumbnails: true });
       } catch (err) {
         showFeedback("error", err instanceof Error ? err.message : t('multiview.previewFailed', 'Preview failed'));
@@ -5289,7 +5294,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         };
         const { sceneName } = await applyScriptureGoldCircleLook(dockObsClient, settings);
         try { await dockObsClient.call("SetCurrentPreviewScene", { sceneName }); } catch { /* non-critical */ }
-        showFeedback("success", `"${sceneName}" previewed in OBS`);
+        showFeedback("success", t("dock.ui.previewedInObs", "\"{{sceneName}}\" previewed in OBS", { sceneName }));
         refreshObsScenes({ forceThumbnails: true });
       } catch (err) {
         showFeedback("error", err instanceof Error ? err.message : t('multiview.previewFailed', 'Preview failed'));
@@ -5559,7 +5564,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         if (old.startsWith(`${mv.obsSceneName} box - `) && !kept.has(old)) await dockObsClient.call("RemoveScene", { sceneName: old }).catch(() => { });
       }
       builtStyleRef.current.set(mv.id, JSON.stringify([getMvBg(mv), mv.affectBackground]));
-      showFeedback("success", `"${sceneName}" previewed in OBS`);
+      showFeedback("success", t("dock.ui.previewedInObs", "\"{{sceneName}}\" previewed in OBS", { sceneName }));
       refreshObsScenes({ forceThumbnails: true });
     } catch (err) {
       showFeedback("error", err instanceof Error ? err.message : t('multiview.previewFailed', 'Preview failed'));
@@ -5795,11 +5800,11 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         }
       } catch { }
 
-      showFeedback("success", `"${sceneName}" cleared`);
+      showFeedback("success", t("dock.ui.cleared", "\"{{sceneName}}\" cleared", { sceneName }));
       refreshObsScenes({ forceThumbnails: true });
     } catch { /* ignore */ }
     finally { if (mountedRef.current) setClearingId(null); }
-  }, [refreshObsScenes, showFeedback]);
+  }, [refreshObsScenes, showFeedback, t]);
 
   // ════════════════════════════════════════════════════════════════════════
   // Render

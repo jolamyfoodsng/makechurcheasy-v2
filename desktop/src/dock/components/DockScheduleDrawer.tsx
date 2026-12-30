@@ -660,8 +660,8 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
   const handleClearHistory = useCallback(() => {
     clearPresentationHistory();
     setHistoryItems([]);
-    notifyScheduleToast("Cleared presentation history");
-  }, []);
+    notifyScheduleToast(t("dock.ui.clearedPresentationHistory", "Cleared presentation history"));
+  }, [t]);
 
   const handleHideFromObs = useCallback(async (item: ServicePlanItem) => {
     try {
@@ -679,12 +679,12 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
       if (activeCueId === item.id) {
         setActiveCueId(null);
       }
-      notifyScheduleToast(`Cleared "${item.label}" from OBS`);
+      notifyScheduleToast(t("dock.ui.clearedFromObs", "Cleared \"{{label}}\" from OBS", { label: item.label }));
     } catch (err) {
       console.warn("[DockSchedule] Failed to hide item from OBS:", err);
-      notifyScheduleToast("Failed to clear output", "error");
+      notifyScheduleToast(t("dock.ui.failedToClearOutput", "Failed to clear output"), "error");
     }
-  }, [activeCueId]);
+  }, [activeCueId, t]);
 
   const handlePinFromMenu = useCallback((item: ServicePlanItem, scope: "schedule" | "history") => {
     if (scope === "history") {
@@ -902,7 +902,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                 >
                   {plans.map((p, idx) => (
                     <option key={p.id} value={p.id}>
-                      {p.title || `Schedule ${idx + 1}`}
+                      {p.title || t("dock.ui.schedule", "Schedule {{idx}}", { idx: idx + 1 })}
                     </option>
                   ))}
                   <option value="__new__">+ {t("schedule.createNew", "New Schedule...")}</option>
@@ -924,8 +924,8 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                     type="button"
                     className="dock-schedule-panel__header-more-btn"
                     onClick={handleToggleHeaderMenu}
-                    title="More options"
-                    aria-label="More options"
+                    title={t("dock.ui.moreOptions", "More options")}
+                    aria-label={t("dock.ui.moreOptions", "More options")}
                   >
                     <Icon name="more_vert" size={14} />
                   </button>
@@ -948,7 +948,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                       className="dock-schedule-panel__pin-btn"
                       onClick={handleOpenGuide}
                       title={t("schedule.introHint", "Schedule & History Guide")}
-                      aria-label="Schedule & History Guide"
+                      aria-label={t("dock.ui.scheduleHistoryGuide", "Schedule & History Guide")}
                     >
                       <Icon name="help_outline" size={14} />
                     </button>
@@ -959,7 +959,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                       className={`dock-schedule-panel__pin-btn ${isPinned ? "is-pinned" : ""}`}
                       onClick={handleTogglePin}
                       title={isPinned ? t("schedule.pinnedHint", "Schedule is pinned open. Click to unpin.") : t("schedule.pinHint", "Pin open permanently")}
-                      aria-label={isPinned ? "Unpin schedule" : "Pin schedule open"}
+                      aria-label={isPinned ? t("dock.ui.unpinSchedule", "Unpin schedule") : t("dock.ui.pinScheduleOpen", "Pin schedule open")}
                     >
                       <Icon name="pin" size={14} />
                     </button>
@@ -1007,28 +1007,28 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
             <div className="dock-schedule-free-banner">
               <div className="dock-schedule-free-banner__label">
                 <Icon name="lock" size={12} />
-                <span>History holds 1 item on Free plan</span>
+                <span>{t("dock.ui.historyHolds1ItemOnFreePlan", "History holds 1 item on Free plan")}</span>
               </div>
               <button
                 type="button"
                 className="dock-schedule-free-banner__btn"
-                onClick={() => showUpgradeModal("Upgrade to keep up to 60 items in presentation history.")}
+                onClick={() => showUpgradeModal(t("dock.ui.upgradeHistory", "Upgrade to keep up to 60 items in presentation history."), true)}
               >
-                Upgrade
+                {t("dock.ui.upgrade", "Upgrade")}
               </button>
             </div>
           )}
           {isFreePlan && activeViewTab === "schedule" && (
             <div className="dock-schedule-free-banner dock-schedule-free-banner--schedule">
               <div className="dock-schedule-free-banner__label">
-                <span>Free plan: 3 items max (rolling stack)</span>
+                <span>{t("dock.ui.freePlan3ItemsMaxRollingStack", "Free plan: 3 items max (rolling stack)")}</span>
               </div>
               <button
                 type="button"
                 className="dock-schedule-free-banner__btn"
-                onClick={() => showUpgradeModal("Upgrade to add unlimited items to your service schedule.")}
+                onClick={() => showUpgradeModal(t("dock.ui.upgradeSchedule", "Upgrade to add unlimited items to your service schedule."), true)}
               >
-                Upgrade
+                {t("dock.ui.upgrade", "Upgrade")}
               </button>
             </div>
           )}
@@ -1091,7 +1091,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                         transition: swipingCardId === item.id ? "none" : "transform 0.18s ease-out, opacity 0.18s ease-out",
                         touchAction: "pan-y",
                       }}
-                      title={`${index + 1}. ${item.label} (Click to project, drag left to close, right-click for options)`}
+                      title={t("dock.ui.clickToProjectDragLeftToClose", "{{index}}. {{label}} (Click to project, drag left to close, right-click for options)", { index: index + 1, label: item.label })}
                       aria-label={`${index + 1}. ${item.label}`}
                     >
                       {/* Thumbnail on TOP */}
@@ -1134,7 +1134,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                         {isLive && (
                           <span className="dock-schedule-card__media-live-badge">
                             <span className="dock-schedule-card__live-dot" />
-                            LIVE
+                            {t("dock.ui.live", "LIVE")}
                           </span>
                         )}
 
@@ -1143,8 +1143,8 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                           type="button"
                           className="dock-schedule-card__thumb-more-btn"
                           onClick={(e) => handleOpenMoreMenu(e, item, activeViewTab)}
-                          title="More options"
-                          aria-label="More options"
+                          title={t("dock.ui.moreOptions", "More options")}
+                          aria-label={t("dock.ui.moreOptions", "More options")}
                         >
                           <Icon name="more_vert" size={13} />
                         </button>
@@ -1168,7 +1168,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                             title={isLive ? t("schedule.liveNow", "Currently Live on Output") : t("schedule.project", "Project to OBS")}
                             aria-label={t("schedule.project", "Project to OBS")}
                           >
-                            {isLive ? "LIVE" : t("schedule.projectShort", "Project")}
+                            {isLive ? t("dock.ui.live", "LIVE") : t("schedule.projectShort", "Project")}
                           </button>
 
                           <button
@@ -1211,7 +1211,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                       transition: swipingCardId === item.id ? "none" : "transform 0.18s ease-out, opacity 0.18s ease-out",
                       touchAction: "pan-y",
                     }}
-                    title={`${index + 1}. ${item.label} (Click to project, drag left to close, right-click for options)`}
+                    title={t("dock.ui.clickToProjectDragLeftToClose", "{{index}}. {{label}} (Click to project, drag left to close, right-click for options)", { index: index + 1, label: item.label })}
                     aria-label={`${index + 1}. ${item.label}`}
                   >
                     {/* Top Row: Bible chapter-verse / Song title on left, 3-dots button on right */}
@@ -1221,7 +1221,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                         {isLive && (
                           <span className="dock-schedule-card__live-pill">
                             <span className="dock-schedule-card__live-dot" />
-                            LIVE
+                            {t("dock.ui.live", "LIVE")}
                           </span>
                         )}
                       </div>
@@ -1230,8 +1230,8 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                         type="button"
                         className="dock-schedule-card__more-btn"
                         onClick={(e) => handleOpenMoreMenu(e, item, activeViewTab)}
-                        title="More options"
-                        aria-label="More options"
+                        title={t("dock.ui.moreOptions", "More options")}
+                        aria-label={t("dock.ui.moreOptions", "More options")}
                       >
                         <Icon name="more_vert" size={13} />
                       </button>
@@ -1249,7 +1249,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
 
                     {/* Kept hidden for test suite assertions & non-visual compatibility */}
                     <div className="dock-schedule-card__bottom-row" style={{ display: "none" }} onClick={(e) => e.stopPropagation()}>
-                      <div className="dock-schedule-mode-toggle" role="group" aria-label="Overlay display mode">
+                      <div className="dock-schedule-mode-toggle" role="group" aria-label={t("dock.ui.overlayDisplayMode", "Overlay display mode")}>
                         <button
                           type="button"
                           className={`dock-schedule-mode-toggle__btn ${currentOverlayMode === "fullscreen" ? "dock-schedule-mode-toggle__btn--active" : ""}`}
@@ -1257,10 +1257,10 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                             e.stopPropagation();
                             void handleSetOverlayMode(item, "fullscreen", activeViewTab);
                           }}
-                          title="Fullscreen presentation"
+                          title={t("dock.ui.fullscreenPresentation", "Fullscreen presentation")}
                           aria-pressed={currentOverlayMode === "fullscreen"}
                         >
-                          FULL
+                          {t("dock.ui.full", "FULL")}
                         </button>
                         <button
                           type="button"
@@ -1269,10 +1269,10 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                             e.stopPropagation();
                             void handleSetOverlayMode(item, "lower-third", activeViewTab);
                           }}
-                          title="Lower-third overlay presentation"
+                          title={t("dock.ui.lowerThirdOverlayPresentation", "Lower-third overlay presentation")}
                           aria-pressed={currentOverlayMode === "lower-third"}
                         >
-                          LT
+                          {t("dock.ui.lt", "LT")}
                         </button>
                       </div>
 
@@ -1287,7 +1287,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                           title={isLive ? t("schedule.liveNow", "Currently Live on Output") : t("schedule.project", "Project to OBS")}
                           aria-label={t("schedule.project", "Project to OBS")}
                         >
-                          {isLive ? "LIVE" : t("schedule.projectShort", "Project")}
+                          {isLive ? t("dock.ui.live", "LIVE") : t("schedule.projectShort", "Project")}
                         </button>
 
                         <button
@@ -1351,7 +1351,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
             onMouseDown={handleMouseDownResize}
             onDoubleClick={handleDoubleClickResize}
             title={t("schedule.resizeHint", "Drag left/right to resize schedule (double-click to reset)")}
-            aria-label="Resize schedule"
+            aria-label={t("dock.ui.resizeSchedule", "Resize schedule")}
           />
         </div>
       )}
@@ -1405,7 +1405,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
               }}
             >
               <Icon name="visibility_off" size={13} />
-              <span>Hide from OBS</span>
+              <span>{t("dock.ui.hideFromObs", "Hide from OBS")}</span>
             </button>
 
             {/* Open Song / Note in editor if worship or notes */}
@@ -1420,7 +1420,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                 }}
               >
                 <Icon name="queue_music" size={13} />
-                <span>Open Song in Worship</span>
+                <span>{t("dock.ui.openSongInWorship", "Open Song in Worship")}</span>
               </button>
             )}
             {contextMenu.item.type === "sermon" && Boolean((contextMenu.item.payloadSnapshot as Record<string, unknown> | undefined)?.isNoteSlide) && (
@@ -1434,7 +1434,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                 }}
               >
                 <Icon name="description" size={13} />
-                <span>Open Note in Notes</span>
+                <span>{t("dock.ui.openNoteInNotes", "Open Note in Notes")}</span>
               </button>
             )}
 
@@ -1449,7 +1449,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
               }}
             >
               <Icon name="push_pin" size={13} />
-              <span>{contextMenu.scope === "history" ? "Pin to Schedule" : "Pin to Top"}</span>
+              <span>{contextMenu.scope === "history" ? t("dock.ui.pinToSchedule", "Pin to Schedule") : t("dock.ui.pinToTop", "Pin to Top")}</span>
             </button>
 
             <div className="dock-schedule-context-menu__divider" />
@@ -1465,7 +1465,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
               }}
             >
               <Icon name="delete_outline" size={13} />
-              <span>Remove</span>
+              <span>{t("dock.ui.remove", "Remove")}</span>
             </button>
           </div>
         </>,
@@ -1510,7 +1510,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
               }}
             >
               <Icon name="pin" size={13} />
-              <span>{isPinned ? "Unpin Schedule" : "Pin Open Permanently"}</span>
+              <span>{isPinned ? t("dock.ui.unpinSchedule2", "Unpin Schedule") : t("dock.ui.pinOpenPermanently", "Pin Open Permanently")}</span>
             </button>
             <button
               type="button"
@@ -1521,7 +1521,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
               }}
             >
               <Icon name="close" size={13} />
-              <span>Close Schedule</span>
+              <span>{t("dock.ui.closeSchedule", "Close Schedule")}</span>
             </button>
             {activeViewTab === "history" && effectiveHistoryItems.length > 0 && (
               <button
@@ -1533,7 +1533,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                 }}
               >
                 <Icon name="delete_sweep" size={13} />
-                <span>Clear History</span>
+                <span>{t("dock.ui.clearHistory", "Clear History")}</span>
               </button>
             )}
             {activeViewTab === "schedule" && (
@@ -1546,7 +1546,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
                 }}
               >
                 <Icon name="add" size={13} />
-                <span>New Schedule...</span>
+                <span>{t("dock.ui.newSchedule", "New Schedule...")}</span>
               </button>
             )}
             <button
@@ -1558,7 +1558,7 @@ export default function DockScheduleDrawer({ initialSnapshot, onStage }: Props) 
               }}
             >
               <Icon name="help_outline" size={13} />
-              <span>Schedule Guide...</span>
+              <span>{t("dock.ui.scheduleGuide", "Schedule Guide...")}</span>
             </button>
             <button
               type="button"

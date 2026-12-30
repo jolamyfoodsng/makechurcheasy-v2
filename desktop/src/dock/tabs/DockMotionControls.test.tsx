@@ -52,6 +52,6 @@ describe("Style & timing in the Dock lower-third editor", () => {
 
   it("keeps Reset all in the action bar, outside the folding section", () => {
     const bar = editorSource.indexOf('className="dock-lt-editor-layout__bar"');
-    expect(editorSource.indexOf("Reset all\n")).toBeGreaterThan(bar);
+    expect(editorSource.indexOf('"Reset all")}\n')).toBeGreaterThan(bar);
   });
 });

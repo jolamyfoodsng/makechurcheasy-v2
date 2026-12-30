@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/uiText";
 import {
   loadDockPreference,
   readDockPreference,
@@ -22,12 +23,12 @@ export interface DockOutputTypographyPreferences {
 export const DEFAULT_DOCK_OUTPUT_FONT_FAMILY = '"CMG Sans", "Noto Sans", sans-serif';
 export const DEFAULT_DOCK_OUTPUT_FONT_SCALE = 1;
 export const DOCK_OUTPUT_FONT_SCALE_OPTIONS = [
-  { id: "smaller", label: "Smaller (80%)", value: 0.8 },
-  { id: "small", label: "Small (90%)", value: 0.9 },
-  { id: "default", label: "Default (100%)", value: 1 },
-  { id: "large", label: "Large (110%)", value: 1.1 },
-  { id: "extra-large", label: "Extra large (125%)", value: 1.25 },
-  { id: "xxl", label: "XXL (150%)", value: 1.5 },
+  { id: "smaller", get label() { return uiText("dock.ui.smaller80", "Smaller (80%)"); }, value: 0.8 },
+  { id: "small", get label() { return uiText("dock.ui.small90", "Small (90%)"); }, value: 0.9 },
+  { id: "default", get label() { return uiText("dock.ui.default100", "Default (100%)"); }, value: 1 },
+  { id: "large", get label() { return uiText("dock.ui.large110", "Large (110%)"); }, value: 1.1 },
+  { id: "extra-large", get label() { return uiText("dock.ui.extraLarge125", "Extra large (125%)"); }, value: 1.25 },
+  { id: "xxl", get label() { return uiText("dock.ui.xxl150", "XXL (150%)"); }, value: 1.5 },
 ] as const;
 
 function getMigratedOutputFontFamily(): string {

@@ -4,6 +4,7 @@
  * The dock keeps Bible, Worship + Notes, and Media production controls inside OBS.
  */
 
+import { uiText } from "../i18n/uiText";
 import { setUsagePage } from "../services/usageTracker";
 import { trackProblem } from "../services/activityTracking";
 import { Suspense, useState, useEffect, useCallback, useMemo, useRef, type CSSProperties, type ChangeEvent } from "react";
@@ -281,18 +282,18 @@ function getCompactDockTabLabel(tab: DockTab, t: (key: string) => string): strin
 
 function formatDockObsError(message: string): string {
   if (!message) {
-    return "Failed to connect to OBS. Please check your OBS WebSocket settings (Tools → WebSocket Server Settings) and confirm port 4455 and password align with MakeChurchEazy.";
+    return uiText("dock.ui.failedToConnectToObsPleaseCheck", "Failed to connect to OBS. Please check your OBS WebSocket settings (Tools → WebSocket Server Settings) and confirm port 4455 and password align with MakeChurchEazy.");
   }
   if (/No source was found.*MCE Presentation.*within the canvas/i.test(message)) {
-    return "MCE Presentation scene was not found. Please refresh the dock, or check that MakeChurchEazy is running.";
+    return uiText("dock.ui.presentationSceneMissing", "MCE Presentation scene was not found. Please refresh the dock, or check that MakeChurchEazy is running.");
   }
   if (/connection failed|failed to connect|websocket.*fail|timeout|timed out|refused/i.test(message)) {
-    return "Failed to connect to OBS. Please confirm OBS Studio is running, check OBS → Tools → WebSocket Server Settings is enabled on port 4455, and confirm your password aligns with MakeChurchEazy.";
+    return uiText("dock.ui.failedToConnectToObsPleaseConfirm", "Failed to connect to OBS. Please confirm OBS Studio is running, check OBS → Tools → WebSocket Server Settings is enabled on port 4455, and confirm your password aligns with MakeChurchEazy.");
   }
   if (/auth|authentication|password/i.test(message)) {
-    return "OBS WebSocket authentication failed. Please check your OBS WebSocket password in Tools → WebSocket Server Settings and re-enter it here.";
+    return uiText("dock.ui.obsPasswordFailed", "OBS WebSocket authentication failed. Please check your OBS WebSocket password in Tools → WebSocket Server Settings and re-enter it here.");
   }
-  return `OBS Error: ${message}. Check OBS → Tools → WebSocket Server Settings and confirm port and password align with MakeChurchEazy.`;
+  return uiText("dock.ui.obsError", "OBS Error: {{message}}. Check OBS → Tools → WebSocket Server Settings and confirm port and password align with MakeChurchEazy.", { message });
 }
 
 interface DockPageProps {
@@ -699,16 +700,16 @@ function DockPageContent({
     try {
       const result = await downloadDockSessionBundle();
       if (result.cancelled) {
-        showDockSessionFeedback("Export cancelled.", "error");
+        showDockSessionFeedback(t("dock.ui.exportCancelled", "Export cancelled."), "error");
         return;
       }
       const sectionCount = result.session.sections.filter((section) => Object.keys(section.storage).length > 0).length;
       setShowSettingsMenu(false);
       const destination = result.savedPath
-        ? `Saved to ${result.savedPath}.`
+        ? t("dock.ui.savedTo", "Saved to {{savedPath}}.", { savedPath: result.savedPath })
         : result.usedBrowserDownload
-          ? "Downloaded to your browser's Downloads folder."
-          : "Saved as a JSON file.";
+          ? t("dock.ui.downloadedToYourBrowsersDownloadsFolder", "Downloaded to your browser's Downloads folder.")
+          : t("dock.ui.savedAsAJsonFile", "Saved as a JSON file.");
       const mediaNote = result.mediaCount > 0
         ? ` ${result.mediaCount} picture${result.mediaCount === 1 ? "" : "s"}/video${result.mediaCount === 1 ? "" : "s"} included.`
         : "";
@@ -716,11 +717,11 @@ function DockPageContent({
       showDockSessionFeedback(`Exported ${sectionCount || result.session.sections.length} Dock sections.${mediaNote}${missingNote} ${destination}`);
     } catch (error) {
       console.error("[Dock] Failed to export Dock session:", error);
-      showDockSessionFeedback("Could not export the Dock session.", "error");
+      showDockSessionFeedback(t("dock.ui.couldNotExportTheDockSession", "Could not export the Dock session."), "error");
     } finally {
       setDockSessionTransferBusy(false);
     }
-  }, [dockSessionTransferBusy, showDockSessionFeedback]);
+  }, [dockSessionTransferBusy, showDockSessionFeedback, t]);
 
   const handleDockSessionImport = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
@@ -737,11 +738,11 @@ function DockPageContent({
       window.setTimeout(() => window.location.reload(), 850);
     } catch (error) {
       console.error("[Dock] Failed to import Dock session:", error);
-      showDockSessionFeedback(error instanceof Error ? error.message : "Could not import the Dock session.", "error");
+      showDockSessionFeedback(error instanceof Error ? error.message : t("dock.ui.couldNotImportTheDockSession", "Could not import the Dock session."), "error");
     } finally {
       setDockSessionTransferBusy(false);
     }
-  }, [dockSessionMerge, dockSessionTransferBusy, showDockSessionFeedback]);
+  }, [dockSessionMerge, dockSessionTransferBusy, showDockSessionFeedback, t]);
 
   // ── Global drag-and-drop ──
   const { isDragging, onDrop: registerDropHandler } = useDockDragDrop();
@@ -1394,8 +1395,8 @@ function DockPageContent({
   }, []);
   const broadcastButtonLabel = liveBroadcast.live
     ? liveBroadcast.profileName
-      ? `Broadcasting with ${liveBroadcast.profileName} - open Broadcast`
-      : "Broadcasting - open Broadcast"
+      ? t("dock.ui.broadcastingWithOpenBroadcast", "Broadcasting with {{profileName}} - open Broadcast", { profileName: liveBroadcast.profileName })
+      : t("dock.ui.broadcastingOpenBroadcast", "Broadcasting - open Broadcast")
     : t("page.shortcutTabBroadcast", "Live stream");
   const [showHistory, setShowHistory] = useState(false);
   const handleHistoryClose = useCallback(() => setShowHistory(false), []);
@@ -1496,7 +1497,7 @@ function DockPageContent({
           <div className="dock-force-update-banner">
             <Icon name="warning" size={14} />
             <span>
-              This has been blocked because you need to update the app.
+              {t("dock.ui.thisHasBeenBlockedBecauseYouNeed", "This has been blocked because you need to update the app.")}
               {versionAge.currentVersion && versionAge.latestVersion && (
                 <> (v{versionAge.currentVersion} → v{versionAge.latestVersion})</>
               )}
@@ -1626,9 +1627,9 @@ function DockPageContent({
             <span className="dock-live-banner__dot" aria-hidden="true" />
             <span className="dock-live-banner__text">
               {liveBroadcast.profileName
-                ? `Broadcasting with ${liveBroadcast.profileName}`
-                : "Broadcasting"}
-              {liveBroadcast.via === "synced" && <span className="dock-live-banner__hint"> (last synced)</span>}
+                ? t("dock.ui.broadcastingWith", "Broadcasting with {{profileName}}", { profileName: liveBroadcast.profileName })
+                : t("dock.ui.broadcasting", "Broadcasting")}
+              {liveBroadcast.via === "synced" && <span className="dock-live-banner__hint">{" "}{t("dock.ui.lastSynced", "(last synced)")}</span>}
             </span>
             <Icon name="chevron_right" size={13} />
           </button>
@@ -2437,8 +2438,8 @@ function DockPageContent({
                 <div className="dock-tab-panel" hidden={renderedTab !== "bible"}>
                   {presentationBibleLmSplit ? (
                     <div className="dock-presentation-bible-lm-split">
-                      <section className="dock-presentation-bible-lm-pane" aria-label="Bible dock">
-                        <div className="dock-presentation-bible-lm-pane__title">Bible</div>
+                      <section className="dock-presentation-bible-lm-pane" aria-label={t("dock.ui.bibleDock", "Bible dock")}>
+                        <div className="dock-presentation-bible-lm-pane__title">{t("dock.ui.bible", "Bible")}</div>
                         <DockBibleTab
                           staged={staged}
                           onStage={handleStage}
@@ -2455,8 +2456,8 @@ function DockPageContent({
                           broadcastLabel={broadcastButtonLabel}
                         />
                       </section>
-                      <section className="dock-presentation-bible-lm-pane" aria-label="Scripture assistant dock">
-                        <div className="dock-presentation-bible-lm-pane__title">Scripture Assistant</div>
+                      <section className="dock-presentation-bible-lm-pane" aria-label={t("dock.ui.scriptureAssistantDock", "Scripture assistant dock")}>
+                        <div className="dock-presentation-bible-lm-pane__title">{t("dock.ui.scriptureAssistant", "Scripture Assistant")}</div>
                         <DockLmTab
                           presentationOutputTarget={presentationOutputTarget}
                           enablePresentationMicControls={enablePresentationAssistantMicControls}
@@ -2472,7 +2473,7 @@ function DockPageContent({
                             <button
                               type="button"
                               className="dock-verse-ai-scrim"
-                              aria-label="Close Verse AI"
+                              aria-label={t("dock.ui.closeVerseAi", "Close Verse AI")}
                               onClick={closeVerseAiDrawer}
                             />
                           )}
@@ -2481,7 +2482,7 @@ function DockPageContent({
                               ? "dock-verse-ai-top dock-verse-ai-top--column is-open"
                               : `dock-verse-ai-top dock-verse-ai-top--drawer${verseAiPanelVisible ? " is-open" : ""}`}
                             aria-hidden={!verseAiColumn && !verseAiPanelVisible}
-                            aria-label="Verse AI"
+                            aria-label={t("dock.ui.verseAi", "Verse AI")}
                           >
                             <DockLmTab
                               presentationOutputTarget={presentationOutputTarget}
@@ -2834,6 +2835,7 @@ function DockPageContent({
  * default value and another component can act on that value during startup.
  */
 export default function DockPage(props: DockPageProps = {}) {
+  const { t } = useTranslation();
   const [initialProductionSettings, setInitialProductionSettings] = useState<DockProductionSettingsPayload | null>(
     () => readFastDockProductionSettings(),
   );
@@ -2899,7 +2901,7 @@ export default function DockPage(props: DockPageProps = {}) {
     return (
       <LoadingScreen
         variant="dock"
-        label="Loading saved Dock settings…"
+        label={t("dock.ui.loadingSavedDockSettings", "Loading saved Dock settings…")}
         className="dock-tab-loading"
       />
     );

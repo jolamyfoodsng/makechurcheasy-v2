@@ -1,14 +1,15 @@
+import { uiText } from "../i18n/uiText";
 import { extractStructuredTextTitle } from "../worship/slideEngine";
 
 export type NoteTextToolAction = "autosplit" | "clean" | "remove-verse-numbers" | "uppercase" | "lowercase" | "capitalize";
 
 export const NOTE_TEXT_TOOL_BUTTONS: Array<{ action: NoteTextToolAction; title: string; icon?: string; label?: string }> = [
-  { action: "autosplit", title: "Auto Split", icon: "format_align_left" },
-  { action: "clean", title: "Clean Text", icon: "auto_fix_high" },
-  { action: "remove-verse-numbers", title: "Verse Numbers", icon: "tag" },
-  { action: "uppercase", title: "Uppercase", label: "AA" },
-  { action: "lowercase", title: "Lowercase", label: "aa" },
-  { action: "capitalize", title: "Capitalize", label: "Aa" },
+  { action: "autosplit", get title() { return uiText("dock.ui.autoSplit", "Auto Split"); }, icon: "format_align_left" },
+  { action: "clean", get title() { return uiText("dock.ui.cleanText", "Clean Text"); }, icon: "auto_fix_high" },
+  { action: "remove-verse-numbers", get title() { return uiText("dock.ui.verseNumbers", "Verse Numbers"); }, icon: "tag" },
+  { action: "uppercase", get title() { return uiText("dock.ui.uppercase", "Uppercase"); }, get label() { return uiText("dock.ui.aa", "AA"); } },
+  { action: "lowercase", get title() { return uiText("dock.ui.lowercase", "Lowercase"); }, label: "aa" },
+  { action: "capitalize", get title() { return uiText("dock.ui.capitalize", "Capitalize"); }, label: "Aa" },
 ];
 
 export function cleanNoteText(text: string): string {

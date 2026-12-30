@@ -75,10 +75,10 @@ export function BibleSearchRow({
           >
             <Icon name="compare_arrows" size={11} className="dock-bible-compare-on-btn__icon-on" />
             <Icon name="close" size={11} className="dock-bible-compare-on-btn__icon-off" />
-            <span className="dock-bible-compare-on-btn__label">CMP</span>
+            <span className="dock-bible-compare-on-btn__label">{t("dock.ui.cmp", "CMP")}</span>
             <span className="dock-bible-compare-on-btn__badge">
-              <span className="dock-bible-compare-on-btn__badge-text-on">ON</span>
-              <span className="dock-bible-compare-on-btn__badge-text-off">OFF</span>
+              <span className="dock-bible-compare-on-btn__badge-text-on">{t("dock.ui.on", "ON")}</span>
+              <span className="dock-bible-compare-on-btn__badge-text-off">{t("dock.ui.off2", "OFF")}</span>
             </span>
           </button>
         ) : (

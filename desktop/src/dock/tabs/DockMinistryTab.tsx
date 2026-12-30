@@ -10,6 +10,7 @@
  * connection shared across all dock tabs).
  */
 
+import { uiText } from "../../i18n/uiText";
 import { useReportedProblem } from "../../services/activityTracking";
 import { useState, useEffect, useCallback, useRef, useMemo } from "react";
 import { createPortal } from "react-dom";
@@ -224,26 +225,26 @@ const TICKER_COLOR_INPUT_FALLBACKS: Record<TickerColorKey, string> = {
   separator: "#f97316",
 };
 const TICKER_COLOR_CONTROLS: Array<{ key: TickerColorKey; label: string }> = [
-  { key: "accent", label: "Heading background" },
-  { key: "accentText", label: "Heading text" },
-  { key: "barText", label: "Ticker text" },
-  { key: "barBg", label: "Ticker background" },
-  { key: "separator", label: "Separator" },
+  { key: "accent", get label() { return uiText("dock.ui.headingBackground", "Heading background"); } },
+  { key: "accentText", get label() { return uiText("dock.ui.headingText", "Heading text"); } },
+  { key: "barText", get label() { return uiText("dock.ui.tickerText", "Ticker text"); } },
+  { key: "barBg", get label() { return uiText("dock.ui.tickerBackground", "Ticker background"); } },
+  { key: "separator", get label() { return uiText("dock.ui.separator", "Separator"); } },
 ];
 const TICKER_DIVIDER_OPTIONS: Array<{ value: DockTickerDivider; label: string; icon: string }> = [
-  { value: "theme", label: "Theme default", icon: "palette" },
-  { value: "none", label: "No divider", icon: "close" },
-  { value: "dot", label: "Dot", icon: "fiber_manual_record" },
-  { value: "line", label: "Line", icon: "remove" },
-  { value: "diamond", label: "Diamond", icon: "diamond" },
-  { value: "spark", label: "Spark", icon: "auto_awesome" },
+  { value: "theme", get label() { return uiText("dock.ui.themeDefault", "Theme default"); }, icon: "palette" },
+  { value: "none", get label() { return uiText("dock.ui.noDivider", "No divider"); }, icon: "close" },
+  { value: "dot", get label() { return uiText("dock.ui.dot", "Dot"); }, icon: "fiber_manual_record" },
+  { value: "line", get label() { return uiText("dock.ui.line", "Line"); }, icon: "remove" },
+  { value: "diamond", get label() { return uiText("dock.ui.diamond", "Diamond"); }, icon: "diamond" },
+  { value: "spark", get label() { return uiText("dock.ui.spark", "Spark"); }, icon: "auto_awesome" },
 ];
 const BIBLE_LT_COLOR_CONTROLS: Array<{ key: BibleLtColorKey; label: string; fallback: string }> = [
-  { key: "fontColor", label: "Text", fallback: "#ffffff" },
-  { key: "refFontColor", label: "Reference", fallback: "#f8fafc" },
-  { key: "backgroundColor", label: "Screen background", fallback: "#000000" },
-  { key: "boxBackground", label: "Lower-third bar", fallback: "#111827" },
-  { key: "referenceBackgroundColor", label: "Reference badge", fallback: "#f97316" },
+  { key: "fontColor", get label() { return uiText("dock.ui.text", "Text"); }, fallback: "#ffffff" },
+  { key: "refFontColor", get label() { return uiText("dock.ui.reference", "Reference"); }, fallback: "#f8fafc" },
+  { key: "backgroundColor", get label() { return uiText("dock.ui.screenBackground", "Screen background"); }, fallback: "#000000" },
+  { key: "boxBackground", get label() { return uiText("dock.ui.lowerThirdBar", "Lower-third bar"); }, fallback: "#111827" },
+  { key: "referenceBackgroundColor", get label() { return uiText("dock.ui.referenceBadge", "Reference badge"); }, fallback: "#f97316" },
 ];
 const EMPTY_BIBLE_LT_OVERRIDES: BibleLtColorOverrides = {};
 
@@ -394,7 +395,7 @@ function loadSettings(): TickerSettings {
         themeId: parsedTheme?.id ?? "",
         heading: typeof parsed.heading === "string" && parsed.heading.trim()
           ? parsed.heading.slice(0, 20)
-          : parsedTheme?.defaultHeading ?? "LIVE",
+          : parsedTheme?.defaultHeading ?? uiText("dock.ui.live", "LIVE"),
         headingMode: parsed.headingMode === "time" ? "time" : "text",
         messageSpacing: typeof parsed.messageSpacing === "number"
           ? Math.max(0, Math.min(TICKER_MESSAGE_SPACING_MAX, Math.round(parsed.messageSpacing)))
@@ -411,7 +412,7 @@ function loadSettings(): TickerSettings {
     position: "bottom",
     loop: true,
     themeId: defaultTheme?.id ?? "",
-    heading: defaultTheme?.defaultHeading ?? "LIVE",
+    heading: defaultTheme?.defaultHeading ?? uiText("dock.ui.live", "LIVE"),
     headingMode: "text",
     messageSpacing: 0,
     divider: "theme",
@@ -1001,7 +1002,7 @@ export default function DockMinistryTab({
   }, []);
 
   const fallbackLtTheme = (availableLtThemes[0] ?? ALL_LT_THEMES[0]) as LowerThirdTheme;
-  const ltSelectedEntry = ltFavorites[ltSelectedIdx] ?? ltFavorites[0] ?? { kind: "lt" as const, theme: fallbackLtTheme, label: fallbackLtTheme?.name ?? "Speaker" };
+  const ltSelectedEntry = ltFavorites[ltSelectedIdx] ?? ltFavorites[0] ?? { kind: "lt" as const, theme: fallbackLtTheme, label: fallbackLtTheme?.name ?? t("dock.ui.speaker", "Speaker") };
   // Motion straps (public/kinetic) have their own Size slider, so the SM/LG/XL row is hidden for them.
   const isMotionLtEntry = ltSelectedEntry.kind === "lt"
     && typeof ltSelectedEntry.theme.html === "string"
@@ -1711,7 +1712,7 @@ export default function DockMinistryTab({
           <button
             type="button"
             className="dock-btn dock-btn--primary dock-btn--sm dock-upgrade-plan-btn"
-            onClick={() => showUpgradeModal(t("upgrade.tickerRequiredMessage", "Upgrade to Growth to enable the Ticker feature."))}
+            onClick={() => showUpgradeModal(t("upgrade.tickerRequiredMessage", "Upgrade to Growth to enable the Ticker feature."), true)}
           >
             <Icon name="upgrade" size={14} />
             <span>{t("upgrade.upgradePlan", "Upgrade Plan")}</span>
@@ -1754,7 +1755,7 @@ export default function DockMinistryTab({
                       divider: settings.divider,
                       messageSpacing: settings.messageSpacing,
                     });
-                    return <DockThemePreviewFrame key={replayKey} html={html} sandbox="allow-scripts" title={`Preview of ${option.name}`} />;
+                    return <DockThemePreviewFrame key={replayKey} html={html} sandbox="allow-scripts" title={t("dock.ui.previewOf", "Preview of {{name}}", { name: option.name })} />;
                   }}
                   onChange={(id) => {
                     const nextTheme = resolveDockTickerThemeOption(id, remoteProductionThemes);
@@ -1775,11 +1776,11 @@ export default function DockMinistryTab({
                 <span>{t("ministry.settings")}</span>
                 {running && (
                   <span
-                    title="Changes are sent to OBS as you make them"
+                    title={t("dock.ui.changesAreSentToObsAsYou", "Changes are sent to OBS as you make them")}
                     style={{ display: "inline-flex", alignItems: "center", gap: 4, fontSize: 9, fontWeight: 700, color: "#22c55e", textTransform: "none" }}
                   >
                     <span style={{ width: 6, height: 6, borderRadius: "50%", background: "#22c55e" }} />
-                    Live sync on
+                    {t("dock.ui.liveSyncOn", "Live sync on")}
                   </span>
                 )}
               </div>
@@ -1850,9 +1851,9 @@ export default function DockMinistryTab({
                 </div>
                 {dockTickerSupportsHeadingTime(selectedTickerTheme) && (
                   <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <label style={{ fontSize: 10, color: "var(--dock-text-dim)", flex: "0 0 50px" }}>Shows</label>
-                    <div role="group" aria-label="Heading shows" style={{ display: "flex", flex: 1, minWidth: 0 }}>
-                      {([["text", "Heading text"], ["time", "Live time"]] as const).map(([value, label]) => (
+                    <label style={{ fontSize: 10, color: "var(--dock-text-dim)", flex: "0 0 50px" }}>{t("dock.ui.shows", "Shows")}</label>
+                    <div role="group" aria-label={t("dock.ui.headingShows", "Heading shows")} style={{ display: "flex", flex: 1, minWidth: 0 }}>
+                      {([["text", t("dock.ui.headingText", "Heading text")], ["time", t("dock.ui.liveTime", "Live time")]] as const).map(([value, label]) => (
                         <button
                           key={value}
                           type="button"
@@ -1883,17 +1884,17 @@ export default function DockMinistryTab({
                     min: 1,
                     max: 100,
                     value: settings.speed,
-                    display: settings.speed <= 33 ? "Slow" : settings.speed <= 66 ? "Medium" : "Fast",
-                    hints: ["Slow", "Fast"],
+                    display: settings.speed <= 33 ? t("dock.ui.slow", "Slow") : settings.speed <= 66 ? t("dock.ui.medium", "Medium") : t("dock.ui.fast", "Fast"),
+                    hints: [t("dock.ui.slow", "Slow"), t("dock.ui.fast", "Fast")],
                   },
                   {
                     key: "messageSpacing" as const,
-                    label: "Space",
+                    label: t("dock.ui.space", "Space"),
                     min: 0,
                     max: TICKER_MESSAGE_SPACING_MAX,
                     value: settings.messageSpacing,
                     display: `${settings.messageSpacing}px`,
-                    hints: ["Tight", "Wide"],
+                    hints: [t("dock.ui.tight", "Tight"), t("dock.ui.wide", "Wide")],
                   },
                 ]).map((control) => (
                   <div key={control.key} style={{ display: "flex", flexDirection: "column", gap: 3 }}>
@@ -2209,7 +2210,7 @@ export default function DockMinistryTab({
           <button
             type="button"
             className="dock-btn dock-btn--primary dock-btn--sm dock-upgrade-plan-btn"
-            onClick={() => showUpgradeModal(t("upgrade.lowerThirdRequiredMessage", "Upgrade to Growth to enable Lower Thirds."))}
+            onClick={() => showUpgradeModal(t("upgrade.lowerThirdRequiredMessage", "Upgrade to Growth to enable Lower Thirds."), true)}
           >
             <Icon name="upgrade" size={14} />
             <span>{t("upgrade.upgradePlan", "Upgrade Plan")}</span>
@@ -2440,7 +2441,7 @@ export default function DockMinistryTab({
                         id: ltEntryKey(entry),
                         label: entry.label,
                         badge: isCustom ? t("ministry.custom") : undefined,
-                        group: isCustom ? "Your themes" : /^motion\b/i.test(entry.label) ? "Motion" : "More themes",
+                        group: isCustom ? t("dock.ui.yourThemes", "Your themes") : /^motion\b/i.test(entry.label) ? t("dock.ui.motion", "Motion") : t("dock.ui.moreThemes", "More themes"),
                       };
                     })}
                     canPreview={(key) => ltFavorites.some((entry) => entry.kind === "lt" && ltEntryKey(entry) === key)}
@@ -2453,7 +2454,7 @@ export default function DockMinistryTab({
                           key={replayKey}
                           html={buildThemePreviewHtml(broadcastTheme, { backdrop: "#1c2230" })}
                           sandbox={obsPreviewSandbox(broadcastTheme)}
-                          title={`Preview of ${entry.label}`}
+                          title={t("dock.ui.previewOf2", "Preview of {{label}}", { label: entry.label })}
                         />
                       );
                     }}
@@ -2959,13 +2960,13 @@ export default function DockMinistryTab({
           </div>
           {import.meta.env.DEV && (
             <div style={{ fontSize: 10, color: "var(--dock-text-dim)", opacity: 0.7, marginBottom: 12 }}>
-              {`dev: dock plan = ${dockPlan} · local plan override = ${getStoredLocalDevPlanOverride() ?? "none"}`}
+              {t("dock.ui.devDockPlanLocalPlanOverride", "dev: dock plan = {{dockPlan}} · local plan override = {{none}}", { dockPlan, none: getStoredLocalDevPlanOverride() ?? "none" })}
             </div>
           )}
           <button
             type="button"
             className="dock-btn dock-btn--primary dock-btn--sm dock-upgrade-plan-btn"
-            onClick={() => showUpgradeModal(t("upgrade.timeRequiredMessage", "Upgrade to Basic or higher to enable Time tools."))}
+            onClick={() => showUpgradeModal(t("upgrade.timeRequiredMessage", "Upgrade to Basic or higher to enable Time tools."), true)}
           >
             <Icon name="upgrade" size={14} />
             <span>{t("upgrade.upgradePlan", "Upgrade Plan")}</span>

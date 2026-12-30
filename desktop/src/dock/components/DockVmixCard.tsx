@@ -1,3 +1,5 @@
+import { uiText } from "../../i18n/uiText";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../DockIcon";
 import { copyTextToClipboard } from "../bibleClipboard";
@@ -42,7 +44,7 @@ const CONNECT_PROBLEM: Record<VmixError["code"], string> = {
   timeout: "vMix did not answer in time",
   unreachable: "vMix could not be reached (Web Controller off, wrong port, or vMix closed)",
   http: "vMix answered with an error",
-  not_vmix: "Another program answered on the vMix port",
+  get not_vmix() { return uiText("dock.ui.anotherProgramAnsweredOnTheVmixPort", "Another program answered on the vMix port"); },
 };
 
 type Connection =
@@ -58,7 +60,7 @@ function errorHint(error: VmixError, settings: VmixSettings): string {
     case "http":
       return `vMix answered with an error (${error.message}). Check the host and port.`;
     case "not_vmix":
-      return `Something answered at ${settings.host}:${settings.port} but it doesn't look like vMix. Check the port in vMix → Settings → Web Controller.`;
+      return uiText("dock.ui.somethingAnsweredAtButItDoesntLook", "Something answered at {{host}}:{{port}} but it doesn't look like vMix. Check the port in vMix → Settings → Web Controller.", { host: settings.host, port: settings.port });
   }
 }
 
@@ -68,6 +70,7 @@ function errorHint(error: VmixError, settings: VmixSettings): string {
  * this card only sets it up and shows whether it is on air.
  */
 export default function DockVmixCard() {
+  const { t } = useTranslation();
   const [settings, setSettings] = useState<VmixSettings>(() => loadVmixSettings());
   const [showSettings, setShowSettings] = useState(false);
   const [connection, setConnection] = useState<Connection>({ state: "connecting" });
@@ -236,16 +239,16 @@ export default function DockVmixCard() {
     connection.state === "connected" ? "ok" : connection.state === "connecting" ? "wait" : "bad";
 
   return (
-    <section className="dock-vmix-card" aria-label="vMix connection" data-testid="dock-vmix-card">
+    <section className="dock-vmix-card" aria-label={t("dock.ui.vmixConnection", "vMix connection")} data-testid="dock-vmix-card">
       <div className="dock-vmix-bar">
         <span className="dock-vmix-bar__tag">
           <span className={`dock-vmix-dot dock-vmix-dot--${dotClass}`} aria-hidden="true" />
-          <strong>vMix</strong>
+          <strong>{t("dock.ui.vmix", "vMix")}</strong>
           <span className="dock-vmix-bar__status" data-testid="dock-vmix-status">
             {connection.state === "connected" &&
-              `Connected · v${connection.status.version}${connection.status.edition ? ` ${connection.status.edition}` : ""}`}
-            {connection.state === "connecting" && "Connecting…"}
-            {connection.state === "error" && "Not connected"}
+              `${t("dock.ui.connected", "Connected")} · v${connection.status.version}${connection.status.edition ? ` ${connection.status.edition}` : ""}`}
+            {connection.state === "connecting" && t("dock.ui.connecting", "Connecting…")}
+            {connection.state === "error" && t("dock.ui.notConnected", "Not connected")}
           </span>
         </span>
 
@@ -258,15 +261,15 @@ export default function DockVmixCard() {
               disabled={busy || (!onAir && titlesMode)}
               aria-pressed={onAir}
               title={onAir
-                ? `On Overlay ${settings.overlay}. Click to take it out.`
+                ? t("dock.ui.onOverlayClickToTakeItOut", "On Overlay {{overlay}}. Click to take it out.", { overlay: settings.overlay })
                 : titlesMode
-                  ? "Comes on air when you show something from the Dock."
-                  : `Put ${MCE_VMIX_INPUT_NAME} on Overlay ${settings.overlay}.`}
+                  ? t("dock.ui.comesOnAirWhenYouShowSomething", "Comes on air when you show something from the Dock.")
+                  : t("dock.ui.putOnOverlay", "Put {{MCE_VMIX_INPUT_NAME}} on Overlay {{overlay}}.", { MCE_VMIX_INPUT_NAME, overlay: settings.overlay })}
               data-testid="dock-vmix-on-air"
             >
               <span className="dock-vmix-layer-btn__dot" aria-hidden="true" />
-              <span>{onAir ? "On air" : "Off air"}</span>
-              <span className="dock-vmix-layer-btn__ov">OV{settings.overlay}</span>
+              <span>{onAir ? t("dock.ui.onAir", "On air") : t("dock.ui.offAir", "Off air")}</span>
+              <span className="dock-vmix-layer-btn__ov">{t("dock.ui.ov", "OV")}{settings.overlay}</span>
             </button>
           )}
           {connected && !ready && !stepsVisible && (
@@ -278,7 +281,7 @@ export default function DockVmixCard() {
               data-testid="dock-vmix-setup"
             >
               <Icon name="auto_fix_high" size={13} />
-              <span>{busy ? "Setting up…" : "Set up vMix"}</span>
+              <span>{busy ? t("dock.ui.settingUp", "Setting up…") : t("dock.ui.setUpVmix", "Set up vMix")}</span>
             </button>
           )}
           {inDockWindow && (
@@ -287,8 +290,8 @@ export default function DockVmixCard() {
               className={`dock-vmix-bar__icon-btn ${pinned ? "is-active" : ""}`}
               onClick={togglePinned}
               aria-pressed={pinned}
-              title={pinned ? "Pinned on top of vMix. Click to unpin." : "Keep the Dock on top of vMix"}
-              aria-label={pinned ? "Unpin the Dock" : "Pin the Dock on top"}
+              title={pinned ? t("dock.ui.pinnedOnTopOfVmixClickTo", "Pinned on top of vMix. Click to unpin.") : t("dock.ui.keepTheDockOnTopOfVmix", "Keep the Dock on top of vMix")}
+              aria-label={pinned ? t("dock.ui.unpinTheDock", "Unpin the Dock") : t("dock.ui.pinTheDockOnTop", "Pin the Dock on top")}
               data-testid="dock-vmix-pin"
             >
               <Icon name={pinned ? "push_pin" : "pin_off"} size={14} />
@@ -299,8 +302,8 @@ export default function DockVmixCard() {
             className="dock-vmix-bar__icon-btn"
             onClick={() => setGuideOpen(!stepsVisible)}
             aria-expanded={stepsVisible}
-            title="Setup steps"
-            aria-label="Setup steps"
+            title={t("dock.ui.setupSteps", "Setup steps")}
+            aria-label={t("dock.ui.setupSteps", "Setup steps")}
             data-testid="dock-vmix-toggle-steps"
           >
             <Icon name={stepsVisible ? "expand_less" : "expand_more"} size={14} />
@@ -310,8 +313,8 @@ export default function DockVmixCard() {
             className="dock-vmix-bar__icon-btn"
             onClick={() => setShowSettings((v) => !v)}
             aria-expanded={showSettings}
-            title="vMix settings"
-            aria-label="vMix settings"
+            title={t("dock.ui.vmixSettings", "vMix settings")}
+            aria-label={t("dock.ui.vmixSettings", "vMix settings")}
           >
             <Icon name="settings" size={14} />
           </button>
@@ -330,11 +333,11 @@ export default function DockVmixCard() {
       {showSettings && (
         <div className="dock-vmix-settings" data-testid="dock-vmix-settings">
           <label>
-            <span>Host</span>
+            <span>{t("dock.ui.host", "Host")}</span>
             <input value={settings.host} onChange={(e) => updateSettings({ host: e.target.value })} spellCheck={false} />
           </label>
           <label>
-            <span>Port</span>
+            <span>{t("dock.ui.port", "Port")}</span>
             <input
               type="number"
               value={settings.port}
@@ -342,44 +345,43 @@ export default function DockVmixCard() {
             />
           </label>
           <label>
-            <span>Overlay</span>
+            <span>{t("dock.ui.overlay", "Overlay")}</span>
             <select
               value={settings.overlay}
               onChange={(e) => updateSettings({ overlay: Number(e.target.value) as VmixOverlayChannel })}
             >
               {VMIX_OVERLAY_CHANNELS.map((n) => (
-                <option key={n} value={n}>Overlay {n}</option>
+                <option key={n} value={n}>{t("dock.ui.overlay", "Overlay")}{" "}{n}</option>
               ))}
             </select>
           </label>
           {titlesMode && (
             <label>
-              <span>Graphics overlay</span>
+              <span>{t("dock.ui.graphicsOverlay", "Graphics overlay")}</span>
               <select
                 value={settings.graphicsOverlay}
                 onChange={(e) => updateSettings({ graphicsOverlay: Number(e.target.value) as VmixOverlayChannel })}
                 data-testid="dock-vmix-graphics-overlay"
               >
                 {VMIX_OVERLAY_CHANNELS.filter((n) => n !== settings.overlay).map((n) => (
-                  <option key={n} value={n}>Overlay {n}</option>
+                  <option key={n} value={n}>{t("dock.ui.overlay", "Overlay")}{" "}{n}</option>
                 ))}
               </select>
             </label>
           )}
           <label className="dock-vmix-settings__wide">
-            <span>Output (then press Set up vMix)</span>
+            <span>{t("dock.ui.outputThenPressSetUpVmix", "Output (then press Set up vMix)")}</span>
             <select
               value={settings.outputMode}
               onChange={(e) => updateSettings({ outputMode: e.target.value === "browser" ? "browser" : "titles" })}
               data-testid="dock-vmix-output-mode"
             >
-              <option value="titles">vMix title (fast, light on the computer)</option>
-              <option value="browser">Full themes (Web Browser input, uses more CPU)</option>
+              <option value="titles">{t("dock.ui.vmixTitleFastLightOnTheComputer", "vMix title (fast, light on the computer)")}</option>
+              <option value="browser">{t("dock.ui.fullThemesWebBrowserInputUsesMore", "Full themes (Web Browser input, uses more CPU)")}</option>
             </select>
           </label>
           <p className="dock-vmix-settings__wide dock-vmix-step__hint">
-            Prefer NDI? Turn on “Connect with NDI” in the Studio, then in vMix add the NDI source
-            “MakeChurchEazy – Lower Third” and put it on an overlay.
+            {t("dock.ui.preferNdiTurnOnConnectWithNdi", "Prefer NDI? Turn on “Connect with NDI” in the Studio, then in vMix add the NDI source “MakeChurchEazy – Lower Third” and put it on an overlay.")}
           </p>
         </div>
       )}
@@ -389,10 +391,10 @@ export default function DockVmixCard() {
           <li className={`dock-vmix-step ${connected ? "is-done" : ""}`}>
             <span className="dock-vmix-step__mark">{connected ? <Icon name="check" size={12} /> : "1"}</span>
             <div className="dock-vmix-step__body">
-              <div className="dock-vmix-step__title">vMix is reachable</div>
+              <div className="dock-vmix-step__title">{t("dock.ui.vmixIsReachable", "vMix is reachable")}</div>
               {!connected && (
                 <div className="dock-vmix-step__hint">
-                  Start vMix, open Settings → Web Controller and tick Enable (port {settings.port}).
+                  {t("dock.ui.startVmixOpenSettingsWebControllerAnd", "Start vMix, open Settings → Web Controller and tick Enable (port")}{" "}{settings.port}).
                 </div>
               )}
             </div>
@@ -401,10 +403,10 @@ export default function DockVmixCard() {
           <li className={`dock-vmix-step ${ready ? "is-done" : ""}`}>
             <span className="dock-vmix-step__mark">{ready ? <Icon name="check" size={12} /> : "2"}</span>
             <div className="dock-vmix-step__body">
-              <div className="dock-vmix-step__title">{titlesMode ? "Titles in vMix" : `“${MCE_VMIX_INPUT_NAME}” in vMix`}</div>
+              <div className="dock-vmix-step__title">{titlesMode ? t("dock.ui.titlesInVmix", "Titles in vMix") : t("dock.ui.inVmix", "“{{MCE_VMIX_INPUT_NAME}}” in vMix", { MCE_VMIX_INPUT_NAME })}</div>
               <div className="dock-vmix-step__hint">{vmixInputsHint(settings, ready)}</div>
               {!titlesMode && mce?.input && (
-                <div className="dock-vmix-step__hint">Input {mce.input.number} · Overlay {mce.channel}</div>
+                <div className="dock-vmix-step__hint">{t("dock.ui.input", "Input")}{" "}{mce.input.number}{" "}{t("dock.ui.overlay2", "· Overlay")}{" "}{mce.channel}</div>
               )}
               {titlesMode && connected && (
                 <DockVmixTitles
@@ -424,9 +426,7 @@ export default function DockVmixCard() {
               {titlesMode && needsGraphicsManual && !graphicsInput && (
                 <div className="dock-vmix-manual" role="status">
                   <div className="dock-vmix-step__hint">
-                    This vMix version won&apos;t add Web Browser inputs from outside. For broadcast graphics, add one by
-                    hand: in vMix choose Add Input → Web Browser, paste the link, then name the input
-                    “{MCE_VMIX_GRAPHICS_INPUT_NAME}”.
+                    {t("dock.ui.thisVmixVersionWontAddWebBrowser", "This vMix version won't add Web Browser inputs from outside. For broadcast graphics, add one by hand: in vMix choose Add Input → Web Browser, paste the link, then name the input “")}{MCE_VMIX_GRAPHICS_INPUT_NAME}”.
                   </div>
                   <div className="dock-vmix-linkrow">
                     <code title={graphicsLink}>{graphicsLink || "…"}</code>
@@ -437,7 +437,7 @@ export default function DockVmixCard() {
                       disabled={!graphicsLink}
                     >
                       <Icon name={copiedGraphics ? "check" : "content_copy"} size={13} />
-                      <span>{copiedGraphics ? "Copied" : "Copy"}</span>
+                      <span>{copiedGraphics ? t("dock.ui.copied", "Copied") : t("dock.ui.copy", "Copy")}</span>
                     </button>
                   </div>
                 </div>
@@ -445,8 +445,7 @@ export default function DockVmixCard() {
               {needsManual && !ready && settings.outputMode === "browser" && (
                 <div className="dock-vmix-manual" role="status">
                   <div className="dock-vmix-step__hint">
-                    This vMix version won&apos;t add Web Browser inputs from outside. Add it once by hand: in vMix choose
-                    Add Input → Web Browser, paste the link, then name the input “{MCE_VMIX_INPUT_NAME}”.
+                    {t("dock.ui.thisVmixVersionWontAddWebBrowser2", "This vMix version won't add Web Browser inputs from outside. Add it once by hand: in vMix choose Add Input → Web Browser, paste the link, then name the input “")}{MCE_VMIX_INPUT_NAME}”.
                   </div>
                   <div className="dock-vmix-linkrow">
                     <code title={manualLink}>{manualLink || "…"}</code>
@@ -457,7 +456,7 @@ export default function DockVmixCard() {
                       disabled={!manualLink}
                     >
                       <Icon name={copied ? "check" : "content_copy"} size={13} />
-                      <span>{copied ? "Copied" : "Copy"}</span>
+                      <span>{copied ? t("dock.ui.copied", "Copied") : t("dock.ui.copy", "Copy")}</span>
                     </button>
                   </div>
                 </div>
@@ -471,17 +470,17 @@ export default function DockVmixCard() {
                     disabled={busy}
                   >
                     <Icon name={ready ? "refresh" : "auto_fix_high"} size={13} />
-                    <span>{ready ? "Refresh" : "Set up vMix"}</span>
+                    <span>{ready ? t("dock.ui.refresh", "Refresh") : t("dock.ui.setUpVmix", "Set up vMix")}</span>
                   </button>
                   {anyMceInput && (
                     confirmRemove ? (
                       <span className="dock-vmix-confirm">
-                        <span>Remove MakeChurchEazy&apos;s inputs from vMix?</span>
+                        <span>{t("dock.ui.removeMakechurcheazysInputsFromVmix", "Remove MakeChurchEazy's inputs from vMix?")}</span>
                         <button type="button" className="dock-btn dock-btn--danger dock-btn--sm" onClick={handleRemove} disabled={busy}>
-                          Remove
+                          {t("dock.ui.remove", "Remove")}
                         </button>
                         <button type="button" className="dock-btn dock-btn--ghost dock-btn--sm" onClick={() => setConfirmRemove(false)}>
-                          Cancel
+                          {t("dock.ui.cancel", "Cancel")}
                         </button>
                       </span>
                     ) : (
@@ -492,7 +491,7 @@ export default function DockVmixCard() {
                         disabled={busy}
                       >
                         <Icon name="delete" size={13} />
-                        <span>Remove from vMix</span>
+                        <span>{t("dock.ui.removeFromVmix", "Remove from vMix")}</span>
                       </button>
                     )
                   )}
@@ -513,7 +512,7 @@ export default function DockVmixCard() {
                   onChange={(e) => updateSettings({ autoOverlay: e.target.checked })}
                   data-testid="dock-vmix-auto-overlay"
                 />
-                <span className="dock-vmix-step__title">Show and hide automatically</span>
+                <span className="dock-vmix-step__title">{t("dock.ui.showAndHideAutomatically", "Show and hide automatically")}</span>
               </label>
               <div className="dock-vmix-step__hint">{vmixAutoOverlayHint(settings)}</div>
             </div>

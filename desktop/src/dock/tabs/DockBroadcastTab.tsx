@@ -7,6 +7,8 @@
  * are in dockBroadcastStatus.ts; the forms are in DockBroadcastDialogs.tsx.
  */
 
+import { useTranslation } from "react-i18next";
+import { uiText } from "../../i18n/uiText";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import Icon from "../DockIcon";
 import ModalDialog from "../../components/ModalDialog";
@@ -125,16 +127,16 @@ function MenuList({ label, items, onDone, up = false }: { label: string; items: 
 
 const HOURS_HELP = {
   counting: {
-    title: "How multi-stream hours work",
-    body: "Hours count down only while you are live on two or more channels at once. Streaming to one channel uses none.",
+    get title() { return uiText("dock.ui.howMultiStreamHoursWork", "How multi-stream hours work"); },
+    get body() { return uiText("dock.ui.hoursCountDownOnlyWhileYouAre", "Hours count down only while you are live on two or more channels at once. Streaming to one channel uses none."); },
   },
   unused: {
-    title: "This stream uses no hours",
-    body: "OBS is sending it straight to one channel. Hours count down only while you are live on two or more channels at once.",
+    get title() { return uiText("dock.ui.thisStreamUsesNoHours", "This stream uses no hours"); },
+    get body() { return uiText("dock.ui.obsIsSendingItStraightToOne", "OBS is sending it straight to one channel. Hours count down only while you are live on two or more channels at once."); },
   },
   out: {
-    title: "This month's hours are used up",
-    body: "You can still stream to one channel at a time, which uses no hours.",
+    get title() { return uiText("dock.ui.thisMonthsHoursAreUsedUp", "This month's hours are used up"); },
+    get body() { return uiText("dock.ui.youCanStillStreamToOneChannel", "You can still stream to one channel at a time, which uses no hours."); },
   },
 } as const;
 
@@ -145,7 +147,8 @@ export function HoursHelp({ state, usage, open, onToggle }: {
   open: boolean;
   onToggle: () => void;
 }) {
-  const label = state === "unused" ? "Not using hours" : state === "out" ? "No hours left" : `${usage.formattedRemaining} left`;
+  const { t } = useTranslation();
+  const label = state === "unused" ? t("dock.ui.notUsingHours", "Not using hours") : state === "out" ? t("dock.ui.noHoursLeft", "No hours left") : `${usage.formattedRemaining} left`;
   const periodEnd = getLastServerMultistreamQuota()?.periodEnd;
   const renews = periodEnd
     ? new Date(periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })
@@ -158,7 +161,7 @@ export function HoursHelp({ state, usage, open, onToggle }: {
         onClick={onToggle}
         aria-expanded={open}
         aria-controls="dock-ms-hours-help"
-        title="What does this mean?"
+        title={t("dock.ui.whatDoesThisMean", "What does this mean?")}
       >
         {label}
         <Icon name="info" size={14} />
@@ -168,7 +171,7 @@ export function HoursHelp({ state, usage, open, onToggle }: {
           <strong>{HOURS_HELP[state].title}</strong>
           <p>{HOURS_HELP[state].body}</p>
           <p className="dock-ms-help__left">
-            {usage.formattedRemaining} of {usage.totalHours}h left this month.{renews ? ` Renews on ${renews}.` : ""}
+            {t("dock.ui.hoursLeftThisMonth", "{{left}} of {{total}}h left this month.", { left: usage.formattedRemaining, total: usage.totalHours })}{renews ? t("dock.ui.renewsOn", " Renews on {{renews}}.", { renews }) : ""}
           </p>
         </div>
       )}
@@ -184,6 +187,7 @@ type OpenDialog =
   | null;
 
 export default function DockBroadcastTab() {
+  const { t } = useTranslation();
   const [store, setStore] = useState<BroadcastStoreState>(loadBroadcastStore);
   const [obsConnected, setObsConnected] = useState(dockObsClient.isConnected);
   const [isStreaming, setIsStreaming] = useState(false);
@@ -213,7 +217,7 @@ export default function DockBroadcastTab() {
   useEffect(() => {
     const onExhausted = () => {
       setStatusMessage({
-        text: "This month's multi-stream hours are used up. This broadcast keeps going; next time OBS will stream to one destination.",
+        text: t("dock.ui.thisMonthsMultiStreamHoursAreUsed", "This month's multi-stream hours are used up. This broadcast keeps going; next time OBS will stream to one destination."),
         type: "error",
       });
     };
@@ -356,9 +360,9 @@ export default function DockBroadcastTab() {
     setStore(updated);
     const profile = updated.profiles.find((p) => p.id === profileId);
     if (profile) {
-      showToast(`Switched to ${profile.nickname}`, "info");
+      showToast(t("dock.ui.switchedTo", "Switched to {{nickname}}", { nickname: profile.nickname }), "info");
     }
-  }, [showToast]);
+  }, [showToast, t]);
 
   // Picking another profile asks first ("Switch to …?"), unless the person ticked "Remember my choice".
   const requestSelectPerson = useCallback((profileId: string) => {
@@ -381,13 +385,13 @@ export default function DockBroadcastTab() {
   // Apply a channel's key to OBS (connects first then syncs)
   const handleApplyChannelToObs = useCallback(async (channel: BroadcastChannel, personName: string) => {
     if (!channel.streamKey.trim()) {
-      showToast(`Stream key for "${channel.name}" is empty. Please enter your stream key first.`, "error");
+      showToast(t("dock.ui.streamKeyForIsEmptyPleaseEnter", "Stream key for \"{{name}}\" is empty. Please enter your stream key first.", { name: channel.name }), "error");
       return;
     }
     setIsSyncing(true);
     try {
       if (!dockObsClient.isConnected) {
-        showToast("Connecting to OBS Studio...", "info");
+        showToast(t("dock.ui.connectingToObsStudio", "Connecting to OBS Studio..."), "info");
       }
       const res = await syncChannelToObs(
         channel,
@@ -402,12 +406,12 @@ export default function DockBroadcastTab() {
         showToast(res.message, "error");
       }
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || "Unknown error";
-      showToast(`Failed to sync with OBS: ${msg}`, "error");
+      const msg = (err as { message?: string })?.message || t("dock.ui.unknownError", "Unknown error");
+      showToast(t("dock.ui.failedToSyncWithObs", "Failed to sync with OBS: {{msg}}", { msg }), "error");
     } finally {
       setIsSyncing(false);
     }
-  }, [activeProfile?.id, showToast]);
+  }, [activeProfile?.id, showToast, t]);
 
   // Apply the primary enabled channel of the active person to OBS (connects first then syncs)
   const handleApplyActivePersonToObs = useCallback(async () => {
@@ -415,7 +419,7 @@ export default function DockBroadcastTab() {
     setIsSyncing(true);
     try {
       if (!dockObsClient.isConnected) {
-        showToast("Connecting to OBS Studio...", "info");
+        showToast(t("dock.ui.connectingToObsStudio", "Connecting to OBS Studio..."), "info");
       }
       const res = await syncProfileToObs(activeProfile, dockObsClient, store);
       if (res.success) {
@@ -425,20 +429,20 @@ export default function DockBroadcastTab() {
         showToast(res.message, "error");
       }
     } catch (err: unknown) {
-      const msg = (err as { message?: string })?.message || "Unknown error";
-      showToast(`Failed to sync profile with OBS: ${msg}`, "error");
+      const msg = (err as { message?: string })?.message || t("dock.ui.unknownError", "Unknown error");
+      showToast(t("dock.ui.failedToSyncProfileWithObs", "Failed to sync profile with OBS: {{msg}}", { msg }), "error");
     } finally {
       setIsSyncing(false);
     }
-  }, [activeProfile, showToast, store]);
+  }, [activeProfile, showToast, store, t]);
 
   // Toggle Stream in OBS
   const toggleStream = async () => {
     if (!dockObsClient.isConnected) {
-      showToast("Connecting to OBS Studio...", "info");
+      showToast(t("dock.ui.connectingToObsStudio", "Connecting to OBS Studio..."), "info");
       const conn = await ensureObsConnected();
       if (!conn.connected) {
-        showToast("Could not connect to OBS. Please ensure OBS Studio is open on this computer with WebSocket enabled.", "error");
+        showToast(t("dock.ui.couldNotConnectToObsPleaseEnsure", "Could not connect to OBS. Please ensure OBS Studio is open on this computer with WebSocket enabled."), "error");
         return;
       }
       setObsConnected(true);
@@ -447,7 +451,7 @@ export default function DockBroadcastTab() {
       if (isStreaming) {
         await dockObsClient.stopStream();
         setIsStreaming(false);
-        showToast("Stopped live stream.", "info");
+        showToast(t("dock.ui.stoppedLiveStream", "Stopped live stream."), "info");
       } else {
         // Point OBS at this profile's destinations first. If multi-streaming isn't possible
         // (plan, hours, engine), this falls back to the main destination and says so.
@@ -462,7 +466,7 @@ export default function DockBroadcastTab() {
         }
         await dockObsClient.startStream();
         setIsStreaming(true);
-        showToast(warning ? `Live. ${warning}` : "Live stream started in OBS!", warning ? "info" : "success");
+        showToast(warning ? t("dock.ui.live3", "Live. {{warning}}", { warning }) : t("dock.ui.liveStreamStartedInObs", "Live stream started in OBS!"), warning ? "info" : "success");
       }
     } catch (err: unknown) {
       console.error("[BroadcastTab] Stream toggle error:", err);
@@ -471,12 +475,12 @@ export default function DockBroadcastTab() {
         void reportMultistreamError({
           stage: "obs_stream",
           code: "OBS_STREAM_TOGGLE_FAILED",
-          message: "OBS could not start or stop the multi-stream session.",
+          message: t("dock.ui.obsCouldNotStartOrStopThe", "OBS could not start or stop the multi-stream session."),
           profileName: activeProfile?.nickname || activeProfile?.name || "",
           channels: channels.map((channel) => ({ name: channel.name, platform: channel.platform })),
         });
       }
-      showToast("Failed to start/stop stream in OBS. Check OBS settings.", "error");
+      showToast(t("dock.ui.failedToStartStopStreamInObs", "Failed to start/stop stream in OBS. Check OBS settings."), "error");
     }
   };
 
@@ -498,8 +502,8 @@ export default function DockBroadcastTab() {
     try {
       const conn = await ensureObsConnected();
       setObsConnected(conn.connected);
-      if (conn.connected) showToast("Connected to OBS.", "success");
-      else showToast("Could not connect to OBS. Open OBS and turn on its WebSocket server (Tools → WebSocket Server Settings).", "error");
+      if (conn.connected) showToast(t("dock.ui.connectedToObs", "Connected to OBS."), "success");
+      else showToast(t("dock.ui.couldNotConnectToObsOpenObs", "Could not connect to OBS. Open OBS and turn on its WebSocket server (Tools → WebSocket Server Settings)."), "error");
     } finally {
       setIsConnecting(false);
     }
@@ -512,39 +516,39 @@ export default function DockBroadcastTab() {
     if (dialog?.kind !== "channel") return;
     if (dialog.channel) updateChannel(dialog.profileId, dialog.channel.id, values);
     else addChannelToProfile(dialog.profileId, { ...values, enabled: true });
-    showToast(dialog.channel ? `Saved ${values.name}` : `Added ${values.name}`, "success");
+    showToast(dialog.channel ? t("dock.ui.saved", "Saved {{name}}", { name: values.name }) : t("dock.ui.added", "Added {{name}}", { name: values.name }), "success");
     setDialog(null);
   };
 
   const saveProfile = (values: ProfileFormValues) => {
     if (dialog?.kind !== "profile") return;
     updatePersonProfile(dialog.profile.id, values);
-    showToast(`Saved ${values.nickname}`, "success");
+    showToast(t("dock.ui.saved2", "Saved {{nickname}}", { nickname: values.nickname }), "success");
     setDialog(null);
   };
 
   const confirmRemoval = () => {
     if (dialog?.kind === "delete-profile") {
       deletePersonProfile(dialog.profile.id);
-      showToast(`Deleted ${dialog.profile.nickname}`, "info");
+      showToast(t("dock.ui.deleted", "Deleted {{nickname}}", { nickname: dialog.profile.nickname }), "info");
     } else if (dialog?.kind === "delete-channel") {
       deleteChannel(dialog.profileId, dialog.channel.id);
-      showToast(`Deleted ${dialog.channel.name}`, "info");
+      showToast(t("dock.ui.deleted2", "Deleted {{name}}", { name: dialog.channel.name }), "info");
     }
     setDialog(null);
   };
 
   // While OBS is starting, live or stopping, the profile and its channels stay as they are.
   const locked = isStreaming || streamBusy !== null;
-  const lockedTitle = "You can change this after the stream stops";
+  const lockedTitle = t("dock.ui.youCanChangeThisAfterTheStream", "You can change this after the stream stops");
   const toggleMenu = (id: string) => setOpenMenu((current) => (current === id ? null : id));
   const closeMenu = () => setOpenMenu(null);
 
   if (!activeProfile) {
     return (
       <div className="dock-ms">
-        <h2 className="dock-ms__title">Multi-Stream</h2>
-        <p className="dock-ms__empty">No profiles yet. Add one on the Multi-Stream page in the app.</p>
+        <h2 className="dock-ms__title">{t("dock.ui.multiStream", "Multi-Stream")}</h2>
+        <p className="dock-ms__empty">{t("dock.ui.noProfilesYetAddOneOnThe", "No profiles yet. Add one on the Multi-Stream page in the app.")}</p>
       </div>
     );
   }
@@ -565,7 +569,7 @@ export default function DockBroadcastTab() {
   switch (status.action) {
     case "stop":
       primary = {
-        label: streamBusy === "stopping" ? "Stopping…" : "Stop live stream",
+        label: streamBusy === "stopping" ? t("dock.ui.stopping", "Stopping…") : t("dock.ui.stopLiveStream", "Stop live stream"),
         icon: "stop_circle",
         busy: streamBusy !== null,
         danger: true,
@@ -573,17 +577,17 @@ export default function DockBroadcastTab() {
       };
       break;
     case "connect":
-      primary = { label: isConnecting ? "Connecting…" : "Connect to OBS", icon: "link", busy: isConnecting, run: () => void connectObs() };
+      primary = { label: isConnecting ? t("dock.ui.connecting", "Connecting…") : t("dock.ui.connectToObs", "Connect to OBS"), icon: "link", busy: isConnecting, run: () => void connectObs() };
       break;
     case "add-channel":
-      primary = { label: "Add a channel", icon: "add", run: () => openChannelDialog(activeProfile.id, null) };
+      primary = { label: t("dock.ui.addAChannel", "Add a channel"), icon: "add", run: () => openChannelDialog(activeProfile.id, null) };
       break;
     case "add-key":
-      primary = { label: "Add stream key", icon: "lock", run: () => openChannelDialog(activeProfile.id, status.channelNeedingKey ?? null, true) };
+      primary = { label: t("dock.ui.addStreamKey", "Add stream key"), icon: "lock", run: () => openChannelDialog(activeProfile.id, status.channelNeedingKey ?? null, true) };
       break;
     default:
       primary = {
-        label: streamBusy === "starting" ? "Starting…" : "Start live stream",
+        label: streamBusy === "starting" ? t("dock.ui.starting", "Starting…") : t("dock.ui.startLiveStream", "Start live stream"),
         icon: "play_arrow",
         busy: streamBusy !== null,
         disabled: status.action === "blocked" || isSyncing,
@@ -594,9 +598,9 @@ export default function DockBroadcastTab() {
   let hours: ReactNode;
   if (!allocation.allowed) {
     hours = (
-      <button type="button" className="dock-ms__link" onClick={() => showUpgradeModal(UPGRADE_MESSAGE)} title="The Free plan streams to one channel at a time. Upgrade for multi-streaming.">
+      <button type="button" className="dock-ms__link" onClick={() => showUpgradeModal(UPGRADE_MESSAGE)} title={t("dock.ui.theFreePlanStreamsToOneChannel", "The Free plan streams to one channel at a time. Upgrade for multi-streaming.")}>
         <Icon name="lock" size={14} />
-        1 channel
+        {t("dock.ui.1Channel", "1 channel")}
       </button>
     );
   } else {
@@ -614,7 +618,7 @@ export default function DockBroadcastTab() {
   return (
     <div className="dock-ms">
       <header className="dock-ms__header">
-        <h2 className="dock-ms__title">Multi-Stream</h2>
+        <h2 className="dock-ms__title">{t("dock.ui.multiStream", "Multi-Stream")}</h2>
         <div className="dock-ms__menu-anchor" data-ms-menu>
           <button
             type="button"
@@ -622,19 +626,19 @@ export default function DockBroadcastTab() {
             onClick={() => toggleMenu("settings")}
             aria-haspopup="menu"
             aria-expanded={openMenu === "settings"}
-            aria-label="Multi-Stream settings"
-            title="Multi-Stream settings"
+            aria-label={t("dock.ui.multiStreamSettings", "Multi-Stream settings")}
+            title={t("dock.ui.multiStreamSettings", "Multi-Stream settings")}
           >
             <Icon name="settings" size={18} />
           </button>
           {openMenu === "settings" && (
             <MenuList
-              label="Multi-Stream settings"
+              label={t("dock.ui.multiStreamSettings", "Multi-Stream settings")}
               onDone={closeMenu}
               items={[
                 {
                   key: "edit",
-                  label: `Edit ${activeProfile.nickname}`,
+                  label: t("dock.ui.edit2", "Edit {{nickname}}", { nickname: activeProfile.nickname }),
                   icon: "edit",
                   disabled: locked,
                   title: locked ? lockedTitle : undefined,
@@ -643,18 +647,18 @@ export default function DockBroadcastTab() {
                 ...(readSkipSwitchConfirm()
                   ? [{
                       key: "ask",
-                      label: "Ask before switching profile",
+                      label: t("dock.ui.askBeforeSwitchingProfile", "Ask before switching profile"),
                       icon: "check_circle",
                       run: () => {
                         writeSkipSwitchConfirm(false);
-                        showToast("You will be asked before switching profile.", "info");
+                        showToast(t("dock.ui.youWillBeAskedBeforeSwitchingProfile", "You will be asked before switching profile."), "info");
                       },
                     }]
                   : []),
                 ...(store.profiles.length > 1
                   ? [{
                       key: "delete",
-                      label: `Delete ${activeProfile.nickname}`,
+                      label: t("dock.ui.delete2", "Delete {{nickname}}", { nickname: activeProfile.nickname }),
                       icon: "delete",
                       danger: true,
                       disabled: locked,
@@ -670,12 +674,12 @@ export default function DockBroadcastTab() {
 
       <div className="dock-ms__connection">
         <span className={`dock-ms__status-dot${obsConnected ? " dock-ms__status-dot--on" : ""}`} aria-hidden="true" />
-        <span className="dock-ms__connection-text">{obsConnected ? "OBS connected" : "OBS not connected"}</span>
+        <span className="dock-ms__connection-text">{obsConnected ? t("dock.ui.obsConnected", "OBS connected") : t("dock.ui.obsNotConnected", "OBS not connected")}</span>
         {hours}
       </div>
 
       <section className="dock-ms__section" aria-labelledby="dock-ms-profile-label">
-        <span className="dock-ms__label" id="dock-ms-profile-label">Profile</span>
+        <span className="dock-ms__label" id="dock-ms-profile-label">{t("dock.ui.profile", "Profile")}</span>
         <div className="dock-ms__picker" data-ms-menu>
           <button
             type="button"
@@ -692,7 +696,7 @@ export default function DockBroadcastTab() {
             <Icon name="expand_more" size={16} />
           </button>
           {openMenu === "profile" && (
-            <div className="dock-ms-menu dock-ms-menu--full" role="menu" aria-label="Profiles">
+            <div className="dock-ms-menu dock-ms-menu--full" role="menu" aria-label={t("dock.ui.profiles", "Profiles")}>
               {store.profiles.map((p) => {
                 const ready = getReadyChannels(p).length;
                 const selected = p.id === activeProfile.id;
@@ -711,13 +715,13 @@ export default function DockBroadcastTab() {
                     <ProfileAvatar profile={p} />
                     <span className="dock-ms-menu__copy">
                       <span className="dock-ms-menu__name">{p.nickname}</span>
-                      <span className="dock-ms-menu__meta">{ready === 0 ? "No channel ready" : `${ready} channel${ready === 1 ? "" : "s"} ready`}</span>
+                      <span className="dock-ms-menu__meta">{ready === 0 ? t("dock.ui.noChannelReady", "No channel ready") : t("dock.ui.channelsReady", "Channels ready: {{total}}", { total: ready })}</span>
                     </span>
                     {selected && <Icon name="check" size={16} />}
                   </button>
                 );
               })}
-              <p className="dock-ms-menu__hint">Add profiles on the Multi-Stream page in the app.</p>
+              <p className="dock-ms-menu__hint">{t("dock.ui.addProfilesOnTheMultiStreamPage", "Add profiles on the Multi-Stream page in the app.")}</p>
             </div>
           )}
         </div>
@@ -725,22 +729,22 @@ export default function DockBroadcastTab() {
 
       <section className="dock-ms__section dock-ms__section--channels" aria-labelledby="dock-ms-channels-title">
         <div className="dock-ms__section-head">
-          <h3 className="dock-ms__section-title" id="dock-ms-channels-title">Channels</h3>
+          <h3 className="dock-ms__section-title" id="dock-ms-channels-title">{t("dock.ui.channels", "Channels")}</h3>
           <button
             type="button"
             className="dock-ms__link dock-ms__link--add"
             onClick={() => openChannelDialog(activeProfile.id, null)}
             disabled={locked}
-            aria-label="Add channel"
-            title={locked ? lockedTitle : "Add channel"}
+            aria-label={t("dock.ui.addChannel", "Add channel")}
+            title={locked ? lockedTitle : t("dock.ui.addChannel", "Add channel")}
           >
             <Icon name="add" size={14} />
-            Add
+            {t("dock.ui.add", "Add")}
           </button>
         </div>
 
         {activeProfile.channels.length === 0 ? (
-          <p className="dock-ms__empty">No channels yet. Add YouTube, Facebook or another platform. The ones you switch on go live together.</p>
+          <p className="dock-ms__empty">{t("dock.ui.noChannelsYetAddYoutubeFacebookOr", "No channels yet. Add YouTube, Facebook or another platform. The ones you switch on go live together.")}</p>
         ) : (
           <ul className="dock-ms__channels">
             {activeProfile.channels.map((ch, index) => {
@@ -758,9 +762,9 @@ export default function DockBroadcastTab() {
                         className="dock-ms__key-link"
                         onClick={() => openChannelDialog(activeProfile.id, ch, true)}
                         disabled={locked}
-                        aria-label={`Add stream key for ${ch.name}`}
+                        aria-label={t("dock.ui.addStreamKeyFor", "Add stream key for {{name}}", { name: ch.name })}
                       >
-                        Add stream key
+                        {t("dock.ui.addStreamKey", "Add stream key")}
                       </button>
                     ) : note ? (
                       <span className={`dock-ms__channel-note dock-ms__channel-note--${note.tone}`}>{note.text}</span>
@@ -770,10 +774,10 @@ export default function DockBroadcastTab() {
                     type="button"
                     role="switch"
                     aria-checked={ch.enabled}
-                    aria-label={`Stream to ${ch.name}`}
+                    aria-label={t("dock.ui.streamTo", "Stream to {{name}}", { name: ch.name })}
                     className="dock-ms__switch-pill"
                     disabled={locked}
-                    title={locked ? lockedTitle : ch.enabled ? "On: this channel goes live" : "Off: this channel does not go live"}
+                    title={locked ? lockedTitle : ch.enabled ? t("dock.ui.onThisChannelGoesLive", "On: this channel goes live") : t("dock.ui.offThisChannelDoesNotGoLive", "Off: this channel does not go live")}
                     onClick={() => setStore(toggleChannelEnabled(activeProfile.id, ch.id))}
                   >
                     <span className="dock-ms__switch-dot" />
@@ -786,8 +790,8 @@ export default function DockBroadcastTab() {
                       disabled={locked}
                       aria-haspopup="menu"
                       aria-expanded={openMenu === menuId}
-                      aria-label={`More for ${ch.name}`}
-                      title={locked ? lockedTitle : "More"}
+                      aria-label={t("dock.ui.moreFor", "More for {{name}}", { name: ch.name })}
+                      title={locked ? lockedTitle : t("dock.ui.more", "More")}
                     >
                       <Icon name="more_vert" size={16} />
                     </button>
@@ -799,22 +803,22 @@ export default function DockBroadcastTab() {
                         items={[
                           {
                             key: "key",
-                            label: keySet ? "Change stream key" : "Add stream key",
+                            label: keySet ? t("dock.ui.changeStreamKey", "Change stream key") : t("dock.ui.addStreamKey", "Add stream key"),
                             icon: "lock",
                             run: () => openChannelDialog(activeProfile.id, ch, true),
                           },
-                          { key: "edit", label: "Edit channel", icon: "edit", run: () => openChannelDialog(activeProfile.id, ch) },
+                          { key: "edit", label: t("dock.ui.editChannel", "Edit channel"), icon: "edit", run: () => openChannelDialog(activeProfile.id, ch) },
                           {
                             key: "only",
-                            label: "Send only this to OBS",
+                            label: t("dock.ui.sendOnlyThisToObs", "Send only this to OBS"),
                             icon: "send",
                             disabled: !keySet || isSyncing,
-                            title: keySet ? "Sets OBS to stream to this channel only, for when you press Start in OBS" : "Add a stream key first",
+                            title: keySet ? t("dock.ui.setsObsToStreamToThisChannel", "Sets OBS to stream to this channel only, for when you press Start in OBS") : t("dock.ui.addAStreamKeyFirst", "Add a stream key first"),
                             run: () => void handleApplyChannelToObs(ch, activeProfile.nickname),
                           },
                           {
                             key: "delete",
-                            label: "Delete channel",
+                            label: t("dock.ui.deleteChannel", "Delete channel"),
                             icon: "delete",
                             danger: true,
                             run: () => setDialog({ kind: "delete-channel", profileId: activeProfile.id, channel: ch }),
@@ -849,7 +853,7 @@ export default function DockBroadcastTab() {
         {status.detail && <p className="dock-ms__detail">{status.detail}</p>}
         {status.offerUpgrade && (
           <button type="button" className="dock-ms__link dock-ms__link--center" onClick={() => showUpgradeModal(UPGRADE_MESSAGE)}>
-            See plans
+            {t("dock.ui.seePlans", "See plans")}
           </button>
         )}
 
@@ -871,14 +875,14 @@ export default function DockBroadcastTab() {
           disabled={!canSync}
           title={
             isStreaming
-              ? status.canUpdateLive ? "Send the changed channels now. The stream keeps running." : "OBS is live with these channels"
+              ? status.canUpdateLive ? t("dock.ui.sendTheChangedChannelsNowTheStream", "Send the changed channels now. The stream keeps running.") : t("dock.ui.obsIsLiveWithTheseChannels", "OBS is live with these channels")
               : status.needsSync
-              ? "OBS does not have these channels yet. Start live stream sends them for you; sync now if you start from OBS itself."
-              : "OBS has these channels"
+              ? t("dock.ui.obsDoesNotHaveTheseChannelsYet", "OBS does not have these channels yet. Start live stream sends them for you; sync now if you start from OBS itself.")
+              : t("dock.ui.obsHasTheseChannels", "OBS has these channels")
           }
         >
           <Icon name="sync" size={14} className={isSyncing ? "dock-spin" : undefined} />
-          <span>{isSyncing ? "Syncing…" : status.canUpdateLive ? "Update live channels" : "Sync with OBS"}</span>
+          <span>{isSyncing ? t("dock.ui.syncing", "Syncing…") : status.canUpdateLive ? t("dock.ui.updateLiveChannels", "Update live channels") : t("dock.ui.syncWithObs", "Sync with OBS")}</span>
         </button>
       </footer>
 
@@ -892,11 +896,11 @@ export default function DockBroadcastTab() {
         <ModalDialog
           tone="danger"
           icon={<Trash2 size={26} />}
-          title={dialog.kind === "delete-profile" ? "Delete profile?" : "Delete channel?"}
+          title={dialog.kind === "delete-profile" ? t("dock.ui.deleteProfile", "Delete profile?") : t("dock.ui.deleteChannel2", "Delete channel?")}
           actions={[
-            { label: "Cancel", variant: "ghost", autoFocus: true, onClick: () => setDialog(null) },
+            { label: t("dock.ui.cancel", "Cancel"), variant: "ghost", autoFocus: true, onClick: () => setDialog(null) },
             {
-              label: dialog.kind === "delete-profile" ? "Delete profile" : "Delete channel",
+              label: dialog.kind === "delete-profile" ? t("dock.ui.deleteProfile2", "Delete profile") : t("dock.ui.deleteChannel", "Delete channel"),
               variant: "danger",
               icon: <Trash2 size={14} />,
               onClick: confirmRemoval,
@@ -907,8 +911,8 @@ export default function DockBroadcastTab() {
         >
           <p>
             {dialog.kind === "delete-profile"
-              ? `"${dialog.profile.nickname}" and all its channels will be deleted.`
-              : `"${dialog.channel.name}" and its stream key will be deleted from this profile.`}
+              ? t("dock.ui.andAllItsChannelsWillBeDeleted", "\"{{nickname}}\" and all its channels will be deleted.", { nickname: dialog.profile.nickname })
+              : t("dock.ui.andItsStreamKeyWillBeDeleted", "\"{{name}}\" and its stream key will be deleted from this profile.", { name: dialog.channel.name })}
           </p>
         </ModalDialog>
       )}
@@ -916,7 +920,7 @@ export default function DockBroadcastTab() {
         <ModalDialog
           tone="brand"
           icon={null}
-          title={`Switch to ${switchTarget.nickname}?`}
+          title={t("dock.ui.switchTo", "Switch to {{nickname}}?", { nickname: switchTarget.nickname })}
           extra={
             <>
               <div className="dock-ms-switch">
@@ -926,18 +930,18 @@ export default function DockBroadcastTab() {
               </div>
               <label className="dock-ms-switch__remember">
                 <input type="checkbox" checked={rememberSwitch} onChange={(e) => setRememberSwitch(e.target.checked)} />
-                <span>Don't ask again</span>
+                <span>{t("dock.ui.dontAskAgain", "Don't ask again")}</span>
               </label>
             </>
           }
           actions={[
-            { label: "Cancel", variant: "ghost", onClick: () => setPendingSwitchId(null) },
-            { label: "Switch profile", variant: "primary", autoFocus: true, onClick: confirmSwitchPerson },
+            { label: t("dock.ui.cancel", "Cancel"), variant: "ghost", onClick: () => setPendingSwitchId(null) },
+            { label: t("dock.ui.switchProfile", "Switch profile"), variant: "primary", autoFocus: true, onClick: confirmSwitchPerson },
           ]}
           onClose={() => setPendingSwitchId(null)}
           zIndex={10002}
         >
-          <p>This loads the channels for <strong>{switchTarget.nickname}</strong>. OBS gets them when you start or sync.</p>
+          <p>{t("dock.ui.thisLoadsTheChannelsFor", "This loads the channels for")}{" "}<strong>{switchTarget.nickname}</strong>{t("dock.ui.obsGetsThemWhenYouStartOr", ". OBS gets them when you start or sync.")}</p>
         </ModalDialog>
       )}
     </div>

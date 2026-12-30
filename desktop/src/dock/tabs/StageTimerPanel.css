@@ -139,6 +139,26 @@
   border-color: var(--timer-edge);
 }
 
+/* Icon first. The word is there only when there is room for the longest one. */
+.stage-timer__card { container-type: inline-size; }
+
+.stage-timer__buttons .stage-timer__action {
+  gap: 6px;
+  min-height: 40px;
+}
+
+.stage-timer__action > :first-child { flex: none; }
+
+.stage-timer__action-label {
+  display: none;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+@container (min-width: 440px) {
+  .stage-timer__action-label { display: inline; }
+}
+
 /* The one thing to press on a timer that is not on screen. */
 .stage-timer .stage-timer__buttons .stage-timer__go {
   gap: 8px;

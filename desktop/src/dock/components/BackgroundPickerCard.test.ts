@@ -826,9 +826,9 @@ describe("Active OBS Bible overlay wiring", () => {
 
   it("opens compare layout preset and gap controls from a compact icon trigger", () => {
     expect(backgroundPickerSource).toContain("function CompareLayoutPopover");
-    expect(backgroundPickerSource).toContain("aria-label=\"Layout and gap\"");
-    expect(backgroundPickerSource).toContain("label=\"Gap between columns\"");
-    expect(backgroundPickerSource).toContain("label=\"Background\"");
+    expect(backgroundPickerSource).toContain('aria-label={t("dock.ui.layoutAndGap", "Layout and gap")}');
+    expect(backgroundPickerSource).toContain('label={t("dock.ui.gapBetweenColumns", "Gap between columns")}');
+    expect(backgroundPickerSource).toContain('label={t("dock.ui.background", "Background")}');
     expect(backgroundPickerSource).not.toContain("label=\"Layout preset\"");
   });
 
@@ -876,8 +876,8 @@ describe("Active OBS Bible overlay wiring", () => {
     const comparePanelSource = backgroundPickerSource.slice(comparePanelStart, comparePanelEnd);
 
     expect(comparePanelSource).toContain('className="dtb-compare-style-grid"');
-    expect(comparePanelSource).toContain('label="Font weight"');
-    expect(comparePanelSource).toContain('label="Text alignment"');
+    expect(comparePanelSource).toContain('label={t("dock.ui.fontWeight", "Font weight")}');
+    expect(comparePanelSource).toContain('label={t("dock.ui.textAlignment", "Text alignment")}');
     expect(comparePanelSource).toContain("getCompareWeightOptions()");
     expect(comparePanelSource).toContain("getCompareAlignOptions()");
   });
@@ -1318,8 +1318,7 @@ describe("Quick Settings modal redesign", () => {
     expect(syncPanelSource).toContain('t("dock.savingAllHint", "Applies to every supported tab and scene.")');
 
     // Dynamic current hint
-    expect(syncPanelSource).toContain('t("dock.savingCurrentHint"');
-    expect(syncPanelSource).toContain('Applies only to');
+    expect(syncPanelSource).toContain("{currentScopeHint}");
 
     // Custom section has Tabs (Bible, Worship, Notes) and Scenes (Full Screen, Lower-Third)
     expect(syncPanelSource).toContain('t("dock.tabs", "Tabs")');

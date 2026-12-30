@@ -1,3 +1,4 @@
+import { uiText } from "../../i18n/uiText";
 import { Camera, X, ImagePlus, RotateCcw } from "../../components/icons/NativeIcons";
 /**
  * DockLowerThirdEditor.tsx — Full-featured lower-third editor for the Dock
@@ -109,10 +110,10 @@ interface DockLTEditorProps {
 type LTAppearanceColorKey = "bgColor" | "textColor" | "infoColor" | "accentColor";
 
 const LT_APPEARANCE_COLOR_CONTROLS: Array<{ key: LTAppearanceColorKey; label: string; fallback: string }> = [
-  { key: "bgColor", label: "Background", fallback: "#111827" },
-  { key: "textColor", label: "Primary Text", fallback: "#ffffff" },
-  { key: "infoColor", label: "Supporting Text", fallback: "#94a3b8" },
-  { key: "accentColor", label: "Accent", fallback: "#4f46e5" },
+  { key: "bgColor", get label() { return uiText("dock.ui.background", "Background"); }, fallback: "#111827" },
+  { key: "textColor", get label() { return uiText("dock.ui.primaryText", "Primary Text"); }, fallback: "#ffffff" },
+  { key: "infoColor", get label() { return uiText("dock.ui.supportingText", "Supporting Text"); }, fallback: "#94a3b8" },
+  { key: "accentColor", get label() { return uiText("dock.ui.accent", "Accent"); }, fallback: "#4f46e5" },
 ];
 
 function sanitizeLtColor(value: unknown): string | undefined {
@@ -270,7 +271,7 @@ function readFileAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(reader.error || new Error("Unable to read image."));
+    reader.onerror = () => reject(reader.error || new Error(uiText("dock.ui.unableToReadImage", "Unable to read image.")));
     reader.readAsDataURL(file);
   });
 }
@@ -1262,10 +1263,10 @@ export default function DockLowerThirdEditor({
                               <button
                                 type="button"
                                 style={dockFieldResetStyle}
-                                title="Put this box back to its default text"
+                                title={t("dock.ui.putThisBoxBackToItsDefault", "Put this box back to its default text")}
                                 onClick={() => setVariableValues((prev) => ({ ...prev, [v.key]: resetTo }))}
                               >
-                                Reset
+                                {t("dock.ui.reset", "Reset")}
                               </button>
                             )}
                           </span>
@@ -1518,7 +1519,7 @@ export default function DockLowerThirdEditor({
                 }}
               >
                 <RotateCcw size={12} style={{ marginRight: 2 }} />
-                Reset all
+                {t("dock.ui.resetAll", "Reset all")}
               </button>
 
               <ul className="dock-lt-memory-slots">
@@ -1526,7 +1527,7 @@ export default function DockLowerThirdEditor({
                   <li
                     key={idx}
                     className={`dock-lt-slot${activeSlotIndex === idx ? " dock-lt-slot--active" : ""}${slot ? " dock-lt-slot--filled" : " dock-lt-slot--empty"}`}
-                    title={`${slot?.label ? `${slot.label} · ` : ""}Press ${idx + 1}`}
+                    title={`${slot?.label ? `${slot.label} · ` : ""}${t("dock.ui.pressNumber", "Press {{number}}", { number: idx + 1 })}`}
                     onClick={(e) => handleSlotClick(idx, slot, e)}
                     onContextMenu={(e) => handleSlotContextMenu(e, idx)}
                   >
@@ -1541,8 +1542,8 @@ export default function DockLowerThirdEditor({
           type="button"
           className="dock-btn dock-btn--sm dock-lt-preview-btn"
           onClick={() => setShowPreview(true)}
-          title="Preview this lower third with your text and styles (nothing is sent to OBS) · P"
-          aria-label="Preview"
+          title={t("dock.ui.previewThisLowerThirdWithYourText", "Preview this lower third with your text and styles (nothing is sent to OBS) · P")}
+          aria-label={t("dock.ui.preview2", "Preview")}
         >
           <Icon name="visibility" size={16} />
         </button>
@@ -1563,7 +1564,7 @@ export default function DockLowerThirdEditor({
             className={`dock-btn dock-btn--sm dock-lt-out-btn ${sending ? "dock-btn--loading" : ""}`}
             onClick={handleAnimateOut}
             disabled={sending}
-            title={`${t("lowerThird.animateOut")} · ${PRIMARY_KEY_LABEL}+Shift+Enter`}>
+            title={t("dock.ui.shiftEnter", "{{animateOut}} · {{PRIMARY_KEY_LABEL}}+Shift+Enter", { animateOut: t("lowerThird.animateOut"), PRIMARY_KEY_LABEL })}>
             <Icon name="movie" size={16} />
             <span>{t("lowerThird.animateOut")}</span>
           </button>

@@ -312,7 +312,7 @@ export default function DockMotionControls({
                 {speedField}
                 <div className="dock-lt-style__wide">
                   <label htmlFor="dock-motion-per">
-                    {t("lowerThird.secondsPer", { defaultValue: "Seconds per {{noun}}", noun: cycleInfo.noun })}
+                    {t("lowerThird.secondsPerPlatform", "Seconds per platform")}
                   </label>
                   <input
                     id="dock-motion-per"
@@ -327,10 +327,9 @@ export default function DockMotionControls({
                 <p className="dock-lt-style__wide dock-lt-style__hint">
                   {cycles === 0
                     ? t("lowerThird.cyclesLoopHint", "Keeps looping until Animate out")
-                    : t("lowerThird.cyclesSummary", {
-                        defaultValue: "{{items}} {{noun}} × {{per}}s = {{cycle}} a cycle · about {{total}} in total",
+                    : t("lowerThird.cyclesSummaryPlatforms", {
+                        defaultValue: "Platforms: {{items}} × {{per}}s = {{cycle}} a cycle · about {{total}} in total",
                         items: cycleInfo.items,
-                        noun: cycleInfo.items === 1 ? cycleInfo.noun : `${cycleInfo.noun}s`,
                         per: cycleInfo.secondsPerItem,
                         cycle: formatSeconds(cycleInfo.cycleSeconds),
                         total: formatSeconds(cycleInfo.cycleSeconds * cycles),

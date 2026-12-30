@@ -103,8 +103,8 @@ export default function DockObsConnectModal() {
       extra={
         <>
           <ol className="dock-obs-connect__steps">
-            <li>{t("obsConnect.stepOpen", "In OBS, open")} <strong>Tools → WebSocket Server Settings</strong> {t("obsConnect.stepEnable", "and turn on the server.")}</li>
-            <li>{t("obsConnect.stepAuth", "Turn off")} <strong>Enable Authentication</strong>{t("obsConnect.stepAuthOr", ", or type its password here.")}</li>
+            <li>{t("obsConnect.stepOpen", "In OBS, open")} <strong>{t("dock.ui.toolsWebsocketServerSettings", "Tools → WebSocket Server Settings")}</strong> {t("obsConnect.stepEnable", "and turn on the server.")}</li>
+            <li>{t("obsConnect.stepAuth", "Turn off")} <strong>{t("dock.ui.enableAuthentication", "Enable Authentication")}</strong>{t("obsConnect.stepAuthOr", ", or type its password here.")}</li>
           </ol>
           <form className="dock-obs-connect__form" onSubmit={submit}>
             <div className="dock-obs-connect__fields">

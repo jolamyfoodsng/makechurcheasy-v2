@@ -1,3 +1,5 @@
+import { uiText } from "../../i18n/uiText";
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState, type Ref } from "react";
 import Icon from "../DockIcon";
 import type { VerseAiChipVerse } from "../dockVerseAi";
@@ -21,10 +23,10 @@ interface DockVerseAiBarProps {
 }
 
 function statusLabel(status: VerseAiActivity["status"]): string {
-  if (status === "listening") return "Listening";
-  if (status === "starting") return "Starting";
+  if (status === "listening") return uiText("dock.ui.listening", "Listening");
+  if (status === "starting") return uiText("dock.ui.starting2", "Starting");
   if (status === "off") return "Off";
-  return "App offline";
+  return uiText("dock.ui.appOffline", "App offline");
 }
 
 /**
@@ -32,6 +34,7 @@ function statusLabel(status: VerseAiActivity["status"]): string {
  * chevron opens and closes the suggestions drop-down. A dot shows whether it is listening.
  */
 export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, onOpenPanel, verses, shownKeys, onProject, levelRef }: DockVerseAiBarProps) {
+  const { t } = useTranslation();
   const heard = activity.recent.length;
   const live = activity.status === "listening" || activity.status === "starting";
   return (
@@ -42,16 +45,16 @@ export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, o
         className={`dock-verse-ai-bar__title${live ? " dock-verse-ai-bar__title--live" : ""}`}
         onClick={onToggleOpen}
         aria-expanded={open}
-        aria-label={`Verse AI, ${statusLabel(activity.status)}${heard > 0 ? `, ${heard} heard` : ""}`}
-        title={`Verse AI: ${statusLabel(activity.status)}`}
+        aria-label={`Verse AI, ${statusLabel(activity.status)}${heard > 0 ? `, ${t("dock.ui.versesHeard", "{{total}} heard", { total: heard })}` : ""}`}
+        title={t("dock.ui.verseAi2", "Verse AI: {{status}}", { status: statusLabel(activity.status) })}
         data-testid="dock-verse-ai-title"
       >
         <Icon name="graphic_eq" size={14} className="dock-verse-ai-bar__icon" />
-        <span className="dock-verse-ai-bar__name">AI</span>
+        <span className="dock-verse-ai-bar__name">{t("dock.ui.ai", "AI")}</span>
         {heard > 0 && <span className="dock-verse-ai-bar__badge" data-testid="dock-verse-ai-badge">{heard}</span>}
       </button>
       {live && (
-        <span className="dock-verse-ai-bar__meter" role="img" aria-label="Voice level" title="Voice level">
+        <span className="dock-verse-ai-bar__meter" role="img" aria-label={t("dock.ui.voiceLevel", "Voice level")} title={t("dock.ui.voiceLevel", "Voice level")}>
           <span className="dock-verse-ai-bar__meter-fill" ref={levelRef} />
         </span>
       )}
@@ -60,8 +63,8 @@ export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, o
         type="button"
         className="dock-verse-ai-bar__btn"
         onClick={onOpenPanel}
-        aria-label="Open the Verse AI panel"
-        title="Open the Verse AI panel"
+        aria-label={t("dock.ui.openTheVerseAiPanel", "Open the Verse AI panel")}
+        title={t("dock.ui.openTheVerseAiPanel", "Open the Verse AI panel")}
         data-testid="dock-verse-ai-open-panel"
       >
         <Icon name="open_in_full" size={14} />
@@ -70,8 +73,8 @@ export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, o
         type="button"
         className="dock-verse-ai-bar__btn"
         onClick={onOpenSettings}
-        aria-label="Verse AI settings"
-        title="Verse AI settings"
+        aria-label={t("dock.ui.verseAiSettings", "Verse AI settings")}
+        title={t("dock.ui.verseAiSettings", "Verse AI settings")}
         data-testid="dock-verse-ai-settings-button"
       >
         <Icon name="settings" size={14} />
@@ -81,8 +84,8 @@ export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, o
         className="dock-verse-ai-bar__btn"
         onClick={onToggleOpen}
         aria-expanded={open}
-        aria-label={open ? "Close Verse AI bar" : "Open Verse AI bar"}
-        title={open ? "Close Verse AI bar" : "Open Verse AI bar"}
+        aria-label={open ? t("dock.ui.closeVerseAiBar", "Close Verse AI bar") : t("dock.ui.openVerseAiBar", "Open Verse AI bar")}
+        title={open ? t("dock.ui.closeVerseAiBar", "Close Verse AI bar") : t("dock.ui.openVerseAiBar", "Open Verse AI bar")}
         data-testid="dock-verse-ai-bar-collapse"
       >
         <Icon name={open ? "expand_less" : "expand_more"} size={14} />
@@ -91,7 +94,7 @@ export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, o
     {!open && verses.length > 0 && (
       <div className="dock-verse-ai-bar__below">
         <DockVerseAiStrip verses={verses} shownKeys={shownKeys} onProject={onProject} />
-        <p className="dock-verse-ai-bar__note">Click a verse to project it.</p>
+        <p className="dock-verse-ai-bar__note">{t("dock.ui.clickAVerseToProjectIt", "Click a verse to project it.")}</p>
       </div>
     )}
     </>
@@ -110,6 +113,7 @@ interface DockVerseAiStripProps {
  * shows where you are. A new verse always scrolls the row back to the left.
  */
 function DockVerseAiStrip({ verses, shownKeys, onProject }: DockVerseAiStripProps) {
+  const { t } = useTranslation();
   const listRef = useRef<HTMLDivElement | null>(null);
   const thumbRef = useRef<HTMLSpanElement | null>(null);
   const [edges, setEdges] = useState({ left: false, right: false });
@@ -161,11 +165,11 @@ function DockVerseAiStrip({ verses, shownKeys, onProject }: DockVerseAiStripProp
           className="dock-verse-ai-strip__arrow"
           onClick={() => scrollBy(-1)}
           disabled={!edges.left}
-          aria-label="Scroll verses left"
+          aria-label={t("dock.ui.scrollVersesLeft", "Scroll verses left")}
         >
           <Icon name="chevron_left" size={16} />
         </button>
-        <div className="dock-verse-ai-strip__list" ref={listRef} onScroll={measure} role="group" aria-label="Verses Verse AI heard">
+        <div className="dock-verse-ai-strip__list" ref={listRef} onScroll={measure} role="group" aria-label={t("dock.ui.versesVerseAiHeard", "Verses Verse AI heard")}>
           {verses.map((verse) => {
             const number = verse.suggestion ? null : ++queueNumber;
             const shown = shownKeys.has(verse.key);
@@ -175,7 +179,7 @@ function DockVerseAiStrip({ verses, shownKeys, onProject }: DockVerseAiStripProp
                 type="button"
                 className={`dock-verse-ai-strip__chip${verse.suggestion ? " dock-verse-ai-strip__chip--suggestion" : ""}${verse.key === newestPendingKey ? " dock-verse-ai-strip__chip--next" : ""}${shown ? " dock-verse-ai-strip__chip--shown" : ""}`}
                 onClick={() => onProject(verse.key)}
-                title={verse.snippet ? `Project ${verse.label}: ${verse.snippet}` : `Project ${verse.label}`}
+                title={verse.snippet ? t("dock.ui.project", "Project {{label}}: {{snippet}}", { label: verse.label, snippet: verse.snippet }) : t("dock.ui.project2", "Project {{label}}", { label: verse.label })}
                 data-testid="dock-verse-ai-strip-chip"
               >
                 <Icon name="tv" size={14} />
@@ -192,7 +196,7 @@ function DockVerseAiStrip({ verses, shownKeys, onProject }: DockVerseAiStripProp
           className="dock-verse-ai-strip__arrow"
           onClick={() => scrollBy(1)}
           disabled={!edges.right}
-          aria-label="Scroll verses right"
+          aria-label={t("dock.ui.scrollVersesRight", "Scroll verses right")}
         >
           <Icon name="chevron_right" size={16} />
         </button>
@@ -213,24 +217,25 @@ interface DockVerseAiSuggestionsProps {
 
 /** The open state of the Verse AI card: what it is doing, then the suggested verses with a Project button each. */
 export function DockVerseAiSuggestions({ status, verses, shownKeys, onProject }: DockVerseAiSuggestionsProps) {
+  const { t } = useTranslation();
   const newestPendingKey = verses.find((verse) => !shownKeys.has(verse.key))?.key ?? "";
   const message = status === "listening"
-    ? "Listening for scripture references"
+    ? t("dock.ui.listeningForScriptureReferences", "Listening for scripture references")
     : status === "starting"
-      ? "Starting…"
+      ? t("dock.ui.starting", "Starting…")
       : status === "offline"
-        ? "Verse AI is not connected. Go to the MakeChurchEazy app to enable it."
-        : "Verse AI is off. Go to the MakeChurchEazy app to enable it.";
+        ? t("dock.ui.verseAiIsNotConnectedGoTo", "Verse AI is not connected. Go to the MakeChurchEazy app to enable it.")
+        : t("dock.ui.verseAiIsOffGoToThe", "Verse AI is off. Go to the MakeChurchEazy app to enable it.");
   return (
     <div className="dock-verse-ai-open" data-testid="dock-verse-ai-open">
       <p className="dock-verse-ai-open__message" data-testid="dock-verse-ai-empty">{message}</p>
       <div className="dock-verse-ai-open__head">
-        <span className="dock-verse-ai-open__title">Suggested verses</span>
+        <span className="dock-verse-ai-open__title">{t("dock.ui.suggestedVerses", "Suggested verses")}</span>
         <span className="dock-verse-ai-open__count">{verses.length}</span>
       </div>
       {verses.length === 0 && (
         <p className="dock-verse-ai-open__empty" data-testid="dock-verse-ai-nothing">
-          Nothing recorded yet. Turn on Verse AI in the MakeChurchEazy app and press Start Listening. Verses it hears show here.
+          {t("dock.ui.nothingRecordedYetTurnOnVerseAi", "Nothing recorded yet. Turn on Verse AI in the MakeChurchEazy app and press Start Listening. Verses it hears show here.")}
         </p>
       )}
       <ul className="dock-verse-ai-open__list" data-testid="dock-verse-ai-chips">
@@ -249,7 +254,7 @@ export function DockVerseAiSuggestions({ status, verses, shownKeys, onProject }:
                 data-testid="dock-verse-ai-chip"
               >
                 <Icon name="tv" size={14} />
-                Project
+                {t("dock.ui.project3", "Project")}
               </button>
             </li>
           );
@@ -268,13 +273,14 @@ interface DockVerseAiToastProps {
 
 /** Shown on another dock tab when Verse AI hears a verse: project it, or go back to the Bible tab. */
 export function DockVerseAiToast({ label, onProject, onGoBack, onDismiss }: DockVerseAiToastProps) {
+  const { t } = useTranslation();
   return (
     <div className="dock-verse-ai-toast" role="status" data-testid="dock-verse-ai-toast">
       <Icon name="graphic_eq" size={14} />
-      <span className="dock-verse-ai-toast__text">Verse AI heard <b>{label}</b></span>
-      <button type="button" className="app-btn app-btn--primary dock-verse-ai-toast__btn" onClick={onProject}>Project</button>
-      <button type="button" className="app-btn dock-verse-ai-toast__btn" onClick={onGoBack}>Go back</button>
-      <button type="button" className="dock-verse-ai-toast__close" onClick={onDismiss} aria-label="Dismiss">
+      <span className="dock-verse-ai-toast__text">{t("dock.ui.verseAiHeard", "Verse AI heard")}{" "}<b>{label}</b></span>
+      <button type="button" className="app-btn app-btn--primary dock-verse-ai-toast__btn" onClick={onProject}>{t("dock.ui.project3", "Project")}</button>
+      <button type="button" className="app-btn dock-verse-ai-toast__btn" onClick={onGoBack}>{t("dock.ui.goBack", "Go back")}</button>
+      <button type="button" className="dock-verse-ai-toast__close" onClick={onDismiss} aria-label={t("dock.ui.dismiss", "Dismiss")}>
         <Icon name="close" size={12} />
       </button>
     </div>

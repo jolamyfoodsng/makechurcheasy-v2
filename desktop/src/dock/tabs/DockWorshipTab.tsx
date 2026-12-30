@@ -725,7 +725,7 @@ function DockSongDeleteDialog({
           "worship.archiveSongDescription",
           {
             song: songTitle,
-            defaultValue: `“${songTitle}” will be removed from the active worship library. You can restore it later from the archive.`,
+            defaultValue: "“{{song}}” will be removed from the active worship library. You can restore it later from the archive.",
           },
         )}
       </p>
@@ -953,7 +953,7 @@ function DockLyricsEditorDialog({
                     onClick={() => formatDraft("uppercase")}
                     title={t("bible.uppercase")}
                     aria-label={t("bible.uppercase")}>
-                    <span>AA</span>
+                    <span>{t("dock.ui.aa", "AA")}</span>
                   </button>
                   <button
                     type="button"
@@ -1134,7 +1134,7 @@ function DockWorshipSlideEditorDialog({
               <div className="dock-lyrics-toolbar__group" role="group" aria-label={t("worship.textCaseControls")}>
                 <button type="button" className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--case"
                   onClick={() => handleFormat("uppercase")} title={t("bible.uppercase")} aria-label={t("bible.uppercase")}>
-                  <span>AA</span>
+                  <span>{t("dock.ui.aa", "AA")}</span>
                 </button>
                 <button type="button" className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--case"
                   onClick={() => handleFormat("lowercase")} title={t("worship.lowercase")} aria-label={t("worship.lowercase")}>
@@ -3003,7 +3003,7 @@ function DockWorshipTab({
       linesPerSlide: song.linesPerSlide,
       autoSplit: song.autoSplit,
     });
-    showToast(t("schedule.addedSongToSchedule", { defaultValue: `Added "${song.title}" to Schedule` }), "success");
+    showToast(t("schedule.addedSongToSchedule", { song: song.title, defaultValue: "Added \"{{song}}\" to Schedule" }), "success");
   }, [effectiveSelectedFSTheme, effectiveSelectedLTTheme, fullscreenOnlyMode, overlayMode, showToast, t]);
 
   const pushSection = useCallback(
@@ -3144,7 +3144,7 @@ function DockWorshipTab({
           settled = true;
           cleanup();
           if (!result.ok || !result.song) {
-            reject(new Error(result.error || "Song save failed."));
+            reject(new Error(result.error || t("dock.ui.songSaveFailed", "Song save failed.")));
             return;
           }
           resolve(mapAppSongToDockSong(result.song));
@@ -3189,7 +3189,7 @@ function DockWorshipTab({
           if (settled) return;
           settled = true;
           cleanup();
-          reject(fallbackError ?? new Error("Main app did not confirm the song save."));
+          reject(fallbackError ?? new Error(t("dock.ui.mainAppDidNotConfirmTheSong", "Main app did not confirm the song save.")));
         }, payload.batch ? 120_000 : DOCK_WORSHIP_SAVE_TIMEOUT_MS);
 
         dockClient.sendCommand({
@@ -3199,7 +3199,7 @@ function DockWorshipTab({
           timestamp: command.timestamp,
         });
       }),
-    [],
+    [t],
   );
 
   const persistSong = useCallback(
@@ -3871,7 +3871,7 @@ function DockWorshipTab({
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       console.warn("[DockWorshipTab] archive song failed:", err);
-      showToast(message || `Could not remove “${songTitle}”.`, "error");
+      showToast(message || t("dock.ui.couldNotRemove", "Could not remove “{{songTitle}}”.", { songTitle }), "error");
     } finally {
       setDeletingSong(false);
     }
@@ -4428,7 +4428,7 @@ function DockWorshipTab({
   const renderSongSearchPanel = () => (
     <section className="dock-console-panel dock-console-panel--toolbar dock-worship-song-browser">
       {documentImportOpen && createPortal(
-        <Suspense fallback={<LoadingScreen variant="dock" size="small" label="Opening document import…" />}>
+        <Suspense fallback={<LoadingScreen variant="dock" size="small" label={t("dock.ui.openingDocumentImport", "Opening document import…")} />}>
           <DocumentSongImport onClose={() => setDocumentImportOpen(false)} onImported={() => { void loadSongs(); }}
             saveBatch={async (batch, options) => {
               const first = batch[0];
@@ -4505,7 +4505,7 @@ function DockWorshipTab({
           ) : (
             <>
               <button type="button" className="dock-console-toggle dock-console-toggle--icon-only"
-                onClick={() => setDocumentImportOpen(true)} title="Import document" aria-label="Import document">
+                onClick={() => setDocumentImportOpen(true)} title={t("dock.ui.importDocument", "Import document")} aria-label={t("dock.ui.importDocument", "Import document")}>
                 <Icon name="upload_file" size={14} />
               </button>
               <button
@@ -4797,7 +4797,7 @@ function DockWorshipTab({
                           className="dock-btn dock-btn--ghost dock-btn--compact"
                           onClick={() => setVisibleSongCount((prev) => Math.min(prev + 40, filteredSongs.length))}
                         >
-                          {t("common.loadMore", { defaultValue: "Load more..." })} ({filteredSongs.length - visibleSongCount} remaining)
+                          {t("common.loadMore", { defaultValue: "Load more..." })} ({t("dock.ui.remaining", "{{total}} remaining", { total: filteredSongs.length - visibleSongCount })})
                         </button>
                       </div>
                     )}
@@ -4872,7 +4872,7 @@ function DockWorshipTab({
                               }}
                             >
                               {isActive && <span className="dock-bible-context-menu__line-check">✓</span>}
-                              <span>{count === 1 ? t("bible.oneLine", "1 Line") : t("bible.xLines", `${count} Lines`, { count })}</span>
+                              <span>{count === 1 ? t("bible.oneLine", "1 Line") : t("bible.xLines", "{{number}} Lines", { number: count })}</span>
                             </button>
                           );
                         })}
@@ -4974,7 +4974,7 @@ function DockWorshipTab({
                       className={`dock-follow-toggle${followSinging ? " dock-follow-toggle--on" : ""}${followSinging && followState.listening ? " dock-follow-toggle--live" : ""}`}
                       onClick={() => (followSinging ? setFollowStopAsk(true) : setFollowSinging(true))}
                       aria-pressed={followSinging}
-                      title={followSinging ? "Stop following the singing" : "Follow the singing: moves the slides to match what is sung"}
+                      title={followSinging ? t("dock.ui.stopFollowingTheSinging", "Stop following the singing") : t("dock.ui.followTheSingingMovesTheSlidesTo", "Follow the singing: moves the slides to match what is sung")}
                       data-testid="dock-follow-singing"
                     >
                       {followSinging && !followState.listening ? (
@@ -4983,7 +4983,7 @@ function DockWorshipTab({
                       ) : (
                         <span className="dock-follow-toggle__dot" aria-hidden="true" />
                       )}
-                      <span>Follow</span>
+                      <span>{t("dock.ui.follow", "Follow")}</span>
                     </button>
                     <button
                       type="button"
@@ -5089,18 +5089,18 @@ function DockWorshipTab({
                   <span className={`dock-follow-status__dot${followState.listening ? " dock-follow-status__dot--live" : ""}`} aria-hidden="true" />
                   <span className="dock-follow-status__text">
                     {followBanner
-                      ? `Following: ${followBanner} is on screen`
+                      ? t("dock.ui.followingIsOnScreen", "Following: {{followBanner}} is on screen", { followBanner })
                       : !followState.appConnected
-                        ? "Open the MakeChurchEazy app to listen"
+                        ? t("dock.ui.openTheMakechurcheazyAppToListen", "Open the MakeChurchEazy app to listen")
                         : !followState.listening
-                          ? (followState.error || "Starting to listen…")
+                          ? (followState.error || t("dock.ui.startingToListen", "Starting to listen…"))
                           : followState.heard
-                            ? `Heard: "${followState.heard}"`
-                            : "Listening. The matching slide goes up when it's sung"}
+                            ? t("dock.ui.heard", "Heard: \"{{heard}}\"", { heard: followState.heard })
+                            : t("dock.ui.listeningTheMatchingSlideGoesUpWhen", "Listening. The matching slide goes up when it's sung")}
                   </span>
                   {followState.listening && !followBanner && followState.heard && (
                     <span className={`dock-follow-status__sure${followState.sure ? " dock-follow-status__sure--yes" : ""}`}>
-                      {followState.sure ? "Sure" : "Waiting for more words"}
+                      {followState.sure ? t("dock.ui.sure", "Sure") : t("dock.ui.waitingForMoreWords", "Waiting for more words")}
                     </span>
                   )}
                 </div>
@@ -5110,11 +5110,11 @@ function DockWorshipTab({
                   tone="warning"
                   icon={<Hourglass size={26} />}
                   eyebrow={t("worship.title")}
-                  title="Turn off Follow?"
+                  title={t("dock.ui.turnOffFollow", "Turn off Follow?")}
                   actions={[
-                    { label: "Keep following", variant: "ghost", onClick: () => setFollowStopAsk(false) },
+                    { label: t("dock.ui.keepFollowing", "Keep following"), variant: "ghost", onClick: () => setFollowStopAsk(false) },
                     {
-                      label: "Turn off",
+                      label: t("dock.ui.turnOff", "Turn off"),
                       variant: "primary",
                       onClick: () => {
                         setFollowStopAsk(false);
@@ -5125,7 +5125,7 @@ function DockWorshipTab({
                   onClose={() => setFollowStopAsk(false)}
                   zIndex={10002}
                 >
-                  <p>Slides will stop changing with the singing. Listening stops too, unless Verse AI is using it.</p>
+                  <p>{t("dock.ui.slidesWillStopChangingWithTheSinging", "Slides will stop changing with the singing. Listening stops too, unless Verse AI is using it.")}</p>
                 </ModalDialog>
               )}
 
@@ -5409,7 +5409,7 @@ function DockWorshipTab({
                               }}
                             >
                               {isActive && <span className="dock-bible-context-menu__line-check">✓</span>}
-                              <span>{count === 1 ? t("bible.oneLine", "1 Line") : t("bible.xLines", `${count} Lines`, { count })}</span>
+                              <span>{count === 1 ? t("bible.oneLine", "1 Line") : t("bible.xLines", "{{number}} Lines", { number: count })}</span>
                             </button>
                           );
                         })}
@@ -5932,7 +5932,7 @@ function DockWorshipTab({
               {deletedSections.map((item) => (
                 <div key={item.id} className="dock-worship-history__item">
                   <div className="dock-worship-history__copy">
-                    <div className="dock-worship-history__item-title">{item.label || `Slide ${item.index + 1}`}</div>
+                    <div className="dock-worship-history__item-title">{item.label || t("dock.ui.slide", "Slide {{index}}", { index: item.index + 1 })}</div>
                     <div className="dock-worship-history__item-text">{item.text}</div>
                   </div>
                   <button

@@ -6,6 +6,7 @@
  * misheard verse can be corrected in place before it goes on screen.
  */
 
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from "react";
 import Icon from "../DockIcon";
 import { useInstalledTranslations } from "../useInstalledTranslations";
@@ -63,6 +64,7 @@ export function HeardVerseCard({
   onTogglePin,
   onOpenMenu,
 }: HeardVerseCardProps) {
+  const { t } = useTranslation();
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.target !== event.currentTarget) return;
     if (event.key === "Enter") {
@@ -87,7 +89,7 @@ export function HeardVerseCard({
     onOpenMenu(event.clientX, event.clientY);
   };
 
-  const status = live ? "On screen" : selected ? "Selected" : freshnessLabel;
+  const status = live ? t("dock.ui.onScreen", "On screen") : selected ? t("dock.ui.selected", "Selected") : freshnessLabel;
   const edited = Boolean((candidate as VerseAiEditedCandidate).editedText || (candidate as VerseAiEditedCandidate).editedTranslation);
 
   return (
@@ -102,7 +104,7 @@ export function HeardVerseCard({
       role="option"
       aria-selected={selected}
       tabIndex={0}
-      aria-label={`${candidate.label}. ${status}. Enter to show, E to edit.`}
+      aria-label={t("dock.ui.enterToShowEToEdit", "{{label}}. {{status}}. Enter to show, E to edit.", { label: candidate.label, status })}
       onClick={onSelect}
       onDoubleClick={onShow}
       onKeyDown={handleKeyDown}
@@ -113,7 +115,7 @@ export function HeardVerseCard({
           {pinned && <Icon name="push_pin" size={11} />}
           {candidate.label}
           {selected && <span className="verse-ai-card__version">{translation}</span>}
-          {edited && <span className="verse-ai-card__tag">Edited</span>}
+          {edited && <span className="verse-ai-card__tag">{t("dock.ui.edited", "Edited")}</span>}
         </span>
         <span className={`verse-ai-card__time${live ? " verse-ai-card__time--live" : selected ? " verse-ai-card__time--selected" : ""}`}>
           {status}
@@ -122,7 +124,7 @@ export function HeardVerseCard({
       {candidate.snippet && (
         <p className={`verse-ai-card__text${selected ? " verse-ai-card__text--full" : ""}`}>{candidate.snippet}</p>
       )}
-      {suggestion && !selected && <span className="verse-ai-card__hint">Suggested match</span>}
+      {suggestion && !selected && <span className="verse-ai-card__hint">{t("dock.ui.suggestedMatch", "Suggested match")}</span>}
       {/* Always rendered: a selected card shows its buttons, any other card reveals them on hover or keyboard focus. */}
       {(
         <div
@@ -137,15 +139,15 @@ export function HeardVerseCard({
             title={showLabel}
           >
             <Icon name="tv" size={13} />
-            <span>Show</span>
+            <span>{t("dock.ui.show", "Show")}</span>
           </button>
-          <button type="button" className="verse-ai-btn verse-ai-btn--icon" onClick={onEdit} title="Edit verse (E)" aria-label="Edit verse">
+          <button type="button" className="verse-ai-btn verse-ai-btn--icon" onClick={onEdit} title={t("dock.ui.editVerseE", "Edit verse (E)")} aria-label={t("dock.ui.editVerse", "Edit verse")}>
             <Icon name="edit" size={13} />
           </button>
-          <button type="button" className="verse-ai-btn verse-ai-btn--icon" onClick={onCopy} title="Copy verse" aria-label="Copy verse">
+          <button type="button" className="verse-ai-btn verse-ai-btn--icon" onClick={onCopy} title={t("dock.ui.copyVerse", "Copy verse")} aria-label={t("dock.ui.copyVerse", "Copy verse")}>
             <Icon name="content_copy" size={13} />
           </button>
-          <button type="button" className="verse-ai-btn verse-ai-btn--icon" onClick={onOpenInBible} title="Open in Bible" aria-label="Open in Bible">
+          <button type="button" className="verse-ai-btn verse-ai-btn--icon" onClick={onOpenInBible} title={t("dock.ui.openInBible", "Open in Bible")} aria-label={t("dock.ui.openInBible", "Open in Bible")}>
             <Icon name="menu_book" size={13} />
           </button>
           <button
@@ -153,8 +155,8 @@ export function HeardVerseCard({
             className={`verse-ai-btn verse-ai-btn--icon${pinned ? " verse-ai-btn--on" : ""}`}
             onClick={onTogglePin}
             aria-pressed={pinned}
-            title={pinned ? "Unpin" : "Pin to the top"}
-            aria-label={pinned ? "Unpin verse" : "Pin verse"}
+            title={pinned ? t("dock.ui.unpin", "Unpin") : t("dock.ui.pinToTheTop", "Pin to the top")}
+            aria-label={pinned ? t("dock.ui.unpinVerse", "Unpin verse") : t("dock.ui.pinVerse", "Pin verse")}
           >
             <Icon name="push_pin" size={13} />
           </button>
@@ -165,8 +167,8 @@ export function HeardVerseCard({
               const rect = event.currentTarget.getBoundingClientRect();
               onOpenMenu(rect.left, rect.bottom + 4);
             }}
-            title="More actions"
-            aria-label="More actions"
+            title={t("dock.ui.moreActions", "More actions")}
+            aria-label={t("dock.ui.moreActions", "More actions")}
             aria-haspopup="menu"
           >
             <Icon name="more_horiz" size={13} />
@@ -207,6 +209,7 @@ export function HeardVerseMenu({
   onCopyReference,
   onRemove,
 }: HeardVerseMenuProps) {
+  const { t } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [position, setPosition] = useState({ left: x, top: y });
 
@@ -241,38 +244,38 @@ export function HeardVerseMenu({
   };
 
   return (
-    <div ref={ref} className="verse-ai-menu" role="menu" aria-label="Verse actions" style={position}>
+    <div ref={ref} className="verse-ai-menu" role="menu" aria-label={t("dock.ui.verseActions", "Verse actions")} style={position}>
       <div className="verse-ai-menu__grid">
         <button type="button" role="menuitem" className="verse-ai-menu__tile verse-ai-menu__tile--primary" onClick={run(onShow)} disabled={showDisabled}>
           <Icon name="tv" size={16} />
-          <span>Show</span>
+          <span>{t("dock.ui.show", "Show")}</span>
         </button>
         <button type="button" role="menuitem" className="verse-ai-menu__tile" onClick={run(onOpenInBible)}>
           <Icon name="menu_book" size={16} />
-          <span>Open in Bible</span>
+          <span>{t("dock.ui.openInBible", "Open in Bible")}</span>
         </button>
       </div>
       <button type="button" role="menuitem" className="verse-ai-menu__item" onClick={run(onEdit)}>
         <Icon name="edit" size={14} />
-        <span>Edit verse…</span>
+        <span>{t("dock.ui.editVerse2", "Edit verse…")}</span>
         <kbd>E</kbd>
       </button>
       <button type="button" role="menuitem" className="verse-ai-menu__item" onClick={run(onCopyVerse)}>
         <Icon name="content_copy" size={14} />
-        <span>Copy verse and reference</span>
+        <span>{t("dock.ui.copyVerseAndReference", "Copy verse and reference")}</span>
       </button>
       <button type="button" role="menuitem" className="verse-ai-menu__item" onClick={run(onCopyReference)}>
         <Icon name="link" size={14} />
-        <span>Copy reference only</span>
+        <span>{t("dock.ui.copyReferenceOnly", "Copy reference only")}</span>
       </button>
       <button type="button" role="menuitem" className="verse-ai-menu__item" onClick={run(onTogglePin)}>
         <Icon name="push_pin" size={14} />
-        <span>{pinned ? "Unpin" : "Pin to the top"}</span>
+        <span>{pinned ? t("dock.ui.unpin", "Unpin") : t("dock.ui.pinToTheTop", "Pin to the top")}</span>
       </button>
       <div className="verse-ai-menu__divider" role="separator" />
       <button type="button" role="menuitem" className="verse-ai-menu__item verse-ai-menu__item--danger" onClick={run(onRemove)}>
         <Icon name="close" size={14} />
-        <span>Remove from list</span>
+        <span>{t("dock.ui.removeFromList", "Remove from list")}</span>
       </button>
     </div>
   );
@@ -288,6 +291,7 @@ interface HeardVerseEditFormProps {
 
 /** Correct a misheard verse: change the reference or version, trim the text. */
 export function HeardVerseEditForm({ candidate, translation, showDisabled, onCancel, onSave }: HeardVerseEditFormProps) {
+  const { t } = useTranslation();
   const installedTranslations = useInstalledTranslations();
   const original = candidate as VerseAiEditedCandidate;
   const heardLabel = useRef(candidate.label).current;
@@ -316,7 +320,7 @@ export function HeardVerseEditForm({ candidate, translation, showDisabled, onCan
   useEffect(() => {
     if (!parsed) {
       setResolved(null);
-      setError(reference.trim() ? "Type a reference like Romans 8:28 or John 3:16-17." : "");
+      setError(reference.trim() ? t("dock.ui.typeAReferenceLikeRomans828", "Type a reference like Romans 8:28 or John 3:16-17.") : "");
       return;
     }
     let cancelled = false;
@@ -374,12 +378,12 @@ export function HeardVerseEditForm({ candidate, translation, showDisabled, onCan
       }}
     >
       <div className="verse-ai-edit__head">
-        <span className="verse-ai-edit__title">Edit verse</span>
-        <span className="verse-ai-edit__heard">AI heard: {heardLabel}</span>
+        <span className="verse-ai-edit__title">{t("dock.ui.editVerse", "Edit verse")}</span>
+        <span className="verse-ai-edit__heard">{t("dock.ui.aiHeard", "AI heard:")}{" "}{heardLabel}</span>
       </div>
       <div className="verse-ai-edit__row">
         <label className="verse-ai-edit__field verse-ai-edit__field--grow">
-          <span>Reference</span>
+          <span>{t("dock.ui.reference", "Reference")}</span>
           <input
             ref={inputRef}
             value={reference}
@@ -391,7 +395,7 @@ export function HeardVerseEditForm({ candidate, translation, showDisabled, onCan
           />
         </label>
         <label className="verse-ai-edit__field verse-ai-edit__field--version">
-          <span>Version</span>
+          <span>{t("dock.ui.version", "Version")}</span>
           <select
             value={version}
             onChange={(event) => {
@@ -409,7 +413,7 @@ export function HeardVerseEditForm({ candidate, translation, showDisabled, onCan
         </label>
       </div>
       <label className="verse-ai-edit__field">
-        <span>Text shown on screen{loading ? " · Loading…" : ""}</span>
+        <span>{t("dock.ui.textShownOnScreen", "Text shown on screen")}{loading ? t("dock.ui.loading3", " · Loading…") : ""}</span>
         <textarea
           rows={4}
           value={text}
@@ -422,12 +426,12 @@ export function HeardVerseEditForm({ candidate, translation, showDisabled, onCan
       {error ? (
         <p className="verse-ai-edit__error" role="alert">{error}</p>
       ) : (
-        <p className="verse-ai-edit__note">Change the reference and the text updates. You can trim the text before showing it. Your fix only changes this list, not the Bible.</p>
+        <p className="verse-ai-edit__note">{t("dock.ui.changeTheReferenceAndTheTextUpdates", "Change the reference and the text updates. You can trim the text before showing it. Your fix only changes this list, not the Bible.")}</p>
       )}
       <div className="verse-ai-edit__actions">
-        <button type="button" className="verse-ai-btn" onClick={onCancel}>Cancel</button>
+        <button type="button" className="verse-ai-btn" onClick={onCancel}>{t("dock.ui.cancel", "Cancel")}</button>
         <span className="verse-ai-edit__spacer" />
-        <button type="submit" className="verse-ai-btn" disabled={!canSave}>Save</button>
+        <button type="submit" className="verse-ai-btn" disabled={!canSave}>{t("dock.ui.save", "Save")}</button>
         <button
           type="button"
           className="verse-ai-btn verse-ai-btn--primary"
@@ -435,7 +439,7 @@ export function HeardVerseEditForm({ candidate, translation, showDisabled, onCan
           onClick={() => save(true)}
         >
           <Icon name="tv" size={13} />
-          <span>Save and show</span>
+          <span>{t("dock.ui.saveAndShow", "Save and show")}</span>
         </button>
       </div>
     </form>

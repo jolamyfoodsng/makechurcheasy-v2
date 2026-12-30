@@ -13,7 +13,7 @@ describe("Bible Dock Compare Mode UI & Text Resolution", () => {
     expect(bibleDockUiSource).toContain("onClick={() => onToggleCompare?.(false)}");
     expect(bibleDockUiSource).toContain('<Icon name="compare_arrows" size={11} className="dock-bible-compare-on-btn__icon-on" />');
     expect(bibleDockUiSource).toContain('<Icon name="close" size={11} className="dock-bible-compare-on-btn__icon-off" />');
-    expect(bibleDockUiSource).toContain('className="dock-bible-compare-on-btn__label">CMP</span>');
+    expect(bibleDockUiSource).toContain('className="dock-bible-compare-on-btn__label">{t("dock.ui.cmp", "CMP")}</span>');
     expect(bibleDockUiSource).toContain('className="dock-bible-compare-on-btn__badge"');
     expect(bibleDockUiSource).toContain(": (");
     expect(bibleDockUiSource).toContain("<BibleVersionLibrary");

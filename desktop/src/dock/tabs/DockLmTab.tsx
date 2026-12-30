@@ -1,3 +1,4 @@
+import { uiText } from "../../i18n/uiText";
 import { useReportedProblem } from "../../services/activityTracking";
 import { loadLmSettings as loadSettings, saveLmSettings as saveSettings, type LmDockSettings, type LmOverlayMode } from "../../services/lmSettings";
 export { normalizeLmOverlayMode } from "../../services/lmSettings";
@@ -259,9 +260,9 @@ export interface RetainedLmCandidate {
 
 function getFreshness(detectedAt: number, now: number): FreshnessInfo {
   const elapsed = (now - detectedAt) / 1000;
-  if (elapsed <= 10) return { label: `${Math.round(elapsed)}s ago`, color: "#4caf50", level: "fresh" };
-  if (elapsed <= 20) return { label: `${Math.round(elapsed)}s ago`, color: "#FFC107", level: "warning" };
-  return { label: `~${Math.round(elapsed)}s ago`, color: "#EF4444", level: "stale" };
+  if (elapsed <= 10) return { label: uiText("dock.ui.sAgo", "{{elapsed}}s ago", { elapsed: Math.round(elapsed) }), color: "#4caf50", level: "fresh" };
+  if (elapsed <= 20) return { label: uiText("dock.ui.sAgo", "{{elapsed}}s ago", { elapsed: Math.round(elapsed) }), color: "#FFC107", level: "warning" };
+  return { label: uiText("dock.ui.sAgo2", "~{{elapsed}}s ago", { elapsed: Math.round(elapsed) }), color: "#EF4444", level: "stale" };
 }
 
 export function isLmAutoPushSuppressed(
@@ -416,9 +417,9 @@ export default function DockLmTab({
   const allowLocalMicControls = presentationLinkMode && enablePresentationMicControls;
   const isTestEnv = getEnvConfig().isTest;
   const openAppToStartText = isTestEnv
-    ? "Open Verse AI in MakeChurchEazy Test on this computer to start listening."
+    ? t("dock.ui.openVerseAiInMakechurcheazyTestOn", "Open Verse AI in MakeChurchEazy Test on this computer to start listening.")
     : allowLocalMicControls
-      ? "Choose a microphone in settings, then start listening from this presentation page."
+      ? t("dock.ui.chooseAMicrophoneInSettingsThenStart", "Choose a microphone in settings, then start listening from this presentation page.")
       : t("lm.openAppToStart");
   const pushActionTitle = t("common.sendToObs", "Send to OBS");
   const transcriptPushLabel = t("common.sendToObs", "Send to OBS");
@@ -659,11 +660,11 @@ export default function DockLmTab({
         }
       }
     } catch (err) {
-      setMicError(err instanceof Error ? err.message : "Could not load microphones.");
+      setMicError(err instanceof Error ? err.message : t("dock.ui.couldNotLoadMicrophones", "Could not load microphones."));
     } finally {
       setMicLoading(false);
     }
-  }, [allowLocalMicControls, selectPresentationMic, selectedMic]);
+  }, [allowLocalMicControls, selectPresentationMic, selectedMic, t]);
 
   const handlePinVerse = useCallback((c: VoiceBibleCandidate) => {
     setPinnedVerses((prev) => {
@@ -1091,7 +1092,7 @@ export default function DockLmTab({
     void pushBibleCandidateToOutput(live, effectiveMode, true)
       .then((projected) => {
         setLiveVerse(projected);
-        setPushSuccess(effectiveMode === "lower-third" ? "Switched to LT" : "Switched to Full");
+        setPushSuccess(effectiveMode === "lower-third" ? t("dock.ui.switchedToLt", "Switched to LT") : t("dock.ui.switchedToFull", "Switched to Full"));
         setTimeout(() => setPushSuccess(null), 1600);
       })
       .catch((err) => {
@@ -1210,7 +1211,7 @@ export default function DockLmTab({
   const pushTranscriptToOBS = useCallback(async (text: string) => {
     const cleanText = text.trim();
     if (!cleanText) {
-      showToast("Nothing to push");
+      showToast(t("dock.ui.nothingToPush", "Nothing to push"));
       return;
     }
     // Same as the verse buttons: check the live connection and try to reconnect, rather than trusting
@@ -1250,7 +1251,7 @@ export default function DockLmTab({
       if (presentationLinkMode) {
         await publishDockStagedItemToPresentation({
           type: "notes",
-          label: "Transcript Note",
+          label: t("dock.ui.transcriptNote", "Transcript Note"),
           subtitle: cleanText,
           data: {
             ...obsData,
@@ -1258,7 +1259,7 @@ export default function DockLmTab({
             _dockLive: true,
           },
         });
-        showToast("Shown on presentation screen");
+        showToast(t("dock.ui.shownOnPresentationScreen", "Shown on presentation screen"));
         return;
       }
 
@@ -1276,7 +1277,7 @@ export default function DockLmTab({
             ? [{ name: "MCE Presentation", run: () => dockObsClient.pushNotesOverlayFast(obsData) }]
             : []),
         ]);
-        showToast("Pushed to OBS");
+        showToast(t("dock.ui.pushedToObs", "Pushed to OBS"));
         return;
       }
 
@@ -1290,9 +1291,9 @@ export default function DockLmTab({
 
       await bringNotesForward.then(() => dockObsClient.pushNotesOverlayFast(obsData));
 
-      showToast("Pushed to OBS");
+      showToast(t("dock.ui.pushedToObs", "Pushed to OBS"));
     } catch (err) {
-      showToast(presentationLinkMode ? "Failed to show on presentation screen" : "Failed to push to OBS");
+      showToast(presentationLinkMode ? t("dock.ui.failedToShowOnPresentationScreen", "Failed to show on presentation screen") : t("dock.ui.failedToPushToObs", "Failed to push to OBS"));
     } finally {
       setPushing(false);
     }
@@ -1314,9 +1315,9 @@ export default function DockLmTab({
       const service = await loadLmDockService();
       await service.startListening(selectedMic || undefined);
     } catch (err) {
-      setMicError(err instanceof Error ? err.message : "Could not start listening.");
+      setMicError(err instanceof Error ? err.message : t("dock.ui.couldNotStartListening", "Could not start listening."));
     }
-  }, [allowLocalMicControls, isListening, mics.length, refreshPresentationMics, selectedMic]);
+  }, [allowLocalMicControls, isListening, mics.length, refreshPresentationMics, selectedMic, t]);
 
   // The Verse AI switch: start or stop listening. In OBS the app does the
   // listening (with the microphone chosen in the app); in the presentation
@@ -1567,11 +1568,11 @@ export default function DockLmTab({
     const text = referenceOnly ? `${candidate.label} (${translation})` : formatHeardVerseForCopy(candidate, translation);
     try {
       await navigator.clipboard.writeText(text);
-      showToast(referenceOnly ? "Reference copied" : "Verse copied");
+      showToast(referenceOnly ? t("dock.ui.referenceCopied", "Reference copied") : t("dock.ui.verseCopied", "Verse copied"));
     } catch {
-      showToast("Couldn't copy. Select the text and copy it instead.");
+      showToast(t("dock.ui.couldntCopySelectTheTextAndCopy", "Couldn't copy. Select the text and copy it instead."));
     }
-  }, [heardVerseTranslation, showToast]);
+  }, [heardVerseTranslation, showToast, t]);
 
   const handleTogglePinHeardVerse = useCallback((key: string, candidate: VoiceBibleCandidate) => {
     if (pinnedVerseKeys.has(key)) handleUnpinVerse(key);
@@ -1763,13 +1764,13 @@ export default function DockLmTab({
           const text = recentEntries.find((entry) => entry.id === entryId)?.text;
           if (text) {
             navigator.clipboard.writeText(text).catch(() => { });
-            showToast("Copied to clipboard!");
+            showToast(t("dock.ui.copiedToClipboard", "Copied to clipboard!"));
           }
           clickTimeout.current = null;
         }, 250);
       }
     }
-  }, [isSelectionMode, recentEntries, showToast]);
+  }, [isSelectionMode, recentEntries, showToast, t]);
 
   const handleCancelSelection = useCallback(() => {
     setIsSelectionMode(false);
@@ -1781,10 +1782,10 @@ export default function DockLmTab({
     const text = selectedEntries.map((entry) => entry.text).filter(Boolean).join("\n");
     if (text) {
       navigator.clipboard.writeText(text).catch(() => { });
-      showToast(`Copied ${selectedEntries.length} lines`);
+      showToast(t("dock.ui.copiedLines", "Copied {{length}} lines", { length: selectedEntries.length }));
     }
     handleCancelSelection();
-  }, [selectedEntries, showToast, handleCancelSelection]);
+  }, [selectedEntries, showToast, handleCancelSelection, t]);
 
   const handleEditAll = useCallback(() => {
     const text = selectedEntries.map((entry) => entry.text).filter(Boolean).join("\n");
@@ -1802,7 +1803,7 @@ export default function DockLmTab({
   const appendTranscriptToNotes = useCallback(async (text: string): Promise<boolean> => {
     const cleanText = text.trim();
     if (!cleanText) {
-      showToast("Nothing to save");
+      showToast(t("dock.ui.nothingToSave", "Nothing to save"));
       return false;
     }
 
@@ -1836,22 +1837,22 @@ export default function DockLmTab({
       }),
       new Promise<void>((resolve) => window.setTimeout(resolve, 1500)),
     ]);
-    showToast(result ? "Saved in Notes" : "Nothing to save");
+    showToast(result ? t("dock.ui.savedInNotes", "Saved in Notes") : t("dock.ui.nothingToSave", "Nothing to save"));
     return Boolean(result);
-  }, [isListening, lmSessionStartedAt, showToast]);
+  }, [isListening, lmSessionStartedAt, showToast, t]);
 
   const handlePushToNotes = useCallback(async (text: string): Promise<boolean> => {
     if (isFreePlan) {
-      showToast("Save in Notes requires a paid plan");
+      showToast(t("dock.ui.saveInNotesRequiresAPaidPlan", "Save in Notes requires a paid plan"));
       return false;
     }
     return appendTranscriptToNotes(text);
-  }, [appendTranscriptToNotes, isFreePlan, showToast]);
+  }, [appendTranscriptToNotes, isFreePlan, showToast, t]);
 
   const handleSaveAndShowTranscript = useCallback(async (text: string) => {
     const cleanText = text.trim();
     if (!cleanText) {
-      showToast("Nothing to push");
+      showToast(t("dock.ui.nothingToPush", "Nothing to push"));
       return;
     }
     // Sending to OBS includes saving the transcript in Notes, even for Free
@@ -1859,7 +1860,7 @@ export default function DockLmTab({
     await appendTranscriptToNotes(cleanText);
     trackTranscriptCreated(cleanText.split(/\s+/).filter(Boolean).length);
     await pushTranscriptToOBS(cleanText);
-  }, [appendTranscriptToNotes, pushTranscriptToOBS, showToast]);
+  }, [appendTranscriptToNotes, pushTranscriptToOBS, showToast, t]);
 
   const handleEditPushToOBS = useCallback(() => {
     void handleSaveAndShowTranscript(editModal.text);
@@ -1873,21 +1874,21 @@ export default function DockLmTab({
     const options: Array<{ mode: LmOverlayMode | "bible"; label: string; ariaLabel: string; title: string }> = [
       {
         mode: "bible",
-        label: "Bible",
+        label: t("dock.ui.bible", "Bible"),
         ariaLabel: t("lm.followBible", "Same as Bible tab"),
-        title: "Project exactly like the Bible tab: its Full/LT mode, theme, text size and reference style",
+        title: t("dock.ui.projectExactlyLikeTheBibleTabIts", "Project exactly like the Bible tab: its Full/LT mode, theme, text size and reference style"),
       },
       {
         mode: "fullscreen",
-        label: "Full",
+        label: t("dock.ui.full2", "Full"),
         ariaLabel: t("lm.fullscreen"),
-        title: "Show detected scriptures as a full-screen slide",
+        title: t("dock.ui.showDetectedScripturesAsAFullScreen", "Show detected scriptures as a full-screen slide"),
       },
       {
         mode: "lower-third",
-        label: "LT",
+        label: t("dock.ui.lt", "LT"),
         ariaLabel: t("lm.lowerThird"),
-        title: "Show detected scriptures as a lower-third overlay",
+        title: t("dock.ui.showDetectedScripturesAsALowerThird", "Show detected scriptures as a lower-third overlay"),
       },
     ];
 
@@ -2195,20 +2196,20 @@ export default function DockLmTab({
           >
             Test
           </span>
-          <span>Testing environment only. Start Verse AI from the test desktop app on this machine.</span>
+          <span>{t("dock.ui.testingEnvironmentOnlyStartVerseAiFrom", "Testing environment only. Start Verse AI from the test desktop app on this machine.")}</span>
         </div>
       )}
       <div className="verse-ai-header">
         <div className="verse-ai-header__title">
-          <span className="verse-ai-header__name">Verse AI</span>
+          <span className="verse-ai-header__name">{t("dock.ui.verseAi", "Verse AI")}</span>
           <span className={`verse-ai-header__status verse-ai-header__status--${lmStatus === "listening" ? "on" : isListening ? "starting" : appConnected ? "off" : "offline"}`}>
             <span className="verse-ai-header__dot" aria-hidden="true" />
             {lmStatus === "listening"
-              ? `Listening${lmSessionStartedAt ? ` · ${formatVerseAiElapsed(now - lmSessionStartedAt)}` : ""}`
+              ? `${t("dock.ui.listening", "Listening")}${lmSessionStartedAt ? ` · ${formatVerseAiElapsed(now - lmSessionStartedAt)}` : ""}`
               : isListening
-                ? "Starting…"
+                ? t("dock.ui.starting", "Starting…")
                 : appConnected
-                  ? "Off"
+                  ? t("dock.ui.off", "Off")
                   : t("lm.offline")}
           </span>
         </div>
@@ -2246,10 +2247,10 @@ export default function DockLmTab({
           type="button"
           role="switch"
           aria-checked={isListening}
-          aria-label="Verse AI listening"
+          aria-label={t("dock.ui.verseAiListening", "Verse AI listening")}
           className={`verse-ai-switch${isListening ? " verse-ai-switch--on" : ""}`}
           onClick={handleListeningSwitch}
-          title={isListening ? "Stop listening" : appConnected || allowLocalMicControls ? "Start listening" : openAppToStartText}
+          title={isListening ? t("dock.ui.stopListening", "Stop listening") : appConnected || allowLocalMicControls ? t("dock.ui.startListening", "Start listening") : openAppToStartText}
           data-testid="verse-ai-switch"
         >
           <span className="verse-ai-switch__knob" />
@@ -2264,8 +2265,8 @@ export default function DockLmTab({
               type="button"
               className="verse-ai-header__icon"
               onClick={onToggleExpanded}
-              title="Enlarge Verse AI"
-              aria-label="Enlarge Verse AI"
+              title={t("dock.ui.enlargeVerseAi", "Enlarge Verse AI")}
+              aria-label={t("dock.ui.enlargeVerseAi", "Enlarge Verse AI")}
               data-testid="verse-ai-enlarge"
             >
               <Icon name="open_in_full" size={13} />
@@ -2274,8 +2275,8 @@ export default function DockLmTab({
               type="button"
               className="verse-ai-header__icon"
               onClick={onToggleCollapsed}
-              title={collapsed ? "Show Verse AI" : "Hide Verse AI (open it again with the Verse AI button)"}
-              aria-label={collapsed ? "Show Verse AI" : "Hide Verse AI"}
+              title={collapsed ? t("dock.ui.showVerseAi", "Show Verse AI") : t("dock.ui.hideVerseAiOpenItAgainWith", "Hide Verse AI (open it again with the Verse AI button)")}
+              aria-label={collapsed ? t("dock.ui.showVerseAi", "Show Verse AI") : t("dock.ui.hideVerseAi", "Hide Verse AI")}
               aria-expanded={!collapsed}
               data-testid="verse-ai-collapse"
             >
@@ -2288,12 +2289,12 @@ export default function DockLmTab({
             type="button"
             className="verse-ai-header__close"
             onClick={onToggleExpanded}
-            title="Close Verse AI and go back to the Bible"
-            aria-label="Close Verse AI and go back to the Bible"
+            title={t("dock.ui.closeVerseAiAndGoBackTo", "Close Verse AI and go back to the Bible")}
+            aria-label={t("dock.ui.closeVerseAiAndGoBackTo", "Close Verse AI and go back to the Bible")}
             data-testid="verse-ai-close"
           >
             <Icon name="close" size={14} />
-            <span>Close</span>
+            <span>{t("dock.ui.close", "Close")}</span>
           </button>
         )}
       </div>
@@ -2301,7 +2302,7 @@ export default function DockLmTab({
       {bibleCompact && !collapsed && (
         <div className="verse-ai-top__body" data-testid="verse-ai-top">
           {latestTranscriptText && (
-            <div className="verse-ai-top__transcript" title="What Verse AI is hearing">
+            <div className="verse-ai-top__transcript" title={t("dock.ui.whatVerseAiIsHearing", "What Verse AI is hearing")}>
               <Icon name="subtitles" size={13} />
               <p>{latestTranscriptText}</p>
             </div>
@@ -2311,8 +2312,8 @@ export default function DockLmTab({
               {isListening
                 ? t("lm.waitingForDetection")
                 : appConnected
-                  ? <>To find verses as the preacher speaks, start <strong>Verse AI</strong> in the MakeChurchEazy app. Heard verses and the live transcript will show here.</>
-                  : <>Open the MakeChurchEazy app, then start <strong>Verse AI</strong> there. Heard verses and the live transcript will show here.</>}
+                  ? <>{t("dock.ui.toFindVersesAsThePreacherSpeaks", "To find verses as the preacher speaks, start")}{" "}<strong>{t("dock.ui.verseAi", "Verse AI")}</strong>{" "}{t("dock.ui.inTheMakechurcheazyAppHeardVersesAnd", "in the MakeChurchEazy app. Heard verses and the live transcript will show here.")}</>
+                  : <>{t("dock.ui.openTheMakechurcheazyAppThenStart", "Open the MakeChurchEazy app, then start")}{" "}<strong>{t("dock.ui.verseAi", "Verse AI")}</strong>{" "}{t("dock.ui.thereHeardVersesAndTheLiveTranscript", "there. Heard verses and the live transcript will show here.")}</>}
             </p>
           ) : (
             <div className="verse-ai-top__list">
@@ -2324,13 +2325,13 @@ export default function DockLmTab({
                   onClick={onToggleExpanded}
                   data-testid="verse-ai-see-all"
                 >
-                  +{compactHeardVerses.more} more · See all
+                  +{compactHeardVerses.more}{" "}{t("dock.ui.moreSeeAll", "more · See all")}
                 </button>
               )}
             </div>
           )}
           {heardVerseCount > 0 && (
-            <p className="verse-ai-top__hint">Start or stop Verse AI in the MakeChurchEazy app.</p>
+            <p className="verse-ai-top__hint">{t("dock.ui.startOrStopVerseAiInThe", "Start or stop Verse AI in the MakeChurchEazy app.")}</p>
           )}
         </div>
       )}
@@ -2393,13 +2394,13 @@ export default function DockLmTab({
                       key={`pin-${key}-${i}`}
                       style={S.pinnedChip}
                       onClick={() => void handlePushVerse(c, "queue")}
-                      title={presentationLinkMode ? "Click to show on the presentation screen" : "Click to push to OBS"}
+                      title={presentationLinkMode ? t("dock.ui.clickToShowOnThePresentationScreen", "Click to show on the presentation screen") : t("dock.ui.clickToPushToObs", "Click to push to OBS")}
                     >
                       <Icon name="push_pin" size={14} /> {c.label}
                       <button
                         style={S.pinnedChipClose}
                         onClick={(e) => { e.stopPropagation(); handleUnpinVerse(key); }}
-                        title="Unpin"
+                        title={t("dock.ui.unpin", "Unpin")}
                       >
                         <Icon name="close" size={9} />
                       </button>
@@ -2418,18 +2419,18 @@ export default function DockLmTab({
                 ) : (
                   <div className="verse-ai-intro">
                     <span className="verse-ai-intro__icon" aria-hidden="true"><Icon name="mic" size={22} /></span>
-                    <h2 className="verse-ai-intro__title">Find verses as the preacher speaks</h2>
+                    <h2 className="verse-ai-intro__title">{t("dock.ui.findVersesAsThePreacherSpeaks", "Find verses as the preacher speaks")}</h2>
                     <p className="verse-ai-intro__text">
-                      Verse AI listens to the sermon and lists each verse it hears. Show one with a click. The Bible tab keeps working as normal.
+                      {t("dock.ui.verseAiListensToTheSermonAnd", "Verse AI listens to the sermon and lists each verse it hears. Show one with a click. The Bible tab keeps working as normal.")}
                     </p>
                     {allowLocalMicControls ? (
                       <button type="button" className="verse-ai-btn verse-ai-btn--primary verse-ai-intro__start" onClick={handleListeningSwitch}>
                         <Icon name="mic" size={15} />
-                        <span>Start listening</span>
+                        <span>{t("dock.ui.startListening", "Start listening")}</span>
                       </button>
                     ) : (
                       <p className="verse-ai-intro__hint">
-                        {appConnected ? "Start or stop Verse AI in the MakeChurchEazy app." : openAppToStartText}
+                        {appConnected ? t("dock.ui.startOrStopVerseAiInThe", "Start or stop Verse AI in the MakeChurchEazy app.") : openAppToStartText}
                       </p>
                     )}
                   </div>
@@ -2550,8 +2551,8 @@ export default function DockLmTab({
                             type="button"
                             style={S.btnCloseSelection}
                             onClick={(e) => { e.stopPropagation(); handleCancelSelection(); }}
-                            aria-label="Close selection"
-                            title="Close selection"
+                            aria-label={t("dock.ui.closeSelection", "Close selection")}
+                            title={t("dock.ui.closeSelection", "Close selection")}
                           >
                             <X size={14} strokeWidth={2.4} />
                           </button>
@@ -2559,8 +2560,8 @@ export default function DockLmTab({
                             type="button"
                             style={S.btnAction}
                             onClick={(e) => { e.stopPropagation(); handleCopyAll(); }}
-                            title="Copy selected transcript lines"
-                            aria-label="Copy selected transcript lines"
+                            title={t("dock.ui.copySelectedTranscriptLines", "Copy selected transcript lines")}
+                            aria-label={t("dock.ui.copySelectedTranscriptLines", "Copy selected transcript lines")}
                           >
                             <Copy size={12} />
                           </button>
@@ -2571,8 +2572,8 @@ export default function DockLmTab({
                               e.stopPropagation();
                               setSelectionActionsOpen((open) => !open);
                             }}
-                            aria-label="More selection actions"
-                            title="More selection actions"
+                            aria-label={t("dock.ui.moreSelectionActions", "More selection actions")}
+                            title={t("dock.ui.moreSelectionActions", "More selection actions")}
                             aria-haspopup="menu"
                             aria-expanded={selectionActionsOpen}
                           >
@@ -2586,10 +2587,10 @@ export default function DockLmTab({
                                 role="menuitem"
                                 onClick={(e) => { e.stopPropagation(); handleEditAll(); }}
                                 disabled={isFreePlan}
-                                title={isFreePlan ? "Edit requires a paid plan" : "Edit selected transcript lines"}
+                                title={isFreePlan ? t("dock.ui.editRequiresAPaidPlan", "Edit requires a paid plan") : t("dock.ui.editSelectedTranscriptLines", "Edit selected transcript lines")}
                               >
                                 <Edit2 size={13} />
-                                Edit
+                                {t("dock.ui.edit", "Edit")}
                               </button>
                               <button
                                 type="button"
@@ -2602,10 +2603,10 @@ export default function DockLmTab({
                                   handleCancelSelection();
                                 }}
                                 disabled={isFreePlan}
-                                title={isFreePlan ? "Save in Notes requires a paid plan" : "Save selected transcript lines in Notes"}
+                                title={isFreePlan ? t("dock.ui.saveInNotesRequiresAPaidPlan", "Save in Notes requires a paid plan") : t("dock.ui.saveSelectedTranscriptLinesInNotes", "Save selected transcript lines in Notes")}
                               >
                                 <StickyNote size={13} />
-                                Save in Notes
+                                {t("dock.ui.saveInNotes", "Save in Notes")}
                               </button>
                               <button
                                 type="button"
@@ -2817,7 +2818,7 @@ export default function DockLmTab({
               setContextMenu(prev => ({ ...prev, visible: false }));
             }}
           >
-            Select
+            {t("dock.ui.select", "Select")}
           </button>
           <button
             style={S.contextMenuItem}
@@ -2826,13 +2827,13 @@ export default function DockLmTab({
                 const text = contextEntry.text;
                 if (text) {
                   navigator.clipboard.writeText(text).catch(() => { });
-                  showToast("Copied to clipboard!");
+                  showToast(t("dock.ui.copiedToClipboard", "Copied to clipboard!"));
                 }
               }
               setContextMenu(prev => ({ ...prev, visible: false }));
             }}
           >
-            Copy
+            {t("dock.ui.copy", "Copy")}
           </button>
           <button
             style={{ ...S.contextMenuItem, ...(isFreePlan ? S.contextMenuItemDisabled : {}) }}
@@ -2843,9 +2844,9 @@ export default function DockLmTab({
               setContextMenu(prev => ({ ...prev, visible: false }));
             }}
             disabled={isFreePlan}
-            title={isFreePlan ? "Edit requires a paid plan" : "Edit selected transcript line"}
+            title={isFreePlan ? t("dock.ui.editRequiresAPaidPlan", "Edit requires a paid plan") : t("dock.ui.editSelectedTranscriptLine", "Edit selected transcript line")}
           >
-            Edit
+            {t("dock.ui.edit", "Edit")}
           </button>
           <button
             style={S.contextMenuItem}
@@ -2869,9 +2870,9 @@ export default function DockLmTab({
               setContextMenu(prev => ({ ...prev, visible: false }));
             }}
             disabled={isFreePlan}
-            title={isFreePlan ? "Save in Notes requires a paid plan" : "Save selected transcript line in Notes"}
+            title={isFreePlan ? t("dock.ui.saveInNotesRequiresAPaidPlan", "Save in Notes requires a paid plan") : t("dock.ui.saveSelectedTranscriptLineInNotes", "Save selected transcript line in Notes")}
           >
-            Save in Notes
+            {t("dock.ui.saveInNotes", "Save in Notes")}
           </button>
         </div>
       )}
@@ -2881,7 +2882,7 @@ export default function DockLmTab({
           <div style={S.editModalContent} onClick={(e) => e.stopPropagation()}>
             <div style={S.editModalHeader}>
               <h2 style={S.editModalTitle}>
-                <Edit2 size={16} /> Edit Selection
+                <Edit2 size={16} />{" "}{t("dock.ui.editSelection", "Edit Selection")}
               </h2>
               <button style={S.editModalClose} onClick={() => setEditModal({ visible: false, text: "" })}>
                 ✕
@@ -2893,7 +2894,7 @@ export default function DockLmTab({
                 buttonClassName="dock-notes-text-tools__btn"
                 onAction={applyEditTextTool}
               />
-              <label style={S.editModalLabel}>Content to edit</label>
+              <label style={S.editModalLabel}>{t("dock.ui.contentToEdit", "Content to edit")}</label>
               <textarea
                 style={S.editModalTextarea}
                 rows={6}
@@ -2902,14 +2903,14 @@ export default function DockLmTab({
               />
             </div>
             <div style={S.editModalFooter}>
-              <button style={S.modalBtnGhost} onClick={() => { setEditModal({ visible: false, text: "" }); handleCancelSelection(); }}>Cancel</button>
+              <button style={S.modalBtnGhost} onClick={() => { setEditModal({ visible: false, text: "" }); handleCancelSelection(); }}>{t("dock.ui.cancel", "Cancel")}</button>
               <button
                 style={{ ...S.btnSecondary, ...(isFreePlan ? S.modalButtonDisabled : {}) }}
                 onClick={() => { void handlePushToNotes(editModal.text); setEditModal({ visible: false, text: "" }); handleCancelSelection(); }}
                 disabled={isFreePlan}
-                title={isFreePlan ? "Save in Notes requires a paid plan" : "Save in Notes"}
+                title={isFreePlan ? t("dock.ui.saveInNotesRequiresAPaidPlan", "Save in Notes requires a paid plan") : t("dock.ui.saveInNotes", "Save in Notes")}
               >
-                <StickyNote size={14} /> Save in Notes
+                <StickyNote size={14} />{" "}{t("dock.ui.saveInNotes", "Save in Notes")}
               </button>
               <button
                 style={S.btnPrimary}
@@ -2945,16 +2946,16 @@ export default function DockLmTab({
 
               {allowLocalMicControls && (
                 <div style={S.settingsGroup}>
-                  <div style={S.settingsGroupLabel}>MICROPHONE</div>
+                  <div style={S.settingsGroupLabel}>{t("dock.ui.microphone", "MICROPHONE")}</div>
                   <div style={S.settingRow}>
-                    <span style={S.settingLabel}>Default mic</span>
+                    <span style={S.settingLabel}>{t("dock.ui.defaultMic", "Default mic")}</span>
                     <button
                       type="button"
                       style={S.settingGhostButton}
                       onClick={() => void refreshPresentationMics()}
                       disabled={micLoading || isListening}
                     >
-                      {micLoading ? "Loading..." : "Refresh"}
+                      {micLoading ? t("dock.ui.loading", "Loading...") : t("dock.ui.refresh", "Refresh")}
                     </button>
                   </div>
                   <select
@@ -2962,10 +2963,10 @@ export default function DockLmTab({
                     value={selectedMic}
                     onChange={(e) => selectPresentationMic(e.target.value)}
                     disabled={micLoading || isListening}
-                    aria-label="Default microphone"
+                    aria-label={t("dock.ui.defaultMicrophone", "Default microphone")}
                   >
                     {mics.length === 0 ? (
-                      <option value="">{micLoading ? "Loading microphones..." : "Default microphone"}</option>
+                      <option value="">{micLoading ? t("dock.ui.loadingMicrophones", "Loading microphones...") : t("dock.ui.defaultMicrophone", "Default microphone")}</option>
                     ) : (
                       mics.map((mic) => (
                         <option key={mic.id || mic.label} value={mic.id}>{mic.label}</option>
@@ -2983,19 +2984,19 @@ export default function DockLmTab({
                     <Icon name={isListening ? "stop" : "mic"} size={13} />
                     <span>
                       {lmStatus === "requesting-mic" || lmStatus === "connecting"
-                        ? "Cancel start"
+                        ? t("dock.ui.cancelStart", "Cancel start")
                         : isListening
-                          ? "Stop listening"
-                          : "Start listening"}
+                          ? t("dock.ui.stopListening", "Stop listening")
+                          : t("dock.ui.startListening", "Start listening")}
                     </span>
                   </button>
-                  <span style={S.settingHint}>Start Scripture Assistant from this presentation page without opening Verse AI.</span>
+                  <span style={S.settingHint}>{t("dock.ui.startScriptureAssistantFromThisPresentationPage", "Start Scripture Assistant from this presentation page without opening Verse AI.")}</span>
                   {micError && <span style={S.settingError}>{micError}</span>}
                 </div>
               )}
 
               <div style={S.settingsGroup}>
-                <div style={S.settingsGroupLabel}>AUTO-PUSH</div>
+                <div style={S.settingsGroupLabel}>{t("dock.ui.autoPush", "AUTO-PUSH")}</div>
                 <label style={S.settingRow}>
                   <span style={S.settingLabel}>{t("lm.autoPushQueue")}</span>
                   <input
@@ -3038,7 +3039,7 @@ export default function DockLmTab({
               </div>
 
               <div style={S.settingsGroup}>
-                <div style={S.settingsGroupLabel}>NAVIGATION</div>
+                <div style={S.settingsGroupLabel}>{t("dock.ui.navigation", "NAVIGATION")}</div>
                 <label style={S.settingRow}>
                   <span style={S.settingLabel}>{t("lm.autoNavigate")}</span>
                   <input
@@ -3053,7 +3054,7 @@ export default function DockLmTab({
 
               {!presentationLinkMode && (
                 <div style={S.settingsGroup}>
-                  <div style={S.settingsGroupLabel}>PUSH TARGET</div>
+                  <div style={S.settingsGroupLabel}>{t("dock.ui.pushTarget", "PUSH TARGET")}</div>
                   <div style={S.settingRow}>
                     <span style={S.settingLabel}>{t("lm.pushTarget")}</span>
                     <select
@@ -3069,7 +3070,7 @@ export default function DockLmTab({
               )}
 
               <div style={S.settingsGroup}>
-                <div style={S.settingsGroupLabel}>SUGGESTION LIFETIME</div>
+                <div style={S.settingsGroupLabel}>{t("dock.ui.suggestionLifetime", "SUGGESTION LIFETIME")}</div>
                 <div style={S.settingRow}>
                   <span style={S.settingLabel}>{t("lm.expireAfter")}</span>
                   <input
@@ -3086,7 +3087,7 @@ export default function DockLmTab({
               </div>
 
               <div style={S.settingsGroup}>
-                <div style={S.settingsGroupLabel}>TRANSLATION</div>
+                <div style={S.settingsGroupLabel}>{t("dock.ui.translation", "TRANSLATION")}</div>
                 <div style={S.settingRow}>
                   <span style={S.settingLabel}>{t("lm.translation")}</span>
                   <select
@@ -3105,7 +3106,7 @@ export default function DockLmTab({
               </div>
 
               <div style={S.settingsGroup}>
-                <div style={S.settingsGroupLabel}>DISPLAY</div>
+                <div style={S.settingsGroupLabel}>{t("dock.ui.display", "DISPLAY")}</div>
                 <label style={S.settingRow}>
                   <span style={S.settingLabel}>{t("lm.autoScrollTranscript")}</span>
                   <input

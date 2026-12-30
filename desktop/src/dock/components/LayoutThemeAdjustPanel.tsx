@@ -7,6 +7,7 @@
  * alignment) and (lower thirds) how high the graphic sits. Everything else is changed by customising the
  * theme on the app's Themes page.
  */
+import { uiText } from "../../i18n/uiText";
 import { useMemo, type CSSProperties } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
@@ -39,19 +40,19 @@ import type { DockTabLabelMode } from "../dockObsClient";
 const PREVIEW_CONTENT: Record<"bible" | "worship" | "notes", ThemeContent> = {
   bible: SAMPLE_THEME_CONTENT,
   worship: {
-    text: "Amazing grace, how sweet the sound\nThat saved a wretch like me",
+    get text() { return uiText("dock.ui.amazingGraceHowSweetTheSoundThat", "Amazing grace, how sweet the sound\nThat saved a wretch like me"); },
     reference: "Amazing Grace · Verse 1",
   },
   notes: {
-    text: "Faith grows when we hear the Word and act on it.",
+    get text() { return uiText("dock.ui.faithGrowsWhenWeHearTheWord", "Faith grows when we hear the Word and act on it."); },
     reference: "Point 1",
   },
 };
 
 /** Sample title and section for each tab, so the preview shows what the chosen title will read. */
 const PREVIEW_LABEL_PARTS: Record<"worship" | "notes", { title: string; section: string }> = {
-  worship: { title: "Amazing Grace", section: "Verse 1" },
-  notes: { title: "Sunday Message", section: "Point 1" },
+  worship: { get title() { return uiText("dock.ui.amazingGrace", "Amazing Grace"); }, section: "Verse 1" },
+  notes: { get title() { return uiText("dock.ui.sundayMessage", "Sunday Message"); }, section: "Point 1" },
 };
 
 /** The choices offered beside Show title ("Auto" behaves like Both on layer themes; Off is the switch). */

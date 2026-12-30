@@ -1,3 +1,5 @@
+import { uiText } from "../../i18n/uiText";
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import {
   MCE_VMIX_INPUT_NAME,
@@ -13,8 +15,8 @@ import {
 import { addVmixBuiltinTitle, slotForChurchTitle } from "../../services/vmixSetup";
 
 const JOB_LABELS: Record<VmixTitleJob, string> = {
-  scripture: "Bible verses",
-  songs: "Songs and notes",
+  get scripture() { return uiText("dock.ui.bibleVerses", "Bible verses"); },
+  get songs() { return uiText("dock.ui.songsAndNotes", "Songs and notes"); },
   names: "Names",
 };
 
@@ -45,6 +47,7 @@ export default function DockVmixTitles({
   onChange: (titles: VmixSettings["titles"]) => void;
   onError: (message: string) => void;
 }) {
+  const { t } = useTranslation();
   const [adding, setAdding] = useState<VmixTitleJob | null>(null);
   // MCE's own "MCE Presentation" title isn't offered as a church title.
   const churchTitles = status.inputs.filter((input) => isVmixTitleInput(input) && input.title !== MCE_VMIX_INPUT_NAME);
@@ -76,7 +79,7 @@ export default function DockVmixTitles({
   return (
     <div className="dock-vmix-titles" data-testid="dock-vmix-titles">
       <div className="dock-vmix-step__hint">
-        Which vMix title shows what. Use MakeChurchEazy&apos;s title, or one you already have in vMix.
+        {t("dock.ui.whichVmixTitleShowsWhatUseMakechurcheazys", "Which vMix title shows what. Use MakeChurchEazy's title, or one you already have in vMix.")}
       </div>
       {VMIX_TITLE_JOBS.map((job) => {
         const slot = settings.titles[job];
@@ -92,35 +95,35 @@ export default function DockVmixTitles({
                 disabled={busy || adding !== null}
                 data-testid={`dock-vmix-title-${job}`}
               >
-                <option value={MCE_CHOICE}>MakeChurchEazy title</option>
-                {slot.kind === "vmix" && !input && <option value="">{slot.title} (not in vMix now)</option>}
+                <option value={MCE_CHOICE}>{t("dock.ui.makechurcheazyTitle", "MakeChurchEazy title")}</option>
+                {slot.kind === "vmix" && !input && <option value="">{slot.title}{" "}{t("dock.ui.notInVmixNow", "(not in vMix now)")}</option>}
                 {churchTitles.map((title) => (
                   <option key={title.key} value={title.key}>{title.number}. {title.title}</option>
                 ))}
                 <option value={BUILTIN_CHOICE}>
-                  {adding === job ? "Adding…" : "Add vMix's built-in title"}
+                  {adding === job ? t("dock.ui.adding", "Adding…") : t("dock.ui.addVmixsBuiltInTitle", "Add vMix's built-in title")}
                 </option>
               </select>
             </label>
             {slot.kind === "vmix" && input && input.fields.length > 0 && (
               <div className="dock-vmix-titles__fields">
                 <label>
-                  <span>{job === "names" ? "Name in" : "Reference in"}</span>
+                  <span>{job === "names" ? t("dock.ui.nameIn", "Name in") : t("dock.ui.referenceIn", "Reference in")}</span>
                   <select
                     value={slot.referenceField}
                     onChange={(e) => setSlot(job, { ...slot, referenceField: e.target.value })}
                   >
-                    <option value="">(not shown)</option>
+                    <option value="">{t("dock.ui.notShown", "(not shown)")}</option>
                     {input.fields.map((field) => <option key={field} value={field}>{fieldLabel(field)}</option>)}
                   </select>
                 </label>
                 <label>
-                  <span>{job === "names" ? "Role in" : job === "songs" ? "Lyrics in" : "Verse in"}</span>
+                  <span>{job === "names" ? t("dock.ui.roleIn", "Role in") : job === "songs" ? t("dock.ui.lyricsIn", "Lyrics in") : t("dock.ui.verseIn", "Verse in")}</span>
                   <select
                     value={slot.textField}
                     onChange={(e) => setSlot(job, { ...slot, textField: e.target.value })}
                   >
-                    <option value="">(not shown)</option>
+                    <option value="">{t("dock.ui.notShown", "(not shown)")}</option>
                     {input.fields.map((field) => <option key={field} value={field}>{fieldLabel(field)}</option>)}
                   </select>
                 </label>

@@ -96,7 +96,7 @@ export default function DockVmixFreeCard() {
     >
       <div className="dock-vmix-bar">
         <span className="dock-vmix-bar__tag">
-          <strong>vMix</strong>
+          <strong>{t("dock.ui.vmix", "vMix")}</strong>
           <DockFreePlanBadge />
         </span>
         <div className="dock-vmix-bar__actions">

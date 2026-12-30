@@ -1280,7 +1280,7 @@ export default function DockNotesTab({
       theme: theme.id,
       bibleThemeSettings: themeSettings as unknown as Record<string, unknown> | null,
     });
-    showToast(t("schedule.addedNoteToSchedule", { defaultValue: `Added "${getNoteDisplayTitle(note)}" to Schedule` }), "success");
+    showToast(t("schedule.addedNoteToSchedule", { note: getNoteDisplayTitle(note), defaultValue: "Added \"{{note}}\" to Schedule" }), "success");
   }, [fullscreenQuickSettings, lowerThirdQuickSettings, overlayMode, selectedFSTheme, selectedLTTheme, showToast, t]);
 
   const handleAddNoteSlideToSchedule = useCallback((slideIdx: number) => {
@@ -2211,7 +2211,7 @@ export default function DockNotesTab({
                       className="dock-btn dock-btn--ghost dock-btn--compact"
                       onClick={() => setVisibleNotesCount((prev) => Math.min(prev + 40, filteredNotes.length))}
                     >
-                      {t("common.loadMore", { defaultValue: "Load more..." })} ({filteredNotes.length - visibleNotesCount} remaining)
+                      {t("common.loadMore", { defaultValue: "Load more..." })} ({t("dock.ui.remaining", "{{total}} remaining", { total: filteredNotes.length - visibleNotesCount })})
                     </button>
                   </div>
                 )}
@@ -2290,7 +2290,7 @@ export default function DockNotesTab({
                     onClose={() => setNoteDeleteTarget(null)}
                     zIndex={10002}
                   >
-                    <p>{t("notes.confirmDelete", { title: getNoteDisplayTitle(noteDeleteTarget), defaultValue: `Are you sure you want to delete "${getNoteDisplayTitle(noteDeleteTarget)}"?` })}</p>
+                    <p>{t("notes.confirmDelete", { title: getNoteDisplayTitle(noteDeleteTarget), defaultValue: "Are you sure you want to delete \"{{title}}\"?" })}</p>
                   </ModalDialog>
                 )}
               </div>
@@ -2825,11 +2825,11 @@ export default function DockNotesTab({
                       data-dock-close-overflow="true"
                       onClick={() => setAiSummaryOpen(true)}
                       disabled={!selectedNote}
-                      title="AI: summarize this note (uses 1 Verse AI credit)"
-                      aria-label="AI summary"
+                      title={t("dock.ui.aiSummarizeThisNoteUses1Verse", "AI: summarize this note (uses 1 Verse AI credit)")}
+                      aria-label={t("dock.ui.aiSummary", "AI summary")}
                     >
                       <Icon name="auto_awesome" size={14} />
-                      <span>AI summary</span>
+                      <span>{t("dock.ui.aiSummary", "AI summary")}</span>
                     </button>
                     <DockSceneRoutingControl
                       module="notes"

@@ -3,6 +3,7 @@
  * service moments, rows that open for more settings, and the editor for a
  * church's own layouts.
  */
+import { uiText } from "../../i18n/uiText";
 import { useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
@@ -32,10 +33,10 @@ const CANVAS_W = 1920;
 const CANVAS_H = 1080;
 const MAX_BOXES = 6;
 const CORNERS = [
-  { radius: 0, key: "square", label: "Square" },
-  { radius: 16, key: "small", label: "Slightly round" },
-  { radius: 32, key: "medium", label: "Round" },
-  { radius: 56, key: "large", label: "Very round" },
+  { radius: 0, key: "square", get label() { return uiText("dock.ui.square", "Square"); } },
+  { radius: 16, key: "small", get label() { return uiText("dock.ui.slightlyRound", "Slightly round"); } },
+  { radius: 32, key: "medium", get label() { return uiText("dock.ui.round", "Round"); } },
+  { radius: 56, key: "large", get label() { return uiText("dock.ui.veryRound", "Very round"); } },
 ];
 /** The four layouts always on the card. The rest are under "View all". */
 const SHOWN_LAYOUTS = ["quick:full", "quick:halves", "quick:lead-side", "quick:corner"];
@@ -171,7 +172,7 @@ export function LayoutPanel({
                 type="button"
                 className={`dock-mv-quick__item${active ? " dock-mv-quick__item--active" : ""}${missing || locked ? " dock-mv-quick__item--short" : ""}`}
                 aria-pressed={active}
-                title={locked ? `${name} (${planLabel(layout.id)})` : missing ? `${name} (${layout.slots.length} scenes)` : name}
+                title={locked ? `${name} (${planLabel(layout.id)})` : missing ? t("dock.ui.scenes2", "{{name}} ({{length}} scenes)", { name, length: layout.slots.length }) : name}
                 onClick={() => (locked ? actions.onLocked(layoutPlan(layout.id)) : actions.onLayout(layout.id))}
               >
                 <LayoutPicture boxes={layout.slots} />

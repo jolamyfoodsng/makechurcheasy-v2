@@ -775,6 +775,7 @@ function isAnimatedPattern(pattern: BackgroundPattern): boolean {
 }
 
 function AnimationTilePreview({ src, label }: { src: string; label: string }) {
+  const { t } = useTranslation();
   const hostRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const [shouldLoad, setShouldLoad] = useState(false);
@@ -826,7 +827,7 @@ function AnimationTilePreview({ src, label }: { src: string; label: string }) {
           muted
           playsInline
           preload="metadata"
-          aria-label={`${label} preview`}
+          aria-label={t("dock.ui.preview3", "{{label}} preview", { label })}
         />
       ) : (
         <div className="dock-animation-tile__placeholder" aria-hidden="true">
@@ -1378,13 +1379,13 @@ function DockMediaTab({
     } catch {
       if (!mountedRef.current || requestId !== savedTemplateImagesRequestRef.current) return;
       setSavedTemplateImages([]);
-      setSavedTemplateImagesError("Could not load saved templates.");
+      setSavedTemplateImagesError(t("dock.ui.couldNotLoadSavedTemplates", "Could not load saved templates."));
     } finally {
       if (mountedRef.current && requestId === savedTemplateImagesRequestRef.current) {
         setSavedTemplateImagesLoading(false);
       }
     }
-  }, []);
+  }, [t]);
 
   const openAnimationsTab = useCallback(() => {
     if (animationsLocked) return;
@@ -1619,12 +1620,12 @@ let _cachedGlobalUploadsDir: string | null = null;
       }
     }
     if (!dir) {
-      throw new Error("Could not resolve uploads directory");
+      throw new Error(t("dock.ui.couldNotResolveUploadsDirectory", "Could not resolve uploads directory"));
     }
 
     const sep = dir.includes("\\") ? "\\" : "/";
     return `${dir}${sep}${fileName}`;
-  }, [uploadsDir]);
+  }, [uploadsDir, t]);
 
   const resolveLibraryMediaFilePath = useCallback(async (item: MediaItem): Promise<string> => {
     if (item.filePath) {
@@ -1836,7 +1837,7 @@ let _cachedGlobalUploadsDir: string | null = null;
       }
     } catch (error) {
       console.warn("[DockMediaTab] Media download failed:", error);
-      setSendError(t('media.downloadFailed', { defaultValue: 'Could not download this media.' }));
+      setSendError(t('media.downloadFailed', "Could not download this media."));
     } finally {
       setDownloadingMediaKey(null);
     }
@@ -1847,7 +1848,7 @@ let _cachedGlobalUploadsDir: string | null = null;
       if (presentationLinkMode) {
         const kind = getUploadMediaKind(fileName);
         if (!kind || kind === "audio") {
-          setSendError(kind === "audio" ? "Audio playback requires a direct OBS connection." : t('media.failedToSendMedia'));
+          setSendError(kind === "audio" ? t("dock.ui.audioPlaybackRequiresADirectObsConnection", "Audio playback requires a direct OBS connection.") : t('media.failedToSendMedia'));
           return false;
         }
         setSendingFile(`upload:${fileName}`);
@@ -1932,7 +1933,7 @@ let _cachedGlobalUploadsDir: string | null = null;
     async (item: MediaItem, options?: DockMediaSendOptions): Promise<boolean> => {
       if (presentationLinkMode) {
         if (item.type === "audio") {
-          setSendError("Audio playback requires a direct OBS connection.");
+          setSendError(t("dock.ui.audioPlaybackRequiresADirectObsConnection", "Audio playback requires a direct OBS connection."));
           return false;
         }
         setSendingFile(`library:${item.id}`);
@@ -2676,7 +2677,7 @@ let _cachedGlobalUploadsDir: string | null = null;
     const hasVisualMedia = selectedMedia.some((entry) => entry.kind === "video" || entry.kind === "image");
 
     if (hasAudio && isAudioLocked) {
-      showUpgradeModal("Audio playlist creation is available on Basic and Growth plans. Upgrade to unlock.");
+      showUpgradeModal(t("dock.ui.audioPlaylistCreationIsAvailableOnBasic", "Audio playlist creation is available on Basic and Growth plans. Upgrade to unlock."), true);
       return;
     }
 
@@ -3000,25 +3001,25 @@ let _cachedGlobalUploadsDir: string | null = null;
     // Validate file types — reject unsupported files with clear error
     const rejected = allFiles.filter((f) => !isSupportedMediaFile(f) && !isSupportedDocumentFile(f));
     for (const f of rejected) {
-      showUpgradeModal(`Unsupported file type: ${f.name}. Please upload an image, video, audio, PDF, DOCX, or PPTX file.`);
+      showUpgradeModal(t("dock.ui.unsupportedFileTypePleaseUploadAnImage", "Unsupported file type: {{name}}. Please upload an image, video, audio, PDF, DOCX, or PPTX file.", { name: f.name }));
     }
 
     let queueItems: UploadQueueItem[] = mediaFiles.map((file) => ({ file }));
     if (documentFiles.length > 0) {
       setUploading(true);
-      setUploadStatus("Preparing document pages…");
+      setUploadStatus(t("dock.ui.preparingDocumentPages", "Preparing document pages…"));
       for (const documentFile of documentFiles) {
         try {
           const label = getDocumentTypeLabel(documentFile);
-          setUploadStatus(`Preparing ${label}: ${documentFile.name}…`);
+          setUploadStatus(t("dock.ui.preparing", "Preparing {{label}}: {{name}}…", { label, name: documentFile.name }));
           const pages = await convertDocumentToPageFiles(documentFile, setUploadStatus);
           queueItems = [
             ...queueItems,
             ...pages.map((page) => ({ file: page.file, documentPage: page })),
           ];
         } catch (error) {
-          const message = error instanceof Error ? error.message : "Could not prepare document.";
-          showUpgradeModal(`Could not prepare ${documentFile.name}: ${message}`);
+          const message = error instanceof Error ? error.message : t("dock.ui.couldNotPrepareDocument", "Could not prepare document.");
+          showUpgradeModal(t("dock.ui.couldNotPrepare", "Could not prepare {{name}}: {{message}}", { name: documentFile.name, message }));
         }
       }
     }
@@ -3070,7 +3071,7 @@ let _cachedGlobalUploadsDir: string | null = null;
 
     // Both types over limit → block entirely
     if (imageQuotaExceeded && videoQuotaExceeded && audioQuotaExceeded) {
-      showUpgradeModal(t('media.mediaLimitsReached', { currentImages, imageLimit, currentVideos, videoLimit }));
+      showUpgradeModal(t('media.mediaLimitsReached', { currentImages, imageLimit, currentVideos, videoLimit }), true);
       setUploading(false);
       setUploadStatus("");
       return;
@@ -3090,14 +3091,13 @@ let _cachedGlobalUploadsDir: string | null = null;
       if (audioQuotaExceeded && !imageQuotaExceeded && !videoQuotaExceeded) {
         showUpgradeModal(
           isAudioLocked
-            ? "Audio uploads are available on Basic and Growth plans. Upgrade to unlock."
-            : "Free plans allow one audio file. Upgrade to add more audio files."
-        );
+            ? t("dock.ui.audioUploadsAreAvailableOnBasicAnd", "Audio uploads are available on Basic and Growth plans. Upgrade to unlock.")
+            : t("dock.ui.freePlansAllowOneAudioFileUpgrade", "Free plans allow one audio file. Upgrade to add more audio files."), true);
       } else {
         const rejectedType = imageQuotaExceeded ? "images" : "videos";
         const limit = imageQuotaExceeded ? imageLimit : videoLimit;
         const current = imageQuotaExceeded ? currentImages : currentVideos;
-        showUpgradeModal(t('media.typeLimitReached', { type: rejectedType, current, limit }));
+        showUpgradeModal(t('media.typeLimitReached', { type: rejectedType, current, limit }), true);
       }
       setUploading(false);
       setUploadStatus("");
@@ -3110,14 +3110,13 @@ let _cachedGlobalUploadsDir: string | null = null;
       if (audioQuotaExceeded && !imageQuotaExceeded && !videoQuotaExceeded) {
         showUpgradeModal(
           isAudioLocked
-            ? "Audio uploads are available on Basic and Growth plans. Upgrade to unlock."
-            : `Free plans allow one audio file. ${rejectedCount} audio file${rejectedCount === 1 ? " was" : "s were"} skipped.`
-        );
+            ? t("dock.ui.audioUploadsAreAvailableOnBasicAnd", "Audio uploads are available on Basic and Growth plans. Upgrade to unlock.")
+            : t("dock.ui.freeOneAudioSkipped", "Free plans allow one audio file. Audio files skipped: {{total}}.", { total: rejectedCount }), true);
       } else {
         const rejectedType = imageQuotaExceeded ? "images" : "videos";
         const limit = imageQuotaExceeded ? imageLimit : videoLimit;
         const current = imageQuotaExceeded ? currentImages : currentVideos;
-        showUpgradeModal(t('media.typeLimitWithSkipped', { type: rejectedType, current, limit, skipped: rejectedCount, skippedPlural: rejectedCount > 1 ? "s were" : " was" }));
+        showUpgradeModal(t('media.typeLimitWithSkipped', { type: rejectedType, current, limit, skipped: rejectedCount, skippedPlural: rejectedCount > 1 ? "s were" : " was" }), true);
       }
     }
 
@@ -3129,8 +3128,8 @@ let _cachedGlobalUploadsDir: string | null = null;
       for (const { file, documentPage } of allowedQueueItems) {
         console.log("[UPLOAD] ── Uploading:", file.name, { size: file.size, type: file.type });
         setUploadStatus(documentPage
-          ? `Saving page ${documentPage.pageNumber} of ${documentPage.pageCount}…`
-          : `Saving ${file.name}…`);
+          ? t("dock.ui.savingPageOf", "Saving page {{pageNumber}} of {{pageCount}}…", { pageNumber: documentPage.pageNumber, pageCount: documentPage.pageCount })
+          : t("dock.ui.saving3", "Saving {{name}}…", { name: file.name }));
         const uploadStart = performance.now();
         const { item, error } = await uploadFileToDock(file, setUploadStatus);
         const uploadMs = Math.round(performance.now() - uploadStart);
@@ -3242,7 +3241,7 @@ let _cachedGlobalUploadsDir: string | null = null;
       // Presentation actions do NOT consume storage quota — no entitlement check needed.
       // The media already exists within the user's allowed quota.
       if (entry.kind === "audio" && isAudioLocked) {
-        showUpgradeModal("Audio playback is available on Basic and Growth plans. Upgrade to unlock.");
+        showUpgradeModal(t("dock.ui.audioPlaybackIsAvailableOnBasicAnd", "Audio playback is available on Basic and Growth plans. Upgrade to unlock."), true);
         return false;
       }
       if (entry.libraryItem && isAnimationMediaItem(entry.libraryItem)) {
@@ -3263,7 +3262,7 @@ let _cachedGlobalUploadsDir: string | null = null;
       setPausedTargets({ active: false });
       return true;
     },
-    [getEntrySendOptions, playLibraryMedia, playMedia, updateMediaPreference]
+    [getEntrySendOptions, playLibraryMedia, playMedia, updateMediaPreference, t]
   );
 
   const openDocumentDeck = useCallback((deck: DockDocumentDeck) => {
@@ -3719,9 +3718,8 @@ let _cachedGlobalUploadsDir: string | null = null;
           if (entry.kind === "audio") {
             showUpgradeModal(
               isAudioLocked
-                ? "Audio library and playback are available on Basic and Growth plans. Upgrade to unlock."
-                : "Free plans allow one audio file. Upgrade to use more audio files."
-            );
+                ? t("dock.ui.audioLibraryAndPlaybackAreAvailableOn", "Audio library and playback are available on Basic and Growth plans. Upgrade to unlock.")
+                : t("dock.ui.freePlansAllowOneAudioFileUpgrade2", "Free plans allow one audio file. Upgrade to use more audio files."), true);
           } else {
             void requireEntitlement(
               entry.kind === "video" ? "videos" : "images",
@@ -3821,7 +3819,7 @@ let _cachedGlobalUploadsDir: string | null = null;
           <div className="dock-media-gallery-card__meta">
             <span className="dock-media-gallery-card__name">{displayName}</span>
             <div className="dock-media-gallery-card__meta-row">
-              <span className="dock-media-gallery-card__type-badge">{entry.mimeLabel || (entry.kind === "video" ? "VID" : entry.kind === "audio" ? "AUD" : "IMG")}</span>
+              <span className="dock-media-gallery-card__type-badge">{entry.mimeLabel || (entry.kind === "video" ? t("dock.ui.vid", "VID") : entry.kind === "audio" ? t("dock.ui.aud", "AUD") : t("dock.ui.img", "IMG"))}</span>
               {entry.durationSec ? (
                 <span className="dock-media-gallery-card__duration">
                   <Icon name={entry.kind === "audio" ? "music_note" : "movie"} size={10} />
@@ -3878,7 +3876,7 @@ let _cachedGlobalUploadsDir: string | null = null;
         tabIndex={0}
         onClick={showInObs}
         onKeyDown={handleKeyDown}
-        aria-label={`${entry.name}. Click to show in OBS.`}
+        aria-label={t("dock.ui.clickToShowInObs", "{{name}}. Click to show in OBS.", { name: entry.name })}
       >
         <div className="dock-media-gallery-card__image-wrap">
           {entry.previewUrl || entry.thumbnailUrl ? (
@@ -3922,14 +3920,14 @@ let _cachedGlobalUploadsDir: string | null = null;
               </button>
             </div>
           </div>
-          <span className="dock-media-gallery-card__type-badge">TEMPLATE</span>
+          <span className="dock-media-gallery-card__type-badge">{t("dock.ui.template", "TEMPLATE")}</span>
         </div>
         <div className="dock-media-gallery-card__meta">
           <span className="dock-media-gallery-card__name">{entry.name}</span>
           <div className="dock-media-gallery-card__meta-row">
             <span className="dock-media-gallery-card__duration">
               <Icon name={isSending ? "hourglass_top" : "send"} size={10} />
-              {isSending ? t('media.sending') : "Show in OBS"}
+              {isSending ? t('media.sending') : t("dock.ui.showInObs", "Show in OBS")}
             </span>
           </div>
         </div>
@@ -3949,7 +3947,7 @@ let _cachedGlobalUploadsDir: string | null = null;
       const importedDate = deck.createdAt ? new Date(deck.createdAt) : null;
       const importedLabel = importedDate && !Number.isNaN(importedDate.getTime())
         ? importedDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-        : "Date unavailable";
+        : t("dock.ui.dateUnavailable", "Date unavailable");
       const coverUrl = deck.coverPage?.thumbnailUrl || deck.coverPage?.previewUrl || "";
 
       const handleOpen = () => {
@@ -3969,11 +3967,11 @@ let _cachedGlobalUploadsDir: string | null = null;
             type="button"
             className="dock-document-card__main"
             onClick={handleOpen}
-            title={isLocked ? t('common.locked') : `Open ${deck.name}`}
+            title={isLocked ? t('common.locked') : t("dock.ui.open", "Open {{name}}", { name: deck.name })}
           >
             <span className="dock-document-card__cover">
               {coverUrl ? (
-                <img src={coverUrl} alt={`${deck.name} first page`} loading="lazy" />
+                <img src={coverUrl} alt={t("dock.ui.firstPage", "{{name}} first page", { name: deck.name })} loading="lazy" />
               ) : (
                 <span className="dock-document-card__cover-placeholder"><Icon name="description" size={28} /></span>
               )}
@@ -3991,7 +3989,7 @@ let _cachedGlobalUploadsDir: string | null = null;
             <span className="dock-document-card__meta">
               <span className="dock-document-card__name">{deck.name}</span>
               <span className="dock-document-card__details">
-                {deck.mimeLabel} · Imported {importedLabel}
+                {deck.mimeLabel}{" "}{t("dock.ui.imported", "· Imported")}{" "}{importedLabel}
               </span>
             </span>
           </button>
@@ -4002,8 +4000,8 @@ let _cachedGlobalUploadsDir: string | null = null;
               event.stopPropagation();
               void deleteDocumentDeck(deck);
             }}
-            aria-label={`Delete ${deck.name}`}
-            title={`Delete ${deck.name}`}
+            aria-label={t("dock.ui.delete", "Delete {{name}}", { name: deck.name })}
+            title={t("dock.ui.delete", "Delete {{name}}", { name: deck.name })}
           >
             <Icon name="delete" size={13} />
           </button>
@@ -4326,7 +4324,7 @@ let _cachedGlobalUploadsDir: string | null = null;
   const searchPlaceholder = browserTab === "animations"
     ? t('media.searchAnimations')
     : browserTab === "templates"
-      ? "Search saved templates"
+      ? t("dock.ui.searchSavedTemplates", "Search saved templates")
     : browserTab === "patterns"
       ? t('media.searchTemplates')
       : t('media.searchPlaceholderShort');
@@ -4477,8 +4475,8 @@ let _cachedGlobalUploadsDir: string | null = null;
   const mediaKindOptions: Array<{ id: DockMediaFilterKind; label: string; count: number; locked?: boolean }> = [
     { id: "video", label: t('media.tabVideos'), count: videoEntries.length },
     { id: "image", label: t('media.tabImages'), count: imageEntries.length },
-    { id: "audio", label: "Audio", count: audioEntries.length, locked: isAudioLocked },
-    { id: "document", label: "Docs", count: documentDecks.length },
+    { id: "audio", label: t("dock.ui.audio", "Audio"), count: audioEntries.length, locked: isAudioLocked },
+    { id: "document", label: t("dock.ui.docs", "Docs"), count: documentDecks.length },
   ];
   const mediaFilterSummary = activeKinds.length === 0
     ? t('media.all')
@@ -4513,10 +4511,10 @@ let _cachedGlobalUploadsDir: string | null = null;
       }}
     >
       <div style={{ fontWeight: 700, fontSize: "12px", color: "var(--dock-text, var(--text-primary))" }}>
-        No {label} match "{query.trim()}".
+        {t("dock.ui.noMatchFor", "No {{label}} match \"{{query}}\".", { label, query: query.trim() })}
       </div>
       <div style={{ fontWeight: 700, fontSize: "11px", color: "var(--dock-text-dim, var(--text-muted))", lineHeight: "1.4" }}>
-        This is because you searched for a term. Clear your search or search for something else.
+        {t("dock.ui.thisIsBecauseYouSearchedForA", "This is because you searched for a term. Clear your search or search for something else.")}
       </div>
       <button
         type="button"
@@ -4534,7 +4532,7 @@ let _cachedGlobalUploadsDir: string | null = null;
         }}
       >
         <Icon name="close" size={12} />
-        Clear search
+        {t("dock.ui.clearSearch", "Clear search")}
       </button>
     </div>
   );
@@ -4579,15 +4577,15 @@ let _cachedGlobalUploadsDir: string | null = null;
               return;
             }
             if (activeKind === "audio" && isAudioLocked) {
-              showUpgradeModal("Audio playlist creation is available on Basic and Growth plans. Upgrade to unlock.");
+              showUpgradeModal(t("dock.ui.audioPlaylistCreationIsAvailableOnBasic", "Audio playlist creation is available on Basic and Growth plans. Upgrade to unlock."), true);
               return;
             }
             if (activeKind !== "audio" && !(await requireEntitlement("slideshow", 0))) return;
             toggleSelectionMode();
           }}
           disabled={browserTab !== "uploads"}
-          title={browserTab !== "uploads" ? t('media.slideshowRestricted') : (selectionMode ? t('media.dismiss') : activeKind === "audio" ? "Create audio playlist" : t('media.createSlideshow'))}
-          aria-label={browserTab !== "uploads" ? t('media.slideshowRestricted') : (selectionMode ? t('media.dismiss') : activeKind === "audio" ? "Create audio playlist" : t('media.createSlideshow'))}
+          title={browserTab !== "uploads" ? t('media.slideshowRestricted') : (selectionMode ? t('media.dismiss') : activeKind === "audio" ? t("dock.ui.createAudioPlaylist", "Create audio playlist") : t('media.createSlideshow'))}
+          aria-label={browserTab !== "uploads" ? t('media.slideshowRestricted') : (selectionMode ? t('media.dismiss') : activeKind === "audio" ? t("dock.ui.createAudioPlaylist", "Create audio playlist") : t('media.createSlideshow'))}
         >
           <Icon name={selectionMode ? "close" : "slideshow"} size={14} />
         </button>
@@ -4710,14 +4708,14 @@ let _cachedGlobalUploadsDir: string | null = null;
                   return;
                 }
                 if (activeKind === "audio" && isAudioLocked) {
-                  showUpgradeModal("Audio playlist creation is available on Basic and Growth plans. Upgrade to unlock.");
+                  showUpgradeModal(t("dock.ui.audioPlaylistCreationIsAvailableOnBasic", "Audio playlist creation is available on Basic and Growth plans. Upgrade to unlock."), true);
                   return;
                 }
                 if (activeKind !== "audio" && !(await requireEntitlement("slideshow", 0))) return;
                 toggleSelectionMode();
               }}
               disabled={browserTab !== "uploads"}
-              title={browserTab !== "uploads" ? t('media.slideshowRestricted') : (selectionMode ? t('media.dismiss') : activeKind === "audio" ? "Create audio playlist" : t('media.createSlideshow'))}
+              title={browserTab !== "uploads" ? t('media.slideshowRestricted') : (selectionMode ? t('media.dismiss') : activeKind === "audio" ? t("dock.ui.createAudioPlaylist", "Create audio playlist") : t('media.createSlideshow'))}
               aria-label={selectionMode ? t('media.dismiss') : t('media.createSlideshow')}
             >
               <Icon name={selectionMode ? "close" : "slideshow"} size={14} />
@@ -4816,15 +4814,15 @@ let _cachedGlobalUploadsDir: string | null = null;
             }}
             className="dock-media-search"
             style={{ cursor: searchOpen ? "text" : "pointer", userSelect: searchOpen ? "auto" : "none" }}
-            title={searchOpen ? undefined : "Expand search"}
+            title={searchOpen ? undefined : t("dock.ui.expandSearch", "Expand search")}
           >
             {searchOpen ? (
               <button
                 type="button"
                 style={{ background: "none", border: "none", padding: 0, margin: 0, display: "inline-flex", alignItems: "center", cursor: "pointer", color: "inherit" }}
                 onClick={(e) => { e.stopPropagation(); setSearchOpen(false); }}
-                aria-label="Collapse search"
-                title="Collapse search"
+                aria-label={t("dock.ui.collapseSearch", "Collapse search")}
+                title={t("dock.ui.collapseSearch", "Collapse search")}
               >
                 <Icon name="search" size={12} className="dock-media-search__icon" />
               </button>
@@ -4930,7 +4928,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                   const importedDate = documentDeck.createdAt ? new Date(documentDeck.createdAt) : null;
                   const importedLabel = importedDate && !Number.isNaN(importedDate.getTime())
                     ? importedDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
-                    : "Date unavailable";
+                    : t("dock.ui.dateUnavailable", "Date unavailable");
                   const documentPreviewPage = documentDeck.pages[documentPageIndex] ?? documentDeck.pages[0];
                   const documentPreviewUrl = documentPreviewPage?.thumbnailUrl || documentPreviewPage?.previewUrl || "";
                   const documentPreviewNumber = documentPreviewPage?.libraryItem?.documentPageNumber ?? documentPageIndex + 1;
@@ -4950,7 +4948,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                         <div className="dock-media-document-header__copy">
                           <h2 className="dock-media-document-header__title">{documentDeck.name}</h2>
                           <span className="dock-media-document-header__meta">
-                            {documentDeck.mimeLabel} · {documentDeck.pageCount} {documentDeck.pageCount === 1 ? "page" : "pages"} · Imported {importedLabel}
+                            {documentDeck.mimeLabel} · {documentDeck.pageCount} {documentDeck.pageCount === 1 ? "page" : "pages"}{" "}{t("dock.ui.imported", "· Imported")}{" "}{importedLabel}
                           </span>
                         </div>
                         <button
@@ -4958,31 +4956,31 @@ let _cachedGlobalUploadsDir: string | null = null;
                           className="dock-media-document-header__controls"
                           onClick={openDocumentControls}
                           disabled={savingDocumentControls}
-                          title="Document controls"
-                          aria-label="Document controls"
+                          title={t("dock.ui.documentControls", "Document controls")}
+                          aria-label={t("dock.ui.documentControls", "Document controls")}
                         >
                           <Icon name="tune" size={14} />
                         </button>
                       </div>
 
-                      <div className="dock-media-document-transition" role="group" aria-label="Page transition">
+                      <div className="dock-media-document-transition" role="group" aria-label={t("dock.ui.pageTransition", "Page transition")}>
                         <span className="dock-media-document-transition__label">
                           <Icon name="swap_horiz" size={13} />
-                          Page transition
+                          {t("dock.ui.pageTransition", "Page transition")}
                         </span>
                         <button
                           type="button"
                           className={`dock-media-document-transition__option${documentTransition === "cut" ? " dock-media-document-transition__option--active" : ""}`}
                           onClick={() => setDocumentTransition("cut")}
                         >
-                          Cut
+                          {t("dock.ui.cut", "Cut")}
                         </button>
                         <button
                           type="button"
                           className={`dock-media-document-transition__option${documentTransition === "fade" ? " dock-media-document-transition__option--active" : ""}`}
                           onClick={() => setDocumentTransition("fade")}
                         >
-                          Fade in/out
+                          {t("dock.ui.fadeInOut", "Fade in/out")}
                         </button>
                       </div>
 
@@ -4997,7 +4995,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                           >
                             <div className="dock-media-document-modal__header">
                               <div>
-                                <h3 id="dock-document-controls-title">Document controls</h3>
+                                <h3 id="dock-document-controls-title">{t("dock.ui.documentControls", "Document controls")}</h3>
                                 <span>{documentDeck.name}</span>
                               </div>
                               <button
@@ -5005,8 +5003,8 @@ let _cachedGlobalUploadsDir: string | null = null;
                                 className="dock-media-document-modal__close"
                                 onClick={closeDocumentControls}
                                 disabled={savingDocumentControls}
-                                title="Close"
-                                aria-label="Close document controls"
+                                title={t("dock.ui.close", "Close")}
+                                aria-label={t("dock.ui.closeDocumentControls", "Close document controls")}
                               >
                                 <Icon name="close" size={14} />
                               </button>
@@ -5019,7 +5017,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                               {documentPreviewUrl ? (
                                 <img
                                   src={documentPreviewUrl}
-                                  alt={`${documentDeck.name} page ${documentPreviewNumber}`}
+                                  alt={t("dock.ui.page", "{{name}} page {{documentPreviewNumber}}", { name: documentDeck.name, documentPreviewNumber })}
                                   style={{
                                     objectFit: documentDisplayDraft.fitMode === "contain" ? "contain" : "cover",
                                     objectPosition: `${documentDisplayDraft.alignment} center`,
@@ -5032,69 +5030,69 @@ let _cachedGlobalUploadsDir: string | null = null;
                               )}
                               {documentDisplayDraft.showPageLabel && (
                                 <span className={`dock-media-document-modal__page-label dock-media-document-modal__page-label--${documentDisplayDraft.alignment}`}>
-                                  Page {documentPreviewNumber} of {documentDeck.pageCount}
+                                  {t("dock.ui.page2", "Page")}{" "}{documentPreviewNumber} of {documentDeck.pageCount}
                                 </span>
                               )}
                             </div>
 
                             <div className="dock-media-document-controls">
                               <div className="dock-media-document-controls__row">
-                                <span className="dock-media-document-controls__label">Frame</span>
-                                <div className="dock-media-document-controls__segmented" role="group" aria-label="Document frame">
+                                <span className="dock-media-document-controls__label">{t("dock.ui.frame", "Frame")}</span>
+                                <div className="dock-media-document-controls__segmented" role="group" aria-label={t("dock.ui.documentFrame", "Document frame")}>
                                   <button
                                     type="button"
                                     className={`dock-media-document-controls__option${documentDisplayDraft.fitMode === "contain" ? " dock-media-document-controls__option--active" : ""}`}
                                     onClick={() => setDocumentDisplayDraft((current) => ({ ...current, fitMode: "contain" }))}
                                     aria-pressed={documentDisplayDraft.fitMode === "contain"}
-                                    title="Fit document"
+                                    title={t("dock.ui.fitDocument", "Fit document")}
                                   >
                                     <Icon name="fit_screen" size={12} />
-                                    Fit
+                                    {t("dock.ui.fit", "Fit")}
                                   </button>
                                   <button
                                     type="button"
                                     className={`dock-media-document-controls__option${documentDisplayDraft.fitMode === "cover" ? " dock-media-document-controls__option--active" : ""}`}
                                     onClick={() => setDocumentDisplayDraft((current) => ({ ...current, fitMode: "cover" }))}
                                     aria-pressed={documentDisplayDraft.fitMode === "cover"}
-                                    title="Fill frame"
+                                    title={t("dock.ui.fillFrame", "Fill frame")}
                                   >
                                     <Icon name="crop" size={12} />
-                                    Fill
+                                    {t("dock.ui.fill", "Fill")}
                                   </button>
                                 </div>
                               </div>
 
                               <div className="dock-media-document-controls__row dock-media-document-controls__row--wrap">
-                                <span className="dock-media-document-controls__label">Show</span>
+                                <span className="dock-media-document-controls__label">{t("dock.ui.show", "Show")}</span>
                                 <button
                                   type="button"
                                   className={`dock-media-document-controls__toggle${documentDisplayDraft.showBackground ? " dock-media-document-controls__toggle--active" : ""}`}
                                   onClick={() => setDocumentDisplayDraft((current) => ({ ...current, showBackground: !current.showBackground }))}
                                   aria-pressed={documentDisplayDraft.showBackground}
-                                  title={documentDisplayDraft.showBackground ? "Remove background" : "Show background"}
+                                  title={documentDisplayDraft.showBackground ? t("dock.ui.removeBackground", "Remove background") : t("dock.ui.showBackground", "Show background")}
                                 >
                                   <Icon name={documentDisplayDraft.showBackground ? "visibility" : "visibility_off"} size={12} />
-                                  Background
+                                  {t("dock.ui.background", "Background")}
                                 </button>
                                 <button
                                   type="button"
                                   className={`dock-media-document-controls__toggle${documentDisplayDraft.showPageLabel ? " dock-media-document-controls__toggle--active" : ""}`}
                                   onClick={() => setDocumentDisplayDraft((current) => ({ ...current, showPageLabel: !current.showPageLabel }))}
                                   aria-pressed={documentDisplayDraft.showPageLabel}
-                                  title={documentDisplayDraft.showPageLabel ? "Remove page label" : "Show page label"}
+                                  title={documentDisplayDraft.showPageLabel ? t("dock.ui.removePageLabel", "Remove page label") : t("dock.ui.showPageLabel", "Show page label")}
                                 >
                                   <Icon name="tag" size={12} />
-                                  Page label
+                                  {t("dock.ui.pageLabel", "Page label")}
                                 </button>
                               </div>
 
                               <div className="dock-media-document-controls__row">
-                                <span className="dock-media-document-controls__label">Align</span>
-                                <div className="dock-media-document-controls__align" role="group" aria-label="Document alignment">
+                                <span className="dock-media-document-controls__label">{t("dock.ui.align", "Align")}</span>
+                                <div className="dock-media-document-controls__align" role="group" aria-label={t("dock.ui.documentAlignment", "Document alignment")}>
                                   {([
-                                    ["left", "format_align_left", "Align left"],
-                                    ["center", "format_align_center", "Align center"],
-                                    ["right", "format_align_right", "Align right"],
+                                    ["left", "format_align_left", t("dock.ui.alignLeft", "Align left")],
+                                    ["center", "format_align_center", t("dock.ui.alignCenter", "Align center")],
+                                    ["right", "format_align_right", t("dock.ui.alignRight", "Align right")],
                                   ] as Array<[DockDocumentAlignment, string, string]>).map(([alignment, icon, label]) => (
                                     <button
                                       key={alignment}
@@ -5112,7 +5110,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                               </div>
 
                               <label className="dock-media-document-controls__zoom">
-                                <span className="dock-media-document-controls__label">Zoom <output>{documentDisplayDraft.zoom.toFixed(1)}×</output></span>
+                                <span className="dock-media-document-controls__label">{t("dock.ui.zoom", "Zoom")}{" "}<output>{documentDisplayDraft.zoom.toFixed(1)}×</output></span>
                                 <input
                                   type="range"
                                   min="1"
@@ -5120,7 +5118,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                                   step="0.1"
                                   value={documentDisplayDraft.zoom}
                                   onChange={(event) => setDocumentDisplayDraft((current) => ({ ...current, zoom: Number(event.target.value) }))}
-                                  aria-label="Document zoom"
+                                  aria-label={t("dock.ui.documentZoom", "Document zoom")}
                                 />
                               </label>
 
@@ -5128,14 +5126,14 @@ let _cachedGlobalUploadsDir: string | null = null;
                                 <div className="dock-media-document-controls__position-header">
                                   <span className="dock-media-document-controls__label">
                                     <Icon name="open_with" size={12} />
-                                    Position
+                                    {t("dock.ui.position", "Position")}
                                   </span>
                                   <button
                                     type="button"
                                     className="dock-media-document-controls__reset"
                                     onClick={resetDocumentPosition}
-                                    title="Reset position to center"
-                                    aria-label="Reset position to center"
+                                    title={t("dock.ui.resetPositionToCenter", "Reset position to center")}
+                                    aria-label={t("dock.ui.resetPositionToCenter", "Reset position to center")}
                                   >
                                     <Icon name="refresh" size={12} />
                                   </button>
@@ -5156,7 +5154,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                                     }
                                   }}
                                   role="slider"
-                                  aria-label="Drag document position"
+                                  aria-label={t("dock.ui.dragDocumentPosition", "Drag document position")}
                                   aria-valuemin={-100}
                                   aria-valuemax={100}
                                   aria-valuenow={documentDisplayDraft.offsetY}
@@ -5182,7 +5180,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                                 onClick={closeDocumentControls}
                                 disabled={savingDocumentControls}
                               >
-                                Cancel
+                                {t("dock.ui.cancel", "Cancel")}
                               </button>
                               <button
                                 type="button"
@@ -5191,7 +5189,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                                 disabled={savingDocumentControls || sendingDocumentPage !== null}
                               >
                                 <Icon name="save" size={12} />
-                                {savingDocumentControls ? "Saving…" : "Save and show"}
+                                {savingDocumentControls ? t("dock.ui.saving", "Saving…") : t("dock.ui.saveAndShow", "Save and show")}
                               </button>
                             </div>
                           </div>
@@ -5212,25 +5210,25 @@ let _cachedGlobalUploadsDir: string | null = null;
                               className={`dock-media-document-page${isSelected ? " dock-media-document-page--selected" : ""}${isActive ? " dock-media-document-page--active" : ""}${isLocked ? " dock-media-document-page--locked" : ""}`}
                               onClick={() => void showDocumentPage(index)}
                               disabled={sendingDocumentPage !== null}
-                              title={isLocked ? t('common.locked') : `Show page ${index + 1}`}
+                              title={isLocked ? t('common.locked') : t("dock.ui.showPage", "Show page {{index}}", { index: index + 1 })}
                             >
                               <span className="dock-media-document-page__thumb">
                                 {pageUrl ? (
-                                  <img src={pageUrl} alt={`${documentDeck.name} page ${index + 1}`} loading="lazy" />
+                                  <img src={pageUrl} alt={t("dock.ui.page3", "{{name}} page {{index}}", { name: documentDeck.name, index: index + 1 })} loading="lazy" />
                                 ) : (
                                   <Icon name="description" size={22} />
                                 )}
                               </span>
                               <span className="dock-media-document-page__copy">
-                                <span className="dock-media-document-page__number">Page {index + 1}</span>
+                                <span className="dock-media-document-page__number">{t("dock.ui.page2", "Page")}{" "}{index + 1}</span>
                                 <span className="dock-media-document-page__status">
                                   {sendingDocumentPage === page.key
-                                    ? "Showing…"
+                                    ? t("dock.ui.showing", "Showing…")
                                     : isActive
-                                      ? "Showing in OBS"
+                                      ? t("dock.ui.showingInObs", "Showing in OBS")
                                       : isLocked
                                         ? t('media.upgradeToAccess')
-                                        : "Ready to show"}
+                                        : t("dock.ui.readyToShow", "Ready to show")}
                                 </span>
                               </span>
                             </button>
@@ -5267,7 +5265,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                                 className={`dock-media-type-tabs__tab${selected ? " dock-media-type-tabs__tab--active" : ""}`}
                                 onClick={() => {
                                   if (option.locked) {
-                                    showUpgradeModal("Audio library and playback are available on Basic and Growth plans. Upgrade to unlock.");
+                                    showUpgradeModal(t("dock.ui.audioLibraryAndPlaybackAreAvailableOn", "Audio library and playback are available on Basic and Growth plans. Upgrade to unlock."), true);
                                     return;
                                   }
                                   setActiveKind(option.id);
@@ -5331,7 +5329,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                                 className={`dock-media-filterbar__item${option.locked ? " dock-media-filterbar__item--locked" : ""}`}
                                 onClick={() => {
                                   if (option.locked) {
-                                    showUpgradeModal("Audio library and playback are available on Basic and Growth plans. Upgrade to unlock.");
+                                    showUpgradeModal(t("dock.ui.audioLibraryAndPlaybackAreAvailableOn", "Audio library and playback are available on Basic and Growth plans. Upgrade to unlock."), true);
                                     return;
                                   }
                                   toggleMediaKind(option.id);
@@ -5417,9 +5415,9 @@ let _cachedGlobalUploadsDir: string | null = null;
                               : activeKind === "video"
                                 ? t('media.noVideos')
                                 : activeKind === "audio"
-                                  ? "No audio imported"
+                                  ? t("dock.ui.noAudioImported", "No audio imported")
                                 : activeKind === "document"
-                                  ? "No documents yet"
+                                  ? t("dock.ui.noDocumentsYet", "No documents yet")
                                   : t('media.noImages')}
                           </div>
                         )}
@@ -5438,12 +5436,12 @@ let _cachedGlobalUploadsDir: string | null = null;
         )}
 
         {browserTab === "templates" && (
-          <section className="dock-media-section" aria-label="Saved templates">
+          <section className="dock-media-section" aria-label={t("dock.ui.savedTemplates", "Saved templates")}>
             <div className="dock-media-section__header">
               <div>
-                <div className="dock-media-section__title">Templates</div>
+                <div className="dock-media-section__title">{t("dock.ui.templates", "Templates")}</div>
                 {!isUltraCompactHeight && (
-                  <div className="dock-media-section__meta">Saved designs are sent here as images. Preview or click one to show it in OBS.</div>
+                  <div className="dock-media-section__meta">{t("dock.ui.savedDesignsAreSentHereAsImages", "Saved designs are sent here as images. Preview or click one to show it in OBS.")}</div>
                 )}
               </div>
               <div className="dock-media-section__actions">
@@ -5453,8 +5451,8 @@ let _cachedGlobalUploadsDir: string | null = null;
                   className="dock-shell-icon-btn"
                   onClick={() => void loadSavedTemplateImages()}
                   disabled={savedTemplateImagesLoading}
-                  aria-label="Refresh saved templates"
-                  title="Refresh saved templates"
+                  aria-label={t("dock.ui.refreshSavedTemplates", "Refresh saved templates")}
+                  title={t("dock.ui.refreshSavedTemplates", "Refresh saved templates")}
                 >
                   <Icon
                     name="refresh"
@@ -5497,14 +5495,14 @@ let _cachedGlobalUploadsDir: string | null = null;
             {savedTemplateImagesError ? (
               <div className="dock-empty dock-empty--inline"><div className="dock-empty__text">{savedTemplateImagesError}</div></div>
             ) : savedTemplateImagesLoading && savedTemplateEntries.length === 0 ? (
-              <div className="dock-empty dock-empty--inline"><div className="dock-empty__text">Loading saved templates…</div></div>
+              <div className="dock-empty dock-empty--inline"><div className="dock-empty__text">{t("dock.ui.loadingSavedTemplates", "Loading saved templates…")}</div></div>
             ) : filteredSavedTemplateEntries.length === 0 ? (
               <div className="dock-empty dock-empty--inline">
                 {assetSearch.trim() ? (
                   renderSearchEmptyNotice("templates")
                 ) : (
                   <div className="dock-empty__text">
-                    {savedTemplateEntries.length > 0 ? "No saved templates match your search." : "Save an edited template in Templates to see its image here."}
+                    {savedTemplateEntries.length > 0 ? t("dock.ui.noSavedTemplatesMatchYourSearch", "No saved templates match your search.") : t("dock.ui.saveAnEditedTemplateInTemplatesTo", "Save an edited template in Templates to see its image here.")}
                   </div>
                 )}
               </div>
@@ -6323,7 +6321,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                     </div>
                     <div className="dock-media-add-modal__hero-copy">
                       <div className="dock-media-add-modal__hero-title">{t('media.addRegularMedia')}</div>
-                      <div className="dock-media-add-modal__hero-text">Upload images, videos, PDFs, DOCX, or PPTX files. Documents become easy page cards.</div>
+                      <div className="dock-media-add-modal__hero-text">{t("dock.ui.uploadImagesVideosPdfsDocxOrPptx", "Upload images, videos, PDFs, DOCX, or PPTX files. Documents become easy page cards.")}</div>
                     </div>
                   </div>
                   <button
@@ -6340,8 +6338,8 @@ let _cachedGlobalUploadsDir: string | null = null;
                   </button>
                   <div className="dock-media-card__hint">
                     {presentationLinkMode
-                      ? "Accepted: images, videos, PDF, DOCX, PPTX. Documents become page images for the presentation screen."
-                      : "Accepted: images, videos, PDF, DOCX, PPTX. Documents are converted to page images for OBS."}
+                      ? t("dock.ui.acceptedImagesVideosPdfDocxPptxDocuments", "Accepted: images, videos, PDF, DOCX, PPTX. Documents become page images for the presentation screen.")
+                      : t("dock.ui.acceptedImagesVideosPdfDocxPptxDocuments2", "Accepted: images, videos, PDF, DOCX, PPTX. Documents are converted to page images for OBS.")}
                   </div>
                 </div>
               ) : (
@@ -6452,9 +6450,9 @@ let _cachedGlobalUploadsDir: string | null = null;
               type="button"
               className="dock-btn dock-btn--primary dock-btn--compact"
               onClick={() => setShowPlaylistModal(true)}
-              title={selectedAudioEntries.length > 0 && selectedVideoEntries.length === 0 && selectedImageEntries.length === 0 ? "Create audio playlist" : t('media.createSlideshow')}>
+              title={selectedAudioEntries.length > 0 && selectedVideoEntries.length === 0 && selectedImageEntries.length === 0 ? t("dock.ui.createAudioPlaylist", "Create audio playlist") : t('media.createSlideshow')}>
               <Icon name="playlist_add" size={12} />
-              {selectedAudioEntries.length > 0 && selectedVideoEntries.length === 0 && selectedImageEntries.length === 0 ? "Create audio playlist" : t('media.createSlideshow')}
+              {selectedAudioEntries.length > 0 && selectedVideoEntries.length === 0 && selectedImageEntries.length === 0 ? t("dock.ui.createAudioPlaylist", "Create audio playlist") : t('media.createSlideshow')}
             </button>
             <button
               type="button"
@@ -6859,7 +6857,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                 )}
                 {selectedAudioEntries.length > 0 && (
                   <div className="dock-playlist-modal__field">
-                    <label className="dock-playlist-modal__label">Audio ({selectedAudioEntries.length})</label>
+                    <label className="dock-playlist-modal__label">{t("dock.ui.audio", "Audio")} ({selectedAudioEntries.length})</label>
                     <div className="dock-playlist-modal__thumbs">
                       {selectedAudioEntries.map((entry) => (
                         <div key={entry.key} className="dock-playlist-modal__thumb">
@@ -6886,7 +6884,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                 </div>
                 <div className="dock-playlist-modal__hint">
                   {selectedAudioEntries.length > 0 && selectedVideoEntries.length === 0 && selectedImageEntries.length === 0
-                    ? "Creates a VLC audio playlist source in the current OBS scene."
+                    ? t("dock.ui.createsAVlcAudioPlaylistSourceIn", "Creates a VLC audio playlist source in the current OBS scene.")
                     : selectedVideoEntries.length > 0 && selectedImageEntries.length > 0
                     ? t('media.playlistHintBoth')
                     : selectedVideoEntries.length > 0
@@ -6906,7 +6904,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                   disabled={selectedKeys.size === 0}
                   title={t('media.create')}>
                   <Icon name="playlist_add" size={12} />
-                  {t('media.create')}{selectedAudioEntries.length > 0 && selectedVideoEntries.length === 0 && selectedImageEntries.length === 0 ? " audio playlist" : selectedVideoEntries.length > 0 && selectedImageEntries.length > 0 ? t('media.createBoth') : selectedVideoEntries.length > 0 ? t('media.createVlcSource') : t('media.createSlideshow')}
+                  {t('media.create')}{selectedAudioEntries.length > 0 && selectedVideoEntries.length === 0 && selectedImageEntries.length === 0 ? t("dock.ui.audioPlaylist", " audio playlist") : selectedVideoEntries.length > 0 && selectedImageEntries.length > 0 ? t('media.createBoth') : selectedVideoEntries.length > 0 ? t('media.createVlcSource') : t('media.createSlideshow')}
                 </button>
               </div>
             </div>

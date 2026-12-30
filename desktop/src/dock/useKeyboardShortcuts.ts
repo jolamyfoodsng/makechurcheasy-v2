@@ -10,6 +10,7 @@
  * - Remappable shortcuts (future-ready)
  */
 
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useCallback, useState } from "react";
 
 // ── Types ───────────────────────────────────────────────────────────────────
@@ -67,6 +68,7 @@ export function useKeyboardShortcuts(
   shortcuts: ShortcutDefinition[],
   enabled = true,
 ) {
+  const { t } = useTranslation();
   const [toasts, setToasts] = useState<ShortcutToast[]>([]);
   const emergencyTimersRef = useRef<Map<string, number>>(new Map());
   const shortcutsRef = useRef(shortcuts);
@@ -116,7 +118,7 @@ export function useKeyboardShortcuts(
           showToast(def.label);
         } else {
           emergencyTimersRef.current.set(def.key, now);
-          showToast(`Press ${def.key.toUpperCase()} again to confirm`);
+          showToast(t("dock.ui.pressAgainToConfirm", "Press {{toUpperCase}} again to confirm", { toUpperCase: def.key.toUpperCase() }));
         }
         return;
       }

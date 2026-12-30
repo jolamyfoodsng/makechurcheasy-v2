@@ -21,7 +21,7 @@ describe("DockOnboardingTour", () => {
     expect(tourSource).toContain("window.dispatchEvent(new CustomEvent(DOCK_ONBOARDING_COMPLETED_EVENT))");
     expect(tourSource).toContain("Skip tour");
     expect(tourSource).toContain("Got it!");
-    expect(tourSource).toContain("Step {currentStep + 1} of {TOUR_STEPS.length}");
+    expect(tourSource).toContain('"Step {{step}} of {{total}}", { step: currentStep + 1, total: TOUR_STEPS.length }');
   });
 
   it("mounts DockOnboardingTour inside DockBibleTab", () => {

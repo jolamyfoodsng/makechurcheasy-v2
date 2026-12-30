@@ -1,3 +1,4 @@
+import { uiText } from "../../i18n/uiText";
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import type { BibleThemeSettings } from "../../bible/types";
@@ -162,7 +163,7 @@ const PRESETS: ThemePreset[] = [
   },
   {
     id: "minimal",
-    label: "Minimal",
+    get label() { return uiText("dock.ui.minimal", "Minimal"); },
     settings: {
       fontSize: 48,
       fontFamily: "'Inter', system-ui, sans-serif",
@@ -214,7 +215,7 @@ const PRESETS: ThemePreset[] = [
   },
   {
     id: "bold",
-    label: "Bold",
+    get label() { return uiText("dock.ui.bold", "Bold"); },
     settings: {
       fontSize: 68,
       fontFamily: "'Impact', 'Arial Black', sans-serif",
@@ -266,7 +267,7 @@ const PRESETS: ThemePreset[] = [
   },
   {
     id: "high-contrast",
-    label: "High Contrast",
+    get label() { return uiText("dock.ui.highContrast", "High Contrast"); },
     settings: {
       fontSize: 56,
       fontFamily: "'Inter', system-ui, sans-serif",
@@ -318,7 +319,7 @@ const PRESETS: ThemePreset[] = [
   },
   {
     id: "easyworship",
-    label: "Bold Contour",
+    get label() { return uiText("dock.ui.boldContour", "Bold Contour"); },
     settings: {
       fontSize: 76,
       fontFamily: '"CMG Sans Black", "CMG Sans", sans-serif',
@@ -374,16 +375,16 @@ const PRESETS: ThemePreset[] = [
 ];
 
 export const QUICK_TEXT_SHADOW_PRESETS = [
-  { id: "broadcast", label: "Broadcast", value: "4px 5px 2px rgba(0, 0, 0, 0.95)" },
-  { id: "none", label: "None", value: "none" },
-  { id: "soft", label: "Soft", value: "0 2px 6px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.3)" },
-  { id: "bold", label: "Bold", value: "0 3px 8px rgba(0,0,0,0.6), 0 1px 3px rgba(0,0,0,0.45)" },
-  { id: "easyworship", label: "Solid Contour", value: "0 2px 8px rgba(0,0,0,0.7), 0 1px 2px rgba(0,0,0,0.5)" },
-  { id: "glow", label: "Glow", value: "0 0 8px rgba(0,0,0,0.6), 0 0 16px rgba(0,0,0,0.4)" },
+  { id: "broadcast", get label() { return uiText("dock.ui.broadcast", "Broadcast"); }, value: "4px 5px 2px rgba(0, 0, 0, 0.95)" },
+  { id: "none", get label() { return uiText("dock.ui.none", "None"); }, value: "none" },
+  { id: "soft", get label() { return uiText("dock.ui.soft", "Soft"); }, value: "0 2px 6px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.3)" },
+  { id: "bold", get label() { return uiText("dock.ui.bold", "Bold"); }, value: "0 3px 8px rgba(0,0,0,0.6), 0 1px 3px rgba(0,0,0,0.45)" },
+  { id: "easyworship", get label() { return uiText("dock.ui.solidContour", "Solid Contour"); }, value: "0 2px 8px rgba(0,0,0,0.7), 0 1px 2px rgba(0,0,0,0.5)" },
+  { id: "glow", get label() { return uiText("dock.ui.glow", "Glow"); }, value: "0 0 8px rgba(0,0,0,0.6), 0 0 16px rgba(0,0,0,0.4)" },
 ] as const;
 
 export const QUICK_TEXT_OUTLINE_PRESETS = [
-  { id: "none", label: "Off", width: 0, enabled: false },
+  { id: "none", get label() { return uiText("dock.ui.off", "Off"); }, width: 0, enabled: false },
   { id: "1px", label: "1px", width: 1, enabled: true },
   { id: "2px", label: "2px", width: 2, enabled: true },
   { id: "3px", label: "3px", width: 3, enabled: true },
@@ -572,7 +573,7 @@ export default function DockFullscreenThemeQuickSettings({
                     value={settings.fontFamily ?? "Inter, system-ui, sans-serif"}
                     onChange={(event) => onChange(withPatch(settings, { fontFamily: event.target.value }))}
                   >
-                    <option value='"CMG Sans Black", "CMG Sans", sans-serif'>CMG Sans (Bold Presentation)</option>
+                    <option value='"CMG Sans Black", "CMG Sans", sans-serif'>{t("dock.ui.cmgSansBoldPresentation", "CMG Sans (Bold Presentation)")}</option>
                     <option value="Inter, system-ui, sans-serif">Inter</option>
                     <option value="'Georgia', serif">Georgia</option>
                     <option value="'Playfair Display', serif">Playfair Display</option>

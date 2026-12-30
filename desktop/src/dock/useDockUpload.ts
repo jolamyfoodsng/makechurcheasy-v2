@@ -6,6 +6,7 @@
  * and toast notifications.
  */
 
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useRef } from "react";
 import { isSupportedMediaFile } from "../services/mediaValidation";
 import {
@@ -37,6 +38,7 @@ function uid(): string {
 }
 
 export function useDockUpload(): UseDockUploadReturn {
+  const { t } = useTranslation();
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState<{ current: number; total: number } | null>(null);
   const [toasts, setToasts] = useState<UploadToast[]>([]);
@@ -62,7 +64,7 @@ export function useDockUpload(): UseDockUploadReturn {
     const invalid = files.length - valid.length;
 
     if (invalid > 0) {
-      addToast(`${invalid} file${invalid > 1 ? "s" : ""} skipped (unsupported type)`, "error");
+      addToast(t("dock.ui.filesSkipped", "Files skipped (unsupported type): {{total}}", { total: invalid }), "error");
     }
 
     if (valid.length === 0) {
@@ -102,13 +104,13 @@ export function useDockUpload(): UseDockUploadReturn {
     if (successCount > 0) {
       const label = valid.length === 1
         ? `"${valid[0].name}"`
-        : `${successCount} file${successCount > 1 ? "s" : ""}`;
-      addToast(`${label} uploaded`, "success");
+        : t("dock.ui.fileCount", "Files: {{total}}", { total: successCount });
+      addToast(t("dock.ui.uploaded", "{{label}} uploaded", { label }), "success");
     }
     if (failCount > 0) {
-      addToast(`${failCount} upload${failCount > 1 ? "s" : ""} failed`, "error");
+      addToast(t("dock.ui.uploadsFailed", "Uploads that failed: {{total}}", { total: failCount }), "error");
     }
-  }, [addToast]);
+  }, [addToast, t]);
 
   return { uploading, uploadProgress, toasts, handleFiles, dismissToast };
 }

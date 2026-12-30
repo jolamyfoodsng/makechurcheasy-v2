@@ -87,14 +87,14 @@ export default function MobileCompanionModal({ onClose }: MobileCompanionModalPr
       const info = await invoke<MobilePairingInfo>("get_mobile_pairing_info");
       setPairing(info);
       if (!resolveMobilePairingPorts(info)) {
-        setError("Mobile services are still starting. Try again in a moment.");
+        setError(t("dock.ui.mobileServicesAreStillStartingTryAgain", "Mobile services are still starting. Try again in a moment."));
       }
     } catch (err) {
       setError(String(err));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   const fetchStatus = useCallback(async () => {
     try {
@@ -192,17 +192,17 @@ export default function MobileCompanionModal({ onClose }: MobileCompanionModalPr
                     </div>
                     <div className="mc-status-item">
                       <span className="mc-dot" />
-                      <span>Server {status.running ? t("dock.mobileCompanion.serverRunning") : t("dock.mobileCompanion.serverStopped")}</span>
+                      <span>{t("dock.ui.server", "Server")}{" "}{status.running ? t("dock.mobileCompanion.serverRunning") : t("dock.mobileCompanion.serverStopped")}</span>
                     </div>
                     {status.currentSong && (
                       <div className="mc-status-item">
-                        <span className="mc-label">Song:</span>
+                        <span className="mc-label">{t("dock.ui.song", "Song:")}</span>
                         <span>{status.currentSong}</span>
                       </div>
                     )}
                     {status.currentScripture && (
                       <div className="mc-status-item">
-                        <span className="mc-label">Scripture:</span>
+                        <span className="mc-label">{t("dock.ui.scripture", "Scripture:")}</span>
                         <span>{status.currentScripture}</span>
                       </div>
                     )}

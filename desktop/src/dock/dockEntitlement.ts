@@ -11,6 +11,7 @@
  * the overlay server's auth session.
  */
 
+import { uiText } from "../i18n/uiText";
 import {
   checkEntitlementSync,
   type EntitlementResult,
@@ -338,8 +339,8 @@ export async function requireEntitlement(
   const result = await dockEntitlementGuard(feature, currentCount);
   if (result.allowed) return true;
 
-  const msg = result.reason || "Upgrade to access this feature.";
-  showUpgradeModal(msg);
+  const msg = result.reason || uiText("dock.ui.upgradeToAccessThisFeature", "Upgrade to access this feature.");
+  showUpgradeModal(msg, result.reason ? undefined : true);
   return false;
 }
 
@@ -347,9 +348,12 @@ export async function requireEntitlement(
  * Show the upgrade modal directly with a custom message.
  * Use this when you need to show an upgrade prompt without going through
  * the standard entitlement check (e.g., per-file-type quota rejection).
+ *
+ * `opensPlans` sends them to the plans page instead. Pass it for translated text: the guess
+ * from the wording only works in English.
  */
-export function showUpgradeModal(message: string): void {
-  if (/\b(upgrade|plan|premium|entitlement|limit)\b/i.test(message)) {
+export function showUpgradeModal(message: string, opensPlans = /\b(upgrade|plan|premium|entitlement|limit)\b/i.test(message)): void {
+  if (opensPlans) {
     void openDashboardSubscriptionPlans();
     return;
   }

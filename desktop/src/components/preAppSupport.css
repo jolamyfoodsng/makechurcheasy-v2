@@ -35,14 +35,6 @@
   color: var(--text-muted);
 }
 
-.pre-app-support__dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--success);
-  flex-shrink: 0;
-}
-
 .pre-app-support__actions {
   display: flex;
   gap: 8px;

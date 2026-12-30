@@ -2514,7 +2514,7 @@ export default function DockSermonTab({ staged, onStage }: Props) {
                   <div className="dock-sermon-text-style__segmented">
                     {([
                       { key: false, label: "Aa" },
-                      { key: true, label: "UPPER" },
+                      { key: true, label: t("dock.ui.upper", "UPPER") },
                     ] as const).map(({ key, label }) => (
                       <button
                         key={String(key)}

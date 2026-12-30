@@ -1,3 +1,4 @@
+import { uiText } from "../../i18n/uiText";
 import { useReportedProblem } from "../../services/activityTracking";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -117,16 +118,16 @@ interface ClockThemeOption {
 }
 
 const CLOCK_THEMES: ClockThemeOption[] = [
-  { id: "digital-modern", name: "Modern Digital", icon: "schedule", desc: "Clean broadcast style" },
+  { id: "digital-modern", name: "Modern Digital", icon: "schedule", get desc() { return uiText("dock.ui.cleanBroadcastStyle", "Clean broadcast style"); } },
   { id: "analog-wall", name: "Wall Clock", icon: "watch_later", desc: "SVG analog dial" },
-  { id: "broadcast-pill", name: "Stream Pill", icon: "radio_button_checked", desc: "Compact rounded capsule" },
-  { id: "neon", name: "Neon LED", icon: "wb_incandescent", desc: "Glowing cyber display" },
-  { id: "elegant", name: "Elegant Gold", icon: "auto_awesome", desc: "Liturgical serif layout" },
+  { id: "broadcast-pill", name: "Stream Pill", icon: "radio_button_checked", get desc() { return uiText("dock.ui.compactRoundedCapsule", "Compact rounded capsule"); } },
+  { id: "neon", name: "Neon LED", icon: "wb_incandescent", get desc() { return uiText("dock.ui.glowingCyberDisplay", "Glowing cyber display"); } },
+  { id: "elegant", name: "Elegant Gold", icon: "auto_awesome", get desc() { return uiText("dock.ui.liturgicalSerifLayout", "Liturgical serif layout"); } },
   ...CLOCK_TEMPLATES.map((template) => ({
     id: template.id,
     name: template.name,
     icon: template.kind === "analog" ? "watch_later" : "schedule",
-    desc: template.kind === "analog" ? "Analog clock template" : "Digital clock template",
+    desc: template.kind === "analog" ? uiText("dock.ui.analogClockTemplate", "Analog clock template") : uiText("dock.ui.digitalClockTemplate", "Digital clock template"),
   })),
 ];
 
@@ -134,19 +135,19 @@ const CLOCK_THEMES: ClockThemeOption[] = [
 const SIMPLE_CLOCK_THEMES = CLOCK_THEMES.filter((theme) => !isSvgClockTheme(theme.id));
 
 const CLOCK_COLOR_PRESETS = [
-  { label: "White", value: "#ffffff" },
-  { label: "Warm Gold", value: "#fbbf24" },
-  { label: "Amber / Orange", value: "#f97316" },
-  { label: "Cyan", value: "#38bdf8" },
-  { label: "Emerald", value: "#34d399" },
-  { label: "Rose", value: "#f43f5e" },
+  { get label() { return uiText("dock.ui.white", "White"); }, value: "#ffffff" },
+  { get label() { return uiText("dock.ui.warmGold", "Warm Gold"); }, value: "#fbbf24" },
+  { get label() { return uiText("dock.ui.amberOrange", "Amber / Orange"); }, value: "#f97316" },
+  { get label() { return uiText("dock.ui.cyan", "Cyan"); }, value: "#38bdf8" },
+  { get label() { return uiText("dock.ui.emerald", "Emerald"); }, value: "#34d399" },
+  { get label() { return uiText("dock.ui.rose", "Rose"); }, value: "#f43f5e" },
 ];
 
 const PLACEMENT_OPTIONS: Array<{ id: DockTimePlacement; label: string; icon: string }> = [
-  { id: "top-left", label: "Top Left", icon: "north_west" },
-  { id: "top-right", label: "Top Right", icon: "north_east" },
-  { id: "bottom-left", label: "Bottom Left", icon: "south_west" },
-  { id: "bottom-right", label: "Bottom Right", icon: "south_east" },
+  { id: "top-left", get label() { return uiText("dock.ui.topLeft", "Top Left"); }, icon: "north_west" },
+  { id: "top-right", get label() { return uiText("dock.ui.topRight", "Top Right"); }, icon: "north_east" },
+  { id: "bottom-left", get label() { return uiText("dock.ui.bottomLeft", "Bottom Left"); }, icon: "south_west" },
+  { id: "bottom-right", get label() { return uiText("dock.ui.bottomRight", "Bottom Right"); }, icon: "south_east" },
 ];
 
 function isDisplayMode(value: unknown): value is DockTimeDisplayMode {
@@ -322,6 +323,7 @@ function TimePreview({
   date?: string;
   now: number;
 }) {
+  const { t } = useTranslation();
   const normPlacement = placement === "left" ? "bottom-left" : placement === "right" ? "bottom-right" : placement;
   const cleanLabel = label.trim();
   // Fullscreen simple-theme cards stay backdrop-free (see .dock-time-preview--fullscreen in dock.css);
@@ -331,7 +333,7 @@ function TimePreview({
   return (
     <div
       className={`dock-time-preview dock-time-preview--${mode} dock-time-preview--size-${size} dock-time-preview--${normPlacement} dock-time-preview--theme-${theme}${transparent ? " dock-time-preview--transparent" : ""}`}
-      aria-label="Clock preview"
+      aria-label={t("dock.ui.clockPreview", "Clock preview")}
     >
       <div className="dock-time-preview__card" style={cardStyle}>
         {theme === "analog-wall" && <AnalogClockFace now={now} />}
@@ -359,6 +361,7 @@ function ClockColorControl({
   themeValue?: DockClockTheme;
   onThemeChange?: (theme: DockClockTheme) => void;
 }) {
+  const { t } = useTranslation();
   const currentColor = sanitizeCssColor(value) ?? "#ffffff";
   const hexInput = colorInputValue(currentColor, "#ffffff");
   const activeTheme = CLOCK_THEMES.find((theme) => theme.id === themeValue);
@@ -367,7 +370,7 @@ function ClockColorControl({
     <div className="dock-time-field">
       <div className="dock-time-field__header">
         <label htmlFor="dock-clock-color-input" className="dock-time-field__label">
-          Time Color
+          {t("dock.ui.timeColor", "Time Color")}
         </label>
         <span className="dock-time-field__hint">{hexInput.toUpperCase()}</span>
       </div>
@@ -380,8 +383,8 @@ function ClockColorControl({
           className="dock-time-color-input"
           value={hexInput}
           onChange={(e) => onChange(e.target.value)}
-          title="Pick custom clock color"
-          aria-label="Pick custom clock color"
+          title={t("dock.ui.pickCustomClockColor", "Pick custom clock color")}
+          aria-label={t("dock.ui.pickCustomClockColor", "Pick custom clock color")}
         />
 
         {/* Quick swatch button */}
@@ -392,7 +395,7 @@ function ClockColorControl({
             const input = document.getElementById("dock-clock-color-input") as HTMLInputElement | null;
             input?.click();
           }}
-          title="Click to customize time color"
+          title={t("dock.ui.clickToCustomizeTimeColor", "Click to customize time color")}
         >
           <span className="dock-time-color-dot" style={{ backgroundColor: currentColor }} />
           <span>{hexInput.toUpperCase()}</span>
@@ -404,16 +407,16 @@ function ClockColorControl({
             type="button"
             className="dock-btn dock-btn--sm"
             onClick={() => onChange("#ffffff")}
-            title="Reset color to White"
+            title={t("dock.ui.resetColorToWhite", "Reset color to White")}
             style={{ padding: "0 8px", fontSize: 10 }}
           >
-            Reset
+            {t("dock.ui.reset", "Reset")}
           </button>
         )}
       </div>
 
       {/* Preset Swatches */}
-      <div className="dock-time-color-presets" role="radiogroup" aria-label="Color presets">
+      <div className="dock-time-color-presets" role="radiogroup" aria-label={t("dock.ui.colorPresets", "Color presets")}>
         {CLOCK_COLOR_PRESETS.map((preset) => {
           const isSelected = hexInput.toLowerCase() === preset.value.toLowerCase();
           return (
@@ -462,6 +465,7 @@ function BackgroundColorControl({
   /** The theme's own built-in solid-background colour, shown until the operator picks one. */
   fallback: string;
 }) {
+  const { t } = useTranslation();
   const currentColor = sanitizeCssColor(value) ?? fallback;
   const hexInput = colorInputValue(currentColor, fallback);
 
@@ -469,7 +473,7 @@ function BackgroundColorControl({
     <div className="dock-time-field">
       <div className="dock-time-field__header">
         <label htmlFor="dock-clock-bg-color-input" className="dock-time-field__label">
-          Background Color
+          {t("dock.ui.backgroundColor", "Background Color")}
         </label>
         <span className="dock-time-field__hint">{hexInput.toUpperCase()}</span>
       </div>
@@ -481,8 +485,8 @@ function BackgroundColorControl({
           className="dock-time-color-input"
           value={hexInput}
           onChange={(e) => onChange(e.target.value)}
-          title="Pick custom background color"
-          aria-label="Pick custom background color"
+          title={t("dock.ui.pickCustomBackgroundColor", "Pick custom background color")}
+          aria-label={t("dock.ui.pickCustomBackgroundColor", "Pick custom background color")}
         />
 
         <button
@@ -492,7 +496,7 @@ function BackgroundColorControl({
             const input = document.getElementById("dock-clock-bg-color-input") as HTMLInputElement | null;
             input?.click();
           }}
-          title="Click to customize background color"
+          title={t("dock.ui.clickToCustomizeBackgroundColor", "Click to customize background color")}
         >
           <span className="dock-time-color-dot" style={{ backgroundColor: currentColor }} />
           <span>{hexInput.toUpperCase()}</span>
@@ -503,10 +507,10 @@ function BackgroundColorControl({
             type="button"
             className="dock-btn dock-btn--sm"
             onClick={() => onChange(undefined)}
-            title="Reset to the theme's default background"
+            title={t("dock.ui.resetToTheThemesDefaultBackground", "Reset to the theme's default background")}
             style={{ padding: "0 8px", fontSize: 10 }}
           >
-            Reset
+            {t("dock.ui.reset", "Reset")}
           </button>
         )}
       </div>
@@ -625,7 +629,7 @@ function ClockCard({
   return (
     <div className={`dock-clock-card${isLive ? " dock-clock-card--live" : ""}${single ? " dock-clock-card--single" : ""}`}>
       {drawn ? (
-        <div className="dock-time-scene dock-clock-card__preview" aria-label={`${option.name} preview`} dangerouslySetInnerHTML={{ __html: svg }} />
+        <div className="dock-time-scene dock-clock-card__preview" aria-label={t("dock.ui.preview4", "{{name}} preview", { name: option.name })} dangerouslySetInnerHTML={{ __html: svg }} />
       ) : (
         <TimePreview
           mode={clock.mode}
@@ -754,16 +758,16 @@ function ClockCard({
                 className="dock-time-select"
                 value={getOptionsPresetKey(clock)}
                 onChange={(e) => onChange(parseOptionsPresetKey(e.target.value))}
-                aria-label="Display and time format options"
+                aria-label={t("dock.ui.displayAndTimeFormatOptions", "Display and time format options")}
               >
-                <option value="transparent-12h-sec">No background • 12-hour with seconds</option>
-                <option value="transparent-12h-nosec">No background • 12-hour</option>
-                <option value="transparent-24h-sec">No background • 24-hour with seconds</option>
-                <option value="transparent-24h-nosec">No background • 24-hour</option>
-                <option value="card-12h-sec">Solid background • 12-hour with seconds</option>
-                <option value="card-12h-nosec">Solid background • 12-hour</option>
-                <option value="card-24h-sec">Solid background • 24-hour with seconds</option>
-                <option value="card-24h-nosec">Solid background • 24-hour</option>
+                <option value="transparent-12h-sec">{t("dock.ui.noBackground12HourWithSeconds", "No background • 12-hour with seconds")}</option>
+                <option value="transparent-12h-nosec">{t("dock.ui.noBackground12Hour", "No background • 12-hour")}</option>
+                <option value="transparent-24h-sec">{t("dock.ui.noBackground24HourWithSeconds", "No background • 24-hour with seconds")}</option>
+                <option value="transparent-24h-nosec">{t("dock.ui.noBackground24Hour", "No background • 24-hour")}</option>
+                <option value="card-12h-sec">{t("dock.ui.solidBackground12HourWithSeconds", "Solid background • 12-hour with seconds")}</option>
+                <option value="card-12h-nosec">{t("dock.ui.solidBackground12Hour", "Solid background • 12-hour")}</option>
+                <option value="card-24h-sec">{t("dock.ui.solidBackground24HourWithSeconds", "Solid background • 24-hour with seconds")}</option>
+                <option value="card-24h-nosec">{t("dock.ui.solidBackground24Hour", "Solid background • 24-hour")}</option>
               </select>
             </div>
             <label className="dock-time-checkbox-row">
@@ -787,11 +791,12 @@ function PlacementControl({
   value: DockTimePlacement;
   onChange: (value: DockTimePlacement) => void;
 }) {
+  const { t } = useTranslation();
   const norm = value === "left" ? "bottom-left" : value === "right" ? "bottom-right" : value;
 
   return (
     <div className="dock-time-field">
-      <label htmlFor="dock-clock-corner-select" className="dock-time-field__label">Corner position</label>
+      <label htmlFor="dock-clock-corner-select" className="dock-time-field__label">{t("dock.ui.cornerPosition", "Corner position")}</label>
       <select
         id="dock-clock-corner-select"
         className="dock-time-select"
@@ -807,17 +812,18 @@ function PlacementControl({
 }
 
 const CLOCK_SIZES: Array<{ id: DockClockSize; label: string }> = [
-  { id: "xs", label: "XS" },
-  { id: "sm", label: "SM" },
-  { id: "md", label: "MD" },
-  { id: "lg", label: "LG" },
+  { id: "xs", get label() { return uiText("dock.ui.xs", "XS"); } },
+  { id: "sm", get label() { return uiText("dock.ui.sm", "SM"); } },
+  { id: "md", get label() { return uiText("dock.ui.md", "MD"); } },
+  { id: "lg", get label() { return uiText("dock.ui.lg", "LG"); } },
 ];
 
 function SizeControl({ value, onChange }: { value: DockClockSize; onChange: (size: DockClockSize) => void }) {
+  const { t } = useTranslation();
   return (
     <div className="dock-time-field">
-      <span className="dock-time-field__label">Size</span>
-      <div className="dock-time-mode-switch dock-time-mode-switch--sizes" role="radiogroup" aria-label="Clock size">
+      <span className="dock-time-field__label">{t("dock.ui.size", "Size")}</span>
+      <div className="dock-time-mode-switch dock-time-mode-switch--sizes" role="radiogroup" aria-label={t("dock.ui.clockSize", "Clock size")}>
         {CLOCK_SIZES.map((size) => (
           <button
             key={size.id}
@@ -1075,10 +1081,10 @@ export default function DockTimeTab({
           <div>
             <div className="dock-time-panel__title">
               <Icon name="schedule" size={15} />
-              <span>Clock</span>
-              {liveTool === "clock" ? <span className="dock-time-live">Live</span> : null}
+              <span>{t("dock.ui.clock", "Clock")}</span>
+              {liveTool === "clock" ? <span className="dock-time-live">{t("dock.ui.live2", "Live")}</span> : null}
             </div>
-            <p>Pick a clock design and push it. Each one can follow this computer's time or a time you set.</p>
+            <p>{t("dock.ui.pickAClockDesignAndPushIt", "Pick a clock design and push it. Each one can follow this computer's time or a time you set.")}</p>
           </div>
           <DockSceneRoutingControl
             module="time"
@@ -1092,7 +1098,7 @@ export default function DockTimeTab({
         </div>
 
         {/* Full screen / Lower third: every card is shown laid out for that output */}
-        <div className="dock-time-tabs dock-time-tabs--mode" role="tablist" aria-label="Clock output">
+        <div className="dock-time-tabs dock-time-tabs--mode" role="tablist" aria-label={t("dock.ui.clockOutput", "Clock output")}>
           <button
             type="button"
             role="tab"
@@ -1117,7 +1123,7 @@ export default function DockTimeTab({
 
         {presentationLinkMode ? (
           <div className="dock-time-message dock-time-message--info">
-            Time cards are available when this Dock is connected directly to OBS.
+            {t("dock.ui.timeCardsAreAvailableWhenThisDock", "Time cards are available when this Dock is connected directly to OBS.")}
           </div>
         ) : null}
         {error ? <div className="dock-time-message dock-time-message--error">{error}</div> : null}
@@ -1189,11 +1195,11 @@ export default function DockTimeTab({
             <Icon name="schedule" size={15} />
             <span>{t("ministry.time", "Time")}</span>
           </div>
-          <p>Countdowns and clocks for your screen.</p>
+          <p>{t("dock.ui.countdownsAndClocksForYourScreen", "Countdowns and clocks for your screen.")}</p>
         </div>
       </div>
 
-      <div className="dock-time-tabs" role="tablist" aria-label="Time tools">
+      <div className="dock-time-tabs" role="tablist" aria-label={t("dock.ui.timeTools", "Time tools")}>
         <button
           type="button"
           role="tab"
@@ -1202,7 +1208,7 @@ export default function DockTimeTab({
           onClick={() => setActiveTab("countdown")}
         >
           <Icon name="timer" size={14} />
-          <span>Countdown</span>
+          <span>{t("dock.ui.countdown", "Countdown")}</span>
         </button>
         <button
           type="button"
@@ -1212,7 +1218,7 @@ export default function DockTimeTab({
           onClick={() => setActiveTab("clock")}
         >
           <Icon name="schedule" size={14} />
-          <span>Clock</span>
+          <span>{t("dock.ui.clock", "Clock")}</span>
         </button>
       </div>
 

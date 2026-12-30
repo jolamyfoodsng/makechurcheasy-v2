@@ -232,7 +232,7 @@ export default function BibleHistoryScreen({
 
   // ── Active filter/sort labels ──
   const activeFilterLabel = FILTER_OPTIONS.find((o) => o.value === filter)?.label ?? "All";
-  const activeSortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label ?? "Newest First";
+  const activeSortLabel = SORT_OPTIONS.find((o) => o.value === sort)?.label ?? t("dock.ui.newestFirst", "Newest First");
 
   const screenClasses = [
     "bible-history-screen",

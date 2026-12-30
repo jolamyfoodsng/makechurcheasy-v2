@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/uiText";
 /**
  * verseHighlight.ts — colour words in a Bible verse (Dock: select words in a verse, right-click, pick a colour).
  *
@@ -16,13 +17,13 @@ export interface HighlightColor {
 }
 
 export const HIGHLIGHT_COLORS: HighlightColor[] = [
-  { id: "theme", label: "Theme colour", hex: null },
-  { id: "yellow", label: "Yellow", hex: "#facc15" },
-  { id: "green", label: "Green", hex: "#4ade80" },
-  { id: "blue", label: "Sky blue", hex: "#38bdf8" },
-  { id: "pink", label: "Pink", hex: "#f472b6" },
-  { id: "orange", label: "Orange", hex: "#fb923c" },
-  { id: "red", label: "Red", hex: "#f87171" },
+  { id: "theme", get label() { return uiText("dock.ui.themeColour", "Theme colour"); }, hex: null },
+  { id: "yellow", get label() { return uiText("dock.ui.yellow", "Yellow"); }, hex: "#facc15" },
+  { id: "green", get label() { return uiText("dock.ui.green", "Green"); }, hex: "#4ade80" },
+  { id: "blue", get label() { return uiText("dock.ui.skyBlue", "Sky blue"); }, hex: "#38bdf8" },
+  { id: "pink", get label() { return uiText("dock.ui.pink", "Pink"); }, hex: "#f472b6" },
+  { id: "orange", get label() { return uiText("dock.ui.orange", "Orange"); }, hex: "#fb923c" },
+  { id: "red", get label() { return uiText("dock.ui.red", "Red"); }, hex: "#f87171" },
 ];
 
 export interface VerseHighlight {

@@ -5,6 +5,7 @@
  * and grouped-by-date views for the Bible History Screen.
  */
 
+import { uiText } from "../../i18n/uiText";
 import { getUserScopedKey } from "../../services/userScopedStorage";
 
 // ---------------------------------------------------------------------------
@@ -230,9 +231,9 @@ export function groupHistoryByDate(items: BibleHistoryItem[]): BibleHistoryGroup
   for (const item of items) {
     let label: string;
     if (isToday(item.timestamp)) {
-      label = "Today";
+      label = uiText("dock.ui.today", "Today");
     } else if (isYesterday(item.timestamp)) {
-      label = "Yesterday";
+      label = uiText("dock.ui.yesterday", "Yesterday");
     } else {
       label = formatDateLabel(item.timestamp);
     }
@@ -258,7 +259,7 @@ export function groupHistoryByDate(items: BibleHistoryItem[]): BibleHistoryGroup
 export function formatTimeAgo(timestamp: number): string {
   const diff = Date.now() - timestamp;
   const seconds = Math.floor(diff / 1000);
-  if (seconds < 60) return "Just now";
+  if (seconds < 60) return uiText("dock.ui.justNow", "Just now");
   const minutes = Math.floor(seconds / 60);
   if (minutes < 60) return `${minutes}m ago`;
   const hours = Math.floor(minutes / 60);

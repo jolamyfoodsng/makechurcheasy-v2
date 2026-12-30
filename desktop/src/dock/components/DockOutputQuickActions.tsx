@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { DockFullscreenQuickThemeSettings } from "./DockFullscreenThemeQuickSettings";
 import Icon from "../DockIcon";
@@ -174,6 +175,7 @@ export default function DockOutputQuickActions({
   labelOptions,
   onLabelModeChange,
 }: DockOutputQuickActionsProps) {
+  const { t } = useTranslation();
   // Every change goes straight to the output. (The old "Update Immediately"
   // checkbox + Save step confused operators mid-service.)
   const updateImmediately = true;
@@ -363,19 +365,19 @@ export default function DockOutputQuickActions({
         onPointerCancel={finishPointerDrag}
         aria-haspopup="dialog"
         aria-expanded={open}
-        aria-label={`${textLabel} quick actions. Drag to move.`}
-        title={`${textLabel} quick actions. Drag to move.`}
+        aria-label={t("dock.ui.quickActionsDragToMove", "{{textLabel}} quick actions. Drag to move.", { textLabel })}
+        title={t("dock.ui.quickActionsDragToMove", "{{textLabel}} quick actions. Drag to move.", { textLabel })}
       >
-        <span className="dock-bible-reader__quick-actions-label">Quick</span>
+        <span className="dock-bible-reader__quick-actions-label">{t("dock.ui.quick", "Quick")}</span>
       </button>
 
       {open && (
-        <div className="dock-bible-reader__font-size-menu" role="dialog" aria-label={`${textLabel} output controls`}>
+        <div className="dock-bible-reader__font-size-menu" role="dialog" aria-label={t("dock.ui.outputControls", "{{textLabel}} output controls", { textLabel })}>
           <div className="dock-bible-reader__font-size-menu-header">
             <span>{title}</span>
             <div className="dock-output-quick-actions__header-actions">
               <span className={`dock-output-quick-actions__live${isLive ? "" : " dock-output-quick-actions__preview"}`}>
-                {isLive ? "LIVE" : "PREVIEW"}
+                {isLive ? t("dock.ui.live", "LIVE") : t("dock.ui.preview", "PREVIEW")}
               </span>
               {onOpenSettings && (
                 <button
@@ -385,8 +387,8 @@ export default function DockOutputQuickActions({
                     setOpen(false);
                     onOpenSettings();
                   }}
-                  title="Background & Theme Settings"
-                  aria-label="Background & Theme Settings"
+                  title={t("dock.ui.backgroundThemeSettings", "Background & Theme Settings")}
+                  aria-label={t("dock.ui.backgroundThemeSettings", "Background & Theme Settings")}
                 >
                   <Icon name="tune" size={12} />
                 </button>
@@ -397,7 +399,7 @@ export default function DockOutputQuickActions({
           {(onOverlayModeChange || onToggleOutputVisible) && (
             <div className="dock-output-quick-actions__row">
               {onOverlayModeChange && overlayMode && (
-                <div className="dock-output-quick-actions__segmented" role="group" aria-label="Output layout">
+                <div className="dock-output-quick-actions__segmented" role="group" aria-label={t("dock.ui.outputLayout", "Output layout")}>
                   {(["fullscreen", "lower-third"] as const).map((mode) => (
                     <button
                       key={mode}
@@ -406,7 +408,7 @@ export default function DockOutputQuickActions({
                       aria-pressed={overlayMode === mode}
                       onClick={() => onOverlayModeChange(mode)}
                     >
-                      {mode === "fullscreen" ? "Full screen" : "Lower third"}
+                      {mode === "fullscreen" ? t("dock.ui.fullScreen", "Full screen") : t("dock.ui.lowerThird", "Lower third")}
                     </button>
                   ))}
                 </div>
@@ -418,10 +420,10 @@ export default function DockOutputQuickActions({
                   onClick={onToggleOutputVisible}
                   disabled={outputVisibilityPending}
                   aria-pressed={!isLive}
-                  title={isLive ? "Hide the text on the output (keeps your place)" : "Show the text on the output again"}
+                  title={isLive ? t("dock.ui.hideTheTextOnTheOutputKeeps", "Hide the text on the output (keeps your place)") : t("dock.ui.showTheTextOnTheOutputAgain", "Show the text on the output again")}
                 >
                   <Icon name={isLive ? "visibility_off" : "visibility"} size={12} />
-                  <span>{isLive ? "Hide" : "Show"}</span>
+                  <span>{isLive ? t("dock.ui.hide", "Hide") : t("dock.ui.show", "Show")}</span>
                 </button>
               )}
             </div>
@@ -429,9 +431,9 @@ export default function DockOutputQuickActions({
 
           {labelOptions && labelOptions.length > 0 && onLabelModeChange && (
             <div className="dock-bible-reader__font-size-field">
-              <span className="dock-bible-reader__font-size-field-label">Heading</span>
-              <small>The reference / label line and the box behind it. Off hides the whole heading.</small>
-              <div className="dock-bible-reader__size-presets" role="group" aria-label="Heading">
+              <span className="dock-bible-reader__font-size-field-label">{t("dock.ui.heading", "Heading")}</span>
+              <small>{t("dock.ui.theReferenceLabelLineAndTheBox", "The reference / label line and the box behind it. Off hides the whole heading.")}</small>
+              <div className="dock-bible-reader__size-presets" role="group" aria-label={t("dock.ui.heading", "Heading")}>
                 {labelOptions.map((option) => (
                   <button
                     key={option.id}
@@ -452,9 +454,9 @@ export default function DockOutputQuickActions({
 
           {sizePresets && sizePresets.length > 0 && getSizePresetPatch && (
             <div className="dock-bible-reader__font-size-field">
-              <span className="dock-bible-reader__font-size-field-label">Text size</span>
-              <small>Larger text uses a narrower frame.</small>
-              <div className="dock-bible-reader__size-presets" role="group" aria-label="Text size">
+              <span className="dock-bible-reader__font-size-field-label">{t("dock.ui.textSize", "Text size")}</span>
+              <small>{t("dock.ui.largerTextUsesANarrowerFrame", "Larger text uses a narrower frame.")}</small>
+              <div className="dock-bible-reader__size-presets" role="group" aria-label={t("dock.ui.textSize", "Text size")}>
                 {sizePresets.map((preset) => (
                   <button
                     key={preset.id}
@@ -480,8 +482,8 @@ export default function DockOutputQuickActions({
                 className="dock-bible-reader__font-size-btn"
                 onClick={() => applySettingsPatch({ fontSize: Math.max(minFontSize, currentFontSize - 4) })}
                 disabled={areManualFontSizesDisabled || currentFontSize <= minFontSize}
-                aria-label={`Decrease ${textLabel.toLowerCase()} size`}
-                title={`Decrease ${textLabel.toLowerCase()} size`}
+                aria-label={t("dock.ui.decreaseSize", "Decrease {{toLowerCase}} size", { toLowerCase: textLabel.toLowerCase() })}
+                title={t("dock.ui.decreaseSize", "Decrease {{toLowerCase}} size", { toLowerCase: textLabel.toLowerCase() })}
               >
                 <Icon name="remove" size={11} />
               </button>
@@ -491,8 +493,8 @@ export default function DockOutputQuickActions({
                 className="dock-bible-reader__font-size-btn"
                 onClick={() => applySettingsPatch({ fontSize: Math.min(fontSizeUpperBound, currentFontSize + 4) })}
                 disabled={areManualFontSizesDisabled || currentFontSize >= fontSizeUpperBound}
-                aria-label={`Increase ${textLabel.toLowerCase()} size`}
-                title={`Increase ${textLabel.toLowerCase()} size`}
+                aria-label={t("dock.ui.increaseSize", "Increase {{toLowerCase}} size", { toLowerCase: textLabel.toLowerCase() })}
+                title={t("dock.ui.increaseSize", "Increase {{toLowerCase}} size", { toLowerCase: textLabel.toLowerCase() })}
               >
                 <Icon name="add" size={11} />
               </button>
@@ -500,27 +502,27 @@ export default function DockOutputQuickActions({
           </div>
 
           <div className="dock-bible-reader__font-size-field">
-            <span className="dock-bible-reader__font-size-field-label">Style</span>
-            <div className="dock-bible-reader__size-presets" role="group" aria-label="Text style">
+            <span className="dock-bible-reader__font-size-field-label">{t("dock.ui.style", "Style")}</span>
+            <div className="dock-bible-reader__size-presets" role="group" aria-label={t("dock.ui.textStyle", "Text style")}>
               <button
                 type="button"
                 className={`dock-bible-reader__size-preset${isBold ? " dock-bible-reader__size-preset--active" : ""}`}
                 onClick={() => applySettingsPatch({ fontWeight: isBold ? "normal" : "bold" })}
                 aria-pressed={isBold}
-                title={isBold ? "Turn bold off" : "Make the text bold"}
+                title={isBold ? t("dock.ui.turnBoldOff", "Turn bold off") : t("dock.ui.makeTheTextBold", "Make the text bold")}
                 style={{ fontWeight: 800 }}
               >
-                Bold
+                {t("dock.ui.bold", "Bold")}
               </button>
               <button
                 type="button"
                 className={`dock-bible-reader__size-preset${isItalic ? " dock-bible-reader__size-preset--active" : ""}`}
                 onClick={() => applySettingsPatch({ fontStyle: isItalic ? "normal" : "italic" })}
                 aria-pressed={isItalic}
-                title={isItalic ? "Turn italic off" : "Make the text italic"}
+                title={isItalic ? t("dock.ui.turnItalicOff", "Turn italic off") : t("dock.ui.makeTheTextItalic", "Make the text italic")}
                 style={{ fontStyle: "italic" }}
               >
-                Italic
+                {t("dock.ui.italic", "Italic")}
               </button>
             </div>
           </div>

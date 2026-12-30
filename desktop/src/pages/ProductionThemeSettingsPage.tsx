@@ -452,7 +452,7 @@ export default function ProductionThemeSettingsPage() {
     setEditingTheme({
       ...theme,
       id: `custom-${theme.id}-${Date.now().toString(36)}`,
-      name: t("themes.copyName", { name: theme.name, defaultValue: `${theme.name} (my copy)` }),
+      name: t("themes.myCopyName", { name: theme.name, defaultValue: `${theme.name} (my copy)` }),
       source: "custom",
     });
     setShowCreator(true);
@@ -843,12 +843,9 @@ export default function ProductionThemeSettingsPage() {
             <div>
               <h2>{t("themes.readyMadeTitle", "Ready-made themes")}</h2>
               <p>
-                {t(
-                  "themes.readyMadeDescription",
-                  libraryActive
-                    ? "These themes show in the Dock (Bible, Worship, Notes). Open the Theme Library below to add more, Hide from Dock on any you don't want there, or Customize to make your own copy."
-                    : "Every theme here shows in the Dock (Bible, Worship, Notes). Click Hide from Dock on any you don't want there, or Customize to make your own copy.",
-                )}
+                {libraryActive
+                  ? t("themes.readyMadeLibraryDescription", "These themes show in the Dock (Bible, Worship, Notes). Open the Theme Library below to add more, Hide from Dock on any you don't want there, or Customize to make your own copy.")
+                  : t("themes.readyMadeDescription", "Every theme here shows in the Dock (Bible, Worship, Notes). Click Hide from Dock on any you don't want there, or Customize to make your own copy.")}
               </p>
             </div>
             <span className="production-count-pill">

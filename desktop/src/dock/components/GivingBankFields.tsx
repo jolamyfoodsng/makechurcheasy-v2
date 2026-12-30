@@ -5,6 +5,8 @@
  * Everything is stored in the graphic's ordinary fields (bank1…6, num1…6, logo1…6): a bank with an empty
  * name is hidden by the graphic, so "how many" simply fills or empties the names.
  */
+import { uiText } from "../../i18n/uiText";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { resolveBankLogo, searchBanks, type BankSuggestion } from "../../lowerthirds/bankCatalog";
 import { resolveOverlayAssetUrl } from "../../lowerthirds/runtimeBranding";
@@ -46,7 +48,7 @@ function readAsDataUrl(file: File): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(reader.error || new Error("Could not read the file"));
+    reader.onerror = () => reject(reader.error || new Error(uiText("dock.ui.couldNotReadTheFile", "Could not read the file")));
     reader.readAsDataURL(file);
   });
 }
@@ -75,6 +77,7 @@ function canLoadImage(url: string, timeoutMs = 8000): Promise<boolean> {
 }
 
 export default function GivingBankFields({ variant = "dock", values, defaults, onChange }: Props) {
+  const { t } = useTranslation();
   const inputClass = variant === "app" ? "bg-form-group__input" : "dock-lt-field-input";
   const selectClass = variant === "app" ? "bg-form-group__select" : "dock-lt-field-input";
   const small: React.CSSProperties = { fontSize: variant === "app" ? 12 : 10, color: "var(--dock-text-dim, var(--text-secondary))" };
@@ -109,11 +112,11 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
     try {
       onChange({ [`logo${slot}`]: await persistLogo(file) });
     } catch {
-      setNotice((n) => ({ ...n, [slot]: "Could not save that picture." }));
+      setNotice((n) => ({ ...n, [slot]: t("dock.ui.couldNotSaveThatPicture", "Could not save that picture.") }));
     } finally {
       setBusy((b) => ({ ...b, [slot]: false }));
     }
-  }, [onChange]);
+  }, [onChange, t]);
 
   const pick = useCallback(async (slot: number, suggestion: BankSuggestion) => {
     setOpenSlot(null);
@@ -124,14 +127,14 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
       const logo = await resolveBankLogo(suggestion, persistLogo, { canLoad: canLoadImage });
       onChange({ [`logo${slot}`]: logo.url });
       if (!logo.savedLocally) {
-        setNotice((n) => ({ ...n, [slot]: "This logo loads from the internet. Upload it to use it offline." }));
+        setNotice((n) => ({ ...n, [slot]: t("dock.ui.thisLogoLoadsFromTheInternetUpload", "This logo loads from the internet. Upload it to use it offline.") }));
       }
     } catch {
-      setNotice((n) => ({ ...n, [slot]: "Couldn't get that logo (are you online?). Upload one instead." }));
+      setNotice((n) => ({ ...n, [slot]: t("dock.ui.couldntGetThatLogoAreYouOnline", "Couldn't get that logo (are you online?). Upload one instead.") }));
     } finally {
       setBusy((b) => ({ ...b, [slot]: false }));
     }
-  }, [onChange]);
+  }, [onChange, t]);
 
   const suggestionsFor = useCallback((slot: number) => (openSlot === slot ? searchBanks(values[`bank${slot}`] ?? "") : []), [openSlot, values]);
   const shown = useMemo(() => SLOTS.filter((i) => i <= count), [count]);
@@ -143,7 +146,7 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
         className={variant === "app" ? "bg-form-group__label" : undefined}
         style={variant === "app" ? undefined : { display: "block", fontSize: 10, fontWeight: 800, textTransform: "uppercase", letterSpacing: 0.3, color: "var(--dock-text, var(--text-primary))", marginBottom: 4 }}
       >
-        How many bank accounts?
+        {t("dock.ui.howManyBankAccounts", "How many bank accounts?")}
       </label>
       <select
         id="giving-bank-count"
@@ -153,7 +156,7 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
         onChange={(e) => setCount(Number(e.target.value))}
       >
         {SLOTS.map((n) => (
-          <option key={n} value={n}>{n === 1 ? "1 bank account" : `${n} bank accounts`}</option>
+          <option key={n} value={n}>{n === 1 ? t("dock.ui.1BankAccount", "1 bank account") : t("dock.ui.bankAccounts", "{{n}} bank accounts", { n })}</option>
         ))}
       </select>
 
@@ -165,12 +168,12 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
             <div style={row}>
               <button
                 type="button"
-                title={logo ? "Change logo" : "Upload a logo"}
-                aria-label={`Bank ${slot} logo: upload`}
+                title={logo ? t("dock.ui.changeLogo", "Change logo") : t("dock.ui.uploadALogo", "Upload a logo")}
+                aria-label={t("dock.ui.bankLogoUpload", "Bank {{slot}} logo: upload", { slot })}
                 onClick={() => fileRefs.current[slot]?.click()}
                 style={{ flex: "none", width: 44, height: 44, padding: 2, borderRadius: 3, border: "1px dashed var(--dock-border, var(--border))", background: "#fff", cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", opacity: busy[slot] ? 0.5 : 1 }}
               >
-                {logo ? <img src={logo} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span style={{ ...small, color: "#666", textAlign: "center", lineHeight: 1.1 }}>Logo</span>}
+                {logo ? <img src={logo} alt="" style={{ maxWidth: "100%", maxHeight: "100%", objectFit: "contain" }} /> : <span style={{ ...small, color: "#666", textAlign: "center", lineHeight: 1.1 }}>{t("dock.ui.logo", "Logo")}</span>}
               </button>
               <input
                 ref={(el) => { fileRefs.current[slot] = el; }}
@@ -189,8 +192,8 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
                   type="text"
                   style={input}
                   value={values[`bank${slot}`] ?? ""}
-                  placeholder={`Bank ${slot}: type its name (GTBank, Zenith, Chase…)`}
-                  aria-label={`Bank ${slot} name`}
+                  placeholder={t("dock.ui.bankTypeItsNameGtbankZenithChase", "Bank {{slot}}: type its name (GTBank, Zenith, Chase…)", { slot })}
+                  aria-label={t("dock.ui.bankName", "Bank {{slot}} name", { slot })}
                   autoComplete="off"
                   onChange={(e) => { onChange({ [`bank${slot}`]: e.target.value }); setOpenSlot(slot); }}
                   onFocus={() => setOpenSlot(slot)}
@@ -222,19 +225,19 @@ export default function GivingBankFields({ variant = "dock", values, defaults, o
                   type="text"
                   style={{ ...input, marginTop: 4 }}
                   value={values[`num${slot}`] ?? ""}
-                  placeholder="Account number"
-                  aria-label={`Bank ${slot} account number`}
+                  placeholder={t("dock.ui.accountNumber", "Account number")}
+                  aria-label={t("dock.ui.bankAccountNumber", "Bank {{slot}} account number", { slot })}
                   onChange={(e) => onChange({ [`num${slot}`]: e.target.value })}
                 />
               </div>
             </div>
             <div style={{ display: "flex", justifyContent: "space-between", gap: 6, marginTop: 4, minHeight: 14 }}>
               <span style={{ ...small, color: notice[slot] ? "var(--dock-warning, #f59e0b)" : "var(--dock-text-dim, var(--text-secondary))" }}>
-                {busy[slot] ? "Getting the logo…" : notice[slot] || (logo ? "" : "No logo yet: pick a bank from the list, or click the box to upload.")}
+                {busy[slot] ? t("dock.ui.gettingTheLogo", "Getting the logo…") : notice[slot] || (logo ? "" : t("dock.ui.noLogoYetPickABankFrom", "No logo yet: pick a bank from the list, or click the box to upload."))}
               </span>
               {logo ? (
                 <button type="button" onClick={() => onChange({ [`logo${slot}`]: "" })} style={{ border: 0, background: "transparent", color: "var(--dock-text-dim, var(--text-secondary))", cursor: "pointer", fontSize: small.fontSize, textDecoration: "underline", padding: 0 }}>
-                  Remove logo
+                  {t("dock.ui.removeLogo", "Remove logo")}
                 </button>
               ) : null}
             </div>

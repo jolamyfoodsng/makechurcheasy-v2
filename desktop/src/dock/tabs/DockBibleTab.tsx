@@ -2982,9 +2982,9 @@ function DockBibleTab({
     if (!hasSceneRoute) return undefined;
     return [
       ...sceneRoute.targets.map((target) => ({ id: target.sceneName, label: target.sceneName })),
-      { id: GENERAL_SCENE_PROFILE_ID, label: "General" },
+      { id: GENERAL_SCENE_PROFILE_ID, label: t("dock.ui.general", "General") },
     ];
-  }, [hasSceneRoute, sceneRoute.targets]);
+  }, [hasSceneRoute, sceneRoute.targets, t]);
   const availableSceneProfileIds = useMemo(
     () => new Set((sceneProfileOptions ?? []).map((profile) => profile.id)),
     [sceneProfileOptions],
@@ -3710,7 +3710,7 @@ function DockBibleTab({
           sourceKind: "bible-reference",
           label: compareReferenceLabel,
           subtitle: (first.verseText || "").slice(0, 200),
-          notes: "Compare Passages",
+          notes: t("dock.ui.comparePassages", "Compare Passages"),
           payloadSnapshot: {
             ...stageData,
             overlayMode: liveOverlayMode,
@@ -6987,7 +6987,7 @@ function DockBibleTab({
       };
       onStage({
         type: "bible",
-        label: `${translationA} vs ${translationB}`,
+        label: t("dock.ui.vs", "{{translationA}} vs {{translationB}}", { translationA, translationB }),
         subtitle: selA.text,
         data: stageData,
       });
@@ -7042,7 +7042,7 @@ function DockBibleTab({
     compareEnabled,
     pushBibleToConfiguredOutput,
     translationsLoaded,
-  ]);
+   t]);
 
   const handleSendComparePassagesToObs = useCallback(async () => {
     const visibilityEpoch = visibilityEpochRef.current;
@@ -8859,28 +8859,28 @@ function DockBibleTab({
                           {result.kind === "translation-directive" && (
                             <>
                               <span style={{ fontSize: "10px", padding: "1px 5px", borderRadius: "3px", background: result.isInstalled ? "rgba(34, 197, 94, 0.2)" : "rgba(168, 85, 247, 0.2)", color: result.isInstalled ? "#4ade80" : "#c084fc", fontWeight: 700 }}>
-                                {result.isInstalled ? "INSTALLED" : "DOWNLOAD"}
+                                {result.isInstalled ? t("dock.ui.installed", "INSTALLED") : t("dock.ui.download", "DOWNLOAD")}
                               </span>
                               {result.trigger === "//" || result.trigger === "||" ? (
                                 <span style={{ fontSize: "10px", padding: "1px 5px", borderRadius: "3px", background: "rgba(59, 130, 246, 0.2)", color: "var(--accent-blue)", fontWeight: 700 }}>
-                                  COMPARE
+                                  {t("dock.ui.compare", "COMPARE")}
                                 </span>
                               ) : null}
                             </>
                           )}
                           {result.isMacro && (
                             <span style={{ fontSize: "10px", padding: "1px 5px", borderRadius: "3px", background: "rgba(234, 179, 8, 0.2)", color: "#eab308", fontWeight: 700, letterSpacing: "0.5px" }}>
-                              MACRO
+                              {t("dock.ui.macro", "MACRO")}
                             </span>
                           )}
                           {result.modeOverride && (
                             <span style={{ fontSize: "10px", padding: "1px 5px", borderRadius: "3px", background: "rgba(59, 130, 246, 0.2)", color: "var(--accent-blue)", fontWeight: 700 }}>
-                              {result.modeOverride === "lower-third" ? "LOWER-3RD" : "FULLSCREEN"}
+                              {result.modeOverride === "lower-third" ? t("dock.ui.lower3rd", "LOWER-3RD") : t("dock.ui.fullscreen", "FULLSCREEN")}
                             </span>
                           )}
                           {result.compareTranslations && (
                             <span style={{ fontSize: "10px", padding: "1px 5px", borderRadius: "3px", background: "rgba(168, 85, 247, 0.2)", color: "#c084fc", fontWeight: 700 }}>
-                              COMPARE
+                              {t("dock.ui.compare", "COMPARE")}
                             </span>
                           )}
                         </span>
@@ -9429,7 +9429,7 @@ function DockBibleTab({
                                   data-part-text={part}
                                   role="button"
                                   tabIndex={0}
-                                  aria-label={`${selectedBook} ${selectedChapter}:${verse.verse}, part ${partIndex + 1} of ${verseParts.length}`}
+                                  aria-label={t("dock.ui.partOf", "{{selectedBook}} {{selectedChapter}}:{{verse}}, part {{partIndex}} of {{length}}", { selectedBook, selectedChapter, verse: verse.verse, partIndex: partIndex + 1, length: verseParts.length })}
                                   className={`dock-bible-verse-part${activeVersePart?.verse === verse.verse && activeVersePart.index === partIndex ? " dock-bible-verse-part--active" : ""}`}
                                 >
                                   <span className="dock-bible-verse-part__badge">{partIndex + 1}/{verseParts.length}</span>
@@ -9596,7 +9596,7 @@ function DockBibleTab({
                       >
                         {Array.from({ length: MAX_VERSE_LINES }, (_, index) => index + 1).map((count) => (
                           <option key={count} value={count}>
-                            {count === 1 ? t("bible.oneLine", "1 Line") : t("bible.xLines", `${count} Lines`, { count })}
+                            {count === 1 ? t("bible.oneLine", "1 Line") : t("bible.xLines", "{{number}} Lines", { number: count })}
                           </option>
                         ))}
                       </select>
@@ -10073,7 +10073,7 @@ function DockBibleTab({
               <span>
                 {copyFeedback === "success"
                   ? t("common.copiedToClipboard")
-                  : t("common.copyFailed", { defaultValue: "Could not copy to clipboard" })}
+                  : t("common.copyFailed", "Could not copy to clipboard")}
               </span>
             </div>
           )}

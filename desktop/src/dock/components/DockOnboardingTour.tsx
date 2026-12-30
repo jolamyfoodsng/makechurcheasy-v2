@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import { uiText } from "../../i18n/uiText";
 import React, { useState, useEffect, useCallback, useRef } from "react";
 import Icon from "../DockIcon";
 
@@ -35,19 +37,20 @@ interface TourStep {
 const TOUR_STEPS: TourStep[] = [
   {
     targetSelector: ".dock-bible-search-row__input .dock_search__input, .dock_search__input",
-    title: "Quick Scripture Search",
-    description: "Type any reference (e.g. John 3:16, Psalm 23, or Gen 1:1) and press Enter to search and project instantly.",
+    get title() { return uiText("dock.ui.quickScriptureSearch", "Quick Scripture Search"); },
+    get description() { return uiText("dock.ui.typeAnyReferenceEGJohn3", "Type any reference (e.g. John 3:16, Psalm 23, or Gen 1:1) and press Enter to search and project instantly."); },
     placement: "bottom",
   },
   {
     targetSelector: ".dock-bible-reader__quick-edit-toolbar-btn",
-    title: "Quick Edits & Styling",
-    description: "Customize verse backgrounds, colors, fonts, and typography directly for your stream or screens.",
+    get title() { return uiText("dock.ui.quickEditsStyling", "Quick Edits & Styling"); },
+    get description() { return uiText("dock.ui.customizeVerseBackgroundsColorsFontsAndTypography", "Customize verse backgrounds, colors, fonts, and typography directly for your stream or screens."); },
     placement: "bottom",
   },
 ];
 
 export const DockOnboardingTour: React.FC = () => {
+  const { t } = useTranslation();
   const [isOpen, setIsOpen] = useState(false);
   const [currentStep, setCurrentStep] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
@@ -224,7 +227,7 @@ export const DockOnboardingTour: React.FC = () => {
       {/* Tooltip Card */}
       <div
         role="dialog"
-        aria-label="MakeChurchEazy Dock Onboarding"
+        aria-label={t("dock.ui.makechurcheazyDockOnboarding", "MakeChurchEazy Dock Onboarding")}
         style={{
           ...tooltipStyle,
           backgroundColor: "var(--surface)",
@@ -257,14 +260,14 @@ export const DockOnboardingTour: React.FC = () => {
                 borderRadius: 9999,
               }}
             >
-              Step {currentStep + 1} of {TOUR_STEPS.length}
+              {t("dock.ui.stepOf", "Step {{step}} of {{total}}", { step: currentStep + 1, total: TOUR_STEPS.length })}
             </span>
             <span style={{ fontWeight: 600, fontSize: 14, color: "var(--text-primary)" }}>{step.title}</span>
           </div>
           <button
             onClick={handleDismiss}
-            aria-label="Skip tour"
-            title="Skip tour"
+            aria-label={t("dock.ui.skipTour", "Skip tour")}
+            title={t("dock.ui.skipTour", "Skip tour")}
             style={{
               background: "none",
               border: "none",
@@ -300,7 +303,7 @@ export const DockOnboardingTour: React.FC = () => {
               borderRadius: 4,
             }}
           >
-            Skip tour
+            {t("dock.ui.skipTour", "Skip tour")}
           </button>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             {currentStep > 0 && (
@@ -317,7 +320,7 @@ export const DockOnboardingTour: React.FC = () => {
                   borderRadius: 6,
                 }}
               >
-                Back
+                {t("dock.ui.back", "Back")}
               </button>
             )}
             <button
@@ -334,7 +337,7 @@ export const DockOnboardingTour: React.FC = () => {
                 boxShadow: "0 1px 2px rgba(0, 0, 0, 0.2)",
               }}
             >
-              {currentStep < TOUR_STEPS.length - 1 ? "Next" : "Got it!"}
+              {currentStep < TOUR_STEPS.length - 1 ? t("dock.ui.next", "Next") : t("dock.ui.gotIt", "Got it!")}
             </button>
           </div>
         </div>

@@ -1,3 +1,4 @@
+import { uiText } from "../i18n/uiText";
 export type CompareLayoutPresetId =
   | "compact"
   | "balanced"
@@ -99,12 +100,12 @@ export const COMPARE_LAYOUT_PRESETS: Array<{
   outerPadding: number;
   innerPadding: number;
 }> = [
-  { id: "compact", label: "Compact", leftWidth: 44, rightWidth: 44, gap: 16, outerPadding: 24, innerPadding: 20 },
-  { id: "balanced", label: "Balanced", leftWidth: 40, rightWidth: 40, gap: 24, outerPadding: 40, innerPadding: 24 },
-  { id: "wide", label: "Wide", leftWidth: 36, rightWidth: 36, gap: 40, outerPadding: 60, innerPadding: 32 },
-  { id: "equal-columns", label: "Equal Columns", leftWidth: 40, rightWidth: 40, gap: 24, outerPadding: 24, innerPadding: 20 },
-  { id: "left-emphasis", label: "Left Emphasis", leftWidth: 48, rightWidth: 32, gap: 24, outerPadding: 24, innerPadding: 20 },
-  { id: "right-emphasis", label: "Right Emphasis", leftWidth: 32, rightWidth: 48, gap: 24, outerPadding: 24, innerPadding: 20 },
+  { id: "compact", get label() { return uiText("dock.ui.compact", "Compact"); }, leftWidth: 44, rightWidth: 44, gap: 16, outerPadding: 24, innerPadding: 20 },
+  { id: "balanced", get label() { return uiText("dock.ui.balanced", "Balanced"); }, leftWidth: 40, rightWidth: 40, gap: 24, outerPadding: 40, innerPadding: 24 },
+  { id: "wide", get label() { return uiText("dock.ui.wide", "Wide"); }, leftWidth: 36, rightWidth: 36, gap: 40, outerPadding: 60, innerPadding: 32 },
+  { id: "equal-columns", get label() { return uiText("dock.ui.equalColumns", "Equal Columns"); }, leftWidth: 40, rightWidth: 40, gap: 24, outerPadding: 24, innerPadding: 20 },
+  { id: "left-emphasis", get label() { return uiText("dock.ui.leftEmphasis", "Left Emphasis"); }, leftWidth: 48, rightWidth: 32, gap: 24, outerPadding: 24, innerPadding: 20 },
+  { id: "right-emphasis", get label() { return uiText("dock.ui.rightEmphasis", "Right Emphasis"); }, leftWidth: 32, rightWidth: 48, gap: 24, outerPadding: 24, innerPadding: 20 },
 ];
 
 export const COMPARE_GAP_PRESETS: Array<{
@@ -112,9 +113,9 @@ export const COMPARE_GAP_PRESETS: Array<{
   label: string;
   value: number;
 }> = [
-  { id: "compact", label: "Compact", value: 16 },
-  { id: "balanced", label: "Balanced", value: 24 },
-  { id: "spacious", label: "Spacious", value: 40 },
+  { id: "compact", get label() { return uiText("dock.ui.compact", "Compact"); }, value: 16 },
+  { id: "balanced", get label() { return uiText("dock.ui.balanced", "Balanced"); }, value: 24 },
+  { id: "spacious", get label() { return uiText("dock.ui.spacious", "Spacious"); }, value: 40 },
 ];
 
 export const DEFAULT_COMPARE_THEME_SETTINGS: CompareThemeSettings = {

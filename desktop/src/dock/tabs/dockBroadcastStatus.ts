@@ -5,6 +5,7 @@
  * button, what the main button does, and the short note under a channel that has a problem.
  */
 
+import { uiText } from "../../i18n/uiText";
 import type { BroadcastChannel, BroadcastPersonProfile } from "../../services/broadcastSettingsService";
 import { getTargetFreshness, type MultistreamTarget } from "../../services/multistreamState";
 
@@ -79,13 +80,13 @@ export function getBroadcastStatus(input: BroadcastStatusInput): BroadcastStatus
   if (isStreaming) {
     const live = { ...base, action: "stop" as const, tone: "live" as const };
     if (base.canUpdateLive) {
-      return { ...live, text: `Live · ${timecode}`, detail: "You changed the channels. Update them now, the stream keeps running." };
+      return { ...live, text: uiText("dock.ui.live4", "Live · {{timecode}}", { timecode }), detail: uiText("dock.ui.youChangedTheChannelsUpdateThemNow", "You changed the channels. Update them now, the stream keeps running.") };
     }
-    if (target?.mode === "cloud") return { ...live, text: `Live on ${channelCount(receiving.length)} · ${timecode}` };
+    if (target?.mode === "cloud") return { ...live, text: uiText("dock.ui.liveOn", "Live on {{length}} · {{timecode}}", { length: channelCount(receiving.length), timecode }) };
     if (target && receiving[0]) {
-      return { ...live, text: `Live on ${receiving[0].name} · ${timecode}`, detail: ready > 1 ? target.note : undefined };
+      return { ...live, text: uiText("dock.ui.liveOn2", "Live on {{name}} · {{timecode}}", { name: receiving[0].name, timecode }), detail: ready > 1 ? target.note : undefined };
     }
-    return { ...live, text: `Live · ${timecode}` };
+    return { ...live, text: uiText("dock.ui.live4", "Live · {{timecode}}", { timecode }) };
   }
 
   const action: BroadcastPrimaryAction = !obsConnected
@@ -100,23 +101,23 @@ export function getBroadcastStatus(input: BroadcastStatusInput): BroadcastStatus
 
   if (ready === 0) {
     const text = profile.channels.length === 0
-      ? "Add a channel to go live"
+      ? uiText("dock.ui.addAChannelToGoLive", "Add a channel to go live")
       : channelNeedingKey
-      ? "Add a stream key to go live"
-      : "Turn on a channel to go live";
+      ? uiText("dock.ui.addAStreamKeyToGoLive", "Add a stream key to go live")
+      : uiText("dock.ui.turnOnAChannelToGoLive", "Turn on a channel to go live");
     return { ...base, action, tone: "idle", text };
   }
 
   if (ready > 1 && !allowed) {
-    return { ...base, action, tone: "warning", text: "Your plan streams to one channel at a time", offerUpgrade: true };
+    return { ...base, action, tone: "warning", text: uiText("dock.ui.yourPlanStreamsToOneChannelAt", "Your plan streams to one channel at a time"), offerUpgrade: true };
   }
   if (ready > 1 && exhausted) {
     return {
       ...base,
       action,
       tone: "warning",
-      text: "This month's hours are used up",
-      detail: "OBS will stream to one channel only.",
+      text: uiText("dock.ui.thisMonthsHoursAreUsedUp", "This month's hours are used up"),
+      detail: uiText("dock.ui.obsWillStreamToOneChannelOnly", "OBS will stream to one channel only."),
       offerUpgrade: true,
     };
   }
@@ -127,7 +128,7 @@ export function getBroadcastStatus(input: BroadcastStatusInput): BroadcastStatus
       ...base,
       action,
       tone: "warning",
-      text: `${applied.destinations.filter((d) => d.ok).length} of ${channelCount(ready)} ready`,
+      text: uiText("dock.ui.ofReady", "{{length}} of {{ready}} ready", { length: applied.destinations.filter((d) => d.ok).length, ready: channelCount(ready) }),
       detail: applied.mode === "direct" ? applied.note : undefined,
     };
   }
@@ -136,9 +137,11 @@ export function getBroadcastStatus(input: BroadcastStatusInput): BroadcastStatus
     ...base,
     action,
     tone: "ok",
-    text: `${channelCount(ready)} ready`,
+    text: uiText("dock.ui.ready2", "{{ready}} ready", { ready: channelCount(ready) }),
     detail: leftOut && receiving[0]
-      ? `OBS itself is set to ${receiving[0].name} only. Start live stream sends ${ready === 1 ? "the channel above" : `all ${ready}`}.`
+      ? ready === 1
+        ? uiText("dock.ui.obsSetToOneSendsAbove", "OBS itself is set to {{name}} only. Start live stream sends the channel above.", { name: receiving[0].name })
+        : uiText("dock.ui.obsSetToOneSendsAll", "OBS itself is set to {{name}} only. Start live stream sends all {{total}}.", { name: receiving[0].name, total: ready })
       : undefined,
   };
 }
@@ -152,12 +155,12 @@ export function getChannelNote(
 ): ChannelNote | null {
   if (!channel.enabled || !hasKey(channel) || target?.profileId !== profile.id) return null;
   const freshness = getTargetFreshness(profile.id, getReadyChannels(profile), target);
-  if (freshness !== "applied") return isStreaming ? { tone: "muted", text: "Not updated yet" } : null;
+  if (freshness !== "applied") return isStreaming ? { tone: "muted", text: uiText("dock.ui.notUpdatedYet", "Not updated yet") } : null;
   const outcome = target.destinations.find((d) => d.id === channel.id);
   // Sent to OBS on its own ("Use only this channel"): the others are not part of that stream.
-  if (!outcome) return isStreaming ? { tone: "muted", text: "Not in this stream" } : null;
-  if (outcome.ok) return isStreaming ? { tone: "live", text: "Live" } : null;
+  if (!outcome) return isStreaming ? { tone: "muted", text: uiText("dock.ui.notInThisStream", "Not in this stream") } : null;
+  if (outcome.ok) return isStreaming ? { tone: "live", text: uiText("dock.ui.live2", "Live") } : null;
   // With one channel only, the reason is the same for all the others and is shown once, by the button.
-  if (target.mode === "direct") return { tone: "muted", text: isStreaming ? "Not in this stream" : "Won't get the stream" };
-  return { tone: "error", text: outcome.reason || "Could not be added" };
+  if (target.mode === "direct") return { tone: "muted", text: isStreaming ? uiText("dock.ui.notInThisStream", "Not in this stream") : uiText("dock.ui.wontGetTheStream", "Won't get the stream") };
+  return { tone: "error", text: outcome.reason || uiText("dock.ui.couldNotBeAdded", "Could not be added") };
 }

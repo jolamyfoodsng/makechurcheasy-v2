@@ -5,6 +5,7 @@
  * using dockClient and local caching for instant, zero-latency feedback.
  */
 
+import { uiText } from "../i18n/uiText";
 import { dockClient } from "../services/dockBridge";
 import {
   createServicePlan,
@@ -240,7 +241,7 @@ export function addItemToActiveSchedule(item: Omit<ServicePlanItem, "id" | "crea
   };
 
   saveSchedulePlan(updatedPlan);
-  notifyScheduleToast(`Added "${fullItem.label}" to ${activePlan.title}`);
+  notifyScheduleToast(uiText("dock.ui.addedTo", "Added \"{{label}}\" to {{plan}}", { label: fullItem.label, plan: activePlan.title }));
   return fullItem;
 }
 
@@ -504,7 +505,7 @@ export function removeItemFromActiveSchedule(itemId: string): void {
     items: nextItems,
     updatedAt: Date.now(),
   });
-  notifyScheduleToast("Removed item from schedule", "info");
+  notifyScheduleToast(uiText("dock.ui.removedFromSchedule", "Removed item from schedule"), "info");
 }
 
 /**
@@ -548,7 +549,7 @@ export function createNewSchedulePlan(title = "New Schedule"): ServicePlan {
     serviceDate: new Date().toISOString().slice(0, 10),
   });
   saveSchedulePlan(newPlan);
-  notifyScheduleToast(`Created "${title}"`);
+  notifyScheduleToast(uiText("dock.ui.created", "Created \"{{title}}\"", { title }));
   return newPlan;
 }
 
@@ -692,7 +693,7 @@ export function removeHistoryItem(itemId: string): void {
  */
 export function clearPresentationHistory(): void {
   writePresentationHistory([]);
-  notifyScheduleToast("Presentation history cleared", "info");
+  notifyScheduleToast(uiText("dock.ui.presentationHistoryCleared", "Presentation history cleared"), "info");
 }
 
 /**
@@ -766,7 +767,7 @@ export function renameScheduleItem(
       updatedAt: Date.now(),
     });
   }
-  notifyScheduleToast(`Renamed to "${trimmed}"`);
+  notifyScheduleToast(uiText("dock.ui.renamedTo", "Renamed to \"{{name}}\"", { name: trimmed }));
 }
 
 /**
@@ -782,7 +783,7 @@ export function pinScheduleItemToTop(itemId: string): void {
     items: [target, ...rest],
     updatedAt: Date.now(),
   });
-  notifyScheduleToast(`Pinned "${target.label}" to top`);
+  notifyScheduleToast(uiText("dock.ui.pinnedToTop", "Pinned \"{{label}}\" to top", { label: target.label }));
 }
 
 /**

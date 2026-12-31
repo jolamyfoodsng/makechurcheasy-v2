@@ -186,6 +186,27 @@ interface NewVideo {
   duration: string;
 }
 
+/**
+ * The video's 16:9 thumbnail for the announcement. The large one only exists for HD uploads; the
+ * medium one always does, and unlike the feed's hqdefault it has no black bars.
+ */
+export async function announcementThumbnail(videoId: string): Promise<string> {
+  const base = `https://i.ytimg.com/vi/${videoId}`;
+  try {
+    const res = await fetch(`${base}/maxresdefault.jpg`, { method: "HEAD" });
+    if (res.ok) return `${base}/maxresdefault.jpg`;
+  } catch {
+    // Fall back below.
+  }
+  return `${base}/mqdefault.jpg`;
+}
+
+/** The thumbnail with the "New tutorial" strip, drawn by /api/tutorials/announcement-image. */
+export function announcementImageUrl(videoId: string): string {
+  const site = process.env.NEXT_PUBLIC_APP_URL || "https://makechurcheazy.com";
+  return `${site.replace(/\/$/, "")}/api/tutorials/announcement-image?v=${encodeURIComponent(videoId)}`;
+}
+
 async function announce(videos: NewVideo[], settings: TutorialSyncSettings): Promise<void> {
   const first = videos[0].feed;
   const many = videos.length > 1;
@@ -204,8 +225,11 @@ async function announce(videos: NewVideo[], settings: TutorialSyncSettings): Pro
         audience: "all_users",
         surfaces: ["dashboard", "desktop"],
         tone: "info",
-        ctaLabel: many ? "Open Tutorials" : "Watch now",
-        ctaUrl: many ? "https://makechurcheazy.com/dashboard" : link,
+        // A clickable picture in the apps already installed; the link below is what a click opens.
+        layout: "image_only",
+        imageUrl: announcementImageUrl(first.videoId),
+        ctaLabel: "Watch now",
+        ctaUrl: link,
         status: "active",
         expiresAt: new Date(Date.now() + 14 * 24 * 60 * 60 * 1000).toISOString(),
       },

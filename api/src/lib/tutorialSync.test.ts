@@ -5,7 +5,7 @@ vi.mock("./announcements", () => ({ createAnnouncement: vi.fn() }));
 vi.mock("./broadcastEmail", () => ({ createBroadcastCampaign: vi.fn() }));
 vi.mock("./db", () => ({ COLLECTIONS: {}, ensureIndexes: vi.fn() }));
 
-import { fetchPlaylistVideos, formatIsoDuration, parsePlaylistFeed, tutorialVideoKey, videoIdFromUrl } from "./tutorialSync";
+import { announcementThumbnail, fetchPlaylistVideos, formatIsoDuration, parsePlaylistFeed, tutorialVideoKey, videoIdFromUrl } from "./tutorialSync";
 
 const FEED = `<feed><title>Bible Dock</title>
 <entry><yt:videoId>AbC_123-xYz</yt:videoId><title>Search &amp; project</title><published>2026-12-10T09:00:00+00:00</published>
@@ -72,5 +72,19 @@ describe("reading a playlist", () => {
         ? new Response("", { status: 503 })
         : json({ error: { errors: [{ reason: "quotaExceeded" }] } }, 403)));
     await expect(fetchPlaylistVideos("PL1", "secret-key")).rejects.toThrow("YouTube API returned 403 (quotaExceeded)");
+  });
+});
+
+describe("announcement thumbnail", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("uses the large thumbnail when YouTube has it", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 200 })));
+    expect(await announcementThumbnail("abc")).toBe("https://i.ytimg.com/vi/abc/maxresdefault.jpg");
+  });
+
+  it("falls back to the medium one when it is missing", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 404 })));
+    expect(await announcementThumbnail("abc")).toBe("https://i.ytimg.com/vi/abc/mqdefault.jpg");
   });
 });

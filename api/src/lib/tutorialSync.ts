@@ -201,12 +201,6 @@ export async function announcementThumbnail(videoId: string): Promise<string> {
   return `${base}/mqdefault.jpg`;
 }
 
-/** The thumbnail with the "New tutorial" strip, drawn by /api/tutorials/announcement-image. */
-export function announcementImageUrl(videoId: string): string {
-  const site = process.env.NEXT_PUBLIC_APP_URL || "https://makechurcheazy.com";
-  return `${site.replace(/\/$/, "")}/api/tutorials/announcement-image?v=${encodeURIComponent(videoId)}`;
-}
-
 async function announce(videos: NewVideo[], settings: TutorialSyncSettings): Promise<void> {
   const first = videos[0].feed;
   const many = videos.length > 1;
@@ -227,7 +221,7 @@ async function announce(videos: NewVideo[], settings: TutorialSyncSettings): Pro
         tone: "info",
         // A clickable picture in the apps already installed; the link below is what a click opens.
         layout: "image_only",
-        imageUrl: announcementImageUrl(first.videoId),
+        imageUrl: await announcementThumbnail(first.videoId),
         ctaLabel: "Watch now",
         ctaUrl: link,
         status: "active",

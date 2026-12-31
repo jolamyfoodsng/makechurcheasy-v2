@@ -17,6 +17,7 @@ import { recordActivationEvent } from "@/lib/activation";
 import { alertProblem } from "@/lib/problemTelegramAlerts";
 import { emailObsPasswordHelp } from "@/lib/obsPasswordEmail";
 import { recordGraphicUsage } from "@/lib/broadcastGraphicUsage";
+import { activateDeferredTrial } from "@/lib/trialActivation";
 
 // Simple in-memory rate limiter (per-IP, resets on cold start)
 const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
@@ -106,6 +107,14 @@ const VALID_EVENTS = new Set([
   "studio_opened",
   "studio_output_opened",
   "app_problem",
+]);
+
+// Studio records what it shows but, unlike the Dock, never calls /api/trial/activate.
+const STUDIO_SHOWN_EVENTS = new Set([
+  "bible_present",
+  "worship_song_presented",
+  "media_presented",
+  "note_shown",
 ]);
 
 function getCorsHeaders(req: NextRequest): Record<string, string> {
@@ -200,6 +209,13 @@ export async function POST(req: NextRequest) {
         eventProps,
         Number.isFinite(eventDate.getTime()) ? eventDate : new Date(),
       );
+    }
+
+    // Start a trial that is waiting for first use. Signed-in app only.
+    if (authenticatedUserId && eventProps.source === "studio" && STUDIO_SHOWN_EVENTS.has(event)) {
+      await activateDeferredTrial(authenticatedUserId, "first_presentation").catch((trialError) => {
+        console.warn("[tracking/event] Trial not started:", trialError);
+      });
     }
 
     const client = await clientPromise;

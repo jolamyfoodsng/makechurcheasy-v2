@@ -42,7 +42,7 @@ def transcribe(src, out_dir):
         audio = pathlib.Path(tmp) / "audio.mp3"
         subprocess.run(["ffmpeg", "-v", "error", "-i", str(src), "-vn", "-ac", "1", "-ar", "16000", "-b:a", "64k", str(audio)], check=True)
         url = call("/upload", audio.read_bytes(), "application/octet-stream")["upload_url"]
-    body = {"audio_url": url, "speech_models": ["universal-3-pro", "universal-2"], "language_code": "en", "keyterms_prompt": TERMS}
+    body = {"audio_url": url, "speech_models": ["universal-3-pro", "universal-2"], "language_detection": True, "keyterms_prompt": TERMS}
     job = call("/transcript", json.dumps(body).encode())["id"]
     while True:
         t = call(f"/transcript/{job}")
@@ -54,7 +54,7 @@ def transcribe(src, out_dir):
     sentences = call(f"/transcript/{job}/sentences")["sentences"]
     week = next((p.name.strip() for p in src.parents if p.name.strip().upper().startswith("WEEK")), "")
     name = " - ".join(filter(None, [week, " ".join(src.stem.split())]))
-    lines = [name, f"Length {stamp(t['audio_duration'] * 1000)} | AssemblyAI", ""]
+    lines = [name, f"Length {stamp(t['audio_duration'] * 1000)} | AssemblyAI | Language {t.get('language_code') or 'unknown'}", ""]
     lines += [f"[{stamp(s['start'])}] {s['text']}" for s in sentences]
     (out_dir / f"{name}.txt").write_text("\n".join(lines) + "\n")
     print("done:", name, len(sentences), "sentences", flush=True)

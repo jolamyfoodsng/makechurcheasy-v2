@@ -49,5 +49,6 @@ export function openFirst<T>(items: readonly T[], locked: (item: T) => boolean):
 }
 
 export function lockedTimeDesignMessage(kind: "countdown" | "clock", limit: number): string {
+  if (limit === 0) return `Your plan does not include ready-made ${kind} designs. Upgrade to Growth to unlock all of them.`;
   return `Your plan includes the first ${limit} ${kind} designs. Upgrade to Growth to unlock this one and the rest.`;
 }

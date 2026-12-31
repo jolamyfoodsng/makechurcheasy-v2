@@ -18,7 +18,6 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type
 import {
   ArrowLeft,
   BookOpen,
-  CalendarClock,
   Check,
   ChevronRight,
   Eye,
@@ -31,11 +30,11 @@ import {
   Monitor,
   MonitorOff,
   MonitorPlay,
+  Layers,
   Lock,
   Megaphone,
   Music,
   Play,
-  Type as TextIcon,
   Settings as SettingsIcon,
   Square,
   Sun,
@@ -49,14 +48,13 @@ import { invoke } from "@tauri-apps/api/core";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { getSettings as getMvSettings } from "../multiview/mvStore";
 import { resolveOverlayAssetUrl } from "../services/overlayUrl";
-import { getAllSongs, WORSHIP_SONGS_UPDATED_EVENT } from "../worship/worshipDb";
+import { getAllSongs, saveSong, WORSHIP_SONGS_UPDATED_EVENT } from "../worship/worshipDb";
 import type { Song } from "../worship/types";
 import { DOCK_NOTES_UPDATED_EVENT, loadDockNotes, saveDockNotes, type DockNote } from "../dock/dockNotesStorage";
 import type { DockTranslationValue } from "../dock/components/DockTranslationControls";
 import { applyTranslation, clampLines, noteLinesOf, reflowSlides, translationSections } from "../studio/studioTextLayout";
 import TextSlideTools from "../studio/ui/TextSlideTools";
 import { bringInDockNotes, bringInDockSongs } from "../studio/dockImport";
-import { BROADCAST_GRAPHICS_UPDATED_EVENT, loadSavedBroadcastGraphics } from "../services/broadcastGraphicsStorage";
 import { consumeFreeUse, freeLeftNote, freeLimitMessage } from "../studio/studioAccess";
 import { clearStudioLogo, readStudioPrefs, saveStudioLogo, studioLogoUrl } from "../studio/studioPrefs";
 import type { VoiceBibleCandidate } from "../services/voiceBibleTypes";
@@ -73,8 +71,6 @@ import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigati
 import {
   DEFAULT_MEDIA_CONTROL,
   alternateFrameUrl,
-  bibleRangeSlide,
-  bibleSlides,
   clearProgram,
   getLastOutputError,
   getProgramState,
@@ -119,16 +115,16 @@ import { useCameraLink } from "../studio/useCameraLink";
 import { loadMix, saveMix, type StudioMixLayer } from "../studio/studioMix";
 import {
   DEFAULT_LAYOUT,
-  DRAWER_COLLAPSED,
-  VERSE_AI_RAIL,
-  LAYOUT_LIMITS,
   clamp,
-  planColumns,
   readLayout,
   saveLayout,
   type StudioLayout,
   type StudioSection,
 } from "../studio/studioLayout";
+import { useStudioFollow } from "../studio/useStudioFollow";
+import { moveSongSlide } from "../studio/songReorder";
+import { loadVerseMarks, markedBibleSlides, markedRangeSlide, saveVerseMarks, verseMarkKey } from "../studio/verseMarks";
+import type { VerseHighlight } from "../dock/verseHighlight";
 import { candidateKey, decideAutoProjection, isAutoProjectable, mentionKey, type AutoTarget } from "../studio/studioQueue";
 import { planDraftForSlide, planItemMatchesSlide, resolvePlanItem, type PlanTarget } from "../studio/studioItems";
 import { appendToSchedule, markScheduleItemDone, nextScheduleItemId, readActivePlan, recordProjected } from "../studio/studioSchedule";
@@ -144,8 +140,7 @@ import {
   relinkReferenceItem,
 } from "../library/mediaReferences";
 import { COMMON_DOCUMENT_EXTENSIONS } from "../services/mediaValidation";
-import StudioTip, { generalTips } from "../studio/ui/StudioTip";
-import VerseAiSidebar, { VAI_NEXT_TAB_EVENT, VerseAiRail } from "../studio/ui/VerseAiSidebar";
+import VerseAiSidebar, { VAI_NEXT_TAB_EVENT } from "../studio/ui/VerseAiSidebar";
 import QueueDrawer from "../studio/ui/QueueDrawer";
 import BroadcastGraphicsDrawer, { type ProjectedGraphic } from "../studio/ui/BroadcastGraphicsDrawer";
 import ScheduleDock from "../studio/ui/ScheduleDock";
@@ -166,6 +161,8 @@ import SettingsModal, { type LogoBg, type SettingsTab } from "../studio/ui/Setti
 import { eventToCombo, isMacPlatform, matchShortcut, shortcutDef, useShortcutBindings, type ShortcutId } from "../studio/shortcuts";
 import GlobalSearch, { type GlobalCommand, type GlobalResult, type GlobalRunMode } from "../studio/ui/GlobalSearch";
 import ThemeModal from "../studio/ui/ThemeModal";
+import QuickEdits from "../studio/ui/QuickEdits";
+import TextSettingsCard from "../studio/ui/TextSettingsCard";
 import Splitter from "../studio/ui/Splitter";
 import {
   closeAllProjectors,
@@ -186,17 +183,10 @@ import {
 import { trackProblem, trackStudioOpened, trackStudioOutputOpened, trackStudioShown } from "../services/activityTracking";
 import "./StudioPage.css";
 import "./StudioShell.css";
+import "./StudioRedesign.css";
 
 /** The Studio has the whole window: the app sidebar and status strips are hidden while it is open. */
 const PAGE_CLASS = "studio-page";
-
-const SECTIONS: Array<{ id: StudioSection; label: string; icon: typeof BookOpen }> = [
-  { id: "bible", label: "Bible", icon: BookOpen },
-  { id: "worship", label: "Text", icon: TextIcon },
-  { id: "media", label: "Media", icon: ImageIcon },
-  { id: "docs", label: "Docs", icon: FileText },
-  { id: "ministry", label: "Ministry", icon: Megaphone },
-];
 
 type Message = { text: string; tone: "info" | "error" } | null;
 
@@ -529,9 +519,16 @@ export default function StudioPage() {
   const previewTabRef = useRef(previewTab);
   previewTabRef.current = previewTab;
 
-  // Graphics live in the bottom drawer (Verse AI has the side panel to itself).
+  // Graphics is its own tab; Quick edits and a taller Verse AI replace the bottom panels.
+  const [graphicsOpen, setGraphicsOpen] = useState(false);
+  const [quickOpen, setQuickOpen] = useState(false);
+  const [vaiWide, setVaiWide] = useState(false);
+  const [graphicEditor, setGraphicEditor] = useState<HTMLDivElement | null>(null);
+  const [graphicDraft, setGraphicDraft] = useState<{ html: string; sandbox: string } | null>(null);
+  const showGraphicRef = useRef<(() => void) | null>(null);
+  // Graphics live in their own tab.
   const openGraphics = useCallback(() => {
-    setLayout((c) => ({ ...c, drawer: { ...c.drawer, tab: "graphics", open: true } }));
+    setGraphicsOpen(true);
   }, []);
 
   useEffect(() => saveLayout(layout), [layout]);
@@ -610,7 +607,7 @@ export default function StudioPage() {
 
   // ── Selection per section ──
   const chapterKey = `${bible.book}|${bible.chapter}`;
-  const [bibleSel, setBibleSel] = useState<{ key: string; anchor: number; verses: number[] }>({ key: "", anchor: 0, verses: [] });
+  const [bibleSel, setBibleSel] = useState<{ key: string; anchor: number; verses: number[]; part?: number }>({ key: "", anchor: 0, verses: [] });
   const selectedVerses = useMemo(() => (bibleSel.key === chapterKey ? bibleSel.verses : []), [bibleSel, chapterKey]);
   const [pending, setPending] = useState<PendingVerse | null>(null);
   const [songId, setSongId] = useState("");
@@ -635,6 +632,8 @@ export default function StudioPage() {
 
   // ── Preview / Live ──
   const [previewSlide, setPreviewSlide] = useState<StudioSlide | null>(null);
+  // Highlighted words and split verses (shared keys with the Dock's Bible tab).
+  const [verseMarks, setVerseMarks] = useState(loadVerseMarks);
   const [liveSlide, setLiveSlide] = useState<StudioSlide | null>(null);
   const [screen, setScreen] = useState<StudioScreen>("live");
   const liveSlideRef = useRef<StudioSlide | null>(null);
@@ -704,8 +703,8 @@ export default function StudioPage() {
     return errors;
   }, [patchBibleOpts, say]);
   const bibleDeck = useMemo(
-    () => (bibleReady ? bibleSlides(bible.book, bible.chapter, bible.translation, bible.verses) : []),
-    [bibleReady, bible.book, bible.chapter, bible.translation, bible.verses],
+    () => (bibleReady ? markedBibleSlides(bible.book, bible.chapter, bible.translation, bible.verses, verseMarks) : []),
+    [bibleReady, bible.book, bible.chapter, bible.translation, bible.verses, verseMarks],
   );
   const song = songs.find((s) => s.id === songId);
   const songLinesNow = clampLines(songLines[songId]);
@@ -770,8 +769,8 @@ export default function StudioPage() {
 
   const bibleSelectedSlide = useMemo(() => {
     if (!bibleReady || selectedVerses.length === 0) return null;
-    return bibleRangeSlide(bible.book, bible.chapter, bible.translation, bible.verses.filter((v) => selectedVerses.includes(v.verse)));
-  }, [bibleReady, selectedVerses, bible.book, bible.chapter, bible.translation, bible.verses]);
+    return markedRangeSlide(bible.book, bible.chapter, bible.translation, bible.verses.filter((v) => selectedVerses.includes(v.verse)), verseMarks, bibleSel.part);
+  }, [bibleReady, selectedVerses, bible.book, bible.chapter, bible.translation, bible.verses, verseMarks, bibleSel.part]);
 
   const selectedSlide: StudioSlide | null = view === "bible" ? bibleSelectedSlide
     : view === "worship" ? worshipDeck[songIdx] ?? null
@@ -967,24 +966,6 @@ export default function StudioPage() {
 
   /** "Neither": the camera is off and the words are hidden, so the screen is cleared. */
   const nothingToShow = !layout.wordsOn && !camera.enabled;
-
-  /** Show Bible / Text on or off. The camera is not touched, it only moves behind the words or in front alone. */
-  const setWordsOn = useCallback((on: boolean) => {
-    patchLayout({ wordsOn: on });
-    const cam = cameraRef.current;
-    if (cam.enabled) cam.setLayout(on ? "behind-content" : "camera-only");
-    // This switch controls whether Bible / song text is visible on Program too. Preview-first
-    // stages slides, but a visibility change must take effect on the screen immediately.
-    const live = liveCameraRef.current;
-    const next: StudioCamera = {
-      ...(live ?? { enabled: false, deviceId: cam.deviceId, layout: "hidden" as const, native: cam.native }),
-      layout: on && live?.enabled ? "behind-content" : live?.layout ?? "hidden",
-      wordsOff: !on,
-    };
-    void setProgramCamera(next).then((ok) => {
-      if (ok) setLiveCamera(next);
-    });
-  }, [patchLayout]);
 
   /** Camera on or off. The words are not touched. */
   const setCameraOn = useCallback((on: boolean) => {
@@ -1482,6 +1463,7 @@ export default function StudioPage() {
   // ── Choosing a section ──
   // The Schedule / History panel stays exactly as it is when you move between sections.
   const chooseSection = useCallback((next: StudioSection, _keepDock = false) => {
+    setGraphicsOpen(false);
     // A transition: the tab highlights at once, the heavier workspace swaps in right after.
     startTransition(() => setLayout((current) => (current.section === next ? current : { ...current, section: next })));
   }, []);
@@ -1492,9 +1474,9 @@ export default function StudioPage() {
     setPending({ book, chapter, verse: verse ?? 1, endVerse, action });
   }, [bible]);
 
-  const rangeSlideFor = useCallback((verses: number[]) => (
-    bibleRangeSlide(bible.book, bible.chapter, bible.translation, bible.verses.filter((v) => verses.includes(v.verse)))
-  ), [bible.book, bible.chapter, bible.translation, bible.verses]);
+  const rangeSlideFor = useCallback((verses: number[], part = 0, marks = verseMarks) => (
+    markedRangeSlide(bible.book, bible.chapter, bible.translation, bible.verses.filter((v) => verses.includes(v.verse)), marks, part)
+  ), [bible.book, bible.chapter, bible.translation, bible.verses, verseMarks]);
 
   // Once the chapter has loaded: select the verse(s), and preview or project them.
   useEffect(() => {
@@ -1509,12 +1491,12 @@ export default function StudioPage() {
     const last = job.endVerse && job.endVerse > job.verse ? Math.min(job.endVerse, job.verse + 40) : job.verse;
     const verses = range(job.verse, last).filter((n) => bible.verses.some((v) => v.verse === n));
     setBibleSel({ key: `${job.book}|${job.chapter}`, anchor: job.verse, verses });
-    const slide = bibleRangeSlide(job.book, job.chapter, bible.translation, bible.verses.filter((v) => verses.includes(v.verse)));
+    const slide = markedRangeSlide(job.book, job.chapter, bible.translation, bible.verses.filter((v) => verses.includes(v.verse)), verseMarks);
     if (job.action === "preview") setPreviewSlide(slide);
     if (job.action === "project") void project(slide);
-  }, [pending, bibleReady, bible.book, bible.chapter, bible.verses, bible.translation, project, say]);
+  }, [pending, bibleReady, bible.book, bible.chapter, bible.verses, bible.translation, project, say, verseMarks]);
 
-  const pickVerse = useCallback((verse: number, extend: boolean) => {
+  const pickVerse = useCallback((verse: number, extend: boolean, part = 0) => {
     const current = bibleSel.key === chapterKey ? bibleSel : { key: chapterKey, anchor: verse, verses: [] as number[] };
     let verses: number[];
     let anchor = current.anchor;
@@ -1527,8 +1509,10 @@ export default function StudioPage() {
       verses = range(verse, Math.max(verse, Math.min(verse + per - 1, lastVerse)));
       anchor = verse;
     }
-    setBibleSel({ key: chapterKey, anchor, verses });
-    const slide = rangeSlideFor(verses);
+    // A part of a split verse is shown on its own.
+    if (part > 0) { verses = [verse]; anchor = verse; }
+    setBibleSel({ key: chapterKey, anchor, verses, part });
+    const slide = rangeSlideFor(verses, part);
     if (previewFirst || extend) setPreviewSlide(slide);
     else void project(slide);
   }, [bibleSel, chapterKey, rangeSlideFor, previewFirst, project, bible.verses]);
@@ -1576,11 +1560,90 @@ export default function StudioPage() {
     else say("Couldn't add it to the schedule.", "error");
   }, [displayMode, song, say]);
 
+  /** Change a verse's highlight or split, and keep Preview (and, straight to screen, the screen) up to date. */
+  const markVerse = useCallback((verse: number, change: { highlights?: VerseHighlight[]; split?: string }) => {
+    const key = verseMarkKey(bible.translation, bible.book, bible.chapter, verse);
+    const marks = { highlights: { ...verseMarks.highlights }, splits: { ...verseMarks.splits } };
+    if (change.highlights) {
+      if (change.highlights.length) marks.highlights[key] = change.highlights;
+      else delete marks.highlights[key];
+    }
+    if (change.split !== undefined) {
+      if (change.split === "off") delete marks.splits[key];
+      else marks.splits[key] = change.split;
+    }
+    saveVerseMarks(marks);
+    setVerseMarks(marks);
+    const verses = selectedVerses.includes(verse) ? selectedVerses : [verse];
+    setBibleSel({ key: chapterKey, anchor: verses[0], verses, part: 0 });
+    const slide = rangeSlideFor(verses, 0, marks);
+    const live = liveSlideRef.current?.origin;
+    const onAirNow = live?.kind === "bible" && live.book === bible.book && live.chapter === bible.chapter && live.verse === verses[0];
+    if (slide && onAirNow && !previewFirst) void project(slide);
+    else setPreviewSlide(slide);
+  }, [bible.translation, bible.book, bible.chapter, verseMarks, selectedVerses, chapterKey, rangeSlideFor, previewFirst, project]);
+
   // ── Verse AI ──
   const ai = useVerseAi(true);
   // Auto mode is on by default in the Studio (references said after it opens go on the screen).
   const [autoMode, setAutoModeState] = useState(true);
   const [autoMessage, setAutoMessage] = useState("");
+
+  // ── Follow singing: move the open song's slides to what is being sung ──
+  const [followSong, setFollowSong] = useState("");
+  const following = followSong !== "" && followSong === songId;
+  useEffect(() => {
+    if (followSong && followSong !== songId) setFollowSong("");
+  }, [followSong, songId]);
+  // Putting something else on the screen ends Follow, so it can't take the screen back.
+  useEffect(() => {
+    if (liveSlide && !(liveSlide.origin?.kind === "song" && liveSlide.origin.id === followSong)) setFollowSong("");
+  }, [liveSlide]); // eslint-disable-line react-hooks/exhaustive-deps
+  useStudioFollow({
+    enabled: following,
+    ai,
+    sections: worshipDeck,
+    currentIdx: worshipDeck.findIndex((slide) => slide.key === liveSlide?.key),
+    onMove: (index) => {
+      // A cleared or blacked-out screen stays that way until the operator shows something.
+      if (screen !== "live") return;
+      setSongIdx(index);
+      void project(worshipDeck[index] ?? null);
+    },
+  });
+
+  /** Drag a slide to a new place in the song; saved to the song itself. */
+  const reorderSong = useCallback((from: number, to: number) => {
+    const a = worshipDeck[from]?.origin?.index;
+    const b = worshipDeck[to]?.origin?.index;
+    if (!song || a === undefined || b === undefined || a === b) return;
+    const next = moveSongSlide(song, a, b);
+    if (next === song) return;
+    setSongs((list) => list.map((x) => (x.id === next.id ? next : x)));
+    const deck = songDeck(next, songLinesNow, worshipTranslation);
+    // Keep the selection and the LIVE mark on the same words, not the same position.
+    const placeOf = (key: string) => {
+      const old = worshipDeck.find((slide) => slide.key === key);
+      if (old?.origin?.index === undefined) return -1;
+      const id = song.slides[old.origin.index]?.id;
+      const piece = key.split("~")[1];
+      const moved = `song:${next.id}:${next.slides.findIndex((slide) => slide.id === id)}${piece ? `~${piece}` : ""}`;
+      return deck.findIndex((slide) => slide.key === moved);
+    };
+    const selected = placeOf(worshipDeck[songIdx]?.key ?? "");
+    if (selected >= 0) setSongIdx(selected);
+    const preview = placeOf(previewSlide?.key ?? "");
+    if (preview >= 0) setPreviewSlide(deck[preview]);
+    const onAir = placeOf(liveSlideRef.current?.key ?? "");
+    if (onAir >= 0) {
+      liveSlideRef.current = deck[onAir];
+      setLiveSlide(deck[onAir]);
+    }
+    void saveSong(next).catch((err) => {
+      say(err instanceof Error ? `Couldn't save the new order: ${err.message}` : "Couldn't save the new order.", "error");
+      void getAllSongs().then(setSongs).catch(() => undefined);
+    });
+  }, [worshipDeck, song, songLinesNow, worshipTranslation, songIdx, previewSlide, say]);
 
   /** A verse (or passage) from Verse AI as a slide, read from the operator's translation. */
   const slideForReference = useCallback(async (ref: { book: string; chapter: number; verse: number; endVerse?: number }): Promise<StudioSlide | null> => {
@@ -1589,11 +1652,11 @@ export default function StudioPage() {
       const verses = await loadChapterVerses(ref.book, ref.chapter, translation);
       const last = ref.endVerse && ref.endVerse > ref.verse ? ref.endVerse : ref.verse;
       const picked = verses.filter((v) => v.verse >= ref.verse && v.verse <= last);
-      return picked.length ? bibleRangeSlide(ref.book, ref.chapter, translation, picked) : null;
+      return picked.length ? markedRangeSlide(ref.book, ref.chapter, translation, picked, verseMarks) : null;
     } catch {
       return null;
     }
-  }, [bible.translation]);
+  }, [bible.translation, verseMarks]);
 
   const previewCandidate = useCallback((c: VoiceBibleCandidate) => {
     chooseSection("bible");
@@ -1640,7 +1703,8 @@ export default function StudioPage() {
   }, [projectCandidate, previewFirst, slideForReference]);
 
   useEffect(() => {
-    if (!autoMode) return undefined;
+    // While following a song, sung lines are lyrics, not references to show.
+    if (!autoMode || following) return undefined;
     let timer = 0;
     const run = () => {
       const state = autoRef.current;
@@ -1656,7 +1720,11 @@ export default function StudioPage() {
     };
     run();
     return () => window.clearTimeout(timer);
-  }, [autoMode, ai.detected, projectAuto]);
+  }, [autoMode, following, ai.detected, projectAuto]);
+  // Verses "heard" in the lyrics are not shown once Follow ends.
+  useEffect(() => {
+    if (!following) autoRef.current = { since: Date.now(), lastAt: 0, handled: new Set() };
+  }, [following]);
 
 
   // "Verse found" card: while the Verse AI panel is closed, a verse that was heard (or suggested) pops up
@@ -1908,12 +1976,6 @@ export default function StudioPage() {
   // ── Broadcast graphics (the drawer's second tab): one graphic at a time, on top of everything ──
   const GRAPHIC_LAYER_ID = "mix-graphic-live";
   const [graphicLive, setGraphicLive] = useState<{ id: string; name: string } | null>(null);
-  const [savedGraphicsCount, setSavedGraphicsCount] = useState(() => { try { return loadSavedBroadcastGraphics().length; } catch { return 0; } });
-  useEffect(() => {
-    const refresh = () => { try { setSavedGraphicsCount(loadSavedBroadcastGraphics().length); } catch { /* keep the count */ } };
-    window.addEventListener(BROADCAST_GRAPHICS_UPDATED_EVENT, refresh);
-    return () => window.removeEventListener(BROADCAST_GRAPHICS_UPDATED_EVENT, refresh);
-  }, []);
   const closeGraphic = useCallback(() => {
     window.clearTimeout(mixTimers.current[GRAPHIC_LAYER_ID]);
     setGraphicLive(null);
@@ -2018,8 +2080,11 @@ export default function StudioPage() {
     if (view === "bible" && slide.module === "bible") {
       const o = slide.origin;
       if (!o || o.book !== bible.book || o.chapter !== bible.chapter) return -1;
+      const exact = bibleDeck.findIndex((s) => s.key === slide.key);
+      if (exact >= 0) return exact;
       const verse = end === "last" ? (o.endVerse ?? o.verse ?? 0) : (o.verse ?? 0);
-      return bibleDeck.findIndex((s) => s.verse === verse);
+      const first = bibleDeck.findIndex((s) => s.verse === verse);
+      return end === "last" && first >= 0 ? first + bibleDeck.filter((s) => s.verse === verse).length - 1 : first;
     }
     return currentDeck.findIndex((s) => s.key === slide.key);
   }, [view, bible.book, bible.chapter, bibleDeck, currentDeck]);
@@ -2035,7 +2100,8 @@ export default function StudioPage() {
       const per = bibleOptsRef.current.perSlide;
       const lastVerse = bible.verses.length ? bible.verses[bible.verses.length - 1].verse : slide.verse;
       const verses = range(slide.verse, Math.max(slide.verse, Math.min(slide.verse + per - 1, lastVerse))).filter((n) => bible.verses.some((v) => v.verse === n));
-      setBibleSel({ key: chapterKey, anchor: slide.verse, verses });
+      const part = deck.slice(0, i).filter((s) => s.verse === slide.verse).length;
+      setBibleSel({ key: chapterKey, anchor: slide.verse, verses, part });
       const group = verses.length > 1 ? rangeSlideFor(verses) ?? slide : slide;
       if (live) void project(group);
       else setPreviewSlide(group);
@@ -2227,12 +2293,12 @@ export default function StudioPage() {
     { id: "sec-media", title: "Go to Media", keywords: "open media pictures videos section", run: () => chooseSection("media") },
     { id: "sec-docs", title: "Go to Docs", keywords: "open docs documents section", run: () => chooseSection("docs") },
     { id: "sec-ministry", title: "Go to Ministry (ticker, countdown, clock)", keywords: "open ministry ticker announcements countdown timer clock time section", run: () => chooseSection("ministry") },
-    { id: "graphics", title: "Open Broadcast graphics", hint: "The Graphics tab in the side panel", keywords: "broadcast graphics lower third banner templates drawer", run: () => openGraphics() },
+    { id: "graphics", title: "Open Broadcast graphics", hint: "The Graphics tab", keywords: "broadcast graphics lower third banner templates drawer", run: () => openGraphics() },
     ...(graphicLive ? [{ id: "graphic-close", title: `Close the graphic (${graphicLive.name})`, keywords: "close graphic out animation hide", run: () => closeGraphic() }] : []),
     { id: "shortcuts", title: "Keyboard shortcuts", hint: "See and change the keys", keywords: "keyboard shortcuts keys hotkeys", run: () => { setSettingsTab("shortcuts"); setSettingsPanel(true); } },
     { id: "import-songs", title: "Import songs from a document", hint: "PDF, Word, PowerPoint, text and more", keywords: "import songs document pdf word docx powerpoint pptx odt rtf txt lyrics hymn file", run: () => { chooseSection("worship"); setTextTab("worship"); setSongImport(true); } },
     { id: "settings", title: "Open Settings and Output", keywords: "settings output options preferences projector monitor", run: () => setSettingsPanel(true) },
-  ], [autoMode, setAutoMode, ai, handleClear, screen, toggleScreen, previewFirst, patchLayout, chooseScene, projectNextItem, chooseSection, layout.drawer, graphicLive, closeGraphic, setTextTab]);
+  ], [autoMode, setAutoMode, ai, handleClear, screen, toggleScreen, previewFirst, patchLayout, chooseScene, projectNextItem, chooseSection, graphicLive, closeGraphic, setTextTab]);
 
 
   // ── Projectors ──
@@ -2318,7 +2384,7 @@ export default function StudioPage() {
       case "text-songs": chooseSection("worship"); setTextTab("worship"); break;
       case "text-notes": chooseSection("worship"); setTextTab("notes"); break;
       case "search": setSearchAll(""); break;
-      case "toggle-schedule": setLayout((c) => ({ ...c, dock: { ...c.dock, open: !c.dock.open } })); break;
+      case "toggle-schedule": setQuickOpen(false); setGraphicsOpen(false); setVaiWide(false); setLayout((c) => ({ ...c, dock: { ...c.dock, tab: c.dock.tab === "schedule" ? "history" : "schedule" } })); break;
       case "graphics": openGraphics(); break;
       case "themes":
         if (lookModule) setThemeModal(true);
@@ -2351,12 +2417,12 @@ export default function StudioPage() {
         else say("The Queue is empty.");
         break;
       case "monitor-toggle": setPreviewTab((t) => (altOpen && t === "preview" ? "alternate" : "preview")); break;
-      case "panel-verseai": patchLayout({ verseAiCollapsed: false }); break;
+      case "panel-verseai": setQuickOpen(false); setGraphicsOpen(false); break;
       case "vai-tab":
         if (layout.verseAiCollapsed) patchLayout({ verseAiCollapsed: false });
         window.dispatchEvent(new Event(VAI_NEXT_TAB_EVENT));
         break;
-      case "fold-panel": patchLayout({ verseAiCollapsed: !layout.verseAiCollapsed }); break;
+      case "fold-panel": setQuickOpen(false); setVaiWide((wide) => !wide); break;
       case "transition": patchLayout({ transition: transition === "fade" ? "cut" : "fade" }); break;
       case "auto": setAutoMode(!autoMode); break;
       case "listen": if (ai.listening) ai.stop(); else void ai.start(); break;
@@ -2483,43 +2549,9 @@ export default function StudioPage() {
     });
   }, [refreshMonitors]);
 
-  // ── Layout: fit the columns to the window ──
-  const bodyRef = useRef<HTMLDivElement>(null);
-  const [bodySize, setBodySize] = useState({ width: 1400, height: 700 });
-  useEffect(() => {
-    const el = bodyRef.current;
-    if (!el) return undefined;
-    const update = () => setBodySize({ width: el.clientWidth, height: el.clientHeight });
-    update();
-    const observer = new ResizeObserver(update);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
-  const showVerseAi = true;
-  const dockOpen = layout.dock.open;
-  const columns = planColumns(bodySize.width, {
-    verseAi: showVerseAi ? (layout.verseAiCollapsed ? VERSE_AI_RAIL : layout.verseAiWidth) : null,
-    dock: dockOpen ? layout.dock.width : null,
-    preview: layout.previewWidth,
-  });
-  /** Half-width window or smaller: Bible, Worship, Notes, Media and Docs are ONE row of named tabs at the left, under the header. */
-  const sectionsInBody = columns.compact || columns.stacked || bodySize.width <= 1300;
-  // Keep at least ~300px (or 55% of the height) for the reader and Preview above the drawer.
-  const drawerMax = Math.max(110, Math.min(LAYOUT_LIMITS.drawer.max, bodySize.height - 300, Math.round(bodySize.height * (bodySize.height < 640 ? 0.24 : 0.45))));
-  // The full side panel (right) has Queue, History and Graphics, so the bottom drawer and the
-  // Schedule's History tab are only used while the panel is folded to the slim rail.
-  const leftFull = !(layout.verseAiCollapsed || columns.verseAiRail);
-  const drawerTabView: "verseai" | "graphics" | "mine" = layout.drawer.tab === "graphics" ? "graphics" : layout.drawer.tab === "mine" ? "mine" : "verseai";
-  // Side panel open: Verse AI is there, so the drawer holds only the graphics. Folded to the rail: both.
-  const drawerView: "verseai" | "graphics" | "mine" = leftFull ? (drawerTabView === "mine" ? "mine" : "graphics") : drawerTabView;
-  const drawerHasContent = drawerView !== "verseai" || ai.listening || ai.queue.length > 0 || ai.suggestions.length > 0;
-  const drawerOpen = layout.drawer.open && drawerHasContent;
-  const drawerHeight = drawerOpen ? clamp(layout.drawer.height, 100, drawerMax) : DRAWER_COLLAPSED;
-  const openDrawer = (tab: "queue" | "suggestions") => setLayout((c) => ({ ...c, drawer: { ...c.drawer, tab, open: true } }));
-  const recentKeys = new Set(ai.detected.filter((c) => (c.detectedAt ?? 0) > Date.now() - 90_000).map((c) => candidateKey(c)));
-
+  // ── Layout ──
   const dragStart = useRef(0);
+  const recentKeys = new Set(ai.detected.filter((c) => (c.detectedAt ?? 0) > Date.now() - 90_000).map((c) => candidateKey(c)));
 
   const liveVideo = liveSlide?.media?.kind === "video" ? liveSlide : null;
   const liveMediaId = liveVideo?.origin?.id;
@@ -2530,14 +2562,6 @@ export default function StudioPage() {
     && liveMediaId
     && activeSlideshow.ids.includes(liveMediaId),
   );
-
-  // Room the Preview panel needs besides the screen itself (so the screen shrinks, not the buttons).
-  const shortScreen = typeof window !== "undefined" && window.innerHeight <= 820;
-  const previewReserve = (shortScreen ? 350 : 380)
-    + (lookModule ? 40 : 0)
-    + (nextItem && !dockOpen ? 42 : 0)
-    + (liveVideo ? 84 : 0)
-    + (audioSlide ? 84 : 0);
 
   // ── Labels ──
   const previewUrl = base ? previewMonitorUrl(base) : "";
@@ -2561,7 +2585,9 @@ export default function StudioPage() {
   if (view === "bible") {
     workspace = (
       <BibleWorkspace
-        compact={dockOpen}
+        marks={verseMarks}
+        onMarkVerse={markVerse}
+        compact={false}
         bible={bible}
         selected={selectedVerses}
         previewVerses={versesOf(previewSlide)}
@@ -2630,6 +2656,10 @@ export default function StudioPage() {
         liveKey={liveKey}
         onPick={(i) => pickIndex(worshipDeck, i, setSongIdx)}
         onProject={(i) => { setSongIdx(i); void project(worshipDeck[i] ?? null); }}
+        following={following}
+        onToggleFollow={() => setFollowSong(following ? "" : songId)}
+        followError={following ? ai.error : ""}
+        onReorder={reorderSong}
         onScheduleSection={(i) => schedule(worshipDeck[i] ?? null)}
         onScheduleSong={() => schedule(worshipDeck[0] ?? null, { whole: "song" })}
         onNewSong={() => setSongEdit("new")}
@@ -2746,19 +2776,6 @@ export default function StudioPage() {
     );
   }
 
-  // Text has two tabs: Worship (songs) and Notes.
-  if (section === "worship") {
-    workspace = (
-      <div className="st-textwrap">
-        {!sectionsInBody && <div className="st-subtabs" role="tablist" aria-label="Text">
-          <button type="button" role="tab" aria-selected={textTab === "worship"} className={textTab === "worship" ? "is-on" : ""} onClick={() => setTextTab("worship")}><Music size={14} /> Worship</button>
-          <button type="button" role="tab" aria-selected={textTab === "notes"} className={textTab === "notes" ? "is-on" : ""} onClick={() => setTextTab("notes")}><FileText size={14} /> Notes</button>
-        </div>}
-        <div className="st-textwrap__body">{workspace}</div>
-      </div>
-    );
-  }
-
   const playbar = slideshow.show || liveVideo || audioSlide ? (
     <div className="st-playbars">
       {slideshow.show && (
@@ -2794,27 +2811,39 @@ export default function StudioPage() {
   ) : null;
 
 
+  const tabs: Array<{ key: string; label: string; icon: typeof BookOpen; on: boolean; go: () => void }> = [
+    { key: "bible", label: "Bible", icon: BookOpen, on: view === "bible", go: () => chooseSection("bible") },
+    { key: "worship", label: "Worship", icon: Music, on: view === "worship", go: () => { chooseSection("worship"); setTextTab("worship"); } },
+    { key: "notes", label: "Notes", icon: FileText, on: view === "notes", go: () => { chooseSection("worship"); setTextTab("notes"); } },
+    { key: "media", label: "Media", icon: ImageIcon, on: view === "media", go: () => chooseSection("media") },
+    { key: "docs", label: "Docs", icon: FileText, on: view === "docs", go: () => chooseSection("docs") },
+    { key: "graphics", label: "Graphics", icon: Layers, on: false, go: () => setGraphicsOpen(true) },
+    { key: "ministry", label: "Ministry", icon: Megaphone, on: view === "ministry", go: () => chooseSection("ministry") },
+  ];
+
   return (
-    <div className={`studio st${immersive ? " studio--immersive" : ""}${screen !== "live" ? " is-screen-covered" : ""}`}>
-      <header className={`st-head${sectionsInBody ? " is-small" : ""}`}>
+    <div className={`studio st st2${immersive ? " studio--immersive" : ""}${screen !== "live" ? " is-screen-covered" : ""}`}>
+      <header className="st-head">
         <div className="st-head__left">
           <button type="button" className="st-back" onClick={goBack} title="Back to the app" aria-label="Back to the app">
             <ArrowLeft size={16} />
           </button>
-          <div className="st-brand" title="MakeChurchEazy">
-            <span className="st-brand__logo" aria-label="MakeChurchEazy">M</span>
+          <div className="st-brand">
+            <span className="st-brand__logo" aria-hidden="true">M</span>
+            <span className="st2-brandname"><strong>MakeChurchEazy</strong> Studio</span>
           </div>
         </div>
 
-        {!sectionsInBody && (
-          <nav className="st-nav" role="tablist" aria-label="Studio sections">
-            {SECTIONS.map(({ id, label, icon: Icon }) => (
-              <button key={id} type="button" role="tab" aria-selected={section === id} className={`st-nav__btn${section === id ? " is-on" : ""}`} title={label} aria-label={label} onClick={() => chooseSection(id)}>
-                <Icon size={18} /> <span>{label}</span>
+        <nav className="st-nav" role="tablist" aria-label="Studio sections">
+          {tabs.map(({ key, label, icon: Icon, on, go }) => {
+            const selected = graphicsOpen ? key === "graphics" : on;
+            return (
+              <button key={key} type="button" role="tab" aria-selected={selected} className={`st-nav__btn${selected ? " is-on" : ""}`} title={label} aria-label={label} onClick={go}>
+                <Icon size={17} /> <span>{label}</span>
               </button>
-            ))}
-          </nav>
-        )}
+            );
+          })}
+        </nav>
 
         <div className="st-head__right">
           <div className="st-outsplit">
@@ -2829,7 +2858,7 @@ export default function StudioPage() {
               }}
               title={outputOpen ? `Output is on ${outputMonitorName || "a screen"}${altProjector ? `, alternate output on ${altProjector.where}` : ""}. Click for options.` : monitors.some((m) => !m.isControlScreen) ? "Send the Studio to the projector or TV" : "Open the output in a window you can drag to a projector"}
             >
-              <Monitor size={15} /> <span className="st-headbtn__label">{outputOpen ? (altOpen ? "Outputs on" : "Output on") : "Start output"}</span>
+              <span className={`st2-led${outputOpen ? " is-on" : ""}`} aria-hidden="true" /> <span className="st-headbtn__label">Projector</span>
             </button>
             <button
               type="button"
@@ -2853,15 +2882,6 @@ export default function StudioPage() {
               </div>
             )}
           </div>
-          <button
-            type="button"
-            className={`st-headbtn${dockOpen ? " is-on" : ""}`}
-            onClick={() => setLayout((c) => ({ ...c, dock: { ...c.dock, open: !c.dock.open } }))}
-            aria-pressed={dockOpen}
-            title="Schedule and History"
-          >
-            <CalendarClock size={15} /> <span className="st-headbtn__label">Schedule</span>
-          </button>
           <button type="button" className={`st-headbtn st-headbtn--icon st-headbtn--gear${outputOpen ? " has-output" : ""}`} onClick={() => setSettingsPanel(true)} title={outputOpen ? `Settings and Output (on ${outputMonitorName || "a screen"})` : "Settings and Output"} aria-label="Settings and Output">
             <SettingsIcon size={16} />
           </button>
@@ -2878,7 +2898,7 @@ export default function StudioPage() {
         </div>
       )}
 
-      {foundCard && (layout.verseAiCollapsed || columns.verseAiRail) && (
+      {foundCard && graphicsOpen && (
         <div className="st-found" role="status">
           <div className="st-found__txt">
             <strong>Verse found: {foundCard.label}</strong>
@@ -2892,72 +2912,25 @@ export default function StudioPage() {
         </div>
       )}
 
-      <div className="st-body" ref={bodyRef}>
-        {dockOpen && columns.dock > 0 && columns.dockOverlay && (
-          <div className="st-dockback" onClick={() => patchLayout({ dock: { ...layout.dock, open: false } })} aria-hidden="true" />
-        )}
-        {dockOpen && columns.dock > 0 && (
-          <div className={`st-col st-col--dock${columns.dockOverlay ? " is-overlay" : ""}`} style={{ width: columns.dock }}>
-            <Splitter
-              axis="x"
-              edge="right"
-              label="Resize Schedule"
-              onStart={() => { dragStart.current = columns.dock; }}
-              onDrag={(d) => patchLayout({ dock: { ...layout.dock, width: clamp(dragStart.current + d, LAYOUT_LIMITS.dock.min, LAYOUT_LIMITS.dock.max) } })}
-              onReset={() => patchLayout({ dock: { ...layout.dock, width: DEFAULT_LAYOUT.dock.width } })}
-            />
-            <ScheduleDock
-              only={leftFull ? "schedule" : undefined}
-              tab={layout.dock.tab}
-              onTab={(tab) => patchLayout({ dock: { ...layout.dock, tab } })}
-              onClose={() => patchLayout({ dock: { ...layout.dock, open: false } })}
-              liveSlide={liveSlide}
-              displayMode={displayMode}
-              liveItemId={liveScheduleItemId}
-              onOpenItem={(item) => void openPlanItem(item)}
-              onProjectItem={(item) => void projectPlanItem(item)}
-              onAddCurrent={() => schedule(previewSlide ?? selectedSlide)}
-              canAddCurrent={Boolean(previewSlide ?? selectedSlide)}
-            />
-          </div>
-        )}
+      <div className="st2-body">
+        <div className="st2-lib" style={{ width: layout.libraryWidth }}>
+          {graphicsOpen ? (
+            <>
+              <div className="st2-panel__head"><strong>Broadcast graphics</strong></div>
+              <BroadcastGraphicsDrawer live={graphicLive} onProject={projectGraphic} onClose={closeGraphic} editorHost={graphicEditor} onDraft={setGraphicDraft} showRef={showGraphicRef} />
+            </>
+          ) : workspace}
+          <Splitter
+            axis="x"
+            edge="right"
+            label="Resize the library"
+            onStart={() => { dragStart.current = layout.libraryWidth; }}
+            onDrag={(d) => patchLayout({ libraryWidth: clamp(dragStart.current + d, 300, 620) })}
+            onReset={() => patchLayout({ libraryWidth: DEFAULT_LAYOUT.libraryWidth })}
+          />
+        </div>
 
-        <div className="st-center">
-          <div
-            className={`st-work${columns.stacked ? " is-stacked" : ""}${columns.compact ? " is-compact" : ""}`}
-            style={columns.stacked ? undefined : { gridTemplateColumns: `minmax(0, 1fr) ${columns.preview}px` }}
-          >
-            <div className="st-workspace">
-              {sectionsInBody && (
-                // One row, left: Bible · Worship · Notes · Media · Docs · Ministry (Worship and Notes are the two halves of "Text").
-                <div className="st-subtabs st-subtabs--sections" role="tablist" aria-label="Studio sections">
-                  {([
-                    { key: "bible", label: "Bible", icon: BookOpen, on: view === "bible", go: () => chooseSection("bible") },
-                    { key: "worship", label: "Worship", icon: Music, on: view === "worship", go: () => { chooseSection("worship"); setTextTab("worship"); } },
-                    { key: "notes", label: "Notes", icon: FileText, on: view === "notes", go: () => { chooseSection("worship"); setTextTab("notes"); } },
-                    { key: "media", label: "Media", icon: ImageIcon, on: view === "media", go: () => chooseSection("media") },
-                    { key: "docs", label: "Docs", icon: FileText, on: view === "docs", go: () => chooseSection("docs") },
-                    { key: "ministry", label: "Ministry", icon: Megaphone, on: view === "ministry", go: () => chooseSection("ministry") },
-                  ]).map(({ key, label, icon: Icon, on, go }) => (
-                    <button key={key} type="button" role="tab" aria-selected={on} className={on ? "is-on" : ""} onClick={go}>
-                      <Icon size={14} /> {label}
-                    </button>
-                  ))}
-                </div>
-              )}
-              <div className="st-workspace__body">{workspace}</div>
-            </div>
-            <div className="st-col st-col--preview" style={{ ["--st-reserve" as string]: `${previewReserve}px` }}>
-              {!columns.stacked && (
-                <Splitter
-                  axis="x"
-                  edge="left"
-                  label="Resize Preview"
-                  onStart={() => { dragStart.current = columns.preview; }}
-                  onDrag={(d) => patchLayout({ previewWidth: clamp(dragStart.current - d, LAYOUT_LIMITS.preview.min, LAYOUT_LIMITS.preview.max) })}
-                  onReset={() => patchLayout({ previewWidth: DEFAULT_LAYOUT.previewWidth })}
-                />
-              )}
+        <div className="st2-main">
               <PreviewPanel
                 // Alternate is only a tab while an alternate output is running.
                 tab={previewTab === "alternate" && altOpen ? "alternate" : "preview"}
@@ -2976,30 +2949,18 @@ export default function StudioPage() {
                 alternateMode={altLook}
                 onAlternateMode={setAltLook}
                 hasLook={Boolean(lookModule)}
-                currentTheme={currentTheme}
-                onOpenThemes={() => setThemeModal(true)}
-                transition={transition}
-                onTransition={(value) => patchLayout({ transition: value })}
-                textScale={textScale}
-                onTextScale={(percent) => patchLayout({ textScale: percent })}
-                textBold={textBold}
-                textItalic={textItalic}
-                onTextBold={(on) => patchLayout({ textBold: on })}
-                onTextItalic={(on) => patchLayout({ textItalic: on })}
-                textLook={textLook}
-                onTextLook={(patch) => patchLayout({
-                  ...(patch.color !== undefined ? { textColor: patch.color } : {}),
-                  ...(patch.shadow !== undefined ? { textShadow: patch.shadow } : {}),
-                  ...(patch.align !== undefined ? { textAlign: patch.align } : {}),
-                  ...(patch.background !== undefined ? { textBackground: patch.background } : {}),
-                })}
                 onMonitorMenu={openMonitorMenu}
                 playback={playbar}
+                quickOpen={quickOpen}
+                onQuickEdits={() => setQuickOpen((open) => !open)}
+                overlay={graphicsOpen ? {
+                  onShow: () => showGraphicRef.current?.(),
+                  onHide: closeGraphic,
+                  canShow: Boolean(graphicDraft),
+                  canHide: Boolean(graphicLive),
+                  draft: graphicDraft,
+                } : undefined}
                 canGoLive={Boolean(previewSlide ?? selectedSlide) || camera.enabled || Boolean(liveCamera?.enabled) || nothingToShow}
-                wordsOn={wordsOn}
-                wordsLocked={!camera.enabled}
-                onWords={setWordsOn}
-                wordsLabel="Show Content"
                 onGoLive={goLiveNow}
                 onClear={() => { slideshow.stop(); void handleClear(); }}
                 onPrev={goLivePrev}
@@ -3010,20 +2971,59 @@ export default function StudioPage() {
                 onLogo={() => toggleScreen("logo")}
                 blackOn={screen === "black"}
                 onBlack={() => toggleScreen("black")}
-                onEditLogo={() => { setSettingsTab("general"); setSettingsFocus("logo"); setSettingsPanel(true); }}
                 onWheelScroll={pageScrollable ? (deltaY) => changeScreenScroll(screenScroll + deltaY / 6) : undefined}
                 pageScroll={pageScrollable ? { value: screenScroll, onChange: changeScreenScroll } : null}
                 canSchedule={Boolean(previewSlide ?? selectedSlide)}
                 onSchedule={() => schedule(previewSlide ?? selectedSlide)}
-                nextLabel={dockOpen ? undefined : nextItem?.label}
-                onNextItem={nextItem && !dockOpen ? projectNextItem : undefined}
                 notice={liveCamera?.enabled && liveCamera.layout === "camera-only" ? "Camera only: the screen shows just the camera, no words." : ""}
                 previewCam={{ enabled: camera.enabled, layout: camera.layout, stream: camera.stream }}
-                cameraCard={<><SharedControls camera={camera} cameraHint={cameraHint} wordsOn={wordsOn} onCamera={setCameraOn} showToggle={false} /><StudioTip tips={generalTips()} /></>}
+                cameraCard={<SharedControls camera={camera} cameraHint={cameraHint} wordsOn={wordsOn} onCamera={setCameraOn} showToggle={false} />}
                 scenePicker={view === "media" || view === "docs"
                   ? <ScenePicker fillLabel={view === "media" ? "Media" : "Document"} active={cameraShown ? (wordsOn ? null : "camera") : "fullscreen"} onChoose={(scene) => void chooseScene(scene)} />
                   : <ScenePicker active={activeScene} onChoose={(scene) => void chooseScene(scene)} />}
-                themeCard={lookModule ? (
+                graphicLive={graphicLive}
+                onCloseGraphic={closeGraphic}
+                liveCam={{
+                  enabled: Boolean(liveCamera?.enabled),
+                  layout: liveCamera?.layout ?? "hidden",
+                  // The Studio's own picture is used while it is the same camera.
+                  stream: liveCamera && liveCamera.deviceId === camera.deviceId ? camera.stream : null,
+                }}
+              />
+
+          <div className={`st2-bottom${graphicsOpen || quickOpen ? " is-single" : vaiWide ? " is-single" : ""}`}>
+            {graphicsOpen ? (
+              <section className="st2-panel st2-editor" aria-label="Graphic editor">
+                <header className="st2-panel__head"><strong>Graphic editor</strong></header>
+                <div className="st2-editor__host" ref={setGraphicEditor} />
+                {!graphicDraft && <div className="st-empty">Pick a graphic on the left to edit it here.</div>}
+              </section>
+            ) : quickOpen ? (
+              <QuickEdits
+                background={textLook.background}
+                onBackground={(id) => patchLayout({ textBackground: id })}
+                onClose={() => setQuickOpen(false)}
+                text={lookModule ? (
+                  <TextSettingsCard
+                    textScale={textScale}
+                    onTextScale={(percent) => patchLayout({ textScale: percent })}
+                    bold={textBold}
+                    italic={textItalic}
+                    onBold={(on) => patchLayout({ textBold: on })}
+                    onItalic={(on) => patchLayout({ textItalic: on })}
+                    look={textLook}
+                    onLook={(patch) => patchLayout({
+                      ...(patch.color !== undefined ? { textColor: patch.color } : {}),
+                      ...(patch.shadow !== undefined ? { textShadow: patch.shadow } : {}),
+                      ...(patch.align !== undefined ? { textAlign: patch.align } : {}),
+                      ...(patch.background !== undefined ? { textBackground: patch.background } : {}),
+                    })}
+                    transition={transition}
+                    onTransition={(value) => patchLayout({ transition: value })}
+                    disabled={!wordsOn}
+                  />
+                ) : null}
+                theme={lookModule ? (
                   <ThemePanel
                     themes={lookThemes}
                     currentId={currentTheme?.id ?? ""}
@@ -3033,82 +3033,45 @@ export default function StudioPage() {
                     onMore={() => setThemeModal(true)}
                     onEdit={(theme) => void startEditTheme(theme)}
                   />
-                ) : undefined}
-                graphicLive={graphicLive}
-                onCloseGraphic={closeGraphic}
-                liveCam={{
-                  enabled: Boolean(liveCamera?.enabled),
-                  layout: liveCamera?.layout ?? "hidden",
-                  // The Studio's own picture is used while it is the same camera.
-                  stream: liveCamera && liveCamera.deviceId === camera.deviceId ? camera.stream : null,
-                }}
-              >
-              </PreviewPanel>
-            </div>
-          </div>
-
-          {(
-            <div className="st-drawer-wrap" style={{ height: drawerHeight }}>
-              {drawerOpen && (
-                <Splitter
-                  axis="y"
-                  edge="top"
-                  label="Resize the drawer"
-                  onStart={() => { dragStart.current = drawerHeight; }}
-                  onDrag={(d) => patchLayout({ drawer: { ...layout.drawer, height: clamp(dragStart.current - d, 100, drawerMax) } })}
-                  onReset={() => patchLayout({ drawer: { ...layout.drawer, height: DEFAULT_LAYOUT.drawer.height } })}
-                />
-              )}
-              <QueueDrawer
-                open={drawerOpen}
-                onToggle={() => patchLayout({ drawer: { ...layout.drawer, open: !drawerOpen } })}
-                newKeys={recentKeys}
-                view={drawerView}
-                onView={(view) => patchLayout({ drawer: { ...layout.drawer, tab: view === "graphics" ? "graphics" : view === "mine" ? "mine" : "queue", open: true } })}
-                graphicLive={Boolean(graphicLive)}
-                hideVerseAi={leftFull}
-                savedCount={savedGraphicsCount}
-                graphics={<BroadcastGraphicsDrawer mode={drawerView === "mine" ? "mine" : "all"} live={graphicLive} onProject={projectGraphic} onClose={closeGraphic} />}
-                queue={ai.queue}
-                suggestions={ai.suggestions}
-                recentSpeech={ai.recentSpeech}
-                liveKey={slideCandidateKey(liveSlide)}
-                previewKey={slideCandidateKey(previewSlide)}
-                onOpen={previewCandidate}
-                onProject={(c) => void projectCandidate(c)}
-                onSchedule={(c) => void scheduleCandidate(c)}
-                onAddToQueue={ai.addToQueue}
-                onRemove={ai.removeFromQueue}
-                onMove={ai.moveInQueue}
-                onClear={ai.clearQueue}
+                ) : null}
               />
-            </div>
-          )}
-        </div>
-
-        {showVerseAi && columns.verseAi > 0 && (layout.verseAiCollapsed || columns.verseAiRail ? (
-          <div className="st-col st-col--vai" style={{ width: columns.verseAi }}>
-            <VerseAiRail ai={ai} autoMode={autoMode} onExpand={() => patchLayout({ verseAiCollapsed: false })} onOpenDrawer={openDrawer} />
-          </div>
-        ) : (
-          <div className="st-col st-col--vai" style={{ width: columns.verseAi }}>
-              <VerseAiSidebar
-                ai={ai}
-                autoMode={autoMode}
-                onAutoMode={setAutoMode}
-                onSearchAll={() => setSearchAll("")}
-                autoMessage={autoMessage}
-                onOpenDrawer={openDrawer}
-                onCollapse={() => patchLayout({ verseAiCollapsed: true })}
-                queuePanel={(
-                  <QueueDrawer
-                    embedded
-                    open
-                    onToggle={() => undefined}
-                    view="verseai"
-                    onView={() => undefined}
-                    graphics={null}
-                    graphicLive={false}
+            ) : (
+              <>
+                {!vaiWide && (
+                  <section className="st2-panel st2-queue">
+                    <ScheduleDock
+                      tab={layout.dock.tab}
+                      onTab={(tab) => patchLayout({ dock: { ...layout.dock, tab } })}
+                      onClose={() => undefined}
+                    liveSlide={liveSlide}
+                    displayMode={displayMode}
+                    liveItemId={liveScheduleItemId}
+                    onOpenItem={(item) => void openPlanItem(item)}
+                    onProjectItem={(item) => void projectPlanItem(item)}
+                    onAddCurrent={() => schedule(previewSlide ?? selectedSlide)}
+                    canAddCurrent={Boolean(previewSlide ?? selectedSlide)}
+                    />
+                  </section>
+                )}
+                <section className="st2-panel st2-vai">
+                  <VerseAiSidebar
+                    ai={ai}
+                    autoMode={autoMode}
+                    onAutoMode={setAutoMode}
+                    onSearchAll={() => setSearchAll("")}
+                    autoMessage={autoMessage}
+                    onOpenDrawer={() => undefined}
+                    onCollapse={() => setVaiWide((wide) => !wide)}
+                    expanded={vaiWide}
+                    queuePanel={(
+                      <QueueDrawer
+                        embedded
+                        open
+                        onToggle={() => undefined}
+                        view="verseai"
+                        onView={() => undefined}
+                        graphics={null}
+                        graphicLive={false}
                     newKeys={recentKeys}
                     queue={ai.queue}
                     suggestions={ai.suggestions}
@@ -3122,14 +3085,14 @@ export default function StudioPage() {
                     onRemove={ai.removeFromQueue}
                     onMove={ai.moveInQueue}
                     onClear={ai.clearQueue}
-                  />
-                )}
-                historyPanel={(
-                  <ScheduleDock
-                    only="history"
-                    tab="history"
-                    onTab={() => undefined}
-                    onClose={() => undefined}
+                      />
+                    )}
+                    historyPanel={(
+                      <ScheduleDock
+                        only="history"
+                        tab="history"
+                        onTab={() => undefined}
+                        onClose={() => undefined}
                     liveSlide={liveSlide}
                     displayMode={displayMode}
                     liveItemId={liveScheduleItemId}
@@ -3137,19 +3100,14 @@ export default function StudioPage() {
                     onProjectItem={(item) => void projectPlanItem(item)}
                     onAddCurrent={() => schedule(previewSlide ?? selectedSlide)}
                     canAddCurrent={Boolean(previewSlide ?? selectedSlide)}
+                      />
+                    )}
                   />
-                )}
-              />
-            <Splitter
-              axis="x"
-              edge="left"
-              label="Resize Verse AI"
-              onStart={() => { dragStart.current = columns.verseAi; }}
-              onDrag={(d) => patchLayout({ verseAiWidth: clamp(dragStart.current - d, LAYOUT_LIMITS.verseAi.min, LAYOUT_LIMITS.verseAi.max) })}
-              onReset={() => patchLayout({ verseAiWidth: DEFAULT_LAYOUT.verseAiWidth })}
-            />
+                </section>
+              </>
+            )}
           </div>
-        ))}
+        </div>
       </div>
 
       {themeGate.modal}

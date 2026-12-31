@@ -16,6 +16,8 @@ export interface StudioLayout {
   verseAiWidth: number;
   /** Verse AI folded to a slim rail (mic button and counts). */
   verseAiCollapsed: boolean;
+  /** Width (px) of the library on the left: verses, songs, media, documents. */
+  libraryWidth: number;
   /** Preview column width (px); the Bible / song / media workspace gets the rest. */
   previewWidth: number;
   drawer: { open: boolean; tab: "queue" | "suggestions" | "graphics" | "mine"; height: number };
@@ -74,6 +76,7 @@ export const DEFAULT_LAYOUT: StudioLayout = {
   section: "bible",
   verseAiWidth: 320,
   verseAiCollapsed: false,
+  libraryWidth: 400,
   previewWidth: 560,
   drawer: { open: true, tab: "queue", height: 170 },
   dock: { open: false, pinned: false, tab: "schedule", width: 300 },
@@ -115,6 +118,7 @@ export function normalizeLayout(raw: unknown): StudioLayout {
     section: SECTIONS.includes(sectionRaw as StudioSection) ? (sectionRaw as StudioSection) : d.section,
     verseAiWidth: clamp(Number(r.verseAiWidth ?? d.verseAiWidth), LAYOUT_LIMITS.verseAi.min, LAYOUT_LIMITS.verseAi.max),
     verseAiCollapsed: r.verseAiCollapsed === true,
+    libraryWidth: clamp(Number(r.libraryWidth ?? d.libraryWidth), 300, 620),
     previewWidth: clamp(Number(r.previewWidth ?? d.previewWidth), LAYOUT_LIMITS.preview.min, LAYOUT_LIMITS.preview.max),
     drawer: {
       open: typeof drawer.open === "boolean" ? drawer.open : d.drawer.open,

@@ -8983,5 +8983,135 @@ export const BUNDLED_GRAPHIC_PACKAGES: GraphicPackage[] = [
     },
     "css": ".np{position:relative;width:1700px}\n.np-bar{position:relative;display:flex;align-items:center;min-height:170px;padding:26px 64px;border-radius:10px;overflow:hidden;background:linear-gradient(180deg,var(--bar) 0%,var(--bar) 70%,var(--bar-d) 150%);box-shadow:0 12px 30px rgba(0,0,0,.35)}\n.np-badge{position:absolute;left:44px;top:calc(50% - 68px);width:136px;height:136px;border-radius:50%;box-sizing:border-box;display:flex;align-items:center;justify-content:center;border:7px solid rgba(255,255,255,.55);background:radial-gradient(circle at 35% 28%,rgba(255,255,255,.38),rgba(255,255,255,0) 52%),var(--badge);box-shadow:0 6px 16px rgba(0,0,0,.35)}\n.np-num{font:600 84px/1 Montserrat,Arial,sans-serif;color:var(--nt)}\n.np-badge+.np-text{margin-left:164px}\n.np-text{position:relative;width:100%;font:800 50px/1.16 Montserrat,Arial,sans-serif;color:var(--t);text-transform:uppercase;white-space:normal;text-shadow:0 2px 4px rgba(0,0,0,.3)}\n.np-sz-s .np-text{font-size:42px}\n.np-sz-l .np-text{font-size:58px}",
     "html": "<div class=\"np np-sz-{{size}}\">\n  <div class=\"np-bar\">{{#num}}<div class=\"np-badge\"><span class=\"np-num\">{{num}}</span></div>{{/num}}<div class=\"np-text\">{{text|br}}</div></div>\n</div>"
+  },
+  {
+    "format": "mce-graphic@1",
+    "id": "royal-purple-now-ministering",
+    "version": 1,
+    "name": "Royal Purple Now Ministering",
+    "category": "service",
+    "description": "Who is ministering: a textured purple bar with the title and name, a yellow label tab, the minister's cut-out photo standing on the left and your logo on the right. The bar sweeps in, the tab rises and the photo and name follow",
+    "color": "#4d0b80",
+    "hold": 0,
+    "addedAt": "2026-12-30",
+    "tags": [
+      "speaker",
+      "pastor",
+      "preacher",
+      "minister",
+      "photo"
+    ],
+    "placement": {
+      "x": 28,
+      "y": 40,
+      "scale": 1
+    },
+    "fields": [
+      {
+        "key": "label",
+        "label": "Small label",
+        "type": "text",
+        "default": "NOW MINISTERING"
+      },
+      {
+        "key": "role",
+        "label": "Title before the name",
+        "type": "text",
+        "default": "PASTOR"
+      },
+      {
+        "key": "name",
+        "label": "Name",
+        "type": "text",
+        "default": "HENRY ODEWALE"
+      },
+      {
+        "key": "photo",
+        "label": "Photo (a cut-out with a see-through background looks best)",
+        "type": "image",
+        "default": "/theme-backgrounds/revayah/henry-odewale.webp"
+      },
+      {
+        "key": "logo",
+        "label": "Church logo, white works best (optional)",
+        "type": "image",
+        "default": "/theme-backgrounds/revayah/saviours-assembly.png"
+      },
+      {
+        "key": "bar",
+        "label": "Bar colour",
+        "type": "color",
+        "default": "#4d0b80",
+        "shades": true
+      },
+      {
+        "key": "accent",
+        "label": "Tab colour",
+        "type": "color",
+        "default": "#ffde00"
+      },
+      {
+        "key": "ink",
+        "label": "Name colour",
+        "type": "color",
+        "default": "#fff6c4"
+      }
+    ],
+    "html": "<div class=\"rp\">\n  <div class=\"rp-tab\"><span class=\"rp-label\">{{label}}</span></div>\n  <div class=\"rp-bar\"><i class=\"rp-tex\"></i></div>\n  <i class=\"rp-edge\"></i>\n  {{#photo}}<div class=\"rp-photo\">{{image:photo}}</div>{{/photo}}\n  <div class=\"rp-line\"><span class=\"rp-role\">{{role}}</span><span class=\"rp-name\">{{name}}</span></div>\n  {{#logo}}<div class=\"rp-logo\">{{image:logo}}</div>{{/logo}}\n</div>",
+    "css": ".rp{position:relative;display:inline-block;height:364px;min-width:1100px;max-width:1860px}\n.rp-tab{position:absolute;left:272px;bottom:138px;height:84px;min-width:900px;padding:0 70px 0 198px;border-radius:0 46px 0 0;background:var(--accent);display:flex;align-items:center}\n.rp-label{font:600 46px/1 Montserrat,Arial,sans-serif;letter-spacing:7px;text-transform:uppercase;color:var(--bar-d)}\n.rp-bar{position:absolute;left:0;right:0;bottom:0;height:144px;border-radius:14px 66px 14px 14px;overflow:hidden;background:var(--bar);box-shadow:0 12px 30px rgba(0,0,0,.35)}\n.rp-tex{position:absolute;inset:0;background:url(/theme-backgrounds/royal-purple-band.webp) center/cover;mix-blend-mode:luminosity;opacity:.45}\n.rp-edge{position:absolute;left:0;right:66px;bottom:139px;height:5px;background:var(--accent)}\n.rp-photo{position:absolute;left:2px;bottom:0;width:450px;height:364px}\n.rp-photo .pkg-img{width:100%;height:100%;object-fit:contain;object-position:left bottom}\n.rp-line{position:relative;display:flex;align-items:center;gap:22px;height:144px;margin-top:220px;padding:0 60px 0 64px;white-space:nowrap;text-shadow:0 4px 12px rgba(20,0,40,.5)}\n.rp-photo~.rp-line{padding-left:470px}\n.rp-logo~.rp-line,.rp-line:has(~.rp-logo){padding-right:350px}\n.rp-role{font:600 54px/1 Montserrat,Arial,sans-serif;text-transform:uppercase;color:#fff;margin-top:12px}\n.rp-name{font:700 94px/1.15 Oswald,Arial,sans-serif;text-transform:uppercase;color:var(--ink)}\n.rp-logo{position:absolute;right:56px;bottom:28px;width:240px;height:88px;display:flex;align-items:center;justify-content:flex-end}\n.rp-logo .pkg-img{max-width:240px;max-height:88px}",
+    "animation": {
+      "in": [
+        [
+          ".rp-bar",
+          "wipeL",
+          0,
+          {
+            "d": 0.7
+          }
+        ],
+        [
+          ".rp-edge",
+          "growX",
+          0.25
+        ],
+        [
+          ".rp-tab",
+          "up",
+          0.35,
+          {
+            "d": 0.5
+          }
+        ],
+        [
+          ".rp-photo",
+          "up",
+          0.4
+        ],
+        [
+          ".rp-role",
+          "left",
+          0.55
+        ],
+        [
+          ".rp-name",
+          "maskUp",
+          0.6,
+          {
+            "d": 0.55
+          }
+        ],
+        [
+          ".rp-label",
+          "fade",
+          0.7
+        ],
+        [
+          ".rp-logo",
+          "fade",
+          0.8
+        ]
+      ],
+      "out": []
+    }
   }
 ];

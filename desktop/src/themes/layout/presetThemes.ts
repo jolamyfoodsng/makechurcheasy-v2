@@ -21,6 +21,7 @@ import { SET3_PRESETS } from "./presetsSet3";
 import { SET4_PRESETS } from "./presetsSet4";
 import { SET5_PRESETS } from "./presetsSet5";
 import { SET6_PRESETS } from "./presetsSet6";
+import { SET7_PRESETS } from "./presetsSet7";
 import type { ThemeLayout } from "./types";
 
 const PRESET_DATE = "2026-10-08T00:00:00.000Z";
@@ -29,6 +30,7 @@ const SET3_DATE = "2026-10-13T00:00:00.000Z";
 const SET4_DATE = "2026-10-25T00:00:00.000Z";
 const SET5_DATE = "2026-10-28T00:00:00.000Z";
 const SET6_DATE = "2026-10-30T00:00:00.000Z";
+const SET7_DATE = "2026-12-30T00:00:00.000Z";
 
 function layoutTheme(
   id: string,
@@ -93,6 +95,11 @@ const SET6_THEMES: BibleTheme[] = SET6_PRESETS.map(({ id, name, layout, companio
   layoutTheme(id, name, "fullscreen", layout, companion, SET6_DATE),
 );
 
+/** Seventh reference set: Royal Purple Word (hand-made full screen plus its matching lower third). */
+const SET7_THEMES: BibleTheme[] = SET7_PRESETS.map(({ id, name, layout, companion }) =>
+  layoutTheme(id, name, "fullscreen", layout, companion, SET7_DATE),
+);
+
 /** Ready-made themes promoted to starters (same ids as before, so saved picks keep working). */
 const PRESET_STARTER_IDS = ["preset-caption-rule", "preset-broadcast-caption", "preset-chapter-number"];
 const PRESET_STARTERS: BibleTheme[] = PRESET_STARTER_IDS.map((id) => presetTheme(THEME_PRESETS.find((p) => p.id === id)!));
@@ -125,7 +132,7 @@ export const STARTER_THEMES: BibleTheme[] = [
 ];
 
 /** Every ready-made layer theme: starters, then the newest sets, then the first set. */
-const ALL_LAYOUT_THEMES: BibleTheme[] = [...STARTER_THEMES, ...SET6_THEMES, ...SET5_THEMES, ...SET4_THEMES, ...SET3_THEMES, ...SET2_THEMES, ...FIRST_SET_THEMES];
+const ALL_LAYOUT_THEMES: BibleTheme[] = [...STARTER_THEMES, ...SET7_THEMES, ...SET6_THEMES, ...SET5_THEMES, ...SET4_THEMES, ...SET3_THEMES, ...SET2_THEMES, ...FIRST_SET_THEMES];
 
 /** The new-account themes lead (so they are also the plan's open themes), then the rest. */
 export const LAYOUT_PRESET_THEMES: BibleTheme[] = [

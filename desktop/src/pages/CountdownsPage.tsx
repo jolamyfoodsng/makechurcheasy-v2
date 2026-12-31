@@ -5,7 +5,7 @@ import Icon from "../components/Icon";
  * Three-panel layout: sidebar (templates/list) | preview | settings
  */
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { nanoid } from "nanoid";
 import {
   Play,
@@ -17,7 +17,10 @@ import {
   Plus,
   Clock,
   Timer,
+  Download,
 } from "../components/icons/NativeIcons";
+import ModalDialog from "../components/ModalDialog";
+import PlanLimitModal from "../components/PlanLimitModal";
 import {
   getCountdowns,
   saveCountdown,
@@ -53,7 +56,10 @@ import { validateMediaFile, backgroundFileAccept } from "../countdowns/mediaVali
 import { saveCountdownAsset, deleteCountdownAsset } from "../countdowns/countdownStore";
 import type { MediaItem } from "../library/libraryTypes";
 import { useTimeDesignLimit } from "../hooks/useTimeDesignLimit";
-import { isCountdownLocked } from "../countdowns/timeLocks";
+import { isCountdownLocked, lockedTimeDesignMessage } from "../countdowns/timeLocks";
+import { CountdownDesignLockedError, exportCountdownBundle, importCountdownFile } from "../countdowns/countdownBundle";
+import { THEME_FILE_ACCEPT, pickThemeFile, themeFileFromPath, type ThemeFilePick } from "../themes/themeFileDrop";
+import { useFileDropZone } from "../hooks/useFileDropZone";
 import RundownsView from "./RundownsView";
 import { fuzzyFilter } from "../services/fuzzySearch";
 
@@ -923,7 +929,23 @@ function OBSSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Part
 
 // ── Main Page ──────────────────────────────────────────────────────────────
 
-function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boolean; setShowPicker: (open: boolean) => void }) {
+interface CountdownNotice {
+  tone: "success" | "warning" | "danger";
+  title: string;
+  text: string;
+  lines?: string[];
+}
+
+interface CountdownDesignsViewProps {
+  showPicker: boolean;
+  setShowPicker: (open: boolean) => void;
+  /** The hidden file field; the page's Import button clicks it. */
+  importInputRef: RefObject<HTMLInputElement | null>;
+  importing: boolean;
+  setImporting: (busy: boolean) => void;
+}
+
+function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, importing, setImporting }: CountdownDesignsViewProps) {
   const [countdowns, setCountdowns] = useState<CountdownConfig[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("timer");
@@ -975,6 +997,71 @@ function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boole
     });
   }, [active?.id]);
 
+  // ── Import / export a countdown file ──
+  const [notice, setNotice] = useState<CountdownNotice | null>(null);
+  const [importLocked, setImportLocked] = useState(false);
+  const importBusyRef = useRef(false);
+
+  const importCountdown = async <T,>(pick: ThemeFilePick<T>, toFile: (item: T) => File | Promise<File>) => {
+    if (importBusyRef.current) return;
+    const failed = "Couldn't import the countdown";
+    if (pick.status !== "ok") {
+      setNotice({
+        tone: "danger",
+        title: failed,
+        text: pick.status === "too-many"
+          ? "Import one countdown at a time."
+          : "This is not a countdown file. Choose a .zip or .json countdown exported from MakeChurchEazy.",
+      });
+      return;
+    }
+    importBusyRef.current = true;
+    setImporting(true);
+    try {
+      const { countdown, warnings } = await importCountdownFile(await toFile(pick.item), (cd) => isCountdownLocked(cd, designLimit));
+      const saved = await saveCountdown(countdown);
+      setCountdowns((prev) => [saved, ...prev]);
+      setActiveId(saved.id);
+      if (warnings.length > 0) {
+        setNotice({ tone: "warning", title: "Countdown imported, with a problem", text: `${saved.title} was added, but something is missing:`, lines: warnings });
+      }
+    } catch (err) {
+      if (err instanceof CountdownDesignLockedError) {
+        setImportLocked(true);
+        return;
+      }
+      console.error("[CountdownsPage] Failed to import countdown:", err);
+      setNotice({ tone: "danger", title: failed, text: err instanceof Error ? err.message : "This file could not be read." });
+    } finally {
+      importBusyRef.current = false;
+      setImporting(false);
+    }
+  };
+
+  const importFiles = (files: File[]) => void importCountdown(pickThemeFile(files, (file) => file.name), (file) => file);
+
+  const { dragging, dropProps } = useFileDropZone({
+    enabled: loaded && !showPicker && !notice && !importLocked,
+    onFiles: importFiles,
+    onPaths: (paths) => void importCountdown(pickThemeFile(paths, (path) => path), themeFileFromPath),
+  });
+
+  const handleExport = async () => {
+    if (!active) return;
+    try {
+      const result = await exportCountdownBundle(active);
+      if (result.cancelled) return;
+      if (result.missingMedia.length > 0) {
+        setNotice({ tone: "warning", title: "Countdown exported, with a problem", text: "These files were not found on this computer, so they are not in the export:", lines: result.missingMedia });
+      } else {
+        setNotice({ tone: "success", title: "Countdown exported", text: `${active.title} was saved. Import the file on any computer with MakeChurchEazy.` });
+      }
+    } catch (err) {
+      console.error("[CountdownsPage] Failed to export countdown:", err);
+      setNotice({ tone: "danger", title: "Couldn't export the countdown", text: err instanceof Error ? err.message : "The file could not be saved." });
+    }
+  };
+
   const handleSendToOBS = useCallback(() => {
     if (!active) return;
     // Generate overlay HTML and copy to clipboard
@@ -1000,8 +1087,19 @@ function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boole
   }
 
   return (
-    <div style={{ display: "flex", height: "100%", overflow: "hidden" }}>
-      {isLayoutDesign(active) && <CountdownLayerEditor design={active} onChange={handleUpdate} />}
+    <div style={{ display: "flex", height: "100%", overflow: "hidden" }} {...dropProps}>
+      <input
+        ref={importInputRef}
+        type="file"
+        accept={THEME_FILE_ACCEPT}
+        hidden
+        onChange={(event) => {
+          const files = Array.from(event.target.files ?? []);
+          event.target.value = ""; // so the same file can be chosen again
+          if (files.length > 0) importFiles(files);
+        }}
+      />
+      {isLayoutDesign(active) && <CountdownLayerEditor design={active} onChange={handleUpdate} onExport={handleExport} />}
 
       {/* ── Center: Preview ── */}
       {!isLayoutDesign(active) && (
@@ -1025,6 +1123,9 @@ function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boole
               <button onClick={() => handleUpdate({})}
                 style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: 600, background: "var(--surface-raised)", color: "var(--text-primary)", border: "1px solid var(--border)", cursor: "pointer" }}>
                 <Save size={14} /> Save
+              </button>
+              <button type="button" className="app-btn" onClick={handleExport} title="Save this countdown as a file you can import on another computer">
+                <Download size={14} /> Export
               </button>
               <button onClick={handleSendToOBS}
                 style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "#fff", border: "none", cursor: "pointer" }}>
@@ -1054,6 +1155,13 @@ function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boole
                 style={{ padding: "10px 24px", background: "var(--primary)", color: "#fff", borderRadius: 8, fontSize: 14, fontWeight: 600, border: "none", cursor: "pointer" }}>
                 + Create Countdown
               </button>
+              <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 16 }}>
+                Have a countdown file? Drop it here or{" "}
+                <button type="button" disabled={importing} onClick={() => importInputRef.current?.click()}
+                  style={{ padding: 0, border: "none", background: "none", font: "inherit", fontWeight: 600, color: "var(--text-primary)", textDecoration: "underline", cursor: "pointer" }}>
+                  import it
+                </button>.
+              </p>
             </div>
           )}
         </div>
@@ -1085,6 +1193,37 @@ function CountdownDesignsView({ showPicker, setShowPicker }: { showPicker: boole
         </div>
       )}
       {showPicker && <CountdownStylePicker onPick={handlePickStyle} onClose={() => setShowPicker(false)} designLimit={designLimit} />}
+      {dragging && (
+        <div className="production-theme-drop" role="status">
+          <div className="production-theme-drop__message">
+            <Upload size={24} /> Drop the countdown to import it
+          </div>
+        </div>
+      )}
+      <ModalDialog
+        open={notice !== null}
+        tone={notice?.tone}
+        icon={<Icon name={notice?.tone === "success" ? "check_circle" : "warning"} size={26} />}
+        title={notice?.title ?? ""}
+        onClose={() => setNotice(null)}
+        extra={notice?.lines?.length ? (
+          <ul className="production-theme-import__problems">
+            {notice.lines.map((line) => <li key={line}>{line}</li>)}
+          </ul>
+        ) : undefined}
+        actions={[{ label: "OK", variant: "primary", autoFocus: true, onClick: () => setNotice(null) }]}
+      >
+        {notice?.text}
+      </ModalDialog>
+      <PlanLimitModal
+        open={importLocked}
+        onClose={() => setImportLocked(false)}
+        title="This design is locked"
+        message={lockedTimeDesignMessage("countdown", designLimit)}
+        requiredPlan="growth"
+        benefit="Every countdown and clock design"
+        reason="countdown_design_locked"
+      />
     </div>
   );
 }
@@ -1193,6 +1332,8 @@ function readStoredMode(): CountdownsMode {
 export default function CountdownsPage() {
   const [mode, setMode] = useState<CountdownsMode>(readStoredMode);
   const [showPicker, setShowPicker] = useState(false);
+  const [importing, setImporting] = useState(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
 
   const choose = (next: CountdownsMode) => {
     setMode(next);
@@ -1219,14 +1360,21 @@ export default function CountdownsPage() {
           {mode === "designs" ? "Design how your countdown looks." : "Build timers and messages for a service, then run them from the OBS Dock."}
         </span>
         {mode === "designs" && (
+          <button type="button" className="app-btn" style={{ marginLeft: "auto", fontSize: 13 }} disabled={importing}
+            title="Import a countdown file (.zip or .json). You can also drop it on this page."
+            onClick={() => importInputRef.current?.click()}>
+            <Upload size={15} /> {importing ? "Importing…" : "Import"}
+          </button>
+        )}
+        {mode === "designs" && (
           <button type="button" onClick={() => setShowPicker(true)}
-            style={{ marginLeft: "auto", display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", background: "var(--primary)", color: "#fff", borderRadius: 3, fontSize: 13, fontWeight: 650, border: "none", cursor: "pointer" }}>
+            style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", background: "var(--primary)", color: "#fff", borderRadius: 3, fontSize: 13, fontWeight: 650, border: "none", cursor: "pointer" }}>
             <Plus size={15} /> Create Countdown
           </button>
         )}
       </div>
       <div style={{ flex: 1, minHeight: 0, display: "flex", flexDirection: "column" }}>
-        {mode === "designs" ? <CountdownDesignsView showPicker={showPicker} setShowPicker={setShowPicker} /> : <RundownsView />}
+        {mode === "designs" ? <CountdownDesignsView showPicker={showPicker} setShowPicker={setShowPicker} importInputRef={importInputRef} importing={importing} setImporting={setImporting} /> : <RundownsView />}
       </div>
     </div>
   );

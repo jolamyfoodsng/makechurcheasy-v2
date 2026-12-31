@@ -1,44 +1,48 @@
 import { describe, expect, it } from "vitest";
-import { modeSwitchFrames } from "./modeSwitch";
+import { clampRect, clipToRect, unionRect, type ScreenRect } from "./modeSwitch";
 import rendererSource from "./renderer.ts?raw";
 import builtRenderer from "../../../public/theme-renderer.js?raw";
 
-/** Where a design point lands on screen, for a transform list with a top-left origin. */
-function project(transform: string, x: number, y: number): [number, number] {
-  const parts = [...transform.matchAll(/(translateY|translate|scaleY|scale)\(([^)]*)\)/g)].reverse();
-  for (const [, name, args] of parts) {
-    const [a, b = 0] = args.split(",").map((n) => Number.parseFloat(n));
-    if (name === "translate") { x += a; y += b; }
-    else if (name === "translateY") y += a;
-    else if (name === "scale") { x *= a; y *= a; }
-    else y *= a;
-  }
-  return [x, y];
+/** The screen box a clip leaves visible, worked back from the CSS. */
+function visibleBox(clip: string, origin: { left: number; top: number }, scale: number): ScreenRect {
+  const [t, r, b, l] = [...clip.matchAll(/(-?[\d.]+)px/g)].map((m) => Number(m[1]));
+  return {
+    left: origin.left + l * scale,
+    top: origin.top + t * scale,
+    right: origin.left + (1920 - r) * scale,
+    bottom: origin.top + (1080 - b) * scale,
+  };
 }
 
-const SIZES = [[1366, 768], [1360, 768], [1280, 720], [1600, 900], [1920, 1080], [2560, 1440]];
+const SIZES = [[1366, 768], [1360, 768], [1280, 720], [1600, 900], [1920, 1080], [2560, 1440], [1280, 800], [1024, 768], [2560, 1080]];
 
-describe("Full <-> Lower third motion on every canvas size", () => {
-  it.each(SIZES)("keeps the layout on a %ix%i screen", (w, h) => {
+describe("Full <-> Lower third collapse on every canvas size", () => {
+  it.each(SIZES)("starts at the whole %ix%i screen and ends on the bar", (w, h) => {
     const scale = Math.min(w / 1920, h / 1080);
-    const base = `translate(${(w - 1920 * scale) / 2}px, ${h - 1080 * scale}px) scale(${scale})`;
-    for (const dir of ["in", "out"] as const) {
-      const frames = modeSwitchFrames(base, dir).map((f) => String(f.transform));
-      // The full-size frame is exactly the resting position.
-      const full = frames[dir === "in" ? 1 : 0];
-      for (const [x, y] of [[0, 0], [1920, 1080]]) {
-        const [ax, ay] = project(full, x, y);
-        const [bx, by] = project(base, x, y);
-        expect(ax).toBeCloseTo(bx);
-        expect(ay).toBeCloseTo(by);
-      }
-      // The bottom edge never moves, so nothing slides off the screen.
-      for (const frame of frames) expect(project(frame, 0, 1080)[1]).toBeCloseTo(h);
+    const origin = { left: 0, top: 0 };
+    const screen = { left: 0, top: 0, right: w, bottom: h };
+    const bar = { left: 40 * scale, top: h - 290 * scale, right: w - 40 * scale, bottom: h - 40 * scale };
+    for (const rect of [screen, bar]) {
+      const seen = visibleBox(clipToRect(rect, origin, scale), origin, scale);
+      for (const side of ["left", "top", "right", "bottom"] as const) expect(seen[side]).toBeCloseTo(rect[side], 0);
     }
+  });
+
+  it("finds the bar from its panels and keeps it on the screen", () => {
+    expect(unionRect([])).toBeNull();
+    expect(unionRect([{ left: 5, top: 5, right: 5, bottom: 5 }])).toBeNull();
+    const union = unionRect([{ left: 40, top: 800, right: 300, bottom: 1100 }, { left: 200, top: 760, right: 1900, bottom: 1000 }])!;
+    expect(union).toEqual({ left: 40, top: 760, right: 1900, bottom: 1100 });
+    expect(clampRect(union, { left: 0, top: 0, right: 1920, bottom: 1080 }).bottom).toBe(1080);
   });
 
   it("never changes the stage's transform origin, in the source or the bundle OBS loads", () => {
     expect(rendererSource).not.toMatch(/stage\.style\.transformOrigin/);
     expect(builtRenderer).not.toMatch(/stage\.style\.transformOrigin/);
+  });
+
+  it("ships the collapse in the bundle OBS loads", () => {
+    expect(builtRenderer).toContain("inset(");
+    expect(builtRenderer).toContain("cubic-bezier(.65,0,.25,1)");
   });
 });

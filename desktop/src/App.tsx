@@ -412,7 +412,7 @@ function DesktopReceiverNotification() {
 function App() {
   // Re-read the workspace and onboarding flags after route changes. Onboarding
   // writes these values immediately before navigating into the selected app.
-  useLocation();
+  const { pathname } = useLocation();
   const { t } = useTranslation();
   // ── Global theme (dark/light) ──
   useAppTheme();
@@ -1704,7 +1704,8 @@ function App() {
                                 <LowerThirdProvider>
                                   <SettingsOverlayRoutes>
                                     {/* Onboarding — standalone layout, no sidebar */}
-                                    {!mceOnboardingDone && (
+                                    {/* Stays while they are on it: setup is saved before its last screen. */}
+                                    {(!mceOnboardingDone || pathname === "/onboarding") && (
                                       <Route path="onboarding" element={<OnboardingPage />} />
                                     )}
                                     <Route element={mceOnboardingDone ? <AppShell /> : <Navigate to="/onboarding" replace />}>

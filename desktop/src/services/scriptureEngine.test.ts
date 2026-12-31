@@ -217,3 +217,22 @@ describe("keyword index suggestions (no AI, fast)", () => {
     expect(await engine.quickQuoteSuggestions("you know what I mean church")).toEqual([]);
   }, 30_000);
 });
+
+describe("English and French listening", () => {
+  it("opens French references, follows on from them, and still opens English ones", async () => {
+    const engine = new ScriptureDetectionEngine({ french: true });
+    const heard = async (text: string) => (await engine.processChunk(text, true)).matches.map((m) => m.candidate.label);
+    expect(engine.isReferenceSpeech("Ouvrons nos Bibles dans Jean chapitre trois verset seize.")).toBe(true);
+    expect(await heard("Ouvrons nos Bibles dans Jean chapitre trois verset seize.")).toEqual(["John 3:16"]);
+    expect(await heard("Le verset suivant.")).toEqual(["John 3:17"]);
+    expect(await heard("Lisons le verset vingt.")).toEqual(["John 3:20"]);
+    expect(await heard("Romans chapter 8 verse 28")).toEqual(["Romans 8:28"]);
+    expect(await heard("Matthieu 5 versets 3 à 5")).toEqual(["Matthew 5:3", "Matthew 5:4", "Matthew 5:5"]);
+    expect(engine.isReferenceSpeech("Le 3 janvier nous avons prié avec vous.")).toBe(false);
+    expect(await engine.searchQuotesWithText("Car Dieu a tant aimé le monde qu'il a donné son Fils unique")).toEqual([]);
+  });
+
+  it("does not read French unless it was chosen", () => {
+    expect(new ScriptureDetectionEngine().isReferenceSpeech("Jean chapitre 3 verset 16")).toBe(false);
+  });
+});

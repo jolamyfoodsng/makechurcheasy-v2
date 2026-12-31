@@ -189,10 +189,8 @@ export default function OnboardingPage() {
 
   const hasFinishedRef = useRef(false);
 
-  const finish = useCallback(() => {
-    if (hasFinishedRef.current) return;
-    hasFinishedRef.current = true;
-
+  // Saved as soon as the setup is done, so closing the app on the last screen does not start it over.
+  const saveFinished = useCallback(() => {
     const alreadyReported = readLocalValue("mce-onboarding-completed-reported") === "true";
     if (!alreadyReported) {
       writeLocalValue("mce-onboarding-completed-reported", "true");
@@ -201,8 +199,14 @@ export default function OnboardingPage() {
       trackProductEvent("onboarding_completed");
     }
     completeOnboarding();
+  }, []);
+
+  const finish = useCallback(() => {
+    if (hasFinishedRef.current) return;
+    hasFinishedRef.current = true;
+    saveFinished();
     navigate("/", { replace: true });
-  }, [navigate]);
+  }, [navigate, saveFinished]);
 
   // The last step (or a dock that is already in OBS) goes straight to the dashboard. The step
   // names below are only for usage reports, which still count a finished setup as "Ready".
@@ -336,7 +340,7 @@ export default function OnboardingPage() {
             {step === 1 && <StepChooseWorkspace onChoose={chooseWorkspace} />}
             {step === 2 && (obsDone
               ? <ObsSuccessScreen onContinue={() => finishAfter("Ready")} />
-              : <ObsManualSetup onDone={() => setObsDone(true)} onBack={goPrev} onSkip={() => setShowSkipModal(true)} />)}
+              : <ObsManualSetup onDone={() => { saveFinished(); setObsDone(true); }} onBack={goPrev} onSkip={() => setShowSkipModal(true)} />)}
           </main>
         </div>
       </div>

@@ -13,6 +13,7 @@
 
 import { dockBridge } from "./dockBridge";
 import { getAdminControls } from "./desktopConfig";
+import { getSpeechLanguage, speechModelFor } from "./speechLanguage";
 import { ScriptureDetectionEngine } from "./scriptureEngine";
 import { getOverlayBaseUrl } from "./overlayUrl";
 import { getSettings as getMvSettings } from "../multiview/mvStore";
@@ -1710,7 +1711,8 @@ export class LmDockService {
       detectionSpeed: this.detectionSpeed,
     };
     this.scriptureEngine.cancelQuoteSearchPublic();
-    this.scriptureEngine = new ScriptureDetectionEngine();
+    const speechLanguage = getSpeechLanguage();
+    this.scriptureEngine = new ScriptureDetectionEngine({ french: speechLanguage === "auto" });
     this.latestSearchId++;
     this.sentenceBuffer = "";
     this.lastQueuedQuoteSearchKey = "";
@@ -1918,7 +1920,7 @@ export class LmDockService {
         apiKey,
         deviceId: micId || null,
         detectionSpeed: this.detectionSpeed,
-        speechModel: getAdminControls().speech.model,
+        speechModel: speechModelFor(speechLanguage, getAdminControls().speech.model),
       });
       void nativeStartPromise
         .then(() => {

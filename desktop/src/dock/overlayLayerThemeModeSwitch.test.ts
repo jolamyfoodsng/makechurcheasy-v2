@@ -77,11 +77,15 @@ describe("Full <-> Lower third plays out, then in", () => {
     expect(rendererSource).toContain("private async playOutWithin(maxMs: number)");
   });
 
-  it("theme renderer swaps layouts out -> swap -> in on a mode switch", () => {
+  it("theme renderer collapses one layout into the other on a mode switch", () => {
     expect(rendererSource).toContain("switchLayout(layout: ThemeLayout");
     expect(rendererSource).toContain('kind: "switch"');
-    expect(rendererSource).toContain("MODE_SWITCH_RESIZE_MS");
-    // A newer explicit layout must win over a switch that was still fading out.
+    expect(rendererSource).toContain("MODE_SWITCH_MS");
+    // The Dock's repeat of the same packet must not cut the switch short, and going back to the
+    // look on screen drops a queued switch away from it.
+    expect(rendererSource).toContain("hashLayout(this.pending.layout) === nextHash) return false;");
+    expect(rendererSource).toMatch(/if \(nextHash === this\.hash\) \{[^}]*?this\.pending = null;/);
+    // A newer explicit layout must win over a switch that was still running.
     expect(rendererSource).toContain("this.layoutEpoch !== epoch");
   });
 

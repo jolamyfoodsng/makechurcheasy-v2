@@ -12,7 +12,7 @@
  */
 import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronsLeft, ChevronsRight, ListOrdered, Mic, MicOff, Pencil, Plus, RefreshCw, Scissors, Search, SlidersHorizontal, Sparkles, Trash2, X, Zap } from "../../components/icons/NativeIcons";
+import { Check, ChevronsLeft, Maximize2, Minimize2, ListOrdered, Mic, MicOff, Pencil, Plus, RefreshCw, Scissors, Search, SlidersHorizontal, Sparkles, Trash2, X, Zap } from "../../components/icons/NativeIcons";
 import type { StudioVerseAi } from "../useVerseAi";
 import StudioMenu, { menuAt, type StudioMenuState } from "./StudioMenu";
 
@@ -26,6 +26,7 @@ interface VerseAiSidebarProps {
   onOpenDrawer: (tab: "queue" | "suggestions") => void;
   /** Fold to the slim rail. */
   onCollapse: () => void;
+  expanded?: boolean;
   /** Open "search everything". (No longer shown in the panel; kept so callers don't break.) */
   onSearchAll?: () => void;
   /** The Queue tab: Queue on top, Suggestions under it. */
@@ -73,7 +74,7 @@ function useNow(active: boolean): number {
 }
 
 export default function VerseAiSidebar(props: VerseAiSidebarProps) {
-  const { ai, autoMode, onAutoMode, autoMessage, onCollapse } = props;
+  const { ai, autoMode, onAutoMode, autoMessage, onCollapse, expanded } = props;
   const [vaiTab, setVaiTabState] = useState<VaiTab>(readVaiTab);
   const setVaiTab = (next: VaiTab) => {
     setVaiTabState(next);
@@ -174,7 +175,7 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
           <span>Real-time speech-to-scripture detection</span>
         </div>
         <span className={`st-dot st-dot--${connection}`} title={connection === "ok" ? "Speech service connected" : connection === "wait" ? "Connecting" : connection === "bad" ? "Not connected" : "Off"} />
-        <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={onCollapse} title="Fold Verse AI (more room for the Bible)" aria-label="Fold Verse AI"><ChevronsRight size={15} /></button>
+        <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={onCollapse} title={expanded ? "Show the Service queue again" : "Give Verse AI the whole bottom"} aria-label={expanded ? "Shrink Verse AI" : "Expand Verse AI"} aria-pressed={expanded}>{expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
       </header>
 
       {confirmStop && ai.listening ? (

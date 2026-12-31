@@ -26,6 +26,7 @@ import {
   type ScriptureSpeechState,
   isLikelyScriptureReferenceAttempt,
 } from "./scriptureParser";
+import { frenchReferenceToEnglish, looksFrench } from "./frenchReferences";
 import { getVerse, getVerseCount, getChapterCount } from "../bible/bibleData";
 import { resolveScriptureProjection } from "./scriptureProjection";
 import { getReadyQuoteIndex, warmQuoteIndex } from "../bible/quoteIndexStore";
@@ -607,10 +608,20 @@ export class ScriptureDetectionEngine {
     return { ...result, handledReference, ...(missingTranslation ? { missingTranslation } : {}) };
   }
 
+  /** @param options.french Also understand references spoken in French. */
+  constructor(private readonly options: { french?: boolean } = {}) {}
+
+  /** The words the reference parser should read: a French sentence becomes its English reference, or "". */
+  private referenceText(text: string): string {
+    return (this.options.french ? frenchReferenceToEnglish(text) : null) ?? text;
+  }
+
   isReferenceSpeech(text: string): boolean {
-    return parseScriptureIntent(text) !== null ||
-      resolveScriptureSpeech(text, { ...this.speechState }) !== null ||
-      isLikelyScriptureReferenceAttempt(text);
+    const spoken = this.referenceText(text);
+    if (!spoken) return false;
+    return parseScriptureIntent(spoken) !== null ||
+      resolveScriptureSpeech(spoken, { ...this.speechState }) !== null ||
+      isLikelyScriptureReferenceAttempt(spoken);
   }
 
   private async processChunkInner(text: string, isFinal: boolean): Promise<DetectionResult> {
@@ -619,14 +630,15 @@ export class ScriptureDetectionEngine {
     const now = Date.now();
     if (!isFinal) return { matches: [], context: this.context };
     const previousSpeechState = { ...this.speechState };
-    const speechResolution = resolveScriptureSpeech(trimmed, this.speechState, now);
+    const spoken = this.referenceText(trimmed);
+    const speechResolution = resolveScriptureSpeech(spoken, this.speechState, now);
     if (speechResolution?.book && speechResolution.chapter === null && speechResolution.verse === null) {
       this.context = createScriptureContext();
     }
 
     // ── Intent parsing: handle BEFORE reference parsing ──
     // Fast (<1ms) structured command detection for navigation, open, etc.
-    const intent = parseScriptureIntent(trimmed);
+    const intent = parseScriptureIntent(spoken);
 
     // Apply translation commands once, when the ASR turn is final.
     if (intent?.type === "use-translation") {
@@ -783,7 +795,7 @@ export class ScriptureDetectionEngine {
 
     // ── Stage 1: Fast reference parser (multiple candidates for jammed numbers) ──
 
-    const allParsed = parseScriptureReferenceAll(trimmed);
+    const allParsed = parseScriptureReferenceAll(spoken);
     if (allParsed.length > 0) {
       const matches: ScriptureMatch[] = [];
 
@@ -991,6 +1003,8 @@ export class ScriptureDetectionEngine {
     options: QuoteSearchOptions = {},
   ): Promise<ScriptureMatch[]> {
     if (searchInput.length < MIN_QUOTE_LENGTH || signal.aborted) return [];
+    // Quoted verses are searched in the English Bible; French words would only bring up wrong guesses.
+    if (this.options.french && looksFrench(searchInput)) return [];
 
     // 1) Plain keyword index: a few milliseconds, understands paraphrase and King James wording.
     const mode: QuoteSearchMode = options.mode === "closest" ? "closest" : "strict";
@@ -1025,6 +1039,7 @@ export class ScriptureDetectionEngine {
   ): Promise<ScriptureMatch[]> {
     const searchInput = text.trim();
     if (searchInput.length < MIN_QUOTE_LENGTH) return [];
+    if (this.options.french && looksFrench(searchInput)) return [];
     const searchScope = normalizeQuoteSearchScope(scope) ?? this.getBoundPassage() ?? undefined;
     try {
       return (await this.searchQuoteIndexMatches(searchInput, searchScope, mode))?.matches ?? [];

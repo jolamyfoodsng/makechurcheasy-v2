@@ -7,6 +7,7 @@
  */
 
 import { getAdminControls } from "./desktopConfig";
+import { getSpeechLanguage, speechModelFor } from "./speechLanguage";
 
 export type AssemblyAiStatus = "connecting" | "open" | "closed" | "error";
 
@@ -47,7 +48,7 @@ export function connectAssemblyAiStream(
   sampleRate: number,
   callbacks: AssemblyAiCallbacks,
 ): AssemblyAiStreamHandle {
-  const speechModel = getAdminControls().speech.model;
+  const speechModel = speechModelFor(getSpeechLanguage(), getAdminControls().speech.model);
   // The newer models always format finished turns and take no format_turns setting.
   const formatTurns = speechModel === "assemblyai-stt-3-7-realtime" || speechModel === "universal-3-6-pro" ? "" : "&format_turns=true";
   const url = `${WS_BASE}?sample_rate=${sampleRate}&encoding=pcm_s16le${formatTurns}&token=${encodeURIComponent(apiKey)}&speech_model=${encodeURIComponent(speechModel)}`;

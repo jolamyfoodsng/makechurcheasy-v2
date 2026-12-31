@@ -8,8 +8,13 @@
  *          Blue = selected / in Preview. Red LIVE = on the screen (they are independent).
  */
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
-import { Bookmark, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Columns2, Copy, Eye, ListPlus, MoreHorizontal, Monitor, Play, Search, X } from "../../components/icons/NativeIcons";
-import { BIBLE_BOOKS } from "../../bible/types";
+import { Bookmark, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Columns2, Copy, Eye, ListPlus, MoreHorizontal, Monitor, Play, Search, Star, X } from "../../components/icons/NativeIcons";
+import { BIBLE_BOOKS, type BiblePassage } from "../../bible/types";
+import { addFavorite, getFavorites, removeFavorite } from "../../bible/bibleDb";
+import { addHighlight, cleanHighlightText, HIGHLIGHT_COLORS, type VerseHighlight } from "../../dock/verseHighlight";
+import { parseVerseSplitMode, splitVerseText } from "../../dock/verseSplit";
+import HighlightedVerseText from "../../dock/HighlightedVerseText";
+import { verseMarkKey, type VerseMarks } from "../verseMarks";
 import { parseBibleSearch } from "../../dock/bibleSearchParser";
 import { formatBiblePassageReference, parseBiblePassageReference } from "../../dock/bibleMultiPassage";
 import { warmQuoteIndex } from "../../bible/quoteIndexStore";
@@ -32,7 +37,10 @@ export interface BibleWorkspaceProps {
   /** Search + Enter: open the verse(s) and put them straight on the screen (push if already live). */
   onGoToScreen: (book: string, chapter: number, verse?: number, endVerse?: number) => void;
   /** Click: select and preview. `extend` = Shift/Ctrl-click (several verses). */
-  onPick: (verse: number, extend: boolean) => void;
+  onPick: (verse: number, extend: boolean, part?: number) => void;
+  /** Highlighted words and split verses, and changing them. */
+  marks: VerseMarks;
+  onMarkVerse: (verse: number, change: { highlights?: VerseHighlight[]; split?: string }) => void;
   onProject: (verses: number[]) => void;
   onQueue: (verses: number[]) => void;
   onSchedule: (verses: number[]) => void;
@@ -62,6 +70,15 @@ export interface BibleWorkspaceProps {
   versesPerSlide: number;
   onVersesPerSlide: (count: number) => void;
 }
+
+const SPLIT_CHOICES: Array<[string, string]> = [
+  ["off", "Whole verse"],
+  ["parts-2", "2 parts"],
+  ["parts-3", "3 parts"],
+  ["parts-4", "4 parts"],
+  ["lines-3", "3 lines each"],
+  ["lines-4", "4 lines each"],
+];
 
 interface Hit {
   key: string;
@@ -132,18 +149,33 @@ interface VerseRowProps {
   compareWith: string;
   compareText: string;
   sideBySide: boolean;
-  onPick: (verse: number, extend: boolean) => void;
+  /** Highlighted words and the split mode of this verse. */
+  highlights: VerseHighlight[];
+  split: string;
+  isStarred: boolean;
+  onPick: (verse: number, extend: boolean, part?: number) => void;
   onProject: (verse: number) => void;
   onQueue: (verse: number) => void;
   onCopy: (verse: number, text: string) => void;
-  onMenu: (at: { clientX: number; clientY: number }, verse: number) => void;
+  /** `words` = the words selected inside this verse, for highlighting. */
+  onMenu: (at: { clientX: number; clientY: number }, verse: number, words: string) => void;
+}
+
+const NO_HIGHLIGHTS: VerseHighlight[] = [];
+
+/** The words the operator has selected inside this row ("" = none). */
+function selectedWordsIn(row: Element | null): string {
+  const selection = window.getSelection();
+  if (!row || !selection || selection.isCollapsed || !row.contains(selection.anchorNode) || !row.contains(selection.focusNode)) return "";
+  return cleanHighlightText(selection.toString());
 }
 
 const VerseRow = memoHandlers(function VerseRow(props: VerseRowProps) {
   const { verse, text, isSelected, isPreview, isLive, compact } = props;
+  const parts = splitVerseText(text, parseVerseSplitMode(props.split)).length;
   const openMenu = (e: ReactMouseEvent<HTMLButtonElement>) => {
     const r = e.currentTarget.getBoundingClientRect();
-    props.onMenu({ clientX: r.left, clientY: r.bottom + 4 }, verse);
+    props.onMenu({ clientX: r.left, clientY: r.bottom + 4 }, verse, selectedWordsIn(e.currentTarget.closest(".st-verse")));
   };
   return (
     <div
@@ -152,20 +184,22 @@ const VerseRow = memoHandlers(function VerseRow(props: VerseRowProps) {
       data-selected={isSelected && props.isFirstSelected ? "true" : undefined}
       data-verse={verse}
       className={`st-verse${isSelected ? " is-selected" : ""}${isPreview && !isSelected ? " is-preview" : ""}${isLive ? " is-live" : ""}${compact ? " is-compact" : ""}`}
-      onClick={(e) => props.onPick(verse, e.shiftKey || e.metaKey || e.ctrlKey)}
+      // A drag to select words is not a click on the verse (Shift-click still extends).
+      onClick={(e) => { if (!e.shiftKey && selectedWordsIn(e.currentTarget)) return; props.onPick(verse, e.shiftKey || e.metaKey || e.ctrlKey); }}
       onDoubleClick={() => props.onProject(verse)}
       onKeyDown={(e) => { if (e.key === "Enter") props.onPick(verse, e.shiftKey); }}
       onContextMenu={(e) => {
         e.preventDefault();
-        props.onMenu(e, verse);
+        props.onMenu(e, verse, selectedWordsIn(e.currentTarget));
       }}
     >
       <span className="st-verse__num">{verse}</span>
+      {props.isStarred && <Star size={12} className="st-verse__star" aria-label="Starred" />}
       {props.compareWith ? (
         <div className={`st-verse__cmp ${props.sideBySide ? "is-side" : "is-stack"}${compact ? " is-compact" : ""}`}>
           <div className="st-verse__blk">
             <span className="st-verse__tr">{props.translation}</span>
-            <span className="st-verse__text">{text}</span>
+            <span className="st-verse__text"><HighlightedVerseText text={text} highlights={props.highlights} /></span>
           </div>
           <div className="st-verse__blk">
             <span className="st-verse__tr">{props.compareWith}</span>
@@ -173,9 +207,19 @@ const VerseRow = memoHandlers(function VerseRow(props: VerseRowProps) {
           </div>
         </div>
       ) : (
-        <span className="st-verse__text">{text}</span>
+        <span className="st-verse__text"><HighlightedVerseText text={text} highlights={props.highlights} /></span>
+      )}
+      {parts > 1 && (
+        <span className="st-verse__parts" role="group" aria-label="Parts of this verse" onDoubleClick={(e) => e.stopPropagation()}>
+          {Array.from({ length: parts }, (_, i) => (
+            <button key={i} type="button" onClick={(e) => { e.stopPropagation(); props.onPick(verse, false, i); }} title={`Part ${i + 1} of ${parts}`}>{i + 1}</button>
+          ))}
+        </span>
       )}
       {isLive && <span className="st-tag st-tag--live">LIVE</span>}
+      {isSelected && props.isFirstSelected && (
+        <button type="button" className="st-verse__quick" onClick={(e) => { e.stopPropagation(); openMenu(e); }} onDoubleClick={(e) => e.stopPropagation()} aria-haspopup="menu" title="Quick actions: queue, star, highlight, split, compare, copy" onMouseDown={(e) => e.preventDefault()}>Quick</button>
+      )}
       <div className={`st-verse__acts${compact ? " is-compact" : ""}`} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
         {!compact && (
           <button type="button" className={`st-verse__send${isSelected || isPreview ? " is-primary" : ""}`} onClick={() => props.onProject(verse)} title="Show this on the screen (double-click)">
@@ -488,16 +532,76 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
     </div>
   );
 
+  // Starred verses: the same favourites list as the Dock and the Bible page.
+  const [favorites, setFavorites] = useState<BiblePassage[]>([]);
+  useEffect(() => {
+    let cancelled = false;
+    void getFavorites().then((list) => { if (!cancelled) setFavorites(list); }).catch(() => undefined);
+    return () => { cancelled = true; };
+  }, []);
+  const stars = new Set(favorites.map((f) => f.reference));
+  const toggleStar = async (verse: number) => {
+    const found = bible.verses.find((v) => v.verse === verse);
+    if (!found) return;
+    const reference = `${bible.book} ${bible.chapter}:${verse}`;
+    const passage: BiblePassage = {
+      reference,
+      book: bible.book,
+      chapter: bible.chapter,
+      startVerse: verse,
+      endVerse: verse,
+      verses: [{ book: bible.book, chapter: bible.chapter, verse, text: found.text, abbrev: bible.book }],
+      translation: bible.translation,
+    };
+    try {
+      if (stars.has(reference)) {
+        await removeFavorite(reference);
+        setFavorites((list) => list.filter((f) => f.reference !== reference));
+      } else {
+        await addFavorite(passage);
+        setFavorites((list) => [passage, ...list.filter((f) => f.reference !== reference)]);
+      }
+    } catch { /* the star stays as it was */ }
+  };
+  const openStarred = (e: ReactMouseEvent<HTMLButtonElement>) => {
+    const r = e.currentTarget.getBoundingClientRect();
+    setMenu(menuAt({ clientX: r.left, clientY: r.bottom + 4 }, favorites.slice(0, 14).map((f) => ({
+      label: f.reference,
+      hint: f.translation,
+      onSelect: () => props.onGoTo(f.book, f.chapter, f.startVerse, f.endVerse),
+    }))));
+  };
+
   /** The same choices as right-click, for the "…" button on a verse. */
-  const verseMenu = (verse: number) => {
+  const verseMenu = (verse: number, at: { clientX: number; clientY: number }, words: string) => {
     const verses = versesFor(verse);
     const ref = verses.length > 1 ? `${bible.book} ${bible.chapter}:${verses[0]}-${verses[verses.length - 1]}` : `${bible.book} ${bible.chapter}:${verse}`;
+    const key = verseMarkKey(bible.translation, bible.book, bible.chapter, verse);
+    const highlights = props.marks.highlights[key] ?? [];
+    const split = props.marks.splits[key] ?? "off";
+    const starred = stars.has(`${bible.book} ${bible.chapter}:${verse}`);
+    const colours = () => setMenu(menuAt(at, [
+      ...HIGHLIGHT_COLORS.map((c) => ({
+        label: c.label,
+        icon: <span className="st-swatch" style={{ background: c.hex ?? "var(--st-blue)" }} />,
+        onSelect: () => { props.onMarkVerse(verse, { highlights: addHighlight(highlights, words, c.id) }); window.getSelection()?.removeAllRanges(); },
+      })),
+    ]));
+    const splits = () => setMenu(menuAt(at, SPLIT_CHOICES.map(([id, label]) => ({
+      label,
+      hint: split === id ? "✓" : undefined,
+      onSelect: () => props.onMarkVerse(verse, { split: id }),
+    }))));
     return [
       { label: "Preview", icon: <Eye size={14} />, onSelect: () => props.onPick(verse, false) },
       { label: "Project", icon: <Play size={14} />, onSelect: () => props.onProject(verses) },
       { label: "Compare…", icon: <Columns2 size={14} />, hint: "Two translations", onSelect: () => { setCmpVerses(verses); seedDrafts(verses); setCmpTab("translations"); setCmpModal(true); } },
-      { label: "Add to Queue", icon: <ListPlus size={14} />, divider: true, onSelect: () => props.onQueue(verses) },
-      { label: "Add to Schedule", icon: <CalendarPlus size={14} />, onSelect: () => props.onSchedule(verses) },
+      { label: starred ? "Remove star" : "Star", icon: <Star size={14} />, divider: true, onSelect: () => void toggleStar(verse) },
+      { label: words ? "Highlight words…" : "Highlight: select words first", icon: <span className="st-swatch" style={{ background: "#facc15" }} />, disabled: !words, onSelect: colours },
+      ...(highlights.length ? [{ label: "Clear highlights", onSelect: () => props.onMarkVerse(verse, { highlights: [] }) }] : []),
+      { label: "Split verse…", icon: <Columns2 size={14} />, onSelect: splits },
+      { label: "Add to Verse AI queue", icon: <ListPlus size={14} />, divider: true, onSelect: () => props.onQueue(verses) },
+      { label: "Add to Service queue", icon: <CalendarPlus size={14} />, onSelect: () => props.onSchedule(verses) },
       { label: `Copy ${ref}`, icon: <Copy size={14} />, divider: true, onSelect: () => void navigator.clipboard?.writeText(`${ref} (${bible.translation})`).catch(() => undefined) },
     ];
   };
@@ -569,6 +673,7 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
         >
           <Columns2 size={14} /> <span>{props.compareWith ? `Compare · ${props.compareWith}` : "Compare"}</span> <ChevronDown size={13} />
         </button>
+        <button type="button" className="st-iconbtn" onClick={openStarred} disabled={favorites.length === 0} aria-label="Starred verses" aria-haspopup="menu" title={favorites.length ? "Starred verses" : "No starred verses yet"}><Star size={15} /></button>
         {stepper}
       </div>
       <div className="st-bible__main">
@@ -622,6 +727,9 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
               isLive={liveSet.has(v.verse)}
               compact={compact}
               translation={bible.translation}
+              highlights={props.marks.highlights[verseMarkKey(bible.translation, bible.book, bible.chapter, v.verse)] ?? NO_HIGHLIGHTS}
+              split={props.marks.splits[verseMarkKey(bible.translation, bible.book, bible.chapter, v.verse)] ?? "off"}
+              isStarred={stars.has(`${bible.book} ${bible.chapter}:${v.verse}`)}
               compareWith={cmpOn ? props.compareWith : ""}
               compareText={cmpOn ? secondOf(v.verse) : ""}
               sideBySide={props.compareLayout === "side-by-side"}
@@ -629,7 +737,7 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
               onProject={(verse) => props.onProject(versesFor(verse))}
               onQueue={(verse) => props.onQueue(versesFor(verse))}
               onCopy={copyVerse}
-              onMenu={(at, verse) => setMenu(menuAt(at, verseMenu(verse)))}
+              onMenu={(at, verse, words) => setMenu(menuAt(at, verseMenu(verse, { clientX: at.clientX, clientY: at.clientY }, words)))}
             />
           ))}
         </div>

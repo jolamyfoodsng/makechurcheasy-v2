@@ -57,6 +57,11 @@
 .vai-gain input::-webkit-slider-thumb { width: 14px; height: 14px; border: 0; border-radius: 50%; appearance: none; background: var(--primary); }
 .vai-gain output { min-width: 36px; color: var(--text); font-variant-numeric: tabular-nums; text-align: right; }
 
+.vai-language { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-size: 12px; }
+.vai-language > span { white-space: nowrap; }
+.vai-language select { flex: 1; min-width: 0; }
+.vai-language__hint { margin: -4px 0 0; color: var(--text-muted); font-size: 12px; }
+
 .vai-transcript { flex: 1 1 0; min-height: 120px; }
 .vai-search { flex: none; padding: 8px 12px 0; }
 .vai-search .vai-input { width: 100%; }

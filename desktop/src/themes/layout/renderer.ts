@@ -12,7 +12,16 @@
  *   • Loops pause while the theme is hidden; the stage is visibility:hidden.
  *   • Text auto-fit is a bounded binary search (≤ 10 measurements) per change.
  */
-import { modeSwitchFrames } from "./modeSwitch";
+import {
+  MODE_SWITCH_EASING,
+  MODE_SWITCH_MS,
+  MODE_SWITCH_TEXT_IN_AT_MS,
+  MODE_SWITCH_TEXT_OUT_MS,
+  clampRect,
+  clipToRect,
+  unionRect,
+  type ScreenRect,
+} from "./modeSwitch";
 import {
   isSplitPreset,
   layerKeyframes,
@@ -218,8 +227,6 @@ function nextFrame(): Promise<void> {
  */
 const QUICK_SWAP_OUT_MS = 100;
 const QUICK_SWAP_IN_MS = 220;
-/** Fast resize (shrink to the bottom / grow from the bottom) on a Full <-> Lower third switch. */
-const MODE_SWITCH_RESIZE_MS = 190;
 /** Stage fade used on a mode switch when the layers have no out animation. */
 const MODE_SWITCH_FALLBACK_FADE_MS = 220;
 
@@ -363,7 +370,14 @@ export class ThemeRenderer {
   /** Builds the layer DOM. No-op when the layout hasn't changed. */
   setLayout(layout: ThemeLayout): boolean {
     const nextHash = hashLayout(layout);
-    if (nextHash === this.hash) return false;
+    if (nextHash === this.hash) {
+      // Back to the look that is already here: a queued switch away from it is out of date.
+      if (this.pending?.kind === "switch") this.pending = null;
+      return false;
+    }
+    // The same update often arrives twice (OBS event, then the page's own re-read). While a switch to
+    // this very layout is waiting its turn, the repeat must not cut straight to it.
+    if (this.pending?.kind === "switch" && hashLayout(this.pending.layout) === nextHash) return false;
     const wasVisible = this.visibleState;
     this.layoutEpoch++;
     // An explicit layout change replaces a queued mode switch.
@@ -396,7 +410,8 @@ export class ThemeRenderer {
 
   /** Show content. Animates in from hidden, or swaps content while visible. Calls are coalesced. */
   show(content: ThemeContent): Promise<void> {
-    this.pending = { kind: "show", content };
+    // A switch that has not started yet keeps its animation and just takes the newer words.
+    this.pending = this.pending?.kind === "switch" ? { ...this.pending, content } : { kind: "show", content };
     return this.drain();
   }
 
@@ -417,8 +432,8 @@ export class ThemeRenderer {
   }
 
   /**
-   * Mode switch (Full <-> Lower third): play the current layout out, build the
-   * new layout while nothing is on screen, then play the new one in. With
+   * Mode switch (Full <-> Lower third): the full screen collapses into the
+   * lower third, or grows out of it (see runSwitch). With
    * nothing visible, or an unchanged layout, this is just setLayout + show.
    */
   switchLayout(layout: ThemeLayout, content?: ThemeContent | null): Promise<void> {
@@ -621,27 +636,113 @@ export class ThemeRenderer {
     return total > maxMs ? maxMs / total : 1;
   }
 
-  /** Set by a mode switch; the next entrance fades the stage in if the layers have no in animation. */
-  private fadeInNext = false;
-
+  /**
+   * Full <-> Lower third. Both looks are on screen for a moment: the full screen panel collapses down
+   * into the lower third's bar, or grows up out of it, while the words fade out and the new ones come in.
+   * Nothing is squashed and the screen is never empty in between.
+   */
   private async runSwitch(layout: ThemeLayout, content: ThemeContent | null) {
-    const epoch = this.layoutEpoch;
-    // Keep a live mode switch snappy even if the theme's out is long.
-    if (this.visibleState) {
-      // Full <-> Lower third: the leaving layout shrinks down to the bottom edge.
-      await finished([
-        this.animate(this.stage, modeSwitchFrames(this.stage.style.transform, "out"), { duration: MODE_SWITCH_RESIZE_MS, easing: "cubic-bezier(.4,0,1,1)", fill: "forwards" }),
-      ]);
+    if (!this.visibleState || !this.layout) {
+      this.setLayout(layout);
+      if (content) await this.runShow(content);
+      return;
     }
-    // Something else set a newer layout while we were fading out: it owns the stage now.
-    if (this.layoutEpoch !== epoch) return;
+    const oldFormat = this.layout.format;
+    const oldStage = this.stage;
+    const oldNodes = this.nodes;
     this.cancelRunning();
     this.stopLoops();
-    this.stage.classList.remove("is-visible");
+
+    // Build the new look on its own stage. The old one stays on air until the new one is ready.
+    const stage = this.doc.createElement("div");
+    stage.className = "mtl-stage";
+    this.root.appendChild(stage);
+    this.stage = stage;
+    this.nodes = [];
     this.visibleState = false;
-    this.setLayout(layout);
-    this.fadeInNext = true;
-    if (content) await this.runShow(content);
+    const anims: Animation[] = [];
+    try {
+      this.setLayout(layout);
+      if (!this.opts.fillViewport) this.rescale();
+      const epoch = this.layoutEpoch;
+      if (content) {
+        this.content = content;
+        this.applyAllContent(content);
+      }
+      await this.withTimeout(this.preload);
+      if (this.layoutEpoch !== epoch) {
+        // A newer layout took over while this one was loading: just show that.
+        if (this.content) this.pending ??= { kind: "show", content: this.content };
+        return;
+      }
+
+      const nodes = this.nodes;
+      const words = nodes.filter((n) => n.layer.type === "text");
+      for (const n of words) n.pos.style.visibility = "hidden";
+      const toLower = layout.format === "lower-third";
+      const collapses = oldFormat !== layout.format;
+      const screen = this.root.getBoundingClientRect();
+      const bar = collapses ? this.barRect(toLower ? nodes : oldNodes, screen) : null;
+      const big = toLower ? oldStage : stage;
+      const timing = { duration: MODE_SWITCH_MS, easing: MODE_SWITCH_EASING, fill: "both" as const };
+      const linear = { duration: MODE_SWITCH_MS, easing: "linear", fill: "both" as const };
+
+      for (const n of oldNodes) {
+        if (n.layer.type !== "text" || n.empty) continue;
+        anims.push(n.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: MODE_SWITCH_TEXT_OUT_MS, easing: "ease-out", fill: "both" }));
+      }
+      if (bar) {
+        const origin = big.getBoundingClientRect();
+        const scale = origin.width / DESIGN_WIDTH || 1;
+        const open = clipToRect(screen, origin, scale);
+        const closed = clipToRect(bar, origin, scale);
+        anims.push(big.animate([{ clipPath: toLower ? open : closed }, { clipPath: toLower ? closed : open }], timing));
+      }
+      // The full screen look is on top both ways. Going down, the bar is already solid underneath
+      // before the panel above it fades, so what is behind the graphics never flashes through.
+      if (toLower) oldStage.style.zIndex = "1";
+      else stage.style.zIndex = "1";
+      anims.push(oldStage.animate(toLower
+        ? [{ opacity: 1 }, { opacity: 1, offset: 0.7 }, { opacity: 0 }]
+        : [{ opacity: 1 }, { opacity: 1, offset: 0.4 }, { opacity: 0, offset: 0.8 }, { opacity: 0 }], linear));
+      anims.push(stage.animate(toLower
+        ? [{ opacity: 0 }, { opacity: 0, offset: 0.35 }, { opacity: 1, offset: 0.65 }, { opacity: 1 }]
+        : [{ opacity: 0 }, { opacity: 1, offset: 0.25 }, { opacity: 1 }], linear));
+      stage.classList.add("is-visible");
+      this.visibleState = true;
+      this.startLoops();
+
+      const wordsIn = new Promise<void>((resolve) => setTimeout(resolve, MODE_SWITCH_TEXT_IN_AT_MS)).then(async () => {
+        for (const n of words) n.pos.style.visibility = "";
+        if (this.layoutEpoch !== epoch) return;
+        // Skip the theme's own waiting time: it was meant for the panel, which is already here.
+        const entering = words.filter((n) => !n.empty);
+        const wait = Math.min(...entering.map((n) => n.layer.in.delay), Infinity);
+        const started: Animation[] = [];
+        for (const n of entering) {
+          started.push(...this.animateNode(n, { ...n.layer.in, delay: n.layer.in.delay - wait }, "in", 1));
+        }
+        await finished(started);
+      });
+      await finished(anims);
+      oldStage.remove();
+      for (const a of anims) a.cancel();
+      stage.style.zIndex = "";
+      await wordsIn;
+    } finally {
+      oldStage.remove();
+      for (const n of this.nodes) n.pos.style.visibility = "";
+    }
+  }
+
+  /** Where a lower third sits on the screen: its panels, or its words when it has no panel. */
+  private barRect(nodes: LayerNode[], screen: ScreenRect): ScreenRect {
+    const rectsOf = (list: LayerNode[]) => list
+      .filter((n) => !n.empty && !isFullFrameBackground(n.layer))
+      .map((n) => clampRect(n.el.getBoundingClientRect(), screen));
+    return unionRect(rectsOf(nodes.filter((n) => n.layer.type === "box" || n.layer.type === "image")))
+      ?? unionRect(rectsOf(nodes))
+      ?? { ...clampRect(screen, screen), top: screen.top + (screen.bottom - screen.top) * 0.75 };
   }
 
   /** Play the whole layout out within `maxMs`; with no out animation set, fade the stage instead of cutting. */
@@ -1383,12 +1484,6 @@ export class ThemeRenderer {
     this.stage.classList.add("is-visible");
     const wasVisible = this.visibleState;
     this.visibleState = true;
-    // After a mode switch the new layout grows up from the bottom edge.
-    const resizeIn = this.fadeInNext && !wasVisible;
-    this.fadeInNext = false;
-    if (resizeIn) {
-      this.animate(this.stage, modeSwitchFrames(this.stage.style.transform, "in"), { duration: MODE_SWITCH_RESIZE_MS, easing: "cubic-bezier(0,0,.2,1)" });
-    }
     // Cancel any held "out" frames on these nodes so the in starts clean.
     this.cancelOn(nodes);
     const anims: Animation[] = [];

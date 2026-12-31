@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { themeCardLooks } from "./themeCardLooks";
 import { useTranslation } from "react-i18next";
 import Icon from "../components/Icon";
@@ -40,6 +40,9 @@ import {
 import { useThemeCreateGate } from "../hooks/useThemeCreateGate";
 import { lockedThemeMessage, planLockedThemeIds } from "../themes/planLocks";
 import { fuzzyMatch } from "../services/fuzzySearch";
+import { importThemeFile } from "../themes/themeBundle";
+import { THEME_FILE_ACCEPT, pickThemeFile, themeFileFromPath, type ThemeFilePick } from "../themes/themeFileDrop";
+import { useFileDropZone } from "../hooks/useFileDropZone";
 
 // ---------------------------------------------------------------------------
 // Types
@@ -152,6 +155,25 @@ function themePreviewBackground(theme: BibleTheme): string {
     return `rgba(7, 12, 22, 0.4) url(${backgroundImage}) center/cover`;
   }
   return theme.settings.backgroundColor;
+}
+
+const HOWTO_COLLAPSED_KEY = "mce-themes-howto-collapsed";
+
+function loadHowToOpen(): boolean {
+  try {
+    return localStorage.getItem(HOWTO_COLLAPSED_KEY) !== "true";
+  } catch {
+    return true;
+  }
+}
+
+interface ImportNotice {
+  tone: "warning" | "danger";
+  title: string;
+  text: string;
+  lines?: string[];
+  /** Imported with warnings: opens in the editor once the notice is closed. */
+  theme?: BibleTheme;
 }
 
 export default function ProductionThemeSettingsPage() {
@@ -443,6 +465,101 @@ export default function ProductionThemeSettingsPage() {
     }
   }, [duplicating, pendingDuplicateTheme, persistSettings, settings, themeGate, themes, t]);
 
+  // ---------------------------------------------------------------------------
+  // Import a theme (button, or a file dropped anywhere on the page)
+  // ---------------------------------------------------------------------------
+
+  const [importing, setImporting] = useState(false);
+  const importBusyRef = useRef(false);
+  const importInputRef = useRef<HTMLInputElement>(null);
+  const [importNotice, setImportNotice] = useState<ImportNotice | null>(null);
+
+  const openInEditor = (theme: BibleTheme) => {
+    setEditingTheme(theme);
+    setShowCreator(true);
+  };
+
+  const importTheme = async <T,>(pick: ThemeFilePick<T>, toFile: (item: T) => File | Promise<File>) => {
+    if (importBusyRef.current) return;
+    const failedTitle = t("themes.importFailedTitle", "Couldn't import the theme");
+    if (pick.status !== "ok") {
+      setImportNotice({
+        tone: "danger",
+        title: failedTitle,
+        text: pick.status === "too-many"
+          ? t("themes.importOneAtATime", "Import one theme at a time.")
+          : t("themes.importNotATheme", "This is not a theme file. Choose a .zip or .json theme exported from MakeChurchEazy."),
+      });
+      return;
+    }
+    importBusyRef.current = true;
+    setImporting(true);
+    try {
+      if (!(await themeGate.guard())) return;
+      const { theme, warnings } = await importThemeFile(await toFile(pick.item));
+      // Saved before the editor opens, so closing the editor doesn't lose the theme.
+      await saveCustomTheme(theme);
+      const nextThemes = sortThemesForDisplay([...themes, theme]);
+      setThemes(nextThemes);
+      try {
+        await persistSettings(
+          alignSettingsToThemes(settings, nextThemes),
+          t("themes.themeImported", { name: theme.name, defaultValue: `Imported ${theme.name}` }),
+          nextThemes,
+        );
+      } catch (err) {
+        console.error("[ProductionThemeSettingsPage] Failed to sync production settings after theme import:", err);
+        setStatus({ tone: "error", text: t("themes.themeSavedSyncFailed", "Theme saved, but failed to sync") });
+      }
+      if (warnings.length > 0) {
+        setImportNotice({
+          tone: "warning",
+          title: t("themes.importProblemTitle", "Theme imported, with a problem"),
+          text: t("themes.importProblemText", { name: theme.name, defaultValue: `${theme.name} is in My Themes, but something is missing:` }),
+          lines: warnings,
+          theme,
+        });
+      } else {
+        openInEditor(theme);
+      }
+    } catch (err) {
+      console.error("[ProductionThemeSettingsPage] Failed to import theme:", err);
+      setImportNotice({
+        tone: "danger",
+        title: failedTitle,
+        text: err instanceof Error ? err.message : t("themes.importUnreadable", "This file could not be read."),
+      });
+    } finally {
+      importBusyRef.current = false;
+      setImporting(false);
+    }
+  };
+
+  const importFiles = (files: File[]) => void importTheme(pickThemeFile(files, (file) => file.name), (file) => file);
+
+  const closeImportNotice = () => {
+    const theme = importNotice?.theme;
+    setImportNotice(null);
+    if (theme) openInEditor(theme);
+  };
+
+  const { dragging: draggingTheme, dropProps } = useFileDropZone({
+    enabled: !loading && !showCreator,
+    onFiles: importFiles,
+    onPaths: (paths) => void importTheme(pickThemeFile(paths, (path) => path), themeFileFromPath),
+  });
+
+  const [howToOpen, setHowToOpen] = useState(loadHowToOpen);
+  const toggleHowTo = () => {
+    const open = !howToOpen;
+    setHowToOpen(open);
+    try {
+      localStorage.setItem(HOWTO_COLLAPSED_KEY, open ? "false" : "true");
+    } catch {
+      // Only a convenience; ignore blocked storage.
+    }
+  };
+
   const startCustomising = async (theme: BibleTheme) => {
     if (lockedThemeIds.has(theme.id)) {
       themeGate.promptLocked(lockedThemeMessage(themeGate.themeLimit));
@@ -678,7 +795,7 @@ export default function ProductionThemeSettingsPage() {
   }
 
   return (
-    <div className="app-page production-page">
+    <div className="app-page production-page" {...dropProps}>
       <div className="app-page__inner">
         <header className="app-page__header production-theme-header">
           <div className="app-page__header-copy">
@@ -748,12 +865,52 @@ export default function ProductionThemeSettingsPage() {
         {/* Ready-made themes — every built-in, so people can go live without   */}
         {/* designing anything, then My Themes (their own and customised ones). */}
         {/* ════════════════════════════════════════════════════════════════════ */}
+        <section className="production-panel production-theme-import" aria-labelledby="theme-import-title">
+          <div>
+            <h2 id="theme-import-title" className="production-theme-howto__title">
+              {t("themes.importTitle", "Import a theme")}
+            </h2>
+            <p className="production-theme-import__text">
+              {t("themes.importText", "Drag a theme file (.zip or .json) anywhere onto this page, or choose one from your computer. It opens ready to edit.")}
+            </p>
+          </div>
+          <input
+            ref={importInputRef}
+            type="file"
+            accept={THEME_FILE_ACCEPT}
+            hidden
+            onChange={(event) => {
+              const files = Array.from(event.target.files ?? []);
+              event.target.value = ""; // so the same file can be chosen again
+              if (files.length > 0) importFiles(files);
+            }}
+          />
+          <button
+            type="button"
+            className="production-btn production-btn--ghost"
+            disabled={importing}
+            onClick={() => importInputRef.current?.click()}
+          >
+            <Icon name="upload_file" size={16} />
+            {importing ? t("themes.importing", "Importing…") : t("themes.importChooseFile", "Choose file")}
+          </button>
+        </section>
+
         {/* How a theme gets from this page to the Dock. */}
         <section className="production-panel production-theme-howto" aria-labelledby="theme-howto-title">
           <h2 id="theme-howto-title" className="production-theme-howto__title">
-            {t("themes.howToTitle", "How themes reach the Dock")}
+            <button
+              type="button"
+              className="production-theme-howto__toggle"
+              aria-expanded={howToOpen}
+              aria-controls="theme-howto-steps"
+              onClick={toggleHowTo}
+            >
+              {t("themes.howToTitle", "How themes reach the Dock")}
+              <Icon name={howToOpen ? "expand_less" : "expand_more"} size={16} />
+            </button>
           </h2>
-          <ol className="production-theme-howto__steps">
+          <ol id="theme-howto-steps" className="production-theme-howto__steps" hidden={!howToOpen}>
             <li className="production-theme-howto__step">
               <span className="production-theme-howto__num" aria-hidden="true">1</span>
               <span>
@@ -941,7 +1098,37 @@ export default function ProductionThemeSettingsPage() {
           </section>
         )}
 
+        {draggingTheme && (
+          <div className="production-theme-drop" role="status">
+            <div className="production-theme-drop__message">
+              <Icon name="upload_file" size={24} />
+              {t("themes.importDrop", "Drop the theme to import it")}
+            </div>
+          </div>
+        )}
+
         {/* ── Modals ── */}
+        <ModalDialog
+          open={importNotice !== null}
+          tone={importNotice?.tone}
+          icon={<Icon name="warning" size={26} />}
+          title={importNotice?.title ?? ""}
+          onClose={closeImportNotice}
+          extra={importNotice?.lines?.length ? (
+            <ul className="production-theme-import__problems">
+              {importNotice.lines.map((line) => <li key={line}>{line}</li>)}
+            </ul>
+          ) : undefined}
+          actions={[{
+            label: importNotice?.theme ? t("themes.importOpenEditor", "Open editor") : t("themes.importOk", "OK"),
+            variant: "primary",
+            autoFocus: true,
+            onClick: closeImportNotice,
+          }]}
+        >
+          {importNotice?.text}
+        </ModalDialog>
+
         {themeGate.modal}
         {showCreator && (
           <ThemeCreatorModal

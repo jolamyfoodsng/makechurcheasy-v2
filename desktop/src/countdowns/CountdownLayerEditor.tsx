@@ -6,7 +6,7 @@
  * clocks and rundown timers; the preview bar lets you try each.
  */
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link2, Pause, Play, Redo2, Save, Send, Undo2 } from "../components/icons/NativeIcons";
+import { Download, Link2, Pause, Play, Redo2, Save, Send, Undo2 } from "../components/icons/NativeIcons";
 import ThemeLayoutPreview from "../themes/layout/ThemeLayoutPreview";
 import LayerPanel from "../themes/layout/editor/LayerPanel";
 import LayerCanvasOverlay from "../themes/layout/editor/LayerCanvasOverlay";
@@ -26,6 +26,8 @@ import type { CountdownConfig } from "./types";
 interface Props {
   design: CountdownConfig & { layout: ThemeLayout };
   onChange: (updates: Partial<CountdownConfig>) => void;
+  /** Save the countdown as a file that can be imported on another computer. */
+  onExport: () => void;
 }
 
 type Tab = "design" | "timer";
@@ -63,7 +65,7 @@ function DurationInput({ value, onCommit, allowZero }: { value: number; onCommit
   );
 }
 
-export default function CountdownLayerEditor({ design, onChange }: Props) {
+export default function CountdownLayerEditor({ design, onChange, onExport }: Props) {
   const layout = design.layout;
   const [tab, setTab] = useState<Tab>("design");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -277,6 +279,7 @@ export default function CountdownLayerEditor({ design, onChange }: Props) {
             <button type="button" style={{ ...btn, opacity: undoStack.length ? 1 : 0.4 }} disabled={!undoStack.length} onClick={undo} title="Undo"><Undo2 size={14} /></button>
             <button type="button" style={{ ...btn, opacity: redoStack.length ? 1 : 0.4 }} disabled={!redoStack.length} onClick={redo} title="Redo"><Redo2 size={14} /></button>
             <button type="button" style={btn} onClick={handleSave}><Save size={14} /> {saved ? "Saved" : "Save"}</button>
+            <button type="button" style={btn} onClick={onExport} title="Save this countdown as a file you can import on another computer"><Download size={14} /> Export</button>
             <button type="button" style={btn} onClick={handleCopyLink} title="Copy a link to paste into an OBS Browser source"><Link2 size={14} /> Copy OBS link</button>
             <button type="button" style={btn} onClick={() => handleObs(false)} title="Add to the OBS Preview scene"><Send size={14} /> To OBS Preview</button>
             <button type="button" style={{ ...btn, background: "var(--primary)", border: "none", color: "#fff" }} onClick={() => handleObs(true)} title="Add to the live OBS Program scene"><Send size={14} /> To OBS Program</button>

@@ -192,10 +192,10 @@ export default function ScheduleDock(props: ScheduleDockProps) {
       {props.only !== "history" && (
         <header className="st-dock__head">
           {props.only === "schedule" ? (
-            <strong className="st-dock__title">Schedule</strong>
+            <strong className="st-dock__title">Service queue</strong>
           ) : (
             <div className="st-tabs st-tabs--pill" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === "schedule"} className={tab === "schedule" ? "is-on" : ""} onClick={() => onTab("schedule")}>Schedule</button>
+              <button type="button" role="tab" aria-selected={tab === "schedule"} className={tab === "schedule" ? "is-on" : ""} onClick={() => onTab("schedule")}>Service queue</button>
               <button type="button" role="tab" aria-selected={tab === "history"} className={tab === "history" ? "is-on" : ""} onClick={() => onTab("history")}>History</button>
             </div>
           )}

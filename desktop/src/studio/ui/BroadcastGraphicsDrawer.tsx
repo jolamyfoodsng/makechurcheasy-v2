@@ -13,7 +13,7 @@
  * the output page, so In / Out animations are the real ones.
  */
 import { fuzzyFilter } from "../../services/fuzzySearch";
-import { memo, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Bookmark, Eye, Loader2, MoreHorizontal, Pause, Pencil, Play, Repeat, RotateCcw, Search, Send, Square, Trash2, X } from "../../components/icons/NativeIcons";
 import type { LowerThirdTheme, LTVariable } from "../../lowerthirds/types";
@@ -66,6 +66,12 @@ interface Props {
   onProject: (graphic: ProjectedGraphic) => void;
   /** Play the out animation and take it off the screen. */
   onClose: () => void;
+  /** Studio Graphics tab: where the editor is drawn (under the screens). */
+  editorHost?: HTMLElement | null;
+  /** The graphic being edited, to draw over Preview. */
+  onDraft?: (draft: { html: string; sandbox: string } | null) => void;
+  /** Filled with "show the graphic being edited". */
+  showRef?: { current: (() => void) | null };
 }
 
 interface Entry {
@@ -162,7 +168,8 @@ function loadShow(): ShowOpts {
 
 const asBroadcast = (theme: LowerThirdTheme) => theme as unknown as BroadcastTheme;
 
-function BroadcastGraphicsDrawer({ mode: initialMode = "all", live, onProject, onClose }: Props) {
+function BroadcastGraphicsDrawer(props: Props) {
+  const { mode: initialMode = "all", live, onProject, onClose } = props;
   const [mode, setMode] = useState<"all" | "mine">(initialMode);
   const [version, setVersion] = useState(0);
   const [category, setCategory] = useState("all");
@@ -420,7 +427,22 @@ function BroadcastGraphicsDrawer({ mode: initialMode = "all", live, onProject, o
   }, [editing]);
 
   const editValues = editing ? valuesFor(editing) : {};
+  // Studio Graphics tab: the graphic being edited is drawn over Preview, and Show overlay lives there.
+  const { onDraft, showRef } = props;
+  const draftKey = editing ? JSON.stringify([editing.key, editValues]) : "";
+  useEffect(() => {
+    if (!onDraft) return undefined;
+    onDraft(editing ? {
+      html: buildThemePreviewHtml(asBroadcast(editing.theme), { customVariables: editValues, backdrop: "transparent" }),
+      sandbox: obsPreviewSandbox(asBroadcast(editing.theme)),
+    } : null);
+    return () => onDraft(null);
+  }, [draftKey, onDraft]);
+  if (showRef) showRef.current = editing ? () => project(editing) : null;
+
   const openPreview = (key: string) => { setPreviewKey(key); setPlayKey((k) => k + 1); };
+
+  const placeEditor = (node: ReactNode) => (props.editorHost ? createPortal(node, props.editorHost) : node);
 
   return (
     <div className="st-bg">
@@ -459,7 +481,7 @@ function BroadcastGraphicsDrawer({ mode: initialMode = "all", live, onProject, o
             const isLive = live?.id === entry.key;
             return (
               <div key={entry.key} className={`st-bg__card${isLive ? " is-live" : ""}${editKey === entry.key ? " is-editing" : ""}${a.usable ? "" : " is-locked"}`}>
-                <button type="button" className="st-bg__thumb" onClick={() => openPreview(entry.key)} disabled={!a.usable} aria-label={`Preview ${entry.name}`}>
+                <button type="button" className="st-bg__thumb" onClick={() => (props.onDraft ? setEditKey(entry.key) : openPreview(entry.key))} disabled={!a.usable} aria-label={`Preview ${entry.name}`}>
                   <LazyPreviewFrame
                     title={entry.name}
                     cacheKey={JSON.stringify([entry.key, version, entry.preset])}
@@ -492,7 +514,7 @@ function BroadcastGraphicsDrawer({ mode: initialMode = "all", live, onProject, o
           })}
         </div>
 
-        {editing && (
+        {editing && placeEditor(
           <aside className="st-bg__edit" aria-label={`Edit ${editing.name}`}>
             <header className="st-bg__edithead">
               <input

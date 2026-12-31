@@ -10,14 +10,11 @@
  *  Compare   (Bible) the previewed verse in every installed translation (button in the Bible bar).
  */
 import { useEffect, useRef, useState } from "react";
-import TextSettingsCard from "./TextSettingsCard";
-import type { StudioTextLook } from "../textLook";
 import { CalendarPlus, Check, ChevronDown, ChevronLeft, ChevronRight, Eye, Zap, Expand, Image as ImageIcon, Monitor, MonitorOff, MonitorPlay, PanelBottom, Pencil, Square, X } from "../../components/icons/NativeIcons";
 import LiveMonitor from "./LiveMonitor";
 import StudioModal from "./StudioModal";
 import StudioMenu, { menuAt, type StudioMenuState } from "./StudioMenu";
-import type { BibleTheme } from "../../bible/types";
-import { slideLabel, type StudioCameraLayout, type StudioMode, type StudioScreen, type StudioSlide, type StudioTransition } from "../studioEngine";
+import { slideLabel, type StudioCameraLayout, type StudioMode, type StudioScreen, type StudioSlide } from "../studioEngine";
 
 /** The camera as drawn on a monitor: the Studio's own picture, so the camera is opened only once. */
 export interface CamOverlay {
@@ -69,6 +66,26 @@ export function ScaledFrame({ src, title, cam }: { src: string; title: string; c
   );
 }
 
+/** The graphic being edited, drawn over Preview at 1920x1080 before it is shown. */
+function DraftOverlay({ html, sandbox }: { html: string; sandbox: string }) {
+  const boxRef = useRef<HTMLDivElement>(null);
+  const [scale, setScale] = useState(0.2);
+  useEffect(() => {
+    const box = boxRef.current;
+    if (!box) return undefined;
+    const update = () => setScale(Math.max(0.05, box.clientWidth / 1920));
+    update();
+    const observer = new ResizeObserver(update);
+    observer.observe(box);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <div ref={boxRef} className="st2-draft">
+      <iframe title="Graphic preview" sandbox={sandbox} srcDoc={html} tabIndex={-1} style={{ transform: `scale(${scale})` }} />
+    </div>
+  );
+}
+
 export type PreviewTab = "preview" | "alternate";
 
 export interface CompareRow {
@@ -96,19 +113,6 @@ interface PreviewPanelProps {
   onAlternateMode: (mode: StudioMode) => void;
   /** Bible / Worship / Notes have looks; pictures and videos don't. */
   hasLook: boolean;
-  currentTheme: BibleTheme | null;
-  onOpenThemes: () => void;
-  transition: StudioTransition;
-  onTransition: (value: StudioTransition) => void;
-  textScale: number;
-  onTextScale: (percent: number) => void;
-  textBold: boolean;
-  textItalic: boolean;
-  onTextBold: (on: boolean) => void;
-  onTextItalic: (on: boolean) => void;
-  /** Colour, shadow, alignment and background on top of the theme. */
-  textLook: StudioTextLook;
-  onTextLook: (patch: Partial<StudioTextLook>) => void;
   onMonitorMenu: (feed: "preview" | "program" | "alt", event: React.MouseEvent<HTMLDivElement>) => void;
   /** Playback bars for the video / sound on the screen (shown under the screen). */
   playback?: React.ReactNode;
@@ -131,37 +135,25 @@ interface PreviewPanelProps {
   onLogo: () => void;
   canSchedule: boolean;
   onSchedule: () => void;
-  /** The next schedule item, shown as a one-click button ("N" key). Hidden while the Schedule is open. */
-  nextLabel?: string;
-  onNextItem?: () => void;
   /** The camera as arranged in Preview, and as it is on the screen now. */
   previewCam?: CamOverlay;
   liveCam?: CamOverlay;
   /** The camera card: sits under the Show Bible / Text card. */
   cameraCard?: React.ReactNode;
-  /** The Theme card: sits next to Text Settings. */
-  themeCard?: React.ReactNode;
   /** "What's on the screen" (Bible / Camera / Camera + lower third). Replaces the words switch and look tiles. */
   scenePicker?: React.ReactNode;
-  /** Media and Docs fill the screen on their own: no "What's on the screen" card there. */
-  hideWordsCard?: boolean;
   /** A broadcast graphic is on the screen: shown above the picker with a button to take it off. */
   graphicLive?: { name: string } | null;
   onCloseGraphic?: () => void;
-  /** "Show Bible / Lyrics / Text": the words are on the screen or hidden. */
-  wordsOn: boolean;
-  /** The camera is off, so Show Bible / Text stays on and its switch is disabled. */
-  wordsLocked?: boolean;
-  onWords: (on: boolean) => void;
-  wordsLabel: string;
-  /** More under the Display / Camera row (the theme strip). */
-  children?: React.ReactNode;
   /** A document page is showing: the mouse wheel over the monitor scrolls it (deltaY in pixels). */
   onWheelScroll?: (deltaY: number) => void;
   /** A tall page fills the screen: a scrollbar on the monitor moves it on the Preview and on the Output together (0 top, 100 bottom). */
   pageScroll?: { value: number; onChange: (percent: number) => void } | null;
-  /** Opens the logo settings (choose, size, background). */
-  onEditLogo?: () => void;
+  /** The Quick edits panel under the screens is open. */
+  quickOpen: boolean;
+  onQuickEdits: () => void;
+  /** Graphics tab: the two big buttons show / hide the overlay instead of sending slides. */
+  overlay?: { onShow: () => void; onHide: () => void; canShow: boolean; canHide: boolean; draft: { html: string; sandbox: string } | null };
 }
 
 /** A slim vertical scrollbar drawn over the monitor. Drag the thumb or click the track. */
@@ -200,15 +192,13 @@ function PageScroller({ value, onChange }: { value: number; onChange: (percent: 
 const slideName = slideLabel;
 
 export default function PreviewPanel(props: PreviewPanelProps) {
-  const { tab, onTab, previewSlide, liveSlide, screen, hasLook } = props;
+  const { tab, onTab, previewSlide, liveSlide, screen } = props;
   const [max, setMax] = useState(false);
   const [menu, setMenu] = useState<StudioMenuState | null>(null);
 
   const liveText = screen === "black" ? "Black screen" : screen === "logo" ? "Logo" : slideName(liveSlide) || "Nothing on the screen";
   const hasLive = Boolean(liveSlide) || screen !== "live";
   const onAir = hasLive || Boolean(props.liveCam?.enabled);
-  // Words off: the look (Full Screen / Lower Third, Fade / Cut, text size) has nothing to do.
-  const wordsOff = !props.wordsOn;
   const isAlternate = tab === "alternate" && props.alternateOpen;
   const isLiveFeed = isAlternate;
   const showFrame = true;
@@ -226,80 +216,111 @@ export default function PreviewPanel(props: PreviewPanelProps) {
     ]));
   };
 
-  return (
-    <section className="st-preview st-lo" aria-label="Studio screen">
-      <div className="st-lo__head">
-        <div className="st-lo__feedtabs" role="tablist" aria-label="Studio output preview">
-          <button type="button" role="tab" aria-selected={!isAlternate} className={!isAlternate ? "is-on" : ""} onClick={() => onTab("preview")} title="Preview the next slide">
-            <Eye size={14} /><span>Preview</span>
-          </button>
-          {props.alternateOpen && (
-            <button type="button" role="tab" aria-selected={isAlternate} className={isAlternate ? "is-on" : ""} onClick={() => onTab("alternate")} title="Alternate output">
-              <MonitorPlay size={14} /><span>Alternate</span>
-            </button>
-          )}
-        </div>
-        <div className="st-lo__logogrp">
-          <button type="button" className={`st-lo__logo st-lo__black${props.blackOn ? " is-on" : ""}`} onClick={props.onBlack} aria-pressed={props.blackOn} title={props.blackOn ? "Show the content again (Alt+B)" : "Make the screen black (Alt+B)"}>
-            <Square size={13} /> <span>Black</span>
-          </button>
-          <button type="button" className={`st-lo__logo${props.logoOn ? " is-on" : ""}`} onClick={props.onLogo} aria-pressed={props.logoOn} title={props.logoOn ? "Hide the church logo" : "Show the church logo on the screen"}>
-            <ImageIcon size={13} /> <span>Logo</span>
-          </button>
-          {props.onEditLogo && (
-            <button type="button" className="st-lo__logo st-lo__logoedit" onClick={props.onEditLogo} title="Edit the logo: choose a picture, size and background" aria-label="Edit the logo">
-              <Pencil size={12} /> <span>Edit</span>
-            </button>
-          )}
-        </div>
-      </div>
+  const overlay = props.overlay;
+  const cameraScene = Boolean(props.previewCam?.enabled && props.previewCam.layout !== "hidden");
 
-      <div className="st-preview__stage st-stage2">
-        {showFrame && (
+  return (
+    <section className="st-preview st-lo st2-stage" aria-label="Studio screen">
+      <div className="st2-screens">
+        <div className="st2-screen">
+          <div className="st2-screen__head">
+            <div className="st-lo__feedtabs" role="tablist" aria-label="Studio output preview">
+              <button type="button" role="tab" aria-selected={!isAlternate} className={!isAlternate ? "is-on" : ""} onClick={() => onTab("preview")} title="Preview the next slide">
+                Preview
+              </button>
+              {props.alternateOpen && (
+                <button type="button" role="tab" aria-selected={isAlternate} className={isAlternate ? "is-on" : ""} onClick={() => onTab("alternate")} title="Alternate output">
+                  Alternate
+                </button>
+              )}
+            </div>
+            <span className="st2-screen__name">{isAlternate ? liveText : slideName(previewSlide) || "Only you"}</span>
+            <button type="button" className="st-iconbtn st-iconbtn--sm" disabled={!props.canSchedule} onClick={props.onSchedule} title="Add to Service queue" aria-label="Add to Service queue"><CalendarPlus size={14} /></button>
+            <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => setMax(true)} title="Bigger view" aria-label="Bigger view"><Expand size={14} /></button>
+          </div>
           <div className={`st-monitor${isLiveFeed ? " is-output" : ""}`} onWheel={props.onWheelScroll ? (e) => props.onWheelScroll?.(e.deltaY) : undefined} onContextMenu={(e) => props.onMonitorMenu(contextFeed, e)}>
             <ScaledFrame title={frameTitle} src={frameUrl} cam={isLiveFeed ? props.liveCam : props.previewCam} />
+            {overlay?.draft && !isAlternate && <DraftOverlay html={overlay.draft.html} sandbox={overlay.draft.sandbox} />}
             {props.pageScroll && <PageScroller value={props.pageScroll.value} onChange={props.pageScroll.onChange} />}
             {isLiveFeed && !hasLive && !props.liveCam?.enabled && (
               <span className="st-livemini__empty" aria-label="Nothing live yet"><MonitorOff size={22} /></span>
             )}
-            <div className="st-monitor__label">
-              {isLiveFeed ? <span className="st-tag st-tag--live">LIVE</span> : <span className="st-tag st-tag--prev">PREVIEW</span>}
-              <span className="st-monitor__name">{isLiveFeed ? liveText : slideName(previewSlide) || "Click something to preview it"}</span>
-              {tab === "preview" && <em className="st-monitor__hint">next · not on the screen yet</em>}
-              <span className="st-monitor__tools">
-                <button type="button" className="st-iconbtn st-iconbtn--sm" disabled={!props.canSchedule} onClick={props.onSchedule} title="Add to Schedule" aria-label="Add to Schedule"><CalendarPlus size={14} /></button>
-                <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => setMax(true)} title="Bigger view" aria-label="Bigger view"><Expand size={14} /></button>
-              </span>
+          </div>
+        </div>
+        <div className="st2-screen st2-screen--live">
+          <LiveMonitor url={props.programUrl} cam={props.liveCam} onLiftBlack={props.onBlack} onContextMenu={(e) => props.onMonitorMenu("program", e)} />
+        </div>
+      </div>
+
+      {isAlternate && props.hasLook && (
+        <div className="st-altlook" role="group" aria-label="Alternate output look">
+          <span>Alternate look</span>
+          <button type="button" className={props.alternateMode === "fullscreen" ? "is-on" : ""} aria-pressed={props.alternateMode === "fullscreen"} onClick={() => props.onAlternateMode("fullscreen")} title="Use full screen words on the alternate output">
+            <Monitor size={14} /> Full Screen
+          </button>
+          <button type="button" className={props.alternateMode === "lower-third" ? "is-on" : ""} aria-pressed={props.alternateMode === "lower-third"} onClick={() => props.onAlternateMode("lower-third")} title="Use lower third words on the alternate output">
+            <PanelBottom size={14} /> Lower Third
+          </button>
+        </div>
+      )}
+
+      <div className="st2-actions">
+        {overlay ? (
+          <>
+            <button type="button" className="st2-send" onClick={overlay.onShow} disabled={!overlay.canShow}>
+              <MonitorPlay size={17} /> <span>Show overlay</span>
+            </button>
+            <button type="button" className="st2-clear" onClick={overlay.onHide} disabled={!overlay.canHide}>
+              <X size={16} /> <span>Hide overlay</span>
+            </button>
+          </>
+        ) : (
+          <>
+            <div className="st2-sendwrap">
+              <button type="button" className="st2-send" onClick={props.onGoLive} disabled={!props.canGoLive} title={props.previewFirst ? "Show Preview on the screen (Space)" : "Send to the screen (Space)"}>
+                <Monitor size={17} /> <span>Send to screen</span> <kbd>Space</kbd>
+              </button>
+              <button type="button" className="st2-sendmenu" onClick={openSendMenu} aria-haspopup="menu" aria-label="Send options" title={props.previewFirst ? "Preview first is on. Change it here." : "Show immediately is on. Change it here."}>
+                <ChevronDown size={15} />
+              </button>
             </div>
-          </div>
-        )}
-        <LiveMonitor url={props.programUrl} cam={props.liveCam} onLiftBlack={props.onBlack} onContextMenu={(e) => props.onMonitorMenu("program", e)} />
-        {isAlternate && props.hasLook && (
-          <div className="st-altlook" role="group" aria-label="Alternate output look">
-            <span>Alternate look</span>
-            <button type="button" className={props.alternateMode === "fullscreen" ? "is-on" : ""} aria-pressed={props.alternateMode === "fullscreen"} onClick={() => props.onAlternateMode("fullscreen")} title="Use full screen words on the alternate output">
-              <Monitor size={14} /> Full Screen
+            <button type="button" className="st2-clear" onClick={props.onClear} disabled={!onAir} title="Take everything off the screen (it fades out)">
+              <X size={16} /> <span>Clear screen</span>
             </button>
-            <button type="button" className={props.alternateMode === "lower-third" ? "is-on" : ""} aria-pressed={props.alternateMode === "lower-third"} onClick={() => props.onAlternateMode("lower-third")} title="Use lower third words on the alternate output">
-              <PanelBottom size={14} /> Lower Third
-            </button>
-          </div>
+          </>
         )}
       </div>
 
-      <div className="st-lo__actions st-lo__actions--simple">
-        <div className="st-lo__send st-lo__send--color">
-          <button type="button" className="st-lo__sendmain" onClick={props.onGoLive} disabled={!props.canGoLive} title={props.previewFirst ? "Show Preview on the screen (Space)" : "Send to the screen (Space)"}>
-            <Monitor size={16} /> <span>Send</span> <kbd>Space</kbd>
+      {!overlay && (
+        <div className="st2-display">
+          <button type="button" className="st2-step" onClick={props.onPrev} title="Previous on the screen (Page Up)" aria-label="Previous slide"><ChevronLeft size={15} /></button>
+          <button type="button" className="st2-step" onClick={props.onNext} title="Next on the screen (Page Down)" aria-label="Next slide"><ChevronRight size={15} /></button>
+          {props.scenePicker}
+          <span className="st2-display__gap" />
+          <button type="button" className={`st2-toggle${props.blackOn ? " is-on" : ""}`} onClick={props.onBlack} aria-pressed={props.blackOn} title={props.blackOn ? "Show the content again (Alt+B)" : "Make the screen black (Alt+B)"}>
+            <Square size={14} /> <span>Black</span>
           </button>
-          <button type="button" className="st-lo__sendmenu" onClick={openSendMenu} aria-haspopup="menu" aria-label="Send options" title={props.previewFirst ? "Preview first is on. Change it here." : "Straight to screen is on. Change it here."}>
-            <ChevronDown size={15} />
+          <button type="button" className={`st2-toggle${props.logoOn ? " is-on" : ""}`} onClick={props.onLogo} aria-pressed={props.logoOn} title={props.logoOn ? "Hide the church logo" : "Show the church logo on the screen"}>
+            <ImageIcon size={14} /> <span>Logo</span>
+          </button>
+          <button type="button" className={`st2-toggle${props.quickOpen ? " is-on" : ""}`} onClick={props.onQuickEdits} aria-pressed={props.quickOpen}>
+            <Pencil size={14} /> <span>Quick edits</span>
           </button>
         </div>
-        <button type="button" className="st-lo__clear" onClick={props.onClear} disabled={!onAir} title="Take everything off the screen (it fades out)">
-          <MonitorOff size={15} /> <span>Clear</span>
-        </button>
-      </div>
+      )}
+
+      {!overlay && cameraScene && props.cameraCard}
+      {!overlay && props.notice && <p className="st2-notice" role="status">{props.notice}</p>}
+
+      {props.graphicLive && props.onCloseGraphic && !overlay && (
+        <div className="st-lo__gfx" role="status">
+          <span className="st-lo__gfxdot" aria-hidden="true" />
+          <span className="st-lo__gfxname" title={props.graphicLive.name}><small>Graphic on the screen</small>{props.graphicLive.name}</span>
+          <button type="button" className="st-lo__gfxclose" onClick={props.onCloseGraphic} title="Take the graphic off the screen (Alt+G)">
+            <X size={14} /> Remove
+          </button>
+        </div>
+      )}
 
       {max && showFrame && (
         <StudioModal
@@ -313,61 +334,7 @@ export default function PreviewPanel(props: PreviewPanelProps) {
         </StudioModal>
       )}
 
-      {props.nextLabel && props.onNextItem && (
-        <button type="button" className="st-nextitem" onClick={props.onNextItem} title="Show the next item in the schedule (N)">
-          <span className="st-nextitem__label">Next in schedule</span>
-          <span className="st-nextitem__name">{props.nextLabel}</span>
-          <kbd>N</kbd>
-          <ChevronRight size={15} />
-        </button>
-      )}
-
       {props.playback}
-
-      <div className="st-lo__stack">
-        {props.graphicLive && props.onCloseGraphic && (
-          <section className="st-lo__mini st-lo__stackfull">
-            <div className="st-lo__gfx" role="status">
-              <span className="st-lo__gfxdot" aria-hidden="true" />
-              <span className="st-lo__gfxname" title={props.graphicLive.name}><small>Graphic on the screen</small>{props.graphicLive.name}</span>
-              <button type="button" className="st-lo__gfxclose" onClick={props.onCloseGraphic} title="Take the graphic off the screen (Alt+G)">
-                <X size={14} /> Remove
-              </button>
-            </div>
-          </section>
-        )}
-        <div className="st-lo__cols">
-          <div className="st-lo__col">
-            <section className="st-lo__mini st-lo__words" aria-label="Display Mode">
-              <div className="st-lo__minihead">
-                <strong><Monitor size={15} /> Display Mode</strong>
-              </div>
-              {props.scenePicker}
-            </section>
-            {props.cameraCard}
-          </div>
-          <div className="st-lo__col">
-            {hasLook && (
-              <TextSettingsCard
-                textScale={props.textScale}
-                onTextScale={props.onTextScale}
-                bold={props.textBold}
-                italic={props.textItalic}
-                onBold={props.onTextBold}
-                onItalic={props.onTextItalic}
-                look={props.textLook}
-                onLook={props.onTextLook}
-                transition={props.transition}
-                onTransition={props.onTransition}
-                disabled={wordsOff}
-              />
-            )}
-            {props.themeCard}
-          </div>
-        </div>
-      </div>
-
-      {props.children}
       <StudioMenu menu={menu} onClose={() => setMenu(null)} />
     </section>
   );

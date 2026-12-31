@@ -509,6 +509,8 @@ export interface MVSettings {
 
   // ── Audio ──
   inputGain: number;  // 0–300 (percent), default 100
+  /** What Speech to Scripture listens for: "en", or "auto" for English and French. */
+  speechLanguage: "en" | "auto";
 
   // ── Floating Icon ──
   hideFloatingIcon: boolean;
@@ -563,6 +565,7 @@ export const DEFAULT_SETTINGS: MVSettings = {
   sermonPoints: [],
 
   inputGain: 100,
+  speechLanguage: "en",
 
   // ── Floating Icon ──
   hideFloatingIcon: true,

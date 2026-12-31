@@ -8,7 +8,7 @@
  *  Notes      sermon notes (from Verse AI and the Dock's Notes tab); each blank-line block is a slide.
  */
 import { fuzzyFilter } from "../../services/fuzzySearch";
-import { useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarPlus, ChevronDown, ChevronLeft, ChevronUp, Maximize2, ChevronRight, Eye, FileText, Loader2, Minus, NotebookPen, Pencil, Play, Plus, Search, Upload, X } from "../../components/icons/NativeIcons";
 import type { MediaItem } from "../../library/libraryTypes";
 import type { DockNote } from "../../dock/dockNotesStorage";
@@ -96,6 +96,13 @@ export default function DocsWorkspace(props: DocsWorkspaceProps) {
   const rootRef = useRef<HTMLElement>(null);
   const narrow = useNarrow(rootRef, 560);
   const [importMenu, setImportMenu] = useState(false);
+  const [listing, setListing] = useState(!selection);
+  const selectionKey = selection ? `${selection.kind}:${selection.id}` : "";
+  const openedRef = useRef(selectionKey);
+  useEffect(() => {
+    if (openedRef.current !== selectionKey) setListing(!selectionKey);
+    openedRef.current = selectionKey;
+  }, [selectionKey]);
   const [viewing, setViewing] = useState(false);
   const [editNote, setEditNote] = useState<{ id: string; title: string; content: string } | null>(null);
   const pickImport = (accept: string) => {
@@ -131,7 +138,7 @@ export default function DocsWorkspace(props: DocsWorkspaceProps) {
   ]));
 
   return (
-    <section ref={rootRef} className={`st-split2${narrow ? " is-narrow" : ""}`} aria-label={mode === "notes" ? "Notes" : "Docs"}>
+    <section ref={rootRef} className={`st-split2${narrow ? " is-narrow" : ""} ${listing || !selection ? "is-listing" : "is-open"}`} aria-label={mode === "notes" ? "Notes" : "Docs"}>
       <div className="st-lib">
         <div className="st-lib__top">
           <div className="st-searchbox">
@@ -145,7 +152,7 @@ export default function DocsWorkspace(props: DocsWorkspaceProps) {
           {showDocs && docList.length === 0 && <div className="st-empty st-empty--small">{documents.length ? "No document matches." : "Import a PDF, Word, PowerPoint or text file."}</div>}
           {showDocs && docList.map((d) => (
             <div key={d.id} className={`st-lib__row${selection?.kind === "doc" && selection.id === d.id ? " is-on" : ""}`}>
-              <button type="button" className="st-lib__main" onClick={() => props.onSelect({ kind: "doc", id: d.id })}>
+              <button type="button" className="st-lib__main" onClick={() => { setListing(false); props.onSelect({ kind: "doc", id: d.id }); }}>
                 <span className="st-lib__title"><FileText size={12} /> {d.name}</span>
                 <span className="st-lib__sub">{d.pages.length} page{d.pages.length === 1 ? "" : "s"}</span>
               </button>
@@ -155,7 +162,7 @@ export default function DocsWorkspace(props: DocsWorkspaceProps) {
           {showNotes && noteList.length === 0 && <div className="st-empty st-empty--small">{notes.length ? "No note matches." : "Notes from Verse AI and the Dock show up here."}</div>}
           {showNotes && noteList.map((n) => (
             <div key={n.id} className={`st-lib__row${selection?.kind === "note" && selection.id === n.id ? " is-on" : ""}`}>
-              <button type="button" className="st-lib__main" onClick={() => props.onSelect({ kind: "note", id: n.id })}>
+              <button type="button" className="st-lib__main" onClick={() => { setListing(false); props.onSelect({ kind: "note", id: n.id }); }}>
                 <span className="st-lib__title"><NotebookPen size={12} /> {n.title || "Untitled note"}</span>
                 <span className="st-lib__sub">{n.content.split("\n").find((l) => l.trim()) || "Empty note"}</span>
               </button>
@@ -190,6 +197,7 @@ export default function DocsWorkspace(props: DocsWorkspaceProps) {
           <div className="st-empty st-empty--big"><FileText size={22} /> {mode === "notes" ? "Pick a note on the left." : mode === "documents" ? "Pick a document on the left." : "Pick a document or a note on the left."}</div>
         ) : (
           <>
+            <button type="button" className="st2-back" onClick={() => setListing(true)}><ChevronLeft size={15} /> Back to library</button>
             <div className="st-pages__bar">
               <h2 title={title}>{title}</h2>
               <div className="st-stepper">

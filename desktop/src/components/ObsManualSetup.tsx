@@ -122,7 +122,7 @@ export default function ObsManualSetup({
   onBack,
   onSkip,
 }: {
-  /** The Dock is confirmed open in OBS. */
+  /** They say the Dock is added. */
   onDone: () => void;
   onBack?: () => void;
   /** A way on without finishing, for first-time setup, which has no other way out. */
@@ -139,7 +139,6 @@ export default function ObsManualSetup({
   /** No internet: the drawing stands in for the video's picture. */
   const [noPicture, setNoPicture] = useState(false);
   const [connected, setConnected] = useState(() => obsService.isConnected);
-  const [check, setCheck] = useState<"idle" | "checking" | "missing">("idle");
 
   const localBase = useDockBaseUrl();
   const lanBase = useLanDockBaseUrl();
@@ -166,7 +165,6 @@ export default function ObsManualSetup({
       scrollToTop(rootRef.current);
       dockStepRef.current?.focus({ preventScroll: true });
     }
-    if (!onDockStep) setCheck("idle");
     wasOnDockStep.current = onDockStep;
   }, [onDockStep]);
 
@@ -214,17 +212,13 @@ export default function ObsManualSetup({
     }
   }, [host, port, password, t]);
 
-  const checkDock = useCallback(async () => {
-    setCheck("checking");
-    const found = await waitForDockInObs(goneRef.current);
-    if (goneRef.current.current) return;
-    if (!found) {
-      trackProblem("obs_dock", "The Dock was not found in OBS after adding it by hand", { step: "Adding the dock by hand" });
-      setCheck("missing");
-      return;
-    }
-    trackObsSetupCompleted("manual", true);
+  // Move on as soon as they say the dock is added. OBS is looked at afterwards, for our records only.
+  const dockAdded = useCallback(() => {
     onDone();
+    void waitForDockInObs({ current: false }).then((found) => {
+      if (!found) trackProblem("obs_dock", "The Dock was not found in OBS after adding it by hand", { step: "Adding the dock by hand" });
+      trackObsSetupCompleted("manual", found);
+    });
   }, [onDone]);
 
   return (
@@ -239,7 +233,7 @@ export default function ObsManualSetup({
           <div className="obs-manual__connected" role="status">
             <CheckCircle size={24} aria-hidden="true" />
             <strong>{t("setup.obsConnected", "OBS connected")}</strong>
-            <button type="button" className="obs-manual__btn" onClick={() => setEditing(true)} disabled={check === "checking"}>
+            <button type="button" className="obs-manual__btn" onClick={() => setEditing(true)}>
               {t("setup.editConnection", "Edit connection")}
             </button>
           </div>
@@ -322,25 +316,11 @@ export default function ObsManualSetup({
               </div>
               <CopyRow label={t("setup.dockName", "Dock name")} value="MakeChurchEazy" />
               <CopyRow label={t("setup.dockUrl", "Dock URL")} value={dockUrl} />
-              {check === "missing" && (
-                <p className="obs-error" role="alert">
-                  {t("setup.weCantSeeTheDockInObs", "We can't see the Dock in OBS yet. Check that the URL is copied exactly, click Apply, and make sure the MakeChurchEazy dock is showing in OBS. Then try again.")}
-                </p>
-              )}
               <div className="obs-manual__actions">
-                <button
-                  type="button"
-                  className="obs-manual__btn obs-manual__btn--primary"
-                  onClick={() => void checkDock()}
-                  disabled={check === "checking"}
-                >
-                  {check === "checking" && <Loader2 size={18} className="obs-manual__spin" aria-hidden="true" />}
-                  {check === "checking" ? t("setup.lookingForTheDockInObs", "Looking for the Dock in OBS…") : t("setup.iveAddedTheDock", "I've added the dock")}
-                  {check !== "checking" && <ArrowRight size={18} aria-hidden="true" />}
+                <button type="button" className="obs-manual__btn obs-manual__btn--primary" onClick={dockAdded}>
+                  {t("setup.iveAddedTheDock", "I've added the dock")}
+                  <ArrowRight size={18} aria-hidden="true" />
                 </button>
-                {check === "missing" && onSkip && (
-                  <button type="button" className="obs-manual__btn" onClick={onSkip}>{t("setup.skipForNow", "Skip for now")}</button>
-                )}
               </div>
               <p className="obs-manual__note">{t("setup.alreadyAddedItOpenDocksMakechurcheazy", "Already added it? Open Docks → MakeChurchEazy.")}</p>
             </div>

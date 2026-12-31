@@ -19118,6 +19118,69 @@ html.mv-theme-light .tc-preview-area {
   gap: 8px;
 }
 
+/* "Import a theme" */
+.production-theme-import {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+}
+
+.production-theme-import > div {
+  flex: 1 1 320px;
+}
+
+.production-theme-import__text {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-secondary);
+}
+
+.production-theme-import .production-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.production-theme-import .production-btn:disabled {
+  color: var(--text-disabled);
+  cursor: default;
+}
+
+.production-theme-import__problems {
+  margin: 0;
+  padding-left: 16px;
+  font-size: 13px;
+  text-align: left;
+  color: var(--text-secondary);
+}
+
+/* Shown over the whole window while a file is dragged onto the Themes page. */
+.production-theme-drop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, var(--bg) 80%, transparent);
+  pointer-events: none;
+}
+
+.production-theme-drop__message {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 24px 32px;
+  border: 2px dashed var(--primary);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--text-primary);
+  font-size: 18px;
+  font-weight: 700;
+}
+
 /* "How themes reach the Dock" */
 .production-theme-howto {
   display: flex;
@@ -19130,6 +19193,34 @@ html.mv-theme-light .tc-preview-area {
   font-size: 14px;
   font-weight: 700;
   color: var(--text-primary);
+}
+
+.production-theme-howto__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.production-theme-howto__toggle:hover {
+  color: var(--accent-blue);
+}
+
+.production-theme-howto__toggle:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 4px;
+}
+
+.production-theme-howto__steps[hidden] {
+  display: none;
 }
 
 .production-theme-howto__steps {

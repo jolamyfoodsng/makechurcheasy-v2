@@ -10,6 +10,8 @@ export interface OfferRung {
   freeDays: number;
   percentOff: number;
   discountMonths: number;
+  payMonths?: number;
+  getMonths?: number;
   plans: OfferPlan[];
   billingCycle: OfferBillingCycle;
   emailEnabled: boolean;
@@ -24,7 +26,7 @@ export interface OfferLadder {
   name: string;
   description: string;
   enabled: boolean;
-  trigger: "light_use_trial" | "trial_expired" | "downgraded_to_free" | "ladder_restart";
+  trigger: "trial_ending" | "light_use_trial" | "trial_expired" | "downgraded_to_free" | "ladder_restart";
   codePrefix: string;
   lightUseMaxDays: number;
   idleDays: number;
@@ -159,8 +161,9 @@ export function withRewardMode(rung: OfferRung, mode: RewardMode): OfferRung {
   }
 }
 
-export function describeRung(rung: Pick<OfferRung, "trialExtensionDays" | "freeDays" | "percentOff" | "discountMonths">): string {
+export function describeRung(rung: Pick<OfferRung, "trialExtensionDays" | "freeDays" | "percentOff" | "discountMonths" | "payMonths" | "getMonths">): string {
   const months = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
+  if (rung.getMonths) return `Pay for ${months(rung.payMonths || 0)}, get ${months(rung.getMonths)}`;
   if (rung.trialExtensionDays > 0) return `+${rung.trialExtensionDays} days on the trial`;
   const discount = rung.percentOff > 0 ? `${rung.percentOff}% off for ${months(rung.discountMonths)}` : "";
   if (rung.freeDays > 0) {
@@ -180,6 +183,8 @@ export function newRung(index: number): OfferRung {
     freeDays: 0,
     percentOff: 50,
     discountMonths: 1,
+    payMonths: 0,
+    getMonths: 0,
     plans: ["basic"],
     billingCycle: "monthly",
     emailEnabled: true,

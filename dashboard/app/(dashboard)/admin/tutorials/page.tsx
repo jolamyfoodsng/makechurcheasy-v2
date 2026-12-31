@@ -1,22 +1,18 @@
 "use client";
 
-import { pickImportTarget } from "./importTarget";
+import { mergeImportedVideos, pickImportTarget } from "./importTarget";
 import AutoSyncCard from "./AutoSyncCard";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
-  CheckCircle2,
   ChevronDown,
   ChevronUp,
   ExternalLink,
-  Eye,
-  EyeOff,
   Loader2,
   Plus,
   RefreshCw,
   Save,
   Trash2,
   Video,
-  X,
   Youtube,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -59,9 +55,18 @@ type FormState = Omit<TutorialPlaylist, "tags" | "videos"> & {
   videos: Array<Omit<VideoItem, "tags"> & { tags: string }>;
 };
 
-const fieldClass =
-  "w-full min-h-[42px] rounded-lg border border-slate-700 bg-slate-950 px-3 py-2 text-sm text-slate-100 outline-none transition focus:border-violet-400 focus:ring-2 focus:ring-violet-500/20";
-const labelClass = "mb-1.5 block text-xs font-semibold text-slate-300";
+/** 40px targets on phones; the desktop keeps the admin's usual button height. */
+const btnSize = "whitespace-nowrap max-sm:!h-10";
+const iconSize = "shrink-0 max-sm:!h-10 max-sm:!w-10";
+
+function Check({ checked, onChange, children }: { checked: boolean; onChange: (checked: boolean) => void; children: React.ReactNode }) {
+  return (
+    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[13px] sm:min-h-8">
+      <input type="checkbox" className="h-[18px] w-[18px] shrink-0 accent-[var(--mce-admin-accent)]" checked={checked} onChange={(event) => onChange(event.target.checked)} />
+      {children}
+    </label>
+  );
+}
 
 function blankVideo(sortOrder = 0): FormState["videos"][number] {
   return {
@@ -156,6 +161,36 @@ export default function AdminTutorialsPage() {
   const [importCategory, setImportCategory] = useState("Getting started");
   const [importing, setImporting] = useState(false);
 
+  /** The form as last loaded or saved; anything different is an unsaved edit. */
+  const [baseline, setBaseline] = useState(() => JSON.stringify(blankForm()));
+  const dirty = JSON.stringify(form) !== baseline;
+  const dirtyRef = useRef(dirty);
+  dirtyRef.current = dirty;
+  const selectedRef = useRef(selectedId);
+  selectedRef.current = selectedId;
+  const opened = useRef(false);
+  const [discard, setDiscard] = useState<{ run: () => void } | null>(null);
+  const [openVideo, setOpenVideo] = useState<number | null>(null);
+
+  const openForm = (next: FormState, id: string | null) => {
+    setSelectedId(id);
+    setForm(next);
+    setBaseline(JSON.stringify(next));
+    setOpenVideo(null);
+  };
+
+  const unlessDirty = (run: () => void) => {
+    if (dirtyRef.current) setDiscard({ run });
+    else run();
+  };
+
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+
   const load = async () => {
     setLoading(true);
     setLoadError(null);
@@ -163,7 +198,12 @@ export default function AdminTutorialsPage() {
       const res = await fetch("/api/admin/tutorial-playlists", { credentials: "include" });
       const body = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(body.error || "Failed to load tutorials");
-      setPlaylists(Array.isArray(body.playlists) ? body.playlists : []);
+      const list: TutorialPlaylist[] = Array.isArray(body.playlists) ? body.playlists : [];
+      setPlaylists(list);
+      // Keep the open form current (so publishing can't undo a sync), unless it has unsaved edits.
+      const current = list.find((p) => p.playlistId === selectedRef.current) ?? (opened.current ? undefined : list[0]);
+      opened.current = true;
+      if (current && !dirtyRef.current) openForm(playlistToForm(current), current.playlistId);
     } catch (error) {
       setLoadError(describeAdminError(error, undefined, "Tutorials failed to load"));
     } finally {
@@ -193,14 +233,11 @@ export default function AdminTutorialsPage() {
   };
 
   const selectPlaylist = (playlist: TutorialPlaylist) => {
-    setSelectedId(playlist.playlistId);
-    setForm(playlistToForm(playlist));
+    if (playlist.playlistId === selectedId) return;
+    unlessDirty(() => openForm(playlistToForm(playlist), playlist.playlistId));
   };
 
-  const createPlaylist = () => {
-    setSelectedId(null);
-    setForm(blankForm());
-  };
+  const createPlaylist = () => unlessDirty(() => openForm(blankForm(), null));
 
   // Import directly from a YouTube Playlist Link
   const importFromYouTube = async (urlOverride?: string) => {
@@ -230,40 +267,36 @@ export default function AdminTutorialsPage() {
       const target = urlOverride
         ? ({ kind: "current" } as const)
         : pickImportTarget(pl, playlists, { selectedId, youtubePlaylistUrl: form.youtubePlaylistUrl });
-      const base =
-        target.kind === "existing"
-          ? playlistToForm(target.playlist)
-          : target.kind === "new"
-            ? { ...blankForm(), category: importCategory }
-            : null;
-      if (target.kind === "existing") setSelectedId(target.playlist.playlistId);
-      if (target.kind === "new") setSelectedId(null);
-
-      setForm((open) => {
-        const current = base ?? open;
-        return {
+      const incoming: FormState["videos"] = pl.videos.map((v: VideoItem, index: number) => ({
+        ...blankVideo(index),
+        videoId: v.videoId,
+        title: v.title,
+        description: v.description || "",
+        youtubeUrl: v.youtubeUrl,
+        thumbnailUrl: v.thumbnailUrl || "",
+        duration: v.duration || "",
+      }));
+      const fill = (current: FormState): FormState => ({
         ...current,
         playlistId: current.playlistId || pl.playlistId,
         youtubePlaylistUrl: pl.youtubePlaylistUrl,
-        title: current.title && current.title !== "" ? current.title : pl.title,
+        title: current.title || pl.title,
         description: current.description || pl.description,
         thumbnailUrl: current.thumbnailUrl || pl.thumbnailUrl,
         category: current.category || importCategory || "Getting started",
-        videos: pl.videos.map((v: any, index: number) => ({
-          videoId: v.videoId,
-          title: v.title,
-          description: v.description || "",
-          youtubeUrl: v.youtubeUrl,
-          thumbnailUrl: v.thumbnailUrl || "",
-          duration: v.duration || "",
-          tags: "",
-          release: "current" as Release,
-          featured: false,
-          enabled: true,
-          sortOrder: index,
-        })),
-        };
+        videos: mergeImportedVideos(current.videos, incoming),
       });
+
+      if (target.kind === "current") {
+        setForm(fill);
+      } else {
+        // Another playlist takes over the editor, so ask first if this one has unsaved edits.
+        unlessDirty(() => {
+          const base = target.kind === "existing" ? playlistToForm(target.playlist) : { ...blankForm(), category: importCategory };
+          openForm(base, target.kind === "existing" ? target.playlist.playlistId : null);
+          setForm(fill(base));
+        });
+      }
 
       setShowImportModal(false);
       setImportUrl("");
@@ -272,7 +305,7 @@ export default function AdminTutorialsPage() {
         message:
           target.kind === "new"
             ? `Loaded ${pl.videos.length} videos as a new playlist. Click "Publish changes" to add it.`
-            : `Loaded ${pl.videos.length} videos from YouTube. Click "Publish changes" to save.`,
+            : `Loaded from YouTube. Your existing videos are unchanged and new ones are at the end. Click "Publish changes" to save.`,
       });
     } catch (error) {
       setToast({
@@ -318,8 +351,7 @@ export default function AdminTutorialsPage() {
             left.title.localeCompare(right.title)
         )
       );
-      setSelectedId(saved.playlistId);
-      setForm(playlistToForm(saved));
+      openForm(playlistToForm(saved), saved.playlistId);
       setToast({
         type: "success",
         message: "Tutorial playlist published to the desktop app and dashboard.",
@@ -352,8 +384,7 @@ export default function AdminTutorialsPage() {
 
       setPlaylists((current) => current.filter((p) => p.playlistId !== targetId));
       if (selectedId === targetId) {
-        setSelectedId(null);
-        setForm(blankForm());
+        openForm(blankForm(), null);
       }
       setDeleteId(null);
       setToast({ type: "success", message: `Playlist "${title}" deleted.` });
@@ -367,493 +398,240 @@ export default function AdminTutorialsPage() {
     }
   };
 
+  const moveVideo = (index: number, to: number) => {
+    setForm((current) => {
+      const videos = [...current.videos];
+      [videos[index], videos[to]] = [videos[to], videos[index]];
+      return { ...current, videos: videos.map((item, order) => ({ ...item, sortOrder: order })) };
+    });
+    setOpenVideo((open) => (open === index ? to : open === to ? index : open));
+  };
+
+  const removeVideo = (index: number) => {
+    setForm((current) => ({ ...current, videos: current.videos.filter((_item, i) => i !== index) }));
+    setOpenVideo(null);
+  };
+
+  const addVideo = () => {
+    setOpenVideo(form.videos.length);
+    setForm((current) => ({ ...current, videos: [...current.videos, blankVideo(current.videos.length)] }));
+  };
+
+  const field = (label: React.ReactNode, key: "title" | "category" | "youtubePlaylistUrl" | "thumbnailUrl" | "tags", placeholder: string) => (
+    <label className="block min-w-0">
+      <span className="adm-label">{label}</span>
+      <input className="adm-input" value={form[key] || ""} onChange={(event) => update(key, event.target.value)} placeholder={placeholder} />
+    </label>
+  );
+
   return (
     <AdminPage
-      title="Tutorials and training playlists"
-      description="Import YouTube playlists or publish step-by-step videos shown in the desktop app."
+      title="Tutorials"
+      description="The video playlists churches see in the desktop app and dashboard."
       wide
+      actions={
+        <>
+          <button type="button" className={cn("adm-btn adm-btn--ghost", btnSize)} onClick={() => void load()}>
+            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} aria-hidden="true" /> Refresh
+          </button>
+          <button type="button" className={cn("adm-btn", btnSize)} onClick={createPlaylist}>
+            <Plus className="h-4 w-4" aria-hidden="true" /> New playlist
+          </button>
+          <button type="button" className={cn("adm-btn", btnSize)} onClick={() => setShowImportModal(true)}>
+            <Youtube className="h-4 w-4" aria-hidden="true" /> Import from YouTube
+          </button>
+        </>
+      }
     >
       {toasts}
-      <div className="space-y-6">
-      {/* Header */}
-      <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
-        <div />
-        <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => void load()}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-slate-200 hover:border-slate-500 hover:bg-slate-800 transition"
-          >
-            <RefreshCw className={cn("h-4 w-4", loading && "animate-spin")} /> Refresh
-          </button>
-          <button
-            type="button"
-            onClick={() => setShowImportModal(true)}
-            className="inline-flex h-10 items-center gap-2 rounded-lg border border-red-500/30 bg-red-600/15 px-3.5 text-sm font-semibold text-red-200 hover:bg-red-600/25 transition shadow-sm"
-          >
-            <Youtube className="h-4 w-4 text-red-400" />
-            Import from YouTube
-          </button>
-          <button
-            type="button"
-            onClick={createPlaylist}
-            className="inline-flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-3.5 text-sm font-semibold text-white hover:bg-violet-500 transition shadow-sm"
-          >
-            <Plus className="h-4 w-4" /> New playlist
-          </button>
-        </div>
-      </header>
+      <div className="space-y-4">
+        <AutoSyncCard onSynced={() => void load()} />
 
-      <AutoSyncCard onSynced={() => void load()} />
-
-      {/* Main Grid */}
-      <div className="grid gap-5 lg:grid-cols-[300px_minmax(0,1fr)]">
-        {/* Left: Playlists List */}
-        <aside className="rounded-xl border border-slate-800 bg-slate-900/70 p-3 flex flex-col">
-          <div className="mb-2.5 flex items-center justify-between px-1">
-            <span className="text-xs font-bold uppercase tracking-wider text-slate-400">Playlists</span>
-            <span className="rounded-full bg-slate-800 px-2 py-0.5 text-xs font-medium text-slate-300">
-              {playlists.length}
-            </span>
-          </div>
-
-          {loading ? (
-            <div role="status" className="flex min-h-28 items-center justify-center text-sm text-slate-400">
-              <Loader2 className="mr-2 h-4 w-4 animate-spin" aria-hidden="true" /> Loading playlists
+        <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+          <aside className="adm-card min-w-0">
+            <div className="adm-card__head">
+              <h2 className="adm-card__title">Playlists</h2>
+              <span className="adm-badge">{playlists.length}</span>
             </div>
-          ) : loadError ? (
-            <AdminLoadError what="playlists" message={loadError} onRetry={() => void load()} />
-          ) : playlists.length ? (
-            <div className="space-y-1.5 overflow-y-auto max-h-[700px] pr-1">
-              {playlists.map((playlist) => (
-                <div
-                  key={playlist.playlistId}
-                  className={cn(
-                    "group relative flex items-center justify-between rounded-lg border px-3 py-2.5 transition text-left",
-                    selectedId === playlist.playlistId
-                      ? "border-violet-500/60 bg-violet-500/10"
-                      : "border-transparent bg-slate-950/40 hover:bg-slate-800/80"
-                  )}
-                >
-                  <button
-                    type="button"
-                    className="min-w-0 flex-1 pr-2 text-left"
-                    aria-pressed={selectedId === playlist.playlistId}
-                    onClick={() => selectPlaylist(playlist)}
-                  >
-                    <div className="flex items-center gap-1.5">
-                      <strong className="truncate text-sm text-slate-100">{playlist.title}</strong>
-                    </div>
-                    <span className="mt-1 block text-xs text-slate-400">
-                      {playlist.videos.length} video{playlist.videos.length === 1 ? "" : "s"} · {playlist.category}
-                    </span>
-                  </button>
-
-                  {/* Actions: Enabled indicator + Delete */}
-                  <div className="flex items-center gap-1">
-                    {playlist.enabled ? (
-                      <span className="inline-flex items-center gap-1 text-xs text-emerald-400" title="Visible in app">
-                        <Eye className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Visible
-                      </span>
-                    ) : (
-                      <span className="inline-flex items-center gap-1 text-xs text-slate-400" title="Hidden">
-                        <EyeOff className="h-3.5 w-3.5 shrink-0" aria-hidden="true" /> Hidden
-                      </span>
-                    )}
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        setDeleteId(playlist.playlistId);
-                      }}
-                      className="p-1 rounded opacity-60 hover:opacity-100 focus-visible:opacity-100 group-hover:opacity-100 hover:bg-rose-950/50 text-rose-400 transition"
-                      title="Delete playlist"
-                      aria-label={`Delete playlist ${playlist.title}`}
-                    >
-                      <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    </button>
-                  </div>
+            <div className="p-2">
+              {loading && !playlists.length ? (
+                <div role="status" className="flex min-h-24 items-center justify-center gap-2 text-[13px] text-[var(--mce-admin-text-secondary)]">
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading playlists
                 </div>
-              ))}
-            </div>
-          ) : (
-            <div className="px-3 py-10 text-center text-slate-500 text-sm">
-              <Youtube className="mx-auto h-8 w-8 text-slate-600 mb-2" />
-              <p className="font-medium text-slate-400">No playlists yet</p>
-              <p className="text-xs text-slate-500 mt-1">
-                Click <strong>"Import from YouTube"</strong> to load your OBS tutorial playlist automatically.
-              </p>
-            </div>
-          )}
-        </aside>
-
-        {/* Right: Playlist Editor */}
-        <section className="rounded-xl border border-slate-800 bg-slate-900/70 overflow-hidden">
-          {/* Editor Header */}
-          <div className="flex flex-col justify-between gap-3 border-b border-slate-800 p-5 sm:flex-row sm:items-center bg-slate-950/30">
-            <div>
-              <h2 className="font-bold text-slate-100 text-lg">
-                {selectedId ? "Edit Playlist" : "New Playlist"}
-              </h2>
-              <p className="mt-0.5 text-xs text-slate-400">
-                Videos marked as <strong className="text-emerald-400">Current detailed</strong> will display in the app.
-              </p>
-            </div>
-            <div className="flex flex-wrap items-center gap-2">
-              {selectedId && (
-                <button
-                  type="button"
-                  disabled={saving}
-                  onClick={() => void deletePlaylist(selectedId)}
-                  className="inline-flex h-10 items-center gap-2 rounded-lg border border-rose-800/70 bg-rose-950/20 px-3 text-sm font-semibold text-rose-300 hover:bg-rose-900/30 transition disabled:opacity-50"
-                >
-                  <Trash2 className="h-4 w-4" /> Delete playlist
-                </button>
-              )}
-              <button
-                type="button"
-                disabled={saving || importing}
-                onClick={() => void save()}
-                className="inline-flex h-10 items-center gap-2 rounded-lg bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-500 transition shadow-sm disabled:cursor-wait disabled:opacity-70"
-              >
-                <Save className="h-4 w-4" /> {saving ? "Saving…" : "Publish changes"}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-6 p-5">
-            {/* Connected YouTube Banner */}
-            {form.youtubePlaylistUrl && (
-              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-red-500/20 bg-red-950/20 p-3.5 text-xs text-slate-300">
-                <div className="flex items-center gap-2.5 min-w-0">
-                  <Youtube className="h-5 w-5 text-red-500 shrink-0" />
-                  <div className="truncate">
-                    <span className="font-semibold text-white">Linked YouTube Playlist:</span>{" "}
-                    <a
-                      href={form.youtubePlaylistUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="text-red-300 hover:underline font-mono truncate"
+              ) : loadError ? (
+                <AdminLoadError what="playlists" message={loadError} onRetry={() => void load()} />
+              ) : playlists.length ? (
+                <ul className="space-y-1">
+                  {playlists.map((playlist) => (
+                    <li
+                      key={playlist.playlistId}
+                      className={cn(
+                        "flex items-center gap-1 rounded-lg pr-1",
+                        selectedId === playlist.playlistId ? "bg-[var(--mce-admin-accent-soft)]" : "hover:bg-[var(--mce-admin-surface-raised)]",
+                      )}
                     >
-                      {form.youtubePlaylistUrl}
+                      <button type="button" className="min-w-0 flex-1 px-3 py-2.5 text-left" aria-pressed={selectedId === playlist.playlistId} onClick={() => selectPlaylist(playlist)}>
+                        <span className="line-clamp-2 text-[13px] font-semibold">{playlist.title}</span>
+                        <span className="mt-0.5 block text-xs text-[var(--mce-admin-text-secondary)]">
+                          {playlist.videos.length} video{playlist.videos.length === 1 ? "" : "s"} · {playlist.category}
+                          {playlist.enabled ? "" : " · Hidden"}
+                        </span>
+                      </button>
+                      <button type="button" className={cn("adm-icon-btn", iconSize)} onClick={() => setDeleteId(playlist.playlistId)} title="Delete playlist" aria-label={`Delete playlist ${playlist.title}`}>
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="px-3 py-8 text-center text-[13px] text-[var(--mce-admin-text-secondary)]">
+                  No playlists yet. Use <strong>Import from YouTube</strong> to add your first one.
+                </p>
+              )}
+            </div>
+          </aside>
+
+          <section className="adm-card min-w-0">
+            <div className="adm-card__head flex-wrap">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <h2 className="adm-card__title">{selectedId ? "Edit playlist" : "New playlist"}</h2>
+                {dirty && <span className="adm-badge adm-badge--warning">Unsaved changes</span>}
+              </div>
+              <div className="flex flex-wrap items-center gap-2">
+                {selectedId && (
+                  <button type="button" className={cn("adm-btn adm-btn--danger", btnSize)} disabled={saving} onClick={() => setDeleteId(selectedId)}>
+                    <Trash2 className="h-4 w-4" aria-hidden="true" /> Delete
+                  </button>
+                )}
+                <button type="button" className={cn("adm-btn adm-btn--primary", btnSize)} disabled={saving || importing} onClick={() => void save()}>
+                  <Save className="h-4 w-4" aria-hidden="true" /> {saving ? "Saving…" : "Publish changes"}
+                </button>
+              </div>
+            </div>
+
+            <div className="space-y-4 p-4">
+              <div className="grid gap-4 md:grid-cols-2">
+                {field("Playlist title", "title", "e.g. Start your first service")}
+                {field("Category", "category", "e.g. Getting started, OBS & Streaming")}
+              </div>
+              <div>
+                {field("YouTube playlist link", "youtubePlaylistUrl", "https://www.youtube.com/playlist?list=PL...")}
+                {form.youtubePlaylistUrl && (
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <button type="button" className={cn("adm-btn adm-btn--sm", btnSize)} disabled={importing} onClick={() => void importFromYouTube(form.youtubePlaylistUrl)}>
+                      <RefreshCw className={cn("h-3.5 w-3.5", importing && "animate-spin")} aria-hidden="true" />
+                      {importing ? "Syncing…" : "Sync latest"}
+                    </button>
+                    <a className={cn("adm-btn adm-btn--ghost adm-btn--sm", btnSize)} href={form.youtubePlaylistUrl} target="_blank" rel="noreferrer">
+                      <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Open on YouTube
                     </a>
                   </div>
-                </div>
-                <button
-                  type="button"
-                  disabled={importing}
-                  onClick={() => void importFromYouTube(form.youtubePlaylistUrl)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-red-700/60 bg-red-950/50 px-3 py-1.5 text-xs font-semibold text-red-200 hover:bg-red-900/40 transition disabled:opacity-50"
-                  title="Re-fetch all videos from YouTube"
-                >
-                  <RefreshCw className={cn("h-3.5 w-3.5", importing && "animate-spin")} />
-                  {importing ? "Syncing..." : "Sync latest from YouTube"}
-                </button>
+                )}
               </div>
-            )}
-
-            {/* Playlist Meta Form */}
-            <div className="grid gap-4 md:grid-cols-2">
-              <label>
-                <span className={labelClass}>Playlist title</span>
-                <input
-                  className={fieldClass}
-                  value={form.title}
-                  onChange={(event) => update("title", event.target.value)}
-                  placeholder="e.g. Start your first service"
-                />
+              <label className="block">
+                <span className="adm-label">Description</span>
+                <textarea className="adm-input min-h-20" value={form.description} onChange={(event) => update("description", event.target.value)} placeholder="What will users learn in this playlist?" />
               </label>
-              <label>
-                <span className={labelClass}>Category</span>
-                <input
-                  className={fieldClass}
-                  value={form.category}
-                  onChange={(event) => update("category", event.target.value)}
-                  placeholder="e.g. Getting started, OBS & Streaming"
-                />
-              </label>
-              <label>
-                <span className={labelClass}>
-                  YouTube Playlist Link <em className="font-normal text-slate-500">(for auto-sync)</em>
-                </span>
-                <input
-                  className={fieldClass}
-                  value={form.youtubePlaylistUrl || ""}
-                  onChange={(event) => update("youtubePlaylistUrl", event.target.value)}
-                  placeholder="https://www.youtube.com/playlist?list=PL..."
-                />
-              </label>
-              <label>
-                <span className={labelClass}>
-                  Playlist thumbnail URL <em className="font-normal text-slate-500">(optional)</em>
-                </span>
-                <input
-                  className={fieldClass}
-                  value={form.thumbnailUrl}
-                  onChange={(event) => update("thumbnailUrl", event.target.value)}
-                  placeholder="https://..."
-                />
-              </label>
-              <label>
-                <span className={labelClass}>
-                  Tags <em className="font-normal text-slate-500">(comma separated)</em>
-                </span>
-                <input
-                  className={fieldClass}
-                  value={form.tags}
-                  onChange={(event) => update("tags", event.target.value)}
-                  placeholder="OBS, Bible, setup, lyrics"
-                />
-              </label>
-              <label>
-                <span className={labelClass}>Display order</span>
-                <input
-                  className={fieldClass}
-                  type="number"
-                  value={form.sortOrder}
-                  onChange={(event) => update("sortOrder", Number(event.target.value))}
-                />
-              </label>
+              <div className="grid gap-4 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_120px]">
+                {field("Tags (comma separated)", "tags", "OBS, Bible, setup, lyrics")}
+                {field("Thumbnail link (optional)", "thumbnailUrl", "https://...")}
+                <label className="block">
+                  <span className="adm-label">Display order</span>
+                  <input className="adm-input" type="number" value={form.sortOrder} onChange={(event) => update("sortOrder", Number(event.target.value))} />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-x-6">
+                <Check checked={form.enabled} onChange={(value) => update("enabled", value)}>Visible in Tutorials</Check>
+                <Check checked={form.featured} onChange={(value) => update("featured", value)}>Featured playlist</Check>
+              </div>
             </div>
 
-            <label>
-              <span className={labelClass}>Description</span>
-              <textarea
-                className={`${fieldClass} min-h-20`}
-                value={form.description}
-                onChange={(event) => update("description", event.target.value)}
-                placeholder="Tell users what they will learn in this training playlist."
-              />
-            </label>
-
-            <div className="flex flex-wrap gap-6 pt-1">
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={form.featured}
-                  onChange={(event) => update("featured", event.target.checked)}
-                  className="rounded border-slate-700 text-violet-600 focus:ring-violet-500"
-                />
-                <span className="font-medium">Featured playlist</span>
-              </label>
-              <label className="flex cursor-pointer items-center gap-2 text-sm text-slate-300">
-                <input
-                  type="checkbox"
-                  checked={form.enabled}
-                  onChange={(event) => update("enabled", event.target.checked)}
-                  className="rounded border-slate-700 text-violet-600 focus:ring-violet-500"
-                />
-                <span className="font-medium">Visible in Tutorials</span>
-              </label>
+            <div className="adm-card__head border-t border-[var(--mce-admin-border)]">
+              <div className="flex items-center gap-2">
+                <h3 className="adm-card__title">Videos</h3>
+                <span className="adm-badge">{form.videos.length}</span>
+              </div>
+              <button type="button" className={cn("adm-btn adm-btn--sm", btnSize)} onClick={addVideo}>
+                <Plus className="h-3.5 w-3.5" aria-hidden="true" /> Add video
+              </button>
             </div>
 
-            {/* Videos Section */}
-            <div className="border-t border-slate-800 pt-6">
-              <div className="mb-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div>
-                  <h3 className="font-bold text-slate-100 text-base flex items-center gap-2">
-                    <span>Videos</span>
-                    <span className="rounded-full bg-slate-800 px-2.5 py-0.5 text-xs text-slate-300 font-semibold">
-                      {form.videos.length}
-                    </span>
-                  </h3>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    Arranged in sequential order. Users can click and watch inside MakeChurchEazy.
-                  </p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setShowImportModal(true)}
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-red-500/30 bg-red-950/20 px-3 text-xs font-semibold text-red-300 hover:bg-red-900/30 transition"
-                  >
-                    <Youtube className="h-3.5 w-3.5 text-red-400" /> Import from YouTube
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() =>
-                      setForm((current) => ({
-                        ...current,
-                        videos: [...current.videos, blankVideo(current.videos.length)],
-                      }))
-                    }
-                    className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-700 px-3 text-xs font-semibold text-slate-200 hover:bg-slate-800 transition"
-                  >
-                    <Plus className="h-3.5 w-3.5" /> Add manual video
-                  </button>
-                </div>
-              </div>
-
-              {form.videos.length === 0 ? (
-                <div className="rounded-xl border border-dashed border-slate-800 p-8 text-center text-slate-500">
-                  <Youtube className="mx-auto h-8 w-8 text-slate-600 mb-2" />
-                  <p className="text-sm font-medium text-slate-300">No videos in this playlist yet</p>
-                  <p className="text-xs text-slate-500 mt-1 max-w-sm mx-auto">
-                    Paste a YouTube playlist link to populate all videos automatically.
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => setShowImportModal(true)}
-                    className="mt-3 inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-500"
-                  >
-                    <Youtube className="h-4 w-4" /> Import YouTube Playlist
-                  </button>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  {form.videos.map((video, index) => (
-                    <article
-                      key={`${video.videoId || "video"}-${index}`}
-                      className="rounded-xl border border-slate-800/80 bg-slate-950/50 p-4 transition hover:border-slate-700"
-                    >
-                      <div className="mb-3.5 flex items-center justify-between gap-3">
-                        <div className="flex items-center gap-2.5 min-w-0">
-                          <span className="grid h-6 w-6 place-items-center rounded bg-slate-800 text-xs font-bold text-slate-300 shrink-0">
-                            {index + 1}
-                          </span>
-                          <span className="text-sm font-semibold text-slate-200 truncate">
-                            {video.title || "Untitled video"}
-                          </span>
-                        </div>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {video.youtubeUrl && (
-                            <a
-                              href={video.youtubeUrl}
-                              target="_blank"
-                              rel="noreferrer"
-                              className="rounded p-1.5 text-slate-400 hover:text-slate-200 transition"
-                              title="Watch on YouTube"
-                            >
-                              <ExternalLink className="h-3.5 w-3.5" />
-                            </a>
+            {form.videos.length === 0 ? (
+              <p className="px-4 py-8 text-center text-[13px] text-[var(--mce-admin-text-secondary)]">
+                No videos yet. Import a YouTube playlist, or add a video by hand.
+              </p>
+            ) : (
+              <ol>
+                {form.videos.map((video, index) => {
+                  const shown = video.enabled && video.release === "current";
+                  const isOpen = openVideo === index;
+                  const name = video.title || "Untitled video";
+                  return (
+                    <li key={index} className="border-b border-[var(--mce-admin-border)] last:border-b-0">
+                      <div className="flex flex-wrap items-center gap-x-2 px-3 py-2">
+                        <button type="button" className="flex min-w-0 flex-[1_1_240px] items-center gap-3 rounded-lg p-1 text-left hover:bg-[var(--mce-admin-surface-raised)]" aria-expanded={isOpen} onClick={() => setOpenVideo(isOpen ? null : index)}>
+                          <span className="w-5 shrink-0 text-right text-xs tabular-nums text-[var(--mce-admin-text-muted)]">{index + 1}</span>
+                          {video.thumbnailUrl ? (
+                            <img src={video.thumbnailUrl} alt="" className="aspect-video w-16 shrink-0 rounded-md object-cover" />
+                          ) : (
+                            <span className="grid aspect-video w-16 shrink-0 place-items-center rounded-md bg-[var(--mce-admin-surface-raised)]">
+                              <Youtube className="h-4 w-4 text-[var(--mce-admin-text-muted)]" aria-hidden="true" />
+                            </span>
                           )}
-                          <button
-                            type="button"
-                            disabled={index === 0}
-                            onClick={() =>
-                              setForm((current) => {
-                                const videos = [...current.videos];
-                                [videos[index - 1], videos[index]] = [videos[index], videos[index - 1]];
-                                return {
-                                  ...current,
-                                  videos: videos.map((item, order) => ({ ...item, sortOrder: order })),
-                                };
-                              })
-                            }
-                            className="rounded p-1.5 text-slate-400 hover:bg-slate-800 disabled:opacity-25"
-                            aria-label="Move video up"
-                          >
-                            <ChevronUp className="h-4 w-4" />
+                          <span className="line-clamp-2 min-w-0 flex-1 text-[13px] font-medium">{name}</span>
+                          <ChevronDown className={cn("h-4 w-4 shrink-0 text-[var(--mce-admin-text-muted)]", isOpen && "rotate-180")} aria-hidden="true" />
+                        </button>
+                        <div className="ml-auto flex items-center gap-1">
+                          <span className={cn("adm-badge mr-1", shown && "adm-badge--success")}>{shown ? "Shown" : "Hidden"}</span>
+                          <button type="button" className={cn("adm-icon-btn", iconSize)} disabled={index === 0} onClick={() => moveVideo(index, index - 1)} aria-label={`Move ${name} up`}>
+                            <ChevronUp className="h-4 w-4" aria-hidden="true" />
                           </button>
-                          <button
-                            type="button"
-                            disabled={index === form.videos.length - 1}
-                            onClick={() =>
-                              setForm((current) => {
-                                const videos = [...current.videos];
-                                [videos[index + 1], videos[index]] = [videos[index], videos[index + 1]];
-                                return {
-                                  ...current,
-                                  videos: videos.map((item, order) => ({ ...item, sortOrder: order })),
-                                };
-                              })
-                            }
-                            className="rounded p-1.5 text-slate-400 hover:bg-slate-800 disabled:opacity-25"
-                            aria-label="Move video down"
-                          >
-                            <ChevronDown className="h-4 w-4" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setForm((current) => ({
-                                ...current,
-                                videos: current.videos.filter((_item, itemIndex) => itemIndex !== index),
-                              }))
-                            }
-                            className="rounded p-1.5 text-rose-400 hover:bg-rose-950/40"
-                            aria-label="Remove video"
-                          >
-                            <Trash2 className="h-4 w-4" />
+                          <button type="button" className={cn("adm-icon-btn", iconSize)} disabled={index === form.videos.length - 1} onClick={() => moveVideo(index, index + 1)} aria-label={`Move ${name} down`}>
+                            <ChevronDown className="h-4 w-4" aria-hidden="true" />
                           </button>
                         </div>
                       </div>
-
-                      <div className="grid gap-3 sm:grid-cols-2">
-                        <label>
-                          <span className={labelClass}>Video title</span>
-                          <input
-                            className={fieldClass}
-                            value={video.title}
-                            onChange={(event) => updateVideo(index, "title", event.target.value)}
-                            placeholder="e.g. Connect MakeChurchEazy to OBS"
-                          />
-                        </label>
-                        <label>
-                          <span className={labelClass}>YouTube URL</span>
-                          <input
-                            className={fieldClass}
-                            type="url"
-                            value={video.youtubeUrl}
-                            onChange={(event) => updateVideo(index, "youtubeUrl", event.target.value)}
-                            placeholder="https://www.youtube.com/watch?v=..."
-                          />
-                        </label>
-                      </div>
-
-                      {/* Video Thumbnail & Details */}
-                      {video.thumbnailUrl && (
-                        <div className="mt-3 flex items-center gap-3">
-                          <img
-                            src={video.thumbnailUrl}
-                            alt={`Thumbnail for ${video.title || "this video"}`}
-                            className="h-12 w-20 rounded object-cover border border-slate-800 bg-slate-900 shrink-0"
-                          />
-                          <p className="text-xs text-slate-400 line-clamp-2">
-                            {video.description || "No description provided."}
-                          </p>
+                      {isOpen && (
+                        <div className="space-y-3 px-4 pb-4 pt-1">
+                          <div className="grid gap-3 md:grid-cols-2">
+                            <label className="block min-w-0">
+                              <span className="adm-label">Video title</span>
+                              <input className="adm-input" value={video.title} onChange={(event) => updateVideo(index, "title", event.target.value)} placeholder="e.g. Connect MakeChurchEazy to OBS" />
+                            </label>
+                            <label className="block min-w-0">
+                              <span className="adm-label">YouTube link</span>
+                              <input className="adm-input" type="url" value={video.youtubeUrl} onChange={(event) => updateVideo(index, "youtubeUrl", event.target.value)} placeholder="https://www.youtube.com/watch?v=..." />
+                            </label>
+                          </div>
+                          <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+                            <label className="flex items-center gap-2 text-[13px]">
+                              Version
+                              <select className="adm-input !w-auto max-sm:!h-10" value={video.release} onChange={(event) => updateVideo(index, "release", event.target.value as Release)}>
+                                <option value="current">Current (shown in app)</option>
+                                <option value="legacy">Legacy (hidden)</option>
+                              </select>
+                            </label>
+                            <Check checked={video.enabled} onChange={(value) => updateVideo(index, "enabled", value)}>Enabled</Check>
+                            <div className="ml-auto flex gap-2">
+                              {video.youtubeUrl && (
+                                <a className={cn("adm-btn adm-btn--ghost adm-btn--sm", btnSize)} href={video.youtubeUrl} target="_blank" rel="noreferrer">
+                                  <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" /> Watch
+                                </a>
+                              )}
+                              <button type="button" className={cn("adm-btn adm-btn--danger adm-btn--sm", btnSize)} onClick={() => removeVideo(index)}>
+                                <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Remove
+                              </button>
+                            </div>
+                          </div>
                         </div>
                       )}
-
-                      <div className="mt-3 flex flex-wrap items-center gap-5">
-                        <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-                          <input
-                            type="radio"
-                            name={`release-${index}`}
-                            checked={video.release === "current"}
-                            onChange={() => updateVideo(index, "release", "current")}
-                          />
-                          <span className="inline-flex items-center gap-1 font-medium">
-                            <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" /> Current detailed (visible)
-                          </span>
-                        </label>
-                        <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-400">
-                          <input
-                            type="radio"
-                            name={`release-${index}`}
-                            checked={video.release === "legacy"}
-                            onChange={() => updateVideo(index, "release", "legacy")}
-                          />
-                          Legacy (hidden from app)
-                        </label>
-                        <label className="flex cursor-pointer items-center gap-2 text-xs text-slate-300">
-                          <input
-                            type="checkbox"
-                            checked={video.enabled}
-                            onChange={(event) => updateVideo(index, "enabled", event.target.checked)}
-                          />
-                          Enabled
-                        </label>
-                      </div>
-                    </article>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-        </section>
-      </div>
-
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </section>
+        </div>
       </div>
 
       <AdminModal
@@ -914,6 +692,21 @@ export default function AdminTutorialsPage() {
         busy={saving}
         onCancel={() => setDeleteId(null)}
         onConfirm={() => void deletePlaylist(deleteId || undefined)}
+      />
+
+      <AdminConfirm
+        open={discard !== null}
+        title="Discard unsaved changes?"
+        consequences="Your edits to this playlist have not been published and will be lost."
+        confirmLabel="Discard changes"
+        cancelLabel="Keep editing"
+        tone="danger"
+        onCancel={() => setDiscard(null)}
+        onConfirm={() => {
+          const next = discard;
+          setDiscard(null);
+          next?.run();
+        }}
       />
     </AdminPage>
   );

@@ -11,6 +11,9 @@
  * layouts, desktop watcher and click analytics all keep working.
  */
 import { ObjectId, type Db } from "mongodb";
+import { offerCardHtml } from "./offerCardHtml";
+import { fillPriceTokens } from "./priceTokens";
+import { priceTokensForCountry } from "./priceTokensForUser";
 import clientPromise from "./mongodb";
 import { COLLECTIONS, ensureIndexes, upsertSubscription } from "./db";
 import { logAuditEvent } from "./auditLog";
@@ -26,6 +29,11 @@ import {
   DAY_MS,
   FREE_PERIOD_PLAN,
   buildRungButtons,
+  daysUntilTrialEnd,
+  trialEndingClosesAt,
+  variantIndex,
+  TRIAL_ENDING_LEAD_DAYS,
+  TRIAL_ENDING_MIN_USE_DAYS,
   closesAtAfterFreeClaim,
   closesAtOnIssue,
   decideNextAction,
@@ -80,7 +88,7 @@ export interface OfferJourney {
   nextEvaluateAt: string | null;
   lastOfferAt: string | null;
   closedAt?: string | null;
-  closedReason?: "redeemed" | "paid" | "suppressed" | "user_gone" | null;
+  closedReason?: "redeemed" | "paid" | "suppressed" | "user_gone" | "trial_over" | null;
   /** Set when the user became a paying customer, with or without using an offer. */
   convertedAt?: string | null;
   createdAt: string;
@@ -170,7 +178,7 @@ export async function syncRungAnnouncements(db: Db, config: OfferConfig): Promis
     for (let index = 0; index < ladder.rungs.length; index++) {
       const rung = ladder.rungs[index];
       const tag = rungTag(ladder.id, rung.id);
-      const hasDiscount = rung.percentOff > 0;
+      const hasDiscount = rung.percentOff > 0 || rung.getMonths > 0;
       const code = hasDiscount ? offerCodeFor(ladder, index) : null;
       const buttons = buildRungButtons(ladder, index);
 
@@ -179,21 +187,24 @@ export async function syncRungAnnouncements(db: Db, config: OfferConfig): Promis
         surfaces: ["dashboard", "desktop"],
         personalOffer: { ladderId: ladder.id, rungId: rung.id },
         offerCode: code,
-        offerDiscountPercent: hasDiscount ? rung.percentOff : null,
-        offerDurationMonths: hasDiscount ? rung.discountMonths : null,
+        offerDiscountPercent: rung.percentOff > 0 ? rung.percentOff : null,
+        offerDurationMonths: rung.percentOff > 0 ? rung.discountMonths : null,
+        offerPayMonths: rung.getMonths > 0 ? rung.payMonths : null,
+        offerGetMonths: rung.getMonths > 0 ? rung.getMonths : null,
         offerMaxRedemptions: null,
         offerApplicablePlans: hasDiscount ? rung.plans : [],
         offerApplicableBillingCycles: hasDiscount ? [rung.billingCycle] : [],
         priority: ANNOUNCEMENT_PRIORITY,
         deliverySpacingMinutes: 1440,
-        maxShowsPerUser: 2,
+        maxShowsPerUser: ladder.trigger === "trial_ending" ? 3 : 2,
         expiresAt: null,
       };
       const creative: Partial<Announcement> = {
         title: rung.title,
         message: rung.message,
-        layout: hasDiscount ? "promo" : "standard",
+        layout: ladder.trigger === "trial_ending" ? "custom" : rung.percentOff > 0 ? "promo" : "standard",
         tone: hasDiscount ? "offer" : "success",
+        bodyHtml: ladder.trigger === "trial_ending" && buttons[0] ? offerCardHtml(buttons[0].url) : null,
         buttons,
         ctaLabel: buttons[0]?.label ?? rung.ctaLabel,
         ctaUrl: buttons[0]?.url ?? null,
@@ -308,6 +319,7 @@ const USER_PROJECTION = {
   firstName: 1,
   emailVerified: 1,
   emailPreferences: 1,
+  country: 1,
   plan: 1,
   status: 1,
   isActive: 1,
@@ -342,6 +354,68 @@ function eligibleUserStages(ladderId: string): Record<string, unknown>[] {
   ];
 }
 
+/** Active trials in their last days, used on enough days to be worth an offer. */
+async function discoverEndingTrials(db: Db, ladder: OfferLadder, now: Date): Promise<WorkItem[]> {
+  const nowIso = now.toISOString();
+  const soon = iso(now.getTime() + (TRIAL_ENDING_LEAD_DAYS + 1) * DAY_MS);
+  const trials = await db
+    .collection("trials")
+    .aggregate<{ _id: string; startedAt: string; endsAt: string }>([
+      { $sort: { createdAt: -1 } },
+      { $group: { _id: "$userId", status: { $first: "$status" }, startedAt: { $first: "$startedAt" }, endsAt: { $first: "$endsAt" } } },
+      { $match: { status: "active", endsAt: { $gt: nowIso, $lte: soon } } },
+      ...eligibleUserStages(ladder.id),
+      { $sort: { endsAt: 1 } },
+      { $limit: NEW_JOURNEYS_PER_LADDER },
+      { $project: { startedAt: 1, endsAt: 1 } },
+    ], { allowDiskUse: true })
+    .toArray();
+  const due = trials.filter((trial) => daysUntilTrialEnd(trial.endsAt, now) <= TRIAL_ENDING_LEAD_DAYS);
+  // Use is counted from the start of each trial.
+  const usage = await loadUsage(db, due.map((t) => ({ userId: String(t._id), journey: null, anchorAt: t.startedAt })), now);
+  return due
+    .filter((t) => (usage.get(String(t._id))?.useDaysSinceAnchor ?? 0) >= TRIAL_ENDING_MIN_USE_DAYS)
+    .map((t) => ({ userId: String(t._id), journey: null, anchorAt: t.endsAt }));
+}
+
+/** The "1 day left" and "last day" emails. They do not count against the weekly email limit. */
+async function sendCountdownEmails(ctx: RunContext, config: OfferConfig): Promise<number> {
+  const ladder = config.ladders.find((l) => l.trigger === "trial_ending");
+  if (!ladder?.enabled) return 0;
+  const open = await offersOf(ctx.db)
+    .find({ ladderId: ladder.id, status: { $in: OPEN_FOR_CLAIM }, closesAt: { $gt: ctx.nowIso } })
+    .limit(500)
+    .toArray();
+
+  let sent = 0;
+  for (const offer of open) {
+    try {
+      // closesAt is the end of the trial's last day.
+      const days = daysUntilTrialEnd(offer.closesAt, ctx.now);
+      if (days > 1 || days < 0 || offer.countdownSent?.includes(days)) continue;
+      if (daysUntilTrialEnd(offer.issuedAt, ctx.now) === 0) continue; // already emailed today
+      const claim = await offersOf(ctx.db).updateOne(
+        { _id: offer._id, countdownSent: { $ne: days } },
+        { $push: { countdownSent: days } },
+      );
+      if (claim.modifiedCount !== 1 || !ObjectId.isValid(offer.userId)) continue;
+      const user = await ctx.db
+        .collection("users")
+        .findOne({ _id: new ObjectId(offer.userId) }, { projection: USER_PROJECTION });
+      if (!user || user.emailVerified !== true || isPayingUser(user)) continue;
+      const rung = ladder.rungs[offer.rungIndex];
+      if (!rung) continue;
+      const when = days === 1 ? "1 day left" : "Last day";
+      const titled = { ...ladder, rungs: ladder.rungs.map((r, i) => (i === offer.rungIndex ? { ...r, emailSubject: `${when}: ${r.emailSubject}` } : r)) };
+      const outcome = await sendOfferEmail(ctx, titled, offer.rungIndex, user, offer, 0);
+      if (outcome.sent) sent += 1;
+    } catch (error) {
+      console.error("[offer-journeys] Countdown email failed:", error);
+    }
+  }
+  return sent;
+}
+
 /** People whose most recent trial has ended and who have no journey on this ladder yet. */
 async function discoverExpiredTrials(db: Db, ladder: OfferLadder, nowIso: string): Promise<WorkItem[]> {
   const rows = await db
@@ -351,6 +425,7 @@ async function discoverExpiredTrials(db: Db, ladder: OfferLadder, nowIso: string
       { $group: { _id: "$userId", status: { $first: "$status" }, endsAt: { $first: "$endsAt" } } },
       { $match: { status: "expired", endsAt: { $lte: nowIso } } },
       ...eligibleUserStages(ladder.id),
+      { $match: { "j.ladderId": { $ne: "trial_ending" } } },
       { $sort: { endsAt: -1 } },
       { $limit: NEW_JOURNEYS_PER_LADDER },
       { $project: { endsAt: 1 } },
@@ -621,6 +696,8 @@ function paramsOf(rung: OfferRung) {
     freeDays: rung.freeDays,
     percentOff: rung.percentOff,
     discountMonths: rung.discountMonths,
+    payMonths: rung.payMonths,
+    getMonths: rung.getMonths,
     plans: rung.plans,
     billingCycle: rung.billingCycle,
   } satisfies UserOfferParams;
@@ -664,7 +741,7 @@ async function sendOfferEmail(
   offer: UserOffer,
   emailsInLast7Days: number,
 ): Promise<EmailOutcome> {
-  const rung = ladder.rungs[rungIndex];
+  let rung = ladder.rungs[rungIndex];
   if (!rung.emailEnabled) return { sent: false, reason: "rung_email_off" };
   const to = typeof user.email === "string" ? user.email.trim() : "";
   if (!to) return { sent: false, reason: "no_email" };
@@ -676,6 +753,13 @@ async function sendOfferEmail(
   if (!primary) return { sent: false, reason: "no_button" };
 
   try {
+    const tokens = await priceTokensForCountry(user.country, rung);
+    const fill = (value: string) => fillPriceTokens(value, tokens);
+    rung = { ...rung, title: fill(rung.title), message: fill(rung.message), emailSubject: fill(rung.emailSubject) };
+    const priced = {
+      ...ladder,
+      rungs: ladder.rungs.map((r, i) => (i === rungIndex ? rung : r)),
+    };
     const sent = await sendEmail(
       offerJourneyEmail({
         toEmail: to,
@@ -689,7 +773,7 @@ async function sendOfferEmail(
         promoCode: offer.code,
         closesAt: offer.closesAt,
         unsubscribeUrl: buildUnsubscribeUrl(String(user._id)),
-        hero: heroForRung(ladder, rung),
+        hero: heroForRung(priced, rung),
       }),
     );
     return sent ? { sent: true } : { sent: false, reason: "send_failed" };
@@ -705,6 +789,7 @@ async function issueOffer(
   rungIndex: number,
   user: UserDoc,
   userOffers: UserOffer[],
+  trialEndsAt?: string | null,
 ): Promise<UserOffer | null> {
   const rung = ladder.rungs[rungIndex];
   const userId = String(user._id);
@@ -716,9 +801,12 @@ async function issueOffer(
     kind: rungKind(rung),
     status: "issued",
     params: paramsOf(rung),
-    code: rung.percentOff > 0 ? offerCodeFor(ladder, rungIndex) : null,
+    code: rung.percentOff > 0 || rung.getMonths > 0 ? offerCodeFor(ladder, rungIndex) : null,
     issuedAt: ctx.nowIso,
-    closesAt: closesAtOnIssue(ctx.now, rung.openDays),
+    closesAt:
+      ladder.trigger === "trial_ending" && trialEndsAt
+        ? trialEndingClosesAt(trialEndsAt)
+        : closesAtOnIssue(ctx.now, rung.openDays),
     channels: { email: { sentAt: null }, inApp: { firstShownAt: null } },
     createdBy: "system:offer-journeys",
   };
@@ -795,6 +883,11 @@ async function processUser(
   if (isGrantedPlan(user)) return postpone(2, "granted_plan");
   if (ladder.trigger === "trial_expired" && isActiveTrial(user, nowMs)) return postpone(2, "trial_active");
 
+  if (ladder.trigger === "trial_ending") {
+    // Too late once the last day has passed.
+    if (!item.anchorAt || daysUntilTrialEnd(item.anchorAt, now) < 0) return close("trial_over", false);
+  }
+
   // 2. First contact: decide once, for good, whether this person is held back to measure the effect of offers.
   let journey = item.journey;
   if (!journey) {
@@ -829,6 +922,7 @@ async function processUser(
       freeDaysGranted,
       weeklyBudgetExhausted: settings.weeklyFreeGrantBudget > 0 && ctx.freeIssuedLast7Days >= settings.weeklyFreeGrantBudget,
       usage,
+      variant: ladder.trigger === "trial_ending" ? variantIndex(item.userId, ladder.rungs.length) : undefined,
     });
 
     if (decision.action === "skip_rung") {
@@ -864,7 +958,7 @@ async function processUser(
 
       journey = await ensureJourney(ctx, ladder, item, false);
       item.journey = journey;
-      const offer = await issueOffer(ctx, ladder, decision.rungIndex, user, allOffers);
+      const offer = await issueOffer(ctx, ladder, decision.rungIndex, user, allOffers, item.anchorAt);
       if (offer) {
         await patchJourney(ctx, item.userId, ladder.id, { state: "open", lastOfferAt: nowIso, nextEvaluateAt: offer.closesAt });
       }
@@ -1080,7 +1174,7 @@ export async function runOfferJourneys(opts: { now?: Date; dryRun?: boolean } = 
 
     if (!dryRun) {
       report.expiredOffers = await sweepExpiredOffers(db, nowIso);
-      report.remindersSent = await sendFreePeriodReminders(ctx, config);
+      report.remindersSent = (await sendFreePeriodReminders(ctx, config)) + (await sendCountdownEmails(ctx, config));
     }
 
     for (const ladder of config.ladders) {
@@ -1099,7 +1193,9 @@ export async function runOfferJourneys(opts: { now?: Date; dryRun?: boolean } = 
       );
 
       const fresh =
-        ladder.trigger === "trial_expired"
+        ladder.trigger === "trial_ending"
+          ? await discoverEndingTrials(db, ladder, now)
+          : ladder.trigger === "trial_expired"
           ? await discoverExpiredTrials(db, ladder, nowIso)
           : ladder.trigger === "downgraded_to_free"
             ? await discoverDowngrades(db, ladder, now)
@@ -1397,6 +1493,8 @@ export interface ActiveOfferView {
   message: string;
   ctaLabel: string;
   code: string | null;
+  payMonths: number;
+  getMonths: number;
   percentOff: number;
   discountMonths: number;
   freeDays: number;
@@ -1432,6 +1530,8 @@ export async function listActiveOffersForUser(userId: string, now = new Date()):
       message: rung.message,
       ctaLabel: rung.ctaLabel,
       code: offer.code,
+      payMonths: offer.params.payMonths || 0,
+      getMonths: offer.params.getMonths || 0,
       percentOff: offer.params.percentOff,
       discountMonths: offer.params.discountMonths,
       freeDays: offer.params.freeDays,

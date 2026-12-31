@@ -162,7 +162,9 @@ export async function completeMtnMomoPayment(input: CompleteMtnMomoPaymentInput)
   const trialDaysCarried = purchaseKind === "subscription"
     ? Math.max(0, Math.floor(Number(metadata.trialDaysCarried) || 0))
     : 0;
-  const paidPeriodDays = billingCycle === "yearly" ? 365 : 30;
+  // One-time bundles (pay 1 month, get 2) add their extra months here.
+  const bonusDays = Math.max(0, Math.floor(Number(metadata.bonusDays) || 0));
+  const paidPeriodDays = (billingCycle === "yearly" ? 365 : 30) + bonusDays;
   const expiresAt = billingCycle === "lifetime"
     ? "9999-12-31T23:59:59.999Z"
     : new Date(now.getTime() + (paidPeriodDays + trialDaysCarried) * 24 * 60 * 60 * 1000).toISOString();
@@ -172,7 +174,7 @@ export async function completeMtnMomoPayment(input: CompleteMtnMomoPaymentInput)
     plan,
     planName: PLAN_NAMES[plan] || plan,
     amount: input.amount,
-    subtotal: appliedDiscount?.originalAmount || offerOriginalPrice || (creditApplied > 0 ? input.amount + creditApplied : input.amount),
+    subtotal: (bonusDays > 0 ? input.amount : appliedDiscount?.originalAmount) || offerOriginalPrice || (creditApplied > 0 ? input.amount + creditApplied : input.amount),
     discount: appliedDiscount?.discountAmount || offerDiscountAmount || 0,
     discountCode: appliedDiscount?.code || null,
     discountPercent: appliedDiscount?.percentOff || offerDiscountPercent || null,

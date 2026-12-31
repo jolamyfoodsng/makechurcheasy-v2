@@ -67,6 +67,8 @@ interface LiveOffer {
     code: string | null;
     percentOff: number;
     discountMonths: number;
+    payMonths?: number;
+    getMonths?: number;
     freeDays: number;
     trialExtensionDays: number;
     plans: string[];
@@ -924,6 +926,8 @@ export default function NewPlansPage() {
                                 <p className="text-sm text-slate-600 mt-1">
                                     {liveOffer.needsClaim
                                         ? `This offer is open until ${new Date(liveOffer.closesAt).toLocaleDateString()}.`
+                                        : liveOffer.getMonths
+                                        ? `Pay for ${liveOffer.payMonths} month${liveOffer.payMonths === 1 ? '' : 's'} once and get ${liveOffer.getMonths} months of ${liveOffer.plans.map((id) => id.charAt(0).toUpperCase() + id.slice(1)).join(' or ')}. Applied when you check out with monthly pricing. Open until ${new Date(liveOffer.closesAt).toLocaleDateString()}.`
                                         : `${liveOffer.percentOff}% off for ${liveOffer.discountMonths} month${liveOffer.discountMonths === 1 ? '' : 's'}, applied automatically when you check out with ${liveOffer.plans.map((id) => id.charAt(0).toUpperCase() + id.slice(1)).join(' or ')} (${liveOffer.billingCycle}). Open until ${new Date(liveOffer.closesAt).toLocaleDateString()}.`}
                                 </p>
                             </div>

@@ -1,5 +1,7 @@
 import { ObjectId } from "mongodb";
 import { personalizeAnnouncementLinks } from "@/lib/announcementPersonalize";
+import { fillPriceTokens, hasPriceTokens } from "@/lib/priceTokens";
+import { priceTokensForCountry } from "@/lib/priceTokensForUser";
 import clientPromise from "./mongodb";
 import {
   getPersonalOfferSummary,
@@ -1522,6 +1524,17 @@ export async function getAnnouncementsForUser(
         announcementToPublic(announcement, delivery, surface),
         user.email,
       );
+      // Current prices for this viewer's country.
+      const p = publicAnnouncement;
+      if (hasPriceTokens(p.title, p.message, p.bodyHtml)) {
+        const tokens = await priceTokensForCountry(user.country, {
+          payMonths: announcement.offerPayMonths,
+          getMonths: announcement.offerGetMonths,
+        });
+        p.title = fillPriceTokens(p.title, tokens);
+        p.message = fillPriceTokens(p.message, tokens);
+        if (p.bodyHtml) p.bodyHtml = fillPriceTokens(p.bodyHtml, tokens);
+      }
       const personal = announcement.personalOffer;
       if (personal?.ladderId) {
         const summary = await getPersonalOfferSummary(userId, personal.ladderId, personal.rungId).catch(() => null);

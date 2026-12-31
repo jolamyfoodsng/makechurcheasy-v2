@@ -20,6 +20,8 @@ export interface UserOfferParams {
   freeDays: number;
   percentOff: number;
   discountMonths: number;
+  payMonths?: number;
+  getMonths?: number;
   plans: OfferPlan[];
   billingCycle: OfferBillingCycle;
 }
@@ -52,6 +54,8 @@ export interface UserOffer {
   };
   /** "Your free period ends soon" reminder, for combos. */
   reminderSentAt?: string | null;
+  /** End-of-trial offers: the days-before values already emailed (1, 0). */
+  countdownSent?: number[];
   createdBy: string;
   note?: string | null;
 }

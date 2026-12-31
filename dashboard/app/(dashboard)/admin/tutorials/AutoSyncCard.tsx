@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Loader2, RefreshCw, Youtube } from "lucide-react";
+import { Loader2, RefreshCw } from "lucide-react";
 
 interface SyncResult {
   ranAt: string;
@@ -86,55 +86,48 @@ export default function AutoSyncCard({ onSynced }: { onSynced: () => void }) {
   if (!settings) return null;
 
   const toggle = (label: string, key: "enabled" | "notifyInApp" | "notifyEmail") => (
-    <label className="flex items-center gap-2 text-sm text-slate-200">
+    <label className="flex min-h-10 cursor-pointer items-center gap-2.5 text-[13px] sm:min-h-8">
       <input
         type="checkbox"
         checked={settings[key]}
         disabled={busy}
         onChange={(event) => void save({ [key]: event.target.checked })}
-        className="h-4 w-4 accent-violet-500"
+        className="h-[18px] w-[18px] shrink-0 accent-[var(--mce-admin-accent)]"
       />
       {label}
     </label>
   );
 
+  const status = message || (settings.lastRunAt ? `Last check: ${new Date(settings.lastRunAt).toLocaleString()}` : "Not checked yet");
+
   return (
-    <section className="rounded-xl border border-slate-800 bg-slate-900/70 p-4">
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-        <div className="max-w-xl">
-          <h2 className="flex items-center gap-2 text-sm font-bold text-slate-100">
-            <Youtube className="h-4 w-4 text-red-400" /> Automatic YouTube updates
-          </h2>
-          <p className="mt-1 text-sm text-slate-400">
-            Every few hours the app checks each playlist that has a YouTube link and adds new public videos. Unlisted, private and
-            still-processing videos are never added. Videos added by hand are never overwritten.
-          </p>
-          {!publicCheckAvailable && (
-            <p className="mt-2 text-sm text-amber-300">
-              YOUTUBE_API_KEY is not set, so public videos cannot be confirmed. Unlisted videos in a playlist could be added until a key
-              is added to the server settings.
-            </p>
-          )}
+    <section className="adm-card">
+      <div className="adm-card__head flex-wrap">
+        <div className="min-w-0">
+          <h2 className="adm-card__title">Automatic YouTube updates</h2>
+          <p className="text-xs text-[var(--mce-admin-text-secondary)]" role="status">{status}</p>
         </div>
-        <div className="flex flex-col gap-2">
+        <button type="button" onClick={() => void syncNow()} disabled={busy} className="adm-btn whitespace-nowrap max-sm:!h-10">
+          {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <RefreshCw className="h-4 w-4" aria-hidden="true" />} Check now
+        </button>
+      </div>
+      <div className="px-4 py-3">
+        <div className="flex flex-col gap-x-6 sm:flex-row sm:flex-wrap">
           {toggle("Check YouTube automatically", "enabled")}
           {toggle("Tell users in the app about new tutorials", "notifyInApp")}
           {toggle("Email users about new tutorials", "notifyEmail")}
-          <button
-            type="button"
-            onClick={() => void syncNow()}
-            disabled={busy}
-            className="mt-1 inline-flex h-9 items-center justify-center gap-2 rounded-lg border border-slate-700 px-3 text-sm font-semibold text-slate-200 hover:border-slate-500 hover:bg-slate-800 transition disabled:opacity-60"
-          >
-            {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />} Check now
-          </button>
         </div>
-      </div>
-      {(message || settings.lastRunAt) && (
-        <p className="mt-3 text-xs text-slate-400" role="status">
-          {message || `Last check: ${new Date(settings.lastRunAt as string).toLocaleString()}`}
+        <p className="mt-1 text-xs text-[var(--mce-admin-text-muted)]">
+          Every few hours, new public videos from your linked playlists are added. Unlisted, private and still-processing videos are
+          never added, and videos added by hand are never overwritten.
         </p>
-      )}
+        {!publicCheckAvailable && (
+          <p className="mt-2 text-xs text-[var(--mce-admin-warning)]">
+            YOUTUBE_API_KEY is not set, so public videos cannot be confirmed. Unlisted videos in a playlist could be added until a key is
+            added to the server settings.
+          </p>
+        )}
+      </div>
     </section>
   );
 }

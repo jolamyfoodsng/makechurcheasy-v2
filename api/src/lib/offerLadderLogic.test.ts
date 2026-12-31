@@ -6,6 +6,9 @@ import {
   DEFAULT_OFFER_SETTINGS,
   buildRungButtons,
   closesAtAfterFreeClaim,
+  daysUntilTrialEnd,
+  trialEndingClosesAt,
+  variantIndex,
   decideNextAction,
   describeRung,
   isHoldoutUser,
@@ -58,7 +61,7 @@ test("every default rung offers something and every code is checkout-safe", () =
   for (const ladder of DEFAULT_LADDERS) {
     assert.ok(ladder.rungs.length > 0);
     ladder.rungs.forEach((r, index) => {
-      assert.ok(r.trialExtensionDays > 0 || r.freeDays > 0 || r.percentOff > 0, `${ladder.id}/${r.id} offers nothing`);
+      assert.ok(r.trialExtensionDays > 0 || r.freeDays > 0 || r.percentOff > 0 || r.getMonths > 0, `${ladder.id}/${r.id} offers nothing`);
       assert.match(offerCodeFor(ladder, index), /^[A-Z0-9_-]+$/);
     });
   }
@@ -283,4 +286,25 @@ test("the cooldown is clamped and only applies to restart ladders", () => {
   assert.equal(sanitizeLadder({ cooldownDays: 1 }, restart).cooldownDays, 14);
   assert.equal(sanitizeLadder({ cooldownDays: 200 }, restart).cooldownDays, 200);
   assert.equal(sanitizeLadder({ cooldownDays: 200 }, winback).cooldownDays, 0);
+});
+
+test("the end-of-trial offer counts Lagos calendar days and closes at the end of the last day", () => {
+  const endsAt = "2027-01-10T08:00:00.000Z";
+  assert.equal(daysUntilTrialEnd(endsAt, new Date("2027-01-08T04:15:00.000Z")), 2);
+  assert.equal(daysUntilTrialEnd(endsAt, new Date("2027-01-10T04:15:00.000Z")), 0);
+  assert.equal(daysUntilTrialEnd(endsAt, new Date("2027-01-11T04:15:00.000Z")), -1);
+  assert.equal(trialEndingClosesAt(endsAt), "2027-01-10T22:59:59.000Z");
+});
+
+test("each person keeps one random offer and all three are used", () => {
+  const picks = Array.from({ length: 300 }, (_, i) => variantIndex(`user-${i}`, 3));
+  assert.equal(variantIndex("user-1", 3), picks[1]);
+  for (const index of [0, 1, 2]) assert.ok(picks.filter((p) => p === index).length > 60);
+});
+
+test("the end-of-trial ladder offers each bundle and survives admin sanitising", () => {
+  const ladder = DEFAULT_LADDERS.find((l) => l.id === "trial_ending")!;
+  assert.deepEqual(ladder.rungs.map((r) => [r.payMonths, r.getMonths]), [[1.5, 3], [1, 2], [3, 6]]);
+  assert.deepEqual(sanitizeLadder(ladder, ladder).rungs, ladder.rungs);
+  assert.equal(describeRung(ladder.rungs[1]), "Pay for 1 month, get 2 months");
 });

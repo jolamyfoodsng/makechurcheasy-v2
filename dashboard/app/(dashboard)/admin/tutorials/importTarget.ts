@@ -38,3 +38,27 @@ export function pickImportTarget<T extends ImportablePlaylist>(
   if (!open.selectedId && !openListId) return { kind: "current" };
   return { kind: "new" };
 }
+
+export interface MergeableVideo {
+  videoId: string;
+  youtubeUrl: string;
+  title: string;
+  sortOrder: number;
+}
+
+/** The video id in a YouTube link; falls back to the stored id. */
+function videoKey(video: MergeableVideo): string {
+  const fromUrl = video.youtubeUrl.match(/(?:[?&]v=|youtu\.be\/|\/(?:embed|shorts|live)\/)([A-Za-z0-9_-]{11})/)?.[1];
+  return fromUrl ?? video.videoId;
+}
+
+/**
+ * Adds the videos YouTube has that the playlist doesn't. Videos already there are kept exactly as
+ * the admin left them (hidden, featured, tags, hand-written titles), and none are removed.
+ */
+export function mergeImportedVideos<T extends MergeableVideo>(current: T[], incoming: T[]): T[] {
+  const kept = current.filter((v) => v.youtubeUrl.trim() || v.title.trim());
+  const known = new Set(kept.map(videoKey));
+  const added = incoming.filter((v) => !known.has(videoKey(v)));
+  return [...kept, ...added].map((v, sortOrder) => ({ ...v, sortOrder }));
+}

@@ -22,6 +22,8 @@ export interface PersonalDiscount {
   code: string;
   percentOff: number;
   durationMonths: number;
+  payMonths?: number;
+  getMonths?: number;
   plan: PlanTier | null;
   billingCycle: DiscountBillingCycle | null;
   expiresAt: string | null;
@@ -44,7 +46,8 @@ export function pickUsableDiscounts(
   for (const announcement of announcements) {
     const code = normalizeDiscountCode(announcement.offerCode);
     const percentOff = Number(announcement.offerDiscountPercent || 0);
-    if (!code || !(percentOff > 0)) continue;
+    const getMonths = Number(announcement.offerGetMonths || 0);
+    if (!code || !(percentOff > 0 || getMonths > 0)) continue;
     if (announcement.status !== "active") continue;
     if (announcement.publishAt > nowIso) continue;
     if (announcement.expiresAt && announcement.expiresAt <= nowIso) continue;
@@ -61,8 +64,9 @@ export function pickUsableDiscounts(
     if (billingCycle) params.set("billing", billingCycle);
     usable.push({
       code,
-      percentOff: Math.min(95, Math.max(1, Math.round(percentOff))),
-      durationMonths: Math.min(60, Math.max(1, Math.round(Number(announcement.offerDurationMonths || 1)))),
+      percentOff: getMonths > 0 ? 0 : Math.min(95, Math.max(1, Math.round(percentOff))),
+      durationMonths: getMonths > 0 ? getMonths : Math.min(60, Math.max(1, Math.round(Number(announcement.offerDurationMonths || 1)))),
+      ...(getMonths > 0 ? { payMonths: Number(announcement.offerPayMonths || 0), getMonths } : {}),
       plan,
       billingCycle,
       expiresAt: announcement.expiresAt || null,

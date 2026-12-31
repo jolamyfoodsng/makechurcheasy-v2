@@ -288,6 +288,11 @@ export async function POST(req: NextRequest) {
       });
       numericAmount = appliedDiscount.finalAmount;
     }
+    const isBundle = Boolean(appliedDiscount?.getMonths);
+    // The Paystack settlement paths only ever grant 30 days.
+    if (isBundle && paymentMethod === "paystack") {
+      return NextResponse.json({ error: "Please choose another payment method for this offer." }, { status: 400 });
+    }
 
     // ── Credit for the unused time of the current plan ─────────────────────
     // Changing plan (including Growth to Basic) or switching monthly/yearly takes the value of the days
@@ -299,6 +304,7 @@ export async function POST(req: NextRequest) {
     let renewalDays = 0;
     if (
       !appliedOffer &&
+      !isBundle &&
       purchaseKind === "subscription" &&
       (billingCycle === "monthly" || billingCycle === "yearly") &&
       (purchasePlan === "basic" || purchasePlan === "growth")
@@ -494,7 +500,7 @@ export async function POST(req: NextRequest) {
       currency: paymentCurrency,
       currencySymbol: paymentCurrencySymbol,
       // The plan's price; what is charged can be less when unused time is credited.
-      price: planChange ? fullPrice : numericAmount,
+      price: isBundle ? originalAmount : planChange ? fullPrice : numericAmount,
       originalPrice: originalAmount,
       creditApplied: planChange?.creditApplied || undefined,
       creditUnusedDays: planChange?.daysLeft || undefined,
@@ -514,8 +520,11 @@ export async function POST(req: NextRequest) {
       discountPercent: appliedDiscount?.percentOff || undefined,
       discountDurationMonths: appliedDiscount?.durationMonths || undefined,
       discountMonthsRemaining: appliedDiscount?.monthsRemainingAfterCheckout || undefined,
+      bundlePayMonths: appliedDiscount?.payMonths || undefined,
+      bundleGetMonths: appliedDiscount?.getMonths || undefined,
+      bonusDays: appliedDiscount?.bonusDays || undefined,
       discountAmount: appliedDiscount?.discountAmount || undefined,
-      discountOriginalPrice: appliedDiscount?.originalAmount || undefined,
+      discountOriginalPrice: (isBundle ? originalAmount : appliedDiscount?.originalAmount) || undefined,
       discountedPrice: appliedDiscount?.finalAmount || undefined,
       discountAnnouncementId: appliedDiscount?.announcementId || undefined,
       discountAnnouncementTitle: appliedDiscount?.announcementTitle || undefined,

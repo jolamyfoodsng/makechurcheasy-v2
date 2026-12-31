@@ -9,6 +9,10 @@ interface PersonalDiscount {
   code: string;
   percentOff: number;
   durationMonths: number;
+  payMonths?: number;
+  getMonths?: number;
+  price?: string;
+  wasPrice?: string;
   plan: string | null;
   billingCycle: string | null;
   expiresAt: string | null;
@@ -18,8 +22,11 @@ interface PersonalDiscount {
 const HIDDEN_KEY = "mce.discountBanner.hidden";
 const PLAN_NAMES: Record<string, string> = { basic: "Basic", growth: "Growth", pro: "Pro" };
 
+const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
+
 function describe(d: PersonalDiscount): string {
   const plan = d.plan ? PLAN_NAMES[d.plan] || d.plan : "your plan";
+  if (d.getMonths) return `Pay for ${monthsText(d.payMonths || 0)}, get ${monthsText(d.getMonths)} of ${plan}.`;
   const months = d.billingCycle === "yearly" ? "" : d.durationMonths > 1 ? ` for ${d.durationMonths} months` : " on your first month";
   return `${d.percentOff}% off ${plan}${months}.`;
 }
@@ -68,6 +75,12 @@ export function DiscountBannerView({ discount, onHide }: { discount: PersonalDis
         <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
           <span className="sr-only">You&apos;ve been given a discount. </span>
           <span className="text-base font-bold sm:text-lg">{describe(discount)}</span>
+          {discount.price && (
+            <span className="text-base sm:text-lg">
+              <s className="mr-2 text-text-secondary">{discount.wasPrice}</s>
+              <strong>{discount.price}</strong>
+            </span>
+          )}
           <span className="flex items-center gap-2 text-base text-text-secondary">
             Code
             <span className="rounded-md border border-dashed border-brand-blue/60 bg-surface px-3 py-0.5 font-mono font-semibold text-text-primary">
@@ -168,7 +181,7 @@ export function DiscountStrip() {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border-subtle bg-surface px-5 py-4 shadow-xs">
       <Tag className="h-6 w-6 shrink-0 text-brand-blue" aria-hidden="true" />
-      <p className="text-lg font-semibold text-text-primary">{discount.percentOff}% off {plan}{months}.</p>
+      <p className="text-lg font-semibold text-text-primary">{discount.getMonths ? describe(discount) : `${discount.percentOff}% off ${plan}${months}.`}</p>
       <p className="flex items-center gap-2 text-base text-text-secondary">
         Code
         <span className="rounded-md border border-dashed border-brand-blue/50 bg-brand-blue-tint px-3 py-1 font-mono text-base font-semibold text-text-primary">{discount.code}</span>

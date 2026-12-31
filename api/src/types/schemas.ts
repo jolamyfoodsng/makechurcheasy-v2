@@ -1027,6 +1027,9 @@ export interface Announcement {
   imageUrl?: string | null;
   offerCode?: string | null;
   offerDiscountPercent?: number | null;
+  /** One-time bundle: pay for offerPayMonths, get offerGetMonths. */
+  offerPayMonths?: number | null;
+  offerGetMonths?: number | null;
   offerDurationMonths?: number | null;
   offerMaxRedemptions?: number | null;
   offerRedemptionCount?: number;

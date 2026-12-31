@@ -29,6 +29,11 @@ export interface AppliedDiscount {
   discountAmount: number;
   finalAmount: number;
   monthsRemainingAfterCheckout: number;
+  /** One-time bundle. originalAmount stays the monthly price, which is what any later payment costs. */
+  payMonths?: number;
+  getMonths?: number;
+  /** Days added to the usual 30. */
+  bonusDays?: number;
 }
 
 function roundMoney(amount: number): number {
@@ -62,10 +67,12 @@ export async function findActiveDiscount(code: string): Promise<Announcement | n
     .findOne(
       {
         offerCode: normalizedCode,
-        offerDiscountPercent: { $gt: 0 },
         status: "active",
         publishAt: { $lte: now },
-        $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }],
+        $and: [
+          { $or: [{ offerDiscountPercent: { $gt: 0 } }, { offerGetMonths: { $gt: 0 } }] },
+          { $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: now } }] },
+        ],
       },
       { collation: { locale: "en", strength: 2 }, sort: { priority: -1, createdAt: -1 } },
     );
@@ -125,6 +132,26 @@ export async function resolveDiscountCode({
   const redemptionCount = Number(announcement.offerRedemptionCount || 0);
   if (maxRedemptions > 0 && redemptionCount >= maxRedemptions) {
     throw new DiscountCodeError("This discount code has reached its redemption limit.");
+  }
+
+  const getMonths = Math.floor(Number(announcement.offerGetMonths || 0));
+  const payMonths = Number(announcement.offerPayMonths || 0);
+  if (getMonths > 0 && payMonths > 0) {
+    if (billingCycle !== "monthly") throw new DiscountCodeError("This offer is for the monthly price.");
+    return {
+      announcementId: announcement._id?.toString() || "",
+      announcementTitle: announcement.title,
+      code: normalizedCode,
+      percentOff: 0,
+      durationMonths: getMonths,
+      originalAmount: roundMoney(originalAmount),
+      discountAmount: 0,
+      finalAmount: Math.max(1, roundMoney(originalAmount * payMonths)),
+      monthsRemainingAfterCheckout: 0,
+      payMonths,
+      getMonths,
+      bonusDays: (getMonths - 1) * 30,
+    };
   }
 
   const percentOff = Math.min(95, Math.max(1, Math.round(Number(announcement.offerDiscountPercent || 0))));
@@ -217,6 +244,9 @@ export function discountFromPaymentMetadata(metadata: Record<string, any>): Appl
     discountAmount: Number.isFinite(discountAmount) ? discountAmount : 0,
     finalAmount: Number.isFinite(finalAmount) ? finalAmount : 0,
     monthsRemainingAfterCheckout: Number(metadata.discountMonthsRemaining ?? 0) || 0,
+    payMonths: Number(metadata.bundlePayMonths) || 0,
+    getMonths: Number(metadata.bundleGetMonths) || 0,
+    bonusDays: Number(metadata.bonusDays) || 0,
   };
 }
 
@@ -238,8 +268,8 @@ export async function getPersonalDiscountsForUser(user: Record<string, any>): Pr
       status: "active",
       publishAt: { $lte: nowIso },
       offerCode: { $exists: true, $nin: [null, ""] },
-      offerDiscountPercent: { $gt: 0 },
       $and: [
+        { $or: [{ offerDiscountPercent: { $gt: 0 } }, { offerGetMonths: { $gt: 0 } }] },
         { $or: targets },
         { $or: [{ expiresAt: null }, { expiresAt: { $exists: false } }, { expiresAt: { $gt: nowIso } }] },
       ],

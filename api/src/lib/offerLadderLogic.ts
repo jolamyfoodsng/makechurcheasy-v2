@@ -27,7 +27,7 @@ export const DISCOUNT_AFTER_FREE_DAYS = 7;
 export type OfferKind = "percent_off" | "free_period" | "trial_extension";
 export type OfferPlan = "basic" | "growth";
 export type OfferBillingCycle = "monthly" | "yearly";
-export type LadderTrigger = "light_use_trial" | "trial_expired" | "downgraded_to_free" | "ladder_restart";
+export type LadderTrigger = "trial_ending" | "light_use_trial" | "trial_expired" | "downgraded_to_free" | "ladder_restart";
 export type OfferStatus =
   | "issued"
   | "seen"
@@ -54,6 +54,10 @@ export interface OfferRung {
   percentOff: number;
   /** Months the percent-off lasts (monthly billing). */
   discountMonths: number;
+  /** One-time bundle: pay for this many months (0 for no bundle). */
+  payMonths: number;
+  /** One-time bundle: months of the plan that payment gives. */
+  getMonths: number;
   plans: OfferPlan[];
   billingCycle: OfferBillingCycle;
   emailEnabled: boolean;
@@ -127,6 +131,8 @@ function rung(partial: Partial<OfferRung> & Pick<OfferRung, "id" | "label" | "ti
     freeDays: 0,
     percentOff: 0,
     discountMonths: 1,
+    payMonths: 0,
+    getMonths: 0,
     plans: ["basic"],
     billingCycle: "monthly",
     emailEnabled: true,
@@ -135,6 +141,54 @@ function rung(partial: Partial<OfferRung> & Pick<OfferRung, "id" | "label" | "ti
 }
 
 export const DEFAULT_LADDERS: OfferLadder[] = [
+  {
+    id: "trial_ending",
+    name: "Trial ending (random offer)",
+    description:
+      "Shown from 2 days before the free trial ends through the last day, to people who used the app on 3 or more days. Each person gets one of these offers at random. All are one-time payments.",
+    enabled: false,
+    trigger: "trial_ending",
+    codePrefix: "LASTDAYS",
+    lightUseMaxDays: 1,
+    idleDays: 5,
+    pauseIfActiveDays: 0,
+    freeMaxUseDays: 0,
+    sourceLadderId: null,
+    cooldownDays: 0,
+    rungs: [
+      rung({
+        id: "r1",
+        label: "3 months, half price",
+        payMonths: 1.5,
+        getMonths: 3,
+        title: "3 months of Basic at half price",
+        message:
+          "Your free trial is almost over. Get 3 months of Basic for {offer_price} instead of {offer_was}, paid once.",
+        ctaLabel: "Get 3 months at half price",
+        emailSubject: "3 months of Basic at half price",
+      }),
+      rung({
+        id: "r2",
+        label: "Pay 1 month, get 2",
+        payMonths: 1,
+        getMonths: 2,
+        title: "Pay for 1 month, get 2",
+        message: "Your free trial is almost over. Pay {offer_price} instead of {offer_was} and get 2 months of Basic.",
+        ctaLabel: "Get 2 months",
+        emailSubject: "Pay for 1 month of Basic, get 2",
+      }),
+      rung({
+        id: "r3",
+        label: "Pay 3 months, get 6",
+        payMonths: 3,
+        getMonths: 6,
+        title: "Pay for 3 months, get 6",
+        message: "Your free trial is almost over. Pay {offer_price} instead of {offer_was} and use Basic for 6 months.",
+        ctaLabel: "Get 6 months",
+        emailSubject: "6 months of Basic for the price of 3",
+      }),
+    ],
+  },
   {
     id: "light_use_rescue",
     name: "Light-use trial rescue",
@@ -321,9 +375,11 @@ export function rungNeedsClaim(r: Pick<OfferRung, "trialExtensionDays" | "freeDa
 }
 
 export function describeRung(
-  r: Pick<OfferRung, "trialExtensionDays" | "freeDays" | "percentOff" | "discountMonths">,
+  r: Pick<OfferRung, "trialExtensionDays" | "freeDays" | "percentOff" | "discountMonths"> &
+    Partial<Pick<OfferRung, "payMonths" | "getMonths">>,
 ): string {
   const months = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
+  if (r.getMonths) return `Pay for ${months(r.payMonths || 0)}, get ${months(r.getMonths)}`;
   if (r.trialExtensionDays > 0) return `+${r.trialExtensionDays} days on your trial`;
   const discount = r.percentOff > 0 ? `${r.percentOff}% off for ${months(r.discountMonths)}` : "";
   if (r.freeDays > 0) {
@@ -403,16 +459,29 @@ export function sanitizeRung(raw: Partial<OfferRung> | null | undefined, fallbac
   let trialExtensionDays = num(r.trialExtensionDays, fallback.trialExtensionDays, 0, 60);
   let freeDays = num(r.freeDays, fallback.freeDays, 0, 90);
   let percentOff = num(r.percentOff, fallback.percentOff, 0, 90);
+  let getMonths = num(r.getMonths, fallback.getMonths, 0, 12);
+  // Half months are allowed (3 months at half price is paying 1.5).
+  const rawPay = Number(r.payMonths ?? fallback.payMonths);
+  let payMonths = getMonths > 0 && Number.isFinite(rawPay) ? Math.min(getMonths, Math.max(0.5, Math.round(rawPay * 2) / 2)) : 0;
+  if (getMonths > 0) {
+    trialExtensionDays = 0;
+    freeDays = 0;
+    percentOff = 0;
+  } else {
+    payMonths = 0;
+  }
   // A trial extension is its own kind of offer; it cannot be combined.
   if (trialExtensionDays > 0) {
     freeDays = 0;
     percentOff = 0;
   }
   // A rung must offer something; fall back rather than store an empty offer.
-  if (trialExtensionDays === 0 && freeDays === 0 && percentOff === 0) {
+  if (trialExtensionDays === 0 && freeDays === 0 && percentOff === 0 && getMonths === 0) {
     trialExtensionDays = fallback.trialExtensionDays;
     freeDays = fallback.freeDays;
     percentOff = fallback.percentOff;
+    getMonths = fallback.getMonths;
+    payMonths = fallback.payMonths;
   }
   const plans = (Array.isArray(r.plans) ? r.plans : fallback.plans).filter(
     (p): p is OfferPlan => p === "basic" || p === "growth",
@@ -426,6 +495,8 @@ export function sanitizeRung(raw: Partial<OfferRung> | null | undefined, fallbac
     freeDays,
     percentOff,
     discountMonths: num(r.discountMonths, fallback.discountMonths, 1, 12),
+    payMonths,
+    getMonths,
     plans: plans.length > 0 ? Array.from(new Set(plans)) : fallback.plans,
     billingCycle: r.billingCycle === "yearly" ? "yearly" : r.billingCycle === "monthly" ? "monthly" : fallback.billingCycle,
     emailEnabled: typeof r.emailEnabled === "boolean" ? r.emailEnabled : fallback.emailEnabled,
@@ -509,6 +580,20 @@ export function heroForRung(ladder: Pick<OfferLadder, "trigger">, rung: OfferRun
   const period = discountMonths === 1 ? "month" : `${discountMonths} months`;
   const saving = `${percentOff}% off ${plan}`;
   const term = rung.billingCycle === "yearly" ? "your first annual payment" : `your first ${period}`;
+  if (rung.getMonths > 0) {
+    const what = describeRung(rung);
+    return {
+      subject: rung.emailSubject,
+      preheader: `${what}. One payment, nothing renews by itself.`,
+      headline: "Before your",
+      highlight: "trial ends.",
+      intro: rung.message,
+      offer: what,
+      terms: "One payment. Nothing is charged again unless you choose to pay.",
+      action: rung.ctaLabel,
+      isTrial: false,
+    };
+  }
   const isTrial = extra > 0;
   const days = (n: number) => `${n} day${n === 1 ? "" : "s"}`;
   let copy: Omit<OfferHero, "isTrial">;
@@ -595,6 +680,33 @@ export function qualifiesAsLightUse(
   return idleMs >= ladder.idleDays * DAY_MS;
 }
 
+// ── Trigger: trial about to end ────────────────────────────────────────────
+
+/** The offer starts this many calendar days before the trial's last day. */
+export const TRIAL_ENDING_LEAD_DAYS = 2;
+/** Days of real use during the trial needed to get an end-of-trial offer. */
+export const TRIAL_ENDING_MIN_USE_DAYS = 3;
+
+/** Churches are dated in Lagos time (UTC+1, no daylight saving). */
+const LAGOS_OFFSET_MS = 60 * 60 * 1000;
+const lagosDay = (ms: number) => Math.floor((ms + LAGOS_OFFSET_MS) / DAY_MS);
+
+/** Calendar days until the trial's last day: 2, 1, then 0 on the day itself. */
+export function daysUntilTrialEnd(trialEndsAt: string, now: Date): number {
+  return lagosDay(new Date(trialEndsAt).getTime()) - lagosDay(now.getTime());
+}
+
+/** The offer closes at the end of the trial's last day. */
+export function trialEndingClosesAt(trialEndsAt: string): string {
+  return new Date((lagosDay(new Date(trialEndsAt).getTime()) + 1) * DAY_MS - LAGOS_OFFSET_MS - 1000).toISOString();
+}
+
+/** Which of the offers a person gets: random across people, always the same for one person. */
+export function variantIndex(userId: string, count: number): number {
+  const digest = createHash("sha256").update(`trial-ending-v1:${userId}`).digest();
+  return count > 0 ? digest.readUInt32BE(0) % count : 0;
+}
+
 // ── The decision ───────────────────────────────────────────────────────────
 
 export interface OfferRecordLite {
@@ -634,6 +746,8 @@ export interface DecisionInput {
   weeklyBudgetExhausted: boolean;
   /** How much this user has used the app. Left out when the ladder does not look at use. */
   usage?: UsageSummary;
+  /** Set for ladders that issue one rung picked at random instead of climbing them in order. */
+  variant?: number;
 }
 
 export interface UsageSummary {
@@ -656,6 +770,12 @@ export function decideNextAction(input: DecisionInput): JourneyDecision {
 
   if (latest && OCCUPYING.has(latest.status) && new Date(latest.closesAt).getTime() > now.getTime()) {
     return { action: "wait", reason: "open_offer", until: latest.closesAt };
+  }
+
+  if (input.variant !== undefined) {
+    if (latest) return { action: "sunset" };
+    if (input.otherOpenOffer) return { action: "wait", reason: "other_ladder_offer" };
+    return { action: "issue", rungIndex: input.variant };
   }
 
   const rungIndex = ordered.length;

@@ -89,7 +89,9 @@ function RungEditor({
           </div>
           <div className="text-[12px] text-[var(--mce-admin-text-muted)]">
             {index === 0
-              ? ladder.trigger === "trial_expired"
+              ? ladder.trigger === "trial_ending"
+                ? "One offer per person, picked at random, from 2 days before the trial ends to the end of its last day"
+                : ladder.trigger === "trial_expired"
                 ? `${rung.waitDays} day${rung.waitDays === 1 ? "" : "s"} after the trial ends`
                 : ladder.trigger === "downgraded_to_free"
                   ? `${rung.waitDays} day${rung.waitDays === 1 ? "" : "s"} after they moved back to Free`
@@ -97,7 +99,7 @@ function RungEditor({
                     ? `${rung.waitDays === 0 ? "As soon as" : `${rung.waitDays} days after`} the ${ladder.cooldownDays}-day cooldown ends`
                     : "As soon as someone qualifies"
               : `${rung.waitDays} day${rung.waitDays === 1 ? "" : "s"} after the previous offer closes`}
-            , open for {rung.openDays} day{rung.openDays === 1 ? "" : "s"}
+            {ladder.trigger === "trial_ending" ? null : <>, open for {rung.openDays} day{rung.openDays === 1 ? "" : "s"}</>}
           </div>
         </div>
         {canRemove ? (
@@ -118,6 +120,13 @@ function RungEditor({
         </div>
       </div>
 
+      {rung.getMonths ? (
+        <div className="mt-4 grid gap-4 md:grid-cols-3">
+          <NumberField label="They pay for" value={rung.payMonths || 1} min={0.5} max={12} suffix="months" onChange={(value) => set({ payMonths: value })} hint="One payment at the monthly price. 1.5 is half price for 3 months." />
+          <NumberField label="They get" value={rung.getMonths} min={1} max={12} suffix="months" onChange={(value) => set({ getMonths: value })} />
+        </div>
+      ) : (
+      <>
       <div className="mt-4">
         <label className="adm-label">What they get</label>
         <div className="adm-seg flex-wrap" role="group" aria-label="What they get">
@@ -185,6 +194,8 @@ function RungEditor({
           </div>
         </div>
       ) : null}
+      </>
+      )}
 
       <div className="mt-5 grid gap-4 md:grid-cols-2">
         <div>

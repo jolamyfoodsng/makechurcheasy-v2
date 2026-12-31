@@ -910,5 +910,13 @@ export const BUILTIN_BROADCAST_GRAPHICS: BuiltinBroadcastGraphic[] = [
     "accentColor": "#7a0f14",
     "description": "A dark red bar with a round numbered badge for a sermon point or a list item. The bar sweeps in, the number pops, then the point rises in capitals",
     "sortOrder": 111
+  },
+  {
+    "graphicId": "lt-pkg-royal-purple-now-ministering",
+    "name": "Royal Purple Now Ministering",
+    "category": "service",
+    "accentColor": "#4d0b80",
+    "description": "Who is ministering: a textured purple bar with the title and name, a yellow label tab, the minister's cut-out photo standing on the left and your logo on the right. The bar sweeps in, the tab rises and the photo and name follow",
+    "sortOrder": 112
   }
 ];

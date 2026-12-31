@@ -253,6 +253,18 @@ function getSubscriptionExpiringInfo(user: AdminUser): {
   return { isExpiringSoon: false, isExpired: false, daysLeft: diffDays, text: `${monthText} to expire (${formattedDate})`, tone: "success" };
 }
 
+/** The part of a user that comes from the activity history. */
+type UserActivity = Pick<AdminUser, "lastOpened" | "lastUsed" | "isActive" | "activityScore" | "retention" | "overall">;
+
+const pickActivity = (u: AdminUser): UserActivity => ({
+  lastOpened: u.lastOpened,
+  lastUsed: u.lastUsed,
+  isActive: u.isActive,
+  activityScore: u.activityScore,
+  retention: u.retention,
+  overall: u.overall,
+});
+
 type SortField = "name" | "email" | "country" | "plan" | "credits" | "createdAt" | "lastLogin" | "lastUsed" | "activityScore";
 const SORT_FIELDS: SortField[] = ["name", "email", "country", "plan", "credits", "createdAt", "lastLogin", "lastUsed", "activityScore"];
 type SignupSourceInfo = {
@@ -487,6 +499,8 @@ export default function AdminUsersPage() {
   const [users, setUsers] = useState<AdminUser[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  // People load first; scores, last used and retention follow. Until they do, nobody may look "inactive".
+  const [activityState, setActivityState] = useState<"loading" | "ready" | "failed">("loading");
 
   // Filters, search, sort and page live in the URL so refresh and Back from a profile keep context.
   const [search, setSearch] = useQueryState("q", "");
@@ -576,29 +590,59 @@ export default function AdminUsersPage() {
       setLoading(true);
       setLoadError(null);
     }
+    const request = async (part: "basic" | "activity") => {
+      const res = await fetch(`/api/admin/users?part=${part}`, { credentials: "include" });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(describeAdminError(body?.error, res.status, "The user list could not be loaded"));
+      return body;
+    };
+    if (!isRefresh) setActivityState("loading");
+    // Both start now. The activity part reads the whole history, so it takes longer.
+    const activityRequest = request("activity").then(
+      (body) => ({ activity: body.activity as Record<string, UserActivity> | undefined, error: null }),
+      (error: unknown) => ({ activity: undefined, error }),
+    );
+
+    let list: AdminUser[];
     try {
-      // The API returns the whole user base in one response (no page/limit/search params),
+      // The API returns the whole user base (no page/limit/search params),
       // so filtering, sorting and paging stay in the browser.
-      const res = await fetch("/api/admin/users", { credentials: "include" });
-      if (res.ok) {
-        const data = await res.json();
-        setUsers(data.users || []);
-        setLoadError(null);
-        if (isRefresh) notify("success", "User list refreshed.");
-      } else {
-        const body = await res.json().catch(() => ({}));
-        const message = describeAdminError(body?.error, res.status, "The user list could not be loaded");
-        if (isRefresh) notify("error", `Could not refresh the user list. ${message}`);
-        else setLoadError(message);
-      }
+      list = (await request("basic")).users || [];
+      // On a refresh, keep the activity already on screen until the new one arrives.
+      setUsers((prev) => {
+        const known = new Map(prev.map((u) => [u.id, u]));
+        return list.map((u) => {
+          const old = known.get(u.id);
+          return old?.retention ? { ...pickActivity(old), ...u } : u;
+        });
+      });
+      setLoadError(null);
     } catch (err) {
       const message = describeAdminError(err, undefined, "The user list could not be loaded");
       if (isRefresh) notify("error", `Could not refresh the user list. ${message}`);
       else setLoadError(message);
-    } finally {
       if (isRefresh) setRefreshing(false);
       else setLoading(false);
+      return;
     }
+    setLoading(false);
+
+    const { activity, error } = await activityRequest;
+    if (activity) {
+      // Merge only the activity fields, so a plan or credit change made meanwhile is kept.
+      setUsers((prev) => prev.map((u) => (activity[u.id] ? { ...u, ...activity[u.id] } : u)));
+      setActivityState("ready");
+      if (isRefresh) notify("success", "User list refreshed.");
+    } else if (list.length > 0 && list.every((u) => u.retention)) {
+      // An older API sends everything in the first answer.
+      setActivityState("ready");
+      if (isRefresh) notify("success", "User list refreshed.");
+    } else {
+      if (isRefresh) notify("error", "The people are up to date, but their activity could not be refreshed.");
+      setActivityState((state) => (isRefresh && state === "ready" ? "ready" : "failed"));
+      console.error("Admin users activity failed:", error);
+    }
+    setRefreshing(false);
   }, [notify]);
 
   useEffect(() => {
@@ -674,6 +718,7 @@ export default function AdminUsersPage() {
     const counts = { all: users.length, "1d": 0, "3d": 0, "7d": 0, "14d": 0, "30d": 0, inactive: 0 };
     const now = Date.now();
     for (const u of users) {
+      if (!u.retention) continue; // activity still loading
       const ts = u.lastUsed;
       const time = ts ? new Date(ts).getTime() : NaN;
       if (Number.isFinite(time) && time > 0) {
@@ -1420,10 +1465,12 @@ export default function AdminUsersPage() {
   function renderStatus(user: AdminUser) {
     return (
       <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 6 }}>
-        <span className={`adm-badge ${user.isActive ? "adm-badge--success" : ""}`}>
-          <span className="adm-badge__dot" aria-hidden="true" />
-          {user.isActive ? t('admin.users.active') : t('admin.users.inactive')}
-        </span>
+        {user.retention ? (
+          <span className={`adm-badge ${user.isActive ? "adm-badge--success" : ""}`}>
+            <span className="adm-badge__dot" aria-hidden="true" />
+            {user.isActive ? t('admin.users.active') : t('admin.users.inactive')}
+          </span>
+        ) : null}
         {user.plan === "free" && user.trial?.active && <span className="adm-badge adm-badge--warning">{t('admin.users.trial')}</span>}
         {user.accountStatus === "suspended" && <span className="adm-badge adm-badge--danger">Suspended</span>}
         {user.adminTemporaryPlan?.active && <span className="adm-badge adm-badge--info">{t('admin.users.temporaryPlan.badge')}</span>}
@@ -1432,6 +1479,7 @@ export default function AdminUsersPage() {
   }
 
   function renderLastUsed(user: AdminUser) {
+    if (!user.retention) return <span style={{ fontSize: 12, ...MUTED }}>{activityPlaceholder}</span>;
     const usedInfo = formatLastActive(user.lastUsed);
     const openedInfo = formatLastActive(user.lastOpened || user.lastLogin);
     return (
@@ -1463,7 +1511,13 @@ export default function AdminUsersPage() {
     );
   }
 
-  if (loading) {
+  const activityPlaceholder = activityState === "failed" ? "Not available" : "Loading…";
+  // These filters and sorts mean nothing without the activity, so wait instead of showing the wrong people.
+  const needsActivity = retentionFilter !== "all" || activityFilter !== "all"
+    || statusFilter === "active" || statusFilter === "inactive"
+    || sortField === "lastUsed" || sortField === "activityScore";
+
+  if (loading || (needsActivity && activityState === "loading")) {
     return (
       <AdminPage title={t('admin.users.title')} description="Loading users…" wide>
         <div className="adm-card">
@@ -1487,7 +1541,7 @@ export default function AdminUsersPage() {
       <button
         type="button"
         onClick={() => (selectedIds.size > 0 ? exportCsv(selectedUsers, "selected") : exportCsv(filtered, "filtered"))}
-        disabled={exportingCsv || users.length === 0 || (selectedIds.size === 0 && filtered.length === 0)}
+        disabled={exportingCsv || activityState !== "ready" || users.length === 0 || (selectedIds.size === 0 && filtered.length === 0)}
         className="adm-btn"
       >
         {exportingCsv ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
@@ -1525,6 +1579,8 @@ export default function AdminUsersPage() {
     <AdminPage title={t('admin.users.title')} description={t('admin.users.totalUsers', { count: users.length })} actions={headerActions} wide>
       {loadError && users.length === 0 ? (
         <AdminLoadError what="the user list" message={loadError} onRetry={() => fetchUsers(false)} />
+      ) : needsActivity && activityState === "failed" ? (
+        <AdminLoadError what="the activity these filters need" message="Try again, or clear the filters to see everyone." onRetry={() => fetchUsers(false)} />
       ) : (
         <>
           {/* Primary bar: search, plan, status. Everything else is under "More filters". */}
@@ -1729,6 +1785,11 @@ export default function AdminUsersPage() {
             </div>
           ) : null}
 
+          {activityState === "loading" ? (
+            <p role="status" className="adm-hint" style={{ margin: "0 0 12px" }}>Loading activity scores. You can use the list now.</p>
+          ) : activityState === "failed" ? (
+            <AdminLoadError what="activity scores" message="The people below are up to date." onRetry={() => fetchUsers(false)} />
+          ) : null}
           {loadError ? <AdminLoadError what="the latest user list" message={loadError} onRetry={() => fetchUsers(false)} /> : null}
 
           <div style={{ margin: "0 0 12px" }}>
@@ -1908,7 +1969,7 @@ export default function AdminUsersPage() {
                         <td className="hidden lg:table-cell">{renderStatus(user)}</td>
                         <td>
                           {!multi ? (
-                            <span style={{ fontSize: 12, ...MUTED }}>No usage data</span>
+                            <span style={{ fontSize: 12, ...MUTED }}>{user.retention ? "No usage data" : activityPlaceholder}</span>
                           ) : (
                             <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
                               <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 4 }}>
@@ -2017,7 +2078,7 @@ export default function AdminUsersPage() {
 
           {/* Clean up inactive accounts (collapsed by default) */}
           <div style={{ marginTop: 16 }}>
-            {cleanupOpen ? (
+            {activityState !== "ready" ? null : cleanupOpen ? (
               <BulkDeletePanel users={users} onDone={() => fetchUsers(true)} defaultOpen onClose={() => setCleanupOpen(false)} />
             ) : (
               <button type="button" className="adm-btn adm-btn--ghost adm-btn--sm" aria-expanded={false} onClick={() => setCleanupOpen(true)}>

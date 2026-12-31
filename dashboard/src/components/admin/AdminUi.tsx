@@ -589,6 +589,13 @@ export function AdminMenu({ label, items, trigger }: { label: string; items: Adm
 
 /* ── Pagination ────────────────────────────────────────────────────────── */
 
+/** Page numbers to offer: first, last and the ones around the current page. 0 marks a gap. */
+function pageNumbers(page: number, pages: number): number[] {
+  const shown = Array.from({ length: pages }, (_, i) => i + 1)
+    .filter((n) => n === 1 || n === pages || Math.abs(n - page) <= 1 || (page <= 3 && n <= 4) || (page >= pages - 2 && n >= pages - 3));
+  return shown.flatMap((n, i) => (i > 0 && n - shown[i - 1] > 1 ? [0, n] : [n]));
+}
+
 export function AdminPagination({
   page,
   pageSize,
@@ -610,13 +617,24 @@ export function AdminPagination({
       <span aria-live="polite">
         {from.toLocaleString("en-GB")}–{to.toLocaleString("en-GB")} of {total.toLocaleString("en-GB")} {noun}
       </span>
-      <span style={{ display: "inline-flex", alignItems: "center", gap: 6 }}>
+      <span style={{ display: "inline-flex", flexWrap: "wrap", alignItems: "center", gap: 6 }}>
         <button type="button" className="adm-icon-btn" aria-label="Previous page" disabled={page <= 1} onClick={() => onPage(page - 1)}>
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </button>
-        <span>
-          Page {page} of {pages}
-        </span>
+        {pageNumbers(page, pages).map((n, i) => (n === 0 ? (
+          <span key={`gap-${i}`} aria-hidden="true">…</span>
+        ) : (
+          <button
+            key={n}
+            type="button"
+            className={`adm-btn adm-btn--sm ${n === page ? "adm-btn--primary" : "adm-btn--ghost"}`}
+            aria-label={`Page ${n}`}
+            aria-current={n === page ? "page" : undefined}
+            onClick={() => n !== page && onPage(n)}
+          >
+            {n}
+          </button>
+        )))}
         <button type="button" className="adm-icon-btn" aria-label="Next page" disabled={page >= pages} onClick={() => onPage(page + 1)}>
           <ChevronRight className="h-4 w-4" aria-hidden="true" />
         </button>

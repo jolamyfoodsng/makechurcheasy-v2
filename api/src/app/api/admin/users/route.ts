@@ -2,11 +2,12 @@ import { NextRequest, NextResponse } from "next/server";
 import { requireAdmin } from "@/lib/adminAuth";
 import clientPromise from "@/lib/mongodb";
 import { checkAllExpiredAdminTemporaryPlans } from "@/lib/adminTemporaryPlan";
-import { loadAdminUserActivity, loadAdminUserBasics, type StepTimes } from "@/lib/adminUserList";
+import { loadAdminUserActivity, loadAdminUserBasics, loadAdminUserPage, type StepTimes } from "@/lib/adminUserList";
 
 /**
  * GET /api/admin/users — the whole user base.
  *
+ *   ?part=page&page=1&limit=20  { users, total, page }: one page of the newest accounts, with activity
  *   ?part=basic     { users }: everything except activity, so the page can show people straight away
  *   ?part=activity  { activity }: scores, last used and retention, keyed by user id
  *   (no part)       { users } with both
@@ -27,6 +28,12 @@ export async function GET(req: NextRequest) {
 
     if (part === "activity") {
       return send({ activity: await loadAdminUserActivity(db, times) });
+    }
+
+    if (part === "page") {
+      const number = (key: string, fallback: number) => Number.parseInt(req.nextUrl.searchParams.get(key) || "", 10) || fallback;
+      const limit = Math.min(100, Math.max(1, number("limit", 20)));
+      return send(await loadAdminUserPage(db, number("page", 1), limit, times));
     }
 
     const expiryStarted = Date.now();

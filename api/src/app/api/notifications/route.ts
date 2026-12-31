@@ -26,16 +26,10 @@ export async function GET(req: NextRequest) {
     const query: Record<string, unknown> = { userId };
     if (unreadOnly) query.read = false;
 
-    const notifications = await db
-      .collection("notifications")
-      .find(query)
-      .sort({ createdAt: -1 })
-      .limit(limit)
-      .toArray();
-
-    const unreadCount = await db
-      .collection("notifications")
-      .countDocuments({ userId, read: false });
+    const [notifications, unreadCount] = await Promise.all([
+      db.collection("notifications").find(query).sort({ createdAt: -1 }).limit(limit).toArray(),
+      db.collection("notifications").countDocuments({ userId, read: false }),
+    ]);
 
     // The list is read by pages that use `id`; the database gives `_id`, so send both as plain text.
     const items = notifications.map((n) => ({ ...n, id: String(n._id), _id: String(n._id) }));

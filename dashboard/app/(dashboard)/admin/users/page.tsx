@@ -502,6 +502,13 @@ export default function AdminUsersPage() {
   // People load first; scores, last used and retention follow. Until they do, nobody may look "inactive".
   const [activityState, setActivityState] = useState<"loading" | "ready" | "failed">("loading");
 
+  // The page being looked at loads on its own first ("1:20" -> its user ids); everyone else follows in the background.
+  const [fullLoaded, setFullLoaded] = useState(false);
+  const [quickPages, setQuickPages] = useState<Record<string, string[] | "failed">>({});
+  const [quickTotal, setQuickTotal] = useState<number | null>(null);
+  const usersRef = useRef<AdminUser[]>([]);
+  usersRef.current = users;
+
   // Filters, search, sort and page live in the URL so refresh and Back from a profile keep context.
   const [search, setSearch] = useQueryState("q", "");
   const [planFilter, setPlanFilter] = useQueryState("plan", "all");
@@ -599,25 +606,31 @@ export default function AdminUsersPage() {
     if (!isRefresh) setActivityState("loading");
 
     let list: AdminUser[];
+    const before = new Map(usersRef.current.map((u) => [u.id, u]));
     try {
-      // The API returns the whole user base (no page/limit/search params),
-      // so filtering, sorting and paging stay in the browser.
+      // The whole user base, so filtering, sorting and paging stay in the browser.
       list = (await request("basic")).users || [];
       // On a refresh, keep the activity already on screen until the new one arrives.
       setUsers((prev) => {
         const known = new Map(prev.map((u) => [u.id, u]));
         return list.map((u) => {
           const old = known.get(u.id);
+          // Changed here (a plan, credits) while this answer was on its way: keep the change.
+          if (old && before.has(u.id) && before.get(u.id) !== old) return { ...u, ...old };
           return old?.retention ? { ...pickActivity(old), ...u } : u;
         });
       });
+      setFullLoaded(true);
       setLoadError(null);
     } catch (err) {
       const message = describeAdminError(err, undefined, "The user list could not be loaded");
       if (isRefresh) notify("error", `Could not refresh the user list. ${message}`);
       else setLoadError(message);
       if (isRefresh) setRefreshing(false);
-      else setLoading(false);
+      else {
+        setLoading(false);
+        setActivityState("failed");
+      }
       return;
     }
     setLoading(false);
@@ -644,9 +657,51 @@ export default function AdminUsersPage() {
     setRefreshing(false);
   }, [notify]);
 
-  useEffect(() => {
-    fetchUsers(false);
+  /** Loads one page of the newest accounts, with their activity. */
+  const loadQuickPage = useCallback(async (pageNumber: number, size: number) => {
+    const key = `${pageNumber}:${size}`;
+    try {
+      const res = await fetch(`/api/admin/users?part=page&page=${pageNumber}&limit=${size}`, { credentials: "include" });
+      const body = await res.json();
+      if (!res.ok || typeof body.total !== "number") throw new Error(body?.error || "No page in the answer");
+      const rows = body.users as AdminUser[];
+      setUsers((prev) => {
+        const known = new Set(prev.map((u) => u.id));
+        return [...prev, ...rows.filter((u) => !known.has(u.id))];
+      });
+      setQuickTotal(body.total);
+      setQuickPages((prev) => ({ ...prev, [key]: rows.map((u) => u.id) }));
+    } catch (err) {
+      console.error("Admin users page failed:", err);
+      setQuickPages((prev) => ({ ...prev, [key]: "failed" }));
+    }
+  }, []);
 
+  // Plain newest-first list: the server can answer one page of it. Anything else needs everyone.
+  const plainList = !search && [planFilter, statusFilter, contactFilter, billingCycleFilter, osFilter, versionFilter, retentionFilter, sourceFilter, activityFilter].every((f) => f === "all")
+    && !countryParam && sortField === "createdAt" && sortDir === "desc";
+  const usingQuick = plainList && !fullLoaded;
+  const requestedPage = Math.max(1, parseInt(pageParam, 10) || 1);
+  const quickKey = `${requestedPage}:${perPage}`;
+  const quickPage = quickPages[quickKey];
+  const quickAsked = useRef(new Set<string>());
+  const fullAsked = useRef(false);
+
+  useEffect(() => {
+    const startFull = () => {
+      if (fullAsked.current) return;
+      fullAsked.current = true;
+      void fetchUsers(false);
+    };
+    if (!usingQuick) { startFull(); return; }
+    if (quickAsked.current.has(quickKey)) return;
+    quickAsked.current.add(quickKey);
+    // Everyone else starts once this page is in, or after 6 seconds if it is slow.
+    const timer = setTimeout(startFull, 6000);
+    void loadQuickPage(requestedPage, perPage).finally(() => { clearTimeout(timer); startFull(); });
+  }, [usingQuick, quickKey, requestedPage, perPage, loadQuickPage, fetchUsers]);
+
+  useEffect(() => {
     fetch("/api/admin/platform-settings", { credentials: "include" })
       .then((r) => (r.ok ? r.json() : Promise.reject(r)))
       .then((data) => {
@@ -1109,9 +1164,21 @@ export default function AdminUsersPage() {
     }
   }
 
-  const totalPages = Math.max(1, Math.ceil(filtered.length / perPage));
-  const page = Math.min(Math.max(1, parseInt(pageParam, 10) || 1), totalPages);
-  const paged = filtered.slice((page - 1) * perPage, page * perPage);
+  const listTotal = usingQuick ? quickTotal ?? 0 : filtered.length;
+  const totalPages = Math.max(1, Math.ceil(listTotal / perPage));
+  const page = Math.min(requestedPage, totalPages);
+  const needsActivity = retentionFilter !== "all" || activityFilter !== "all"
+    || statusFilter === "active" || statusFilter === "inactive"
+    || sortField === "lastUsed" || sortField === "activityScore";
+  // The rows asked for are still on their way (showing part of the list would show the wrong people).
+  const rowsLoading = usingQuick
+    ? !Array.isArray(quickPage) && (quickPage !== "failed" || loading)
+    : (!fullLoaded && loading) || (needsActivity && activityState === "loading");
+  const paged = rowsLoading
+    ? []
+    : usingQuick
+      ? (Array.isArray(quickPage) ? quickPage : []).flatMap((id) => users.find((u) => u.id === id) ?? [])
+      : filtered.slice((page - 1) * perPage, page * perPage);
   const selectedSubscriptionCredits = getAdminManagedPlanCredits(planConfig, newPlan);
   const userById = (id: string | null) => (id ? users.find((u) => u.id === id) ?? null : null);
   const revokeAmbassadorUser = userById(showRevokeAmbassador);
@@ -1511,12 +1578,8 @@ export default function AdminUsersPage() {
   }
 
   const activityPlaceholder = activityState === "failed" ? "Not available" : "Loading…";
-  // These filters and sorts mean nothing without the activity, so wait instead of showing the wrong people.
-  const needsActivity = retentionFilter !== "all" || activityFilter !== "all"
-    || statusFilter === "active" || statusFilter === "inactive"
-    || sortField === "lastUsed" || sortField === "activityScore";
 
-  if (loading || (needsActivity && activityState === "loading")) {
+  if (loading && users.length === 0) {
     return (
       <AdminPage title={t('admin.users.title')} description="Loading users…" wide>
         <div className="adm-card">
@@ -1544,14 +1607,14 @@ export default function AdminUsersPage() {
         className="adm-btn"
       >
         {exportingCsv ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Download className="h-4 w-4" aria-hidden="true" />}
-        {selectedIds.size > 0 ? `Export selected (${selectedIds.size})` : `Export CSV (${filtered.length})`}
+        {selectedIds.size > 0 ? `Export selected (${selectedIds.size})` : `Export CSV (${listTotal})`}
       </button>
       {selectedIds.size > 0 ? (
         <button type="button" onClick={() => emailPeople(selectedUsers as { email?: string }[])} className="adm-btn adm-btn--primary">
           <Mail className="h-4 w-4" aria-hidden="true" /> Send email ({selectedIds.size})
         </button>
       ) : null}
-      <button type="button" onClick={() => fetchUsers(true)} disabled={refreshing} className="adm-btn">
+      <button type="button" onClick={() => fetchUsers(true)} disabled={refreshing || loading || activityState === "loading"} className="adm-btn">
         <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
         {refreshing ? "Refreshing…" : "Refresh"}
       </button>
@@ -1575,8 +1638,8 @@ export default function AdminUsersPage() {
   );
 
   return (
-    <AdminPage title={t('admin.users.title')} description={t('admin.users.totalUsers', { count: users.length })} actions={headerActions} wide>
-      {loadError && users.length === 0 ? (
+    <AdminPage title={t('admin.users.title')} description={t('admin.users.totalUsers', { count: fullLoaded ? users.length : quickTotal ?? users.length })} actions={headerActions} wide>
+      {loadError && (users.length === 0 || (!fullLoaded && !usingQuick)) ? (
         <AdminLoadError what="the user list" message={loadError} onRetry={() => fetchUsers(false)} />
       ) : needsActivity && activityState === "failed" ? (
         <AdminLoadError what="the activity these filters need" message="Try again, or clear the filters to see everyone." onRetry={() => fetchUsers(false)} />
@@ -1619,6 +1682,8 @@ export default function AdminUsersPage() {
               className="adm-btn"
               aria-expanded={moreOpen}
               aria-controls="admin-users-more-filters"
+              disabled={!fullLoaded}
+              title={fullLoaded ? undefined : "Ready once everyone has loaded"}
               onClick={() => setMoreOpen((v) => !v)}
             >
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />
@@ -1785,8 +1850,8 @@ export default function AdminUsersPage() {
           ) : null}
 
           {activityState === "loading" ? (
-            <p role="status" className="adm-hint" style={{ margin: "0 0 12px" }}>Loading activity scores. You can use the list now.</p>
-          ) : activityState === "failed" ? (
+            <p role="status" className="adm-hint" style={{ margin: "0 0 12px" }}>{fullLoaded ? "Loading activity scores. You can use the list now." : "Loading everyone else. You can use this page now; search and filters follow."}</p>
+          ) : activityState === "failed" && fullLoaded ? (
             <AdminLoadError what="activity scores" message="The people below are up to date." onRetry={() => fetchUsers(false)} />
           ) : null}
           {loadError ? <AdminLoadError what="the latest user list" message={loadError} onRetry={() => fetchUsers(false)} /> : null}
@@ -2014,7 +2079,16 @@ export default function AdminUsersPage() {
                   {paged.length === 0 && (
                     <tr>
                       <td colSpan={7} className="adm-empty" style={{ textAlign: "center" }}>
-                        {users.length > 0 && anyFilterActive ? (
+                        {rowsLoading ? (
+                          <span role="status" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+                            <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Loading users…
+                          </span>
+                        ) : usingQuick && quickPage === "failed" ? (
+                          <>
+                            This page could not be loaded.{" "}
+                            <button type="button" className="adm-btn adm-btn--sm" onClick={() => fetchUsers(false)}>Try again</button>
+                          </>
+                        ) : users.length > 0 && anyFilterActive ? (
                           <>
                             No users match these filters.{" "}
                             <button type="button" className="adm-btn adm-btn--sm" onClick={clearFilters}>Clear filters</button>
@@ -2029,7 +2103,7 @@ export default function AdminUsersPage() {
               </table>
             </div>
 
-            <AdminPagination page={page} pageSize={perPage} total={filtered.length} onPage={(p) => setPageParam(String(p))} noun="users" />
+            <AdminPagination page={page} pageSize={perPage} total={listTotal} onPage={(p) => setPageParam(String(p))} noun="users" />
             <div className="adm-pager" style={{ justifyContent: "flex-end", borderTop: 0, paddingTop: 0 }}>
               <label htmlFor="admin-users-per-page" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
                 Rows per page
@@ -2057,7 +2131,7 @@ export default function AdminUsersPage() {
               style={{ position: "sticky", bottom: 12, zIndex: 20, marginTop: 12, padding: "10px 14px", display: "flex", flexWrap: "wrap", alignItems: "center", gap: 10, boxShadow: "0 12px 32px rgba(0,0,0,0.4)" }}
             >
               <strong aria-live="polite" style={STRONG}>{selectedIds.size} selected</strong>
-              {filtered.length > selectedIds.size ? (
+              {fullLoaded && filtered.length > selectedIds.size ? (
                 <button type="button" className="adm-btn adm-btn--ghost adm-btn--sm" onClick={() => setSelectedIds(new Set(filtered.map((u) => u.id)))}>
                   Select all {filtered.length} matching
                 </button>

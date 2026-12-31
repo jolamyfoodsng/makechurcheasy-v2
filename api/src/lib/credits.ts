@@ -216,6 +216,8 @@ export async function calculateBulkCredits(
   const aggResults = await db
     .collection("credit_transactions")
     .aggregate([
+      // For a short list, read only those people's transactions.
+      ...(users.length <= 100 ? [{ $match: { userId: { $in: users.map((u) => u.id) } } }] : []),
       {
         $group: {
           _id: { userId: "$userId", type: "$type" },

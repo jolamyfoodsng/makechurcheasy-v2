@@ -87,10 +87,14 @@ export async function GET(req: NextRequest) {
     }
   }
 
-  const creditsResult = await calculateUserCredits(mongoUser._id.toString(), mongoUser);
-  const activeSubscription = await getActiveSubscription(mongoUser._id.toString()).catch(() => null);
-  const planConfig = await getPlanConfig();
-  const trialRecord = await getTrialForUser(mongoUser._id.toString()).catch(() => null);
+  // Every page waits for this answer, so ask for the four together.
+  const accountId = mongoUser._id.toString();
+  const [creditsResult, activeSubscription, planConfig, trialRecord] = await Promise.all([
+    calculateUserCredits(accountId, mongoUser),
+    getActiveSubscription(accountId).catch(() => null),
+    getPlanConfig(),
+    getTrialForUser(accountId).catch(() => null),
+  ]);
   const nowMs = Date.now();
   const trialEndsAtMs = trialRecord?.endsAt ? new Date(trialRecord.endsAt).getTime() : 0;
   const canonicalTrialActive = trialRecord?.status === "active" && Number.isFinite(trialEndsAtMs) && trialEndsAtMs > nowMs;

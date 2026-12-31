@@ -260,6 +260,10 @@ export async function ensureIndexes() {
     db.collection(COLLECTIONS.OFFER_CLAIM_SIGNALS).createIndex({ signalKey: 1, kind: 1 }, { unique: true }),
     db.collection(COLLECTIONS.OFFER_CLAIM_SIGNALS).createIndex({ userId: 1, createdAt: -1 }),
 
+    // Admin > Users pages, and the notification bell every page loads
+    db.collection("users").createIndex({ createdAt: -1, status: 1, _id: 1 }),
+    db.collection("notifications").createIndex({ userId: 1, createdAt: -1 }),
+
     // referrals — one referral code per referrer and one referrer per referred user
     db.collection("users").createIndex({ referralCode: 1 }, { unique: true, sparse: true }),
     db.collection(COLLECTIONS.REFERRALS).createIndex({ referrerUserId: 1, createdAt: -1 }),

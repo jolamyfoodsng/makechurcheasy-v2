@@ -3,8 +3,9 @@
  *
  *   loadAdminUserBasics    who they are, plan, billing, credits, devices (quick)
  *   loadAdminUserActivity  scores, last used, last opened, retention (reads the activity history)
+ *   loadAdminUserPage      both, for one page of the newest accounts, so the first screen never waits for everyone
  */
-import type { Db } from "mongodb";
+import type { Db, ObjectId } from "mongodb";
 import { calculateBulkCredits } from "@/lib/credits";
 import { checkAndApplyScheduledDowngrade } from "@/lib/scheduledDowngrade";
 import { getEffectivePlan } from "@/lib/trial";
@@ -31,6 +32,11 @@ const createdMs = (value: unknown): number => {
   return Number.isFinite(ms) ? ms : 0;
 };
 
+const byNewest = (a: any, b: any) =>
+  createdMs(b.createdAt) - createdMs(a.createdAt) || String(a._id).localeCompare(String(b._id));
+
+const listFilter = (ids?: ObjectId[]) => ({ status: { $ne: "deleted" }, ...(ids ? { _id: { $in: ids } } : {}) });
+
 /** Milliseconds per step, sent as a Server-Timing header so a slow list says where the time went. */
 export type StepTimes = Record<string, number>;
 
@@ -46,13 +52,13 @@ async function timed<T>(times: StepTimes, step: string, work: Promise<T>): Promi
   }
 }
 
-export async function loadAdminUserBasics(db: Db, times: StepTimes = {}) {
+export async function loadAdminUserBasics(db: Db, times: StepTimes = {}, ids?: ObjectId[]) {
   let users: any[] = await timed(times, "users", db
     .collection("users")
-    .find({ status: { $ne: "deleted" } }, { projection: LIST_PROJECTION })
+    .find(listFilter(ids), { projection: LIST_PROJECTION })
     .batchSize(1000)
     .toArray());
-  users.sort((a, b) => createdMs(b.createdAt) - createdMs(a.createdAt));
+  users.sort(byNewest);
 
   users = await Promise.all(
     users.map(async (u) => {
@@ -369,11 +375,33 @@ export async function loadAdminUserBasics(db: Db, times: StepTimes = {}) {
   });
 }
 
+/** One page of the newest accounts, complete with activity. A page past the end returns the last page. */
+export async function loadAdminUserPage(db: Db, page: number, limit: number, times: StepTimes = {}) {
+  // Ids and dates only, answered from the createdAt/status index. Sorted here too, because some old dates are text.
+  // Deleted accounts are dropped here: asking the database to do it makes it open every full record.
+  const rows = await timed(times, "order", db
+    .collection("users")
+    .find({}, { projection: { createdAt: 1, status: 1 } })
+    .sort({ createdAt: -1 })
+    .batchSize(5000)
+    .toArray());
+  const order = rows.filter((u) => u.status !== "deleted");
+  order.sort(byNewest);
+  const current = Math.min(Math.max(1, page), Math.max(1, Math.ceil(order.length / limit)));
+  const ids = order.slice((current - 1) * limit, current * limit).map((u) => u._id);
+  if (!ids.length) return { users: [], total: 0, page: 1 };
+  const [users, activity] = await Promise.all([
+    loadAdminUserBasics(db, times, ids),
+    loadAdminUserActivity(db, times, ids),
+  ]);
+  return { users: users.map((u) => ({ ...u, ...activity[u.id] })), total: order.length, page: current };
+}
+
 /** Keyed by user id. Throws when a lookup fails: a missing answer must not read as "never used". */
-export async function loadAdminUserActivity(db: Db, times: StepTimes = {}) {
+export async function loadAdminUserActivity(db: Db, times: StepTimes = {}, ids?: ObjectId[]) {
   const users = await db
     .collection("users")
-    .find({ status: { $ne: "deleted" } }, { projection: { createdAt: 1, lastActive: 1, lastLogin: 1 } })
+    .find(listFilter(ids), { projection: { createdAt: 1, lastActive: 1, lastLogin: 1 } })
     .toArray();
   const userIds = users.map((u) => u._id.toString());
   const userObjectIds = users.map((u) => u._id);

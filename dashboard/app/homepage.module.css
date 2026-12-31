@@ -341,30 +341,15 @@
   gap: 12px;
 }
 
-.demoLink {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  min-height: 48px;
-  padding: 0 22px;
-  border: 1px solid var(--line);
-  border-radius: 8px;
-  background: var(--surface);
-  color: var(--ink);
-  font-weight: 600 !important;
-  font-size: 15px !important;
-  cursor: pointer;
-  box-shadow: 0 1px 2px rgba(15, 23, 42, 0.04);
-  transition: all 150ms ease;
+.heroActions .downloadButton {
+  min-height: 60px;
+  padding: 0 44px;
+  gap: 12px;
+  border-radius: 10px;
+  font-size: 18px;
 }
 
-.demoLink:hover {
-  background: var(--elevated);
-  border-color: #CBD5E1;
-  color: var(--copper);
-  transform: translateY(-1px);
-}
+
 
 .playCircle {
   display: inline-flex;
@@ -1355,73 +1340,14 @@
   font-size: 11px;
 }
 
-.demoDialog {
-  position: fixed;
-  inset: 0;
-  padding: 0;
-  margin: auto;
-  width: min(960px, calc(100vw - 32px));
-  max-height: calc(100dvh - 32px);
-  border: 1px solid #24365E;
-  border-radius: 12px;
-  background: var(--charcoal);
-  color: #F2F5FF;
-  overflow: auto;
-}
 
-.demoDialog::backdrop {
-  background: #060D1Fdd;
-}
 
-.dialogHeader {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 12px 16px 12px 24px;
-  border-bottom: 1px solid #24365E;
-}
 
-.dialogHeader h2 {
-  font-size: 18px;
-}
 
-.dialogHeader button {
-  display: grid;
-  place-items: center;
-  width: 44px;
-  height: 44px;
-  color: #F2F5FF;
-  background: transparent;
-  border: 0;
-  border-radius: 4px;
-}
 
-.dialogHeader button:hover {
-  background: #16264A;
-}
 
-.videoFrame {
-  position: relative;
-  aspect-ratio: 16 / 9;
-  background: #060D1F;
-}
 
-.videoFrame iframe {
-  width: 100%;
-  height: 100%;
-  position: absolute;
-  inset: 0;
-  border: 0;
-}
 
-.videoLoading {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  place-items: center;
-  color: #B9C6E8;
-  font-size: 14px;
-}
 
 .countdownExample {
   width: calc(100% - 24px);
@@ -1473,18 +1399,7 @@
   border-bottom: 1px solid #24365E;
 }
 
-.dialogFooter {
-  padding: 16px 24px;
-  font-size: 12px;
-  color: #B9C6E8;
-}
 
-.dialogFooter a {
-  color: var(--copper-light);
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-}
 
 .showcasePanel {
   border: 1px solid #24365E;
@@ -2462,9 +2377,6 @@
     max-width: 330px;
   }
 
-  .demoLink {
-    min-height: 48px;
-  }
 
   .platforms {
     margin-top: 8px !important;
@@ -2695,18 +2607,8 @@
     font-size: 10px;
   }
 
-  .dialogHeader {
-    padding-left: 16px;
-  }
 
-  .dialogHeader h2 {
-    font-size: 16px;
-  }
 
-  .dialogFooter {
-    padding: 16px;
-    font-size: 11px;
-  }
 }
 
 @media (prefers-reduced-motion: reduce) {

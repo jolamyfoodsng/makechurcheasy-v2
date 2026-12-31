@@ -1,8 +1,8 @@
 "use client";
 
-import { ArrowRight, ChevronDown, Download, Monitor, Play, Radio, X } from "lucide-react";
+import { ArrowRight, ChevronDown, Download, Monitor, Radio } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import styles from "./homepage.module.css";
 import { MarketingHeader, MarketingFooter } from "./marketing-shell";
 import FeatureBento from "./feature-bento";
@@ -27,27 +27,12 @@ function ProductView() {
 
 export default function Homepage() {
   const [downloadLabel, setDownloadLabel] = useState("Download MakeChurchEazy");
-  const [demoOpen, setDemoOpen] = useState(false);
-  const [demoLoaded, setDemoLoaded] = useState(false);
-  const dialogRef = useRef<HTMLDialogElement>(null);
 
   useEffect(() => {
     const ua = navigator.userAgent;
     if (/Windows/i.test(ua)) setDownloadLabel("Download for Windows");
     else if (/Macintosh|Mac OS/i.test(ua)) setDownloadLabel("Download for macOS");
   }, []);
-
-  useEffect(() => {
-    if (!demoOpen) return;
-    const dialog = dialogRef.current;
-    const previousOverflow = document.body.style.overflow;
-    dialog?.showModal();
-    document.body.style.overflow = "hidden";
-    return () => { dialog?.close(); document.body.style.overflow = previousOverflow; };
-  }, [demoOpen]);
-
-  const openDemo = () => { setDemoLoaded(false); setDemoOpen(true); };
-
 
   return <div className={`${styles.home} ${styles.homePage}`}>
     <a className={styles.skipLink} href="#main">Skip to content</a>
@@ -60,11 +45,8 @@ export default function Homepage() {
           <p className={styles.heroDescription}>Church presentation software that works inside OBS Studio. Show Bible verses, worship lyrics, media and lower thirds on your livestream, or send them straight to your projector or TV with Studio mode. No scenes to build, no window juggling.</p>
           <div className={styles.heroActions}>
             <Link href="/download" className={styles.downloadButton}>
-              <Download size={17} /> Download for Free
+              <Download size={20} /> Download for Free
             </Link>
-            <button className={styles.demoLink} onClick={openDemo}>
-              <Play size={14} fill="currentColor" /> Watch Demo
-            </button>
           </div>
           <p className={styles.platforms}><Monitor size={14} /> <b>Mac &amp; Windows</b> <span aria-hidden="true">·</span> <b>Set up in minutes</b> <span aria-hidden="true">·</span> <b>Bible &amp; lyrics work offline</b></p>
         </div>
@@ -92,6 +74,5 @@ export default function Homepage() {
 
     <MarketingFooter />
 
-    {demoOpen && <dialog ref={dialogRef} className={styles.demoDialog} aria-labelledby="demo-title" onCancel={() => setDemoOpen(false)} onClose={() => setDemoOpen(false)} onClick={event => { if (event.target === event.currentTarget) setDemoOpen(false); }}><div className={styles.dialogHeader}><h2 id="demo-title">MakeChurchEazy in action</h2><button aria-label="Close demo" onClick={() => setDemoOpen(false)} autoFocus><X size={22} /></button></div><div className={styles.videoFrame}>{!demoLoaded && <div className={styles.videoLoading}>Loading the walkthrough…</div>}<iframe src="https://www.youtube.com/embed/xaxjdEGEr0o?autoplay=1&playsinline=1&rel=0" title="MakeChurchEazy product demo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen onLoad={() => setDemoLoaded(true)} /></div><div className={styles.dialogFooter}>Trouble playing? <a href="https://www.youtube.com/watch?v=xaxjdEGEr0o" target="_blank" rel="noreferrer">Open the demo on YouTube <ArrowRight size={14} /></a></div></dialog>}
   </div>;
 }

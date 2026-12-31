@@ -597,11 +597,6 @@ export default function AdminUsersPage() {
       return body;
     };
     if (!isRefresh) setActivityState("loading");
-    // Both start now. The activity part reads the whole history, so it takes longer.
-    const activityRequest = request("activity").then(
-      (body) => ({ activity: body.activity as Record<string, UserActivity> | undefined, error: null }),
-      (error: unknown) => ({ activity: undefined, error }),
-    );
 
     let list: AdminUser[];
     try {
@@ -627,7 +622,11 @@ export default function AdminUsersPage() {
     }
     setLoading(false);
 
-    const { activity, error } = await activityRequest;
+    // The activity part reads the whole history. It starts after the people are on screen, so it never slows them down.
+    const { activity, error } = await request("activity").then(
+      (body) => ({ activity: body.activity as Record<string, UserActivity> | undefined, error: null }),
+      (error: unknown) => ({ activity: undefined, error }),
+    );
     if (activity) {
       // Merge only the activity fields, so a plan or credit change made meanwhile is kept.
       setUsers((prev) => prev.map((u) => (activity[u.id] ? { ...u, ...activity[u.id] } : u)));

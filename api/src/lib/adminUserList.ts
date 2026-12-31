@@ -14,25 +14,56 @@ import { classifyRetention } from "@/lib/userRetention";
 import { hasFutureDate } from "@/lib/adminSegments";
 import { GROWTH_REACTIVATION_CAMPAIGN_KEY } from "@/lib/reactivationAudience";
 
-export async function loadAdminUserBasics(db: Db) {
-  let users = await db
+/**
+ * Only what the list shows or needs to work out the plan. User documents also carry histories that keep
+ * growing (sign-ins, credit transactions), and downloading those for everyone took most of a minute.
+ */
+const LIST_FIELDS = [
+  "name", "email", "phone", "phoneNumber", "avatar", "churchName", "churchRole", "roleInChurch", "country",
+  "role", "isActive", "plan", "trial", "trialEndsAt", "ambassador", "adminTemporaryPlan", "adminManagedSubscription",
+  "subscriptionExpiresAt", "scheduledDowngradeAt", "activationMilestones", "signupSource", "createdAt",
+  "lastLogin", "appId", "appVersion", "appPlatform",
+] as const;
+const LIST_PROJECTION = Object.fromEntries(LIST_FIELDS.map((field) => [field, 1]));
+
+const createdMs = (value: unknown): number => {
+  const ms = value ? new Date(value as string | Date).getTime() : NaN;
+  return Number.isFinite(ms) ? ms : 0;
+};
+
+/** Milliseconds per step, sent as a Server-Timing header so a slow list says where the time went. */
+export type StepTimes = Record<string, number>;
+
+async function timed<T>(times: StepTimes, step: string, work: Promise<T>): Promise<T> {
+  const start = Date.now();
+  try {
+    return await work;
+  } catch (error) {
+    console.error(`Admin user list: ${step} failed after ${Date.now() - start} ms`);
+    throw error;
+  } finally {
+    times[step] = Date.now() - start;
+  }
+}
+
+export async function loadAdminUserBasics(db: Db, times: StepTimes = {}) {
+  let users: any[] = await timed(times, "users", db
     .collection("users")
-    .find({ status: { $ne: "deleted" } }, {
-      projection: {
-        password: 0,
-      },
-    })
-    .sort({ createdAt: -1 })
-    .toArray();
+    .find({ status: { $ne: "deleted" } }, { projection: LIST_PROJECTION })
+    .batchSize(1000)
+    .toArray());
+  users.sort((a, b) => createdMs(b.createdAt) - createdMs(a.createdAt));
 
   users = await Promise.all(
-    users.map((u) => {
+    users.map(async (u) => {
       const scheduledAt =
         u.scheduledDowngradeAt ||
         (u.adminManagedSubscription?.active ? u.adminManagedSubscription.expiresAt : null);
       const scheduledMs = scheduledAt ? new Date(String(scheduledAt)).getTime() : NaN;
       if ((u.plan || "free") !== "free" && Number.isFinite(scheduledMs) && scheduledMs <= Date.now()) {
-        return checkAndApplyScheduledDowngrade(u._id.toString(), u);
+        // Rare. The downgrade writes and emails, so give it the whole record.
+        const full = await db.collection("users").findOne({ _id: u._id }, { projection: { password: 0 } });
+        return checkAndApplyScheduledDowngrade(u._id.toString(), full ?? u);
       }
       return u;
     }),
@@ -153,6 +184,8 @@ export async function loadAdminUserBasics(db: Db) {
             { userId: { $in: userIds } },
             { userId: { $in: userObjectIds } },
           ],
+        }, {
+          projection: { userId: 1, bibleSearches: 1, bibleSearchVersions: 1, songs: 1, images: 1, videos: 1, transcripts: 1, aiHoursUsed: 1 },
         })
         .toArray();
       for (const u of usageDocs) {
@@ -172,7 +205,10 @@ export async function loadAdminUserBasics(db: Db) {
 
   const loadTranscription = async () => {
     try {
-      const transDocs = await db.collection("transcription_balances").find({ userId: { $in: userIds } }).toArray();
+      const transDocs = await db.collection("transcription_balances").find(
+        { userId: { $in: userIds } },
+        { projection: { userId: 1, includedSeconds: 1, purchasedSeconds: 1 } },
+      ).toArray();
       for (const tb of transDocs) {
         const inc = tb.includedSeconds || 0;
         const pur = tb.purchasedSeconds || 0;
@@ -196,7 +232,9 @@ export async function loadAdminUserBasics(db: Db) {
     try {
       subs = await db
         .collection("subscriptions")
-        .find({ userId: { $in: userIds } })
+        .find({ userId: { $in: userIds } }, {
+          projection: { userId: 1, plan: 1, billingCycle: 1, status: 1, currentPeriodEnd: 1, gracePeriodEndsAt: 1, price: 1, adminManaged: 1, createdAt: 1 },
+        })
         .sort({ createdAt: -1 })
         .toArray();
       for (const s of subs) {
@@ -217,7 +255,7 @@ export async function loadAdminUserBasics(db: Db) {
   };
 
   const [creditBalances] = await Promise.all([
-    calculateBulkCredits(
+    timed(times, "credits", calculateBulkCredits(
       users.map((u) => ({
         id: u._id.toString(),
         role: u.role,
@@ -228,12 +266,12 @@ export async function loadAdminUserBasics(db: Db) {
         adminManagedSubscription: u.adminManagedSubscription,
         subscriptionExpiresAt: u.subscriptionExpiresAt,
       })),
-    ),
-    loadOffers(),
-    loadDevices(),
-    loadUsage(),
-    loadTranscription(),
-    loadSubscriptions(),
+    )),
+    timed(times, "offers", loadOffers()),
+    timed(times, "devices", loadDevices()),
+    timed(times, "usage", loadUsage()),
+    timed(times, "transcription", loadTranscription()),
+    timed(times, "subscriptions", loadSubscriptions()),
   ]);
 
   // Customer segment per user, same rules as adminSegments (same rows as above).
@@ -332,7 +370,7 @@ export async function loadAdminUserBasics(db: Db) {
 }
 
 /** Keyed by user id. Throws when a lookup fails: a missing answer must not read as "never used". */
-export async function loadAdminUserActivity(db: Db) {
+export async function loadAdminUserActivity(db: Db, times: StepTimes = {}) {
   const users = await db
     .collection("users")
     .find({ status: { $ne: "deleted" } }, { projection: { createdAt: 1, lastActive: 1, lastLogin: 1 } })
@@ -372,11 +410,11 @@ export async function loadAdminUserActivity(db: Db) {
   };
 
   const [history, engagementMap] = await Promise.all([
-    loadActivityHistory(db, userIds),
+    timed(times, "history", loadActivityHistory(db, userIds)),
     // Real usage in the last 24h / 7 days / 30 days (drives the activity scores).
-    loadUserEngagement(db, userIds),
-    loadSessions(),
-    loadDeviceTimes(),
+    timed(times, "engagement", loadUserEngagement(db, userIds)),
+    timed(times, "sessions", loadSessions()),
+    timed(times, "deviceTimes", loadDeviceTimes()),
   ]);
 
   return Object.fromEntries(users.map((u) => {

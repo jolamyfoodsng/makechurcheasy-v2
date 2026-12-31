@@ -3,7 +3,7 @@
 /**
  * UsageAnalytics.tsx — where people go and what they click in the desktop app and the OBS docks.
  *
- *   <UsageAnalyticsSection />   all users, on the admin Analytics page
+ *   <UsageAnalyticsSection period={30} />   all users, on the admin Analytics page
  *   <UserUsagePanel userId />   one user, on the user profile ("App usage" tab)
  *
  * Data comes from /api/admin/usage and /api/admin/users/[id]/usage (events sent by
@@ -95,7 +95,7 @@ function DailyBars({ days }: { days: DayPoint[] }) {
   return (
     <div className="flex items-end gap-1 h-28" role="img" aria-label="Page views and clicks per day">
       {days.map((d) => (
-        <div key={d.date} className="flex-1 min-w-[3px] flex flex-col justify-end" title={`${d.date}: ${d.views} page views, ${d.clicks} clicks, ${d.users} people`}>
+        <div key={d.date} className="h-full flex-1 min-w-[3px] flex flex-col justify-end" title={`${d.date}: ${d.views} page views, ${d.clicks} clicks, ${d.users} people`}>
           <div className="w-full rounded-t bg-sky-500/70" style={{ height: `${(d.clicks / max) * 100}%` }} />
           <div className="w-full bg-indigo-500/80" style={{ height: `${(d.views / max) * 100}%` }} />
         </div>
@@ -178,10 +178,10 @@ function ActivityList({ rows, showPerson }: { rows: FeedRow[]; showPerson: boole
   return (
     <ul className="divide-y divide-slate-800 max-h-[28rem] overflow-y-auto">
       {rows.map((r) => (
-        <li key={r.id} className="py-2 flex items-start gap-3 text-sm">
+        <li key={r.id} className="py-2 flex flex-wrap sm:flex-nowrap items-start gap-x-3 gap-y-1 text-sm">
           <span className="w-16 shrink-0 text-[11px] text-slate-500 pt-0.5" title={new Date(r.ts).toLocaleString()}>{timeAgo(r.ts)}</span>
           {showPerson && (
-            <div className="w-56 shrink-0 min-w-0">
+            <div className="flex-1 sm:flex-none sm:w-56 min-w-0">
               {r.userId ? (
                 <Link href={`/admin/users/${r.userId}`} className="block truncate text-indigo-300 hover:text-indigo-200">{r.name || r.email || "Unknown user"}</Link>
               ) : (
@@ -190,7 +190,7 @@ function ActivityList({ rows, showPerson }: { rows: FeedRow[]; showPerson: boole
               {r.name && r.email && <span className="block truncate text-[11px] text-slate-500">{r.email}</span>}
             </div>
           )}
-          <div className="min-w-0 flex-1 text-slate-200">
+          <div className="min-w-0 basis-full sm:basis-0 sm:flex-1 text-slate-200">
             {r.type === "click" ? (
               <>Clicked <span className="font-medium">{r.label || "a control"}</span>{r.area ? <span className="text-slate-500"> in {r.area}</span> : null} on </>
             ) : (
@@ -228,8 +228,7 @@ function useJson<T>(url: string | null): { data: T | null; loading: boolean; err
 
 // ── All users ───────────────────────────────────────────────────────────────
 
-export function UsageAnalyticsSection() {
-  const [period, setPeriod] = useState(30);
+export function UsageAnalyticsSection({ period }: { period: number }) {
   const [surface, setSurface] = useState("all");
   const [search, setSearch] = useState("");
   const [query, setQuery] = useState("");
@@ -265,13 +264,33 @@ export function UsageAnalyticsSection() {
             <option value="dock">OBS dock</option>
             <option value="lm-dock">Verse AI dock</option>
           </select>
-          <select aria-label="Period" value={period} onChange={(e) => setPeriod(parseInt(e.target.value, 10))} className={SELECT_CLASS}>
-            {PERIODS.map((p) => <option key={p.value} value={p.value}>{p.label}</option>)}
-          </select>
         </div>
       </div>
 
       {overview.error && <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-200">{overview.error}</div>}
+
+      <Panel title="Live activity" description="Latest pages opened and buttons clicked, with the person's name and email.">
+        <form
+          className="flex gap-2 mb-3"
+          onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); }}
+        >
+          <label className="relative flex-1">
+            <span className="sr-only">Search activity</span>
+            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search a name, email, page or button"
+              className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-700 bg-gray-800 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
+            />
+          </label>
+          <button type="submit" className="h-10 px-4 rounded-xl bg-indigo-600 text-sm font-medium text-white hover:bg-indigo-500">Search</button>
+          <button type="button" onClick={feed.reload} aria-label="Refresh" className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800">
+            <RefreshCw className={`w-4 h-4 ${feed.loading ? "animate-spin" : ""}`} />
+          </button>
+        </form>
+        {feed.error ? <p className="text-sm text-red-300">{feed.error}</p> : feed.loading && !feed.data ? <p className="text-sm text-slate-500">Loading activity…</p> : <ActivityList rows={feed.data?.events ?? []} showPerson />}
+      </Panel>
 
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
         <Kpi icon={Users} label="Active people" value={overview.loading ? "…" : data?.totals.activeUsers ?? 0} hint={data ? `of ${data.totals.registeredUsers.toLocaleString()} registered` : undefined} />
@@ -320,29 +339,6 @@ export function UsageAnalyticsSection() {
 
       <Panel title="Most clicked buttons" description="The controls people press most, and on which page.">
         <ClicksTable clicks={data?.clicks ?? []} showPeople />
-      </Panel>
-
-      <Panel title="Live activity" description="Latest pages opened and buttons clicked, with the person's name and email.">
-        <form
-          className="flex gap-2 mb-3"
-          onSubmit={(e) => { e.preventDefault(); setQuery(search.trim()); }}
-        >
-          <label className="relative flex-1">
-            <span className="sr-only">Search activity</span>
-            <Search className="w-4 h-4 text-slate-500 absolute left-3 top-1/2 -translate-y-1/2" />
-            <input
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search a name, email, page or button"
-              className="w-full h-10 pl-9 pr-3 rounded-xl border border-slate-700 bg-gray-800 text-sm text-slate-100 placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-indigo-500/30 focus:border-indigo-500"
-            />
-          </label>
-          <button type="submit" className="h-10 px-4 rounded-xl bg-indigo-600 text-sm font-medium text-white hover:bg-indigo-500">Search</button>
-          <button type="button" onClick={feed.reload} aria-label="Refresh" className="h-10 w-10 inline-flex items-center justify-center rounded-xl border border-slate-700 text-slate-300 hover:bg-slate-800">
-            <RefreshCw className={`w-4 h-4 ${feed.loading ? "animate-spin" : ""}`} />
-          </button>
-        </form>
-        {feed.error ? <p className="text-sm text-red-300">{feed.error}</p> : <ActivityList rows={feed.data?.events ?? []} showPerson />}
       </Panel>
     </section>
   );

@@ -504,6 +504,7 @@ export default function AdminAnalyticsPage() {
           style={{ width: "auto" }}
           aria-label="Period"
         >
+          <option value={1}>Last 24 hours</option>
           <option value={7}>{t("admin.analytics.last7Days")}</option>
           <option value={30}>{t("admin.analytics.last30Days")}</option>
           <option value={90}>{t("admin.analytics.last90Days")}</option>
@@ -514,7 +515,7 @@ export default function AdminAnalyticsPage() {
       {error && <AdminLoadError what="analytics" message={error} onRetry={() => setReloadKey((k) => k + 1)} />}
 
       {/* ── App usage: pages opened and buttons clicked, by person ──── */}
-      <UsageAnalyticsSection />
+      <UsageAnalyticsSection period={period} />
 
       {/* ── Empty State ────────────────────────────────────────────── */}
       {!loading && !error && !hasBusinessData && (

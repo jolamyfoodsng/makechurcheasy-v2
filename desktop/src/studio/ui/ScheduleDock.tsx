@@ -9,6 +9,9 @@
  *
  * It remembers its width and tab.
  */
+import { uiLocale } from "../../i18n/uiLocale";
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useCallback, useEffect, useMemo, useRef, useState, type DragEvent } from "react";
 import {
@@ -79,28 +82,29 @@ const TYPE_ICON: Record<ServicePlanItem["type"], typeof BookOpen> = {
 };
 
 const TYPE_LABEL: Record<ServicePlanItem["type"], string> = {
-  bible: "Bible",
-  worship: "Worship",
-  sermon: "Notes",
-  media: "Media",
+  get bible() { return i18n.t("ui.bible"); },
+  get worship() { return i18n.t("ui.worship"); },
+  get sermon() { return i18n.t("ui.notes"); },
+  get media() { return i18n.t("ui.media"); },
 };
 
 function typeLabel(item: ServicePlanItem): string {
-  if (item.type === "media" && item.payloadSnapshot?.isDocumentPage) return "Document";
+  if (item.type === "media" && item.payloadSnapshot?.isDocumentPage) return i18n.t("ui.document");
   return TYPE_LABEL[item.type];
 }
 
 function timeOf(ms: number): string {
-  return new Date(ms).toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  return new Date(ms).toLocaleTimeString(uiLocale(), { hour: "numeric", minute: "2-digit" });
 }
 
 function formatDate(value: string): string {
   const date = new Date(`${value}T12:00:00`);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short" });
+  return date.toLocaleDateString(uiLocale(), { weekday: "short", day: "numeric", month: "short" });
 }
 
 export default function ScheduleDock(props: ScheduleDockProps) {
+  const { t: tr } = useTranslation();
   const { tab: tabProp, onTab, onClose, liveSlide, displayMode, liveItemId } = props;
   const tab = props.only ?? tabProp;
   const [plan, setPlan] = useState<ServicePlan | null>(readActivePlan);
@@ -125,16 +129,16 @@ export default function ScheduleDock(props: ScheduleDockProps) {
     const rect = event.currentTarget.getBoundingClientRect();
     setMenu(menuAt({ clientX: rect.left, clientY: rect.bottom + 4 }, [
       ...plans.map((p) => ({
-        label: p.title || "Untitled",
+        label: p.title || tr("ui.untitled"),
         icon: p.id === plan?.id ? <Check size={14} /> : <CalendarDays size={14} />,
         hint: p.serviceDate ? formatDate(p.serviceDate) : undefined,
         onSelect: () => { if (p.id !== plan?.id) setActiveScheduleId(p.id); },
       })),
-      { label: "Create new schedule", icon: <Plus size={14} />, divider: plans.length > 0, onSelect: () => { setNewName(""); setNaming(true); } },
+      { label: tr("ui.createNewSchedule"), icon: <Plus size={14} />, divider: plans.length > 0, onSelect: () => { setNewName(""); setNaming(true); } },
     ]));
   };
   const createPlan = () => {
-    const title = newName.trim() || "New Schedule";
+    const title = newName.trim() || i18n.t("ui.newSchedule");
     const created = createNewSchedulePlan(title);
     setActiveScheduleId(created.id);
     setNaming(false);
@@ -178,52 +182,52 @@ export default function ScheduleDock(props: ScheduleDockProps) {
   const itemMenu = (item: ServicePlanItem, index: number, event: { clientX: number; clientY: number }) => {
     const isDone = done.has(item.id);
     setMenu(menuAt(event, [
-      { label: "Open in Preview", icon: <Eye size={14} />, onSelect: () => props.onOpenItem(item) },
-      { label: "Project", icon: <Play size={14} />, onSelect: () => props.onProjectItem(item) },
-      { label: "Move up", icon: <ArrowUp size={14} />, disabled: index === 0, divider: true, onSelect: () => moveScheduleItem(item.id, index - 1) },
-      { label: "Move down", icon: <ArrowDown size={14} />, disabled: index >= items.length - 1, onSelect: () => moveScheduleItem(item.id, index + 1) },
-      { label: isDone ? "Mark not done" : "Mark done", icon: isDone ? <RotateCcw size={14} /> : <Check size={14} />, divider: true, onSelect: () => markScheduleItemDone(item.id, !isDone) },
-      { label: "Remove from schedule", icon: <Trash2 size={14} />, danger: true, onSelect: () => removeScheduleItem(item.id) },
+      { label: tr("ui.openInPreview"), icon: <Eye size={14} />, onSelect: () => props.onOpenItem(item) },
+      { label: tr("ui.project"), icon: <Play size={14} />, onSelect: () => props.onProjectItem(item) },
+      { label: tr("ui.moveUp"), icon: <ArrowUp size={14} />, disabled: index === 0, divider: true, onSelect: () => moveScheduleItem(item.id, index - 1) },
+      { label: tr("ui.moveDown"), icon: <ArrowDown size={14} />, disabled: index >= items.length - 1, onSelect: () => moveScheduleItem(item.id, index + 1) },
+      { label: isDone ? tr("ui.markNotDone") : tr("ui.markDone"), icon: isDone ? <RotateCcw size={14} /> : <Check size={14} />, divider: true, onSelect: () => markScheduleItemDone(item.id, !isDone) },
+      { label: tr("ui.removeFromSchedule"), icon: <Trash2 size={14} />, danger: true, onSelect: () => removeScheduleItem(item.id) },
     ]));
   };
 
   return (
-    <aside className={`st-dock${props.only === "history" ? " st-dock--bare" : ""}`} aria-label={props.only === "history" ? "History" : props.only === "schedule" ? "Schedule" : "Schedule and history"}>
+    <aside className={`st-dock${props.only === "history" ? " st-dock--bare" : ""}`} aria-label={props.only === "history" ? tr("ui.history") : props.only === "schedule" ? tr("ui.schedule") : tr("ui.scheduleAndHistory")}>
       {props.only !== "history" && (
         <header className="st-dock__head">
           {props.only === "schedule" ? (
-            <strong className="st-dock__title">Service queue</strong>
+            <strong className="st-dock__title">{tr("ui.serviceQueue")}</strong>
           ) : (
             <div className="st-tabs st-tabs--pill" role="tablist">
-              <button type="button" role="tab" aria-selected={tab === "schedule"} className={tab === "schedule" ? "is-on" : ""} onClick={() => onTab("schedule")}>Service queue</button>
-              <button type="button" role="tab" aria-selected={tab === "history"} className={tab === "history" ? "is-on" : ""} onClick={() => onTab("history")}>History</button>
+              <button type="button" role="tab" aria-selected={tab === "schedule"} className={tab === "schedule" ? "is-on" : ""} onClick={() => onTab("schedule")}>{tr("ui.serviceQueue")}</button>
+              <button type="button" role="tab" aria-selected={tab === "history"} className={tab === "history" ? "is-on" : ""} onClick={() => onTab("history")}>{tr("ui.history")}</button>
             </div>
           )}
-          <button type="button" className="st-iconbtn" onClick={onClose} aria-label="Close" title="Close"><X size={16} /></button>
+          <button type="button" className="st-iconbtn" onClick={onClose} aria-label={tr("ui.close")} title={tr("ui.close")}><X size={16} /></button>
         </header>
       )}
 
       {tab === "schedule" && (
         <>
           <div className="st-dock__sub st-dock__sub--pick">
-            <button type="button" className="st-dock__plan" onClick={openPlanMenu} aria-haspopup="menu" title="Switch schedule or create a new one">
+            <button type="button" className="st-dock__plan" onClick={openPlanMenu} aria-haspopup="menu" title={tr("ui.switchScheduleOrCreateANewOne")}>
               <CalendarDays size={14} />
-              <strong>{plan?.title || "Today"}</strong>
+              <strong>{plan?.title || tr("ui.today")}</strong>
               <ChevronDown size={14} />
             </button>
             {plan?.serviceDate && <span className="st-dock__date">{formatDate(plan.serviceDate)}</span>}
-            <span className="st-dock__count">{items.length} item{items.length === 1 ? "" : "s"}</span>
+            <span className="st-dock__count">{tr("ui.nItems", { count: items.length })}</span>
           </div>
           {naming && (
             <form className="st-dock__new" onSubmit={(e) => { e.preventDefault(); createPlan(); }}>
-              <input ref={nameRef} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Name, e.g. Sunday 9am" aria-label="New schedule name" onKeyDown={(e) => { if (e.key === "Escape") setNaming(false); }} />
-              <button type="submit" className="studio-btn studio-btn--primary">Create</button>
-              <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => setNaming(false)} aria-label="Cancel" title="Cancel"><X size={14} /></button>
+              <input ref={nameRef} value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={tr("ui.nameEGSunday9am")} aria-label={tr("ui.newScheduleName")} onKeyDown={(e) => { if (e.key === "Escape") setNaming(false); }} />
+              <button type="submit" className="studio-btn studio-btn--primary">{tr("ui.create")}</button>
+              <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => setNaming(false)} aria-label={tr("ui.cancel")} title={tr("ui.cancel")}><X size={14} /></button>
             </form>
           )}
           <div className="st-dock__list">
             {items.length === 0 && (
-              <div className="st-empty">Nothing scheduled yet. Right-click a verse, song, picture or document → Add to Schedule, or press “Add”.</div>
+              <div className="st-empty">{tr("ui.nothingScheduledYetRightClickAVerse")}</div>
             )}
             {items.map((item, index) => {
               const Icon = TYPE_ICON[item.type] ?? FileText;
@@ -242,8 +246,8 @@ export default function ScheduleDock(props: ScheduleDockProps) {
                   onDragEnd={() => { setDragId(null); setDropAt(null); }}
                   onContextMenu={(e) => { e.preventDefault(); itemMenu(item, index, e); }}
                 >
-                  <span className="st-sched__num" title="Drag to reorder"><GripVertical size={12} />{index + 1}</span>
-                  <button type="button" className="st-sched__main" onClick={() => props.onOpenItem(item)} onDoubleClick={() => props.onProjectItem(item)} title="Click to open · double-click to project">
+                  <span className="st-sched__num" title={tr("ui.dragToReorder")}><GripVertical size={12} />{index + 1}</span>
+                  <button type="button" className="st-sched__main" onClick={() => props.onOpenItem(item)} onDoubleClick={() => props.onProjectItem(item)} title={tr("ui.clickToOpenDoubleClickToProject")}>
                     <span className="st-sched__title">
                       <Icon size={13} /> <span>{item.label}</span>
                     </span>
@@ -253,16 +257,16 @@ export default function ScheduleDock(props: ScheduleDockProps) {
                     </span>
                   </button>
                   <div className="st-sched__actions">
-                    <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => props.onProjectItem(item)} title="Project" aria-label={`Project ${item.label}`}><Play size={13} /></button>
-                    <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={(e) => itemMenu(item, index, e)} title="More" aria-label="More"><MoreVertical size={14} /></button>
+                    <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => props.onProjectItem(item)} title={tr("ui.project")} aria-label={tr("ui.project3", { label: item.label })}><Play size={13} /></button>
+                    <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={(e) => itemMenu(item, index, e)} title={tr("ui.more")} aria-label={tr("ui.more")}><MoreVertical size={14} /></button>
                   </div>
                 </div>
               );
             })}
           </div>
           <footer className="st-dock__foot">
-            <button type="button" className="studio-btn" onClick={clearScheduleDone} disabled={done.size === 0} title="Reset done: clear the ✓ marks for a new service" aria-label="Reset done marks"><RotateCcw size={12} /> Reset</button>
-            <button type="button" className="studio-btn studio-btn--primary" onClick={props.onAddCurrent} disabled={!props.canAddCurrent} title="Add what is in Preview to the schedule"><Plus size={13} /> Add</button>
+            <button type="button" className="studio-btn" onClick={clearScheduleDone} disabled={done.size === 0} title={tr("ui.resetDoneClearTheMarksForA")} aria-label={tr("ui.resetDoneMarks")}><RotateCcw size={12} /> {tr("ui.reset")}</button>
+            <button type="button" className="studio-btn studio-btn--primary" onClick={props.onAddCurrent} disabled={!props.canAddCurrent} title={tr("ui.addWhatIsInPreviewToThe")}><Plus size={13} /> {tr("ui.add")}</button>
           </footer>
         </>
       )}
@@ -272,27 +276,27 @@ export default function ScheduleDock(props: ScheduleDockProps) {
           <div className="st-dock__search">
             <div className="st-searchbox">
               <Search size={13} />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search history" aria-label="Search history" />
-              {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={12} /></button>}
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("ui.searchHistory")} aria-label={tr("ui.searchHistory")} />
+              {query && <button type="button" onClick={() => setQuery("")} aria-label={tr("ui.clearSearch")}><X size={12} /></button>}
             </div>
-            <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Type">
-              <option value="all">All</option>
-              <option value="bible">Bible</option>
-              <option value="worship">Worship</option>
-              <option value="media">Media</option>
-              <option value="sermon">Notes</option>
+            <select value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label={tr("ui.type")}>
+              <option value="all">{tr("ui.all")}</option>
+              <option value="bible">{tr("ui.bible")}</option>
+              <option value="worship">{tr("ui.worship")}</option>
+              <option value="media">{tr("ui.media")}</option>
+              <option value="sermon">{tr("ui.notes")}</option>
             </select>
           </div>
           <div className="st-dock__list">
             {shownHistory.length === 0 && (
-              <div className="st-empty">{history.length === 0 ? "What you show on the screen is listed here, with the time." : "Nothing matches."}</div>
+              <div className="st-empty">{history.length === 0 ? tr("ui.whatYouShowOnTheScreenIs") : tr("ui.nothingMatches")}</div>
             )}
             {shownHistory.map((item) => {
               const Icon = TYPE_ICON[item.type] ?? FileText;
               const isLive = planItemMatchesSlide(item, liveSlide, displayMode);
               return (
                 <div key={item.id} className={`st-sched st-sched--hist${isLive ? " is-live" : ""}`}>
-                  <button type="button" className="st-sched__main" onClick={() => props.onOpenItem(item)} onDoubleClick={() => props.onProjectItem(item)} title="Click to open · double-click to project again">
+                  <button type="button" className="st-sched__main" onClick={() => props.onOpenItem(item)} onDoubleClick={() => props.onProjectItem(item)} title={tr("ui.clickToOpenDoubleClickToProject2")}>
                     <span className="st-sched__title"><Icon size={13} /> <span>{item.label}</span></span>
                     <span className="st-sched__sub">
                       {isLive && <span className="st-tag st-tag--live">LIVE</span>}
@@ -301,16 +305,16 @@ export default function ScheduleDock(props: ScheduleDockProps) {
                     </span>
                   </button>
                   <div className="st-sched__actions">
-                    <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => props.onOpenItem(item)} title="Preview" aria-label="Preview"><Eye size={13} /></button>
-                    <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => props.onProjectItem(item)} title="Project again" aria-label="Project again"><Play size={13} /></button>
-                    <button type="button" className="st-iconbtn st-iconbtn--sm st-hover-only" onClick={() => removeHistoryItem(item.id)} title="Remove from history" aria-label="Remove from history"><X size={13} /></button>
+                    <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => props.onOpenItem(item)} title={tr("ui.preview")} aria-label={tr("ui.preview")}><Eye size={13} /></button>
+                    <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => props.onProjectItem(item)} title={tr("ui.projectAgain")} aria-label={tr("ui.projectAgain")}><Play size={13} /></button>
+                    <button type="button" className="st-iconbtn st-iconbtn--sm st-hover-only" onClick={() => removeHistoryItem(item.id)} title={tr("ui.removeFromHistory")} aria-label={tr("ui.removeFromHistory")}><X size={13} /></button>
                   </div>
                 </div>
               );
             })}
           </div>
           <footer className="st-dock__foot">
-            <button type="button" className="studio-btn" onClick={clearPresentationHistory} disabled={history.length === 0}><Trash2 size={13} /> Clear history</button>
+            <button type="button" className="studio-btn" onClick={clearPresentationHistory} disabled={history.length === 0}><Trash2 size={13} /> {tr("ui.clearHistory")}</button>
           </footer>
         </>
       )}

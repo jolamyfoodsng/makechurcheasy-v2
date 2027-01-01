@@ -11,6 +11,7 @@
  * The defaults are the usual ones from other apps (Cmd/Ctrl+1..4 for tabs, Cmd/Ctrl+K search,
  * Cmd/Ctrl+, settings, Cmd/Ctrl +/- zoom, F11 full screen, Space / arrows / Page keys for slides).
  */
+import i18n from "../i18n";
 import { useSyncExternalStore } from "react";
 
 export type ShortcutGroup = "Go to" | "On the screen" | "Look and content" | "Windows and app";
@@ -31,58 +32,58 @@ export interface ShortcutDef {
 
 const DEFS = [
   // ── Go to ──
-  { id: "section-bible", label: "Go to Bible", group: "Go to", keys: ["Mod+1"], whileTyping: true },
-  { id: "section-text", label: "Go to Text (songs and notes)", group: "Go to", keys: ["Mod+2"], whileTyping: true },
-  { id: "section-media", label: "Go to Media", group: "Go to", keys: ["Mod+3"], whileTyping: true },
-  { id: "section-docs", label: "Go to Docs", group: "Go to", keys: ["Mod+4"], whileTyping: true },
-  { id: "section-ministry", label: "Go to Ministry (ticker, countdown, clock)", group: "Go to", keys: ["Mod+5"], whileTyping: true },
-  { id: "text-songs", label: "Text: Songs", group: "Go to", keys: ["Mod+Shift+1"] },
-  { id: "text-notes", label: "Text: Notes", group: "Go to", keys: ["Mod+Shift+2"] },
-  { id: "search", label: "Search everything", group: "Go to", keys: ["Mod+K", "Mod+F"], whileTyping: true, hint: "Or just start typing" },
-  { id: "toggle-schedule", label: "Show or hide the Schedule", group: "Go to", keys: ["Mod+Shift+S"] },
-  { id: "graphics", label: "Open Broadcast graphics", group: "Go to", keys: ["Mod+G"] },
-  { id: "panel-verseai", label: "Open Verse AI", group: "Go to", keys: ["Mod+J"] },
-  { id: "vai-tab", label: "Verse AI: Queue, Transcript, History", group: "Go to", keys: ["Alt+Q"], hint: "Each press shows the next tab" },
-  { id: "fold-panel", label: "Fold or open the side panel", group: "Go to", keys: ["Mod+B"] },
-  { id: "themes", label: "Choose a theme", group: "Go to", keys: ["Mod+T"] },
-  { id: "edit-theme", label: "Edit the theme in use", group: "Go to", keys: ["Mod+Shift+T"] },
-  { id: "new-song", label: "New song", group: "Go to", keys: ["Mod+N"] },
+  { id: "section-bible", get label() { return i18n.t("ui.goToBible"); }, group: "Go to", keys: ["Mod+1"], whileTyping: true },
+  { id: "section-text", get label() { return i18n.t("ui.goToTextSongsAndNotes"); }, group: "Go to", keys: ["Mod+2"], whileTyping: true },
+  { id: "section-media", get label() { return i18n.t("ui.goToMedia"); }, group: "Go to", keys: ["Mod+3"], whileTyping: true },
+  { id: "section-docs", get label() { return i18n.t("ui.goToDocs"); }, group: "Go to", keys: ["Mod+4"], whileTyping: true },
+  { id: "section-ministry", get label() { return i18n.t("ui.goToMinistryTickerCountdownClock"); }, group: "Go to", keys: ["Mod+5"], whileTyping: true },
+  { id: "text-songs", get label() { return i18n.t("ui.textSongs"); }, group: "Go to", keys: ["Mod+Shift+1"] },
+  { id: "text-notes", get label() { return i18n.t("ui.textNotes"); }, group: "Go to", keys: ["Mod+Shift+2"] },
+  { id: "search", get label() { return i18n.t("ui.searchEverything"); }, group: "Go to", keys: ["Mod+K", "Mod+F"], whileTyping: true, get hint() { return i18n.t("ui.orJustStartTyping"); } },
+  { id: "toggle-schedule", get label() { return i18n.t("ui.showOrHideTheSchedule"); }, group: "Go to", keys: ["Mod+Shift+S"] },
+  { id: "graphics", get label() { return i18n.t("ui.openBroadcastGraphics"); }, group: "Go to", keys: ["Mod+G"] },
+  { id: "panel-verseai", get label() { return i18n.t("ui.openVerseAi"); }, group: "Go to", keys: ["Mod+J"] },
+  { id: "vai-tab", get label() { return i18n.t("ui.verseAiQueueTranscriptHistory"); }, group: "Go to", keys: ["Alt+Q"], get hint() { return i18n.t("ui.eachPressShowsTheNextTab"); } },
+  { id: "fold-panel", get label() { return i18n.t("ui.foldOrOpenTheSidePanel"); }, group: "Go to", keys: ["Mod+B"] },
+  { id: "themes", get label() { return i18n.t("ui.chooseATheme"); }, group: "Go to", keys: ["Mod+T"] },
+  { id: "edit-theme", get label() { return i18n.t("ui.editTheThemeInUse"); }, group: "Go to", keys: ["Mod+Shift+T"] },
+  { id: "new-song", get label() { return i18n.t("ui.newSong"); }, group: "Go to", keys: ["Mod+N"] },
 
   // ── On the screen ──
-  { id: "send-screen", label: "Send Preview to Screen", group: "On the screen", keys: ["Enter", "Mod+Enter"] },
-  { id: "go-live-next", label: "Show Preview, then the next one", group: "On the screen", keys: ["Space", "PageDown"], repeat: true },
-  { id: "go-live-prev", label: "Show the one before", group: "On the screen", keys: ["PageUp", "Shift+Space"], repeat: true },
-  { id: "select-next", label: "Select the next slide or verse", group: "On the screen", keys: ["ArrowDown", "ArrowRight"], repeat: true },
-  { id: "select-prev", label: "Select the one before", group: "On the screen", keys: ["ArrowUp", "ArrowLeft"], repeat: true },
-  { id: "clear-screen", label: "Clear the screen", group: "On the screen", keys: ["Mod+Backspace"], hint: "Takes everything off" },
-  { id: "black-screen", label: "Black screen", group: "On the screen", keys: ["Alt+B"] },
-  { id: "logo-screen", label: "Logo screen", group: "On the screen", keys: ["Alt+L"] },
-  { id: "next-schedule", label: "Next item in the Schedule", group: "On the screen", keys: ["Alt+N"] },
-  { id: "add-schedule", label: "Add to Schedule", group: "On the screen", keys: ["Mod+D"] },
-  { id: "close-graphic", label: "Close the graphic on the screen", group: "On the screen", keys: ["Alt+G"] },
-  { id: "look-fullscreen", label: "Full screen (words, no camera)", group: "On the screen", keys: ["Alt+1"] },
-  { id: "look-lowerthird", label: "Lower third (words, no camera)", group: "On the screen", keys: ["Alt+2"] },
-  { id: "scene-camera", label: "Camera only", group: "On the screen", keys: ["Alt+3"] },
-  { id: "scene-camera-lt", label: "Camera + lower third", group: "On the screen", keys: ["Alt+4"] },
-  { id: "queue-project", label: "Project the next verse in the Queue", group: "On the screen", keys: ["Alt+Enter"] },
-  { id: "monitor-toggle", label: "Monitor: Preview or Output", group: "On the screen", keys: ["Alt+O"] },
+  { id: "send-screen", get label() { return i18n.t("ui.sendPreviewToScreen"); }, group: "On the screen", keys: ["Enter", "Mod+Enter"] },
+  { id: "go-live-next", get label() { return i18n.t("ui.showPreviewThenTheNextOne"); }, group: "On the screen", keys: ["Space", "PageDown"], repeat: true },
+  { id: "go-live-prev", get label() { return i18n.t("ui.showTheOneBefore"); }, group: "On the screen", keys: ["PageUp", "Shift+Space"], repeat: true },
+  { id: "select-next", get label() { return i18n.t("ui.selectTheNextSlideOrVerse"); }, group: "On the screen", keys: ["ArrowDown", "ArrowRight"], repeat: true },
+  { id: "select-prev", get label() { return i18n.t("ui.selectTheOneBefore"); }, group: "On the screen", keys: ["ArrowUp", "ArrowLeft"], repeat: true },
+  { id: "clear-screen", get label() { return i18n.t("ui.clearTheScreen"); }, group: "On the screen", keys: ["Mod+Backspace"], get hint() { return i18n.t("ui.takesEverythingOff"); } },
+  { id: "black-screen", get label() { return i18n.t("ui.blackScreen"); }, group: "On the screen", keys: ["Alt+B"] },
+  { id: "logo-screen", get label() { return i18n.t("ui.logoScreen"); }, group: "On the screen", keys: ["Alt+L"] },
+  { id: "next-schedule", get label() { return i18n.t("ui.nextItemInTheSchedule"); }, group: "On the screen", keys: ["Alt+N"] },
+  { id: "add-schedule", get label() { return i18n.t("ui.addToSchedule"); }, group: "On the screen", keys: ["Mod+D"] },
+  { id: "close-graphic", get label() { return i18n.t("ui.closeTheGraphicOnTheScreen"); }, group: "On the screen", keys: ["Alt+G"] },
+  { id: "look-fullscreen", get label() { return i18n.t("ui.fullScreenWordsNoCamera"); }, group: "On the screen", keys: ["Alt+1"] },
+  { id: "look-lowerthird", get label() { return i18n.t("ui.lowerThirdWordsNoCamera"); }, group: "On the screen", keys: ["Alt+2"] },
+  { id: "scene-camera", get label() { return i18n.t("ui.cameraOnly"); }, group: "On the screen", keys: ["Alt+3"] },
+  { id: "scene-camera-lt", get label() { return i18n.t("ui.cameraLowerThird"); }, group: "On the screen", keys: ["Alt+4"] },
+  { id: "queue-project", get label() { return i18n.t("ui.projectTheNextVerseInTheQueue"); }, group: "On the screen", keys: ["Alt+Enter"] },
+  { id: "monitor-toggle", get label() { return i18n.t("ui.monitorPreviewOrOutput"); }, group: "On the screen", keys: ["Alt+O"] },
 
   // ── Look and content ──
-  { id: "preview-first", label: "Preview first / Straight to screen", group: "Look and content", keys: ["Alt+P"] },
-  { id: "transition", label: "Fade or Cut between slides", group: "Look and content", keys: ["Alt+T"] },
-  { id: "auto", label: "Auto mode on or off", group: "Look and content", keys: ["Alt+A"] },
-  { id: "listen", label: "Start or stop listening (Verse AI)", group: "Look and content", keys: ["Alt+M"] },
-  { id: "text-bigger", label: "Bigger text", group: "Look and content", keys: ["Mod+=", "Mod+Shift+="], repeat: true },
-  { id: "text-smaller", label: "Smaller text", group: "Look and content", keys: ["Mod+-"], repeat: true },
-  { id: "text-reset", label: "Text size back to normal", group: "Look and content", keys: ["Mod+0"] },
+  { id: "preview-first", get label() { return i18n.t("ui.previewFirstStraightToScreen"); }, group: "Look and content", keys: ["Alt+P"] },
+  { id: "transition", get label() { return i18n.t("ui.fadeOrCutBetweenSlides"); }, group: "Look and content", keys: ["Alt+T"] },
+  { id: "auto", get label() { return i18n.t("ui.autoModeOnOrOff"); }, group: "Look and content", keys: ["Alt+A"] },
+  { id: "listen", get label() { return i18n.t("ui.startOrStopListeningVerseAi"); }, group: "Look and content", keys: ["Alt+M"] },
+  { id: "text-bigger", get label() { return i18n.t("ui.biggerText"); }, group: "Look and content", keys: ["Mod+=", "Mod+Shift+="], repeat: true },
+  { id: "text-smaller", get label() { return i18n.t("ui.smallerText"); }, group: "Look and content", keys: ["Mod+-"], repeat: true },
+  { id: "text-reset", get label() { return i18n.t("ui.textSizeBackToNormal"); }, group: "Look and content", keys: ["Mod+0"] },
 
   // ── Windows and app ──
-  { id: "output-open", label: "Open the output on the screen", group: "Windows and app", keys: ["Mod+Shift+O"] },
-  { id: "output-stop", label: "Stop the output", group: "Windows and app", keys: ["Mod+Shift+X"] },
-  { id: "settings", label: "Open Settings", group: "Windows and app", keys: ["Mod+,"], whileTyping: true },
-  { id: "shortcuts", label: "Show the keyboard shortcuts", group: "Windows and app", keys: ["Mod+/"], whileTyping: true },
-  { id: "fullscreen", label: "Full screen window", group: "Windows and app", keys: ["F11"], whileTyping: true },
-  { id: "back", label: "Back to the previous page", group: "Windows and app", keys: ["Mod+["] },
+  { id: "output-open", get label() { return i18n.t("ui.openTheOutputOnTheScreen"); }, group: "Windows and app", keys: ["Mod+Shift+O"] },
+  { id: "output-stop", get label() { return i18n.t("ui.stopTheOutput"); }, group: "Windows and app", keys: ["Mod+Shift+X"] },
+  { id: "settings", get label() { return i18n.t("ui.openSettings"); }, group: "Windows and app", keys: ["Mod+,"], whileTyping: true },
+  { id: "shortcuts", get label() { return i18n.t("ui.showTheKeyboardShortcuts"); }, group: "Windows and app", keys: ["Mod+/"], whileTyping: true },
+  { id: "fullscreen", get label() { return i18n.t("ui.fullScreenWindow"); }, group: "Windows and app", keys: ["F11"], whileTyping: true },
+  { id: "back", get label() { return i18n.t("ui.backToThePreviousPage"); }, group: "Windows and app", keys: ["Mod+["] },
 ] as const;
 
 export type ShortcutId = (typeof DEFS)[number]["id"];
@@ -182,8 +183,8 @@ export function normalizeCombo(combo: string): string {
   return [mods.Mod ? "Mod" : "", mods.Alt ? "Alt" : "", mods.Shift ? "Shift" : "", key].filter(Boolean).join("+");
 }
 
-const KEY_TEXT_MAC: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Backspace: "⌫", Enter: "↩", Escape: "Esc", PageUp: "Page Up", PageDown: "Page Down" };
-const KEY_TEXT_PC: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Escape: "Esc", PageUp: "Page Up", PageDown: "Page Down" };
+const KEY_TEXT_MAC: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Backspace: "⌫", Enter: "↩", Escape: "Esc", get PageUp() { return i18n.t("ui.pageUp"); }, get PageDown() { return i18n.t("ui.pageDown"); } };
+const KEY_TEXT_PC: Record<string, string> = { ArrowUp: "↑", ArrowDown: "↓", ArrowLeft: "←", ArrowRight: "→", Escape: "Esc", get PageUp() { return i18n.t("ui.pageUp"); }, get PageDown() { return i18n.t("ui.pageDown"); } };
 
 /** The pieces of a combo as people read them: ["⌘", "K"] on a Mac, ["Ctrl", "K"] on Windows. */
 export function comboParts(combo: string, mac: boolean = isMacPlatform()): string[] {
@@ -209,10 +210,10 @@ export function comboProblem(combo: string): string {
   const hasMod = parts.includes("Mod");
   const hasAlt = parts.includes("Alt");
   const typingKey = /^[A-Z0-9]$/.test(key) || [",", ".", "/", "-", "=", "[", "]", ";", "'", "`", "\\"].includes(key);
-  if (typingKey && !hasMod && !hasAlt) return "Add Ctrl/Cmd or Alt, so it does not clash with typing to search.";
-  if (key === "Tab") return "Tab is used to move between buttons.";
-  if (hasMod && !hasAlt && !parts.includes("Shift") && ["C", "V", "X", "A", "Z", "Y"].includes(key)) return "That one is for copy, paste, select all and undo.";
-  if (hasMod && !hasAlt && ["Q", "W", "M", "H"].includes(key)) return "That one belongs to the computer (quit, close, minimise, hide).";
+  if (typingKey && !hasMod && !hasAlt) return i18n.t("ui.addCtrlCmdOrAltSoIt");
+  if (key === "Tab") return i18n.t("ui.tabIsUsedToMoveBetweenButtons");
+  if (hasMod && !hasAlt && !parts.includes("Shift") && ["C", "V", "X", "A", "Z", "Y"].includes(key)) return i18n.t("ui.thatOneIsForCopyPasteSelect");
+  if (hasMod && !hasAlt && ["Q", "W", "M", "H"].includes(key)) return i18n.t("ui.thatOneBelongsToTheComputerQuit");
   return "";
 }
 

@@ -7,6 +7,7 @@
  *   - program: exactly what the screen shows.
  * Mac only for now. Needs the free NDI Tools (ndi.video), like NDI cameras do.
  */
+import i18n from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { getOverlayBaseUrl } from "../services/overlayUrl";
 import { trackProblem } from "../services/activityTracking";
@@ -76,10 +77,10 @@ export async function startNdiOut(feed: NdiOutFeed): Promise<NdiOutStatus> {
       : `${base}/studio-output.html?feed=program&win=studio-ndi-out`;
     const answer = invoke<NdiOutStatus>("start_studio_ndi_out", { url, feed, name: SOURCE_NAME[feed] });
     const timeout = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("The app did not answer. Restart MakeChurchEazy and try again.")), 15000);
+      setTimeout(() => reject(new Error(i18n.t("ui.theAppDidNotAnswerRestartMakechurcheazy"))), 15000);
     });
     const status = await Promise.race([answer, timeout]);
-    publish(status.running || status.error ? status : { ...status, error: "NDI did not start (no reason given)." });
+    publish(status.running || status.error ? status : { ...status, error: i18n.t("ui.ndiDidNotStartNoReasonGiven") });
   } catch (error) {
     console.error("[NDI out]", error);
     publish({ ...IDLE, error: error instanceof Error ? error.message : String(error) });

@@ -32,6 +32,7 @@ import {
   Flame,
   HelpCircle,
 } from "../components/icons/NativeIcons";
+import { LanguageDialog } from "../components/LanguageDialog";
 import { INTERFACE_LOCALES } from "../i18n/localeCatalog";
 import { getInterfaceLanguageLabel } from "../services/interfaceLanguage";
 import { UpgradeModal } from "../components/UpgradeModal";
@@ -237,9 +238,9 @@ export default function DevModalsGalleryPage() {
               </span>
               <span className="dev-card-category">Settings Dialog</span>
             </div>
-            <h3>Change Language Confirmation</h3>
+            <h3>Choose app language</h3>
             <p>
-              The redesigned confirmation dialog triggered when selecting a new language in Settings &gt; General. Features a glowing Globe icon, backdrop blur, and modern dark design.
+              The language list opened from the home page, Settings &gt; General and the Dock. First launch shows the same list with a welcome.
             </p>
             <div className="dev-modal-card__config">
               <label>Test language target:</label>
@@ -655,21 +656,17 @@ export default function DevModalsGalleryPage() {
           LIVE MODAL PREVIEWS (MOUNTED CONDITIONALLY)
           ══════════════════════════════════════════════════════════════════════ */}
 
-      {/* 1. Language Change Confirmation */}
-      <ModalDialog
-        open={activeModal === "language"}
-        tone="brand"
-        icon={<Globe size={26} />}
-        title="Change Language"
-        onClose={() => handleAction("Cancelled Language Modal")}
-        hint="The interface will update immediately."
-        actions={[
-          { label: "Cancel", variant: "ghost", onClick: () => handleAction("Cancelled Language Change") },
-          { label: "Change Language", variant: "primary", onClick: () => handleAction(`Confirmed language: ${getInterfaceLanguageLabel(selectedLanguageCode)}`) },
-        ]}
-      >
-        Switch interface language to <strong>{getInterfaceLanguageLabel(selectedLanguageCode)}</strong>?
-      </ModalDialog>
+      {/* 1. Choose app language */}
+      {activeModal === "language" && (
+        <LanguageDialog
+          value={selectedLanguageCode}
+          onClose={() => handleAction("Cancelled Language Change")}
+          onSave={(code) => {
+            setSelectedLanguageCode(code);
+            handleAction(`Saved language: ${getInterfaceLanguageLabel(code)}`);
+          }}
+        />
+      )}
 
       {/* 2-4. Announcements: the same dialog churches see (components/AnnouncementModalHost.tsx) */}
       {activeModal === "announcement_offer" && (

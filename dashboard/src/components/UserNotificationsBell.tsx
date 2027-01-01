@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Bell } from "lucide-react";
 import Link from "next/link";
@@ -27,6 +28,7 @@ function timeAgo(value: string) {
 }
 
 export function UserNotificationsBell({ isAdmin }: { isAdmin: boolean }) {
+  const say = useTranslations();
   const router = useRouter();
   const containerRef = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
@@ -130,7 +132,7 @@ export function UserNotificationsBell({ isAdmin }: { isAdmin: boolean }) {
           if (next) void refresh();
         }}
         className={`relative p-2 rounded-lg transition-colors ${isAdmin ? "text-slate-400 hover:bg-gray-800" : "text-slate-500 hover:bg-slate-100"}`}
-        aria-label="Open notifications"
+        aria-label={say("ui.openNotifications")}
       >
         <Bell className="w-[20px] h-[20px]" />
         {unreadLabel && (
@@ -144,8 +146,8 @@ export function UserNotificationsBell({ isAdmin }: { isAdmin: boolean }) {
         <div className={`absolute right-0 top-full mt-2 w-[360px] max-w-[calc(100vw-2rem)] rounded-2xl shadow-2xl border overflow-hidden z-50 ${isAdmin ? "bg-gray-900 border-slate-700" : "bg-white border-slate-200"}`}>
           <div className={`px-4 py-3 border-b flex items-center justify-between ${isAdmin ? "border-slate-700" : "border-slate-100"}`}>
             <div>
-              <p className={`text-sm font-semibold ${isAdmin ? "text-slate-50" : "text-slate-900"}`}>Notifications</p>
-              <p className={`text-xs ${isAdmin ? "text-slate-400" : "text-slate-500"}`}>{unreadCount} unread</p>
+              <p className={`text-sm font-semibold ${isAdmin ? "text-slate-50" : "text-slate-900"}`}>{say("ui.notifications")}</p>
+              <p className={`text-xs ${isAdmin ? "text-slate-400" : "text-slate-500"}`}>{say("ui.unread", { unreadCount })}</p>
             </div>
             <div className="flex items-center gap-3">
               <button
@@ -154,14 +156,14 @@ export function UserNotificationsBell({ isAdmin }: { isAdmin: boolean }) {
                 disabled={loading || unreadCount === 0}
                 className={`text-xs font-medium transition-colors disabled:opacity-40 ${isAdmin ? "text-slate-300 hover:text-white" : "text-slate-600 hover:text-slate-900"}`}
               >
-                Mark all read
+                {say("ui.markAllRead")}
               </button>
               <Link
                 href="/notifications"
                 onClick={() => setOpen(false)}
                 className={`text-xs font-medium ${isAdmin ? "text-indigo-300 hover:text-indigo-200" : "text-indigo-600 hover:text-indigo-700"}`}
               >
-                View all
+                {say("ui.viewAll")}
               </Link>
             </div>
           </div>
@@ -169,7 +171,7 @@ export function UserNotificationsBell({ isAdmin }: { isAdmin: boolean }) {
           <div className={`max-h-[420px] overflow-y-auto ${isAdmin ? "divide-y divide-slate-800" : "divide-y divide-slate-100"}`}>
             {notifications.length === 0 ? (
               <div className={`px-4 py-8 text-sm text-center ${isAdmin ? "text-slate-400" : "text-slate-500"}`}>
-                No new notifications
+                {say("ui.noNewNotifications")}
               </div>
             ) : (
               notifications.map((notification) => (

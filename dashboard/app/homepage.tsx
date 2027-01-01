@@ -1,5 +1,7 @@
 "use client";
 
+import { localizeQuestions } from "@/i18n/content";
+import { useTranslations } from "next-intl";
 import { ArrowRight, ChevronDown, Download, Monitor, Radio } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
@@ -14,10 +16,11 @@ import StudioModeSection from "./studio-mode-section";
 import { homepageFaq as questions } from "./homepage-faq";
 
 function ProductView() {
+  const say = useTranslations();
   return <div className={styles.showcasePanel}>
     <div className={styles.showcaseImage}>
       <img className={styles.showcasePoster} src="/homepage/church-presentation-software-obs-hero-poster.jpg" alt="" aria-hidden="true" fetchPriority="high" />
-      <video className={styles.showcaseVideo} autoPlay muted loop playsInline preload="metadata" poster="/homepage/church-presentation-software-obs-hero-poster.jpg" aria-label="MakeChurchEazy church presentation software displaying Bible verses in OBS">
+      <video className={styles.showcaseVideo} autoPlay muted loop playsInline preload="metadata" poster="/homepage/church-presentation-software-obs-hero-poster.jpg" aria-label={say("ui.makechurcheazyChurchPresentationSoftwareDisplayingBibleVerses")}>
         <source src="/homepage/church-presentation-software-obs-hero.mp4" type="video/mp4" />
         <source src="/homepage/church-presentation-software-obs-hero.webm" type="video/webm" />
       </video>
@@ -26,29 +29,30 @@ function ProductView() {
 }
 
 export default function Homepage() {
-  const [downloadLabel, setDownloadLabel] = useState("Download MakeChurchEazy");
+  const say = useTranslations();
+  const [downloadLabel, setDownloadLabel] = useState(say("ui.downloadMakechurcheazy"));
 
   useEffect(() => {
     const ua = navigator.userAgent;
-    if (/Windows/i.test(ua)) setDownloadLabel("Download for Windows");
-    else if (/Macintosh|Mac OS/i.test(ua)) setDownloadLabel("Download for macOS");
+    if (/Windows/i.test(ua)) setDownloadLabel(say("ui.downloadForWindows"));
+    else if (/Macintosh|Mac OS/i.test(ua)) setDownloadLabel(say("ui.downloadForMacos"));
   }, []);
 
   return <div className={`${styles.home} ${styles.homePage}`}>
-    <a className={styles.skipLink} href="#main">Skip to content</a>
+    <a className={styles.skipLink} href="#main">{say("ui.skipToContent")}</a>
     <MarketingHeader homepage />
 
     <main id="main">
       <section className={styles.hero}>
         <div className={styles.heroCopy}>
-          <h1>Bible, lyrics and lower thirds.<br /><span>On your stream and in the room.</span></h1>
-          <p className={styles.heroDescription}>Church presentation software that works inside OBS Studio. Show Bible verses, worship lyrics, media and lower thirds on your livestream, or send them straight to your projector or TV with Studio mode. No scenes to build, no window juggling.</p>
+          <h1>{say.rich("ui.bibleLyricsAndLowerThirdsOnYour", { br: () => <br />, c1: (chunks) => <span>{chunks}</span> })}</h1>
+          <p className={styles.heroDescription}>{say("ui.churchPresentationSoftwareThatWorksInsideObs")}</p>
           <div className={styles.heroActions}>
             <Link href="/download" className={styles.downloadButton}>
-              <Download size={20} /> Download for Free
+              <Download size={20} /> {say("ui.downloadForFree2")}
             </Link>
           </div>
-          <p className={styles.platforms}><Monitor size={14} /> <b>Mac &amp; Windows</b> <span aria-hidden="true">·</span> <b>Set up in minutes</b> <span aria-hidden="true">·</span> <b>Bible &amp; lyrics work offline</b></p>
+          <p className={styles.platforms}><Monitor size={14} /> <b>{say("ui.macWindows")}</b> <span aria-hidden="true">·</span> <b>{say("ui.setUpInMinutes")}</b> <span aria-hidden="true">·</span> <b>{say("ui.bibleLyricsWorkOffline")}</b></p>
         </div>
         <div className={styles.heroProduct}><ProductView /></div>
       </section>
@@ -63,13 +67,13 @@ export default function Homepage() {
 
       <StudioModeSection />
 
-      <section className={styles.obsSection} id="obs-workflow"><div className={styles.obsInner}><div className={styles.obsImage}><img src="/homepage/obs.webp" alt="OBS Studio with the MakeChurchEazy presentation dock integrated directly into the workspace" width="1269" height="768" loading="lazy" /></div><div className={styles.obsHeading}><p className={styles.eyebrow}><Radio size={15} /> BUILT FOR OBS STUDIO</p><h2>One screen.<br /><span>Zero window switching.</span></h2><p>No second laptop. No panic alt-tabbing while the pastor is preaching. Your scriptures, lyrics, and media dock directly into OBS so your team controls the entire broadcast from a single window.</p></div></div></section>
+      <section className={styles.obsSection} id="obs-workflow"><div className={styles.obsInner}><div className={styles.obsImage}><img src="/homepage/obs.webp" alt={say("ui.obsStudioWithTheMakechurcheazyPresentationDock")} width="1269" height="768" loading="lazy" /></div><div className={styles.obsHeading}><p className={styles.eyebrow}><Radio size={15} /> {say("ui.builtForObsStudio")}</p><h2>{say.rich("ui.oneScreenZeroWindowSwitching", { br: () => <br />, c1: (chunks) => <span>{chunks}</span> })}</h2><p>{say("ui.noSecondLaptopNoPanicAltTabbing")}</p></div></div></section>
 
       <PricingContent embedded sectionId="plans" />
 
-      <section className={`${styles.section} ${styles.faqSection}`}><div><p className={styles.eyebrow}>GOOD QUESTIONS</p><h2>A little clarity<br />before you begin.</h2><Link href="/support" className={styles.textLink}>Visit support <ArrowRight size={17} /></Link></div><div className={styles.faqList}>{questions.map(item => <details key={item.q}><summary>{item.q}<ChevronDown size={20} /></summary><p>{item.a}</p></details>)}</div></section>
+      <section className={`${styles.section} ${styles.faqSection}`}><div><p className={styles.eyebrow}>{say("ui.goodQuestions")}</p><h2>{say.rich("ui.aLittleClarityBeforeYouBegin", { br: () => <br /> })}</h2><Link href="/support" className={styles.textLink}>{say("ui.visitSupport")} <ArrowRight size={17} /></Link></div><div className={styles.faqList}>{localizeQuestions(say, "faq", questions).map(item => <details key={item.q}><summary>{item.q}<ChevronDown size={20} /></summary><p>{item.a}</p></details>)}</div></section>
 
-      <section className={styles.finalCta}><div className={styles.finalMark}><img src="/homepage/logo-light.webp" alt="" width="58" height="58" /></div><p className={styles.eyebrow}>LESS FRICTION. MORE FOCUS.</p><h2>Make your next<br />service <span>Eazier.</span></h2><p>Bible. Worship. Media. Lower thirds. AI.<br />Built around OBS without the complicated setup.</p><Link href="/download" className={styles.lightButton}><Download size={19} />{downloadLabel}</Link><p className={styles.finalPlatforms}>Windows & macOS</p></section>
+      <section className={styles.finalCta}><div className={styles.finalMark}><img src="/homepage/logo-light.webp" alt="" width="58" height="58" /></div><p className={styles.eyebrow}>{say("ui.lessFrictionMoreFocus")}</p><h2>{say.rich("ui.makeYourNextServiceEazier2", { br: () => <br />, c1: (chunks) => <span>{chunks}</span> })}</h2><p>{say.rich("ui.bibleWorshipMediaLowerThirdsAiBuilt", { br: () => <br /> })}</p><Link href="/download" className={styles.lightButton}><Download size={19} />{downloadLabel}</Link><p className={styles.finalPlatforms}>{say("ui.windowsMacos")}</p></section>
     </main>
 
     <MarketingFooter />

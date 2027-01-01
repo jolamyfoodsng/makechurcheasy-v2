@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { getUserScopedKey } from "../services/userScopedStorage";
 import { refreshAppAppearance } from "../services/appAppearance";
 import { hydrateNativeDockSettings } from "../services/localDockSettings";
+import { restoreSavedInterfaceLanguage } from "../services/interfaceLanguage";
 import { refreshAppThemePreference } from "../hooks/useAppTheme";
 import { DEFAULT_PLAN_CONFIG } from "../services/planConfigTypes";
 import {
@@ -166,6 +167,7 @@ export default function DockAuthGate({ children }: { children: ReactNode }) {
             console.warn("[DockAuthGate] Waiting for native Dock settings:", error);
             continue;
           }
+          await restoreSavedInterfaceLanguage("dock").catch(() => undefined);
           refreshAppAppearance();
           refreshAppThemePreference();
           setAuthed(true);

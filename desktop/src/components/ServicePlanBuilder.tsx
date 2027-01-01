@@ -6,6 +6,7 @@
  * Plans are saved to IndexedDB and synced to the dock for loading.
  */
 
+import { uiLocale } from "../i18n/uiLocale";
 import { useState, useEffect, useCallback } from "react";
 import {
   type ServicePlan,
@@ -199,7 +200,7 @@ export default function ServicePlanBuilder() {
               <div className="splan-card-info">
                 <h4 className="splan-card-name">{plan.name}</h4>
                 <p className="splan-card-meta">
-                  {plan.items.length} items · Updated {new Date(plan.updatedAt).toLocaleDateString()}
+                  {plan.items.length} items · Updated {new Date(plan.updatedAt).toLocaleDateString(uiLocale())}
                 </p>
               </div>
               <div className="splan-card-actions" onClick={(e) => e.stopPropagation()}>

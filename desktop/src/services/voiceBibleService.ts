@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { dockBridge } from "./dockBridge";
 import {
   loadVoiceBibleDockCommand,
@@ -796,7 +797,7 @@ class VoiceBibleService {
     this.snapshot = {
       ...this.snapshot,
       matching: true,
-      matchDetail: "Searching scripture in the background…",
+      matchDetail: i18n.t("ui.searchingScriptureInTheBackground"),
     };
     this.pushStatus();
 
@@ -816,7 +817,7 @@ class VoiceBibleService {
         ...this.snapshot,
         status: "listening",
         transcript,
-        matchDetail: intent.result.detail ?? "Live match detected",
+        matchDetail: intent.result.detail ?? i18n.t("ui.liveMatchDetected"),
         matching: false,
         candidates: intent.candidates,
         lastResult: intent.result,
@@ -858,7 +859,7 @@ class VoiceBibleService {
       ...this.snapshot,
       status: "listening",
       transcript,
-      matchDetail: "No confident verse match yet. Listening for newer words…",
+      matchDetail: i18n.t("ui.noConfidentVerseMatchYetListeningFor"),
       matching: false,
       candidates: [],
       lastResult: null,
@@ -950,7 +951,7 @@ class VoiceBibleService {
           resolvedIntent ?? {
             kind: "none",
             transcript: job.transcript,
-            detail: "No confident verse match",
+            detail: i18n.t("ui.noConfidentVerseMatch"),
           },
         );
       }
@@ -959,7 +960,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         matching: false,
-        matchDetail: "Verse search paused. Listening continues.",
+        matchDetail: i18n.t("ui.verseSearchPausedListeningContinues"),
       };
       this.pushStatus();
     } finally {
@@ -1060,7 +1061,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "listening",
-        detail: "Listening live… transcribing as you speak",
+        detail: i18n.t("ui.listeningLiveTranscribingAsYouSpeak"),
         transcript: mergedTranscript,
         matching: this.snapshot.matching,
         error: undefined,
@@ -1147,7 +1148,7 @@ class VoiceBibleService {
   ): Promise<{ deviceId?: string; sourceLabel: string }> {
     if (settings.audioSourceMode === "obs-input") {
       if (!settings.obsInputName) {
-        throw new Error("Select an OBS input source in Verse AI settings.");
+        throw new Error(i18n.t("ui.selectAnObsInputSourceInVerse"));
       }
 
       const obsInputs = await listObsAudioInputs();
@@ -1155,11 +1156,11 @@ class VoiceBibleService {
         (item) => item.inputName === settings.obsInputName,
       );
       if (!selected) {
-        throw new Error(`OBS input "${settings.obsInputName}" is unavailable.`);
+        throw new Error(i18n.t("ui.obsInputIsUnavailable", { obsInputName: settings.obsInputName }));
       }
       if (!selected.deviceId) {
         throw new Error(
-          `OBS input "${settings.obsInputName}" could not be mapped to a microphone device.`,
+          i18n.t("ui.obsInputCouldNotBeMappedTo", { obsInputName: settings.obsInputName }),
         );
       }
 
@@ -1182,7 +1183,7 @@ class VoiceBibleService {
 
     return {
       deviceId: settings.audioDeviceId,
-      sourceLabel: "System microphone",
+      sourceLabel: i18n.t("ui.systemMicrophone"),
     };
   }
 
@@ -1194,7 +1195,7 @@ class VoiceBibleService {
     this.snapshot = {
       ...this.snapshot,
       status: "transcribing",
-      detail: "Loading voice settings…",
+      detail: i18n.t("ui.loadingVoiceSettings"),
       transcript: undefined,
       matchDetail: undefined,
       matching: false,
@@ -1210,7 +1211,7 @@ class VoiceBibleService {
         !navigator.mediaDevices ||
         typeof navigator.mediaDevices.getUserMedia !== "function"
       ) {
-        throw new Error("Microphone capture is unavailable in this app environment.");
+        throw new Error(i18n.t("ui.microphoneCaptureIsUnavailableInThisApp"));
       }
 
       const settings = await getVoiceBibleSettings();
@@ -1219,7 +1220,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "transcribing",
-        detail: "Resolving microphone source…",
+        detail: i18n.t("ui.resolvingMicrophoneSource"),
         error: undefined,
       };
       this.pushStatus();
@@ -1230,7 +1231,7 @@ class VoiceBibleService {
         this.snapshot = {
           ...this.snapshot,
           status: "transcribing",
-          detail: "Downloading Whisper model…",
+          detail: i18n.t("ui.downloadingWhisperModel"),
           error: undefined,
           sourceLabel: source.sourceLabel,
         };
@@ -1243,7 +1244,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "transcribing",
-        detail: "Requesting microphone access…",
+        detail: i18n.t("ui.requestingMicrophoneAccess"),
         error: undefined,
         sourceLabel: source.sourceLabel,
       };
@@ -1274,7 +1275,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "transcribing",
-        detail: "Starting microphone…",
+        detail: i18n.t("ui.startingMicrophone"),
         error: undefined,
         sourceLabel: source.sourceLabel,
       };
@@ -1430,11 +1431,11 @@ class VoiceBibleService {
         ...refreshedSnapshot,
         status: "listening",
         detail: this.activeContext?.liveInterim
-          ? "Listening live… transcript and verse search run in parallel"
-          : "Listening… click the mic again to stop",
+          ? i18n.t("ui.listeningLiveTranscriptAndVerseSearchRun")
+          : i18n.t("ui.listeningClickTheMicAgainToStop"),
         transcript: undefined,
         matchDetail: this.activeContext?.liveInterim
-          ? "Waiting for enough spoken context to search scripture…"
+          ? i18n.t("ui.waitingForEnoughSpokenContextToSearch")
           : undefined,
         matching: false,
         error: undefined,
@@ -1459,7 +1460,7 @@ class VoiceBibleService {
         ...this.snapshot,
         status: "error",
         error: err instanceof Error ? err.message : String(err),
-        detail: "Microphone capture failed",
+        detail: i18n.t("ui.microphoneCaptureFailed"),
       };
       this.pushStatus();
     }
@@ -1496,8 +1497,8 @@ class VoiceBibleService {
         ...refreshedSnapshot,
         status: "idle",
         detail: this.snapshot.transcript
-          ? "Live transcription stopped"
-          : "Transcription stopped",
+          ? i18n.t("ui.liveTranscriptionStopped")
+          : i18n.t("ui.transcriptionStopped"),
         transcript: this.snapshot.transcript,
         matchDetail: this.snapshot.matchDetail,
         matching: false,
@@ -1526,8 +1527,8 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "error",
-        detail: "Speech was too short to process",
-        error: "Speak for a little longer before stopping the microphone.",
+        detail: i18n.t("ui.speechWasTooShortToProcess"),
+        error: i18n.t("ui.speakForALittleLongerBeforeStopping"),
       };
       this.pushStatus();
       return;
@@ -1537,7 +1538,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "transcribing",
-        detail: "Processing recording…",
+        detail: i18n.t("ui.processingRecording"),
         matchDetail: undefined,
         matching: false,
         error: undefined,
@@ -1552,7 +1553,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "matching",
-        detail: "Matching verse…",
+        detail: i18n.t("ui.matchingVerse"),
         transcript,
         error: undefined,
       };
@@ -1620,7 +1621,7 @@ class VoiceBibleService {
       this.snapshot = {
         ...this.snapshot,
         status: "error",
-        detail: "Verse AI failed",
+        detail: i18n.t("ui.verseAiFailed"),
         transcript: this.snapshot.transcript,
         matchDetail: undefined,
         matching: false,

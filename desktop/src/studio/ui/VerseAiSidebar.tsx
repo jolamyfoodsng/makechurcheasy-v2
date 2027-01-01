@@ -10,6 +10,9 @@
  *
  * The » button folds it to a slim rail (mic button, counts) to give the reader more room.
  */
+import { uiLocale } from "../../i18n/uiLocale";
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronsLeft, Maximize2, Minimize2, ListOrdered, Mic, MicOff, Pencil, Plus, RefreshCw, Scissors, Search, SlidersHorizontal, Sparkles, Trash2, X, Zap } from "../../components/icons/NativeIcons";
@@ -52,7 +55,7 @@ function readVaiTab(): VaiTab {
 const MAX_LINES = 400;
 
 function clock(ms: number): string {
-  return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
+  return new Date(ms).toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false });
 }
 
 export function elapsed(ms: number): string {
@@ -74,6 +77,7 @@ function useNow(active: boolean): number {
 }
 
 export default function VerseAiSidebar(props: VerseAiSidebarProps) {
+  const { t: tr } = useTranslation();
   const { ai, autoMode, onAutoMode, autoMessage, onCollapse, expanded } = props;
   const [vaiTab, setVaiTabState] = useState<VaiTab>(readVaiTab);
   const setVaiTab = (next: VaiTab) => {
@@ -156,33 +160,33 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
   };
 
   const keepLine = (text: string) => {
-    if (ai.pushToNotes(text)) setToast("Added to sermon notes (Text → Notes)");
+    if (ai.pushToNotes(text)) setToast(tr("ui.addedToSermonNotesTextNotes"));
   };
 
-  const statusText = ai.starting ? "Checking…"
-    : ai.status === "requesting-mic" ? "Opening the microphone…"
-      : ai.status === "connecting" ? "Connecting…"
-        : ai.status === "listening" ? (ai.matching ? "Listening · searching…" : "Listening…")
-          : ai.status === "error" ? "Stopped" : "Not listening";
+  const statusText = ai.starting ? i18n.t("ui.checking")
+    : ai.status === "requesting-mic" ? i18n.t("ui.openingTheMicrophone")
+      : ai.status === "connecting" ? i18n.t("ui.connecting")
+        : ai.status === "listening" ? (ai.matching ? "Listening · searching…" : i18n.t("ui.listening"))
+          : ai.status === "error" ? i18n.t("ui.stopped") : i18n.t("ui.notListening");
   const connection = ai.status === "listening" ? "ok" : ai.status === "connecting" || ai.status === "requesting-mic" || ai.starting ? "wait" : ai.error ? "bad" : "off";
 
   return (
-    <aside className="st-vai" aria-label="Verse AI">
+    <aside className="st-vai" aria-label={tr("ui.verseAi")}>
       <header className="st-vai__head">
         <span className={`st-vai__icon${ai.listening ? " is-on" : ""}`}><Mic size={18} /></span>
         <div className="st-vai__title">
-          <strong>Verse AI</strong>
-          <span>Real-time speech-to-scripture detection</span>
+          <strong>{tr("ui.verseAi")}</strong>
+          <span>{tr("ui.realTimeSpeechToScriptureDetection")}</span>
         </div>
-        <span className={`st-dot st-dot--${connection}`} title={connection === "ok" ? "Speech service connected" : connection === "wait" ? "Connecting" : connection === "bad" ? "Not connected" : "Off"} />
-        <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={onCollapse} title={expanded ? "Show the Service queue again" : "Give Verse AI the whole bottom"} aria-label={expanded ? "Shrink Verse AI" : "Expand Verse AI"} aria-pressed={expanded}>{expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
+        <span className={`st-dot st-dot--${connection}`} title={connection === "ok" ? tr("ui.speechServiceConnected") : connection === "wait" ? tr("ui.connecting2") : connection === "bad" ? tr("ui.notConnected") : tr("ui.off")} />
+        <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={onCollapse} title={expanded ? tr("ui.showTheServiceQueueAgain") : tr("ui.giveVerseAiTheWholeBottom")} aria-label={expanded ? tr("ui.shrinkVerseAi") : tr("ui.expandVerseAi")} aria-pressed={expanded}>{expanded ? <Minimize2 size={15} /> : <Maximize2 size={15} />}</button>
       </header>
 
       {confirmStop && ai.listening ? (
-        <div className="st-stopask" role="group" aria-label="Stop listening?">
-          <span className="st-stopask__q">Stop listening?</span>
-          <button type="button" className="st-stopask__yes" autoFocus onClick={() => { setConfirmStop(false); ai.stop(); }}>Yes, stop</button>
-          <button type="button" className="st-stopask__no" onClick={() => setConfirmStop(false)}>Keep listening</button>
+        <div className="st-stopask" role="group" aria-label={tr("ui.stopListening2")}>
+          <span className="st-stopask__q">{tr("ui.stopListening2")}</span>
+          <button type="button" className="st-stopask__yes" autoFocus onClick={() => { setConfirmStop(false); ai.stop(); }}>{tr("ui.yesStop")}</button>
+          <button type="button" className="st-stopask__no" onClick={() => setConfirmStop(false)}>{tr("ui.keepListening")}</button>
         </div>
       ) : (
         <button
@@ -191,26 +195,26 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
           disabled={ai.starting}
           onClick={() => (ai.listening ? setConfirmStop(true) : void ai.start())}
         >
-          {ai.listening ? <><MicOff size={17} /> Stop Listening</> : <><Mic size={17} /> Start Listening</>}
+          {ai.listening ? <><MicOff size={17} /> {tr("ui.stopListening3")}</> : <><Mic size={17} /> {tr("ui.startListening2")}</>}
         </button>
       )}
 
       <div className="st-vai__mic">
-        <select value={ai.mic} onChange={(e) => ai.setMic(e.target.value)} disabled={ai.listening} aria-label="Microphone" title={ai.listening ? "Stop listening to change the microphone" : "Microphone"}>
-          {ai.mics.length === 0 && <option value="">Default microphone</option>}
+        <select value={ai.mic} onChange={(e) => ai.setMic(e.target.value)} disabled={ai.listening} aria-label={tr("ui.microphone")} title={ai.listening ? tr("ui.stopListeningToChangeTheMicrophone") : tr("ui.microphone")}>
+          {ai.mics.length === 0 && <option value="">{tr("ui.defaultMicrophone")}</option>}
           {ai.mics.map((m) => <option key={m.id} value={m.id}>{m.label}</option>)}
         </select>
-        <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => void ai.refreshMics()} disabled={ai.refreshingMics} aria-label="Refresh microphone list" title={ai.refreshingMics ? "Refreshing microphone list…" : "Refresh microphone list"} aria-busy={ai.refreshingMics}>
+        <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => void ai.refreshMics()} disabled={ai.refreshingMics} aria-label={tr("ui.refreshMicrophoneList")} title={ai.refreshingMics ? tr("ui.refreshingMicrophoneList") : tr("ui.refreshMicrophoneList")} aria-busy={ai.refreshingMics}>
           <RefreshCw size={14} className={ai.refreshingMics ? "st-spin" : undefined} />
         </button>
-        <button type="button" className={`st-iconbtn${showGain ? " is-on" : ""}`} onClick={() => setShowGain((v) => !v)} aria-label="Microphone sensitivity" title="Microphone sensitivity">
+        <button type="button" className={`st-iconbtn${showGain ? " is-on" : ""}`} onClick={() => setShowGain((v) => !v)} aria-label={tr("ui.microphoneSensitivity")} title={tr("ui.microphoneSensitivity")}>
           <SlidersHorizontal size={15} />
         </button>
       </div>
       {showGain && (
         <label className="st-vai__gain">
           <Mic size={13} />
-          <span>Sensitivity</span>
+          <span>{tr("ui.sensitivity")}</span>
           <input type="range" min={25} max={300} step={5} value={ai.gain} onChange={(e) => ai.setGain(Number(e.target.value))} />
           <span className="st-vai__gainval">{ai.gain}%</span>
         </label>
@@ -229,19 +233,19 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
       {(ai.notice || ai.error) && (
         <div className="st-alert" role="alert">
           <span>{ai.notice || ai.error}</span>
-          {ai.notice && <button type="button" onClick={ai.clearNotice} aria-label="Dismiss"><X size={12} /></button>}
+          {ai.notice && <button type="button" onClick={ai.clearNotice} aria-label={tr("ui.dismiss")}><X size={12} /></button>}
         </div>
       )}
 
-      <div className="st-vai__tabs" role="tablist" aria-label="Verse AI">
+      <div className="st-vai__tabs" role="tablist" aria-label={tr("ui.verseAi")}>
         <button type="button" role="tab" aria-selected={vaiTab === "queue"} className={vaiTab === "queue" ? "is-on" : ""} onClick={() => setVaiTab("queue")}>
-          <ListOrdered size={13} /> Queue <span className="st-count">{ai.queue.length + ai.suggestions.length}</span>
+          <ListOrdered size={13} /> {tr("ui.queue")} <span className="st-count">{ai.queue.length + ai.suggestions.length}</span>
         </button>
         <button type="button" role="tab" aria-selected={vaiTab === "transcript"} className={vaiTab === "transcript" ? "is-on" : ""} onClick={() => setVaiTab("transcript")}>
-          <Sparkles size={13} /> Transcript
+          <Sparkles size={13} /> {tr("ui.transcript")}
         </button>
         <button type="button" role="tab" aria-selected={vaiTab === "history"} className={vaiTab === "history" ? "is-on" : ""} onClick={() => setVaiTab("history")}>
-          History
+          {tr("ui.history")}
         </button>
       </div>
 
@@ -251,19 +255,19 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
       {vaiTab === "transcript" && (
       <div className="st-vai__search">
         <Search size={13} />
-        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search the transcript" aria-label="Search the transcript" />
-        {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={12} /></button>}
+        <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("ui.searchTheTranscript")} aria-label={tr("ui.searchTheTranscript")} />
+        {query && <button type="button" onClick={() => setQuery("")} aria-label={tr("ui.clearSearch")}><X size={12} /></button>}
       </div>
       )}
 
       {vaiTab === "transcript" && (
       <div className="st-vai__body" ref={listRef} onScroll={onScroll}>
         {hiddenCount > 0 && (
-          <button type="button" className="st-more" onClick={() => setShowAll(true)}>Show {hiddenCount} earlier lines</button>
+          <button type="button" className="st-more" onClick={() => setShowAll(true)}>{tr("ui.show")} {hiddenCount} {tr("ui.earlierLines")}</button>
         )}
         {lines.length === 0 && (
           <div className="st-empty">
-            {query ? "Nothing in the transcript matches." : ai.listening ? "Listening… what is said will appear here." : "Press Start Listening and the sermon is written here as it is spoken."}
+            {query ? tr("ui.nothingInTheTranscriptMatches") : ai.listening ? tr("ui.listeningWhatIsSaidWillAppearHere") : tr("ui.pressStartListeningAndTheSermonIs")}
           </div>
         )}
         {lines.map((line) => (
@@ -280,8 +284,8 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
                 }}
               />
               <div className="st-edit__actions">
-                <button type="button" className="studio-btn studio-btn--primary" onClick={() => { ai.editLine(line.id, editing.text); setEditing(null); }}><Check size={13} /> Save</button>
-                <button type="button" className="studio-btn" onClick={() => setEditing(null)}>Cancel</button>
+                <button type="button" className="studio-btn studio-btn--primary" onClick={() => { ai.editLine(line.id, editing.text); setEditing(null); }}><Check size={13} /> {tr("ui.save")}</button>
+                <button type="button" className="studio-btn" onClick={() => setEditing(null)}>{tr("ui.cancel")}</button>
               </div>
             </div>
           ) : (
@@ -290,13 +294,13 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
               data-line={line.id}
               className={`st-tline${line.finalized ? "" : " is-interim"}${picking === line.id ? " is-picking" : ""}`}
               onDoubleClick={() => { setFollow(false); setPicking(line.id); }}
-              title={picking === line.id ? undefined : "Double-click to pick words for the sermon notes"}
+              title={picking === line.id ? undefined : tr("ui.doubleClickToPickWordsForThe")}
               onContextMenu={(e) => {
                 e.preventDefault();
                 setMenu(menuAt(e, [
-                  { label: "Add to sermon notes", icon: <Plus size={14} />, onSelect: () => keepLine(line.text) },
-                  { label: "Edit", icon: <Pencil size={14} />, onSelect: () => setEditing({ id: line.id, text: line.text }) },
-                  { label: "Delete", icon: <Trash2 size={14} />, danger: true, divider: true, onSelect: () => ai.deleteLine(line.id) },
+                  { label: tr("ui.addToSermonNotes"), icon: <Plus size={14} />, onSelect: () => keepLine(line.text) },
+                  { label: tr("ui.edit3"), icon: <Pencil size={14} />, onSelect: () => setEditing({ id: line.id, text: line.text }) },
+                  { label: i18n.t("ui.delete4"), icon: <Trash2 size={14} />, danger: true, divider: true, onSelect: () => ai.deleteLine(line.id) },
                 ]));
               }}
             >
@@ -304,11 +308,11 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
               <span className="st-tline__text">{line.text}</span>
               {picking === line.id && (
                 <div className="st-tline__bar" onMouseDown={(e) => e.preventDefault()} onDoubleClick={(e) => e.stopPropagation()}>
-                  <span className="st-tline__hint">{picked ? `“${picked.length > 46 ? `${picked.slice(0, 46)}…` : picked}”` : "Drag over the words you want, or double-click a word."}</span>
+                  <span className="st-tline__hint">{picked ? `“${picked.length > 46 ? `${picked.slice(0, 46)}…` : picked}”` : tr("ui.dragOverTheWordsYouWantOr")}</span>
                   <span className="st-tline__btns">
-                    <button type="button" className="st-tline__add" disabled={!picked} onClick={() => { keepLine(picked); setPicking(null); }}><Scissors size={12} /> Add selection</button>
-                    <button type="button" onClick={() => { keepLine(line.text); setPicking(null); }}><Plus size={12} /> Whole line</button>
-                    <button type="button" onClick={() => setPicking(null)} aria-label="Done">Done</button>
+                    <button type="button" className="st-tline__add" disabled={!picked} onClick={() => { keepLine(picked); setPicking(null); }}><Scissors size={12} /> {tr("ui.addSelection")}</button>
+                    <button type="button" onClick={() => { keepLine(line.text); setPicking(null); }}><Plus size={12} /> {tr("ui.wholeLine")}</button>
+                    <button type="button" onClick={() => setPicking(null)} aria-label={tr("ui.done")}>{tr("ui.done")}</button>
                   </span>
                 </div>
               )}
@@ -320,16 +324,16 @@ export default function VerseAiSidebar(props: VerseAiSidebarProps) {
       )}
 
       {vaiTab === "transcript" && !follow && !query && (
-        <button type="button" className="st-jump" onClick={() => setFollow(true)}>Jump to latest ↓</button>
+        <button type="button" className="st-jump" onClick={() => setFollow(true)}>{tr("ui.jumpToLatest")}</button>
       )}
 
       <footer className="st-vai__foot">
-        <label className={`st-switch st-autocard${autoMode ? " is-on" : ""}`} title="Show detected references on the screen by themselves (suggestions are never shown automatically)">
+        <label className={`st-switch st-autocard${autoMode ? " is-on" : ""}`} title={tr("ui.showDetectedReferencesOnTheScreenBy")}>
           <input type="checkbox" checked={autoMode} onChange={(e) => onAutoMode(e.target.checked)} />
           <span className="st-switch__track"><span /></span>
           <span className="st-switch__text">
-            <strong><Zap size={12} /> Auto mode</strong>
-            <small>{autoMessage || (autoMode ? "Detected references go on the screen" : "Detected references wait in the Queue")}</small>
+            <strong><Zap size={12} /> {tr("ui.autoMode")}</strong>
+            <small>{autoMessage || (autoMode ? tr("ui.detectedReferencesGoOnTheScreen") : tr("ui.detectedReferencesWaitInTheQueue"))}</small>
           </span>
         </label>
       </footer>
@@ -347,6 +351,7 @@ export function VerseAiRail({ ai, autoMode, onExpand, onOpenDrawer }: {
   onExpand: () => void;
   onOpenDrawer: (tab: "queue" | "suggestions") => void;
 }) {
+  const { t: tr } = useTranslation();
   const now = useNow(Boolean(ai.startedAt));
   const [askStop, setAskStop] = useState(false);
   useEffect(() => {
@@ -355,33 +360,33 @@ export function VerseAiRail({ ai, autoMode, onExpand, onOpenDrawer }: {
     return () => window.clearTimeout(timer);
   }, [askStop]);
   return (
-    <aside className="st-rail" aria-label="Verse AI (folded)">
-      <button type="button" className="st-iconbtn" onClick={onExpand} title="Open Verse AI" aria-label="Open Verse AI"><ChevronsLeft size={15} /></button>
+    <aside className="st-rail" aria-label={tr("ui.verseAiFolded")}>
+      <button type="button" className="st-iconbtn" onClick={onExpand} title={tr("ui.openVerseAi")} aria-label={tr("ui.openVerseAi")}><ChevronsLeft size={15} /></button>
       <button
         type="button"
         className={`st-rail__mic${ai.listening ? " is-on" : ""}`}
         onClick={() => (ai.listening ? setAskStop((v) => !v) : void ai.start())}
         disabled={ai.starting}
-        title={ai.listening ? "Stop listening" : "Start listening"}
-        aria-label={ai.listening ? "Stop listening" : "Start listening"}
+        title={ai.listening ? tr("ui.stopListening") : tr("ui.startListening")}
+        aria-label={ai.listening ? tr("ui.stopListening") : tr("ui.startListening")}
       >
         {ai.listening ? <MicOff size={18} /> : <Mic size={18} />}
       </button>
       {askStop && ai.listening && (
-        <div className="st-stopask st-stopask--pop" role="group" aria-label="Stop listening?">
-          <span className="st-stopask__q">Stop listening?</span>
-          <button type="button" className="st-stopask__yes" autoFocus onClick={() => { setAskStop(false); ai.stop(); }}>Yes, stop</button>
-          <button type="button" className="st-stopask__no" onClick={() => setAskStop(false)}>Keep listening</button>
+        <div className="st-stopask st-stopask--pop" role="group" aria-label={tr("ui.stopListening2")}>
+          <span className="st-stopask__q">{tr("ui.stopListening2")}</span>
+          <button type="button" className="st-stopask__yes" autoFocus onClick={() => { setAskStop(false); ai.stop(); }}>{tr("ui.yesStop")}</button>
+          <button type="button" className="st-stopask__no" onClick={() => setAskStop(false)}>{tr("ui.keepListening")}</button>
         </div>
       )}
       {ai.startedAt && <span className="st-rail__time">{elapsed(now - ai.startedAt).slice(3)}</span>}
-      <button type="button" className="st-rail__count" onClick={() => onOpenDrawer("queue")} title="Queue">
+      <button type="button" className="st-rail__count" onClick={() => onOpenDrawer("queue")} title={tr("ui.queue")}>
         <ListOrdered size={14} /><span>{ai.queue.length}</span>
       </button>
-      <button type="button" className="st-rail__count" onClick={() => onOpenDrawer("suggestions")} title="Suggestions">
+      <button type="button" className="st-rail__count" onClick={() => onOpenDrawer("suggestions")} title={tr("ui.suggestions")}>
         <Sparkles size={14} /><span>{ai.suggestions.length}</span>
       </button>
-      {autoMode && <span className="st-rail__auto" title="Auto mode is on"><Zap size={13} /> Auto</span>}
+      {autoMode && <span className="st-rail__auto" title={tr("ui.autoModeIsOn")}><Zap size={13} /> {tr("ui.auto")}</span>}
       {(ai.error || ai.notice) && <span className="st-dot st-dot--bad" title={ai.error || ai.notice} />}
     </aside>
   );

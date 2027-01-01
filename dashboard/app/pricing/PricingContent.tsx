@@ -1,26 +1,28 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { ArrowRight, Check, ChevronDown, Minus } from "lucide-react";
 import { usePricingData } from "./pricing-data";
 import styles from "./pricing.module.css";
 
 function FeatureValue({ value }: { value: string | boolean }) {
+  const say = useTranslations();
   if (typeof value === "boolean") {
     return value ? (
       <span className={styles.included}>
         <Check size={18} aria-hidden="true" />
-        <span className={styles.srOnly}>Included</span>
+        <span className={styles.srOnly}>{say("ui.included")}</span>
       </span>
     ) : (
       <span className={styles.unavailable}>
         <Minus size={16} aria-hidden="true" />
-        <span className={styles.srOnly}>Not included</span>
+        <span className={styles.srOnly}>{say("ui.notIncluded")}</span>
       </span>
     );
   }
   if (value === "Coming Soon") {
-    return <span className={styles.comingSoon}>Coming soon</span>;
+    return <span className={styles.comingSoon}>{say("ui.comingSoon")}</span>;
   }
   return <span>{value}</span>;
 }
@@ -42,6 +44,7 @@ export default function PricingContent({
   showCta = true,
   initialCountryCode,
 }: PricingContentProps) {
+  const say = useTranslations();
   const {
     pricing,
     formatPrice,
@@ -55,22 +58,19 @@ export default function PricingContent({
       <section className={embedded ? undefined : styles.intro} aria-labelledby="pricing-heading">
         {embedded ? (
           <div style={{ textAlign: "center", marginBottom: "32px" }}>
-            <p className={styles.eyebrow}>ROOM TO GROW</p>
+            <p className={styles.eyebrow}>{say("ui.roomToGrow")}</p>
             <h2 style={{ fontSize: "clamp(36px, 4vw, 60px)", fontWeight: 700, color: "#0f172a", lineHeight: 1.1, letterSpacing: "-.02em", marginTop: "16px" }}>
-              Simple plans.<br />
-              <span style={{ color: "#1D4ED8" }}>For your church media team.</span>
+              {say.rich("ui.simplePlansForYourChurchMediaTeam", { br: () => <br />, c1: (chunks) => <span style={{ color: "#1D4ED8" }}>{chunks}</span> })}
             </h2>
           </div>
         ) : (
           <>
-            <p className={styles.eyebrow}>PRICING</p>
+            <p className={styles.eyebrow}>{say("ui.pricing2")}</p>
             <h1 id="pricing-heading">
-              A plan for your church.<br />
-              Room for what comes next.
+              {say.rich("ui.aPlanForYourChurchRoomFor", { br: () => <br /> })}
             </h1>
             <p className={styles.lead}>
-              From your first service to a growing team across campuses.<br className={styles.desktopBreak} />
-              {" "}Choose the tools and capacity your church needs.
+              {say.rich("ui.fromYourFirstServiceToAGrowing", { br: () => <br className={styles.desktopBreak} /> })}
             </p>
           </>
         )}
@@ -87,7 +87,7 @@ export default function PricingContent({
               >
                 <div className={styles.cardHeading}>
                   <PlanIcon size={24} aria-hidden="true" />
-                  {isGrowth && <span className={styles.badge}>For growing teams</span>}
+                  {isGrowth && <span className={styles.badge}>{say("ui.forGrowingTeams")}</span>}
                 </div>
 
                 <h2>
@@ -98,7 +98,7 @@ export default function PricingContent({
 
                 <div className={styles.price} aria-live="polite" aria-atomic="true">
                   <strong>{formatPrice(index)}</strong>
-                  <span>{pricing.currency} / month</span>
+                  <span>{say("ui.month4", { currency: pricing.currency })}</span>
                 </div>
 
                 <Link
@@ -129,7 +129,7 @@ export default function PricingContent({
 
         <p className={styles.importNote}>
           <Check size={18} aria-hidden="true" />
-          Bring your content with you. EasyWorship and ProPresenter import is free on every plan.
+          {say("ui.bringYourContentWithYouEasyworshipAnd")}
         </p>
 
         {embedded && (
@@ -146,7 +146,7 @@ export default function PricingContent({
                 textDecoration: "none",
               }}
             >
-              Compare full plan details and features <ArrowRight size={17} />
+              {say("ui.compareFullPlanDetailsAndFeatures")} <ArrowRight size={17} />
             </Link>
           </div>
         )}
@@ -156,33 +156,32 @@ export default function PricingContent({
         <section className={styles.comparison} aria-labelledby="comparison-heading">
           <div className={styles.sectionHeading}>
             <div>
-              <p className={styles.eyebrow}>THE DETAILS, SIDE BY SIDE</p>
-              <h2 id="comparison-heading">Find the right fit for your service.</h2>
+              <p className={styles.eyebrow}>{say("ui.theDetailsSideBySide")}</p>
+              <h2 id="comparison-heading">{say("ui.findTheRightFitForYourService")}</h2>
             </div>
             <p>
-              Every plan, every inclusion.<br />
-              See exactly what your team gets.
+              {say.rich("ui.everyPlanEveryInclusionSeeExactlyWhat", { br: () => <br /> })}
             </p>
           </div>
 
           <p className={styles.scrollHint} id="comparison-hint">
-            Scroll across the table to compare all four plans.
+            {say("ui.scrollAcrossTheTableToCompareAll")}
           </p>
 
           <div
             className={styles.tableScroll}
             tabIndex={0}
             role="region"
-            aria-label="Plan comparison"
+            aria-label={say("ui.planComparison")}
             aria-describedby="comparison-hint"
           >
             <table className={styles.table}>
               <caption className={styles.srOnly}>
-                MakeChurchEazy monthly pricing and feature comparison for Free, Basic and Growth.
+                {say("ui.makechurcheazyMonthlyPricingAndFeatureComparisonFor")}
               </caption>
               <thead>
                 <tr>
-                  <th scope="col">Features</th>
+                  <th scope="col">{say("ui.features")}</th>
                   {plans.map((plan) => (
                     <th
                       key={plan.id}
@@ -220,11 +219,11 @@ export default function PricingContent({
       {!embedded && showFaqs && (
         <section className={styles.faq} aria-labelledby="faq-heading">
           <div className={styles.faqIntro}>
-            <p className={styles.eyebrow}>A FEW HELPFUL ANSWERS</p>
-            <h2 id="faq-heading">Before you choose.</h2>
-            <p>Need a hand finding the right plan for your church?</p>
+            <p className={styles.eyebrow}>{say("ui.aFewHelpfulAnswers2")}</p>
+            <h2 id="faq-heading">{say("ui.beforeYouChoose")}</h2>
+            <p>{say("ui.needAHandFindingTheRightPlan")}</p>
             <Link href="/contact">
-              Talk to our team <ArrowRight size={17} aria-hidden="true" />
+              {say("ui.talkToOurTeam")} <ArrowRight size={17} aria-hidden="true" />
             </Link>
           </div>
           <div className={styles.questions}>
@@ -244,15 +243,15 @@ export default function PricingContent({
       {!embedded && showCta && (
         <section className={styles.cta} aria-labelledby="start-heading">
           <div>
-            <h2 id="start-heading">Ready for your next service?</h2>
-            <p>Bring your scriptures, songs, and visuals together inside OBS.</p>
+            <h2 id="start-heading">{say("ui.readyForYourNextService")}</h2>
+            <p>{say("ui.bringYourScripturesSongsAndVisualsTogether")}</p>
           </div>
           <Link
             href="/download"
             className={`${styles.planButton} ${styles.planButtonSolid}`}
             style={{ width: "auto" }}
           >
-            Download MakeChurchEazy <ArrowRight size={18} aria-hidden="true" />
+            {say("ui.downloadMakechurcheazy")} <ArrowRight size={18} aria-hidden="true" />
           </Link>
         </section>
       )}

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -22,13 +24,14 @@ interface PersonalDiscount {
 const HIDDEN_KEY = "mce.discountBanner.hidden";
 const PLAN_NAMES: Record<string, string> = { basic: "Basic", growth: "Growth", pro: "Pro" };
 
-const monthsText = (n: number) => `${n} month${n === 1 ? "" : "s"}`;
+const monthsText = (say: Translate, n: number) => say("ui.month", { n });
 
-function describe(d: PersonalDiscount): string {
-  const plan = d.plan ? PLAN_NAMES[d.plan] || d.plan : "your plan";
-  if (d.getMonths) return `Pay for ${monthsText(d.payMonths || 0)}, get ${monthsText(d.getMonths)} of ${plan}.`;
-  const months = d.billingCycle === "yearly" ? "" : d.durationMonths > 1 ? ` for ${d.durationMonths} months` : " on your first month";
-  return `${d.percentOff}% off ${plan}${months}.`;
+function describe(say: Translate, d: PersonalDiscount): string {
+  const plan = d.plan ? PLAN_NAMES[d.plan] || d.plan : say("ui.yourPlanLower");
+  if (d.getMonths) return say("ui.payForGetOf", { value: monthsText(say, d.payMonths || 0), value2: monthsText(say, d.getMonths), plan });
+  return d.billingCycle === "yearly"
+    ? say("ui.offPlan", { percentOff: d.percentOff, plan })
+    : say("ui.offPlanMonths", { percentOff: d.percentOff, plan, months: d.durationMonths });
 }
 
 function splitRemaining(ms: number) {
@@ -38,6 +41,7 @@ function splitRemaining(ms: number) {
 
 /** Live "Ends in 2d 04:12:33" timer (Udemy style). Starts empty so server and browser markup match, then ticks every second. */
 function Countdown({ expiresAt }: { expiresAt: string }) {
+  const say = useTranslations();
   const end = new Date(expiresAt).getTime();
   const [now, setNow] = useState<number | null>(null);
   useEffect(() => {
@@ -54,10 +58,10 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
   return (
     <span
       className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-0.5 text-sm font-semibold ${urgent ? "bg-brand-blue text-white" : "bg-surface text-brand-blue"}`}
-      title={`Offer ends ${new Date(end).toLocaleString()}`}
+      title={say("ui.offerEnds", { value: new Date(end).toLocaleString() })}
     >
       <Clock className="h-4 w-4" aria-hidden="true" />
-      <span>{urgent ? "Ends soon" : "Ends in"}</span>
+      <span>{urgent ? say("ui.endsSoon") : say("ui.endsIn2")}</span>
       <span className="font-mono tabular-nums" role="timer" aria-live="off">{label}</span>
     </span>
   );
@@ -65,6 +69,7 @@ function Countdown({ expiresAt }: { expiresAt: string }) {
 
 /** The bar itself: a friendly note that this person has been given a discount, with the way to use it. */
 export function DiscountBannerView({ discount, onHide }: { discount: PersonalDiscount; onHide?: () => void }) {
+  const say = useTranslations();
   return (
     <div className="shrink-0 px-4 pt-3 md:px-8">
       <div
@@ -73,8 +78,8 @@ export function DiscountBannerView({ discount, onHide }: { discount: PersonalDis
       >
         <Tag className="h-6 w-6 shrink-0 text-brand-blue" aria-hidden="true" />
         <p className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1">
-          <span className="sr-only">You&apos;ve been given a discount. </span>
-          <span className="text-base font-bold sm:text-lg">{describe(discount)}</span>
+          <span className="sr-only">{say("ui.youVeBeenGivenADiscount")} </span>
+          <span className="text-base font-bold sm:text-lg">{describe(say, discount)}</span>
           {discount.price && (
             <span className="text-base sm:text-lg">
               <s className="mr-2 text-text-secondary">{discount.wasPrice}</s>
@@ -82,10 +87,7 @@ export function DiscountBannerView({ discount, onHide }: { discount: PersonalDis
             </span>
           )}
           <span className="flex items-center gap-2 text-base text-text-secondary">
-            Code
-            <span className="rounded-md border border-dashed border-brand-blue/60 bg-surface px-3 py-0.5 font-mono font-semibold text-text-primary">
-              {discount.code}
-            </span>
+            {say.rich("ui.code", { code: discount.code, c1: (chunks) => <span className="rounded-md border border-dashed border-brand-blue/60 bg-surface px-3 py-0.5 font-mono font-semibold text-text-primary">{chunks}</span> })}
           </span>
           {discount.expiresAt && <Countdown expiresAt={discount.expiresAt} />}
         </p>
@@ -93,14 +95,14 @@ export function DiscountBannerView({ discount, onHide }: { discount: PersonalDis
           href={discount.claimPath}
           className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg bg-brand-blue px-4 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
         >
-          Use discount
+          {say("ui.useDiscount")}
           <ArrowRight className="h-4 w-4" aria-hidden="true" />
         </Link>
         {onHide && (
           <button
             type="button"
             onClick={onHide}
-            aria-label="Hide this for now"
+            aria-label={say("ui.hideThisForNow")}
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-text-secondary hover:bg-surface focus-visible:outline-2 focus-visible:outline-brand-blue"
           >
             <X className="h-5 w-5" aria-hidden="true" />
@@ -174,27 +176,28 @@ export function DiscountBanner() {
 
 /** The same discount as a card strip, for the bottom of the Referrals page. */
 export function DiscountStrip() {
+  const say = useTranslations();
   const { discount, hide } = usePersonalDiscount();
   if (!discount) return null;
-  const plan = discount.plan ? PLAN_NAMES[discount.plan] || discount.plan : "any plan";
-  const months = discount.billingCycle === "yearly" ? "" : discount.durationMonths > 1 ? ` for ${discount.durationMonths} months` : " on your first month";
+  const plan = discount.plan ? PLAN_NAMES[discount.plan] || discount.plan : say("ui.anyPlanLower");
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl border border-border-subtle bg-surface px-5 py-4 shadow-xs">
       <Tag className="h-6 w-6 shrink-0 text-brand-blue" aria-hidden="true" />
-      <p className="text-lg font-semibold text-text-primary">{discount.getMonths ? describe(discount) : `${discount.percentOff}% off ${plan}${months}.`}</p>
+      <p className="text-lg font-semibold text-text-primary">{discount.getMonths ? describe(say, discount) : discount.billingCycle === "yearly"
+    ? say("ui.offPlan", { percentOff: discount.percentOff, plan })
+    : say("ui.offPlanMonths", { percentOff: discount.percentOff, plan, months: discount.durationMonths })}</p>
       <p className="flex items-center gap-2 text-base text-text-secondary">
-        Code
-        <span className="rounded-md border border-dashed border-brand-blue/50 bg-brand-blue-tint px-3 py-1 font-mono text-base font-semibold text-text-primary">{discount.code}</span>
+        {say.rich("ui.code", { code: discount.code, c1: (chunks) => <span className="rounded-md border border-dashed border-brand-blue/50 bg-brand-blue-tint px-3 py-1 font-mono text-base font-semibold text-text-primary">{chunks}</span> })}
       </p>
       <div className="ml-auto flex items-center gap-3">
         <Link href={discount.claimPath} className="inline-flex items-center gap-2 py-2 text-lg font-semibold text-brand-blue hover:underline focus-visible:outline-2 focus-visible:outline-brand-blue">
-          Use discount
+          {say("ui.useDiscount")}
           <ArrowRight className="h-5 w-5" aria-hidden="true" />
         </Link>
         <button
           type="button"
           onClick={hide}
-          aria-label="Hide this for now"
+          aria-label={say("ui.hideThisForNow")}
           className="flex h-9 w-9 items-center justify-center rounded-md text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue"
         >
           <X className="h-5 w-5" aria-hidden="true" />

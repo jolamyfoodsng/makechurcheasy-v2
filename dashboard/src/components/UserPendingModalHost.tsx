@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCallback, useEffect, useState } from "react";
 import { AlertTriangle, Bell, CheckCircle2, Info, XCircle } from "lucide-react";
 import { useRouter } from "next/navigation";
@@ -41,6 +42,7 @@ export function UserPendingModalHost() {
 }
 
 function PendingModalHost() {
+  const say = useTranslations();
   const router = useRouter();
   const [modal, setModal] = useState<PendingUserModal | null>(null);
 
@@ -85,7 +87,7 @@ function PendingModalHost() {
         <div className="px-6 pt-6">
           <div className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full border text-sm font-medium ${accent}`}>
             <Icon className="w-4 h-4" />
-            <span>Account Update</span>
+            <span>{say("ui.accountUpdate")}</span>
           </div>
           <h2 className="mt-4 text-xl font-semibold text-slate-900">{modal.title}</h2>
           <p className="mt-2 text-sm leading-6 text-slate-600">{modal.message}</p>
@@ -109,7 +111,7 @@ function PendingModalHost() {
               onClick={() => router.push(modal.actionUrl!)}
               className="px-4 py-2.5 rounded-xl text-sm font-medium text-slate-700 hover:bg-slate-100 transition-colors"
             >
-              {modal.actionLabel || "Open"}
+              {modal.actionLabel || say("ui.open")}
             </button>
           )}
           <button

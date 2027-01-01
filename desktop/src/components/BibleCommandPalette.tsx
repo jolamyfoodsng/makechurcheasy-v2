@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { CSSProperties, KeyboardEvent as ReactKeyboardEvent, ReactNode } from "react";
 import { getVerse, getBibleCorpus, searchBible } from "../bible/bibleData";
@@ -222,7 +224,7 @@ async function buildBibleResults(query: string, translation: BibleTranslation): 
       source: "bible",
       title: candidate.label,
       preview: makeBiblePreview(verse.text),
-      tag: "Bible",
+      tag: i18n.t("ui.bible"),
       icon: "menu_book",
       meta: `${translation.toUpperCase()} · ${candidate.book} ${candidate.chapter}:${candidate.verse}`,
       score: 1200 - index * 10 + (candidate.score ?? 0),
@@ -246,9 +248,9 @@ async function buildBibleResults(query: string, translation: BibleTranslation): 
       source: "bible",
       title: `${match.book} ${match.chapter}:${match.verse}`,
       preview: makeBiblePreview(match.snippet || match.text),
-      tag: "Bible",
+      tag: i18n.t("ui.bible"),
       icon: "menu_book",
-      meta: `${translation.toUpperCase()} · Verse match`,
+      meta: i18n.t("ui.verseMatch", { value: translation.toUpperCase() }),
       score: 860 - index * 4,
       target: {
         type: "bible",
@@ -287,11 +289,11 @@ function buildMediaResults(query: string, mediaItems: MediaItem[]): PaletteResul
       ? [
         formatDimensions(item.width, item.height),
         item.durationSec != null ? `${Math.floor(item.durationSec / 60).toString().padStart(2, "0")}:${Math.floor(item.durationSec % 60).toString().padStart(2, "0")}` : "",
-      ].filter(Boolean).join(" · ") || "Video"
-      : formatDimensions(item.width, item.height) || "Image";
+      ].filter(Boolean).join(" · ") || i18n.t("ui.video")
+      : formatDimensions(item.width, item.height) || i18n.t("ui.image");
 
     const metaParts = [
-      item.type === "video" ? "Video" : "Image",
+      item.type === "video" ? i18n.t("ui.video") : i18n.t("ui.image"),
       formatFileSize(item.fileSize),
     ].filter(Boolean);
 
@@ -300,7 +302,7 @@ function buildMediaResults(query: string, mediaItems: MediaItem[]): PaletteResul
       source: "media",
       title: item.name,
       preview,
-      tag: "Media",
+      tag: i18n.t("ui.media"),
       icon: item.type === "video" ? "movie" : "image",
       meta: metaParts.join(" · "),
       thumbnailUrl: item.thumbnailUrl || (item.type === "image" ? item.url : undefined),
@@ -338,7 +340,7 @@ function buildNoteResults(query: string, plans: ServicePlan[]): PaletteResult[] 
         source: "notes",
         title: item.label,
         preview,
-        tag: "Notes",
+        tag: i18n.t("ui.notes"),
         icon: "assignment",
         meta: `${plan.title}${item.notes ? " · Saved note" : ""}`,
         score: score + 150,
@@ -377,9 +379,9 @@ function buildBibleThemeResults(query: string, themes: BibleTheme[]): PaletteRes
       source: "template",
       title: theme.name,
       preview: theme.description || theme.name,
-      tag: "Templates",
+      tag: i18n.t("ui.templates"),
       icon: "palette",
-      meta: `Bible theme · ${theme.templateType === "lower-third" ? "Lower Third" : "Fullscreen"}`,
+      meta: i18n.t("ui.bibleTheme", { value: theme.templateType === "lower-third" ? i18n.t("ui.lowerThird") : i18n.t("ui.fullscreen") }),
       thumbnailUrl: theme.preview,
       accentColor: theme.settings.fontColor || "#6A34DE",
       score: score + (theme.source === "custom" ? 30 : 0),
@@ -415,9 +417,9 @@ function buildLowerThirdThemeResults(query: string, themes: LowerThirdTheme[]): 
       source: "template",
       title: theme.name,
       preview: theme.description || theme.name,
-      tag: "Templates",
+      tag: i18n.t("ui.templates"),
       icon: theme.icon || "palette",
-      meta: `Lower Third · ${theme.category}`,
+      meta: i18n.t("ui.lowerThird4", { category: theme.category }),
       accentColor: theme.accentColor || "#6A34DE",
       score: score + 20,
       target: {
@@ -452,6 +454,7 @@ export default function BibleCommandPalette({
   onSelectTemplate,
   onNavigate,
 }: BibleCommandPaletteProps) {
+  const { t: tr } = useTranslation();
   const { state } = useBible();
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<PaletteFilter>("all");
@@ -693,7 +696,7 @@ export default function BibleCommandPalette({
         onKeyDown={handleDialogKeyDown}
         role="dialog"
         aria-modal="true"
-        aria-label="Bible command palette"
+        aria-label={tr("ui.bibleCommandPalette")}
       >
         <div className="bcp-search-row">
           <Icon name="search" size={20} className="bcp-search-icon" />
@@ -702,23 +705,23 @@ export default function BibleCommandPalette({
             className="bcp-search-input"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search across everything..."
-            aria-label="Search across Bible, media, notes, and templates"
+            placeholder={tr("ui.searchAcrossEverything")}
+            aria-label={tr("ui.searchAcrossBibleMediaNotesAndTemplates")}
             autoComplete="off"
             spellCheck={false}
           />
           <div className="bcp-esc-key" aria-hidden="true">ESC</div>
         </div>
 
-        <div className="bcp-tabs" role="tablist" aria-label="Search filters">
+        <div className="bcp-tabs" role="tablist" aria-label={tr("ui.searchFilters")}>
           <button
             type="button"
             role="tab"
             aria-selected={filter === "all"}
             className={`bcp-tab${filter === "all" ? " is-active" : ""}`}
             onClick={() => setFilter("all")}
-           title="All">
-            <span>All</span>
+           title={tr("ui.all")}>
+            <span>{tr("ui.all")}</span>
             <strong>{counts.all}</strong>
           </button>
           <button
@@ -727,8 +730,8 @@ export default function BibleCommandPalette({
             aria-selected={filter === "bible"}
             className={`bcp-tab${filter === "bible" ? " is-active" : ""}`}
             onClick={() => setFilter("bible")}
-           title="Bible">
-            <span>Bible</span>
+           title={tr("ui.bible")}>
+            <span>{tr("ui.bible")}</span>
             <strong>{counts.bible}</strong>
           </button>
           <button
@@ -737,8 +740,8 @@ export default function BibleCommandPalette({
             aria-selected={filter === "media"}
             className={`bcp-tab${filter === "media" ? " is-active" : ""}`}
             onClick={() => setFilter("media")}
-           title="Media">
-            <span>Media</span>
+           title={tr("ui.media")}>
+            <span>{tr("ui.media")}</span>
             <strong>{counts.media}</strong>
           </button>
           <button
@@ -747,8 +750,8 @@ export default function BibleCommandPalette({
             aria-selected={filter === "notes"}
             className={`bcp-tab${filter === "notes" ? " is-active" : ""}`}
             onClick={() => setFilter("notes")}
-           title="No">
-            <span>Notes</span>
+           title={tr("ui.no")}>
+            <span>{tr("ui.notes")}</span>
             <strong>{counts.notes}</strong>
           </button>
           <button
@@ -757,8 +760,8 @@ export default function BibleCommandPalette({
             aria-selected={filter === "template"}
             className={`bcp-tab${filter === "template" ? " is-active" : ""}`}
             onClick={() => setFilter("template")}
-           title="Templates">
-            <span>Templates</span>
+           title={tr("ui.templates")}>
+            <span>{tr("ui.templates")}</span>
             <strong>{counts.template}</strong>
           </button>
         </div>
@@ -773,20 +776,20 @@ export default function BibleCommandPalette({
           {loading && filteredResults.length === 0 && (
             <div className="bcp-loading">
               <span className="bcp-spinner" />
-              Searching across Bible, media, notes, and templates…
+              {tr("ui.searchingAcrossBibleMediaNotesAndTemplates")}
             </div>
           )}
 
           {!loading && query.trim() && filteredResults.length === 0 && (
             <div className="bcp-empty">
-              <strong>No results found</strong>
-              <p>Try Bible references, keywords, media names, notes, or templates.</p>
+              <strong>{tr("ui.noResultsFound")}</strong>
+              <p>{tr("ui.tryBibleReferencesKeywordsMediaNamesNotes")}</p>
               <ul>
-                <li>Bible references</li>
-                <li>Keywords</li>
-                <li>Media names</li>
-                <li>Notes</li>
-                <li>Templates</li>
+                <li>{tr("ui.bibleReferences")}</li>
+                <li>{tr("ui.keywords")}</li>
+                <li>{tr("ui.mediaNames")}</li>
+                <li>{tr("ui.notes")}</li>
+                <li>{tr("ui.templates")}</li>
               </ul>
             </div>
           )}
@@ -843,7 +846,7 @@ export default function BibleCommandPalette({
                           ) : (
                             <div className="bcp-result__preview-fallback">
                               <Icon name={result.source === "media" ? "movie" : "palette"} size={20} />
-                              <span>{result.source === "media" ? "Media" : "Template"}</span>
+                              <span>{result.source === "media" ? tr("ui.media") : tr("ui.template2")}</span>
                             </div>
                           )}
                         </div>
@@ -860,13 +863,13 @@ export default function BibleCommandPalette({
 
         <div className="bcp-footer">
           <div className="bcp-footer__keys">
-            <span><kbd>↑</kbd><kbd>↓</kbd> Navigate</span>
-            <span><kbd>Enter</kbd> Select</span>
-            <span><kbd>Esc</kbd> Close</span>
-            <span><kbd>Tab</kbd> Filters</span>
+            <span><kbd>↑</kbd><kbd>↓</kbd> {tr("ui.navigate")}</span>
+            <span><kbd>Enter</kbd> {tr("ui.select")}</span>
+            <span><kbd>Esc</kbd> {tr("ui.close")}</span>
+            <span><kbd>Tab</kbd> {tr("ui.filters")}</span>
           </div>
           <div className="bcp-footer__count">
-            {filteredResults.length} result{filteredResults.length === 1 ? "" : "s"} found
+            {tr("ui.nResults", { count: filteredResults.length })}
           </div>
         </div>
       </div>

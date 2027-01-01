@@ -14,6 +14,7 @@
  * Preview (what's next) is the same overlay page in an iframe that ignores the relay
  * (`mceRelay=0`, its own `mceSource`) and gets its packet through the URL hash.
  */
+import i18n from "../i18n";
 import { DEFAULT_TEXT_LOOK, withTextLook, type StudioTextLook } from "./textLook";
 import { chunkLines } from "./studioTextLayout";
 import type { BibleTheme, BibleThemeSettings } from "../bible/types";
@@ -448,7 +449,7 @@ async function readSavedProgram(): Promise<StudioProgramState | null> {
 async function readSavedProgramOnce(): Promise<StudioProgramState | null> {
   const base = await studioBaseUrl();
   const response = await fetch(`${base}/api/studio-state?since=0`, { cache: "no-store", signal: AbortSignal.timeout(RESTORE_TIMEOUT_MS) });
-  if (!response.ok) throw new Error(`The output server answered ${response.status}.`);
+  if (!response.ok) throw new Error(i18n.t("ui.theOutputServerAnswered", { status: response.status }));
   const saved = await response.json() as Partial<StudioProgramState> | null;
   if (!saved || typeof saved !== "object" || !(Number(saved.revision) > 0)) return null;
   return { ...saved, revision: Number(saved.revision), active: saved.active ?? null, screen: saved.screen ?? "live", packets: saved.packets ?? {}, media: saved.media ?? null };
@@ -524,12 +525,12 @@ function commit(next: Omit<StudioProgramState, "revision">): Promise<boolean> {
       const base = await studioBaseUrl();
       // text/plain keeps it a "simple" request (no CORS preflight).
       const response = await fetch(`${base}/api/studio-state`, { method: "POST", headers: { "Content-Type": "text/plain" }, body });
-      if (!response.ok) throw new Error(`The output server answered ${response.status}.`);
+      if (!response.ok) throw new Error(i18n.t("ui.theOutputServerAnswered", { status: response.status }));
       overlayBridge.publish({ channel: "studio", type: "studio-ping", revision });
       lastError = "";
       return true;
     } catch (error) {
-      lastError = error instanceof Error ? error.message : "The output could not be updated.";
+      lastError = error instanceof Error ? error.message : i18n.t("ui.theOutputCouldNotBeUpdated");
       console.warn("[Studio] Could not update the output:", error);
       return false;
     }
@@ -903,7 +904,7 @@ export function noteSlides(noteId: string, title: string, content: string, lines
         out.push({
           key: `note:${noteId}:${i}`,
           module: "notes" as const,
-          label: `Slide ${i + 1}`,
+          label: i18n.t("ui.slide3", { value: i + 1 }),
           text,
           reference: "",
           itemTitle: title,

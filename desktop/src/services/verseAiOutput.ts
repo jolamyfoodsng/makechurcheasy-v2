@@ -7,6 +7,7 @@
  *   - NDI runs as its own source ("MakeChurchEazy – Verse AI") next to the Studio's.
  * Mac only for now. Needs the free NDI Tools (ndi.video).
  */
+import i18n from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import type { BibleTheme } from "../bible/types";
 import { getVerse } from "../bible/bibleData";
@@ -94,7 +95,7 @@ async function postState(packet: Record<string, unknown>): Promise<void> {
     headers: { "Content-Type": "text/plain" }, // a "simple" request: no CORS preflight
     body: JSON.stringify({ revision, packet }),
   });
-  if (!response.ok) throw new Error(`The output server answered ${response.status}.`);
+  if (!response.ok) throw new Error(i18n.t("ui.theOutputServerAnswered", { status: response.status }));
 }
 
 /** Put a detected verse on Verse AI's output in the chosen theme and look. */
@@ -104,11 +105,11 @@ export async function projectVerseAiVerse(candidate: VoiceBibleCandidate, theme:
   const verses: Array<{ verse: number; text: string }> = [];
   for (let n = candidate.verse; n <= end; n += 1) {
     const found = await getVerse(candidate.book, candidate.chapter, n, translation);
-    if (!found?.text) throw new Error(`${candidate.book} ${candidate.chapter}:${n} is not in ${translation}.`);
+    if (!found?.text) throw new Error(i18n.t("ui.isNotIn", { book: candidate.book, chapter: candidate.chapter, n, translation }));
     verses.push({ verse: n, text: found.text });
   }
   const slide = bibleRangeSlide(candidate.book, candidate.chapter, translation, verses);
-  if (!slide) throw new Error("That verse could not be loaded.");
+  if (!slide) throw new Error(i18n.t("ui.thatVerseCouldNotBeLoaded"));
   const settings = themeSettingsForMode(theme, mode);
   const { data } = dockObsClient.buildStudioOverlayPacket({
     text: slide.text,
@@ -168,10 +169,10 @@ export async function startVerseAiNdi(): Promise<VerseAiNdiStatus> {
     const url = `${base}/verse-ai-output.html`;
     const answer = invoke<VerseAiNdiStatus>("start_verse_ai_ndi", { url, feed: "verse", name: NDI_NAME });
     const timeout = new Promise<never>((_, reject) => {
-      setTimeout(() => reject(new Error("The app did not answer. Restart MakeChurchEazy and try again.")), 15000);
+      setTimeout(() => reject(new Error(i18n.t("ui.theAppDidNotAnswerRestartMakechurcheazy"))), 15000);
     });
     const status = await Promise.race([answer, timeout]);
-    publish(status.running || status.error ? status : { ...status, error: "NDI did not start (no reason given)." });
+    publish(status.running || status.error ? status : { ...status, error: i18n.t("ui.ndiDidNotStartNoReasonGiven") });
   } catch (error) {
     console.error("[Verse AI NDI]", error);
     publish({ ...IDLE, error: error instanceof Error ? error.message : String(error) });

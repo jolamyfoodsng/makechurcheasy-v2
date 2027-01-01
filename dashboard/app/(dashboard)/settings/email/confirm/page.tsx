@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -36,7 +37,7 @@ function ConfirmEmailContent() {
   }, [token]);
 
   const formattedDate = nextEmailChangeAt
-    ? new Date(nextEmailChangeAt).toLocaleDateString("en-US", {
+    ? new Date(nextEmailChangeAt).toLocaleDateString(dateLocale(), {
       year: "numeric",
       month: "long",
       day: "numeric",

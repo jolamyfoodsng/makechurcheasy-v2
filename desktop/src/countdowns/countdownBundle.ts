@@ -11,6 +11,7 @@
  * The file keeps the ready-made design it started from, so the plan's design limit applies to
  * imported countdowns too. A design this app doesn't know is refused, because it could never lock.
  */
+import i18n from "../i18n";
 import JSZip from "jszip";
 import { nanoid } from "nanoid";
 import {
@@ -53,7 +54,7 @@ export interface CountdownImportResult {
 /** The plan does not include the design this countdown was made from. */
 export class CountdownDesignLockedError extends Error {
   constructor() {
-    super("Your plan does not include this countdown's design.");
+    super(i18n.t("ui.yourPlanDoesNotIncludeThisCountdown"));
     this.name = "CountdownDesignLockedError";
   }
 }
@@ -88,7 +89,7 @@ export async function exportCountdownBundle(countdown: CountdownConfig): Promise
     }
     const file = new Uint8Array(await response.arrayBuffer());
     bytes += file.byteLength;
-    if (bytes > MAX_BUNDLE_BYTES) throw new Error("The pictures and videos in this countdown are over 4 GB.");
+    if (bytes > MAX_BUNDLE_BYTES) throw new Error(i18n.t("ui.thePicturesAndVideosInThisCountdown"));
     zip.file(`${BUNDLE_MEDIA_DIR}${rel}`, file, { binary: true });
   }
 
@@ -116,7 +117,7 @@ const isObject = (value: unknown): value is Record<string, unknown> =>
 export function countdownFromJson(raw: unknown): CountdownConfig {
   if (!isObject(raw)) throw new Error(NOT_A_COUNTDOWN);
   if (raw.kind === "makechurcheazy-theme") {
-    throw new Error("This is a Bible or worship theme, not a countdown. Import it on the Themes page.");
+    throw new Error(i18n.t("ui.thisIsABibleOrWorshipTheme"));
   }
   const cd = raw.countdown;
   if (raw.kind !== BUNDLE_KIND || !isObject(cd) || !isObject(cd.timer)) throw new Error(NOT_A_COUNTDOWN);
@@ -128,7 +129,7 @@ export function countdownFromJson(raw: unknown): CountdownConfig {
       && layout.layers.every((layer) => isObject(layer) && typeof layer.id === "string" && typeof layer.type === "string" && isObject(layer.style));
     if (!layersOk) throw new Error(NOT_A_COUNTDOWN);
     if (!countdownPresetById(source.presetId) || RETIRED_PRESET_IDS.has(source.presetId!)) {
-      throw new Error("This countdown uses a design this version of the app doesn't have. Update MakeChurchEazy, then try again.");
+      throw new Error(i18n.t("ui.thisCountdownUsesADesignThisVersion"));
     }
   }
 
@@ -137,7 +138,7 @@ export function countdownFromJson(raw: unknown): CountdownConfig {
   return {
     ...base,
     ...source,
-    title: (typeof source.title === "string" && source.title.trim()) || "Imported countdown",
+    title: (typeof source.title === "string" && source.title.trim()) || i18n.t("ui.importedCountdown"),
     timer: { ...base.timer, ...source.timer, durationSeconds: Number.isFinite(seconds) && seconds > 0 ? seconds : base.timer.durationSeconds },
     background: { ...base.background, ...source.background },
     text: { ...base.text, ...source.text },
@@ -191,12 +192,12 @@ export async function importCountdownFile(
   try {
     zip = await JSZip.loadAsync(await file.arrayBuffer());
   } catch {
-    throw new Error("This zip file could not be opened.");
+    throw new Error(i18n.t("ui.thisZipFileCouldNotBeOpened"));
   }
   const entry = zip.file(COUNTDOWN_BUNDLE_FILE);
   if (!entry) {
     throw new Error(zip.file("theme.json")
-      ? "This is a Bible or worship theme, not a countdown. Import it on the Themes page."
+      ? i18n.t("ui.thisIsABibleOrWorshipTheme")
       : NOT_A_COUNTDOWN);
   }
   let countdown = parse(await entry.async("string"));

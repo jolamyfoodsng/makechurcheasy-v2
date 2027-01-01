@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import Icon from "../components/Icon";
 /**
  * CountdownsPage.tsx — Countdown timer management for OBS
@@ -123,6 +125,7 @@ function useCountdownTimer(cd: CountdownConfig) {
 // ── Preview Component ──────────────────────────────────────────────────────
 
 function CountdownPreview({ cd, timer }: { cd: CountdownConfig; timer: ReturnType<typeof useCountdownTimer> }) {
+  const { t: tr } = useTranslation();
   const bg = cd.background;
   let bgStyle: React.CSSProperties = {};
   let videoUrl = "";
@@ -279,7 +282,7 @@ function CountdownPreview({ cd, timer }: { cd: CountdownConfig; timer: ReturnTyp
       {!timer.isRunning && timer.remaining === cd.timer.durationSeconds && (
         <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.4)", display: "flex", alignItems: "center", justifyContent: "center", zIndex: 20 }}>
           <div style={{ background: "rgba(255,255,255,0.15)", backdropFilter: "blur(4px)", borderRadius: 20, padding: "8px 16px", color: "#fff", fontSize: 13, fontWeight: 500 }}>
-            Press Play to start preview
+            {tr("ui.pressPlayToStartPreview")}
           </div>
         </div>
       )}
@@ -291,10 +294,10 @@ function CountdownPreview({ cd, timer }: { cd: CountdownConfig; timer: ReturnTyp
 
 type SettingsTab = "timer" | "background" | "text" | "animation" | "obs";
 const TAB_LIST: { key: SettingsTab; label: string; icon: string }[] = [
-  { key: "timer", label: "Timer", icon: "timer" },
-  { key: "background", label: "Background", icon: "palette" },
-  { key: "text", label: "Text", icon: "text_fields" },
-  { key: "animation", label: "Animation", icon: "animation" },
+  { key: "timer", get label() { return i18n.t("ui.timer"); }, icon: "timer" },
+  { key: "background", get label() { return i18n.t("ui.background"); }, icon: "palette" },
+  { key: "text", get label() { return i18n.t("ui.text"); }, icon: "text_fields" },
+  { key: "animation", get label() { return i18n.t("ui.animation2"); }, icon: "animation" },
   { key: "obs", label: "OBS", icon: "cast" },
 ];
 
@@ -311,16 +314,17 @@ const inputStyle: React.CSSProperties = { width: "100%", height: 38, padding: "0
 const selectStyle: React.CSSProperties = { ...inputStyle, appearance: "none" as const };
 
 function TimerSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Partial<CountdownConfig>) => void }) {
+  const { t: tr } = useTranslation();
   const timer = cd.timer;
   const updateTimer = (u: Partial<typeof timer>) => onUpdate({ timer: { ...timer, ...u } });
 
   return (
     <>
-      <Field label="Mode">
+      <Field label={tr("ui.mode")}>
         <div style={{ display: "flex", gap: 6 }}>
           {([
-            { value: "fixed-duration", label: "Fixed Duration" },
-            { value: "end-at-time", label: "End At Time" },
+            { value: "fixed-duration", label: tr("ui.fixedDuration") },
+            { value: "end-at-time", label: tr("ui.endAtTime") },
           ] as const).map((opt) => (
             <button key={opt.value} onClick={() => updateTimer({ mode: opt.value })}
               style={{ flex: 1, padding: "8px 0", borderRadius: 6, fontSize: 12, fontWeight: 600, border: `1px solid ${timer.mode === opt.value ? "var(--primary)" : "var(--border)"}`, background: timer.mode === opt.value ? "var(--primary-soft)" : "transparent", color: timer.mode === opt.value ? "var(--accent-blue)" : "var(--text-secondary)", cursor: "pointer", transition: "all 0.15s" }}>
@@ -332,7 +336,7 @@ function TimerSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Pa
 
       {timer.mode === "fixed-duration" ? (
         <>
-          <Field label="Quick Presets">
+          <Field label={tr("ui.quickPresets")}>
             <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
               {[
                 { sec: 60, label: "1m" },
@@ -349,18 +353,18 @@ function TimerSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Pa
               ))}
             </div>
           </Field>
-          <Field label="Duration (seconds)">
+          <Field label={tr("ui.durationSeconds")}>
             <input type="number" min={1} value={timer.durationSeconds} onChange={(e) => { const n = Number(e.target.value); if (n > 0) updateTimer({ durationSeconds: n }); }} style={inputStyle} />
           </Field>
         </>
       ) : (
-        <Field label="End At Time">
+        <Field label={tr("ui.endAtTime")}>
           <input type="time" value={timer.endAt ? new Date(timer.endAt).toTimeString().slice(0, 5) : "19:00"}
             onChange={(e) => updateTimer({ endAt: e.target.value })} style={inputStyle} />
         </Field>
       )}
 
-      <Field label="Display">
+      <Field label={tr("ui.display")}>
         <div style={{ display: "flex", gap: 12 }}>
           {(["showHours", "showMinutes", "showSeconds"] as const).map((key) => (
             <label key={key} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
@@ -392,6 +396,7 @@ function extractGradientAngle(gradient: string): number {
 }
 
 function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Partial<CountdownConfig>) => void }) {
+  const { t: tr } = useTranslation();
   const bg = cd.background;
   const updateBg = (u: Partial<typeof bg>) => onUpdate({ background: { ...bg, ...u } });
   const [mediaLibrary, setMediaLibrary] = useState<MediaItem[]>([]);
@@ -403,11 +408,11 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const bgTypes: { value: BackgroundType; label: string }[] = [
-    { value: "solid", label: "Solid" },
-    { value: "gradient", label: "Gradient" },
-    { value: "image", label: "Image" },
-    { value: "video", label: "Video" },
-    { value: "transparent", label: "Transparent" },
+    { value: "solid", label: tr("ui.solid") },
+    { value: "gradient", label: tr("ui.gradient") },
+    { value: "image", label: tr("ui.image") },
+    { value: "video", label: tr("ui.video") },
+    { value: "transparent", label: tr("ui.transparent") },
   ];
 
   // Load media library on demand
@@ -452,7 +457,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
       }
       updateBg(update);
     } catch (err) {
-      setUploadError(`Upload failed: ${err}`);
+      setUploadError(tr("ui.uploadFailed", { err }));
     }
   }, [bg.assetId, updateBg]);
 
@@ -517,7 +522,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
   return (
     <>
       {/* ── Type selector ────────────────────────────────────────────── */}
-      <Field label="Type">
+      <Field label={tr("ui.type")}>
         <div style={{ display: "flex", gap: 4, flexWrap: "wrap" }}>
           {bgTypes.map((t) => (
             <button key={t.value} onClick={() => updateBg({ type: t.value })}
@@ -530,7 +535,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
 
       {/* ── Solid ────────────────────────────────────────────────────── */}
       {bg.type === "solid" && (
-        <Field label="Color">
+        <Field label={tr("ui.color")}>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input type="color" value={bg.color} onChange={(e) => updateBg({ color: e.target.value })} style={{ width: 34, height: 34, borderRadius: 6, border: "1px solid var(--border)", cursor: "pointer", padding: 2 }} />
             <input type="text" value={bg.color} onChange={(e) => updateBg({ color: e.target.value })} style={{ ...inputStyle, fontFamily: "monospace", flex: 1 }} />
@@ -541,19 +546,19 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
       {/* ── Gradient ─────────────────────────────────────────────────── */}
       {bg.type === "gradient" && (
         <>
-          <Field label="Start Color">
+          <Field label={tr("ui.startColor")}>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <input type="color" value={bg.gradientStart} onChange={(e) => updateBg({ gradientStart: e.target.value })} style={{ width: 34, height: 34, borderRadius: 6, border: "1px solid var(--border)", cursor: "pointer", padding: 2 }} />
               <input type="text" value={bg.gradientStart} onChange={(e) => updateBg({ gradientStart: e.target.value })} style={{ ...inputStyle, fontFamily: "monospace", flex: 1 }} />
             </div>
           </Field>
-          <Field label="End Color">
+          <Field label={tr("ui.endColor")}>
             <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <input type="color" value={bg.gradientEnd} onChange={(e) => updateBg({ gradientEnd: e.target.value })} style={{ width: 34, height: 34, borderRadius: 6, border: "1px solid var(--border)", cursor: "pointer", padding: 2 }} />
               <input type="text" value={bg.gradientEnd} onChange={(e) => updateBg({ gradientEnd: e.target.value })} style={{ ...inputStyle, fontFamily: "monospace", flex: 1 }} />
             </div>
           </Field>
-          <Field label={`Angle: ${bg.gradientAngle}°`}>
+          <Field label={tr("ui.angle", { gradientAngle: bg.gradientAngle })}>
             <input type="range" min={0} max={360} value={bg.gradientAngle} onChange={(e) => updateBg({ gradientAngle: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
           </Field>
         </>
@@ -567,11 +572,11 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               <button onClick={() => fileInputRef.current?.click()}
                 style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px dashed var(--border)", background: "var(--input-bg)", color: "var(--text-secondary)", fontSize: 12, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                <Upload size={14} /> Upload Image
+                <Upload size={14} /> {tr("ui.uploadImage2")}
               </button>
               <button onClick={() => { setShowMediaPicker("image"); loadMediaLibrary("image"); }}
                 style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px dashed var(--border)", background: "var(--input-bg)", color: "var(--text-secondary)", fontSize: 12, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                <Icon name="folder" size={16} /> Media Library
+                <Icon name="folder" size={16} /> {tr("ui.mediaLibrary2")}
               </button>
             </div>
           )}
@@ -579,7 +584,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
           {/* Placeholder when no image */}
           {!hasMedia && !showMediaPicker && (
             <div style={{ padding: "24px 16px", borderRadius: 8, border: "1px dashed var(--border)", textAlign: "center", color: "var(--text-muted)", fontSize: 12, marginBottom: 10 }}>
-              Drop an image or choose from Media Library
+              {tr("ui.dropAnImageOrChooseFromMedia")}
             </div>
           )}
 
@@ -591,11 +596,11 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
                 <div style={{ position: "absolute", bottom: 6, right: 6, display: "flex", gap: 4 }}>
                   <button onClick={() => fileInputRef.current?.click()}
                     style={{ padding: "4px 8px", borderRadius: 4, background: "rgba(0,0,0,0.7)", color: "#fff", fontSize: 10, border: "none", cursor: "pointer" }}>
-                    Replace
+                    {tr("ui.replace")}
                   </button>
                   <button onClick={handleRemoveBackground}
                     style={{ padding: "4px 8px", borderRadius: 4, background: "rgba(220,38,38,0.8)", color: "#fff", fontSize: 10, border: "none", cursor: "pointer" }}>
-                    Remove
+                    {tr("ui.remove")}
                   </button>
                 </div>
               </div>
@@ -603,7 +608,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
           )}
 
           {/* Image fit */}
-          <Field label="Fit">
+          <Field label={tr("ui.fit")}>
             <div style={{ display: "flex", gap: 4 }}>
               {(["cover", "contain", "stretch"] as ImageFit[]).map((fit) => (
                 <button key={fit} onClick={() => updateBg({ imageFit: fit })}
@@ -619,8 +624,8 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
             <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", padding: "8px 10px", borderRadius: 8, background: bg.flyerMode ? "var(--primary-soft)" : "var(--input-bg)", border: `1px solid ${bg.flyerMode ? "var(--primary)" : "var(--border)"}` }}>
               <input type="checkbox" checked={bg.flyerMode} onChange={handleFlyerModeToggle} style={{ accentColor: "var(--primary)" }} />
               <div>
-                <div style={{ fontSize: 12, fontWeight: 600, color: bg.flyerMode ? "var(--accent-blue)" : "var(--text-primary)" }}>Flyer Mode</div>
-                <div style={{ fontSize: 10, color: "var(--text-muted)" }}>Auto-darkens image for timer readability</div>
+                <div style={{ fontSize: 12, fontWeight: 600, color: bg.flyerMode ? "var(--accent-blue)" : "var(--text-primary)" }}>{tr("ui.flyerMode")}</div>
+                <div style={{ fontSize: 10, color: "var(--text-muted)" }}>{tr("ui.autoDarkensImageForTimerReadability")}</div>
               </div>
             </label>
           </div>
@@ -631,12 +636,12 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
               <Field label={`Blur: ${bg.blur}px`}>
                 <input type="range" min={0} max={20} value={bg.blur} onChange={(e) => updateBg({ blur: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
               </Field>
-              <Field label={`Brightness: ${bg.brightness}%`}>
+              <Field label={tr("ui.brightness", { brightness: bg.brightness })}>
                 <input type="range" min={10} max={200} value={bg.brightness} onChange={(e) => updateBg({ brightness: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
               </Field>
             </>
           )}
-          <Field label={`Overlay: ${Math.round(bg.overlayOpacity * 100)}%`}>
+          <Field label={tr("ui.overlay", { value: Math.round(bg.overlayOpacity * 100) })}>
             <input type="range" min={0} max={1} step={0.05} value={bg.overlayOpacity} onChange={(e) => updateBg({ overlayOpacity: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
           </Field>
         </>
@@ -650,11 +655,11 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
             <div style={{ display: "flex", gap: 6, marginBottom: 10 }}>
               <button onClick={() => fileInputRef.current?.click()}
                 style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px dashed var(--border)", background: "var(--input-bg)", color: "var(--text-secondary)", fontSize: 12, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                <Upload size={14} /> Upload Video
+                <Upload size={14} /> {tr("ui.uploadVideo2")}
               </button>
               <button onClick={() => { setShowMediaPicker("video"); loadMediaLibrary("video"); }}
                 style={{ flex: 1, padding: "10px 0", borderRadius: 8, border: "1px dashed var(--border)", background: "var(--input-bg)", color: "var(--text-secondary)", fontSize: 12, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", gap: 6 }}>
-                <Icon name="folder" size={16} /> Media Library
+                <Icon name="folder" size={16} /> {tr("ui.mediaLibrary2")}
               </button>
             </div>
           )}
@@ -662,7 +667,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
           {/* Placeholder when no video */}
           {!hasMedia && !showMediaPicker && (
             <div style={{ padding: "24px 16px", borderRadius: 8, border: "1px dashed var(--border)", textAlign: "center", color: "var(--text-muted)", fontSize: 12, marginBottom: 10 }}>
-              Drop a video or choose from Media Library
+              {tr("ui.dropAVideoOrChooseFromMedia")}
             </div>
           )}
 
@@ -674,11 +679,11 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
                 <div style={{ position: "absolute", bottom: 6, right: 6, display: "flex", gap: 4 }}>
                   <button onClick={() => fileInputRef.current?.click()}
                     style={{ padding: "4px 8px", borderRadius: 4, background: "rgba(0,0,0,0.7)", color: "#fff", fontSize: 10, border: "none", cursor: "pointer" }}>
-                    Replace
+                    {tr("ui.replace")}
                   </button>
                   <button onClick={handleRemoveBackground}
                     style={{ padding: "4px 8px", borderRadius: 4, background: "rgba(220,38,38,0.8)", color: "#fff", fontSize: 10, border: "none", cursor: "pointer" }}>
-                    Remove
+                    {tr("ui.remove")}
                   </button>
                 </div>
               </div>
@@ -689,21 +694,21 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
           <div style={{ display: "flex", gap: 8, marginBottom: 12 }}>
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
               <input type="checkbox" checked={bg.loop} onChange={(e) => updateBg({ loop: e.target.checked })} style={{ accentColor: "var(--primary)" }} />
-              Loop
+              {tr("ui.loop")}
             </label>
             <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
               <input type="checkbox" checked={bg.muted} onChange={(e) => updateBg({ muted: e.target.checked })} style={{ accentColor: "var(--primary)" }} />
-              Muted
+              {tr("ui.muted")}
             </label>
           </div>
 
-          <Field label={`Overlay: ${Math.round(bg.overlayOpacity * 100)}%`}>
+          <Field label={tr("ui.overlay", { value: Math.round(bg.overlayOpacity * 100) })}>
             <input type="range" min={0} max={1} step={0.05} value={bg.overlayOpacity} onChange={(e) => updateBg({ overlayOpacity: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
           </Field>
           <Field label={`Blur: ${bg.blur}px`}>
             <input type="range" min={0} max={20} value={bg.blur} onChange={(e) => updateBg({ blur: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
           </Field>
-          <Field label={`Brightness: ${bg.brightness}%`}>
+          <Field label={tr("ui.brightness", { brightness: bg.brightness })}>
             <input type="range" min={10} max={200} value={bg.brightness} onChange={(e) => updateBg({ brightness: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
           </Field>
         </>
@@ -725,15 +730,15 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
       {showMediaPicker && (
         <div style={{ border: "1px solid var(--border)", borderRadius: 8, padding: 10, marginBottom: 12, background: "var(--input-bg)" }}>
           <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 8 }}>
-            <span style={{ fontSize: 12, fontWeight: 600 }}>Choose from Media Library</span>
+            <span style={{ fontSize: 12, fontWeight: 600 }}>{tr("ui.chooseFromMediaLibrary")}</span>
             <button onClick={() => { setShowMediaPicker(null); setMediaSearch(""); }}
               style={{ background: "none", border: "none", color: "var(--text-muted)", cursor: "pointer", fontSize: 16 }}>×</button>
           </div>
-          <input type="text" placeholder="Search..." value={mediaSearch} onChange={(e) => setMediaSearch(e.target.value)}
+          <input type="text" placeholder={tr("common.searchEllipsis")} value={mediaSearch} onChange={(e) => setMediaSearch(e.target.value)}
             style={{ ...inputStyle, marginBottom: 8, height: 30, fontSize: 12 }} />
           <div style={{ maxHeight: 200, overflowY: "auto" }}>
             {mediaLibrary.length === 0 ? (
-              <div style={{ padding: 16, textAlign: "center", color: "var(--text-muted)", fontSize: 12 }}>No {showMediaPicker} files in library</div>
+              <div style={{ padding: 16, textAlign: "center", color: "var(--text-muted)", fontSize: 12 }}>{tr("ui.noFilesInLibrary")}</div>
             ) : (
               <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 6 }}>
                 {fuzzyFilter(mediaLibrary, mediaSearch, (m) => m.name)
@@ -755,7 +760,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
       <div style={{ borderTop: "1px solid var(--border)", paddingTop: 10, marginTop: 4 }}>
         <button onClick={() => setShowBuiltins(!showBuiltins)}
           style={{ width: "100%", padding: "8px 10px", borderRadius: 8, border: "1px solid var(--border)", background: "var(--input-bg)", color: "var(--text-secondary)", fontSize: 12, fontWeight: 500, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "space-between" }}>
-          <span><Icon name="palette" size={16} /> Built-in Backgrounds</span>
+          <span><Icon name="palette" size={16} /> {tr("ui.builtInBackgrounds")}</span>
           <span style={{ fontSize: 10 }}>{showBuiltins ? "▲" : "▼"}</span>
         </button>
 
@@ -789,6 +794,7 @@ function BackgroundSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (
 }
 
 function TextSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Partial<CountdownConfig>) => void }) {
+  const { t: tr } = useTranslation();
   const text = cd.text;
   const updateText = (u: Partial<typeof text>) => onUpdate({ text: { ...text, ...u } });
 
@@ -805,7 +811,7 @@ function TextSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Par
       {/* ── Theme Picker (Canva-style gallery) ──────────────────────────── */}
       <div style={{ marginBottom: 12 }}>
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 6 }}>
-          <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>Text Theme</span>
+          <span style={{ fontSize: 11, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em" }}>{tr("ui.textTheme")}</span>
           {currentTheme && (
             <span style={{ fontSize: 10, color: "var(--primary)", fontWeight: 500 }}>{currentTheme.name}</span>
           )}
@@ -816,18 +822,18 @@ function TextSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Par
       {/* ── Manual Controls ─────────────────────────────────────────────── */}
       <div style={{ borderTop: "1px solid var(--border)", paddingTop: 12, marginTop: 4 }}>
         <div style={{ fontSize: 10, fontWeight: 600, color: "var(--text-muted)", textTransform: "uppercase", letterSpacing: "0.05em", marginBottom: 8 }}>
-          Customize
+          {tr("ui.customize")}
         </div>
-        <Field label="Title">
-          <input type="text" value={text.title} onChange={(e) => updateText({ title: e.target.value })} placeholder="Service Starts Soon" style={inputStyle} />
+        <Field label={tr("ui.title")}>
+          <input type="text" value={text.title} onChange={(e) => updateText({ title: e.target.value })} placeholder={tr("ui.serviceStartsSoon")} style={inputStyle} />
         </Field>
-        <Field label="Subtitle">
-          <input type="text" value={text.subtitle} onChange={(e) => updateText({ subtitle: e.target.value })} placeholder="Welcome to Worship" style={inputStyle} />
+        <Field label={tr("ui.subtitle")}>
+          <input type="text" value={text.subtitle} onChange={(e) => updateText({ subtitle: e.target.value })} placeholder={tr("ui.welcomeToWorship")} style={inputStyle} />
         </Field>
-        <Field label="Font Weight">
+        <Field label={tr("ui.fontWeight")}>
           <select value={text.fontWeight} onChange={(e) => updateText({ fontWeight: Number(e.target.value) })} style={selectStyle}>
             {[300, 400, 500, 600, 700, 800, 900].map((w) => (
-              <option key={w} value={w}>{w} — {["", "", "", "Light", "Regular", "Medium", "Semi", "Bold", "Extra Bold", "Black"][w / 100]}</option>
+              <option key={w} value={w}>{w} — {["", "", "", i18n.t("ui.light"), i18n.t("ui.regular"), i18n.t("ui.medium"), i18n.t("ui.semi"), i18n.t("ui.bold"), i18n.t("ui.extraBold2"), i18n.t("ui.black")][w / 100]}</option>
             ))}
           </select>
         </Field>
@@ -837,21 +843,21 @@ function TextSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Par
         <Field label={`Letter Spacing: ${text.letterSpacing}px`}>
           <input type="range" min={-5} max={20} value={text.letterSpacing} onChange={(e) => updateText({ letterSpacing: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
         </Field>
-        <Field label="Color">
+        <Field label={tr("ui.color")}>
           <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
             <input type="color" value={text.color} onChange={(e) => updateText({ color: e.target.value })} style={{ width: 34, height: 34, borderRadius: 6, border: "1px solid var(--border)", cursor: "pointer", padding: 2 }} />
             <input type="text" value={text.color} onChange={(e) => updateText({ color: e.target.value })} style={{ ...inputStyle, fontFamily: "monospace", flex: 1 }} />
           </div>
         </Field>
-        <Field label="Shadow">
+        <Field label={tr("ui.shadow2")}>
           <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 12, color: "var(--text-secondary)", cursor: "pointer" }}>
             <input type="checkbox" checked={text.shadowEnabled} onChange={(e) => updateText({ shadowEnabled: e.target.checked })} style={{ accentColor: "var(--primary)" }} />
-            Enable text shadow
+            {tr("ui.enableTextShadow")}
           </label>
         </Field>
         {text.shadowEnabled && (
           <>
-            <Field label="Shadow Color">
+            <Field label={tr("ui.shadowColor")}>
               <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
                 <input type="color" value={text.shadowColor.startsWith("rgba") ? "#000000" : text.shadowColor} onChange={(e) => updateText({ shadowColor: e.target.value })} style={{ width: 34, height: 34, borderRadius: 6, border: "1px solid var(--border)", cursor: "pointer", padding: 2 }} />
                 <input type="text" value={text.shadowColor} onChange={(e) => updateText({ shadowColor: e.target.value })} style={{ ...inputStyle, fontFamily: "monospace", flex: 1 }} />
@@ -868,32 +874,33 @@ function TextSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Par
 }
 
 function AnimationSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Partial<CountdownConfig>) => void }) {
+  const { t: tr } = useTranslation();
   const anim = cd.animation;
   const updateAnim = (u: Partial<typeof anim>) => onUpdate({ animation: { ...anim, ...u } });
   const animOpts: { value: AnimationType; label: string }[] = [
-    { value: "none", label: "None" },
-    { value: "fade-in", label: "Fade In" },
-    { value: "slide-up", label: "Slide Up" },
-    { value: "scale", label: "Scale" },
-    { value: "pulse", label: "Pulse" },
-    { value: "breathing", label: "Breathing" },
+    { value: "none", label: tr("ui.none") },
+    { value: "fade-in", label: tr("ui.fadeIn") },
+    { value: "slide-up", label: tr("ui.slideUp") },
+    { value: "scale", label: tr("ui.scale") },
+    { value: "pulse", label: tr("ui.pulse") },
+    { value: "breathing", label: tr("ui.breathing") },
   ];
 
   return (
     <>
-      <Field label="Entrance Animation">
+      <Field label={tr("ui.entranceAnimation")}>
         <select value={anim.entrance} onChange={(e) => updateAnim({ entrance: e.target.value as AnimationType })} style={selectStyle}>
           {animOpts.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
         </select>
       </Field>
-      <Field label="Background Motion">
+      <Field label={tr("ui.backgroundMotion")}>
         <select value={anim.backgroundMotion} onChange={(e) => updateAnim({ backgroundMotion: e.target.value as "none" | "pan" | "zoom-pulse" })} style={selectStyle}>
-          <option value="none">None</option>
-          <option value="pan">Pan</option>
-          <option value="zoom-pulse">Zoom Pulse</option>
+          <option value="none">{tr("ui.none")}</option>
+          <option value="pan">{tr("ui.pan")}</option>
+          <option value="zoom-pulse">{tr("ui.zoomPulse")}</option>
         </select>
       </Field>
-      <Field label={`Speed: ${anim.speed}x`}>
+      <Field label={tr("ui.speedX", { speed: anim.speed })}>
         <input type="range" min={0.5} max={2} step={0.25} value={anim.speed} onChange={(e) => updateAnim({ speed: Number(e.target.value) })} style={{ width: "100%", accentColor: "var(--primary)" }} />
       </Field>
     </>
@@ -901,26 +908,27 @@ function AnimationSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u
 }
 
 function OBSSettings({ cd, onUpdate }: { cd: CountdownConfig; onUpdate: (u: Partial<CountdownConfig>) => void }) {
+  const { t: tr } = useTranslation();
   const obs = cd.obs;
   const updateObs = (u: Partial<typeof obs>) => onUpdate({ obs: { ...obs, ...u } });
 
   return (
     <>
-      <Field label="OBS Scene">
-        <input type="text" value={obs.sceneName} onChange={(e) => updateObs({ sceneName: e.target.value })} placeholder="Scene name" style={inputStyle} />
+      <Field label={tr("ui.obsScene")}>
+        <input type="text" value={obs.sceneName} onChange={(e) => updateObs({ sceneName: e.target.value })} placeholder={tr("ui.sceneName")} style={inputStyle} />
       </Field>
-      <Field label="When Countdown Reaches Zero">
+      <Field label={tr("ui.whenCountdownReachesZero")}>
         <select value={obs.autoAction} onChange={(e) => updateObs({ autoAction: e.target.value as AutoAction })} style={selectStyle}>
-          <option value="none">Do Nothing</option>
-          <option value="switch-scene">Switch OBS Scene</option>
-          <option value="hide-countdown">Hide Countdown</option>
-          <option value="show-welcome">Show Welcome Graphic</option>
-          <option value="play-video">Play Video</option>
+          <option value="none">{tr("ui.doNothing")}</option>
+          <option value="switch-scene">{tr("ui.switchObsScene")}</option>
+          <option value="hide-countdown">{tr("ui.hideCountdown")}</option>
+          <option value="show-welcome">{tr("ui.showWelcomeGraphic")}</option>
+          <option value="play-video">{tr("ui.playVideo")}</option>
         </select>
       </Field>
       {obs.autoAction === "switch-scene" && (
-        <Field label="Target Scene">
-          <input type="text" value={obs.autoActionScene} onChange={(e) => updateObs({ autoActionScene: e.target.value })} placeholder="Main Scene" style={inputStyle} />
+        <Field label={tr("ui.targetScene")}>
+          <input type="text" value={obs.autoActionScene} onChange={(e) => updateObs({ autoActionScene: e.target.value })} placeholder={tr("ui.mainScene")} style={inputStyle} />
         </Field>
       )}
     </>
@@ -946,6 +954,7 @@ interface CountdownDesignsViewProps {
 }
 
 function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, importing, setImporting }: CountdownDesignsViewProps) {
+  const { t: tr } = useTranslation();
   const [countdowns, setCountdowns] = useState<CountdownConfig[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [settingsTab, setSettingsTab] = useState<SettingsTab>("timer");
@@ -1004,14 +1013,14 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
 
   const importCountdown = async <T,>(pick: ThemeFilePick<T>, toFile: (item: T) => File | Promise<File>) => {
     if (importBusyRef.current) return;
-    const failed = "Couldn't import the countdown";
+    const failed = i18n.t("ui.couldnTImportTheCountdown");
     if (pick.status !== "ok") {
       setNotice({
         tone: "danger",
         title: failed,
         text: pick.status === "too-many"
-          ? "Import one countdown at a time."
-          : "This is not a countdown file. Choose a .zip or .json countdown exported from MakeChurchEazy.",
+          ? tr("ui.importOneCountdownAtATime")
+          : tr("ui.thisIsNotACountdownFileChoose"),
       });
       return;
     }
@@ -1023,7 +1032,7 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
       setCountdowns((prev) => [saved, ...prev]);
       setActiveId(saved.id);
       if (warnings.length > 0) {
-        setNotice({ tone: "warning", title: "Countdown imported, with a problem", text: `${saved.title} was added, but something is missing:`, lines: warnings });
+        setNotice({ tone: "warning", title: tr("ui.countdownImportedWithAProblem"), text: tr("ui.wasAddedButSomethingIsMissing", { title: saved.title }), lines: warnings });
       }
     } catch (err) {
       if (err instanceof CountdownDesignLockedError) {
@@ -1031,7 +1040,7 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
         return;
       }
       console.error("[CountdownsPage] Failed to import countdown:", err);
-      setNotice({ tone: "danger", title: failed, text: err instanceof Error ? err.message : "This file could not be read." });
+      setNotice({ tone: "danger", title: failed, text: err instanceof Error ? err.message : tr("ui.thisFileCouldNotBeRead") });
     } finally {
       importBusyRef.current = false;
       setImporting(false);
@@ -1052,13 +1061,13 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
       const result = await exportCountdownBundle(active);
       if (result.cancelled) return;
       if (result.missingMedia.length > 0) {
-        setNotice({ tone: "warning", title: "Countdown exported, with a problem", text: "These files were not found on this computer, so they are not in the export:", lines: result.missingMedia });
+        setNotice({ tone: "warning", title: tr("ui.countdownExportedWithAProblem"), text: tr("ui.theseFilesWereNotFoundOnThis"), lines: result.missingMedia });
       } else {
-        setNotice({ tone: "success", title: "Countdown exported", text: `${active.title} was saved. Import the file on any computer with MakeChurchEazy.` });
+        setNotice({ tone: "success", title: tr("ui.countdownExported"), text: tr("ui.wasSavedImportTheFileOnAny", { title: active.title }) });
       }
     } catch (err) {
       console.error("[CountdownsPage] Failed to export countdown:", err);
-      setNotice({ tone: "danger", title: "Couldn't export the countdown", text: err instanceof Error ? err.message : "The file could not be saved." });
+      setNotice({ tone: "danger", title: tr("ui.couldnTExportTheCountdown"), text: err instanceof Error ? err.message : tr("ui.theFileCouldNotBeSaved") });
     }
   };
 
@@ -1081,7 +1090,7 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
     return (
       <div style={{ display: "flex", alignItems: "center", justifyContent: "center", height: "100%", color: "var(--text-muted)" }}>
         <Timer className="w-6 h-6 animate-spin" style={{ marginRight: 8 }} />
-        Loading countdowns...
+        {tr("ui.loadingCountdowns")}
       </div>
     );
   }
@@ -1108,28 +1117,28 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "12px 20px", borderBottom: "1px solid var(--border)", background: "var(--surface)", flexShrink: 0 }}>
           <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
             <Timer size={18} style={{ color: "var(--accent-blue)" }} />
-            <span style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>Countdowns</span>
+            <span style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>{tr("ui.countdowns")}</span>
           </div>
           {active && (
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <button onClick={timer.isRunning ? timer.pause : timer.start}
                 style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: 600, border: "none", cursor: "pointer", background: timer.isRunning ? "var(--warning-bg)" : "var(--success-bg)", color: timer.isRunning ? "var(--warning)" : "var(--success)" }}>
-                {timer.isRunning ? <><Pause size={14} /> Pause</> : <><Play size={14} /> Play</>}
+                {timer.isRunning ? <><Pause size={14} /> {tr("ui.pause")}</> : <><Play size={14} /> {tr("ui.play2")}</>}
               </button>
-              <button onClick={timer.reset} style={{ padding: 7, borderRadius: 8, background: "transparent", border: "1px solid var(--border)", color: "var(--text-secondary)", cursor: "pointer" }} title="Reset">
+              <button onClick={timer.reset} style={{ padding: 7, borderRadius: 8, background: "transparent", border: "1px solid var(--border)", color: "var(--text-secondary)", cursor: "pointer" }} title={tr("ui.reset")}>
                 <RotateCcw size={14} />
               </button>
               <div style={{ width: 1, height: 22, background: "var(--border)" }} />
               <button onClick={() => handleUpdate({})}
                 style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: 600, background: "var(--surface-raised)", color: "var(--text-primary)", border: "1px solid var(--border)", cursor: "pointer" }}>
-                <Save size={14} /> Save
+                <Save size={14} /> {tr("ui.save")}
               </button>
-              <button type="button" className="app-btn" onClick={handleExport} title="Save this countdown as a file you can import on another computer">
-                <Download size={14} /> Export
+              <button type="button" className="app-btn" onClick={handleExport} title={tr("ui.saveThisCountdownAsAFileYou")}>
+                <Download size={14} /> {tr("ui.export")}
               </button>
               <button onClick={handleSendToOBS}
                 style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", borderRadius: 8, fontSize: 13, fontWeight: 600, background: "var(--primary)", color: "#fff", border: "none", cursor: "pointer" }}>
-                <Send size={14} /> Send to OBS
+                <Send size={14} /> {tr("ui.sendToObs2")}
               </button>
             </div>
           )}
@@ -1143,23 +1152,23 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
               <div style={{ marginTop: 12, textAlign: "center" }}>
                 <input value={active.title} onChange={(e) => handleUpdate({ title: e.target.value })}
                   style={{ background: "transparent", border: "none", fontSize: 15, fontWeight: 600, color: "var(--text-primary)", textAlign: "center", width: "100%", outline: "none" }}
-                  placeholder="Countdown title..." />
+                  placeholder={tr("ui.countdownTitle")} />
               </div>
             </div>
           ) : (
             <div style={{ textAlign: "center" }}>
               <Clock size={48} style={{ color: "var(--text-disabled)", margin: "0 auto 12px" }} />
-              <h2 style={{ fontSize: 18, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>No countdown selected</h2>
-              <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 16 }}>Create a countdown to get started</p>
+              <h2 style={{ fontSize: 18, fontWeight: 700, color: "var(--text-primary)", marginBottom: 6 }}>{tr("ui.noCountdownSelected")}</h2>
+              <p style={{ fontSize: 14, color: "var(--text-muted)", marginBottom: 16 }}>{tr("ui.createACountdownToGetStarted")}</p>
               <button onClick={() => setShowPicker(true)}
                 style={{ padding: "10px 24px", background: "var(--primary)", color: "#fff", borderRadius: 8, fontSize: 14, fontWeight: 600, border: "none", cursor: "pointer" }}>
-                + Create Countdown
+                {tr("ui.createCountdown")}
               </button>
               <p style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 16 }}>
-                Have a countdown file? Drop it here or{" "}
+                {tr("ui.haveACountdownFileDropItHere")}{" "}
                 <button type="button" disabled={importing} onClick={() => importInputRef.current?.click()}
                   style={{ padding: 0, border: "none", background: "none", font: "inherit", fontWeight: 600, color: "var(--text-primary)", textDecoration: "underline", cursor: "pointer" }}>
-                  import it
+                  {tr("ui.importIt")}
                 </button>.
               </p>
             </div>
@@ -1196,7 +1205,7 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
       {dragging && (
         <div className="production-theme-drop" role="status">
           <div className="production-theme-drop__message">
-            <Upload size={24} /> Drop the countdown to import it
+            <Upload size={24} /> {tr("ui.dropTheCountdownToImportIt")}
           </div>
         </div>
       )}
@@ -1218,10 +1227,10 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
       <PlanLimitModal
         open={importLocked}
         onClose={() => setImportLocked(false)}
-        title="This design is locked"
+        title={tr("ui.thisDesignIsLocked")}
         message={lockedTimeDesignMessage("countdown", designLimit)}
         requiredPlan="growth"
-        benefit="Every countdown and clock design"
+        benefit={i18n.t("ui.everyCountdownAndClockDesign")}
         reason="countdown_design_locked"
       />
     </div>
@@ -1330,6 +1339,7 @@ function readStoredMode(): CountdownsMode {
 }
 
 export default function CountdownsPage() {
+  const { t: tr } = useTranslation();
   const [mode, setMode] = useState<CountdownsMode>(readStoredMode);
   const [showPicker, setShowPicker] = useState(false);
   const [importing, setImporting] = useState(false);
@@ -1354,22 +1364,22 @@ export default function CountdownsPage() {
   return (
     <div style={{ display: "flex", flexDirection: "column", flex: 1, height: "100%", minHeight: 0, overflow: "hidden" }}>
       <div style={{ display: "flex", alignItems: "center", gap: 6, padding: "10px 16px", borderBottom: "1px solid var(--border)", background: "var(--surface)", flexShrink: 0 }}>
-        <button type="button" style={tabStyle(mode === "designs")} onClick={() => choose("designs")}>Designs</button>
-        <button type="button" style={tabStyle(mode === "rundowns")} onClick={() => choose("rundowns")}>Rundowns</button>
+        <button type="button" style={tabStyle(mode === "designs")} onClick={() => choose("designs")}>{tr("ui.designs")}</button>
+        <button type="button" style={tabStyle(mode === "rundowns")} onClick={() => choose("rundowns")}>{tr("ui.rundowns")}</button>
         <span style={{ marginLeft: 10, fontSize: 12, color: "var(--text-secondary)" }}>
-          {mode === "designs" ? "Design how your countdown looks." : "Build timers and messages for a service, then run them from the OBS Dock."}
+          {mode === "designs" ? tr("ui.designHowYourCountdownLooks") : tr("ui.buildTimersAndMessagesForAService")}
         </span>
         {mode === "designs" && (
           <button type="button" className="app-btn" style={{ marginLeft: "auto", fontSize: 13 }} disabled={importing}
-            title="Import a countdown file (.zip or .json). You can also drop it on this page."
+            title={tr("ui.importACountdownFileZipOrJson")}
             onClick={() => importInputRef.current?.click()}>
-            <Upload size={15} /> {importing ? "Importing…" : "Import"}
+            <Upload size={15} /> {importing ? tr("ui.importing") : tr("ui.import")}
           </button>
         )}
         {mode === "designs" && (
           <button type="button" onClick={() => setShowPicker(true)}
             style={{ display: "flex", alignItems: "center", gap: 6, padding: "7px 14px", background: "var(--primary)", color: "#fff", borderRadius: 3, fontSize: 13, fontWeight: 650, border: "none", cursor: "pointer" }}>
-            <Plus size={15} /> Create Countdown
+            <Plus size={15} /> {tr("ui.createCountdown2")}
           </button>
         )}
       </div>

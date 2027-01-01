@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   useUpdateDownload,
   updateDownloadManager,
@@ -13,6 +14,7 @@ function formatBytes(bytes: number): string {
 }
 
 export default function UpdateCloseAppWarningModal() {
+  const { t: tr } = useTranslation();
   const { showAppCloseWarning, progress, version } = useUpdateDownload();
 
   if (!showAppCloseWarning) return null;
@@ -23,7 +25,7 @@ export default function UpdateCloseAppWarningModal() {
       role="alertdialog"
       zIndex={100001}
       icon={<AlertTriangle size={26} />}
-      title="Download is still in progress"
+      title={tr("ui.downloadIsStillInProgress")}
       // Only the buttons or the X answer this one: a stray click or Esc must not decide for the person.
       onClose={() => updateDownloadManager.cancelAppClose()}
       closeOnBackdrop={false}
@@ -31,18 +33,17 @@ export default function UpdateCloseAppWarningModal() {
       showClose
       extra={
         <ModalProgress
-          label="Current Progress"
+          label={tr("ui.currentProgress")}
           value={`${progress.percent}%${progress.contentLength > 0 ? ` · ${formatBytes(progress.downloaded)} / ${formatBytes(progress.contentLength)}` : ""}`}
           percent={progress.percent}
         />
       }
       actions={[
-        { label: "Quit Anyway", variant: "dangerGhost", onClick: () => void updateDownloadManager.confirmAppClose() },
-        { label: "Keep Downloading", variant: "primary", autoFocus: true, onClick: () => updateDownloadManager.cancelAppClose() },
+        { label: tr("ui.quitAnyway"), variant: "dangerGhost", onClick: () => void updateDownloadManager.confirmAppClose() },
+        { label: tr("ui.keepDownloading"), variant: "primary", autoFocus: true, onClick: () => updateDownloadManager.cancelAppClose() },
       ]}
     >
-      MakeChurchEazy is currently downloading the latest update {version ? `(v${version})` : ""}.
-      If you close the application now, the download will be interrupted and you will need to restart it later.
+      {tr("ui.makechurcheazyIsCurrentlyDownloadingTheLatestUpdate")} {version ? `(v${version})` : ""}{tr("ui.ifYouCloseTheApplicationNowThe")}
     </ModalDialog>
   );
 }

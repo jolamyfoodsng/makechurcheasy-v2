@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { ArrowRight, LockKeyhole, Sparkles, X } from "lucide-react";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -12,6 +13,7 @@ const TRIAL_EXPIRED_CHECKOUT_PATH =
 const DISMISSED_KEY = "trial_expired_dismissed";
 
 export function TrialExpiredUpgradeModal() {
+  const say = useTranslations();
   const router = useRouter();
   const pathname = usePathname();
   const { mongoUser, loading } = useAuth();
@@ -58,7 +60,7 @@ export function TrialExpiredUpgradeModal() {
           type="button"
           onClick={handleDismiss}
           className="absolute right-4 top-4 flex h-8 w-8 items-center justify-center rounded-full text-slate-400 transition hover:bg-slate-100 hover:text-slate-600 focus:outline-none focus:ring-2 focus:ring-blue-500"
-          aria-label="Close"
+          aria-label={say("ui.close")}
         >
           <X className="h-4 w-4" />
         </button>
@@ -66,17 +68,16 @@ export function TrialExpiredUpgradeModal() {
         <div className="border-b border-slate-200 bg-slate-50 px-6 py-5">
           <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-semibold text-amber-700">
             <LockKeyhole className="h-3.5 w-3.5" />
-            Free trial ended
+            {say("ui.freeTrialEnded")}
           </div>
           <h2
             id="trial-expired-title"
             className="text-2xl font-bold tracking-tight text-slate-950"
           >
-            Your trial has ended. You are now on the Free plan.
+            {say("ui.yourTrialHasEndedYouAreNow")}
           </h2>
           <p className="mt-3 text-sm leading-6 text-slate-600">
-            Your account remains available with Free plan limits. Upgrade when
-            you need more presentation, broadcast, library, or team capacity.
+            {say("ui.yourAccountRemainsAvailableWithFreePlan")}
           </p>
         </div>
 
@@ -87,10 +88,9 @@ export function TrialExpiredUpgradeModal() {
                 <Sparkles className="h-5 w-5" />
               </div>
               <div>
-                <p className="font-semibold text-slate-950">Growth plan</p>
+                <p className="font-semibold text-slate-950">{say("ui.growthPlan")}</p>
                 <p className="mt-1 text-sm leading-6 text-slate-600">
-                  Upgrade opens the secure Flutterwave checkout. Your account stays
-                  usable on Free until you choose to upgrade.
+                  {say("ui.upgradeOpensTheSecureFlutterwaveCheckoutYour")}
                 </p>
               </div>
             </div>
@@ -101,7 +101,7 @@ export function TrialExpiredUpgradeModal() {
             onClick={() => router.push(TRIAL_EXPIRED_CHECKOUT_PATH)}
             className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-blue-700 px-5 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
-            View upgrade plans
+            {say("ui.viewUpgradePlans")}
             <ArrowRight className="h-4 w-4" />
           </button>
 
@@ -110,7 +110,7 @@ export function TrialExpiredUpgradeModal() {
             onClick={handleDismiss}
             className="mt-3 inline-flex w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-5 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2"
           >
-            Continue with Free plan
+            {say("ui.continueWithFreePlan")}
           </button>
         </div>
       </div>

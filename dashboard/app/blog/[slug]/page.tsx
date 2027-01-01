@@ -1,3 +1,6 @@
+import { dateLocaleOf } from "@/i18n/translate";
+import { getLocale } from "next-intl/server";
+import { getTranslations } from "next-intl/server";
 import React from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -97,6 +100,7 @@ export async function generateMetadata({ params }: BlogPostPageProps): Promise<M
 }
 
 export default async function BlogPostPage({ params }: BlogPostPageProps) {
+  const say = await getTranslations();
   const { slug } = await params;
   const post = await getPost(slug);
 
@@ -107,12 +111,12 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
   const relatedPosts = await getRelatedPosts(slug);
 
   const formattedDate = post.publishedAt
-    ? new Date(post.publishedAt).toLocaleDateString("en-US", {
+    ? new Date(post.publishedAt).toLocaleDateString(dateLocaleOf(await getLocale()), {
         month: "long",
         day: "numeric",
         year: "numeric",
       })
-    : new Date(post.createdAt).toLocaleDateString("en-US", {
+    : new Date(post.createdAt).toLocaleDateString(dateLocaleOf(await getLocale()), {
         month: "long",
         day: "numeric",
         year: "numeric",
@@ -129,7 +133,7 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
     dateModified: post.updatedAt || post.createdAt,
     author: {
       "@type": "Person",
-      name: post.author?.name || "MakeChurchEazy Editorial",
+      name: post.author?.name || say("ui.makechurcheazyEditorial"),
     },
     publisher: {
       "@type": "Organization",
@@ -147,19 +151,19 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
 
   return <div className={`${home.home} ${styles.journal}`}>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd).replace(/</g, "\\u003c") }} />
-    <a href="#article-main" className={home.skipLink}>Skip to article</a>
+    <a href="#article-main" className={home.skipLink}>{say("ui.skipToArticle")}</a>
     <ReadingProgress />
     <MarketingHeader />
     <main id="article-main" className={styles.articleMain}>
       <article className={styles.article} id="story-content">
-        <Link href="/blog" className={styles.back}><ArrowLeft size={16}/> All stories</Link>
+        <Link href="/blog" className={styles.back}><ArrowLeft size={16}/> {say("ui.allStories")}</Link>
         <header>
-          <p className={styles.eyebrow}>{post.category || "Church media"}</p>
+          <p className={styles.eyebrow}>{post.category || say("ui.churchMedia")}</p>
           <h1 className={styles.articleTitle}>{post.title}</h1>
           {(post.subtitle || post.excerpt) && <p className={styles.subtitle}>{post.subtitle || post.excerpt}</p>}
           <div className={styles.byline}>
             <img className={styles.avatar} src={post.author?.avatar || "/assets/blog/authors/mce.svg"} alt="" width={44} height={44}/>
-            <div><p>{post.author?.name || "MakeChurchEazy Team"}</p><div className={styles.meta}><time dateTime={post.publishedAt || post.createdAt}>{formattedDate}</time><span>·</span><span>{Math.max(1, post.readingTimeMinutes || 1)} min read</span></div></div>
+            <div><p>{post.author?.name || say("ui.makechurcheazyTeam")}</p><div className={styles.meta}><time dateTime={post.publishedAt || post.createdAt}>{formattedDate}</time><span>·</span><span>{say("ui.minRead", { value: Math.max(1, post.readingTimeMinutes || 1) })}</span></div></div>
           </div>
           <ShareBar title={post.title} slug={post.slug}/>
         </header>
@@ -167,15 +171,15 @@ export default async function BlogPostPage({ params }: BlogPostPageProps) {
         <MarkdownRenderer content={post.content || post.excerpt} className={styles.body}/>
         <footer className={styles.articleEnd}>
           <div className={styles.tags}>{(post.tags || []).map((tag: string) => <Link key={tag} href={`/blog?topic=${encodeURIComponent(tag)}`} className={styles.tag}>{tag}</Link>)}</div>
-          <h2>Written by {post.author?.name || "MakeChurchEazy Team"}</h2>
+          <h2>{say("ui.writtenBy", { value: post.author?.name || say("ui.makechurcheazyTeam") })}</h2>
           {post.author?.role && <p>{post.author.role}</p>}
-          <p>More practical stories and guides for the people behind the service.</p>
-          <Link className={styles.primaryLink} href="/blog">Explore the journal <span aria-hidden="true">→</span></Link>
+          <p>{say("ui.morePracticalStoriesAndGuidesForThe")}</p>
+          <Link className={styles.primaryLink} href="/blog">{say.rich("ui.exploreTheJournal", { c1: (chunks) => <span aria-hidden="true">{chunks}</span> })}</Link>
         </footer>
       </article>
-      {relatedPosts.length > 0 && <section className={styles.related} aria-labelledby="related-heading"><h2 id="related-heading">Keep reading</h2><div className={styles.relatedGrid}>{relatedPosts.map((rel: any) => <article key={rel._id}>
+      {relatedPosts.length > 0 && <section className={styles.related} aria-labelledby="related-heading"><h2 id="related-heading">{say("ui.keepReading")}</h2><div className={styles.relatedGrid}>{relatedPosts.map((rel: any) => <article key={rel._id}>
         {rel.coverImage && <Link href={`/blog/${rel.slug}`} className={styles.cover} tabIndex={-1} aria-hidden="true"><img src={rel.coverImage} alt="" loading="lazy"/></Link>}
-        <span className={styles.eyebrow}>{rel.category}</span><h3><Link href={`/blog/${rel.slug}`}>{rel.title}</Link></h3><p>{rel.subtitle || rel.excerpt}</p><div className={styles.meta}>{Math.max(1,rel.readingTimeMinutes || 1)} min read</div>
+        <span className={styles.eyebrow}>{rel.category}</span><h3><Link href={`/blog/${rel.slug}`}>{rel.title}</Link></h3><p>{rel.subtitle || rel.excerpt}</p><div className={styles.meta}>{say("ui.minRead", { value: Math.max(1,rel.readingTimeMinutes || 1) })}</div>
       </article>)}</div></section>}
     </main>
     <MarketingFooter />

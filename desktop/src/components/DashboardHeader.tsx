@@ -6,11 +6,12 @@
  * (opacity and scale only) with a long pause between pulses, and is off when the system asks for
  * reduced motion. Styles: dashboardHeader.css (theme tokens only).
  */
+import i18n from "../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Globe, Monitor, MonitorPlay, Play, Presentation, Radio } from "./icons/NativeIcons";
-import { INTERFACE_LOCALES } from "../i18n/localeCatalog";
+import { LanguageDialog } from "./LanguageDialog";
 import { applyInterfaceLanguagePreference, getResolvedInterfaceLanguage } from "../services/interfaceLanguage";
 import { openVmixDockWindow } from "../services/vmixDockWindow";
 import type { PreferredWorkspace } from "../services/workspacePreference";
@@ -29,9 +30,9 @@ const WORKSPACES: ReadonlyArray<{
   noteKey: string;
   note: string;
 }> = [
-  { id: "obs", icon: "broadcast", labelKey: "dashboard.workspace.obs", label: "OBS", noteKey: "dashboard.workspace.obsNote", note: "Broadcast tools" },
-  { id: "vmix", icon: "tv", labelKey: "dashboard.workspace.vmix", label: "vMix", noteKey: "dashboard.workspace.vmixNote", note: "Titles and overlays" },
-  { id: "studio", icon: "present", labelKey: "dashboard.workspace.studio", label: "Studio Mode", noteKey: "dashboard.workspace.studioNote", note: "No other software" },
+  { id: "obs", icon: "broadcast", labelKey: "dashboard.workspace.obs", label: "OBS", noteKey: "dashboard.workspace.obsNote", get note() { return i18n.t("ui.broadcastTools"); } },
+  { id: "vmix", icon: "tv", labelKey: "dashboard.workspace.vmix", label: "vMix", noteKey: "dashboard.workspace.vmixNote", get note() { return i18n.t("ui.titlesAndOverlays"); } },
+  { id: "studio", icon: "present", labelKey: "dashboard.workspace.studio", get label() { return i18n.t("ui.studioMode"); }, noteKey: "dashboard.workspace.studioNote", get note() { return i18n.t("ui.noOtherSoftware"); } },
 ];
 
 function WorkspaceIcon({ icon, size = 18 }: { icon: "broadcast" | "tv" | "present"; size?: number }) {
@@ -68,32 +69,10 @@ export default function DashboardHeader({
 
   const current = WORKSPACES.find((w) => w.id === workspace) || null;
 
-  // Interface language: a small menu next to Tutorials so it is easy to find.
+  // Interface language: a button next to Tutorials so it is easy to find.
   const [langOpen, setLangOpen] = useState(false);
   const [language, setLanguage] = useState(() => getResolvedInterfaceLanguage());
-  const langRef = useRef<HTMLDivElement>(null);
-  const langTriggerRef = useRef<HTMLButtonElement>(null);
-  const currentLocale = INTERFACE_LOCALES.find((l) => l.code === language) || null;
-  const languageShort = (currentLocale?.code || language).split("-")[0].toUpperCase();
-
-  useEffect(() => {
-    if (!langOpen) return;
-    const onPointerDown = (event: PointerEvent) => {
-      if (!langRef.current?.contains(event.target as Node)) setLangOpen(false);
-    };
-    const onKeyDown = (event: globalThis.KeyboardEvent) => {
-      if (event.key === "Escape") {
-        setLangOpen(false);
-        langTriggerRef.current?.focus();
-      }
-    };
-    document.addEventListener("pointerdown", onPointerDown);
-    document.addEventListener("keydown", onKeyDown);
-    return () => {
-      document.removeEventListener("pointerdown", onPointerDown);
-      document.removeEventListener("keydown", onKeyDown);
-    };
-  }, [langOpen]);
+  const languageShort = language.split("-")[0].toUpperCase();
 
   const chooseLanguage = useCallback((code: string) => {
     setLangOpen(false);
@@ -193,47 +172,22 @@ export default function DashboardHeader({
       </h2>
 
       <div className="dash-head__right">
-        <div className="dash-head__menu" ref={langRef}>
+        <div className="dash-head__menu">
           <button
             type="button"
-            ref={langTriggerRef}
             className="dash-head__workspace"
-            aria-haspopup="menu"
+            aria-haspopup="dialog"
             aria-expanded={langOpen}
             aria-label={t("dashboard.header.language", "Change language")}
             title={t("dashboard.header.language", "Change language")}
-            onClick={() => setLangOpen((open) => !open)}
+            onClick={() => setLangOpen(true)}
           >
             <Globe size={18} aria-hidden="true" />
             <span className="dash-head__workspace-name">{languageShort}</span>
             <ChevronDown size={16} aria-hidden="true" className="dash-head__chevron" />
           </button>
 
-          {langOpen && (
-            <div className="dash-head__popover" role="menu" aria-label={t("dashboard.header.language", "Change language")}>
-              {INTERFACE_LOCALES.map((locale) => {
-                const active = locale.code === language;
-                return (
-                  <button
-                    key={locale.code}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={active}
-                    className={`dash-head__option${active ? " dash-head__option--active" : ""}`}
-                    onClick={() => chooseLanguage(locale.code)}
-                  >
-                    <span className="dash-head__option-copy">
-                      <span className="dash-head__option-label">{locale.nativeName || locale.name}</span>
-                      {locale.nativeName && locale.nativeName !== locale.name && (
-                        <span className="dash-head__option-note">{locale.name}</span>
-                      )}
-                    </span>
-                    {active && <Check size={16} aria-hidden="true" className="dash-head__option-check" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
+          {langOpen && <LanguageDialog value={language} onSave={chooseLanguage} onClose={() => setLangOpen(false)} />}
         </div>
 
         <button

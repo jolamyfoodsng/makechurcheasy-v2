@@ -6,10 +6,12 @@ import { getUser, updateUser, type User } from "@/lib/api";
 import { countries } from "@/lib/countries";
 import { getUserId } from "@/lib/userId";
 import { useUnsavedChanges } from "@/lib/useUnsavedChanges";
-import { LOCALES, normalizeLanguageValue } from "@/i18n/routing";
+import { LanguageDialog, languageOwnName } from "@/components/LanguageDialog";
+import { normalizeLanguageValue } from "@/i18n/routing";
 import imageCompression from "browser-image-compression";
 import {
   Camera,
+  ChevronDown,
   ChevronRight,
   Fingerprint,
   HelpCircle,
@@ -19,17 +21,20 @@ import {
   Shield,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { getAmbassadorInfo } from "@/lib/ambassadorUtils";
 import { GoogleMark } from "@/components/GoogleMark";
 
 export default function ProfileSettings() {
+  const say = useTranslations();
   const t = useTranslations();
   const userId = getUserId();
-  const { mongoUser, hasPasswordProvider, isGoogleLinked } = useAuth();
+  const router = useRouter();
+  const { mongoUser, refreshMongoUser, hasPasswordProvider, isGoogleLinked } = useAuth();
   const [user, setUser] = useState<User | null>(null);
-  const ambassadorInfo = getAmbassadorInfo(user?.ambassador || mongoUser?.ambassador, user?.role || mongoUser?.role);
+  const ambassadorInfo = getAmbassadorInfo(say, user?.ambassador || mongoUser?.ambassador, user?.role || mongoUser?.role);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [saved, setSaved] = useState(false);
@@ -40,10 +45,12 @@ export default function ProfileSettings() {
   const [jobTitle, setJobTitle] = useState("");
   const [phone, setPhone] = useState("");
   const [country, setCountry] = useState("");
-  const [language, setLanguage] = useState("en");
+  const [choosingLanguage, setChoosingLanguage] = useState(false);
   const [timezone, setTimezone] = useState("(GMT+1) West Africa Time");
   const [dirty, setDirty] = useState(false);
   const { Modal } = useUnsavedChanges(dirty);
+  // Saved on its own by the language dialog, not with the form.
+  const language = normalizeLanguageValue(user?.language ?? "en");
 
   useEffect(() => {
     if (!userId) { setLoading(false); return; }
@@ -55,7 +62,6 @@ export default function ProfileSettings() {
           setJobTitle(u.jobTitle ?? "");
           setPhone(u.phone ?? "");
           setCountry(u.country ?? "");
-          setLanguage(normalizeLanguageValue(u.language ?? "en"));
           setTimezone(u.timezone ?? "(GMT+1) West Africa Time");
         }
       })
@@ -70,17 +76,16 @@ export default function ProfileSettings() {
       jobTitle !== (user.jobTitle ?? "") ||
       phone !== (user.phone ?? "") ||
       country !== (user.country ?? "") ||
-      language !== normalizeLanguageValue(user.language ?? "en") ||
       timezone !== (user.timezone ?? "(GMT+1) West Africa Time");
     setDirty(changed);
-  }, [name, jobTitle, phone, country, language, timezone, user]);
+  }, [name, jobTitle, phone, country, timezone, user]);
 
   const handleSave = async () => {
     if (!userId) return;
     setSaving(true);
     try {
-      await updateUser(userId, { name, jobTitle, phone, country, language, timezone });
-      setUser((prev) => prev ? { ...prev, name, jobTitle, phone, country, language, timezone } : prev);
+      await updateUser(userId, { name, jobTitle, phone, country, timezone });
+      setUser((prev) => prev ? { ...prev, name, jobTitle, phone, country, timezone } : prev);
       setSaved(true);
       setDirty(false);
       setTimeout(() => setSaved(false), 2000);
@@ -94,7 +99,6 @@ export default function ProfileSettings() {
       setJobTitle(user.jobTitle ?? "");
       setPhone(user.phone ?? "");
       setCountry(user.country ?? "");
-      setLanguage(normalizeLanguageValue(user.language ?? "en"));
       setTimezone(user.timezone ?? "(GMT+1) West Africa Time");
       setDirty(false);
     }
@@ -116,13 +120,13 @@ export default function ProfileSettings() {
       const res = await fetch("/api/upload", { method: "POST", body: formData, credentials: "include" });
       if (!res.ok) {
         const data = await res.json().catch(() => ({}));
-        throw new Error(data.error || "Upload failed");
+        throw new Error(data.error || say("ui.uploadFailed"));
       }
       const { url } = await res.json();
       await updateUser(userId, { avatar: url });
       setUser((prev) => prev ? { ...prev, avatar: url } : prev);
     } catch (err: any) {
-      alert(err.message || "Failed to upload avatar");
+      alert(err.message || say("ui.failedToUploadAvatar"));
     }
     setUploadingAvatar(false);
     e.target.value = "";
@@ -164,13 +168,13 @@ export default function ProfileSettings() {
                 {ambassadorInfo.isAmbassador && (
                   <Badge variant="purple" size="md">
                     <Sparkles className="w-3 h-3 text-purple-600 inline mr-1" />
-                    Ambassador
+                    {say("ui.ambassador")}
                   </Badge>
                 )}
                 {ambassadorInfo.isAdmin && (
                   <Badge variant="default" size="md" className="bg-slate-800 text-slate-100">
                     <Shield className="w-3 h-3 text-amber-300 inline mr-1" />
-                    Admin
+                    {say("ui.admin")}
                   </Badge>
                 )}
                 <Badge variant="success" size="md" dot>{t("common.verified")}</Badge>
@@ -187,7 +191,7 @@ export default function ProfileSettings() {
                   className="relative w-20 h-20 rounded-full overflow-hidden bg-slate-100 border-2 border-slate-200 shrink-0 hover:border-blue-400 transition-colors cursor-pointer"
                 >
                   {user?.avatar ? (
-                    <img src={user.avatar} alt="Avatar" className="w-full h-full object-cover" />
+                    <img src={user.avatar} alt={say("ui.avatar")} className="w-full h-full object-cover" />
                   ) : (
                     <div className="w-full h-full flex items-center justify-center text-slate-400">
                       <span className="text-2xl font-bold">{(name || user?.email || "?")[0].toUpperCase()}</span>
@@ -259,29 +263,46 @@ export default function ProfileSettings() {
                   ]}
                 />
                 <p className="mt-1 text-xs text-slate-500">
-                  Your country determines subscription pricing and local payment options (Cards, bank transfer, USSD). Auto-detected on login, or customize it here.
+                  {say("ui.yourCountryDeterminesSubscriptionPricingAndLocal")}
                 </p>
               </div>
 
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-1">
-                <Select
-                  label={t("settings.language")}
-                  value={language}
-                  onChange={(e) => setLanguage(e.target.value)}
-                  options={LOCALES.map((l) => ({
-                    value: l.code,
-                    label: `${l.flag} ${l.nativeName}`,
-                  }))}
-                />
+                <div className="space-y-1.5">
+                  <p id="settings-language-label" className="block text-xs font-semibold text-slate-700">{t("settings.language")}</p>
+                  <button
+                    type="button"
+                    id="settings-language"
+                    aria-haspopup="dialog"
+                    aria-labelledby="settings-language-label settings-language"
+                    onClick={() => setChoosingLanguage(true)}
+                    className="flex h-[44px] w-full items-center justify-between rounded-lg border border-slate-200 bg-white px-3 text-sm font-medium text-slate-900 transition-all hover:bg-slate-50"
+                  >
+                    {languageOwnName(language)}
+                    <ChevronDown className="h-4 w-4 text-slate-500" aria-hidden="true" />
+                  </button>
+                </div>
+                {choosingLanguage && (
+                  <LanguageDialog
+                    value={language}
+                    onClose={() => setChoosingLanguage(false)}
+                    onSaved={async (code) => {
+                      setUser((prev) => (prev ? { ...prev, language: code } : prev));
+                      await refreshMongoUser();
+                      // Loads the page text in the new language and keeps any edits not saved yet.
+                      router.refresh();
+                    }}
+                  />
+                )}
                 <Select
                   label={t("common.timezone")}
                   value={timezone}
                   onChange={(e) => setTimezone(e.target.value)}
                   options={[
-                    { value: "(GMT+1) West Africa Time", label: "(GMT+1) West Africa Time" },
-                    { value: "(GMT+0) Greenwich Mean Time", label: "(GMT+0) Greenwich Mean Time" },
-                    { value: "(GMT-5) Eastern Time", label: "(GMT-5) Eastern Time" },
-                    { value: "(GMT+8) Singapore Time", label: "(GMT+8) Singapore Time" },
+                    { value: "(GMT+1) West Africa Time", label: say("ui.gmt1WestAfricaTime") },
+                    { value: "(GMT+0) Greenwich Mean Time", label: say("ui.gmt0GreenwichMeanTime") },
+                    { value: "(GMT-5) Eastern Time", label: say("ui.gmt5EasternTime") },
+                    { value: "(GMT+8) Singapore Time", label: say("ui.gmt8SingaporeTime") },
                   ]}
                 />
               </div>
@@ -324,32 +345,32 @@ export default function ProfileSettings() {
                     <Sparkles className="w-5 h-5 text-purple-600" />
                   </div>
                   <div>
-                    <h2 className="text-base font-bold text-slate-900">Ambassador Status</h2>
-                    <p className="text-xs text-purple-700 font-semibold">{ambassadorInfo.tenureLabel} Partnership</p>
+                    <h2 className="text-base font-bold text-slate-900">{say("ui.ambassadorStatus")}</h2>
+                    <p className="text-xs text-purple-700 font-semibold">{say("ui.partnership", { tenureLabel: ambassadorInfo.tenureLabel })}</p>
                   </div>
                 </div>
-                <Badge variant="purple" size="sm">Active</Badge>
+                <Badge variant="purple" size="sm">{say("ui.active")}</Badge>
               </div>
 
               <div className="space-y-2.5 text-xs text-slate-600 pt-3 border-t border-purple-100/90">
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Access Period</span>
+                  <span className="text-slate-500">{say("ui.accessPeriod")}</span>
                   <span className="font-semibold text-slate-800">{ambassadorInfo.tenureLabel} ({ambassadorInfo.remainingLabel})</span>
                 </div>
                 {ambassadorInfo.formattedExpiry && (
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Valid Until</span>
+                    <span className="text-slate-500">{say("ui.validUntil")}</span>
                     <span className="font-semibold text-slate-800">{ambassadorInfo.formattedExpiry}</span>
                   </div>
                 )}
                 <div className="flex justify-between">
-                  <span className="text-slate-500">Tier Unlocked</span>
-                  <span className="font-semibold text-purple-700">Growth Plan Features</span>
+                  <span className="text-slate-500">{say("ui.tierUnlocked")}</span>
+                  <span className="font-semibold text-purple-700">{say("ui.growthPlanFeatures")}</span>
                 </div>
                 {ambassadorInfo.creditsGranted > 0 && (
                   <div className="flex justify-between">
-                    <span className="text-slate-500">Granted AI Credits</span>
-                    <span className="font-semibold text-purple-700">{ambassadorInfo.creditsGranted.toLocaleString()} credits</span>
+                    <span className="text-slate-500">{say("ui.grantedAiCredits")}</span>
+                    <span className="font-semibold text-purple-700">{say("ui.credits5", { value: ambassadorInfo.creditsGranted.toLocaleString() })}</span>
                   </div>
                 )}
               </div>
@@ -360,7 +381,7 @@ export default function ProfileSettings() {
                   className="w-full inline-flex items-center justify-center gap-1.5 py-2 rounded-xl text-xs font-bold text-purple-700 bg-purple-100/80 hover:bg-purple-200/80 transition-colors"
                 >
                   <Sparkles className="w-3.5 h-3.5" />
-                  View Ambassador Credits
+                  {say("ui.viewAmbassadorCredits")}
                 </Link>
               </div>
             </Card>
@@ -420,9 +441,9 @@ export default function ProfileSettings() {
               <Link href="/settings/passkeys" className="flex items-center justify-between group hover:bg-slate-50 p-2 -mx-2 rounded-xl transition-colors">
                 <div className="flex items-center gap-3">
                   <div className="w-10 h-10 bg-violet-50 text-violet-700 rounded-full flex items-center justify-center shrink-0"><Fingerprint className="w-5 h-5" /></div>
-                  <div><p className="text-sm font-bold text-slate-900">Passkeys</p><p className="text-xs text-slate-500">Sign in with your device or password manager</p></div>
+                  <div><p className="text-sm font-bold text-slate-900">{say("ui.passkeys")}</p><p className="text-xs text-slate-500">{say("ui.signInWithYourDeviceOrPassword")}</p></div>
                 </div>
-                <div className="flex items-center gap-2"><span className="text-xs text-slate-500">Manage</span><ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600" /></div>
+                <div className="flex items-center gap-2"><span className="text-xs text-slate-500">{say("ui.manage")}</span><ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600" /></div>
               </Link>
             </div>
           </Card>

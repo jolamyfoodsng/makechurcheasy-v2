@@ -1,3 +1,6 @@
+import { uiLocale } from "../i18n/uiLocale";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import Icon from "../components/Icon";
@@ -59,8 +62,8 @@ function cleanText(value: string): string {
 }
 
 function formatPlanDate(value: string): string {
-  if (!value) return "No date";
-  return new Date(`${value}T00:00:00`).toLocaleDateString(undefined, {
+  if (!value) return i18n.t("ui.noDateSet");
+  return new Date(`${value}T00:00:00`).toLocaleDateString(uiLocale(), {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -161,7 +164,7 @@ function buildMediaCue(draft: CueDraft, media: MediaItem[]): ServicePlanItem | n
     sourceId: item.id,
     sourceKind: "media-library-item",
     label: item.name,
-    subtitle: item.type === "video" ? "Video media" : "Picture media",
+    subtitle: item.type === "video" ? i18n.t("ui.videoMedia") : i18n.t("ui.pictureMedia"),
     notes: draft.notes,
     payloadSnapshot: {
       filePath,
@@ -173,6 +176,7 @@ function buildMediaCue(draft: CueDraft, media: MediaItem[]): ServicePlanItem | n
 }
 
 export default function ServicePlannerPage() {
+  const { t: tr } = useTranslation();
   const [searchParams] = useSearchParams();
   const requestedPlanId = searchParams.get("planId") ?? "";
   const requestedCueId = searchParams.get("cueId") ?? "";
@@ -262,20 +266,20 @@ export default function ServicePlannerPage() {
 
   const handleCreatePlan = useCallback(async () => {
     const plan = await createNewServicePlan({
-      title: "Sunday Service",
+      title: tr("ui.sundayService"),
       serviceDate: todayServiceDate(),
       status: "active",
     });
     await load();
     setActivePlanId(plan.id);
-    setStatus("Service plan created.");
+    setStatus(tr("ui.servicePlanCreated"));
   }, [load]);
 
   const handleSavePlan = useCallback(async (plan: ServicePlan) => {
     const saved = await saveServicePlan(plan);
     await load();
     setActivePlanId(saved.id);
-    setStatus("Service plan saved.");
+    setStatus(tr("ui.servicePlanSaved"));
   }, [load]);
 
   const handleAddCue = useCallback(async () => {
@@ -291,7 +295,7 @@ export default function ServicePlannerPage() {
             : buildMediaCue(cueDraft, media);
 
     if (!nextItem) {
-      setError("Complete the required cue fields before adding it to the plan.");
+      setError(tr("ui.completeTheRequiredCueFieldsBeforeAdding"));
       return;
     }
 
@@ -340,32 +344,32 @@ export default function ServicePlannerPage() {
       <main className="service-planner-page app-page">
         <section className="service-planner-hero">
           <div>
-            <p className="app-section-kicker">Service Planner</p>
-            <h1>Build the service run-down before you go live.</h1>
+            <p className="app-section-kicker">{tr("ui.servicePlanner")}</p>
+            <h1>{tr("ui.buildTheServiceRunDownBeforeYou")}</h1>
             <p>
-              Plan Bible verses, worship cues, sermon quotes or points, and media as one ordered list shared with the MakeChurchEazy Dock.
+              {tr("ui.planBibleVersesWorshipCuesSermonQuotes")}
             </p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-            <button type="button" className="app-button app-button--primary" onClick={handleCreatePlan} title="New plan">
+            <button type="button" className="app-button app-button--primary" onClick={handleCreatePlan} title={tr("ui.newPlan")}>
               <Icon name="add" size={18} />
-              New plan
+              {tr("ui.newPlan")}
             </button>
           </div>
         </section>
 
         <div className="service-planner-layout">
-          <aside className="service-planner-list" aria-label="Service plans">
+          <aside className="service-planner-list" aria-label={tr("ui.servicePlans")}>
             <div className="service-planner-list__header">
-              <span>Plans</span>
-              <button type="button" className="app-button app-button--ghost" onClick={() => void load()} title="Refresh">
-                Refresh
+              <span>{tr("ui.plans")}</span>
+              <button type="button" className="app-button app-button--ghost" onClick={() => void load()} title={tr("ui.refresh")}>
+                {tr("ui.refresh")}
               </button>
             </div>
             {plans.length === 0 && (
               <div className="service-planner-empty">
-                <strong>No plans yet</strong>
-                <span>Create a plan, then add cues for the dock operator.</span>
+                <strong>{tr("ui.noPlansYet")}</strong>
+                <span>{tr("ui.createAPlanThenAddCuesFor")}</span>
               </div>
             )}
             {plans.map((plan) => (
@@ -374,10 +378,10 @@ export default function ServicePlannerPage() {
                 type="button"
                 className={`service-plan-row${activePlan?.id === plan.id ? " service-plan-row--active" : ""}`}
                 onClick={() => setActivePlanId(plan.id)}
-                title="· cues">
+                title={tr("ui.cues")}>
                 <span className="service-plan-row__title">{plan.title}</span>
                 <span className="service-plan-row__meta">
-                  {formatPlanDate(plan.serviceDate)} · {plan.items.length} cues
+                  {formatPlanDate(plan.serviceDate)} · {plan.items.length} {tr("ui.cues2")}
                 </span>
               </button>
             ))}
@@ -386,24 +390,24 @@ export default function ServicePlannerPage() {
           <section className="service-planner-detail">
             {!activePlan ? (
               <div className="service-planner-empty service-planner-empty--large">
-                <strong>Create your first service plan</strong>
-                <span>The planner will keep the app and dock in sync from one shared store.</span>
-                <button type="button" className="app-button app-button--primary" onClick={handleCreatePlan} title="Create">
-                  Create plan
+                <strong>{tr("ui.createYourFirstServicePlan")}</strong>
+                <span>{tr("ui.thePlannerWillKeepTheAppAnd")}</span>
+                <button type="button" className="app-button app-button--primary" onClick={handleCreatePlan} title={tr("ui.create")}>
+                  {tr("ui.createPlan")}
                 </button>
               </div>
             ) : (
               <>
                 <div className="service-planner-editor">
                   <label>
-                    <span>Title</span>
+                    <span>{tr("ui.title")}</span>
                     <input
                       value={activePlan.title}
                       onChange={(event) => handleSavePlan({ ...activePlan, title: event.target.value })}
                     />
                   </label>
                   <label>
-                    <span>Date</span>
+                    <span>{tr("ui.date")}</span>
                     <input
                       type="date"
                       value={activePlan.serviceDate}
@@ -411,16 +415,16 @@ export default function ServicePlannerPage() {
                     />
                   </label>
                   <label>
-                    <span>Status</span>
+                    <span>{tr("ui.status")}</span>
                     <select
                       value={activePlan.status}
                       onChange={(event) =>
                         handleSavePlan({ ...activePlan, status: event.target.value as ServicePlan["status"] })
                       }
                     >
-                      <option value="active">Active</option>
-                      <option value="draft">Draft</option>
-                      <option value="archived">Archived</option>
+                      <option value="active">{tr("ui.active")}</option>
+                      <option value="draft">{tr("ui.draft")}</option>
+                      <option value="archived">{tr("ui.archived")}</option>
                     </select>
                   </label>
                   <div className="service-planner-editor__actions">
@@ -432,8 +436,8 @@ export default function ServicePlannerPage() {
                         await load();
                         if (copy) setActivePlanId(copy.id);
                       }}
-                      title="Duplicate">
-                      Duplicate
+                      title={tr("ui.duplicate")}>
+                      {tr("ui.duplicate")}
                     </button>
                     <button
                       type="button"
@@ -442,7 +446,7 @@ export default function ServicePlannerPage() {
                         await deleteServicePlan(activePlan.id);
                         await load();
                       }}
-                      title="Delete">
+                      title={i18n.t("ui.delete4")}>
                       Delete
                     </button>
                   </div>
@@ -452,16 +456,16 @@ export default function ServicePlannerPage() {
                   <div className="service-planner-cues">
                     <div className="service-planner-section-head">
                       <div>
-                        <p className="app-section-kicker">Run-down</p>
-                        <h2>{activePlan.items.length} cues</h2>
+                        <p className="app-section-kicker">{tr("ui.runDown")}</p>
+                        <h2>{activePlan.items.length} {tr("ui.cues2")}</h2>
                       </div>
-                      <span>Click a cue in the dock to preview. Double-click sends Program.</span>
+                      <span>{tr("ui.clickACueInTheDockTo")}</span>
                     </div>
 
                     {activePlan.items.length === 0 && (
                       <div className="service-planner-empty">
-                        <strong>No cues in this plan</strong>
-                        <span>Add Bible, Worship, Sermon, or Media cues from the panel on the right.</span>
+                        <strong>{tr("ui.noCuesInThisPlan")}</strong>
+                        <span>{tr("ui.addBibleWorshipSermonOrMediaCues")}</span>
                       </div>
                     )}
 
@@ -481,38 +485,38 @@ export default function ServicePlannerPage() {
                           </div>
                           <input
                             value={item.label}
-                            aria-label="Cue label"
+                            aria-label={tr("ui.cueLabel")}
                             onFocus={() => setEditingItemId(item.id)}
                             onChange={(event) => handlePatchItem(item.id, { label: event.target.value })}
                           />
                           <input
                             value={item.subtitle ?? ""}
-                            aria-label="Cue subtitle"
-                            placeholder="Subtitle"
+                            aria-label={tr("ui.cueSubtitle")}
+                            placeholder={tr("ui.subtitle")}
                             onFocus={() => setEditingItemId(item.id)}
                             onChange={(event) => handlePatchItem(item.id, { subtitle: event.target.value })}
                           />
                           <textarea
                             value={item.notes ?? ""}
-                            aria-label="Cue notes"
-                            placeholder="Operator notes"
+                            aria-label={tr("ui.cueNotes")}
+                            placeholder={tr("ui.operatorNotes")}
                             onFocus={() => setEditingItemId(item.id)}
                             onChange={(event) => handlePatchItem(item.id, { notes: event.target.value })}
                           />
                         </div>
                         <div className="service-cue-card__actions">
-                          <button type="button" onClick={() => handleMoveItem(item.id, -1)} disabled={index === 0} title="Up">
-                            Up
+                          <button type="button" onClick={() => handleMoveItem(item.id, -1)} disabled={index === 0} title={tr("ui.up")}>
+                            {tr("ui.up")}
                           </button>
                           <button
                             type="button"
                             onClick={() => handleMoveItem(item.id, 1)}
                             disabled={index === activePlan.items.length - 1}
-                            title="Down">
-                            Down
+                            title={tr("ui.down")}>
+                            {tr("ui.down")}
                           </button>
-                          <button type="button" onClick={() => handleRemoveItem(item.id)} title="Remove">
-                            Remove
+                          <button type="button" onClick={() => handleRemoveItem(item.id)} title={tr("ui.remove")}>
+                            {tr("ui.remove")}
                           </button>
                         </div>
                       </article>
@@ -522,42 +526,42 @@ export default function ServicePlannerPage() {
                   <aside className="service-planner-add">
                     <div className="service-planner-section-head">
                       <div>
-                        <p className="app-section-kicker">Add cue</p>
-                        <h2>Snapshot item</h2>
+                        <p className="app-section-kicker">{tr("ui.addCue")}</p>
+                        <h2>{tr("ui.snapshotItem")}</h2>
                       </div>
                     </div>
                     <label>
-                      <span>Type</span>
+                      <span>{tr("ui.type")}</span>
                       <select
                         value={cueDraft.type}
                         onChange={(event) => setCueDraft({ ...emptyCueDraft, type: event.target.value as CueDraftType })}
                       >
-                        <option value="bible">Bible</option>
-                        <option value="worship">Worship</option>
-                        <option value="sermon">Sermon</option>
-                        <option value="media">Media</option>
+                        <option value="bible">{tr("ui.bible")}</option>
+                        <option value="worship">{tr("ui.worship")}</option>
+                        <option value="sermon">{tr("ui.sermon")}</option>
+                        <option value="media">{tr("ui.media")}</option>
                       </select>
                     </label>
 
                     {cueDraft.type === "bible" && (
                       <>
                         <label>
-                          <span>Reference</span>
+                          <span>{tr("ui.reference2")}</span>
                           <input
-                            placeholder="John 3:16"
+                            placeholder={tr("ui.john316")}
                             value={cueDraft.bibleReference}
                             onChange={(event) => setCueDraft({ ...cueDraft, bibleReference: event.target.value })}
                           />
                         </label>
                         <label>
-                          <span>Translation</span>
+                          <span>{tr("ui.translation")}</span>
                           <input
                             value={cueDraft.bibleTranslation}
                             onChange={(event) => setCueDraft({ ...cueDraft, bibleTranslation: event.target.value })}
                           />
                         </label>
                         <label>
-                          <span>Verse text</span>
+                          <span>{tr("ui.verseText")}</span>
                           <textarea
                             rows={4}
                             value={cueDraft.bibleText}
@@ -570,26 +574,26 @@ export default function ServicePlannerPage() {
                     {cueDraft.type === "worship" && (
                       <>
                         <label>
-                          <span>Song</span>
+                          <span>{tr("ui.song")}</span>
                           <select
                             value={cueDraft.worshipSongId}
                             onChange={(event) =>
                               setCueDraft({ ...cueDraft, worshipSongId: event.target.value, worshipSlideId: "" })
                             }
                           >
-                            <option value="">Select song</option>
+                            <option value="">{tr("ui.selectSong")}</option>
                             {songs.map((song) => (
                               <option key={song.id} value={song.id}>{song.metadata.title}</option>
                             ))}
                           </select>
                         </label>
                         <label>
-                          <span>Section</span>
+                          <span>{tr("ui.section")}</span>
                           <select
                             value={cueDraft.worshipSlideId}
                             onChange={(event) => setCueDraft({ ...cueDraft, worshipSlideId: event.target.value })}
                           >
-                            <option value="">First section</option>
+                            <option value="">{tr("ui.firstSection")}</option>
                             {selectedSongSlides.map((slide) => (
                               <option key={slide.id} value={slide.id}>{slide.label}</option>
                             ))}
@@ -601,28 +605,28 @@ export default function ServicePlannerPage() {
                     {cueDraft.type === "sermon" && (
                       <>
                         <label>
-                          <span>Kind</span>
+                          <span>{tr("ui.kind")}</span>
                           <select
                             value={cueDraft.sermonKind}
                             onChange={(event) =>
                               setCueDraft({ ...cueDraft, sermonKind: event.target.value as CueDraft["sermonKind"] })
                             }
                           >
-                            <option value="point">Point</option>
-                            <option value="quote">Quote</option>
+                            <option value="point">{tr("ui.point")}</option>
+                            <option value="quote">{tr("ui.quote")}</option>
                           </select>
                         </label>
                         {cueDraft.sermonKind === "quote" && (
                           <div className="service-planner-add__row">
                             <label>
-                              <span>Speaker</span>
+                              <span>{tr("ui.speaker")}</span>
                               <input
                                 value={cueDraft.sermonSpeaker}
                                 onChange={(event) => setCueDraft({ ...cueDraft, sermonSpeaker: event.target.value })}
                               />
                             </label>
                             <label>
-                              <span>Series</span>
+                              <span>{tr("ui.series")}</span>
                               <input
                                 value={cueDraft.sermonSeries}
                                 onChange={(event) => setCueDraft({ ...cueDraft, sermonSeries: event.target.value })}
@@ -631,7 +635,7 @@ export default function ServicePlannerPage() {
                           </div>
                         )}
                         <label>
-                          <span>{cueDraft.sermonKind === "quote" ? "Quote" : "Point"}</span>
+                          <span>{cueDraft.sermonKind === "quote" ? tr("ui.quote") : tr("ui.point")}</span>
                           <textarea
                             rows={5}
                             value={cueDraft.sermonText}
@@ -644,9 +648,9 @@ export default function ServicePlannerPage() {
                     {cueDraft.type === "media" && (
                       <div className="service-planner-media-box">
                         <label>
-                          <span>Search media</span>
+                          <span>{tr("ui.searchMedia")}</span>
                           <input
-                            placeholder="Search images or videos..."
+                            placeholder={tr("ui.searchImagesOrVideos")}
                             value={mediaSearch}
                             onChange={(e) => setMediaSearch(e.target.value)}
                           />
@@ -672,7 +676,7 @@ export default function ServicePlannerPage() {
                     )}
 
                     <label>
-                      <span>Notes</span>
+                      <span>{tr("ui.notes")}</span>
                       <textarea
                         rows={3}
                         value={cueDraft.notes}
@@ -683,8 +687,8 @@ export default function ServicePlannerPage() {
                     {error && <div className="service-planner-inline-error">{error}</div>}
                     {status && <div className="service-planner-inline-status">{status}</div>}
 
-                    <button type="button" className="app-button app-button--primary" onClick={handleAddCue} title="Add">
-                      Add cue
+                    <button type="button" className="app-button app-button--primary" onClick={handleAddCue} title={tr("ui.add")}>
+                      {tr("ui.addCue")}
                     </button>
                   </aside>
                 </div>

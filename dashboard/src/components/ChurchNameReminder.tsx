@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { Church, X } from "lucide-react";
 import { getChurchProfile, updateChurchProfile } from "@/lib/api";
@@ -19,6 +20,7 @@ export function ChurchNameReminder({
   churchName?: string | null;
   onSaved: () => Promise<void> | void;
 }) {
+  const say = useTranslations();
   const [visible, setVisible] = useState(false);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
@@ -65,7 +67,7 @@ export function ChurchNameReminder({
     try {
       await updateChurchProfile(userId, { churchName: value });
     } catch {
-      setError("We couldn't save that. Please try again.");
+      setError(say("ui.weCouldnTSaveThatPleaseTry"));
       setSaving(false);
       return;
     }
@@ -84,8 +86,8 @@ export function ChurchNameReminder({
       <div className="flex items-start gap-3">
         <Church className="mt-0.5 h-5 w-5 shrink-0 text-brand-blue" aria-hidden="true" />
         <div>
-          <h2 id="church-name-reminder-title" className="text-sm font-semibold text-text-primary">Add your church name</h2>
-          <p className="mt-0.5 text-sm text-text-secondary">You can change it any time in Church profile.</p>
+          <h2 id="church-name-reminder-title" className="text-sm font-semibold text-text-primary">{say("ui.addYourChurchName")}</h2>
+          <p className="mt-0.5 text-sm text-text-secondary">{say("ui.youCanChangeItAnyTimeIn")}</p>
         </div>
       </div>
       <form onSubmit={save} className="w-full sm:max-w-sm">
@@ -96,10 +98,10 @@ export function ChurchNameReminder({
             onChange={(event) => setName(event.target.value)}
             maxLength={200}
             autoComplete="organization"
-            aria-label="Church name"
+            aria-label={say("ui.churchName")}
             aria-invalid={error ? true : undefined}
             aria-describedby={error ? "church-name-reminder-error" : undefined}
-            placeholder="e.g. Grace Fellowship"
+            placeholder={say("ui.egGraceFellowship")}
             className="h-11 min-w-0 flex-1 rounded-lg border border-border bg-surface px-3 text-base text-text-primary outline-none placeholder:text-text-muted focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
           />
           <button
@@ -107,7 +109,7 @@ export function ChurchNameReminder({
             disabled={saving || !name.trim()}
             className="h-11 shrink-0 cursor-pointer rounded-lg bg-brand-blue px-5 text-sm font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-default disabled:opacity-50"
           >
-            {saving ? "Saving…" : "Save"}
+            {saving ? say("ui.saving") : say("ui.save2")}
           </button>
         </div>
         {error && (
@@ -117,7 +119,7 @@ export function ChurchNameReminder({
       <button
         type="button"
         onClick={close}
-        aria-label="Close church name reminder"
+        aria-label={say("ui.closeChurchNameReminder")}
         className="absolute right-1.5 top-1.5 flex h-10 w-10 cursor-pointer items-center justify-center rounded-lg text-text-muted transition-colors hover:bg-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-blue"
       >
         <X className="h-4 w-4" aria-hidden="true" />

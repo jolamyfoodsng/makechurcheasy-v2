@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import type { TFunction } from "i18next";
 import { useTranslation } from "react-i18next";
 import ModalDialog, { ModalChoices, ModalChoice } from "./ModalDialog";
-import { ArrowUpRight, CalendarPlus, CheckCircle, ChevronDown, ChevronUp, Headphones, HelpCircle, MessageCircle, Video } from "./icons/NativeIcons";
+import { ArrowUpRight, CalendarPlus, CheckCircle, Headphones, Video } from "./icons/NativeIcons";
 import { useAdminControls } from "../hooks/useAdminControls";
 import { openSupportDialog } from "../services/supportDialog";
 import { supportChannelHref } from "./SupportDialog";
@@ -44,18 +44,15 @@ function startsIn(iso: string, now: number, t: TFunction): string {
   return t("home.help.startsInMinutes", { minutes: mins });
 }
 
-/**
- * Weekly live help on Google Meet. Open by default every time the Dashboard loads;
- * minimizing folds it into one line until the next visit.
- */
+/** One quiet row under the Dashboard features: support on the left, the weekly live class on the right. */
 export default function LiveHelpBanner() {
+  const { t: tr } = useTranslation();
   const { t, i18n } = useTranslation();
   const locale = i18n.language;
   const topics = useMemo<ModalChoice[]>(() => TOPIC_IDS.map((id) => ({ id, title: t(`home.help.topic.${id}`) })), [t]);
   const [sessions, setSessions] = useState<LiveHelpSession[]>([]);
   const [registration, setRegistration] = useState<LiveHelpRegistration | null>(null);
   const [loaded, setLoaded] = useState(false);
-  const [minimized, setMinimized] = useState(false);
   const [modalOpen, setModalOpen] = useState(false);
   const [done, setDone] = useState(false);
   const [topic, setTopic] = useState<LiveHelpTopic | "">("");
@@ -98,11 +95,6 @@ export default function LiveHelpBanner() {
     }
     setModalOpen(true);
   }, [registration]);
-
-  const minimize = useCallback(() => {
-    setModalOpen(false);
-    setMinimized(true);
-  }, []);
 
   const sessionChoices = useMemo<ModalChoice[]>(
     () =>
@@ -152,119 +144,53 @@ export default function LiveHelpBanner() {
   const booked = liveClass ? registration : null;
   const bookedWat = booked ? sessions.find((s) => s.slotId === booked.slotId)?.watTime : undefined;
 
-  const contactButton = (
-    <button type="button" className="app-btn" onClick={openSupportDialog} title={t("home.help.openSupport")}>
-      <HelpCircle size={16} aria-hidden="true" />
-      {t("home.help.contactSupport")}
-    </button>
-  );
-  const whatsappLink = whatsapp ? (
-    <a className="help-card__link" href={supportChannelHref(whatsapp)} target="_blank" rel="noopener noreferrer" title={whatsapp.label}>
-      <MessageCircle size={16} aria-hidden="true" />
-      WhatsApp
-    </a>
-  ) : null;
-
   return (
     <>
-      {minimized ? (
-        <section className={`help-card help-card--min${booked ? " help-card--booked" : ""}`} aria-label={t("home.help.region")}>
-          <div className="help-card__line">
-            <span className="help-card__min-title">
-              <Headphones size={18} aria-hidden="true" />
-              <strong>{t("home.help.havingIssues")}</strong>
-            </span>
-            <span className="help-card__min-actions">
-              {contactButton}
-              {whatsappLink}
-            </span>
-          </div>
-          {liveClass && (
-            <>
-              <span className="help-card__divider" aria-hidden="true" />
-              <div className="help-card__line">
-                {booked ? <CheckCircle size={18} aria-hidden="true" /> : <Video size={18} aria-hidden="true" />}
-                {booked ? (
-                  <span>
-                    <strong>{t("home.help.classBooked")}:</strong> {localDay(booked.startsAt, locale)}, {localTime(booked.startsAt, locale)} · {startsIn(booked.startsAt, now, t)}
-                  </span>
-                ) : (
-                  <strong>{t("home.help.needWalkthrough")}</strong>
-                )}
-                <button type="button" className="help-card__join" onClick={openModal}>
-                  {booked ? t("home.help.change") : t("home.help.joinClass")}
-                </button>
-              </div>
-            </>
-          )}
-          <button type="button" className="help-card__fold" onClick={() => setMinimized(false)} aria-label={t("home.help.showCard")} title={t("home.help.showCard")}>
-            <ChevronDown size={16} />
+      <section className="help-strip" aria-label={t("home.help.region")}>
+        <div className="help-strip__part">
+          <Headphones size={20} className="help-strip__icon" aria-hidden="true" />
+          <strong className="help-strip__title">{t("home.help.havingIssues")}</strong>
+          <button type="button" className="help-strip__link" onClick={openSupportDialog} title={t("home.help.openSupport")}>
+            {t("home.help.contactSupport")}
           </button>
-        </section>
-      ) : (
-        <section className={`help-card${booked ? " help-card--booked" : ""}${liveClass ? "" : " help-card--single"}`} aria-label={t("home.help.region")}>
-          <div className="help-card__col">
-            <div className="help-card__head">
-              <Headphones size={32} className="help-card__icon" aria-hidden="true" />
-              <div>
-                <h2 className="help-card__title">{t("home.help.havingIssues")}</h2>
-                <p className="help-card__text">{t("home.help.text")}</p>
-              </div>
-            </div>
-            <div className="help-card__actions">
-              {contactButton}
-              {whatsappLink}
-            </div>
-          </div>
-
-          {liveClass && (
-            <>
-              <span className="help-card__divider" aria-hidden="true" />
-              <div className="help-card__col">
-                <div className="help-card__head">
-                  {booked ? (
-                    <CheckCircle size={32} className="help-card__icon help-card__icon--ok" aria-hidden="true" />
-                  ) : (
-                    <Video size={32} className="help-card__icon" aria-hidden="true" />
-                  )}
-                  <div>
-                    <h2 className="help-card__title">{booked ? t("home.help.classBooked") : t("home.help.needWalkthrough")}</h2>
-                    <p className="help-card__text">
-                      {booked
-                        ? `${t("home.help.dayAtTime", { day: localDay(booked.startsAt, locale), time: localTime(booked.startsAt, locale) })} · ${startsIn(booked.startsAt, now, t)}`
-                        : t("home.help.classText")}
-                    </p>
-                  </div>
-                </div>
-                <div className="help-card__actions">
-                  {booked ? (
-                    <>
-                      <button type="button" className="app-btn" onClick={openModal}>
-                        {t("home.help.change")}
-                      </button>
-                      {booked.meetUrl && (
-                        <button type="button" className="help-card__join" onClick={() => void openExternalLink(booked.meetUrl!)}>
-                          {t("home.help.openMeet")}
-                          <ArrowUpRight size={16} aria-hidden="true" />
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <button type="button" className="help-card__join" onClick={openModal}>
-                      {t("home.help.joinClass")}
-                      <ArrowUpRight size={16} aria-hidden="true" />
-                    </button>
-                  )}
-                </div>
-              </div>
-            </>
+          {whatsapp && (
+            <a className="help-strip__link" href={supportChannelHref(whatsapp)} target="_blank" rel="noopener noreferrer" title={whatsapp.label}>
+              {tr("ui.whatsapp")}
+            </a>
           )}
+        </div>
 
-          <button type="button" className="help-card__fold" onClick={() => setMinimized(true)} aria-label={t("home.help.minimize")} title={t("home.help.minimize")}>
-            <ChevronUp size={16} />
-          </button>
-        </section>
-      )}
+        {liveClass && (
+          <div className="help-strip__part help-strip__part--class">
+            {booked ? (
+              <CheckCircle size={20} className="help-strip__icon help-strip__icon--ok" aria-hidden="true" />
+            ) : (
+              <Video size={20} className="help-strip__icon" aria-hidden="true" />
+            )}
+            <span className="help-strip__copy">
+              <strong className="help-strip__title">{booked ? t("home.help.classBooked") : t("home.help.needWalkthrough")}</strong>
+              {booked && (
+                <span className="help-strip__when">
+                  {t("home.help.dayAtTime", { day: localDay(booked.startsAt, locale), time: localTime(booked.startsAt, locale) })} · {startsIn(booked.startsAt, now, t)}
+                </span>
+              )}
+            </span>
+            {booked?.meetUrl && (
+              <button type="button" className="help-strip__link" onClick={openModal}>
+                {t("home.help.change")}
+              </button>
+            )}
+            <button
+              type="button"
+              className="help-strip__btn"
+              onClick={booked?.meetUrl ? () => void openExternalLink(booked.meetUrl!) : openModal}
+            >
+              {booked ? (booked.meetUrl ? t("home.help.openMeet") : t("home.help.change")) : t("home.help.joinClass")}
+              {(!booked || booked.meetUrl) && <ArrowUpRight size={16} aria-hidden="true" />}
+            </button>
+          </div>
+        )}
+      </section>
 
       {modalOpen && done && booked ? (
         <ModalDialog
@@ -278,7 +204,7 @@ export default function LiveHelpBanner() {
                 {localDay(booked.startsAt, locale)} · {localTime(booked.startsAt, locale)}
               </strong>
               <span>
-                {bookedWat ? `${t("home.help.nigerianTime", { time: bookedWat })} · ` : ""}60 min · Google Meet · {startsIn(booked.startsAt, now, t)}
+                {bookedWat ? `${t("home.help.nigerianTime", { time: bookedWat })} · ` : ""}{tr("ui.60MinGoogleMeet")} {startsIn(booked.startsAt, now, t)}
               </span>
             </div>
           }
@@ -300,8 +226,8 @@ export default function LiveHelpBanner() {
           icon={<Video size={26} />}
           title={t("home.help.getLiveHelp")}
           width={520}
-          onClose={minimize}
-          closeLabel={t("home.help.minimize")}
+          onClose={() => setModalOpen(false)}
+          closeLabel={t("common.close")}
           extra={
             <div className="live-help-modal__scroll">
               <ModalChoices label={t("home.help.topicQuestion")} choices={topics} value={topic} onChange={(id) => setTopic(id as LiveHelpTopic)} />
@@ -326,7 +252,7 @@ export default function LiveHelpBanner() {
           hint={t("home.help.hint")}
           actions={[
             ...(booked ? [{ label: t("home.help.cancelBooking"), variant: "dangerGhost" as const, disabled: busy, onClick: () => void cancelBooking() }] : []),
-            { label: t("home.help.minimize"), variant: "ghost", onClick: minimize },
+            { label: t("common.close"), variant: "ghost", onClick: () => setModalOpen(false) },
             { label: booked ? t("home.help.saveChange") : t("home.help.bookSession"), variant: "primary", disabled: busy, onClick: () => void book() },
           ]}
         >

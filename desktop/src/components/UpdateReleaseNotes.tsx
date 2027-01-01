@@ -4,6 +4,7 @@
  * Renders inside ModalDialog's `extra` with the shared ModalPanel, so both update prompts read
  * the same and follow the app's tokens.
  */
+import { useTranslation } from "react-i18next";
 import { useMemo, type ReactNode } from "react";
 import { getReleaseHighlights, stripReleaseBoilerplate } from "../services/releaseNotesService";
 import { ModalPanel } from "./ModalDialog";
@@ -50,12 +51,13 @@ export default function UpdateReleaseNotes({
   maxHeight?: number;
   footer?: ReactNode;
 }) {
+  const { t: tr } = useTranslation();
   const highlights = useMemo(() => getReleaseHighlights(version ?? undefined, notes ?? undefined), [version, notes]);
   const cleaned = useMemo(() => stripReleaseBoilerplate(notes ?? undefined), [notes]);
   const shown = maxItems ? highlights.slice(0, maxItems) : highlights;
 
   return (
-    <ModalPanel heading="What's new" maxHeight={maxHeight}>
+    <ModalPanel heading={tr("ui.whatSNew")} maxHeight={maxHeight}>
       {shown.length > 0 ? (
         shown.map((highlight) => (
           <div key={highlight.id} className="mce-modal__note">
@@ -77,7 +79,7 @@ export default function UpdateReleaseNotes({
       ) : cleaned ? (
         renderPlainNotes(cleaned)
       ) : (
-        <p>This update includes fixes and improvements.</p>
+        <p>{tr("ui.thisUpdateIncludesFixesAndImprovements")}</p>
       )}
       {footer}
     </ModalPanel>

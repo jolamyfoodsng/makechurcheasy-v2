@@ -23,6 +23,7 @@ function parseTab(value: string | null): ResourceTab | null {
 }
 
 export default function ResourcesPage() {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const [searchParams, setSearchParams] = useSearchParams();
   const requestedTab = parseTab(searchParams.get("tab"));
@@ -58,21 +59,21 @@ export default function ResourcesPage() {
               className={`lib-tab-btn${tab === "bible" ? " is-active" : ""}`}
               onClick={() => setSearchParams({ tab: "bible" })}
             >
-              Bible Library & Downloads
+              {tr("ui.bibleLibraryDownloads")}
             </button>
             <button
               type="button"
               className={`lib-tab-btn${tab === "worship" ? " is-active" : ""}`}
               onClick={() => setSearchParams({ tab: "worship" })}
             >
-              Worship Songs
+              {tr("ui.worshipSongs")}
             </button>
             <button
               type="button"
               className={`lib-tab-btn${tab === "media" ? " is-active" : ""}`}
               onClick={() => setSearchParams({ tab: "media" })}
             >
-              Media Library
+              {tr("ui.mediaLibrary2")}
             </button>
           </div>
         </header>

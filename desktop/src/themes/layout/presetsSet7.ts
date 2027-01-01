@@ -1,9 +1,9 @@
 /**
- * Seventh reference set (Dec 2026): "Royal Purple" — from Tayo's Saviours Assembly "Now Ministering" graphic.
+ * Seventh reference set (Dec 2026): "Royal Purple" — from a "Now Ministering" graphic.
  * A textured violet backdrop with soft light ribbons (public/theme-backgrounds/royal-purple-fullscreen.webp,
  * made by scripts/make-royal-purple-texture.py), the church logo at the top, the reference in tall yellow capitals and the verse in cream-white Montserrat.
  *
- * The logo is a plain layer, so a church changes it in the theme editor.
+ * The logo is a placeholder on a plain layer, so a church changes it in the theme editor.
  * The lower third (ROYAL_PURPLE_LT) is a purple band with the reference on a yellow tab.
  */
 import type { LayerAnimation, ThemeLayout } from "./types";
@@ -17,7 +17,7 @@ const YELLOW = "#ffde00";
 const CREAM = "#fff6c4";
 export const ROYAL_PURPLE_FULLSCREEN_TEXTURE = "/theme-backgrounds/royal-purple-fullscreen.webp";
 export const ROYAL_PURPLE_BAND_TEXTURE = "/theme-backgrounds/royal-purple-band.webp";
-export const ROYAL_PURPLE_LOGO = "/theme-backgrounds/revayah/saviours-assembly.png";
+export const ROYAL_PURPLE_LOGO = "/theme-backgrounds/placeholders/your-logo.png";
 
 export const ROYAL_PURPLE_FS: ThemeLayout = {
   version: 1,

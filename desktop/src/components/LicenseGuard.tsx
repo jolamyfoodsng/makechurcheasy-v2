@@ -15,6 +15,8 @@
  *   5. Traps focus and blocks Escape key to prevent bypass
  */
 
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { type ReactNode, useEffect, useRef, useCallback, useState } from "react";
 import {
   useLicenseGuardState,
@@ -94,6 +96,7 @@ function ForcedUpgradeScreen() {
 }
 
 export default function LicenseGuard({ children }: LicenseGuardProps) {
+  const { t: tr } = useTranslation();
   const { unlocked, lockReason, payload, verifying, daysOffline, offlineWarning, paidPausedOffline, offlineDaysRemaining, signInRequired } = useLicenseGuardState();
   const { logout } = useAuth();
   const [showDowngradeBanner, setShowDowngradeBanner] = useState(false);
@@ -154,15 +157,15 @@ export default function LicenseGuard({ children }: LicenseGuardProps) {
           <div className="license-offline-warning-banner__content">
             <p className="license-offline-warning-banner__title">
               {signInRequired
-                ? "Sign in again to sync"
-                : paidPausedOffline ? "Paid features paused: sync needed" : "Connect to the internet to sync"}
+                ? tr("ui.signInAgainToSync")
+                : paidPausedOffline ? tr("ui.paidFeaturesPausedSyncNeeded") : tr("ui.connectToTheInternetToSync")}
             </p>
             <p className="license-offline-warning-banner__description">
               {signInRequired
-                ? `You're online, but makechurcheazy.com no longer recognises this computer, so it can't check your plan.${offlineWarning ? ` Last sync: ${daysOffline} days ago.` : ""} Sign out and sign back in to fix it.`
+                ? `${tr("ui.computerNotRecognised")}${offlineWarning ? ` ${tr("ui.lastSyncDaysAgo", { daysOffline })}` : ""} ${tr("ui.signOutAndInToFix")}`
                 : paidPausedOffline
-                  ? `Not online for ${daysOffline} days. The app runs as Free until it syncs with makechurcheazy.com.`
-                  : `Not online for ${daysOffline} days. Sync once every 2 weeks; paid features pause in ${offlineDaysRemaining} day${offlineDaysRemaining === 1 ? "" : "s"}.`}
+                  ? tr("ui.notOnlineForDaysTheAppRuns", { daysOffline })
+                  : tr("ui.offlineSyncWarning", { daysOffline, daysLeft: offlineDaysRemaining })}
             </p>
           </div>
           <div className="license-offline-warning-banner__actions">
@@ -172,7 +175,7 @@ export default function LicenseGuard({ children }: LicenseGuardProps) {
                 onClick={() => void logout()}
                 className="license-offline-warning-banner__action"
               >
-                Sign in again
+                {tr("ui.signInAgain")}
               </button>
             )}
             <button
@@ -181,7 +184,7 @@ export default function LicenseGuard({ children }: LicenseGuardProps) {
               disabled={verifying}
               className={`license-offline-warning-banner__action${signInRequired ? " license-offline-warning-banner__action--secondary" : ""}`}
             >
-              {verifying ? "Syncing…" : "Sync now"}
+              {verifying ? tr("ui.syncing") : tr("ui.syncNow")}
             </button>
           </div>
         </div>
@@ -192,10 +195,9 @@ export default function LicenseGuard({ children }: LicenseGuardProps) {
             <Icon name="info" size={18} />
           </div>
           <div className="license-downgrade-banner__content">
-            <p className="license-downgrade-banner__title">Your account is now on the Free plan</p>
+            <p className="license-downgrade-banner__title">{tr("ui.yourAccountIsNowOnTheFree")}</p>
             <p className="license-downgrade-banner__description">
-              Your paid subscription has ended. Premium features and higher limits are now
-              unavailable until you upgrade again.
+              {tr("ui.yourPaidSubscriptionHasEndedPremiumFeatures")}
             </p>
           </div>
           <div className="license-downgrade-banner__actions">
@@ -204,12 +206,12 @@ export default function LicenseGuard({ children }: LicenseGuardProps) {
               onClick={handleManageSubscription}
               className="license-downgrade-banner__action"
             >
-              Restore Premium Access
+              {tr("ui.restorePremiumAccess")}
             </button>
             <button
               type="button"
               onClick={dismissDowngradeBanner}
-              aria-label="Dismiss downgrade notice"
+              aria-label={tr("ui.dismissDowngradeNotice")}
               className="license-downgrade-banner__dismiss"
             >
               <Icon name="close" size={16} />
@@ -265,6 +267,7 @@ function LicenseLockScreen({
   verifying: boolean;
   onDismiss?: () => void;
 }) {
+  const { t: tr } = useTranslation();
   const config = getLockScreenConfig(reason, payload);
   // Marker rendered inside the dialog card, used to find it for the focus trap.
   const markerRef = useRef<HTMLSpanElement>(null);
@@ -301,7 +304,7 @@ function LicenseLockScreen({
           }, 600);
           return;
         }
-        setActionError(res.error || "Failed to log out other computer. Please try again.");
+        setActionError(res.error || tr("ui.failedToLogOutOtherComputerPlease"));
       } else if (onDismiss) {
         onDismiss();
       }
@@ -313,7 +316,7 @@ function LicenseLockScreen({
         }, 600);
         return;
       }
-      setActionError(err?.message || "Failed to log out other computer.");
+      setActionError(err?.message || tr("ui.failedToLogOutOtherComputer"));
     } finally {
       if (!onDismiss) {
         setDisconnecting(false);
@@ -425,9 +428,9 @@ function LicenseLockScreen({
   }, [getFocusableElements]);
 
   type LockAction = ModalAction;
-  const quitAction: LockAction = { label: "Quit Application", variant: "ghost", onClick: () => void handleQuit() };
+  const quitAction: LockAction = { label: tr("ui.quitApplication"), variant: "ghost", onClick: () => void handleQuit() };
   const upgradeAction: LockAction = {
-    label: "Upgrade Plan (Use Multiple Computers)",
+    label: tr("ui.upgradePlanUseMultipleComputers"),
     variant: "ghost",
     icon: <Crown size={14} />,
     onClick: () => void handleManageSubscription(),
@@ -437,10 +440,10 @@ function LicenseLockScreen({
   if (config.primaryAction === "disconnect_others") {
     actions = [
       quitAction,
-      { label: "Sign Out This Computer", variant: "ghost", icon: <User size={14} />, onClick: () => void logout() },
+      { label: tr("ui.signOutThisComputer"), variant: "ghost", icon: <User size={14} />, onClick: () => void logout() },
       upgradeAction,
       {
-        label: disconnecting ? "Logging out other computer…" : config.primaryLabel,
+        label: disconnecting ? tr("ui.loggingOutOtherComputer") : config.primaryLabel,
         variant: "primary",
         icon: disconnecting ? <RefreshCw size={14} /> : <LogOut size={14} />,
         disabled: disconnecting || verifying,
@@ -451,16 +454,16 @@ function LicenseLockScreen({
     actions = [
       quitAction,
       upgradeAction,
-      { label: "Sign In & Use Here", variant: "primary", icon: <LogIn size={14} />, onClick: () => void logout() },
+      { label: tr("ui.signInUseHere"), variant: "primary", icon: <LogIn size={14} />, onClick: () => void logout() },
     ];
   } else {
     actions = [quitAction];
     if (reason !== "maintenance") {
-      actions.push({ label: "Sign Out & Reconnect", variant: "ghost", icon: <LogOut size={14} />, onClick: () => void logout() });
+      actions.push({ label: tr("ui.signOutReconnect"), variant: "ghost", icon: <LogOut size={14} />, onClick: () => void logout() });
     }
     if (config.primaryAction !== "retry") {
       actions.push({
-        label: "Retry Verification",
+        label: tr("ui.retryVerification"),
         variant: "ghost",
         icon: <RefreshCw size={14} />,
         disabled: verifying,
@@ -494,15 +497,15 @@ function LicenseLockScreen({
   const eyebrow =
     reason === "too_many_devices"
       ? payload?.plan === "free" || payload?.maxDevices === 1
-        ? "Free Plan • 1 Computer Limit"
-        : "Device Limit Reached"
+        ? i18n.t("ui.freePlan1ComputerLimit")
+        : i18n.t("ui.deviceLimitReached")
       : reason === "device_disconnected_by_other"
-      ? "Session Transferred to Another Device"
+      ? i18n.t("ui.sessionTransferredToAnotherDevice")
       : reason === "internet_required"
-      ? "Offline limit reached (3 weeks offline)"
+      ? i18n.t("ui.offlineLimitReached3WeeksOffline")
       : reason === "maintenance"
-      ? "Checking again automatically"
-      : "Access to MakeChurchEazy is currently blocked";
+      ? i18n.t("ui.checkingAgainAutomatically")
+      : i18n.t("ui.accessToMakechurcheazyIsCurrentlyBlocked");
 
   return (
     <ModalDialog
@@ -514,7 +517,7 @@ function LicenseLockScreen({
       onClose={onDismiss}
       closeOnBackdrop={false}
       closeOnEscape={false}
-      closeLabel="Close Preview"
+      closeLabel={tr("ui.closePreview2")}
       zIndex={999999}
       width={520}
       extra={
@@ -528,7 +531,7 @@ function LicenseLockScreen({
           {verifying && (
             <div aria-live="polite">
               <ModalNotice tone="info" icon={<RefreshCw size={15} />}>
-                {reason === "internet_required" ? "Checking internet connection…" : "Verifying your license…"}
+                {reason === "internet_required" ? tr("ui.checkingInternetConnection") : tr("ui.verifyingYourLicense")}
               </ModalNotice>
             </div>
           )}

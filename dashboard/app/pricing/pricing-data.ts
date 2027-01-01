@@ -1,7 +1,9 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { BookOpen, Layers, Monitor } from "lucide-react";
+import { localizeTree } from "@/i18n/content";
 
 export interface AfricanCountryConfig {
   name: string;
@@ -178,6 +180,23 @@ export const PRICING_PLANS = [
 
 export type ComparisonRow = { label: string; values: readonly (string | boolean)[] };
 
+const COMPARISON_ROWS: readonly ComparisonRow[] = [
+  { label: "Songs, Lyrics & Media", values: ["Up to 10", "Unlimited (Local)", "Unlimited (Local + Cloud)"] },
+  { label: "Bible Versions", values: ["5 Versions", "Unlimited All", "Unlimited All"] },
+  { label: "Lower Thirds", values: ["Limited", "Unlimited", "Unlimited"] },
+  { label: "Cloud Storage", values: [false, "5 GB", "20 GB"] },
+  { label: "Auto Scene / Source Creation", values: ["Manual only", "Automatic", "Automatic"] },
+  { label: "Multi-View Layouts", values: ["Full only", "5 layouts", "All 19 + your own"] },
+  { label: "Multi-View Saved Moments & Automatic Verse Layout", values: [false, false, true] },
+  { label: "OBS Multistreaming (No Extra Plugins)", values: ["1 destination", "10 Hours/mo", "20 Hours/mo"] },
+  { label: "Speech-to-Scripture Hours", values: ["30 min trial", "4 Hours/mo", "10 Hours/mo"] },
+  { label: "Hour Top-Ups", values: [false, true, true] },
+  { label: "Cloud Sync Across Operators", values: [false, false, true] },
+  { label: "Mobile Control App", values: [false, false, true] },
+  { label: "Sermon Notes Export", values: [false, false, true] },
+  { label: "Support Channel", values: ["Community", "Standard Email", "Priority Support"] },
+];
+
 export const PRICING_FAQS = [
   {
     question: "Do I need an extra plugin to multistream with OBS?",
@@ -202,6 +221,7 @@ export const PRICING_FAQS = [
 ];
 
 export function usePricingData(initialCountryCode?: string | null) {
+  const say = useTranslations();
   const [pricing, setPricing] = useState<ResolvedMarketPricing>(() =>
     getPricingForCountry(initialCountryCode)
   );
@@ -238,34 +258,21 @@ export function usePricingData(initialCountryCode?: string | null) {
 
   const comparisonRows: ComparisonRow[] = [
     {
-      label: `Monthly Pricing (${pricing.currency})`,
+      label: say("ui.monthlyPricingCurrency", { currency: pricing.currency }),
       values: [
         formatPrice(0),
-        `${formatPrice(1)}/mo`,
-        `${formatPrice(2)}/mo`,
+        say("ui.pricePerMonthShort", { price: formatPrice(1) }),
+        say("ui.pricePerMonthShort", { price: formatPrice(2) }),
       ],
     },
-    { label: "Songs, Lyrics & Media", values: ["Up to 10", "Unlimited (Local)", "Unlimited (Local + Cloud)"] },
-    { label: "Bible Versions", values: ["5 Versions", "Unlimited All", "Unlimited All"] },
-    { label: "Lower Thirds", values: ["Limited", "Unlimited", "Unlimited"] },
-    { label: "Cloud Storage", values: [false, "5 GB", "20 GB"] },
-    { label: "Auto Scene / Source Creation", values: ["Manual only", "Automatic", "Automatic"] },
-    { label: "Multi-View Layouts", values: ["Full only", "5 layouts", "All 19 + your own"] },
-    { label: "Multi-View Saved Moments & Automatic Verse Layout", values: [false, false, true] },
-    { label: "OBS Multistreaming (No Extra Plugins)", values: ["1 destination", "10 Hours/mo", "20 Hours/mo"] },
-    { label: "Speech-to-Scripture Hours", values: ["30 min trial", "4 Hours/mo", "10 Hours/mo"] },
-    { label: "Hour Top-Ups", values: [false, true, true] },
-    { label: "Cloud Sync Across Operators", values: [false, false, true] },
-    { label: "Mobile Control App", values: [false, false, true] },
-    { label: "Sermon Notes Export", values: [false, false, true] },
-    { label: "Support Channel", values: ["Community", "Standard Email", "Priority Support"] },
+    ...localizeTree(say, "pricing.rows", COMPARISON_ROWS),
   ];
 
   return {
     pricing,
     formatPrice,
     comparisonRows,
-    plans: PRICING_PLANS,
-    faqs: PRICING_FAQS,
+    plans: localizeTree(say, "pricing.plans", PRICING_PLANS),
+    faqs: localizeTree(say, "pricing.faqs", PRICING_FAQS),
   };
 }

@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useState, useEffect } from "react";
 import {
   CheckCircle2,
@@ -18,17 +20,17 @@ import {
 
 const STORAGE_KEY = "mce_premium_welcome";
 
-const PLAN_DISPLAY: Record<
+const PLAN_DISPLAY = (say: Translate): Record<
   string,
   { name: string; icon: React.ElementType; gradient: string; features: { icon: React.ElementType; label: string }[] }
-> = {
+> => ({
   basic: {
     name: "Basic",
     icon: Zap,
     gradient: "from-blue-600 to-blue-700",
     features: [
-      { icon: MonitorPlay, label: "Lower Thirds & Tickers" },
-      { icon: Crown, label: "Slideshow mode" },
+      { icon: MonitorPlay, label: say("ui.lowerThirdsTickers") },
+      { icon: Crown, label: say("ui.slideshowMode") },
       { icon: Music, label: "30 songs, 20 images, 10 videos" },
       { icon: Zap, label: "50 AI credits/month" },
       { icon: Download, label: "2 devices, 20 Bible versions" },
@@ -39,17 +41,17 @@ const PLAN_DISPLAY: Record<
     icon: Sparkles,
     gradient: "from-blue-600 to-indigo-700",
     features: [
-      { icon: MonitorPlay, label: "Countdowns for on-time services" },
+      { icon: MonitorPlay, label: say("ui.countdownsForOnTimeServices") },
       { icon: Mic, label: "Speech-to-Scripture" },
-      { icon: Smartphone, label: "Mobile Control" },
-      { icon: Languages, label: "Live Translation" },
-      { icon: Music, label: "EasyWorship import" },
-      { icon: RefreshCw, label: "Unlimited themes & cloud sync" },
+      { icon: Smartphone, label: say("ui.mobileControl") },
+      { icon: Languages, label: say("ui.liveTranslation") },
+      { icon: Music, label: say("ui.easyworshipImport") },
+      { icon: RefreshCw, label: say("ui.unlimitedThemesCloudSync") },
       { icon: Zap, label: "2,000 AI credits/month" },
-      { icon: Crown, label: "MultiView for multi-camera" },
+      { icon: Crown, label: say("ui.multiviewForMultiCamera") },
     ],
   },
-};
+});
 
 interface PendingWelcome {
   reference: string;
@@ -61,6 +63,7 @@ interface PendingWelcome {
 }
 
 export function PremiumWelcomeModal() {
+  const say = useTranslations();
   const [open, setOpen] = useState(false);
   const [planData, setPlanData] = useState<PendingWelcome | null>(null);
 
@@ -87,7 +90,7 @@ export function PremiumWelcomeModal() {
 
   if (!open || !planData) return null;
 
-  const display = PLAN_DISPLAY[planData.plan];
+  const display = PLAN_DISPLAY(say)[planData.plan];
   if (!display) {
     handleDismiss();
     return null;
@@ -117,13 +120,13 @@ export function PremiumWelcomeModal() {
             <Icon className="w-7 h-7 text-white" />
           </div>
           <p className="text-blue-200 text-xs font-semibold uppercase tracking-wider mb-1">
-            Payment Confirmed
+            {say("ui.paymentConfirmed")}
           </p>
           <h2 className="text-xl font-bold text-white">
-            {isOneTime ? `Your ${display.name} access is active` : `Thank you for subscribing to ${display.name}`}
+            {isOneTime ? say("ui.yourAccessIsActive", { name: display.name }) : say("ui.thankYouForSubscribingTo", { name: display.name })}
           </h2>
           <p className="text-sm text-blue-100 mt-1">
-            {isOneTime ? "Your one-time purchase has been applied to this account." : "Your premium access is active now."}
+            {isOneTime ? say("ui.yourOneTimePurchaseHasBeenApplied") : say("ui.yourPremiumAccessIsActiveNow")}
           </p>
         </div>
 
@@ -131,7 +134,7 @@ export function PremiumWelcomeModal() {
         <div className="px-6 py-5">
           <div className="bg-slate-50 rounded-xl p-4 mb-5">
             <p className="text-[11px] font-bold text-slate-400 uppercase tracking-wider mb-3">
-              What you&apos;ve unlocked
+              {say("ui.whatYouVeUnlocked")}
             </p>
             <div className="grid grid-cols-2 gap-2">
               {display.features.map((feature, idx) => {
@@ -150,7 +153,7 @@ export function PremiumWelcomeModal() {
             onClick={handleDismiss}
             className="w-full h-11 bg-blue-700 text-white text-sm font-semibold rounded-xl hover:bg-blue-800 transition-colors"
           >
-            Start Using {display.name}
+            {say("ui.startUsing", { name: display.name })}
           </button>
         </div>
       </div>

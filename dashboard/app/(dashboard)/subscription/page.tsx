@@ -1,5 +1,8 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import {
   AlertTriangle,
@@ -36,7 +39,7 @@ import type { PlanEntitlements } from "@/lib/planConfigService";
 
 function formatDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return new Date(iso).toLocaleDateString(dateLocale(), { month: "short", day: "numeric", year: "numeric" });
   } catch {
     return iso;
   }
@@ -62,20 +65,21 @@ function giftMonths(cycle?: string): number | null {
   return match ? Number(match[1]) : null;
 }
 
-function paymentMethodLabel(provider?: string, cycle?: string): string {
-  if (giftMonths(cycle) || /admin/i.test(String(provider || ""))) return "Collected by admin";
+function paymentMethodLabel(say: Translate, provider?: string, cycle?: string): string {
+  if (giftMonths(cycle) || /admin/i.test(String(provider || ""))) return say("ui.collectedByAdmin");
   switch (provider) {
-    case "flutterwave": return "Card / bank (Flutterwave)";
-    case "nowpayments": return "Crypto (NOWPayments)";
-    case "bachs": return "Card / bank (Bachs.io)";
-    case "mtn_momo": return "MTN MoMo";
-    case "paystack": return "Card (Paystack)";
-    case "plan_credit": return "Credit for unused time";
-    default: return provider ? provider : "Not available";
+    case "flutterwave": return say("ui.cardBankFlutterwave");
+    case "nowpayments": return say("ui.cryptoNowpayments");
+    case "bachs": return say("ui.cardBankBachsIo");
+    case "mtn_momo": return say("ui.mtnMomo");
+    case "paystack": return say("ui.cardPaystack");
+    case "plan_credit": return say("ui.creditForUnusedTime");
+    default: return provider ? provider : say("ui.notAvailable");
   }
 }
 
 export default function SubscriptionPage() {
+  const say = useTranslations();
   const {
     plan,
     planLabel,
@@ -117,7 +121,7 @@ export default function SubscriptionPage() {
   const isOneTimePurchase = subscription?.purchaseKind === "one_time" || cycle === "lifetime";
   const renewalDate = isOneTimePurchase ? null : subscription?.nextBillingDate || subscription?.currentPeriodEnd;
 
-  const statusLabel = isOnTrial ? "Trial" : isPastDue ? "Past due" : isCancelling ? "Cancels" : isFreePlan ? "Free" : isActive ? "Active" : "Inactive";
+  const statusLabel = isOnTrial ? say("ui.trial2") : isPastDue ? say("ui.pastDue") : isCancelling ? say("ui.cancels") : isFreePlan ? say("ui.free") : isActive ? say("ui.active") : say("ui.inactive");
   const statusClass = isOnTrial || isCancelling
     ? "border-amber-200 bg-amber-50 text-amber-700"
     : isPastDue
@@ -127,27 +131,27 @@ export default function SubscriptionPage() {
         : "border-slate-200 bg-slate-50 text-slate-600";
 
   const planTerm = isOnTrial
-    ? "Free trial"
+    ? say("ui.freeTrial2")
     : isFreePlan
-      ? "Free"
+      ? say("ui.free")
       : gift
-        ? `${gift}-month gift`
+        ? say("ui.monthGift", { gift })
         : isOneTimePurchase
-          ? "One-time purchase"
+          ? say("ui.oneTimePurchase")
           : cycle === "yearly"
-            ? "Yearly"
+            ? say("ui.yearly")
             : cycle === "monthly"
-              ? "Monthly"
-              : "Not available";
-  const planSubtitle = isOnTrial ? "Free trial" : isFreePlan ? "Free plan" : gift ? `${gift}-month gift plan` : `${planTerm} plan`;
+              ? say("ui.monthly")
+              : say("ui.notAvailable");
+  const planSubtitle = isOnTrial ? say("ui.freeTrial2") : isFreePlan ? say("ui.freePlan2") : gift ? say("ui.monthGiftPlan", { gift }) : say("ui.plan6", { planTerm });
 
   const currentCharge = isFreePlan
-    ? "Free"
+    ? say("ui.free")
     : subscription?.price && subscription.price > 0
       ? isOneTimePurchase
-        ? `${formatCurrency(subscription.price, currency)} one-time`
+        ? say("ui.oneTime", { value: formatCurrency(subscription.price, currency) })
         : `${formatCurrency(subscription.price, currency)}/${cycle === "yearly" ? "yr" : "mo"}`
-      : "Not available";
+      : say("ui.notAvailable");
 
   // The price as a big number plus its unit, e.g. "₦86,395.94" and "/ year".
   const priceAmount = !isFreePlan && !isOnTrial && subscription?.price && subscription.price > 0 ? formatCurrency(subscription.price, currency) : null;
@@ -167,51 +171,51 @@ export default function SubscriptionPage() {
   }
 
   const presentation: Array<[string, boolean]> = [
-    ["Bible & Scripture", true],
-    ["Worship Lyrics", true],
-    ["Media", true],
-    ["Tickers", Boolean(entitlements?.tickers)],
-    ["Countdowns", Boolean(entitlements?.countdowns)],
+    [say("ui.bibleScripture"), true],
+    [say("ui.worshipLyrics"), true],
+    [say("ui.media"), true],
+    [say("ui.tickersTool"), Boolean(entitlements?.tickers)],
+    [say("ui.countdowns"), Boolean(entitlements?.countdowns)],
     ["Multi-View", true],
   ];
   const aiTools: Array<[string, boolean]> = [
-    ["AI Model Access", Boolean(entitlements?.aiFeatures)],
+    [say("ui.aiModelAccess"), Boolean(entitlements?.aiFeatures)],
     ["Speech-to-Scripture", Boolean(entitlements?.speechToScripture)],
-    ["Live Translation", Boolean(entitlements?.translation)],
-    ["Sermon Export", Boolean(entitlements?.sermonExport)],
+    [say("ui.liveTranslation"), Boolean(entitlements?.translation)],
+    [say("ui.sermonExport"), Boolean(entitlements?.sermonExport)],
   ];
   const teamWorkflow: Array<[string, boolean]> = [
-    ["Cloud Sync", Boolean(entitlements?.cloudSync)],
-    ["Advanced Imports", Boolean(entitlements?.massImport)],
-    ["EasyWorship Import", Boolean(entitlements?.easyWorshipImport)],
-    ["ProPresenter Import", Boolean(entitlements?.proPresenterImport)],
-    ["Android Scene Controller", Boolean(entitlements?.mobileControl)],
-    ["API Access", Boolean(entitlements?.apiAccess)],
-    ["Team Management", Boolean(entitlements?.teamManagement)],
-    ["Campus Management", Boolean(entitlements?.campusManagement)],
+    [say("ui.cloudSync"), Boolean(entitlements?.cloudSync)],
+    [say("ui.advancedImports"), Boolean(entitlements?.massImport)],
+    [say("ui.easyworshipImport2"), Boolean(entitlements?.easyWorshipImport)],
+    [say("ui.propresenterImport"), Boolean(entitlements?.proPresenterImport)],
+    [say("ui.androidSceneController"), Boolean(entitlements?.mobileControl)],
+    [say("ui.apiAccess"), Boolean(entitlements?.apiAccess)],
+    [say("ui.teamManagement"), Boolean(entitlements?.teamManagement)],
+    [say("ui.campusManagement"), Boolean(entitlements?.campusManagement)],
   ];
   const allFeatures = [...presentation, ...aiTools, ...teamWorkflow];
   const includedCount = allFeatures.filter(([, on]) => on).length;
 
   const tools: Array<{ label: string; icon: typeof Music; value: number | undefined }> = [
-    { label: "Songs", icon: Music, value: entitlements?.songs },
-    { label: "Images & videos", icon: ImageIcon, value: entitlements?.images },
-    { label: "Themes", icon: Palette, value: entitlements?.themes },
-    { label: "Lower thirds", icon: Type, value: entitlements?.lowerThirds },
-    { label: "Bible versions", icon: BookOpen, value: entitlements?.bibleVersions },
+    { label: say("ui.songs2"), icon: Music, value: entitlements?.songs },
+    { label: say("ui.imagesVideos"), icon: ImageIcon, value: entitlements?.images },
+    { label: say("ui.themes2"), icon: Palette, value: entitlements?.themes },
+    { label: say("ui.lowerThirds"), icon: Type, value: entitlements?.lowerThirds },
+    { label: say("ui.bibleVersions"), icon: BookOpen, value: entitlements?.bibleVersions },
   ];
   const allToolsUnlimited = tools.every((tool) => tool.value === -1);
 
   const groups: Array<{ key: string; icon: LucideIcon; tint: Tint; title: string; items: Array<[string, boolean]> }> = [
-    { key: "presentation", icon: Monitor, tint: "blue", title: "Presentation", items: presentation },
-    { key: "ai", icon: Brain, tint: "purple", title: "AI & sermon tools", items: aiTools },
-    { key: "team", icon: Users, tint: "green", title: "Team & workflow", items: teamWorkflow },
+    { key: "presentation", icon: Monitor, tint: "blue", title: say("ui.presentation"), items: presentation },
+    { key: "ai", icon: Brain, tint: "purple", title: say("ui.aiSermonTools"), items: aiTools },
+    { key: "team", icon: Users, tint: "green", title: say("ui.teamWorkflow"), items: teamWorkflow },
   ];
   const showRenewal = !isFreePlan && !isOnTrial && !gift && !isOneTimePurchase && !isCancelling && Boolean(renewalDate);
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-5 p-4 pb-16 md:p-8">
-      <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">Your subscription</h1>
+      <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">{say("ui.yourSubscription")}</h1>
 
       {/* Past-due banner */}
       {isPastDue && (
@@ -219,15 +223,15 @@ export default function SubscriptionPage() {
           <div className="flex items-start gap-3">
             <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" aria-hidden="true" />
             <div>
-              <p className="text-base font-semibold text-amber-900">Payment failed</p>
+              <p className="text-base font-semibold text-amber-900">{say("ui.paymentFailed")}</p>
               <p className="text-sm text-amber-800">
-                We couldn&apos;t process your {formatCurrency(subscription?.price ?? 0, currency)} {planLabel} renewal.
-                {subscription?.gracePeriodEndsAt && <> {planLabel} stays available until {formatDate(subscription.gracePeriodEndsAt)}.</>}
+                {say("ui.weCouldnTProcessYourRenewal", { value: formatCurrency(subscription?.price ?? 0, currency), planLabel })}
+                {subscription?.gracePeriodEndsAt && <> {say("ui.staysAvailableUntil", { planLabel, value: formatDate(subscription.gracePeriodEndsAt) })}</>}
               </p>
             </div>
           </div>
           <Link href="/billing" className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-2 text-sm font-semibold text-amber-900 hover:bg-amber-100">
-            <RefreshCw className="h-4 w-4" aria-hidden="true" /> Retry payment
+            <RefreshCw className="h-4 w-4" aria-hidden="true" /> {say("ui.retryPayment2")}
           </Link>
         </div>
       )}
@@ -240,9 +244,8 @@ export default function SubscriptionPage() {
           <div className="flex items-start gap-3">
             <Calendar className="mt-0.5 h-5 w-5 shrink-0 text-blue-600" aria-hidden="true" />
             <p className="text-sm text-blue-900">
-              Your plan changes to <strong className="capitalize">{subscription.pendingPlan}</strong>
-              {subscription.pendingChangeEffectiveAt && <> on {formatDate(subscription.pendingChangeEffectiveAt)}</>}.
-              Your current plan stays active until then.
+              {say.rich("ui.yourPlanChangesTo", { pendingPlan: subscription.pendingPlan, c1: (chunks) => <strong className="capitalize">{chunks}</strong> })}
+              {subscription.pendingChangeEffectiveAt && <> {say("ui.on2", { value: formatDate(subscription.pendingChangeEffectiveAt) })}</>}{say("ui.yourCurrentPlanStaysActiveUntilThen")}
             </p>
           </div>
           <button
@@ -264,7 +267,7 @@ export default function SubscriptionPage() {
             className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-blue-700 hover:underline disabled:opacity-50"
           >
             {cancellingChange && <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />}
-            {cancellingChange ? "Cancelling..." : "Cancel scheduled change"}
+            {cancellingChange ? "Cancelling..." : say("ui.cancelScheduledChange")}
           </button>
         </div>
       )}
@@ -287,9 +290,9 @@ export default function SubscriptionPage() {
                   <span className="text-lg text-text-muted">{priceUnit}</span>
                 </p>
               ) : isOnTrial && trialEndsAt ? (
-                <p className="mt-1 text-base font-medium text-amber-700">Trial ends {formatDate(trialEndsAt.toISOString())}</p>
+                <p className="mt-1 text-base font-medium text-amber-700">{say("ui.trialEnds", { value: formatDate(trialEndsAt.toISOString()) })}</p>
               ) : renewalDate && !isFreePlan ? (
-                <p className="mt-1 text-base text-text-muted">{isCancelling || gift || !subscription?.autoRenew ? "Plan ends" : "Renews"} {formatDate(renewalDate)}</p>
+                <p className="mt-1 text-base text-text-muted">{isCancelling || gift || !subscription?.autoRenew ? say("ui.planEnds") : say("ui.renews")} {formatDate(renewalDate)}</p>
               ) : null}
             </div>
           </div>
@@ -297,7 +300,7 @@ export default function SubscriptionPage() {
             href="/subscription/plans"
             className="inline-flex min-h-[52px] shrink-0 items-center justify-center gap-2 rounded-lg bg-brand-blue px-6 text-lg font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
           >
-            {isFreePlan || isOnTrial ? "Choose a plan" : "Change plan"}
+            {isFreePlan || isOnTrial ? say("ui.chooseAPlan") : say("ui.changePlan")}
             <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
           </Link>
         </div>
@@ -311,17 +314,16 @@ export default function SubscriptionPage() {
               <div className="min-w-0">
                 {subscription?.autoRenew ? (
                   <>
-                    <h3 className="text-xl font-bold tracking-tight text-text-primary">Automatic renewal is on</h3>
-                    <p className="text-base text-text-muted">Next payment {formatDate(renewalDate)}</p>
+                    <h3 className="text-xl font-bold tracking-tight text-text-primary">{say("ui.automaticRenewalIsOn")}</h3>
+                    <p className="text-base text-text-muted">{say("ui.nextPayment", { renewalDate: formatDate(renewalDate) })}</p>
                   </>
                 ) : (
                   <>
-                    <h3 className="text-xl font-bold tracking-tight text-text-primary">Your plan ends on {formatDate(renewalDate)}</h3>
+                    <h3 className="text-xl font-bold tracking-tight text-text-primary">{say("ui.yourPlanEndsOn", { renewalDate: formatDate(renewalDate) })}</h3>
                     <p className="max-w-xl text-base text-text-muted">
-                      Nothing is charged automatically. Renew before then to keep your plan.
-                      {subscription?.hasSavedCard
-                        ? " You can also let us renew it for you with your saved card."
-                        : " Pay with a card on Paystack and your card is saved, so you can choose automatic renewal next time."}
+                      {say("ui.nothingIsChargedAutomaticallyRenewBeforeThen", { value: subscription?.hasSavedCard
+                        ? ` ${say("ui.youCanAlsoLetUsRenewIt")}`
+                        : ` ${say("ui.payWithACardOnPaystackAnd")}` })}
                     </p>
                   </>
                 )}
@@ -338,7 +340,7 @@ export default function SubscriptionPage() {
                   href={`/subscription/plans?checkout=${encodeURIComponent((plan || "").toLowerCase())}&billingCycle=${cycle === "yearly" ? "yearly" : "monthly"}&renew=1`}
                   className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg bg-brand-blue px-5 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
                 >
-                  <RefreshCw className="h-4 w-4" aria-hidden="true" /> Renew now
+                  <RefreshCw className="h-4 w-4" aria-hidden="true" /> {say("ui.renewNow")}
                 </Link>
               )}
               {(subscription?.autoRenew || subscription?.hasSavedCard) && (
@@ -359,16 +361,16 @@ export default function SubscriptionPage() {
                         window.location.reload();
                         return;
                       }
-                      setAutoRenewMessage({ type: "error", text: body.error || "Could not change automatic renewal. Please try again." });
+                      setAutoRenewMessage({ type: "error", text: body.error || say("ui.couldNotChangeAutomaticRenewalPleaseTry") });
                     } catch {
-                      setAutoRenewMessage({ type: "error", text: "Could not reach the server. Please try again." });
+                      setAutoRenewMessage({ type: "error", text: say("ui.couldNotReachTheServerPleaseTry") });
                     }
                     setAutoRenewBusy(false);
                   }}
                   className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-lg border-2 border-brand-blue bg-surface px-5 text-base font-semibold text-brand-blue transition-colors hover:bg-brand-blue-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:opacity-50"
                 >
                   {autoRenewBusy && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-                  {subscription?.autoRenew ? "Turn off auto-renewal" : "Turn on auto-renewal"}
+                  {subscription?.autoRenew ? say("ui.turnOffAutoRenewal") : say("ui.turnOnAutoRenewal")}
                 </button>
               )}
             </div>
@@ -378,30 +380,30 @@ export default function SubscriptionPage() {
 
       {/* Usage */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <StatCard icon={Zap} tint="amber" title="AI credits">
+        <StatCard icon={Zap} tint="amber" title={say("ui.aiCredits")}>
           {isUnlimited ? (
-            <p className="text-3xl font-bold tracking-tight text-text-primary">Unlimited</p>
+            <p className="text-3xl font-bold tracking-tight text-text-primary">{say("ui.unlimited")}</p>
           ) : (
             <>
               <p className="text-text-primary">
                 <span className="text-3xl font-bold tracking-tight">{creditsLeft.toLocaleString()}</span>{" "}
-                <span className="text-lg text-text-secondary">remaining</span>
+                <span className="text-lg text-text-secondary">{say("ui.remaining")}</span>
               </p>
-              <p className="mt-1 text-sm text-text-muted">{creditsUsed.toLocaleString()} of {maxCredits.toLocaleString()} used this month</p>
+              <p className="mt-1 text-sm text-text-muted">{say("ui.ofUsedThisMonth", { value: creditsUsed.toLocaleString(), value2: maxCredits.toLocaleString() })}</p>
               <div className="mt-2 h-2.5 overflow-hidden rounded-full bg-elevated" role="img" aria-label={`${usedPercent}% used`}>
                 <div className="h-full rounded-full bg-amber-500" style={{ width: `${Math.max(usedPercent, usedPercent > 0 ? 3 : 0)}%` }} />
               </div>
             </>
           )}
-          <CardLink href="/credits">View usage</CardLink>
+          <CardLink href="/credits">{say("ui.viewUsage")}</CardLink>
         </StatCard>
 
-        <StatCard icon={Monitor} tint="green" title="Devices">
+        <StatCard icon={Monitor} tint="green" title={say("ui.devices")}>
           <p className="text-text-primary">
             <span className="text-3xl font-bold tracking-tight">
-              {connectedDevices ?? "—"} of {deviceLimit === -1 ? "∞" : deviceLimit}
+              {say("ui.of2", { value: connectedDevices ?? "—", value2: deviceLimit === -1 ? "∞" : deviceLimit })}
             </span>{" "}
-            <span className="text-lg text-text-secondary">connected</span>
+            <span className="text-lg text-text-secondary">{say("ui.connected2")}</span>
           </p>
           {deviceLimit > 0 && deviceLimit <= 20 && (
             <div className="mt-3 flex gap-1.5" aria-hidden="true">
@@ -410,14 +412,14 @@ export default function SubscriptionPage() {
               ))}
             </div>
           )}
-          <CardLink href="/devices">Manage devices</CardLink>
+          <CardLink href="/devices">{say("ui.manageDevices")}</CardLink>
         </StatCard>
 
-        <StatCard icon={Cloud} tint="blue" title="Cloud storage">
+        <StatCard icon={Cloud} tint="blue" title={say("ui.cloudStorage")}>
           <p className="text-3xl font-bold tracking-tight text-text-primary">
-            {cloudGb === -1 ? "Unlimited" : cloudGb > 0 ? `${cloudGb} GB` : "Not included"}
+            {cloudGb === -1 ? say("ui.unlimited") : cloudGb > 0 ? `${cloudGb} GB` : say("ui.notIncluded")}
           </p>
-          <p className="text-lg text-text-secondary">{cloudGb !== 0 ? "Included in your plan" : "Upgrade to store media in the cloud"}</p>
+          <p className="text-lg text-text-secondary">{cloudGb !== 0 ? say("ui.includedInYourPlan") : say("ui.upgradeToStoreMediaInTheCloud")}</p>
         </StatCard>
       </div>
 
@@ -426,10 +428,10 @@ export default function SubscriptionPage() {
           {/* Included features: one row per group, opens to list them */}
           <section aria-labelledby="included-heading" className={`${CARD} p-6`}>
             <div className="mb-4 flex flex-wrap items-center gap-3">
-              <h2 id="included-heading" className="text-2xl font-bold tracking-tight text-text-primary">Included with {planLabel}</h2>
+              <h2 id="included-heading" className="text-2xl font-bold tracking-tight text-text-primary">{say("ui.includedWith", { planLabel })}</h2>
               <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-0.5 text-sm font-semibold text-emerald-700">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                {includedCount === allFeatures.length ? "All included" : `${includedCount} of ${allFeatures.length} included`}
+                {includedCount === allFeatures.length ? say("ui.allIncluded") : say("ui.ofIncluded", { includedCount, count: allFeatures.length })}
               </span>
             </div>
             <ul className="divide-y divide-border-subtle rounded-lg border border-border-subtle">
@@ -451,7 +453,7 @@ export default function SubscriptionPage() {
                       <ul className="grid gap-x-6 gap-y-2 px-3 pb-4 pl-[4.5rem] sm:grid-cols-2">
                         {group.items.map(([label, included]) => (
                           <li key={label} className={`flex items-center gap-2.5 text-base ${included ? "text-text-primary" : "text-text-muted"}`}>
-                            {included ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-label="Included" /> : <Minus className="h-5 w-5 shrink-0 text-text-muted" aria-label="Not included" />}
+                            {included ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-600" aria-label={say("ui.included")} /> : <Minus className="h-5 w-5 shrink-0 text-text-muted" aria-label={say("ui.notIncluded")} />}
                             {label}
                           </li>
                         ))}
@@ -465,7 +467,7 @@ export default function SubscriptionPage() {
 
           {/* Creative tools */}
           <section aria-labelledby="tools-heading" className={`${CARD} px-6 py-5`}>
-            <h2 id="tools-heading" className="mb-2 text-2xl font-bold tracking-tight text-text-primary">{allToolsUnlimited ? "Unlimited creative tools" : "Creative tools"}</h2>
+            <h2 id="tools-heading" className="mb-2 text-2xl font-bold tracking-tight text-text-primary">{allToolsUnlimited ? say("ui.unlimitedCreativeTools") : say("ui.creativeTools")}</h2>
             <ul className="divide-y divide-border-subtle">
               {tools.map(({ label, icon: Icon, value }) => (
                 <li key={label} className="flex items-center justify-between py-3">
@@ -476,12 +478,12 @@ export default function SubscriptionPage() {
                     {value === -1 ? (
                       <>
                         <InfinityIcon className="h-6 w-6 text-brand-blue" aria-hidden="true" />
-                        <span className="sr-only">Unlimited</span>
+                        <span className="sr-only">{say("ui.unlimited")}</span>
                       </>
                     ) : value == null ? (
                       "—"
                     ) : (
-                      `Up to ${value.toLocaleString()}`
+                      say("ui.upTo", { value: value.toLocaleString() })
                     )}
                   </span>
                 </li>
@@ -495,20 +497,20 @@ export default function SubscriptionPage() {
           <section aria-labelledby="billing-heading" className={CARD}>
             <div className="flex items-center gap-3 px-6 py-5">
               <CreditCard className="h-7 w-7 text-brand-blue" aria-hidden="true" />
-              <h2 id="billing-heading" className="text-2xl font-bold tracking-tight text-text-primary">Billing details</h2>
+              <h2 id="billing-heading" className="text-2xl font-bold tracking-tight text-text-primary">{say("ui.billingDetails")}</h2>
             </div>
             <dl>
-              <DetailRow label="Current charge" value={currentCharge} />
-              <DetailRow label="Next payment" value={isFreePlan ? "None" : gift || isOneTimePurchase ? "No renewal" : renewalDate ? formatDate(renewalDate) : "Not available"} />
-              <DetailRow label="Plan term" value={planTerm} />
-              <DetailRow label="Payment method" value={isFreePlan ? "None" : paymentMethodLabel(subscription?.paymentProvider, cycle)} />
+              <DetailRow label={say("ui.currentCharge")} value={currentCharge} />
+              <DetailRow label={say("ui.nextPayment2")} value={isFreePlan ? say("ui.none") : gift || isOneTimePurchase ? say("ui.noRenewal") : renewalDate ? formatDate(renewalDate) : say("ui.notAvailable")} />
+              <DetailRow label={say("ui.planTerm")} value={planTerm} />
+              <DetailRow label={say("ui.paymentMethod2")} value={isFreePlan ? say("ui.none") : paymentMethodLabel(say, subscription?.paymentProvider, cycle)} />
             </dl>
             <div className="px-6 pb-6 pt-4">
               <Link
                 href="/billing"
                 className="flex min-h-[48px] w-full items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 text-lg font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
               >
-                <Settings className="h-5 w-5" aria-hidden="true" /> Manage billing
+                <Settings className="h-5 w-5" aria-hidden="true" /> {say("ui.manageBilling")}
               </Link>
             </div>
           </section>
@@ -517,22 +519,22 @@ export default function SubscriptionPage() {
           <section aria-labelledby="activity-heading" className={`${CARD} flex flex-col`}>
             <div className="flex items-center gap-3 px-6 pt-5">
               <Clock className="h-7 w-7 text-brand-blue" aria-hidden="true" />
-              <h2 id="activity-heading" className="text-2xl font-bold tracking-tight text-text-primary">Recent activity</h2>
+              <h2 id="activity-heading" className="text-2xl font-bold tracking-tight text-text-primary">{say("ui.recentActivity")}</h2>
             </div>
             <ul className="space-y-3 px-6 py-4">
               {subscription?.previousPlan && (
-                <ActivityItem title="Plan changed" detail={`${subscription.previousPlan} → ${planLabel}`} date={subscription.updatedAt ? formatDate(subscription.updatedAt) : ""} />
+                <ActivityItem title={say("ui.planChanged")} detail={`${subscription.previousPlan} → ${planLabel}`} date={subscription.updatedAt ? formatDate(subscription.updatedAt) : ""} />
               )}
               {subscription?.currentPeriodStart ? (
-                <ActivityItem title="Subscription activated" detail={`${planLabel} plan`} date={formatDate(subscription.currentPeriodStart)} />
+                <ActivityItem title={say("ui.subscriptionActivated")} detail={say("ui.plan5", { planLabel })} date={formatDate(subscription.currentPeriodStart)} />
               ) : (
-                !subscription?.previousPlan && <li className="text-base text-text-muted">No recent activity</li>
+                !subscription?.previousPlan && <li className="text-base text-text-muted">{say("ui.noRecentActivity")}</li>
               )}
             </ul>
             <div className="mt-auto flex items-center justify-between border-t border-border-subtle px-6 py-4 text-base">
-              <span className="text-text-secondary">Need help with your plan?</span>
+              <span className="text-text-secondary">{say("ui.needHelpWithYourPlan")}</span>
               <Link href="/support" className="inline-flex items-center gap-1.5 py-1 font-semibold text-brand-blue hover:underline">
-                Contact support <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                {say("ui.contactSupport")} <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
             </div>
           </section>

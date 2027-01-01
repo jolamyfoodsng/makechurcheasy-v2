@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
 import { useEffect, useState, useCallback, useMemo, useRef } from "react";
 import {
   ArrowLeft,
@@ -233,7 +234,7 @@ export default function CreditsHistory() {
   const formatDate = (iso: string) => {
     try {
       const d = new Date(iso);
-      return d.toLocaleDateString("en-US", {
+      return d.toLocaleDateString(dateLocale(), {
         month: "short",
         day: "numeric",
         year: "numeric",
@@ -409,7 +410,7 @@ export default function CreditsHistory() {
             <Calendar className="w-3.5 h-3.5" />
             <span>
               {t('creditsHistory.creditsResetOn', {
-                date: new Date(subscription.nextBillingDate).toLocaleDateString("en-US", {
+                date: new Date(subscription.nextBillingDate).toLocaleDateString(dateLocale(), {
                   month: "long",
                   day: "numeric",
                   year: "numeric",

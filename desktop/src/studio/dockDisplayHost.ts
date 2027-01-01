@@ -11,6 +11,7 @@
  *   - If that screen is unplugged while showing, the projector closes and the Dock is told.
  *   - Nothing here touches OBS, so a closed projector or missing screen never stops OBS output.
  */
+import i18n from "../i18n";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { hasTauriInvoke } from "../services/tauriSafe";
 import { overlayBridge, type BridgePacket } from "../dock/dockOverlayBridge";
@@ -78,7 +79,7 @@ function hookProjectors(): void {
   // Its screen was unplugged: the projector is already closed; tell the operator.
   onProjectorScreenLost((projector) => {
     if (dockProjector?.label === projector.label) dockProjector = null;
-    notice(`${projector.where} was disconnected, so its projector was closed. OBS is not affected.`);
+    notice(i18n.t("ui.wasDisconnectedSoItsProjectorWasClosed", { where: projector.where }));
   });
 }
 
@@ -98,7 +99,7 @@ export async function hostShowOnDisplay(
       const shown = await goLiveItem(item, mode);
       return shown
         ? { ok: true, status: "ready", message: "", projector: open.label }
-        : { ok: false, status: "error", message: "The projector could not be updated.", projector: open.label };
+        : { ok: false, status: "error", message: i18n.t("ui.theProjectorCouldNotBeUpdated"), projector: open.label };
     }
     const resolution = resolveDockDisplayTarget(saved, await listStudioMonitors());
     if (resolution.status !== "ready") {
@@ -108,19 +109,19 @@ export async function hostShowOnDisplay(
     const projector = await openProjector("program", display.key, { exactMonitor: true, rememberScreen: false });
     if (!projector.reused) {
       // The operator may not know a window was just made: say where it is and how to close it.
-      notice(`Showing on ${display.name}. To close it: Output → Close all projectors, or right-click it.`, "info");
+      notice(i18n.t("ui.showingOnToCloseItOutputClose", { name: display.name }), "info");
     }
     dockProjector = { label: projector.label, monitorKey: display.key, monitorName: display.name };
     lastMode = mode;
     const shown = await goLiveItem(item, mode);
     return shown
       ? { ok: true, status: "ready", message: "", display, projector: projector.label }
-      : { ok: false, status: "error", message: "The projector could not be updated.", display, projector: projector.label };
+      : { ok: false, status: "error", message: i18n.t("ui.theProjectorCouldNotBeUpdated"), display, projector: projector.label };
   } catch (error) {
     return {
       ok: false,
       status: "error",
-      message: error instanceof Error ? error.message : "The display could not be opened.",
+      message: error instanceof Error ? error.message : i18n.t("ui.theDisplayCouldNotBeOpened"),
     };
   }
 }
@@ -149,7 +150,7 @@ async function handleRequest(packet: BridgePacket): Promise<void> {
     try {
       reply(packet, { ok: true, displays: await hostListDisplays() });
     } catch (error) {
-      reply(packet, { ok: false, message: error instanceof Error ? error.message : "Screens could not be listed." });
+      reply(packet, { ok: false, message: error instanceof Error ? error.message : i18n.t("ui.screensCouldNotBeListed") });
     }
   } else if (packet.type === "show") {
     const mode: StudioMode = packet.mode === "lower-third" ? "lower-third" : "fullscreen";

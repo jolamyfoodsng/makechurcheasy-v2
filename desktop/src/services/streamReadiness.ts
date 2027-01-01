@@ -5,6 +5,7 @@
  * so the headline, the Send button and every channel row always say the same thing.
  */
 
+import i18n from "../i18n";
 import {
   buildObsStreamServiceSettings,
   type BroadcastChannel,
@@ -86,7 +87,7 @@ export function getStreamReadiness({ profile, target, obs, service, checking, st
     : [];
   /** One of several channels is in OBS on its own. */
   const only = matched ? undefined : delivery.find(holdsChannel);
-  const where = included.length === 1 ? included[0].name : `${included.length} channels`;
+  const where = included.length === 1 ? included[0].name : i18n.t("ui.channels", { number: included.length });
 
   let state: StreamReadinessState;
   let headline: string;
@@ -94,19 +95,19 @@ export function getStreamReadiness({ profile, target, obs, service, checking, st
   let needsSend = false;
   if (checking) {
     state = "checking";
-    headline = "Checking OBS…";
+    headline = i18n.t("ui.checkingObs");
   } else if (!obs) {
     state = "offline";
-    headline = "Connect to OBS to see where your stream will go.";
+    headline = i18n.t("ui.connectToObsToSeeWhereYour");
     needsSend = delivery.length > 0 && !sent;
   } else if (delivery.length === 0 && !streaming) {
     state = "empty";
     headline = profile.channels.length === 0
-      ? "No channels yet."
-      : profile.channels.some((ch) => ch.enabled) ? "Add a stream key to go live." : "Turn on a channel to go live.";
+      ? i18n.t("ui.noChannelsYet")
+      : profile.channels.some((ch) => ch.enabled) ? i18n.t("ui.addAStreamKeyToGoLive") : i18n.t("ui.turnOnAChannelToGoLive");
   } else if (streaming && matched) {
     state = "live";
-    headline = `Live on ${where}.`;
+    headline = i18n.t("ui.liveOn", { where });
     tone = "ready";
   } else if (streaming) {
     state = "live-other";
@@ -115,18 +116,18 @@ export function getStreamReadiness({ profile, target, obs, service, checking, st
     needsSend = delivery.length > 0 && target?.mode === "cloud" && target.profileId === profile.id;
     headline = needsSend
       ? "You are live. Press Send to OBS to update your channels; the stream keeps running."
-      : "You are live with a different setup. Stop the stream before you send this one.";
+      : i18n.t("ui.youAreLiveWithADifferentSetup");
   } else if (matched) {
     state = "ready";
-    headline = `OBS will stream to ${where}.`;
+    headline = i18n.t("ui.obsWillStreamTo", { where });
     tone = "ready";
   } else {
     state = "unsent";
     tone = "warning";
     needsSend = true;
     headline = only
-      ? `OBS only has ${only.name}. Press Send to OBS to include the rest.`
-      : `${delivery.length === 1 ? "This channel is" : "These channels are"} not in OBS yet. Press Send to OBS.`;
+      ? i18n.t("ui.obsOnlyHasPressSendToObs", { name: only.name })
+      : i18n.t("ui.notInObsYetPressSendTo", { value: delivery.length === 1 ? i18n.t("ui.thisChannelIs") : i18n.t("ui.theseChannelsAre") });
   }
 
   const rows: StreamReadiness["rows"] = {};
@@ -135,15 +136,15 @@ export function getStreamReadiness({ profile, target, obs, service, checking, st
       || state === "unsent" && only?.id === ch.id;
     const refused = sent?.destinations.find((d) => d.id === ch.id && !d.ok);
     if (!ch.enabled) rows[ch.id] = { text: "Off", tone: "muted", inObs: false };
-    else if (!ch.streamKey.trim()) rows[ch.id] = { text: "Stream key missing", tone: "error", inObs: false };
+    else if (!ch.streamKey.trim()) rows[ch.id] = { text: i18n.t("ui.streamKeyMissing"), tone: "error", inObs: false };
     else if (inObs) {
-      rows[ch.id] = { text: state === "live" ? "Receiving the stream" : state === "ready" ? "Ready" : "In OBS", tone: "ready", inObs: true };
+      rows[ch.id] = { text: state === "live" ? i18n.t("ui.receivingTheStream") : state === "ready" ? "Ready" : "In OBS", tone: "ready", inObs: true };
     } else if (refused && matched && state !== "offline" && state !== "checking") {
-      rows[ch.id] = { text: refused.reason || "Not included", tone: "error", inObs: false };
+      rows[ch.id] = { text: refused.reason || i18n.t("ui.notIncluded"), tone: "error", inObs: false };
     } else if (state === "checking" || state === "offline") {
-      rows[ch.id] = { text: "Waiting for OBS", tone: "muted", inObs: false };
-    } else if (matched) rows[ch.id] = { text: "Not included", tone: "muted", inObs: false };
-    else rows[ch.id] = { text: "Not sent yet", tone: "muted", inObs: false };
+      rows[ch.id] = { text: i18n.t("ui.waitingForObs"), tone: "muted", inObs: false };
+    } else if (matched) rows[ch.id] = { text: i18n.t("ui.notIncluded"), tone: "muted", inObs: false };
+    else rows[ch.id] = { text: i18n.t("ui.notSentYet"), tone: "muted", inObs: false };
   }
 
   return {

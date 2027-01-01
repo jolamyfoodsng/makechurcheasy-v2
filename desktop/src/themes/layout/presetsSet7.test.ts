@@ -20,4 +20,8 @@ describe("seventh reference set (Royal Purple Word)", () => {
       expect(existsSync(resolve(__dirname, "../../../public", url.slice(1))), url).toBe(true);
     }
   });
+
+  it("keeps real church details out of every built-in theme", () => {
+    expect(JSON.stringify(LAYOUT_PRESET_THEMES)).not.toMatch(/odewale|saviours|revayah|rivers-camp/i);
+  });
 });

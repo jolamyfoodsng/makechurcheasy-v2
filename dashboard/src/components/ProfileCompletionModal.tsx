@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { Globe2 } from "lucide-react";
 import { countries } from "@/lib/countries";
@@ -42,6 +43,7 @@ export function hasMissingProfileFields(user: { country?: string } | null): bool
 }
 
 export function ProfileCompletionModal() {
+  const say = useTranslations();
   const { mongoUser, refreshMongoUser } = useAuth();
   const [open, setOpen] = useState(false);
   const [country, setCountry] = useState("");
@@ -97,7 +99,7 @@ export function ProfileCompletionModal() {
       setOpen(false);
       resolvePendingCountrySelections();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to save. Please try again.");
+      setError(err instanceof Error ? err.message : say("ui.failedToSavePleaseTryAgain"));
     } finally {
       setSaving(false);
     }
@@ -123,26 +125,25 @@ export function ProfileCompletionModal() {
             <Globe2 className="h-5 w-5" aria-hidden="true" />
           </div>
           <h2 id="country-selection-title" className="mb-2 text-lg font-bold text-slate-900">
-            Choose your country
+            {say("ui.chooseYourCountry")}
           </h2>
           <p className="text-sm text-slate-500 leading-relaxed">
-            Select your country so we can show the correct currency and start
-            your payment securely. You only need to do this once.
+            {say("ui.selectYourCountrySoWeCanShow")}
           </p>
         </div>
 
         {/* Country selector */}
         <div className="mb-5">
           <label className="block text-sm font-semibold text-slate-700 mb-1.5">
-            Country <span className="text-red-500">*</span>
+            {say.rich("ui.country", { c1: (chunks) => <span className="text-red-500">{chunks}</span> })}
           </label>
           <select
             value={country}
             onChange={(e) => setCountry(e.target.value)}
-            aria-label="Country"
+            aria-label={say("ui.country2")}
             className="h-11 w-full appearance-none rounded-lg border border-slate-300 bg-slate-50 px-3.5 text-sm text-slate-900 outline-none transition-colors focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
           >
-            <option value="" disabled>Select your country...</option>
+            <option value="" disabled>{say("ui.selectYourCountry")}</option>
             {countries.map((c) => (
               <option key={c.code} value={c.code}>{c.name}</option>
             ))}
@@ -166,7 +167,7 @@ export function ProfileCompletionModal() {
             : "cursor-not-allowed bg-slate-300"
             }`}
         >
-          {saving ? "Saving..." : "Save & Continue"}
+          {saving ? "Saving..." : say("ui.saveContinue")}
         </button>
       </div>
     </div>

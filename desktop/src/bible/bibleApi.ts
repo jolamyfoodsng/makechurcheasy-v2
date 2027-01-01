@@ -12,6 +12,7 @@
  * API base: https://versecast-bible-api.solitary-credit-34b2.workers.dev
  */
 
+import i18n from "../i18n";
 import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
 import { BIBLE_API_BASE } from "./bibleApiConfig";
 import { BIBLE_BOOKS } from "./types";
@@ -145,7 +146,7 @@ export async function searchCatalog(
     res = await apiFetch(url.toString(), { headers: versionHeaders() });
   } catch (err) {
     throw new Error(
-      "Unable to reach the Bible catalog server. Please check your internet connection and try again."
+      i18n.t("ui.bibleCatalogUnreachable")
     );
   }
   if (!res.ok) throw new Error(`Catalog search failed (${res.status}). Please try again later.`);
@@ -217,7 +218,7 @@ export async function getCatalogBible(id: string): Promise<CatalogBible> {
     res = await apiFetch(`${API_BASE}/bibles/${id}`, { headers: versionHeaders() });
   } catch (err) {
     throw new Error(
-      "Unable to reach the Bible catalog server. Please check your internet connection and try again."
+      i18n.t("ui.bibleCatalogUnreachable")
     );
   }
   if (!res.ok) throw new Error(`Failed to fetch Bible details (${res.status}). Please try again later.`);
@@ -234,7 +235,7 @@ async function getDownloadUrl(id: string): Promise<string> {
     res = await apiFetch(`${API_BASE}/bibles/${id}/download`, { headers: versionHeaders() });
   } catch (err) {
     throw new Error(
-      "Unable to reach the download server. Please check your internet connection and try again."
+      i18n.t("ui.bibleDownloadUnreachable")
     );
   }
   if (!res.ok)

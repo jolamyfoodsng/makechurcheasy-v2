@@ -10,6 +10,7 @@ import {
 import { useTranslations } from "next-intl";
 
 export default function Invoice() {
+  const say = useTranslations();
   const t = useTranslations();
   return (
     <div className="p-4 md:p-8 max-w-5xl mx-auto w-full flex flex-col min-h-full pb-16">
@@ -35,7 +36,7 @@ export default function Invoice() {
                   <div className="w-8 h-8 bg-blue-600 rounded flex items-center justify-center text-white">
                     <Church className="w-5 h-5" />
                   </div>
-                  <span className="text-xl font-bold text-blue-600 tracking-tight">EasyBible Mount</span>
+                  <span className="text-xl font-bold text-blue-600 tracking-tight">{say("ui.easybibleMount")}</span>
                 </div>
                 <h2 className="text-3xl font-black text-slate-900">{t("invoice.invoiceNumber")}</h2>
                 <p className="text-sm font-medium text-slate-500 mt-1">{t("invoice.issuedOn")}</p>
@@ -85,7 +86,7 @@ export default function Invoice() {
                   <tbody>
                     <tr className="border-b border-slate-100">
                       <td className="py-6">
-                        <p className="font-bold text-sm text-slate-900 mb-1">Growth Plan - Monthly</p>
+                        <p className="font-bold text-sm text-slate-900 mb-1">{say("ui.growthPlanMonthly")}</p>
                         <p className="text-xs font-medium text-slate-500">{t("invoice.billingPeriod")}</p>
                       </td>
                       <td className="py-6 text-center text-sm font-medium text-slate-700">1</td>
@@ -121,7 +122,7 @@ export default function Invoice() {
             <h3 className="text-lg font-bold text-slate-900 mb-6">{t("invoice.summary")}</h3>
             <div className="space-y-4">
               <div className="flex justify-between text-sm font-medium">
-                <span className="text-slate-600">Growth Plan - Monthly</span>
+                <span className="text-slate-600">{say("ui.growthPlanMonthly")}</span>
                 <span className="text-slate-900">$19.00</span>
               </div>
               <div className="flex justify-between text-sm font-medium">

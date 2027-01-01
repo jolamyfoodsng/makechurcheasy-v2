@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 export type VoiceBibleStatus =
   | "idle"
   | "listening"
@@ -29,17 +30,17 @@ export const DETECTION_SPEED_CONFIG: Record<DetectionSpeed, {
     minWords: 3,
     debounceMs: 120,
     requireSentenceBoundary: true,
-    label: "Sharp",
+    get label() { return i18n.t("ui.sharp"); },
     icon: "",
-    description: "Line-by-line completed sentence scripture search",
+    get description() { return i18n.t("ui.lineByLineCompletedSentenceScriptureSearch"); },
   },
   accurate: {
     minWords: 5,
     debounceMs: 350,
     requireSentenceBoundary: true,
-    label: "Best",
+    get label() { return i18n.t("ui.best"); },
     icon: "",
-    description: "Best scripture search profile",
+    get description() { return i18n.t("ui.bestScriptureSearchProfile"); },
   },
 };
 
@@ -87,10 +88,10 @@ export type MatchSource = "alias" | "keyword" | "embedding" | "fuzzy";
 
 /** Human-readable label and color for each match source */
 export const MATCH_SOURCE_LABEL: Record<MatchSource, { label: string; color: string }> = {
-  alias: { label: "Alias Match", color: "#4caf50" },
-  keyword: { label: "Keyword Match", color: "#2196f3" },
-  embedding: { label: "Semantic Match", color: "#ff9800" },
-  fuzzy: { label: "Possible Match", color: "#9e9e9e" },
+  alias: { get label() { return i18n.t("ui.aliasMatch"); }, color: "#4caf50" },
+  keyword: { get label() { return i18n.t("ui.keywordMatch"); }, color: "#2196f3" },
+  embedding: { get label() { return i18n.t("ui.semanticMatch"); }, color: "#ff9800" },
+  fuzzy: { get label() { return i18n.t("ui.possibleMatch2"); }, color: "#9e9e9e" },
 };
 
 export interface VoiceBibleCandidate {

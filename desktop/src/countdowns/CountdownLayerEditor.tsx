@@ -5,6 +5,8 @@
  * (length, warning times, texts). One design works for countdowns, count-ups,
  * clocks and rundown timers; the preview bar lets you try each.
  */
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Download, Link2, Pause, Play, Redo2, Save, Send, Undo2 } from "../components/icons/NativeIcons";
 import ThemeLayoutPreview from "../themes/layout/ThemeLayoutPreview";
@@ -66,6 +68,7 @@ function DurationInput({ value, onCommit, allowZero }: { value: number; onCommit
 }
 
 export default function CountdownLayerEditor({ design, onChange, onExport }: Props) {
+  const { t: tr } = useTranslation();
   const layout = design.layout;
   const [tab, setTab] = useState<Tab>("design");
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -147,7 +150,7 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
         title: design.text.title,
         subtitle: design.text.subtitle,
         name: design.text.title,
-        speaker: "Speaker name",
+        speaker: i18n.t("ui.speakerName"),
         message: design.message?.text ?? "",
         now: clock,
       }),
@@ -237,11 +240,11 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
 
   const handleObs = async (live: boolean) => {
     try {
-      if (!obsService.isConnected) throw new Error("OBS is not connected. Connect OBS first (top bar), then try again.");
+      if (!obsService.isConnected) throw new Error(i18n.t("ui.obsIsNotConnectedConnectObsFirst"));
       await sendCountdownToObs(design, live, { paused: false, remaining: duration });
-      flash(live ? "Added to OBS Program. It is counting down now." : "Added to OBS Preview. It is counting down now.");
+      flash(live ? tr("ui.addedToObsProgramItIsCounting") : tr("ui.addedToObsPreviewItIsCounting"));
     } catch (err) {
-      flash(err instanceof Error ? err.message : "Could not reach OBS.");
+      flash(err instanceof Error ? err.message : tr("ui.couldNotReachObs"));
     }
   };
 
@@ -251,17 +254,17 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
       const payload = attachLayoutMode({ config: design, baseUrl, timestamp: Date.now(), sync: { paused: false, remaining: duration }, reveal: true });
       const url = `${baseUrl}/countdown-overlay.html#data=${encodeURIComponent(JSON.stringify(payload))}`;
       await navigator.clipboard.writeText(url);
-      flash("Link copied. In OBS add a Browser source and paste it as the URL (1920×1080).");
+      flash(tr("ui.linkCopiedInObsAddABrowser"));
     } catch {
-      flash("Could not copy the link.");
+      flash(tr("ui.couldNotCopyTheLink"));
     }
   };
 
   const levelButtons: Array<{ label: string; seconds: number | null }> = [
-    { label: "Normal", seconds: duration },
-    { label: "Warning", seconds: yellow > 0 ? yellow : null },
-    { label: "Almost up", seconds: red > 0 ? red : null },
-    { label: "Time's up", seconds: 0 },
+    { label: tr("ui.normal"), seconds: duration },
+    { label: tr("ui.warning"), seconds: yellow > 0 ? yellow : null },
+    { label: tr("ui.almostUp"), seconds: red > 0 ? red : null },
+    { label: tr("ui.timeSUp"), seconds: 0 },
   ];
 
   return (
@@ -272,17 +275,17 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
           <input
             value={design.title}
             onChange={(e) => onChange({ title: e.target.value })}
-            placeholder="Countdown name…"
+            placeholder={tr("ui.countdownName")}
             style={{ background: "transparent", border: "none", fontSize: 15, fontWeight: 700, color: "var(--text-primary)", outline: "none", minWidth: 160, flex: "1 1 160px" }}
           />
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
-            <button type="button" style={{ ...btn, opacity: undoStack.length ? 1 : 0.4 }} disabled={!undoStack.length} onClick={undo} title="Undo"><Undo2 size={14} /></button>
-            <button type="button" style={{ ...btn, opacity: redoStack.length ? 1 : 0.4 }} disabled={!redoStack.length} onClick={redo} title="Redo"><Redo2 size={14} /></button>
-            <button type="button" style={btn} onClick={handleSave}><Save size={14} /> {saved ? "Saved" : "Save"}</button>
-            <button type="button" style={btn} onClick={onExport} title="Save this countdown as a file you can import on another computer"><Download size={14} /> Export</button>
-            <button type="button" style={btn} onClick={handleCopyLink} title="Copy a link to paste into an OBS Browser source"><Link2 size={14} /> Copy OBS link</button>
-            <button type="button" style={btn} onClick={() => handleObs(false)} title="Add to the OBS Preview scene"><Send size={14} /> To OBS Preview</button>
-            <button type="button" style={{ ...btn, background: "var(--primary)", border: "none", color: "#fff" }} onClick={() => handleObs(true)} title="Add to the live OBS Program scene"><Send size={14} /> To OBS Program</button>
+            <button type="button" style={{ ...btn, opacity: undoStack.length ? 1 : 0.4 }} disabled={!undoStack.length} onClick={undo} title={tr("ui.undo")}><Undo2 size={14} /></button>
+            <button type="button" style={{ ...btn, opacity: redoStack.length ? 1 : 0.4 }} disabled={!redoStack.length} onClick={redo} title={tr("ui.redo")}><Redo2 size={14} /></button>
+            <button type="button" style={btn} onClick={handleSave}><Save size={14} /> {saved ? tr("ui.saved") : tr("ui.save")}</button>
+            <button type="button" style={btn} onClick={onExport} title={tr("ui.saveThisCountdownAsAFileYou")}><Download size={14} /> {tr("ui.export")}</button>
+            <button type="button" style={btn} onClick={handleCopyLink} title={tr("ui.copyALinkToPasteIntoAn")}><Link2 size={14} /> {tr("ui.copyObsLink")}</button>
+            <button type="button" style={btn} onClick={() => handleObs(false)} title={tr("ui.addToTheObsPreviewScene")}><Send size={14} /> {tr("ui.toObsPreview")}</button>
+            <button type="button" style={{ ...btn, background: "var(--primary)", border: "none", color: "#fff" }} onClick={() => handleObs(true)} title={tr("ui.addToTheLiveObsProgramScene")}><Send size={14} /> {tr("ui.toObsProgram")}</button>
           </div>
         </div>
 
@@ -321,9 +324,9 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
 
         {/* Preview bar */}
         <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", padding: "10px 16px", borderTop: "1px solid var(--border)", background: "var(--surface)", flexShrink: 0 }}>
-          <button type="button" style={btn} onClick={() => setPlaying((p) => !p)}>{playing ? <><Pause size={14} /> Pause</> : <><Play size={14} /> Preview</>}</button>
+          <button type="button" style={btn} onClick={() => setPlaying((p) => !p)}>{playing ? <><Pause size={14} /> {tr("ui.pause")}</> : <><Play size={14} /> {tr("ui.preview")}</>}</button>
           <div style={{ display: "flex", gap: 4 }}>
-            {([["countdown", "Countdown"], ["countup", "Count up"], ["timeofday", "Clock"]] as Array<[RundownTimerKind, string]>).map(([k, label]) => (
+            {([["countdown", i18n.t("ui.countdown")], ["countup", i18n.t("ui.countUp")], ["timeofday", i18n.t("ui.clock")]] as Array<[RundownTimerKind, string]>).map(([k, label]) => (
               <button key={k} type="button" onClick={() => setKind(k)} style={{ ...btn, padding: "6px 10px", background: kind === k ? "var(--primary-soft)" : "transparent", borderColor: kind === k ? "var(--primary)" : "var(--border)" }}>{label}</button>
             ))}
           </div>
@@ -336,7 +339,7 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
                 value={Math.min(value, duration)}
                 onChange={(e) => { setPlaying(false); setValue(Number(e.target.value)); }}
                 style={{ flex: "1 1 160px", minWidth: 120 }}
-                aria-label="Preview time"
+                aria-label={tr("ui.previewTime")}
               />
               <div style={{ display: "flex", gap: 4 }}>
                 {levelButtons.map((l) => (
@@ -353,7 +356,7 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
       {/* ── Right panel ── */}
       <div style={{ width: 340, flexShrink: 0, borderLeft: "1px solid var(--border)", background: "var(--surface)", display: "flex", flexDirection: "column", overflow: "hidden" }}>
         <div style={{ display: "flex", gap: 3, padding: 8, borderBottom: "1px solid var(--border)", flexShrink: 0 }}>
-          {([["design", "Design"], ["timer", "Timer & text"]] as Array<[Tab, string]>).map(([k, label]) => (
+          {([["design", i18n.t("ui.design")], ["timer", i18n.t("ui.timerText")]] as Array<[Tab, string]>).map(([k, label]) => (
             <button key={k} type="button" onClick={() => setTab(k)}
               style={{ flex: 1, padding: "8px 0", borderRadius: 6, fontSize: 12, fontWeight: 600, border: "none", cursor: "pointer", background: tab === k ? "var(--surface-raised)" : "transparent", color: tab === k ? "var(--text-primary)" : "var(--text-muted)" }}>
               {label}
@@ -373,49 +376,49 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
           ) : (
             <>
               <label style={field}>
-                <span>Title</span>
+                <span>{tr("ui.title")}</span>
                 <input style={input} value={design.text.title} onChange={(e) => onChange({ text: { ...design.text, title: e.target.value } })} />
               </label>
               <label style={field}>
-                <span>Subtitle</span>
+                <span>{tr("ui.subtitle")}</span>
                 <input style={input} value={design.text.subtitle} onChange={(e) => onChange({ text: { ...design.text, subtitle: e.target.value } })} />
               </label>
               <label style={field}>
-                <span>Message (optional)</span>
-                <input style={input} value={design.message?.text ?? ""} placeholder="Shown where a layer displays “Message”"
+                <span>{tr("ui.messageOptional")}</span>
+                <input style={input} value={design.message?.text ?? ""} placeholder={tr("ui.shownWhereALayerDisplaysMessage")}
                   onChange={(e) => onChange({ message: { text: e.target.value, color: design.message?.color ?? "#ffffff", position: design.message?.position } })} />
               </label>
-              <div style={{ ...field, marginBottom: 6 }}><span>Length (min:sec, or h:mm:ss)</span></div>
+              <div style={{ ...field, marginBottom: 6 }}><span>{tr("ui.lengthMinSecOrHMmSs")}</span></div>
               <div style={{ marginBottom: 12 }}>
                 <DurationInput value={design.timer.durationSeconds} onCommit={(s) => onChange({ timer: { ...design.timer, mode: "fixed-duration", durationSeconds: s, showHours: s >= 3600 } })} />
               </div>
-              <div style={{ ...field, marginBottom: 6 }}><span>Turn yellow when this much time is left (0 = off)</span></div>
+              <div style={{ ...field, marginBottom: 6 }}><span>{tr("ui.turnYellowWhenThisMuchTimeIs")}</span></div>
               <div style={{ marginBottom: 12 }}>
                 <DurationInput allowZero value={yellow} onCommit={(s) => onChange({ warnYellowSeconds: s })} />
               </div>
-              <div style={{ ...field, marginBottom: 6 }}><span>Turn red when this much time is left (0 = off)</span></div>
+              <div style={{ ...field, marginBottom: 6 }}><span>{tr("ui.turnRedWhenThisMuchTimeIs")}</span></div>
               <div style={{ marginBottom: 12 }}>
                 <DurationInput allowZero value={red} onCommit={(s) => onChange({ warnRedSeconds: s })} />
               </div>
               <p style={{ fontSize: 12, color: "var(--text-muted)", lineHeight: 1.5, marginBottom: 14 }}>
-                Parts of the design change colour at these times when “Follows timer level” is on for that layer (Design tab).
+                {tr("ui.partsOfTheDesignChangeColourAt")}
               </p>
               <label style={field}>
-                <span>When it reaches zero</span>
+                <span>{tr("ui.whenItReachesZero")}</span>
                 <select
                   style={{ ...input, appearance: "none" }}
                   value={design.obs.autoAction}
                   onChange={(e) => onChange({ obs: { ...design.obs, autoAction: e.target.value as CountdownConfig["obs"]["autoAction"] } })}
                 >
-                  <option value="none">Do nothing</option>
-                  <option value="switch-scene">Switch OBS scene</option>
-                  <option value="hide-countdown">Hide countdown</option>
+                  <option value="none">{tr("ui.doNothing2")}</option>
+                  <option value="switch-scene">{tr("ui.switchObsScene2")}</option>
+                  <option value="hide-countdown">{tr("ui.hideCountdown2")}</option>
                 </select>
               </label>
               {design.obs.autoAction === "switch-scene" && (
                 <label style={field}>
-                  <span>Scene name</span>
-                  <input style={input} value={design.obs.autoActionScene} placeholder="Main Scene"
+                  <span>{tr("ui.sceneName")}</span>
+                  <input style={input} value={design.obs.autoActionScene} placeholder={tr("ui.mainScene")}
                     onChange={(e) => onChange({ obs: { ...design.obs, autoActionScene: e.target.value } })} />
                 </label>
               )}

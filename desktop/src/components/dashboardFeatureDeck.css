@@ -2,12 +2,12 @@
 
 .dashboard-feature-deck {
   display: grid;
-  grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr);
-  grid-template-rows: minmax(min-content, 1fr) minmax(176px, 1fr);
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-rows: auto auto minmax(208px, 1fr);
   gap: 12px;
   /* A target height from the window; the rows grow past it rather than clip their content. */
   min-height: var(--deck-height, 560px);
-  margin-bottom: 24px;
+  margin-bottom: 12px;
 }
 
 /* ── Verse AI: the wide card ── */
@@ -20,11 +20,11 @@
   min-height: 0;
   padding: 24px 32px;
   overflow: hidden;
-  border: 1px solid var(--primary-soft-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-lg);
   background:
     radial-gradient(ellipse 55% 110% at 78% 50%, rgba(var(--primary-rgb), 0.16), transparent 70%),
-    color-mix(in srgb, var(--primary) 5%, var(--surface));
+    var(--surface);
 }
 
 .deck-hero__copy {
@@ -41,23 +41,8 @@
   gap: 12px;
 }
 
-.deck-hero__icon {
-  flex-shrink: 0;
-  width: 36px;
-  height: 36px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--primary-soft-border);
-  border-radius: var(--radius);
-  background: var(--primary-soft);
-  color: var(--accent-blue);
-}
-
 .deck-hero__title {
   margin: 0;
-  padding-left: 12px;
-  border-left: 1px solid var(--border);
   font-size: 18px;
   font-weight: 700;
   color: var(--text-primary);
@@ -131,14 +116,24 @@
 }
 
 .deck-verse__badge {
-  display: inline-block;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   padding: 2px 8px;
-  border: 1px solid var(--primary-soft-border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
-  background: var(--primary-soft);
+  background: var(--surface-raised);
   font-size: 12px;
   font-weight: 600;
-  color: var(--accent-blue);
+  color: var(--text-primary);
+}
+
+.deck-verse__badge::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--success);
 }
 
 .deck-verse__ref {
@@ -174,52 +169,83 @@
   color: var(--text-primary);
 }
 
-/* ── Broadcast Graphics ── */
-.deck-graphics {
-  display: grid;
-  grid-template-columns: minmax(0, 0.7fr) minmax(0, 1.3fr);
-  min-height: 0;
-  overflow: hidden;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--surface);
-}
-
-.deck-graphics__copy {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 8px;
-  min-width: 0;
-  padding: 24px;
-}
-
-.deck-graphics__icon {
-  display: flex;
-  color: var(--accent-blue);
-}
-
-.deck-graphics__title {
-  margin: 4px 0 0;
-  font-size: 22px;
+/* ── Quick access ── */
+.deck-heading {
+  grid-column: 1 / -1;
+  margin: 12px 0 0;
+  font-size: 18px;
   font-weight: 700;
   line-height: 1.2;
   color: var(--text-primary);
 }
 
+/* Icon squares are neutral; only Verse AI, the main feature, carries the accent. */
+.deck-tile {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+}
+
+.deck-tile--accent {
+  border-color: var(--primary-soft-border);
+  background: var(--primary-soft);
+  color: var(--accent-blue);
+}
+
+/* ── Broadcast Graphics: the whole card opens the page ── */
+.deck-graphics {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  min-width: 0;
+  min-height: 0;
+  padding: 16px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: inherit;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color var(--transition);
+}
+
+.deck-graphics:hover {
+  border-color: var(--border-strong);
+}
+
+.deck-graphics:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+
+.deck-graphics__head {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
 .deck-graphics__tagline {
-  margin: 0 0 8px;
-  max-width: 28ch;
-  font-size: 14px;
-  line-height: 1.5;
+  font-size: 13px;
+  line-height: 1.45;
   color: var(--text-secondary);
 }
 
 /* A still picture of real templates from the Template Library: dark and light versions follow the app theme. */
 .deck-stage {
+  flex: 1 1 auto;
+  display: block;
   min-width: 0;
-  min-height: 0;
+  min-height: 112px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
   background: var(--surface-raised) url("../assets/dashboard/graphics-templates-dark.jpg") left top / cover no-repeat;
 }
 
@@ -275,12 +301,6 @@ html.light .deck-stage {
   outline-offset: -2px;
 }
 
-.deck-link__icon {
-  flex-shrink: 0;
-  display: flex;
-  color: var(--accent-blue);
-}
-
 .deck-link__copy {
   flex: 1;
   min-width: 0;
@@ -298,8 +318,8 @@ html.light .deck-stage {
 .deck-link__note {
   display: none;
   overflow: hidden;
-  font-size: 12px;
-  color: var(--text-muted);
+  font-size: 13px;
+  color: var(--text-secondary);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -362,17 +382,6 @@ html.light .deck-stage {
   border-color: var(--border-strong);
 }
 
-.deck-btn--soft {
-  border-color: var(--primary-soft-border);
-  background: var(--primary-soft);
-  color: var(--accent-blue);
-}
-
-.deck-btn--soft:hover {
-  border-color: var(--primary);
-  background: var(--primary-soft);
-}
-
 .deck-icon-btn {
   width: 34px;
   height: 34px;
@@ -420,12 +429,9 @@ html.light .deck-stage {
   height: 104px;
 }
 
-.dashboard-feature-deck[data-roomy="false"] .deck-graphics__copy {
-  padding: 16px;
-}
-
-.dashboard-feature-deck[data-roomy="false"] .deck-graphics__icon {
-  display: none;
+.dashboard-feature-deck[data-roomy="false"] .deck-graphics {
+  gap: 12px;
+  padding: 12px 16px;
 }
 
 /* ── Narrow page: one column that scrolls with the rest of the page ── */
@@ -442,10 +448,6 @@ html.light .deck-stage {
 
 .dashboard-feature-deck[data-layout="stack"] .deck-hero__tagline {
   font-size: 28px;
-}
-
-.dashboard-feature-deck[data-layout="stack"] .deck-graphics {
-  grid-template-columns: minmax(0, 1fr);
 }
 
 .dashboard-feature-deck[data-layout="stack"] .deck-stage {
@@ -466,11 +468,18 @@ html.light .deck-stage {
   border-top: 1px solid var(--border);
 }
 
-.deck-usage__icon { flex: 0 0 auto; color: var(--accent-blue); }
+.deck-usage__icon { flex: 0 0 auto; color: var(--text-secondary); }
 
 .deck-usage__time { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
 
 .deck-usage__row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+
+/* Nothing to measure: each value sits beside its label. */
+.deck-usage--unlimited .deck-usage__time { flex: 1 1 0; }
+.deck-usage--unlimited .deck-usage__row { justify-content: flex-start; }
+.deck-usage--unlimited .deck-usage__credits { flex: 1 1 0; flex-direction: row; align-items: baseline; gap: 12px; }
+.deck-usage--unlimited .deck-usage__value,
+.deck-usage--unlimited .deck-usage__credit-value { font-size: 14px; }
 
 .deck-usage__label { font-size: 13px; color: var(--text-secondary); }
 
@@ -501,10 +510,10 @@ html.light .deck-stage {
   height: var(--control-height);
   margin-left: auto;
   padding: 0 16px;
-  border: 1px solid var(--primary);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: transparent;
-  color: var(--accent-blue);
+  color: var(--text-primary);
   font: inherit;
   font-size: 14px;
   font-weight: 600;
@@ -512,7 +521,7 @@ html.light .deck-stage {
   transition: background var(--transition), color var(--transition);
 }
 
-.deck-usage__add:hover { background: var(--primary); color: #ffffff; }
+.deck-usage__add:hover { background: var(--surface-hover); }
 .deck-usage__add:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
 
 .dashboard-feature-deck[data-layout="stack"] .deck-usage { flex-wrap: wrap; }

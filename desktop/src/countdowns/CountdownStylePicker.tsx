@@ -2,6 +2,8 @@
  * CountdownStylePicker — "Choose a style" gallery for new countdowns.
  * Every style is a layer design the user can edit freely afterwards.
  */
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useMemo, useState } from "react";
 import { Lock, X } from "../components/icons/NativeIcons";
 import ThemeLayoutPreview from "../themes/layout/ThemeLayoutPreview";
@@ -19,7 +21,7 @@ interface Props {
 
 function Thumb({ preset }: { preset: CountdownPreset }) {
   const content = useMemo(
-    () => buildCountdownContent({ ...preset.sample, speaker: "Speaker name" }),
+    () => buildCountdownContent({ ...preset.sample, speaker: i18n.t("ui.speakerName") }),
     [preset],
   );
   return (
@@ -30,13 +32,14 @@ function Thumb({ preset }: { preset: CountdownPreset }) {
 }
 
 export default function CountdownStylePicker({ onPick, onClose, designLimit }: Props) {
+  const { t: tr } = useTranslation();
   const [askUpgrade, setAskUpgrade] = useState(false);
   const isLocked = (preset: CountdownPreset) => isCountdownPresetLocked(preset.id, designLimit);
   return (
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Choose a countdown style"
+      aria-label={tr("ui.chooseACountdownStyle")}
       onClick={onClose}
       style={{ position: "fixed", inset: 0, zIndex: 200, background: "rgba(5,8,16,0.72)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}
     >
@@ -46,10 +49,10 @@ export default function CountdownStylePicker({ onPick, onClose, designLimit }: P
       >
         <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", padding: "16px 20px", borderBottom: "1px solid var(--border)" }}>
           <div>
-            <div style={{ fontSize: 17, fontWeight: 750, color: "var(--text-primary)" }}>Choose a style</div>
-            <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>Every style is fully editable — move, resize, recolour and animate each part, then add it to OBS.</div>
+            <div style={{ fontSize: 17, fontWeight: 750, color: "var(--text-primary)" }}>{tr("ui.chooseAStyle")}</div>
+            <div style={{ fontSize: 13, color: "var(--text-muted)", marginTop: 2 }}>{tr("ui.everyStyleIsFullyEditableMoveResize")}</div>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" style={{ background: "transparent", border: "none", color: "var(--text-secondary)", cursor: "pointer", padding: 6 }}>
+          <button type="button" onClick={onClose} aria-label={tr("ui.close")} style={{ background: "transparent", border: "none", color: "var(--text-secondary)", cursor: "pointer", padding: 6 }}>
             <X size={18} />
           </button>
         </div>
@@ -68,7 +71,7 @@ export default function CountdownStylePicker({ onPick, onClose, designLimit }: P
                 {preset.name}
                 {isLocked(preset) && (
                   <span style={{ display: "inline-flex", alignItems: "center", gap: 4, marginLeft: "auto", fontSize: 12, fontWeight: 600, color: "var(--text-secondary)" }}>
-                    <Lock size={12} /> Growth plan
+                    <Lock size={12} /> {tr("ui.growthPlan2")}
                   </span>
                 )}
               </div>
@@ -80,17 +83,17 @@ export default function CountdownStylePicker({ onPick, onClose, designLimit }: P
             onClick={() => onPick("classic")}
             style={{ textAlign: "left", background: "var(--surface-raised)", border: "1px dashed var(--border-strong)", borderRadius: 12, padding: 10, cursor: "pointer", color: "var(--text-primary)", display: "flex", flexDirection: "column", justifyContent: "center" }}
           >
-            <div style={{ fontSize: 14, fontWeight: 700 }}>Classic countdown</div>
-            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4, lineHeight: 1.4 }}>Simple ring and timer text with a picture or video background.</div>
+            <div style={{ fontSize: 14, fontWeight: 700 }}>{tr("ui.classicCountdown")}</div>
+            <div style={{ fontSize: 12, color: "var(--text-muted)", marginTop: 4, lineHeight: 1.4 }}>{tr("ui.simpleRingAndTimerTextWithA")}</div>
           </button>
         </div>
         <PlanLimitModal
           open={askUpgrade}
           onClose={() => setAskUpgrade(false)}
-          title="This design is locked"
+          title={tr("ui.thisDesignIsLocked")}
           message={lockedTimeDesignMessage("countdown", designLimit)}
           requiredPlan="growth"
-          benefit="Every countdown and clock design"
+          benefit={i18n.t("ui.everyCountdownAndClockDesign")}
           reason="countdown_design_locked"
         />
       </div>

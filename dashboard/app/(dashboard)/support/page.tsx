@@ -162,6 +162,7 @@ function SupportAction({
 }
 
 export default function SupportPage() {
+  const say = useTranslations();
   const t = useTranslations("support");
   const [openFAQ, setOpenFAQ] = useState<string | null>(FAQS[0]?.questionKey ?? null);
   const [activeGuide, setActiveGuide] = useState<GuideKey | null>(null);
@@ -250,7 +251,7 @@ export default function SupportPage() {
         <div className="flex flex-wrap items-center gap-x-6 gap-y-1 md:ml-auto">
           <a href={`mailto:${SUPPORT_EMAIL}`} className={stripLink}>
             <Mail className="h-5 w-5" aria-hidden="true" />
-            Email
+            {say("ui.email")}
           </a>
           <a href={COMMUNITY_URL} target="_blank" rel="noopener noreferrer" className={stripLink}>
             <MessageCircle className="h-5 w-5 text-emerald-600" aria-hidden="true" />

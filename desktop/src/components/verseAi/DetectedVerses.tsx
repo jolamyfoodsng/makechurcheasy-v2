@@ -1,4 +1,5 @@
 /** DetectedVerses.tsx — the verses Verse AI heard, newest first. Click one to hold it in the preview. */
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { BookOpen, X } from "../icons/NativeIcons";
 import type { VoiceBibleCandidate } from "../../services/voiceBibleTypes";
@@ -17,6 +18,7 @@ export default function DetectedVerses({ verses, latestKey, shownKey, onScreenKe
   onPick: (verse: VoiceBibleCandidate) => void;
   onRemove: (verse: VoiceBibleCandidate) => void;
 }) {
+  const { t: tr } = useTranslation();
   const hasShown = verses.some((verse) => verseKey(verse) === shownKey);
   return (
     <section className="vai-panel vai-detected" aria-labelledby="vai-detected-title">
@@ -44,12 +46,12 @@ export default function DetectedVerses({ verses, latestKey, shownKey, onScreenKe
                     <strong>{verse.label}</strong>
                     <span className="vai-tag">{verse.translation || "KJV"}</span>
                     {key === latestKey && <span className="vai-tag vai-tag--accent">{latestLabel}</span>}
-                    {key === onScreenKey && <span className="vai-tag vai-tag--live">On output</span>}
-                    <span className="vai-verse__score">{Math.round(verse.confidence * 100)}% match</span>
+                    {key === onScreenKey && <span className="vai-tag vai-tag--live">{tr("ui.onOutput")}</span>}
+                    <span className="vai-verse__score">{Math.round(verse.confidence * 100)}{tr("ui.match")}</span>
                   </span>
                   <span className="vai-verse__text">{verse.snippet}</span>
                 </button>
-                <button type="button" className="vai-icon-btn" onClick={() => onRemove(verse)} aria-label={`Remove ${verse.label}`} title="Remove from this list">
+                <button type="button" className="vai-icon-btn" onClick={() => onRemove(verse)} aria-label={tr("ui.remove2", { label: verse.label })} title={tr("ui.removeFromThisList2")}>
                   <X size={14} />
                 </button>
               </li>

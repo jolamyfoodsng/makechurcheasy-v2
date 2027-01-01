@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import {
   hydrateNativeDockSettings,
   readNativeDockSetting,
@@ -101,7 +102,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
 }> = [
   {
     id: "dock",
-    label: "Dock appearance and session",
+    get label() { return i18n.t("ui.dockAppearanceAndSession"); },
     keys: [
       { baseKey: "ocs-app-appearance", scope: "user" },
       { baseKey: "obs-church-studio.theme-preference", scope: "user" },
@@ -120,7 +121,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
   },
   {
     id: "bible",
-    label: "Bible text and Bible appearance",
+    get label() { return i18n.t("ui.bibleTextAndBibleAppearance"); },
     keys: [
       { baseKey: "ocs-dock-bible-preferences", scope: "user" },
       { baseKey: "ocs-dock-bible-ui-preferences", scope: "user" },
@@ -133,7 +134,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
   },
   {
     id: "worship",
-    label: "Lyrics and worship text",
+    get label() { return i18n.t("ui.lyricsAndWorshipText"); },
     keys: [
       { baseKey: "ocs-dock-worship-preferences", scope: "user" },
       { baseKey: "dock-worship-preferences", scope: "user" },
@@ -148,7 +149,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
   },
   {
     id: "notes",
-    label: "Notes and note appearance",
+    get label() { return i18n.t("ui.notesAndNoteAppearance"); },
     keys: [
       { baseKey: "ocs-dock-notes-v1", scope: "user" },
       { baseKey: "ocs-dock-notes-v1-saved-at", scope: "user" },
@@ -158,7 +159,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
   },
   {
     id: "media",
-    label: "Media and text overlays",
+    get label() { return i18n.t("ui.mediaAndTextOverlays"); },
     keys: [
       { baseKey: "ocs-dock-media-preferences-v1", scope: "user" },
       { baseKey: "ocs-dock-media-library-v1", scope: "user" },
@@ -167,7 +168,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
   },
   {
     id: "ministry",
-    label: "Ministry ticker and lower thirds",
+    get label() { return i18n.t("ui.ministryTickerAndLowerThirds"); },
     keys: [
       { baseKey: "dock-ticker-messages", scope: "user" },
       { baseKey: "dock-ticker-settings", scope: "user" },
@@ -190,7 +191,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
   },
   {
     id: "multiview",
-    label: "Multi-View layouts and settings",
+    get label() { return i18n.t("ui.multiViewLayoutsAndSettings"); },
     keys: [
       { baseKey: "dock-mv-saved", scope: "user" },
       { baseKey: "dock-mv-layouts", scope: "user" },
@@ -205,7 +206,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
   },
   {
     id: "sermon",
-    label: "Sermon notes",
+    get label() { return i18n.t("ui.sermonNotes"); },
     keys: [
       { baseKey: "ocs-dock-sermon-items-v1", scope: "user" },
       { baseKey: "ocs-dock-sermon", scope: "user" },
@@ -217,7 +218,7 @@ const SECTION_DEFINITIONS: ReadonlyArray<{
   },
   {
     id: "pre-service",
-    label: "Pre-service plan",
+    get label() { return i18n.t("ui.preServicePlan"); },
     keys: [
       { baseKey: "preservice.plan", scope: "user" },
       { baseKey: "preservice.runtime", scope: "user" },
@@ -540,19 +541,19 @@ function normalizeApp(value: unknown): DockSessionExport["app"] {
 
 export function parseDockSessionJSON(jsonString: string): DockSessionExport {
   if (jsonString.length > 25 * 1024 * 1024) {
-    throw new Error("This Dock session file is too large to import.");
+    throw new Error(i18n.t("ui.thisDockSessionFileIsTooLarge"));
   }
   let parsed: unknown;
   try {
     parsed = JSON.parse(jsonString);
   } catch {
-    throw new Error("The selected file is not valid JSON.");
+    throw new Error(i18n.t("ui.theSelectedFileIsNotValidJson"));
   }
   if (!isRecord(parsed) || parsed._format !== DOCK_SESSION_FORMAT) {
-    throw new Error("This is not a MakeChurchEazy Dock session file.");
+    throw new Error(i18n.t("ui.thisIsNotAMakechurcheazyDockSession"));
   }
   if (parsed._version !== DOCK_SESSION_VERSION) {
-    throw new Error(`Unsupported Dock session version: ${String(parsed._version ?? "unknown")}.`);
+    throw new Error(i18n.t("ui.unsupportedDockSessionVersion", { value: String(parsed._version ?? "unknown") }));
   }
 
   return {
@@ -781,11 +782,11 @@ async function restoreWorshipSongs(
       }
     }
     if (skipped > 0) {
-      warnings.push(`${skipped} lyric record${skipped === 1 ? " was" : "s were"} skipped during import.`);
+      warnings.push(i18n.t("ui.lyricRecordsSkipped", { count: skipped }));
     }
     return restored;
   } catch {
-    warnings.push("Lyrics were included in the session file, but the worship library could not be updated.");
+    warnings.push(i18n.t("ui.lyricsWereIncludedInTheSessionFile"));
     return 0;
   }
 }
@@ -815,11 +816,11 @@ async function restoreCountdowns(
       }
     }
     if (skipped > 0) {
-      warnings.push(`${skipped} countdown record${skipped === 1 ? " was" : "s were"} skipped during import.`);
+      warnings.push(i18n.t("ui.countdownRecordsSkipped", { count: skipped }));
     }
     return restored;
   } catch {
-    warnings.push("Countdowns were included in the session file, but the countdown library could not be updated.");
+    warnings.push(i18n.t("ui.countdownsWereIncludedInTheSessionFile"));
     return 0;
   }
 }
@@ -850,7 +851,7 @@ async function restoreRecords(
         restored.media += 1;
       }
     } catch {
-      warnings.push("Media references were saved in the session file, but the local media library could not be updated.");
+      warnings.push(i18n.t("ui.mediaReferencesWereSavedInTheSession"));
     }
   }
 
@@ -880,7 +881,7 @@ async function restoreRecords(
         restored.mappings += 1;
       }
     } catch {
-      warnings.push("Multi-View settings were restored, but one or more saved layouts could not be updated.");
+      warnings.push(i18n.t("ui.multiViewSettingsWereRestoredButOne"));
     }
   }
 
@@ -904,7 +905,7 @@ export async function applyDockSession(
         writeStorageEntry(baseKey, entry, merge);
         storageEntryCount += 1;
       } catch {
-        warnings.push(`Could not restore ${baseKey}.`);
+        warnings.push(i18n.t("ui.couldNotRestore", { baseKey }));
       }
     }
   }
@@ -916,7 +917,7 @@ export async function applyDockSession(
       localStorage.setItem(key, raw);
       storageEntryCount += 1;
     } catch {
-      warnings.push(`Could not restore ${key}.`);
+      warnings.push(i18n.t("ui.couldNotRestore2", { key }));
     }
   }
 

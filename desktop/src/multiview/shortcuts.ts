@@ -1,3 +1,4 @@
+import i18n from "../i18n";
  /**
  * shortcuts.ts — Centralized Keyboard Shortcut Registry
  *
@@ -42,14 +43,14 @@ export const CATEGORY_LABELS: Record<ShortcutCategory, string> = {
   file: "File",
   edit: "Edit",
   selection: "Selection",
-  view: "View & Zoom",
-  canvas: "Canvas & Grid",
+  get view() { return i18n.t("ui.viewZoom"); },
+  get canvas() { return i18n.t("ui.canvasGrid"); },
   slots: "Slots",
-  alignment: "Alignment & Distribution",
+  get alignment() { return i18n.t("ui.alignmentDistribution"); },
   navigation: "Navigation",
   bible: "Bible",
   worship: "Worship",
-  quickmerge: "Quick Merge",
+  get quickmerge() { return i18n.t("ui.quickMerge"); },
 };
 
 // ---------------------------------------------------------------------------
@@ -142,98 +143,98 @@ export function tooltipWithShortcut(label: string, shortcutId: string): string {
 
 export const SHORTCUTS: readonly ShortcutDef[] = [
   // ── File ──
-  { id: "save", label: "Save", category: "file", keys: { meta: true, key: "s" }, editorOnly: true },
-  { id: "push-to-obs", label: "Push to OBS", category: "file", keys: { meta: true, shift: true, key: "p" }, editorOnly: true, description: "Push layout to OBS" },
-  { id: "export-layout", label: "Export Layout", category: "file", keys: { meta: true, key: "e" }, editorOnly: true, description: "Export current layout as JSON" },
-  { id: "import-layout", label: "Import Layout", category: "file", keys: { meta: true, key: "i" }, description: "Import a layout from JSON file" },
-  { id: "new-layout", label: "New Layout", category: "file", keys: { meta: true, key: "n" }, description: "Create a new blank layout" },
-  { id: "close-editor", label: "Close Editor", category: "file", keys: { meta: true, key: "w" }, editorOnly: true, description: "Save and return to dashboard" },
+  { id: "save", get label() { return i18n.t("ui.save"); }, category: "file", keys: { meta: true, key: "s" }, editorOnly: true },
+  { id: "push-to-obs", get label() { return i18n.t("ui.pushToObs"); }, category: "file", keys: { meta: true, shift: true, key: "p" }, editorOnly: true, get description() { return i18n.t("ui.pushLayoutToObs"); } },
+  { id: "export-layout", get label() { return i18n.t("ui.exportLayout"); }, category: "file", keys: { meta: true, key: "e" }, editorOnly: true, get description() { return i18n.t("ui.exportCurrentLayoutAsJson"); } },
+  { id: "import-layout", get label() { return i18n.t("ui.importLayout"); }, category: "file", keys: { meta: true, key: "i" }, get description() { return i18n.t("ui.importALayoutFromJsonFile"); } },
+  { id: "new-layout", get label() { return i18n.t("ui.newLayout"); }, category: "file", keys: { meta: true, key: "n" }, get description() { return i18n.t("ui.createANewBlankLayout"); } },
+  { id: "close-editor", get label() { return i18n.t("ui.closeEditor"); }, category: "file", keys: { meta: true, key: "w" }, editorOnly: true, get description() { return i18n.t("ui.saveAndReturnToDashboard"); } },
 
   // ── Edit ──
-  { id: "undo", label: "Undo", category: "edit", keys: { meta: true, key: "z" }, editorOnly: true },
-  { id: "redo", label: "Redo", category: "edit", keys: { meta: true, shift: true, key: "z" }, editorOnly: true },
-  { id: "cut", label: "Cut", category: "edit", keys: { meta: true, key: "x" }, editorOnly: true, description: "Cut selected regions to clipboard" },
-  { id: "copy", label: "Copy", category: "edit", keys: { meta: true, key: "c" }, editorOnly: true, description: "Copy selected regions to clipboard" },
-  { id: "paste", label: "Paste", category: "edit", keys: { meta: true, key: "v" }, editorOnly: true, description: "Paste regions from clipboard" },
-  { id: "duplicate", label: "Duplicate", category: "edit", keys: { meta: true, key: "d" }, editorOnly: true, description: "Duplicate selected regions" },
-  { id: "delete", label: "Delete", category: "edit", keys: { key: "Delete" }, editorOnly: true, description: "Delete selected regions" },
-  { id: "delete-backspace", label: "Delete (Backspace)", category: "edit", keys: { key: "Backspace" }, editorOnly: true, description: "Delete selected regions" },
-  { id: "rename-region", label: "Rename Region", category: "edit", keys: { key: "F2" }, editorOnly: true, description: "Rename selected region" },
+  { id: "undo", get label() { return i18n.t("ui.undo"); }, category: "edit", keys: { meta: true, key: "z" }, editorOnly: true },
+  { id: "redo", get label() { return i18n.t("ui.redo"); }, category: "edit", keys: { meta: true, shift: true, key: "z" }, editorOnly: true },
+  { id: "cut", get label() { return i18n.t("ui.cut"); }, category: "edit", keys: { meta: true, key: "x" }, editorOnly: true, get description() { return i18n.t("ui.cutSelectedRegionsToClipboard"); } },
+  { id: "copy", get label() { return i18n.t("ui.copy2"); }, category: "edit", keys: { meta: true, key: "c" }, editorOnly: true, get description() { return i18n.t("ui.copySelectedRegionsToClipboard"); } },
+  { id: "paste", get label() { return i18n.t("ui.paste"); }, category: "edit", keys: { meta: true, key: "v" }, editorOnly: true, get description() { return i18n.t("ui.pasteRegionsFromClipboard"); } },
+  { id: "duplicate", get label() { return i18n.t("ui.duplicate"); }, category: "edit", keys: { meta: true, key: "d" }, editorOnly: true, get description() { return i18n.t("ui.duplicateSelectedRegions"); } },
+  { id: "delete", get label() { return i18n.t("ui.delete4"); }, category: "edit", keys: { key: "Delete" }, editorOnly: true, get description() { return i18n.t("ui.deleteSelectedRegions"); } },
+  { id: "delete-backspace", get label() { return i18n.t("ui.deleteBackspace"); }, category: "edit", keys: { key: "Backspace" }, editorOnly: true, get description() { return i18n.t("ui.deleteSelectedRegions"); } },
+  { id: "rename-region", get label() { return i18n.t("ui.renameRegion"); }, category: "edit", keys: { key: "F2" }, editorOnly: true, get description() { return i18n.t("ui.renameSelectedRegion"); } },
 
   // ── Selection ──
-  { id: "select-all", label: "Select All", category: "selection", keys: { meta: true, key: "a" }, editorOnly: true },
-  { id: "deselect", label: "Deselect All", category: "selection", keys: { key: "Escape" }, editorOnly: true },
-  { id: "cycle-next", label: "Select Next Region", category: "selection", keys: { key: "Tab" }, editorOnly: true, description: "Cycle selection to next region" },
-  { id: "cycle-prev", label: "Select Previous Region", category: "selection", keys: { shift: true, key: "Tab" }, editorOnly: true, description: "Cycle selection to previous region" },
+  { id: "select-all", get label() { return i18n.t("ui.selectAll2"); }, category: "selection", keys: { meta: true, key: "a" }, editorOnly: true },
+  { id: "deselect", get label() { return i18n.t("ui.deselectAll"); }, category: "selection", keys: { key: "Escape" }, editorOnly: true },
+  { id: "cycle-next", get label() { return i18n.t("ui.selectNextRegion"); }, category: "selection", keys: { key: "Tab" }, editorOnly: true, get description() { return i18n.t("ui.cycleSelectionToNextRegion"); } },
+  { id: "cycle-prev", get label() { return i18n.t("ui.selectPreviousRegion"); }, category: "selection", keys: { shift: true, key: "Tab" }, editorOnly: true, get description() { return i18n.t("ui.cycleSelectionToPreviousRegion"); } },
 
   // ── View & Zoom ──
-  { id: "zoom-in", label: "Zoom In", category: "view", keys: { meta: true, key: "=" }, editorOnly: true },
-  { id: "zoom-out", label: "Zoom Out", category: "view", keys: { meta: true, key: "-" }, editorOnly: true },
-  { id: "zoom-fit", label: "Zoom to Fit", category: "view", keys: { meta: true, key: "0" }, editorOnly: true },
+  { id: "zoom-in", get label() { return i18n.t("ui.zoomIn"); }, category: "view", keys: { meta: true, key: "=" }, editorOnly: true },
+  { id: "zoom-out", get label() { return i18n.t("ui.zoomOut"); }, category: "view", keys: { meta: true, key: "-" }, editorOnly: true },
+  { id: "zoom-fit", get label() { return i18n.t("ui.zoomToFit"); }, category: "view", keys: { meta: true, key: "0" }, editorOnly: true },
 
   // ── Canvas & Grid ──
-  { id: "toggle-grid", label: "Toggle Grid", category: "canvas", keys: { meta: true, key: "g" }, editorOnly: true },
-  { id: "toggle-snap", label: "Toggle Snap", category: "canvas", keys: { meta: true, shift: true, key: "s" }, editorOnly: true, description: "Toggle snap-to-grid" },
-  { id: "toggle-safe-frame", label: "Toggle Safe Frame", category: "canvas", keys: { meta: true, key: "'" }, editorOnly: true },
-  { id: "reset-canvas", label: "Reset Canvas", category: "canvas", keys: { meta: true, shift: true, key: "r" }, editorOnly: true, description: "Unassign all scenes and reset background" },
-  { id: "toggle-background", label: "Background Settings", category: "canvas", keys: { meta: true, key: "b" }, editorOnly: true, description: "Open background picker" },
+  { id: "toggle-grid", get label() { return i18n.t("ui.toggleGrid"); }, category: "canvas", keys: { meta: true, key: "g" }, editorOnly: true },
+  { id: "toggle-snap", get label() { return i18n.t("ui.toggleSnap"); }, category: "canvas", keys: { meta: true, shift: true, key: "s" }, editorOnly: true, get description() { return i18n.t("ui.toggleSnapToGrid"); } },
+  { id: "toggle-safe-frame", get label() { return i18n.t("ui.toggleSafeFrame"); }, category: "canvas", keys: { meta: true, key: "'" }, editorOnly: true },
+  { id: "reset-canvas", get label() { return i18n.t("ui.resetCanvas"); }, category: "canvas", keys: { meta: true, shift: true, key: "r" }, editorOnly: true, get description() { return i18n.t("ui.unassignAllScenesAndResetBackground"); } },
+  { id: "toggle-background", get label() { return i18n.t("ui.backgroundSettings"); }, category: "canvas", keys: { meta: true, key: "b" }, editorOnly: true, get description() { return i18n.t("ui.openBackgroundPicker"); } },
 
   // ── Slots ──
-  { id: "bring-forward", label: "Bring Forward", category: "slots", keys: { meta: true, key: "]" }, editorOnly: true },
-  { id: "send-backward", label: "Send Backward", category: "slots", keys: { meta: true, key: "[" }, editorOnly: true },
-  { id: "bring-to-front", label: "Bring to Front", category: "slots", keys: { meta: true, shift: true, key: "]" }, editorOnly: true },
-  { id: "send-to-back", label: "Send to Back", category: "slots", keys: { meta: true, shift: true, key: "[" }, editorOnly: true },
-  { id: "lock-region", label: "Lock / Unlock", category: "slots", keys: { meta: true, key: "l" }, editorOnly: true },
-  { id: "lock-all", label: "Lock All Regions", category: "slots", keys: { meta: true, shift: true, key: "l" }, editorOnly: true, description: "Lock every region on the canvas" },
-  { id: "unlock-all", label: "Unlock All Regions", category: "slots", keys: { meta: true, shift: true, key: "u" }, editorOnly: true, description: "Unlock every region on the canvas" },
+  { id: "bring-forward", get label() { return i18n.t("ui.bringForward2"); }, category: "slots", keys: { meta: true, key: "]" }, editorOnly: true },
+  { id: "send-backward", get label() { return i18n.t("ui.sendBackward2"); }, category: "slots", keys: { meta: true, key: "[" }, editorOnly: true },
+  { id: "bring-to-front", get label() { return i18n.t("ui.bringToFront"); }, category: "slots", keys: { meta: true, shift: true, key: "]" }, editorOnly: true },
+  { id: "send-to-back", get label() { return i18n.t("ui.sendToBack"); }, category: "slots", keys: { meta: true, shift: true, key: "[" }, editorOnly: true },
+  { id: "lock-region", get label() { return i18n.t("ui.lockUnlock"); }, category: "slots", keys: { meta: true, key: "l" }, editorOnly: true },
+  { id: "lock-all", get label() { return i18n.t("ui.lockAllRegions"); }, category: "slots", keys: { meta: true, shift: true, key: "l" }, editorOnly: true, get description() { return i18n.t("ui.lockEveryRegionOnTheCanvas"); } },
+  { id: "unlock-all", get label() { return i18n.t("ui.unlockAllRegions"); }, category: "slots", keys: { meta: true, shift: true, key: "u" }, editorOnly: true, get description() { return i18n.t("ui.unlockEveryRegionOnTheCanvas"); } },
 
   // ── Alignment & Distribution ──
-  { id: "align-left", label: "Align Left", category: "alignment", keys: { meta: true, alt: true, key: "ArrowLeft" }, editorOnly: true, description: "Align selected regions to the left" },
-  { id: "align-right", label: "Align Right", category: "alignment", keys: { meta: true, alt: true, key: "ArrowRight" }, editorOnly: true, description: "Align selected regions to the right" },
-  { id: "align-top", label: "Align Top", category: "alignment", keys: { meta: true, alt: true, key: "ArrowUp" }, editorOnly: true, description: "Align selected regions to the top" },
-  { id: "align-bottom", label: "Align Bottom", category: "alignment", keys: { meta: true, alt: true, key: "ArrowDown" }, editorOnly: true, description: "Align selected regions to the bottom" },
-  { id: "align-center-h", label: "Align Center Horizontally", category: "alignment", keys: { meta: true, alt: true, key: "h" }, editorOnly: true, description: "Align centers horizontally" },
-  { id: "align-center-v", label: "Align Center Vertically", category: "alignment", keys: { meta: true, alt: true, key: "v" }, editorOnly: true, description: "Align centers vertically" },
-  { id: "distribute-h", label: "Distribute Horizontally", category: "alignment", keys: { meta: true, shift: true, alt: true, key: "h" }, editorOnly: true, description: "Evenly distribute horizontally" },
-  { id: "distribute-v", label: "Distribute Vertically", category: "alignment", keys: { meta: true, shift: true, alt: true, key: "v" }, editorOnly: true, description: "Evenly distribute vertically" },
+  { id: "align-left", get label() { return i18n.t("ui.alignLeft2"); }, category: "alignment", keys: { meta: true, alt: true, key: "ArrowLeft" }, editorOnly: true, get description() { return i18n.t("ui.alignSelectedRegionsToTheLeft"); } },
+  { id: "align-right", get label() { return i18n.t("ui.alignRight2"); }, category: "alignment", keys: { meta: true, alt: true, key: "ArrowRight" }, editorOnly: true, get description() { return i18n.t("ui.alignSelectedRegionsToTheRight"); } },
+  { id: "align-top", get label() { return i18n.t("ui.alignTop"); }, category: "alignment", keys: { meta: true, alt: true, key: "ArrowUp" }, editorOnly: true, get description() { return i18n.t("ui.alignSelectedRegionsToTheTop"); } },
+  { id: "align-bottom", get label() { return i18n.t("ui.alignBottom"); }, category: "alignment", keys: { meta: true, alt: true, key: "ArrowDown" }, editorOnly: true, get description() { return i18n.t("ui.alignSelectedRegionsToTheBottom"); } },
+  { id: "align-center-h", get label() { return i18n.t("ui.alignCenterHorizontally"); }, category: "alignment", keys: { meta: true, alt: true, key: "h" }, editorOnly: true, get description() { return i18n.t("ui.alignCentersHorizontally"); } },
+  { id: "align-center-v", get label() { return i18n.t("ui.alignCenterVertically"); }, category: "alignment", keys: { meta: true, alt: true, key: "v" }, editorOnly: true, get description() { return i18n.t("ui.alignCentersVertically"); } },
+  { id: "distribute-h", get label() { return i18n.t("ui.distributeHorizontally"); }, category: "alignment", keys: { meta: true, shift: true, alt: true, key: "h" }, editorOnly: true, get description() { return i18n.t("ui.evenlyDistributeHorizontally"); } },
+  { id: "distribute-v", get label() { return i18n.t("ui.distributeVertically"); }, category: "alignment", keys: { meta: true, shift: true, alt: true, key: "v" }, editorOnly: true, get description() { return i18n.t("ui.evenlyDistributeVertically"); } },
 
   // ── Nudge (arrow keys) ──
-  { id: "nudge-left", label: "Move Left", category: "edit", keys: { key: "ArrowLeft" }, editorOnly: true, description: "Nudge selection 1px left" },
-  { id: "nudge-right", label: "Move Right", category: "edit", keys: { key: "ArrowRight" }, editorOnly: true, description: "Nudge selection 1px right" },
-  { id: "nudge-up", label: "Move Up", category: "edit", keys: { key: "ArrowUp" }, editorOnly: true, description: "Nudge selection 1px up" },
-  { id: "nudge-down", label: "Move Down", category: "edit", keys: { key: "ArrowDown" }, editorOnly: true, description: "Nudge selection 1px down" },
-  { id: "nudge-left-big", label: "Move Left ×10", category: "edit", keys: { shift: true, key: "ArrowLeft" }, editorOnly: true, description: "Nudge selection 10px left" },
-  { id: "nudge-right-big", label: "Move Right ×10", category: "edit", keys: { shift: true, key: "ArrowRight" }, editorOnly: true, description: "Nudge selection 10px right" },
-  { id: "nudge-up-big", label: "Move Up ×10", category: "edit", keys: { shift: true, key: "ArrowUp" }, editorOnly: true, description: "Nudge selection 10px up" },
-  { id: "nudge-down-big", label: "Move Down ×10", category: "edit", keys: { shift: true, key: "ArrowDown" }, editorOnly: true, description: "Nudge selection 10px down" },
+  { id: "nudge-left", get label() { return i18n.t("ui.moveLeft"); }, category: "edit", keys: { key: "ArrowLeft" }, editorOnly: true, get description() { return i18n.t("ui.nudgeSelection1pxLeft"); } },
+  { id: "nudge-right", get label() { return i18n.t("ui.moveRight"); }, category: "edit", keys: { key: "ArrowRight" }, editorOnly: true, get description() { return i18n.t("ui.nudgeSelection1pxRight"); } },
+  { id: "nudge-up", get label() { return i18n.t("ui.moveUp2"); }, category: "edit", keys: { key: "ArrowUp" }, editorOnly: true, get description() { return i18n.t("ui.nudgeSelection1pxUp"); } },
+  { id: "nudge-down", get label() { return i18n.t("ui.moveDown2"); }, category: "edit", keys: { key: "ArrowDown" }, editorOnly: true, get description() { return i18n.t("ui.nudgeSelection1pxDown"); } },
+  { id: "nudge-left-big", get label() { return i18n.t("ui.moveLeft10"); }, category: "edit", keys: { shift: true, key: "ArrowLeft" }, editorOnly: true, get description() { return i18n.t("ui.nudgeSelection10pxLeft"); } },
+  { id: "nudge-right-big", get label() { return i18n.t("ui.moveRight10"); }, category: "edit", keys: { shift: true, key: "ArrowRight" }, editorOnly: true, get description() { return i18n.t("ui.nudgeSelection10pxRight"); } },
+  { id: "nudge-up-big", get label() { return i18n.t("ui.moveUp10"); }, category: "edit", keys: { shift: true, key: "ArrowUp" }, editorOnly: true, get description() { return i18n.t("ui.nudgeSelection10pxUp"); } },
+  { id: "nudge-down-big", get label() { return i18n.t("ui.moveDown10"); }, category: "edit", keys: { shift: true, key: "ArrowDown" }, editorOnly: true, get description() { return i18n.t("ui.nudgeSelection10pxDown"); } },
 
   // ── Navigation ──
-  { id: "go-back", label: "Back to Dashboard", category: "navigation", keys: { key: "Escape" }, description: "Return to dashboard (when nothing selected)" },
-  { id: "open-settings", label: "Open Settings", category: "navigation", keys: { meta: true, key: "," }, description: "Open application settings" },
-  { id: "global-search", label: "Global Search", category: "navigation", keys: { meta: true, key: "k" }, description: "Open global search modal" },
+  { id: "go-back", get label() { return i18n.t("ui.backToDashboard"); }, category: "navigation", keys: { key: "Escape" }, get description() { return i18n.t("ui.returnToDashboardWhenNothingSelected"); } },
+  { id: "open-settings", get label() { return i18n.t("ui.openSettings"); }, category: "navigation", keys: { meta: true, key: "," }, get description() { return i18n.t("ui.openApplicationSettings"); } },
+  { id: "global-search", get label() { return i18n.t("ui.globalSearch"); }, category: "navigation", keys: { meta: true, key: "k" }, get description() { return i18n.t("ui.openGlobalSearchModal"); } },
 
   // ── Bible ──
-  { id: "bible-next-verse", label: "Next Verse", category: "bible", keys: { key: "ArrowRight" }, description: "Navigate to the next verse" },
-  { id: "bible-prev-verse", label: "Previous Verse", category: "bible", keys: { key: "ArrowLeft" }, description: "Navigate to the previous verse" },
-  { id: "bible-next-chapter", label: "Next Chapter", category: "bible", keys: { shift: true, key: "ArrowRight" }, description: "Jump to next chapter" },
-  { id: "bible-prev-chapter", label: "Previous Chapter", category: "bible", keys: { shift: true, key: "ArrowLeft" }, description: "Jump to previous chapter" },
-  { id: "bible-send-verse", label: "Send Verse to OBS", category: "bible", keys: { key: "Enter" }, description: "Double-click or click and press Enter to send verse to OBS" },
-  { id: "bible-switch-theme", label: "Switch Theme (1–9)", category: "bible", keys: { meta: true, key: "1" }, description: "Switch to Nth Bible theme (⌘1–9)" },
-  { id: "bible-toggle-fav", label: "Toggle Favourite", category: "bible", keys: { meta: true, key: "d" }, description: "Add/remove current verse from favourites" },
-  { id: "bible-blank", label: "Blank / Unblank", category: "bible", keys: { key: "b" }, description: "Blank or unblank the screen" },
-  { id: "bible-clear", label: "Clear OBS Output", category: "bible", keys: { key: "Escape" }, description: "Clear current Bible output from OBS" },
-  { id: "bible-smart-search", label: "Smart Search", category: "bible", keys: { meta: true, key: "k" }, description: "Open Bible smart search" },
+  { id: "bible-next-verse", get label() { return i18n.t("ui.nextVerse"); }, category: "bible", keys: { key: "ArrowRight" }, get description() { return i18n.t("ui.navigateToTheNextVerse"); } },
+  { id: "bible-prev-verse", get label() { return i18n.t("ui.previousVerse"); }, category: "bible", keys: { key: "ArrowLeft" }, get description() { return i18n.t("ui.navigateToThePreviousVerse"); } },
+  { id: "bible-next-chapter", get label() { return i18n.t("ui.nextChapter2"); }, category: "bible", keys: { shift: true, key: "ArrowRight" }, get description() { return i18n.t("ui.jumpToNextChapter"); } },
+  { id: "bible-prev-chapter", get label() { return i18n.t("ui.previousChapter2"); }, category: "bible", keys: { shift: true, key: "ArrowLeft" }, get description() { return i18n.t("ui.jumpToPreviousChapter"); } },
+  { id: "bible-send-verse", get label() { return i18n.t("ui.sendVerseToObs"); }, category: "bible", keys: { key: "Enter" }, get description() { return i18n.t("ui.doubleClickOrClickAndPressEnter"); } },
+  { id: "bible-switch-theme", get label() { return i18n.t("ui.switchTheme19"); }, category: "bible", keys: { meta: true, key: "1" }, get description() { return i18n.t("ui.switchToNthBibleTheme19"); } },
+  { id: "bible-toggle-fav", get label() { return i18n.t("ui.toggleFavourite"); }, category: "bible", keys: { meta: true, key: "d" }, get description() { return i18n.t("ui.addRemoveCurrentVerseFromFavourites"); } },
+  { id: "bible-blank", get label() { return i18n.t("ui.blankUnblank"); }, category: "bible", keys: { key: "b" }, get description() { return i18n.t("ui.blankOrUnblankTheScreen"); } },
+  { id: "bible-clear", get label() { return i18n.t("ui.clearObsOutput"); }, category: "bible", keys: { key: "Escape" }, get description() { return i18n.t("ui.clearCurrentBibleOutputFromObs"); } },
+  { id: "bible-smart-search", get label() { return i18n.t("ui.smartSearch"); }, category: "bible", keys: { meta: true, key: "k" }, get description() { return i18n.t("ui.openBibleSmartSearch"); } },
 
   // ── Worship ──
-  { id: "worship-next-slide", label: "Next Slide", category: "worship", keys: { key: "ArrowRight" }, description: "Advance to next lyrics slide" },
-  { id: "worship-prev-slide", label: "Previous Slide", category: "worship", keys: { key: "ArrowLeft" }, description: "Go back to previous slide" },
-  { id: "worship-blackout", label: "Blackout", category: "worship", keys: { key: "b" }, description: "Toggle blackout on worship display" },
-  { id: "worship-clear", label: "Clear Display", category: "worship", keys: { key: "c" }, description: "Clear lyrics from display" },
-  { id: "worship-theme-cycle", label: "Switch Theme (1–4)", category: "worship", keys: { key: "1" }, description: "Quick-switch worship theme" },
+  { id: "worship-next-slide", get label() { return i18n.t("ui.nextSlide2"); }, category: "worship", keys: { key: "ArrowRight" }, get description() { return i18n.t("ui.advanceToNextLyricsSlide"); } },
+  { id: "worship-prev-slide", get label() { return i18n.t("ui.previousSlide2"); }, category: "worship", keys: { key: "ArrowLeft" }, get description() { return i18n.t("ui.goBackToPreviousSlide"); } },
+  { id: "worship-blackout", get label() { return i18n.t("ui.blackout"); }, category: "worship", keys: { key: "b" }, get description() { return i18n.t("ui.toggleBlackoutOnWorshipDisplay"); } },
+  { id: "worship-clear", get label() { return i18n.t("ui.clearDisplay"); }, category: "worship", keys: { key: "c" }, get description() { return i18n.t("ui.clearLyricsFromDisplay"); } },
+  { id: "worship-theme-cycle", get label() { return i18n.t("ui.switchTheme14"); }, category: "worship", keys: { key: "1" }, get description() { return i18n.t("ui.quickSwitchWorshipTheme"); } },
 
   // ── Quick Merge ──
-  { id: "qm-apply-preview", label: "Apply to Preview", category: "quickmerge", keys: { meta: true, shift: true, key: "p" }, description: "Build composition and load into preview" },
-  { id: "qm-take-live", label: "Take Live", category: "quickmerge", keys: { meta: true, key: "Enter" }, description: "Build composition and go live" },
+  { id: "qm-apply-preview", get label() { return i18n.t("ui.applyToPreview"); }, category: "quickmerge", keys: { meta: true, shift: true, key: "p" }, get description() { return i18n.t("ui.buildCompositionAndLoadIntoPreview"); } },
+  { id: "qm-take-live", get label() { return i18n.t("ui.takeLive"); }, category: "quickmerge", keys: { meta: true, key: "Enter" }, get description() { return i18n.t("ui.buildCompositionAndGoLive"); } },
 ] as const;
 
 // ---------------------------------------------------------------------------

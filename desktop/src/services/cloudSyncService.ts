@@ -13,6 +13,7 @@
  * Entitlement: Basic, Growth, and higher tiers.
  */
 
+import i18n from "../i18n";
 import { openDB } from "idb";
 import { clearAllSongs, getAllSongs, restoreSongsFromCloud } from "../worship/worshipDb";
 import type { Song } from "../worship/types";
@@ -369,16 +370,16 @@ export function setIncludeVideosEnabled(enabled: boolean): void {
 }
 
 export function getSyncDeviceName(): string {
-  if (typeof localStorage === "undefined") return "Primary Media PC";
+  if (typeof localStorage === "undefined") return i18n.t("ui.primaryMediaPc");
   const stored = localStorage.getItem(getUserScopedKey(CLOUD_SYNC_DEVICE_NAME_KEY));
   if (stored?.trim()) return stored.trim();
 
   // Generate a friendly initial name based on OS/platform
   if (typeof navigator !== "undefined" && navigator.userAgent) {
-    if (/mac/i.test(navigator.userAgent)) return "Main Mac Media Laptop";
-    if (/win/i.test(navigator.userAgent)) return "Church Broadcast PC";
+    if (/mac/i.test(navigator.userAgent)) return i18n.t("ui.mainMacMediaLaptop");
+    if (/win/i.test(navigator.userAgent)) return i18n.t("ui.churchBroadcastPc");
   }
-  return "Media Workstation";
+  return i18n.t("ui.mediaWorkstation");
 }
 
 export function setSyncDeviceName(name: string): void {
@@ -750,7 +751,7 @@ export async function uploadSnapshotToCloud(
   const user = getCurrentUser();
   if (!canUseCloudSync(user)) {
     throw new Error(
-      "Cloud Sync requires a Basic or Growth plan. Please upgrade to enable multi-device sync."
+      i18n.t("ui.cloudSyncRequiresABasicOrGrowth")
     );
   }
 
@@ -771,15 +772,15 @@ export async function uploadSnapshotToCloud(
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       if (res.status === 413 || body?.code === "storage_full") {
-        throw new Error("Your cloud storage is full. Remove something or upgrade your plan, then try again.");
+        throw new Error(i18n.t("ui.yourCloudStorageIsFullRemoveSomething"));
       }
       if (res.status === 403) {
-        throw new Error("Cloud backup needs a Basic or Growth plan.");
+        throw new Error(i18n.t("ui.cloudBackupNeedsABasicOrGrowth"));
       }
       if (res.status === 401) {
-        throw new Error("Please sign in again to back up to the cloud.");
+        throw new Error(i18n.t("ui.pleaseSignInAgainToBackUp"));
       }
-      throw new Error(body?.error || `Backup failed (${res.status}).`);
+      throw new Error(body?.error || i18n.t("ui.backupFailed", { status: res.status }));
     }
 
     // Pictures (and videos, if turned on) go as separate files.
@@ -825,7 +826,7 @@ export async function uploadSnapshotToCloud(
     };
   } catch (err: unknown) {
     currentSyncState = "error";
-    lastSyncError = err instanceof Error ? err.message : "Sync upload failed";
+    lastSyncError = err instanceof Error ? err.message : i18n.t("ui.syncUploadFailed");
     persistLastSyncInfo({ state: "error" });
     notifyStatusChanged();
     throw err;

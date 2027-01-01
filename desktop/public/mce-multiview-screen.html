@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>MakeChurchEazy Multi-View screen</title>
+<link rel="stylesheet" href="/fonts/google/google-fonts.css">
+<link rel="stylesheet" href="/fonts/countdown-fonts.css">
+<style>
+  @font-face { font-family: "Charis SIL"; font-weight: 400; src: url("/fonts/charis-sil/CharisSIL-Regular.ttf") format("truetype"); }
+  @font-face { font-family: "Charis SIL"; font-weight: 700; src: url("/fonts/charis-sil/CharisSIL-Bold.ttf") format("truetype"); }
+  html, body { margin: 0; overflow: hidden; background: transparent; }
+  #stage { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+</style>
+</head>
+<body>
+<!-- Drawn by src/multiview/screens/liveEntry.ts. -->
+<div id="stage"></div>
+<script>
+  // The page's own version is passed on, so OBS never keeps an old script after an app update.
+  document.write('<script src="/multiview-screen.js?v=' + encodeURIComponent(new URLSearchParams(location.search).get("v") || "") + '"><\/script>');
+</script>
+</body>
+</html>

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import { useState, useEffect, useRef } from "react";
 import { obsService, type ConnectionStatus } from "../services/obsService";
 import { trackProblem } from "../services/activityTracking";
@@ -8,11 +10,11 @@ import ModalDialog, { ModalNotice, ModalPanel } from "./ModalDialog";
 import { shouldAutoConnectObs } from "../services/workspacePreference";
 
 const OBS_SETUP_STEPS = [
-  { title: "Open OBS Studio", detail: "Launch OBS on your computer" },
-  { title: "Go to Tools → Settings", detail: "Access OBS settings from the menu bar" },
-  { title: "Open WebSocket Server Settings", detail: 'Find "WebSocket Server Settings" in the left sidebar' },
-  { title: "Enable WebSocket server", detail: "Check the box and set a password (optional)" },
-  { title: "Click Apply → OK", detail: "Save your settings" },
+  { get title() { return i18n.t("ui.openObsStudio"); }, get detail() { return i18n.t("ui.launchObsOnYourComputer"); } },
+  { get title() { return i18n.t("ui.goToToolsSettings"); }, get detail() { return i18n.t("ui.accessObsSettingsFromTheMenuBar"); } },
+  { get title() { return i18n.t("ui.openWebsocketServerSettings"); }, get detail() { return i18n.t("ui.findWebsocketServerSettingsInTheLeft"); } },
+  { get title() { return i18n.t("ui.enableWebsocketServer"); }, get detail() { return i18n.t("ui.checkTheBoxAndSetAPassword"); } },
+  { get title() { return i18n.t("ui.clickApplyOk"); }, get detail() { return i18n.t("ui.saveYourSettings"); } },
 ];
 
 interface Props {
@@ -20,6 +22,7 @@ interface Props {
 }
 
 export function OBSConnectGate({ children }: Props) {
+  const { t: tr } = useTranslation();
   const [, setStatus] = useState<ConnectionStatus>(obsService.status);
   const [error, setError] = useState<string | null>(null);
   const [url, setUrl] = useState(getDefaultOBSUrl());
@@ -108,9 +111,9 @@ export function OBSConnectGate({ children }: Props) {
       const rawMsg = err instanceof Error ? err.message : String(err || "");
       trackProblem("obs_connect", rawMsg, { step: "Connecting by hand" });
       if (/auth|password/i.test(rawMsg)) {
-        setError("OBS authentication failed. Check your password in OBS → Tools → WebSocket Server Settings and confirm it aligns with MakeChurchEazy.");
+        setError(tr("ui.obsAuthenticationFailedCheckYourPasswordIn"));
       } else {
-        setError("Failed to connect to OBS. Please check that OBS is running, open Tools → WebSocket Server Settings to confirm it is enabled on port 4455, and ensure credentials align with MakeChurchEazy.");
+        setError(tr("ui.failedToConnectToObsPleaseCheck"));
       }
     } finally {
       setConnecting(false);
@@ -134,12 +137,12 @@ export function OBSConnectGate({ children }: Props) {
         open={showConnectPanel}
         tone="brand"
         icon={<Cast size={26} />}
-        title="Connect to OBS"
+        title={tr("ui.connectToObs")}
         onClose={() => setShowConnectPanel(false)}
         width={480}
         extra={
           <>
-            <ModalPanel heading="Setup Instructions" maxHeight={200}>
+            <ModalPanel heading={tr("ui.setupInstructions")} maxHeight={200}>
               <ol style={{ margin: 0, paddingLeft: 20 }}>
                 {OBS_SETUP_STEPS.map((step) => (
                   <li key={step.title}>
@@ -149,7 +152,7 @@ export function OBSConnectGate({ children }: Props) {
               </ol>
             </ModalPanel>
             <div className="obs-field">
-              <label htmlFor="obs-connect-url">Server URL</label>
+              <label htmlFor="obs-connect-url">{tr("ui.serverUrl")}</label>
               <input
                 id="obs-connect-url"
                 type="text"
@@ -160,31 +163,31 @@ export function OBSConnectGate({ children }: Props) {
               />
             </div>
             <div className="obs-field">
-              <label htmlFor="obs-connect-password">Password</label>
+              <label htmlFor="obs-connect-password">{tr("ui.password")}</label>
               <input
                 id="obs-connect-password"
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
                 onKeyDown={submitOnEnter}
-                placeholder="Optional"
+                placeholder={tr("ui.optional2")}
               />
             </div>
             {error && <ModalNotice tone="danger">{error}</ModalNotice>}
           </>
         }
         actions={[
-          { label: "Cancel", variant: "ghost", onClick: () => setShowConnectPanel(false) },
+          { label: tr("ui.cancel"), variant: "ghost", onClick: () => setShowConnectPanel(false) },
           {
-            label: connecting ? "Connecting..." : "Connect to OBS",
+            label: connecting ? "Connecting..." : tr("ui.connectToObs"),
             variant: "primary",
             disabled: connecting,
-            title: "Connect",
+            title: tr("ui.connect"),
             onClick: () => void handleConnect(),
           },
         ]}
       >
-        Enable WebSocket to control OBS remotely
+        {tr("ui.enableWebsocketToControlObsRemotely")}
       </ModalDialog>
     </>
   );

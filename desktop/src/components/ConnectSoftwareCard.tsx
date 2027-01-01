@@ -65,31 +65,26 @@ function ConnectionDrawing() {
 }
 
 export default function ConnectSoftwareCard({
-  workspace,
   onSetUp,
 }: {
-  workspace: PreferredWorkspace | null;
   onSetUp: (software: "obs" | "vmix") => void;
 }) {
   const { t } = useTranslation();
-  // One filled button: the software this church uses, OBS until they choose.
-  const main = workspace === "vmix" ? "vmix" : "obs";
-  const button = (id: "obs" | "vmix") => `connect-card__btn${main === id ? " connect-card__btn--primary" : ""}`;
   return (
     <section className="connect-card" aria-labelledby="connect-card-title">
       <div className="connect-card__copy">
         <h2 id="connect-card-title" className="connect-card__title">{t("home.connect.title")}</h2>
         <p className="connect-card__text">{t("home.connect.text")}</p>
         <div className="connect-card__actions">
-          <button type="button" className={button("obs")} onClick={() => onSetUp("obs")}>
-            <img src={OBS_LOGO_BASE64} alt="" width={26} height={26} />
+          <button type="button" className="connect-card__btn" onClick={() => onSetUp("obs")}>
+            <img src={OBS_LOGO_BASE64} alt="" width={20} height={20} />
             <span>{t("home.connect.setUpObs")}</span>
-            <ArrowRight size={18} aria-hidden="true" />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
-          <button type="button" className={button("vmix")} onClick={() => onSetUp("vmix")}>
-            <VmixMark size={22} />
+          <button type="button" className="connect-card__btn" onClick={() => onSetUp("vmix")}>
+            <VmixMark size={18} />
             <span>{t("home.connect.setUpVmix")}</span>
-            <ArrowRight size={18} aria-hidden="true" />
+            <ArrowRight size={16} aria-hidden="true" />
           </button>
         </div>
       </div>

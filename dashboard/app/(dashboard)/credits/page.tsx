@@ -1,5 +1,8 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -45,7 +48,7 @@ import { CardSkeleton, TableSkeleton } from "@/components/ui";
 
 function formatDate(iso: string) {
   try {
-    return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+    return new Date(iso).toLocaleDateString(dateLocale(), { month: "short", day: "numeric", year: "numeric" });
   } catch {
     return iso;
   }
@@ -53,7 +56,7 @@ function formatDate(iso: string) {
 
 function formatShortDate(value: string) {
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return Number.isNaN(d.getTime()) ? value : d.toLocaleDateString(dateLocale(), { month: "short", day: "numeric" });
 }
 
 function formatCurrency(amount: number, currency: string): string {
@@ -71,10 +74,10 @@ function formatCurrency(amount: number, currency: string): string {
 
 const formatNumber = (value: number) => value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 
-function activityLabel(txn: CreditTransaction): string {
-  if (txn.source === "transcription") return "Live transcription";
-  if (txn.source === "translation") return "Live translation";
-  return txn.description?.slice(0, 60) || "Credit activity";
+function activityLabel(say: Translate, txn: CreditTransaction): string {
+  if (txn.source === "transcription") return say("ui.liveTranscription");
+  if (txn.source === "translation") return say("ui.liveTranslation2");
+  return txn.description?.slice(0, 60) || say("ui.creditActivity");
 }
 
 const RANGES = [
@@ -83,6 +86,7 @@ const RANGES = [
 ] as const;
 
 export default function Credits() {
+  const say = useTranslations();
   const {
     planLabel,
     subscription,
@@ -92,7 +96,7 @@ export default function Credits() {
     loading: subLoading,
   } = useSubscription();
 
-  const ambassadorInfo = getAmbassadorInfo(mongoUser?.ambassador, mongoUser?.role);
+  const ambassadorInfo = getAmbassadorInfo(say, mongoUser?.ambassador, mongoUser?.role);
 
   const [recentTransactions, setRecentTransactions] = useState<CreditTransaction[]>([]);
   const [chartData, setChartData] = useState<{ date: string; usage: number }[]>([]);
@@ -148,15 +152,15 @@ export default function Credits() {
             if (res.success) {
               setTopupSuccessMessage(
                 res.alreadyProcessed
-                  ? "Your top-up was already confirmed and added to your balance."
-                  : "Top-up confirmed. Your hours have been added.",
+                  ? say("ui.yourTopUpWasAlreadyConfirmedAnd")
+                  : say("ui.topUpConfirmedYourHoursHaveBeen"),
               );
               if (res.balance) setTranscriptionBalance(res.balance);
             } else {
-              setPurchaseError("We couldn't confirm the payment. Contact support if you were charged.");
+              setPurchaseError(say("ui.weCouldnTConfirmThePaymentContact"));
             }
           })
-          .catch((err) => setPurchaseError(err instanceof Error ? err.message : "Failed to verify top-up"))
+          .catch((err) => setPurchaseError(err instanceof Error ? err.message : say("ui.failedToVerifyTopUp")))
           .finally(() => {
             setIsVerifyingTopup(false);
             window.history.replaceState({}, document.title, window.location.pathname);
@@ -230,7 +234,7 @@ export default function Credits() {
     try {
       const returnUrl = typeof window !== "undefined" ? `${window.location.origin}/credits?topup=success` : undefined;
       const data = await createTranscriptionTopup(pack.id, returnUrl, topupProvider);
-      if (!data.authorization_url) throw new Error("Could not start checkout");
+      if (!data.authorization_url) throw new Error(say("ui.couldNotStartCheckout"));
       try {
         localStorage.setItem("mce_pending_payment", JSON.stringify({ type: "transcription_topup", reference: data.reference, packId: pack.id }));
       } catch {
@@ -238,7 +242,7 @@ export default function Credits() {
       }
       window.location.href = data.authorization_url;
     } catch (error) {
-      setPurchaseError(error instanceof Error ? error.message : "Could not start checkout");
+      setPurchaseError(error instanceof Error ? error.message : say("ui.couldNotStartCheckout"));
       setPurchasingPackId(null);
     }
   };
@@ -259,21 +263,21 @@ export default function Credits() {
       {/* Header */}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
         <div>
-          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">Credits &amp; transcription</h1>
-          <p className="mt-1 text-sm text-slate-500">Track your balance, understand usage, and top up when you need to.</p>
+          <h1 className="text-3xl font-extrabold tracking-tight text-slate-900">{say("ui.creditsTranscription")}</h1>
+          <p className="mt-1 text-sm text-slate-500">{say("ui.trackYourBalanceUnderstandUsageAndTop")}</p>
         </div>
         <div className="flex flex-wrap gap-2 self-start">
           <Link
             href="/multistream-hours"
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
           >
-            <Radio className="h-4 w-4" /> Multi-Stream hours
+            <Radio className="h-4 w-4" /> {say("ui.multiStreamHours")}
           </Link>
           <Link
             href="/subscription"
             className="inline-flex items-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-800 hover:bg-slate-50"
           >
-            <CreditCard className="h-4 w-4" /> View plan
+            <CreditCard className="h-4 w-4" /> {say("ui.viewPlan")}
           </Link>
         </div>
       </div>
@@ -281,12 +285,12 @@ export default function Credits() {
       {topupSuccessMessage && (
         <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">
           <span className="flex items-center gap-2.5"><CheckCircle2 className="h-5 w-5 text-emerald-600" />{topupSuccessMessage}</span>
-          <button onClick={() => setTopupSuccessMessage("")} className="text-xs font-bold text-emerald-700 hover:text-emerald-900">Dismiss</button>
+          <button onClick={() => setTopupSuccessMessage("")} className="text-xs font-bold text-emerald-700 hover:text-emerald-900">{say("ui.dismiss")}</button>
         </div>
       )}
       {isVerifyingTopup && (
         <div className="flex items-center gap-3 rounded-xl border border-blue-200 bg-blue-50 px-4 py-3 text-sm font-medium text-blue-800">
-          <Loader2 className="h-4 w-4 animate-spin text-blue-600" /> Confirming your top-up payment...
+          <Loader2 className="h-4 w-4 animate-spin text-blue-600" /> {say("ui.confirmingYourTopUpPayment")}
         </div>
       )}
 
@@ -295,42 +299,42 @@ export default function Credits() {
         <div className="grid grid-cols-1 divide-y divide-slate-100 md:grid-cols-[1.3fr_1fr_1fr] md:divide-x md:divide-y-0">
           <div className="p-6">
             <div className="flex flex-wrap items-center gap-2">
-              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Available balance</p>
+              <p className="text-xs font-bold uppercase tracking-wider text-slate-500">{say("ui.availableBalance")}</p>
               <span className="rounded-md bg-blue-50 px-2 py-0.5 text-xs font-semibold text-[#0238E9]">
-                {ambassadorInfo.isAmbassador ? "Ambassador grant" : `${planLabel} plan`}
+                {ambassadorInfo.isAmbassador ? say("ui.ambassadorGrant") : say("ui.plan5", { planLabel })}
               </span>
             </div>
             {isUnlimited ? (
-              <p className="mt-2 text-5xl font-extrabold tracking-tight text-slate-900">Unlimited</p>
+              <p className="mt-2 text-5xl font-extrabold tracking-tight text-slate-900">{say("ui.unlimited")}</p>
             ) : (
               <>
                 <p className="mt-2 text-slate-900">
                   <span className="text-5xl font-extrabold tracking-tight">{formatNumber(totalAvailableHours)}</span>{" "}
-                  <span className="text-3xl text-slate-500">hours</span>
+                  <span className="text-3xl text-slate-500">{say("ui.hours2")}</span>
                 </p>
-                <p className="mt-1 text-lg font-semibold text-slate-600">{formatNumber(totalAvailableCredits)} credits</p>
+                <p className="mt-1 text-lg font-semibold text-slate-600">{say("ui.credits6", { totalAvailableCredits: formatNumber(totalAvailableCredits) })}</p>
               </>
             )}
           </div>
           <div className="p-6">
-            <p className="text-sm text-slate-600">Plan balance</p>
-            <p className="mt-2 text-3xl font-extrabold text-slate-900">{isUnlimited ? "∞" : `${formatNumber(includedHours)} hrs`}</p>
-            <p className="mt-1 text-sm text-slate-500">Resets monthly · Used first</p>
+            <p className="text-sm text-slate-600">{say("ui.planBalance")}</p>
+            <p className="mt-2 text-3xl font-extrabold text-slate-900">{isUnlimited ? "∞" : say("ui.hrs", { includedHours: formatNumber(includedHours) })}</p>
+            <p className="mt-1 text-sm text-slate-500">{say("ui.resetsMonthlyUsedFirst")}</p>
           </div>
           <div className="p-6">
-            <p className="text-sm text-slate-600">Purchased credits</p>
-            <p className="mt-2 text-3xl font-extrabold text-slate-900">{formatNumber(purchasedHours)} hrs</p>
-            <p className="mt-1 text-sm text-slate-500">Never expires · Used after plan credits</p>
+            <p className="text-sm text-slate-600">{say("ui.purchasedCredits")}</p>
+            <p className="mt-2 text-3xl font-extrabold text-slate-900">{say("ui.hrs2", { purchasedHours: formatNumber(purchasedHours) })}</p>
+            <p className="mt-1 text-sm text-slate-500">{say("ui.neverExpiresUsedAfterPlanCredits")}</p>
           </div>
         </div>
         <div className="flex items-center gap-2 border-t border-slate-100 px-6 py-3 text-sm text-slate-500">
           <Info className="h-4 w-4 shrink-0" />
-          For live transcription: 1 credit = 1 minute. Charged by the second.
+          {say("ui.forLiveTranscription1Credit1Minute")}
         </div>
         {ambassadorInfo.isAmbassador && (
           <div className="flex items-start gap-2.5 border-t border-slate-100 px-6 py-3 text-sm text-purple-900">
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-purple-600" />
-            You have a {ambassadorInfo.tenureLabel} ambassador grant with Growth features ({ambassadorInfo.remainingLabel}).
+            {say("ui.youHaveAAmbassadorGrantWithGrowth", { tenureLabel: ambassadorInfo.tenureLabel, remainingLabel: ambassadorInfo.remainingLabel })}
           </div>
         )}
       </section>
@@ -341,13 +345,13 @@ export default function Credits() {
           <div className="flex items-start gap-3">
             <BarChart3 className="mt-0.5 h-5 w-5 text-slate-700" />
             <div>
-              <h2 className="text-xl font-bold text-slate-900">Top up credits</h2>
-              <p className="text-sm text-slate-500">Purchased credits roll over and never expire.</p>
+              <h2 className="text-xl font-bold text-slate-900">{say("ui.topUpCredits")}</h2>
+              <p className="text-sm text-slate-500">{say("ui.purchasedCreditsRollOverAndNeverExpire")}</p>
             </div>
           </div>
           <span
             className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-800"
-            title="Top-ups are charged in your subscription's currency"
+            title={say("ui.topUpsAreChargedInYourSubscription")}
           >
             {topupPricing?.currency || currency}
           </span>
@@ -361,11 +365,11 @@ export default function Credits() {
 
         {packages.length === 0 ? (
           <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-sm text-slate-500">
-            Top-up prices could not be loaded. Refresh the page to try again.
+            {say("ui.topUpPricesCouldNotBeLoaded")}
           </p>
         ) : (
           <>
-            <div role="radiogroup" aria-label="Top-up amount" className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+            <div role="radiogroup" aria-label={say("ui.topUpAmount")} className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
               {packages.map((pack) => {
                 const selected = selectedPack?.id === pack.id;
                 return (
@@ -384,7 +388,7 @@ export default function Credits() {
                     </span>
                     <span>
                       <span className="block text-base font-semibold text-slate-900">{pack.hours} {pack.hours === 1 ? "hour" : "hours"}</span>
-                      <span className="block text-sm text-slate-500">{pack.credits.toLocaleString()} credits</span>
+                      <span className="block text-sm text-slate-500">{say("ui.credits5", { value: pack.credits.toLocaleString() })}</span>
                       <span className="mt-1 block text-xl font-bold text-slate-900">{formatCurrency(pack.price, pack.currency)}</span>
                     </span>
                   </button>
@@ -394,7 +398,7 @@ export default function Credits() {
 
             {topupProviders && topupProviders.length > 1 && (
               <fieldset className="mt-5">
-                <legend className="mb-2 text-sm font-semibold text-slate-800">Choose how to pay</legend>
+                <legend className="mb-2 text-sm font-semibold text-slate-800">{say("ui.chooseHowToPay")}</legend>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {topupProviders.map((option) => {
                     const chosen = topupProvider === option;
@@ -415,7 +419,7 @@ export default function Credits() {
                         />
                         <span>
                           <span className="block text-base font-semibold text-slate-900">{TOPUP_PROVIDER_LABEL[option]}</span>
-                          <span className="block text-sm text-slate-500">Cards, Bank Transfer, USSD</span>
+                          <span className="block text-sm text-slate-500">{say("ui.cardsBankTransferUssd")}</span>
                         </span>
                       </label>
                     );
@@ -428,9 +432,9 @@ export default function Credits() {
               <div className="mt-5 flex flex-col justify-between gap-4 border-t border-slate-100 pt-5 sm:flex-row sm:items-center">
                 <div>
                   <p className="text-base font-bold text-slate-900">
-                    {selectedPack.hours} {selectedPack.hours === 1 ? "hour" : "hours"} · {selectedPack.credits.toLocaleString()} credits
+                    {say("ui.hourCredits", { hours: selectedPack.hours, value: selectedPack.credits.toLocaleString() })}
                   </p>
-                  <p className="text-sm text-slate-500">One-time payment</p>
+                  <p className="text-sm text-slate-500">{say("ui.oneTimePayment")}</p>
                 </div>
                 <div className="flex flex-col items-stretch gap-1.5 sm:flex-row sm:items-center sm:gap-6">
                   <span className="text-2xl font-extrabold text-slate-900">{formatCurrency(selectedPack.price, selectedPack.currency)}</span>
@@ -441,9 +445,9 @@ export default function Credits() {
                       disabled={!!purchasingPackId || isVerifyingTopup}
                       className="inline-flex min-w-[220px] items-center justify-center gap-2 rounded-lg bg-[#0238E9] px-5 py-3 text-sm font-semibold text-white hover:bg-[#012CAE] disabled:opacity-50"
                     >
-                      {purchasingPackId ? <><Loader2 className="h-4 w-4 animate-spin" /> Redirecting...</> : <>Continue to checkout <ArrowRight className="h-4 w-4" /></>}
+                      {purchasingPackId ? <><Loader2 className="h-4 w-4 animate-spin" /> {say("ui.redirecting")}</> : <>{say("ui.continueToCheckout")} <ArrowRight className="h-4 w-4" /></>}
                     </button>
-                    <span className="flex items-center gap-1 text-xs text-slate-500"><Lock className="h-3 w-3" /> Secure checkout with {TOPUP_PROVIDER_LABEL[topupProvider]}</span>
+                    <span className="flex items-center gap-1 text-xs text-slate-500"><Lock className="h-3 w-3" /> {say("ui.secureCheckoutWith", { value: TOPUP_PROVIDER_LABEL[topupProvider] })}</span>
                   </div>
                 </div>
               </div>
@@ -456,14 +460,14 @@ export default function Credits() {
         {/* Usage chart */}
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
           <div className="mb-4 flex items-center justify-between gap-3">
-            <h2 className="flex items-center gap-2.5 text-xl font-bold text-slate-900"><BarChart3 className="h-5 w-5" /> Credit usage</h2>
+            <h2 className="flex items-center gap-2.5 text-xl font-bold text-slate-900"><BarChart3 className="h-5 w-5" /> {say("ui.creditUsage")}</h2>
             <label className="relative inline-flex items-center">
               <Calendar className="pointer-events-none absolute left-3 h-4 w-4 text-slate-500" />
               <select
                 value={rangeDays}
                 onChange={(e) => setRangeDays(Number(e.target.value))}
                 className="appearance-none rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-8 text-sm font-medium text-slate-800"
-                aria-label="Usage period"
+                aria-label={say("ui.usagePeriod")}
               >
                 {RANGES.map((range) => <option key={range.days} value={range.days}>{range.label}</option>)}
               </select>
@@ -475,8 +479,8 @@ export default function Credits() {
                 <BarChart data={chartData} margin={{ top: 8, right: 8, left: -12, bottom: 0 }}>
                   <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" />
                   <XAxis dataKey="date" axisLine={false} tickLine={false} tick={{ fill: "#64748b", fontSize: 11 }} interval="preserveStartEnd" />
-                  <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fill: "#64748b", fontSize: 11 }} label={{ value: "Credits", angle: -90, position: "insideLeft", fill: "#64748b", fontSize: 11 }} />
-                  <Tooltip cursor={{ fill: "rgba(2,56,233,0.06)" }} formatter={(value) => [`${value} credits`, "Used"]} />
+                  <YAxis axisLine={false} tickLine={false} allowDecimals={false} tick={{ fill: "#64748b", fontSize: 11 }} label={{ value: say("ui.credits7"), angle: -90, position: "insideLeft", fill: "#64748b", fontSize: 11 }} />
+                  <Tooltip cursor={{ fill: "rgba(2,56,233,0.06)" }} formatter={(value) => [say("ui.credits5", { value: String(value ?? "") }), say("ui.used")]} />
                   <Bar dataKey="usage" fill="#0238E9" radius={[3, 3, 0, 0]} maxBarSize={28} />
                 </BarChart>
               </ResponsiveContainer>
@@ -484,40 +488,40 @@ export default function Credits() {
           ) : (
             <div className="flex h-56 flex-col items-center justify-center text-center text-sm text-slate-500">
               <FileAudio className="mb-2 h-6 w-6 text-slate-400" />
-              No credits used in this period.
+              {say("ui.noCreditsUsedInThisPeriod")}
             </div>
           )}
         </section>
 
         {/* How credits are used */}
         <section className="rounded-xl border border-slate-200 bg-white p-6 shadow-2xs">
-          <h2 className="mb-4 flex items-center gap-2.5 text-xl font-bold text-slate-900"><Settings className="h-5 w-5" /> How credits are used</h2>
+          <h2 className="mb-4 flex items-center gap-2.5 text-xl font-bold text-slate-900"><Settings className="h-5 w-5" /> {say("ui.howCreditsAreUsed")}</h2>
           <ul className="divide-y divide-slate-100">
-            <RateRow icon={<Mic className="h-5 w-5 text-[#0238E9]" />} title="Speech-to-Scripture" detail="Live speech recognition & scripture detection" rate="1 credit / min" />
-            <RateRow icon={<Languages className="h-5 w-5 text-[#0238E9]" />} title="Live Translation" detail="Multilingual captions & translation" rate="1 credit / min" />
-            <RateRow icon={<Brain className="h-5 w-5 text-[#0238E9]" />} title="AI Sermon Summaries" detail="Sermon summaries & study points" rate="5 credits / run" />
+            <RateRow icon={<Mic className="h-5 w-5 text-[#0238E9]" />} title="Speech-to-Scripture" detail={say("ui.liveSpeechRecognitionScriptureDetection")} rate={say("ui.creditsPerMinute", { count: 1 })} />
+            <RateRow icon={<Languages className="h-5 w-5 text-[#0238E9]" />} title={say("ui.liveTranslation")} detail={say("ui.multilingualCaptionsTranslation")} rate={say("ui.creditsPerMinute", { count: 1 })} />
+            <RateRow icon={<Brain className="h-5 w-5 text-[#0238E9]" />} title={say("ui.aiSermonSummaries")} detail={say("ui.sermonSummariesStudyPoints")} rate={say("ui.creditsPerRun", { count: 5 })} />
           </ul>
-          <p className="mt-3 flex items-center gap-2 text-sm text-slate-500"><Info className="h-4 w-4" /> Live audio is billed by the second.</p>
+          <p className="mt-3 flex items-center gap-2 text-sm text-slate-500"><Info className="h-4 w-4" /> {say("ui.liveAudioIsBilledByTheSecond")}</p>
         </section>
       </div>
 
       {/* Recent activity */}
       <section className="rounded-xl border border-slate-200 bg-white shadow-2xs">
         <div className="flex items-center justify-between px-6 py-4">
-          <h2 className="flex items-center gap-2.5 text-xl font-bold text-slate-900"><Clock className="h-5 w-5" /> Recent activity</h2>
+          <h2 className="flex items-center gap-2.5 text-xl font-bold text-slate-900"><Clock className="h-5 w-5" /> {say("ui.recentActivity")}</h2>
           <Link href="/credits/history" className="inline-flex items-center gap-1 text-sm font-semibold text-[#0238E9] hover:underline">
-            View full history <ArrowRight className="h-4 w-4" />
+            {say("ui.viewFullHistory")} <ArrowRight className="h-4 w-4" />
           </Link>
         </div>
         {recentTransactions.length === 0 ? (
-          <p className="border-t border-slate-100 px-6 py-8 text-center text-sm text-slate-500">No credit activity yet. It appears here as you use AI features.</p>
+          <p className="border-t border-slate-100 px-6 py-8 text-center text-sm text-slate-500">{say("ui.noCreditActivityYetItAppearsHere")}</p>
         ) : (
           <table className="w-full text-sm">
             <thead>
               <tr className="border-y border-slate-100 bg-slate-50 text-left text-xs font-medium text-slate-500">
-                <th className="px-6 py-2 font-medium">Activity</th>
-                <th className="px-6 py-2 font-medium">Date</th>
-                <th className="px-6 py-2 text-right font-medium">Credits</th>
+                <th className="px-6 py-2 font-medium">{say("ui.activity")}</th>
+                <th className="px-6 py-2 font-medium">{say("ui.date")}</th>
+                <th className="px-6 py-2 text-right font-medium">{say("ui.credits7")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -526,7 +530,7 @@ export default function Credits() {
                   <td className="px-6 py-2.5">
                     <span className="flex items-center gap-2.5 text-slate-800">
                       {txn.amount > 0 ? <RefreshCw className="h-4 w-4 text-emerald-600" /> : <Mic className="h-4 w-4 text-purple-500" />}
-                      {activityLabel(txn)}
+                      {activityLabel(say, txn)}
                     </span>
                   </td>
                   <td className="px-6 py-2.5 text-slate-600">{formatDate(txn.createdAt)}</td>

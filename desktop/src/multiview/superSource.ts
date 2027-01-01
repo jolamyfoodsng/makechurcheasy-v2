@@ -173,7 +173,7 @@ export const GLIDE_STYLES: Array<{ id: GlideStyle; label: string }> = [
 /** A scene that has no box in the current layout; it returns when a bigger layout is chosen. */
 export interface WaitingScene { sceneName: string; framing?: SlotFraming; thumbnail?: string }
 
-interface LayoutContent {
+export interface LayoutContent {
   layoutId: string;
   assignments: Record<string, string>;
   slotModes: Record<string, "scene" | "source">;

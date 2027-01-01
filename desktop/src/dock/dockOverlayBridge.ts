@@ -35,6 +35,8 @@ class DockOverlayBridge {
   private connected = false;
   private senderId = generateSenderId();
   private pendingPackets: Map<string, BridgePacket> = new Map();
+  private latestByChannel: Map<string, BridgePacket> = new Map();
+  private channelHandlers: Map<string, Set<BridgeHandler>> = new Map();
   private latestRenderAcks: Map<string, BridgePacket> = new Map();
   private reconnectAttempts = 0;
   private nextConnectAt = 0;
@@ -98,6 +100,7 @@ class DockOverlayBridge {
           }
           // Ignore our own messages
           if (packet.senderId === this.senderId) return;
+          this.remember(packet);
           for (const handler of this.handlers) {
             handler(packet);
           }
@@ -143,6 +146,7 @@ class DockOverlayBridge {
   publish(packet: BridgePacket): void {
     if (!this.shouldAttemptLocalRelay()) return;
     const enriched = { ...packet, senderId: this.senderId };
+    this.remember(enriched);
 
     if (this.ws?.readyState === WebSocket.OPEN) {
       this.ws.send(JSON.stringify(enriched));
@@ -162,6 +166,21 @@ class DockOverlayBridge {
     for (const packet of packets) {
       this.ws.send(JSON.stringify(packet));
     }
+  }
+
+  private remember(packet: BridgePacket): void {
+    if (packet.type !== "overlay-update" || typeof packet.channel !== "string") return;
+    this.latestByChannel.set(packet.channel, packet);
+    for (const handler of this.channelHandlers.get(packet.channel) ?? []) handler(packet);
+  }
+
+  /** Follows what is on screen in one channel, whoever sent it: this page or another. Starts with the latest. */
+  follow(channel: string, handler: BridgeHandler): () => void {
+    const handlers = this.channelHandlers.get(channel) ?? new Set<BridgeHandler>();
+    this.channelHandlers.set(channel, handlers.add(handler));
+    const latest = this.latestByChannel.get(channel);
+    if (latest) handler(latest);
+    return () => { handlers.delete(handler); };
   }
 
   subscribe(handler: BridgeHandler): () => void {

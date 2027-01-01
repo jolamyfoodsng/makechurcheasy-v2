@@ -1,3 +1,5 @@
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
 import { Play, RefreshCw, Zap } from "../../components/icons/NativeIcons";
 import {
@@ -11,36 +13,37 @@ import { automationRunner } from "../../services/automationRunner";
 
 function describeStep(step: StoredMacro["steps"][number]): string {
   switch (step.type) {
-    case "switch_scene": return `Switch to ${step.scene_name || "scene"}`;
-    case "set_preview_scene": return `Preview ${step.scene_name || "scene"}`;
-    case "start_stream": return "Start stream";
-    case "stop_stream": return "Stop stream";
-    case "start_recording": return "Start recording";
-    case "stop_recording": return "Stop recording";
-    case "toggle_mic": return "Toggle mic";
-    case "mute_mic": return "Mute mic";
-    case "unmute_mic": return "Unmute mic";
-    case "enable_studio_mode": return "Studio Mode on";
-    case "disable_studio_mode": return "Studio Mode off";
-    case "delay": return `Wait ${step.delay_ms ?? 1000}ms`;
-    case "run_macro": return "Run another macro";
+    case "switch_scene": return i18n.t("ui.switchTo", { value: step.scene_name || i18n.t("ui.nounScene") });
+    case "set_preview_scene": return i18n.t("ui.preview5", { value: step.scene_name || i18n.t("ui.nounScene") });
+    case "start_stream": return i18n.t("ui.startStream");
+    case "stop_stream": return i18n.t("ui.stopStream2");
+    case "start_recording": return i18n.t("ui.startRecording2");
+    case "stop_recording": return i18n.t("ui.stopRecording");
+    case "toggle_mic": return i18n.t("ui.toggleMic");
+    case "mute_mic": return i18n.t("ui.muteMic");
+    case "unmute_mic": return i18n.t("ui.unmuteMic");
+    case "enable_studio_mode": return i18n.t("ui.studioModeOn");
+    case "disable_studio_mode": return i18n.t("ui.studioModeOff");
+    case "delay": return i18n.t("ui.waitMs", { value: step.delay_ms ?? 1000 });
+    case "run_macro": return i18n.t("ui.runAnotherMacro");
   }
 }
 
 function describeTrigger(rule: StoredAutomationRule): string {
   const scene = rule.trigger.scene_name;
   switch (rule.trigger.type) {
-    case "scene_changed": return scene ? `Scene changes to ${scene}` : "Any scene changes";
-    case "stream_started": return "Streaming starts";
-    case "stream_stopped": return "Streaming stops";
-    case "recording_started": return "Recording starts";
-    case "recording_stopped": return "Recording stops";
-    case "time_reached": return `At ${rule.trigger.time || "the scheduled time"}`;
-    case "manual": return "Manual only";
+    case "scene_changed": return scene ? i18n.t("ui.sceneChangesTo", { scene }) : i18n.t("ui.anySceneChanges");
+    case "stream_started": return i18n.t("ui.streamingStarts");
+    case "stream_stopped": return i18n.t("ui.streamingStops");
+    case "recording_started": return i18n.t("ui.recordingStarts");
+    case "recording_stopped": return i18n.t("ui.recordingStops");
+    case "time_reached": return i18n.t("ui.at", { value: rule.trigger.time || i18n.t("ui.theScheduledTime") });
+    case "manual": return i18n.t("ui.manualOnly");
   }
 }
 
 export function AutomationSettingsPanel() {
+  const { t: tr } = useTranslation();
   const [macros, setMacros] = useState<StoredMacro[]>([]);
   const [rules, setRules] = useState<StoredAutomationRule[]>([]);
   const [status, setStatus] = useState<string | null>(null);
@@ -55,10 +58,10 @@ export function AutomationSettingsPanel() {
   }, [refresh]);
 
   const runMacro = async (macro: StoredMacro) => {
-    setStatus(`Running ${macro.name}…`);
+    setStatus(tr("ui.running2", { name: macro.name }));
     try {
       await automationRunner.runMacro(macro.id);
-      setStatus(`${macro.name} completed.`);
+      setStatus(tr("ui.completed2", { name: macro.name }));
     } catch (error) {
       setStatus(error instanceof Error ? error.message : String(error));
     }
@@ -67,34 +70,34 @@ export function AutomationSettingsPanel() {
   return (
     <div className="settings-section">
       <div className="section-header">
-        <h3 className="section-title">Automation library</h3>
+        <h3 className="section-title">{tr("ui.automationLibrary")}</h3>
         <p className="section-desc">
-          Macros and rules are stored on this desktop and continue to work when the phone is disconnected.
+          {tr("ui.macrosAndRulesAreStoredOnThis")}
         </p>
       </div>
 
       <div className="settings-card">
         <div className="switch-row">
           <div className="switch-left">
-            <span className="switch-title">Desktop automation runner</span>
-            <span className="switch-subtitle">Enabled rules watch OBS while MakeChurchEazy is running.</span>
+            <span className="switch-title">{tr("ui.desktopAutomationRunner")}</span>
+            <span className="switch-subtitle">{tr("ui.enabledRulesWatchObsWhileMakechurcheazyIs")}</span>
           </div>
-          <span className="mr-status-badge mr-status-on">Ready</span>
+          <span className="mr-status-badge mr-status-on">{tr("ui.ready2")}</span>
         </div>
         {status && <p className="form-hint" style={{ margin: "12px 0 0" }}>{status}</p>}
         <div className="mr-status-actions" style={{ marginTop: 16 }}>
           <button className="action-btn secondary" onClick={refresh} type="button">
-            <RefreshCw size={14} /> Refresh library
+            <RefreshCw size={14} /> {tr("ui.refreshLibrary")}
           </button>
         </div>
       </div>
 
       <div className="section-header" style={{ marginTop: 24 }}>
-        <h3 className="section-title">Macros ({macros.length})</h3>
+        <h3 className="section-title">{tr("ui.macros")}{macros.length})</h3>
       </div>
       <div className="settings-card">
         {macros.length === 0 ? (
-          <p className="mr-empty-state">Create the first macro from the mobile app.</p>
+          <p className="mr-empty-state">{tr("ui.createTheFirstMacroFromTheMobile")}</p>
         ) : macros.map((macro) => (
           <div className="mr-device-item" key={macro.id}>
             <div className="mr-device-info">
@@ -104,7 +107,7 @@ export function AutomationSettingsPanel() {
             </div>
             <div className="mr-device-actions">
               <button className="action-btn small primary" onClick={() => void runMacro(macro)} type="button">
-                <Play size={13} /> Run
+                <Play size={13} /> {tr("ui.run")}
               </button>
             </div>
           </div>
@@ -112,11 +115,11 @@ export function AutomationSettingsPanel() {
       </div>
 
       <div className="section-header" style={{ marginTop: 24 }}>
-        <h3 className="section-title">Automations ({rules.length})</h3>
+        <h3 className="section-title">{tr("ui.automations2")}{rules.length})</h3>
       </div>
       <div className="settings-card">
         {rules.length === 0 ? (
-          <p className="mr-empty-state">Create an automation from the mobile app, then manage it here.</p>
+          <p className="mr-empty-state">{tr("ui.createAnAutomationFromTheMobileApp")}</p>
         ) : rules.map((rule) => (
           <div className="mr-device-item" key={rule.id}>
             <div className="mr-device-info">
@@ -125,7 +128,7 @@ export function AutomationSettingsPanel() {
               <span className="mr-device-last">{describeTrigger(rule)}</span>
             </div>
             <div className="mr-device-actions">
-              <label className="switch-toggle-label" title={rule.enabled ? "Disable automation" : "Enable automation"}>
+              <label className="switch-toggle-label" title={rule.enabled ? tr("ui.disableAutomation") : tr("ui.enableAutomation")}>
                 <input
                   type="checkbox"
                   checked={rule.enabled}

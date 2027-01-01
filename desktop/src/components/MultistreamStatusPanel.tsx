@@ -5,6 +5,7 @@
  * from getStreamReadiness, which also feeds the channel rows, so they can never disagree.
  */
 
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { Send } from "./icons/NativeIcons";
 import "./MultistreamStatusPanel.css";
@@ -44,6 +45,7 @@ export function MultistreamStatusPanel({
   onApply,
   onAddHours,
 }: MultistreamStatusPanelProps) {
+  const { t: tr } = useTranslation();
   // Pulse "Send to OBS" until OBS has the current channels.
   const needsSend = readiness.needsSend && !applying;
   const isLive = readiness.state === "live" || readiness.state === "live-other";
@@ -51,21 +53,21 @@ export function MultistreamStatusPanel({
   const settled = readiness.state === "ready" && !applying;
 
   return (
-    <section className="broadcast-destinations-summary" aria-label="Where your stream goes" data-testid="multistream-status">
+    <section className="broadcast-destinations-summary" aria-label={tr("ui.whereYourStreamGoes")} data-testid="multistream-status">
       <div className="broadcast-destinations-heading">
         <div className="broadcast-destinations-heading-copy">
-          <h3>Where your stream goes</h3>
+          <h3>{tr("ui.whereYourStreamGoes")}</h3>
           <p className={`broadcast-destinations-headline broadcast-destinations-headline--${readiness.tone}`} role="status">
-            {applying ? "Sending to OBS…" : readiness.headline}
+            {applying ? tr("ui.sendingToObs") : readiness.headline}
           </p>
           {readiness.note && !applying && <p className="broadcast-destinations-headline--warning">{readiness.note}</p>}
           {(allowed ? usage.isExhausted : deliveryCount > 1) && (
             <p className={allowed ? "broadcast-destinations-headline--error" : undefined}>
               {!allowed
-                ? "Your plan streams to one channel at a time."
-                : `All ${usage.totalHours}h used.${deliveryCount > 1 ? " OBS will stream to one channel." : " They renew next month."}`}
+                ? tr("ui.yourPlanStreamsToOneChannelAt")
+                : tr("ui.allHUsed", { totalHours: usage.totalHours, value: deliveryCount > 1 ? ` ${tr("ui.obsWillStreamToOneChannel")}` : ` ${tr("ui.theyRenewNextMonth")}` })}
               {allowed && onAddHours && (
-                <button type="button" className="broadcast-add-hours" onClick={onAddHours} title="Opens your MakeChurchEazy dashboard">Add hours</button>
+                <button type="button" className="broadcast-add-hours" onClick={onAddHours} title={tr("ui.opensYourMakechurcheazyDashboard")}>{tr("ui.addHours")}</button>
               )}
             </p>
           )}
@@ -78,7 +80,7 @@ export function MultistreamStatusPanel({
             disabled={applying}
             data-needs-send={needsSend || undefined}
           >
-            <Send size={17} />{applying ? "Sending…" : settled ? "Send again" : "Send to OBS"}
+            <Send size={17} />{applying ? tr("ui.sending") : settled ? tr("ui.sendAgain") : tr("ui.sendToObs2")}
           </button>
         )}
       </div>

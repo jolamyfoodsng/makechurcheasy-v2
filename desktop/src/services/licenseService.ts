@@ -17,6 +17,8 @@
  *   No desktop release. No frontend code changes. No licenseService edits.
  */
 
+import { knownText } from "../i18n/knownText";
+import i18n from "../i18n";
 import type { AuthUser } from "./authService";
 import type { PlanTier } from "./planConfigTypes";
 import {
@@ -591,9 +593,9 @@ export function getDowngradeWarnings(
     ["songs", "songs", "Songs", "basic"],
     ["images", "images", "Images", "basic"],
     ["videos", "videos", "Videos", "basic"],
-    ["bibleVersions", "bibleVersions", "Bible Versions", "basic"],
+    ["bibleVersions", "bibleVersions", i18n.t("ui.bibleVersions"), "basic"],
     ["themes", "themes", "Themes", "basic"],
-    ["lowerThirdThemes", "lowerThirdThemes", "Lower Third Themes", "basic"],
+    ["lowerThirdThemes", "lowerThirdThemes", i18n.t("ui.lowerThirdThemes"), "basic"],
     ["devices", "devices", "Devices", "growth"],
   ];
 
@@ -602,7 +604,7 @@ export function getDowngradeWarnings(
     const limit = limits[limitKey];
     if (count !== undefined && typeof limit === "number" && !isUnlimited(limit) && count > limit) {
       warnings.push({
-        message: `${label} limit exceeded (${count}/${limit}). Upgrade to ${capitalize(requiredPlan)} to continue.`,
+        message: i18n.t("ui.limitExceededUpgradeToToContinue", { label, number: count, limit, value: capitalize(requiredPlan) }),
         feature: usageKey as string,
         requiredPlan,
       });
@@ -678,7 +680,7 @@ export function getRestrictionInfo(
 
   const featureRequiredPlan = getCurrentFeatureRequiredPlan();
   const required = (featureRequiredPlan[feature] || "basic") as PlanTier;
-  const label = FEATURE_LABELS[feature] || feature;
+  const label = knownText(FEATURE_LABELS[feature] || feature);
 
   const limitsAny = limits as unknown as Record<string, number | boolean>;
   const limitValue = limitsAny[feature];
@@ -720,7 +722,7 @@ export function getRestrictionInfo(
     requiredPlan: required,
     currentLimit,
     message: locked
-      ? `${label} requires ${capitalize(required)} plan or higher.`
+      ? i18n.t("ui.requiresPlanOrHigher", { label, value: capitalize(required) })
       : "",
   };
 }

@@ -7,6 +7,7 @@ import Link from "next/link";
 import { ArrowUpRight, Timer, Zap } from "lucide-react";
 
 export function TrialBanner() {
+  const say = useTranslations();
   const t = useTranslations();
   const { isOnTrial, isFreePlan, trialDaysLeft, trialEndsAt } = useSubscription();
 
@@ -18,7 +19,7 @@ export function TrialBanner() {
         <div className="flex items-center gap-3 min-w-0">
           <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-xs font-bold uppercase tracking-wider bg-white/20 text-white shrink-0">
             <Zap className="w-3.5 h-3.5 fill-current text-amber-300" />
-            Free Plan
+            {say("ui.freePlan")}
           </span>
           <span className="text-blue-100 truncate">
             {t("trial.freePlanNotice", {

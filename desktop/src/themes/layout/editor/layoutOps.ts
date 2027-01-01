@@ -2,6 +2,7 @@
  * layoutOps.ts — pure helpers the Theme Editor uses to change a ThemeLayout.
  * Every helper returns a NEW layout (the editor stores layouts in undo history).
  */
+import i18n from "../../../i18n";
 import type { LayerAnimation, LayerType, ThemeLayer, ThemeLayout } from "../types";
 
 export const ANCHOR_FRACTION: Record<ThemeLayer["anchor"], [number, number]> = {
@@ -12,33 +13,33 @@ export const ANCHOR_FRACTION: Record<ThemeLayer["anchor"], [number, number]> = {
 
 /** Text-layer contents people pick from (the "role" of a text box). */
 export const TEXT_ROLES: Array<{ id: string; label: string; content: string }> = [
-  { id: "verse", label: "Verse / lyrics / note text", content: "{text}" },
-  { id: "reference", label: "Reference / song or note label", content: "{reference}" },
-  { id: "book-cv", label: "Book + chapter:verse", content: "{book} {chapterVerse}" },
-  { id: "book", label: "Book only", content: "{book}" },
-  { id: "chapter-verse", label: "Chapter:verse only", content: "{chapterVerse}" },
+  { id: "verse", get label() { return i18n.t("ui.verseLyricsNoteText"); }, content: "{text}" },
+  { id: "reference", get label() { return i18n.t("ui.referenceSongOrNoteLabel"); }, content: "{reference}" },
+  { id: "book-cv", get label() { return i18n.t("ui.bookChapterVerse"); }, content: "{book} {chapterVerse}" },
+  { id: "book", get label() { return i18n.t("ui.bookOnly"); }, content: "{book}" },
+  { id: "chapter-verse", get label() { return i18n.t("ui.chapterVerseOnly"); }, content: "{chapterVerse}" },
   { id: "translation", label: "Translation (e.g. NKJV)", content: "{translation}" },
 ];
 
 /** What a text layer can show in a countdown / timer design. */
 export const COUNTDOWN_TEXT_ROLES: Array<{ id: string; label: string; content: string }> = [
-  { id: "time", label: "Time (04:58)", content: "{sign}{tm}" },
-  { id: "time-short", label: "Time, no leading zero (4:58)", content: "{sign}{time}" },
-  { id: "time-full", label: "Time with hours (00:04:58)", content: "{sign}{tmm}" },
-  { id: "days", label: "Days (02)", content: "{dd}" },
-  { id: "hours", label: "Hours (03)", content: "{hh}" },
-  { id: "minutes", label: "Minutes (04)", content: "{mm}" },
-  { id: "seconds", label: "Seconds (05)", content: "{ss}" },
-  { id: "total-minutes", label: "Minutes, counted straight through (04, 90)", content: "{sign}{mt}" },
-  { id: "short-seconds", label: "Seconds alone under 100, then 1:40 (58)", content: "{sign}{ts}" },
-  { id: "timecode-minutes", label: "Timecode minutes (for the frames group)", content: "{fmt}" },
-  { id: "timecode-seconds", label: "Timecode seconds (for the frames group)", content: "{fss}" },
+  { id: "time", get label() { return i18n.t("ui.time0458"); }, content: "{sign}{tm}" },
+  { id: "time-short", get label() { return i18n.t("ui.timeNoLeadingZero458"); }, content: "{sign}{time}" },
+  { id: "time-full", get label() { return i18n.t("ui.timeWithHours000458"); }, content: "{sign}{tmm}" },
+  { id: "days", get label() { return i18n.t("ui.days02"); }, content: "{dd}" },
+  { id: "hours", get label() { return i18n.t("ui.hours03"); }, content: "{hh}" },
+  { id: "minutes", get label() { return i18n.t("ui.minutes04"); }, content: "{mm}" },
+  { id: "seconds", get label() { return i18n.t("ui.seconds05"); }, content: "{ss}" },
+  { id: "total-minutes", get label() { return i18n.t("ui.minutesCountedStraightThrough0490"); }, content: "{sign}{mt}" },
+  { id: "short-seconds", get label() { return i18n.t("ui.secondsAloneUnder100Then140"); }, content: "{sign}{ts}" },
+  { id: "timecode-minutes", get label() { return i18n.t("ui.timecodeMinutesForTheFramesGroup"); }, content: "{fmt}" },
+  { id: "timecode-seconds", get label() { return i18n.t("ui.timecodeSecondsForTheFramesGroup"); }, content: "{fss}" },
   { id: "ampm", label: "AM / PM (clock)", content: "{ampm}" },
-  { id: "title", label: "Top text (title)", content: "{title}" },
-  { id: "subtitle", label: "Bottom text (subtitle)", content: "{subtitle}" },
-  { id: "name", label: "Timer name (rundowns)", content: "{name}" },
-  { id: "speaker", label: "Speaker (rundowns)", content: "{speaker}" },
-  { id: "message", label: "Message", content: "{message}" },
+  { id: "title", get label() { return i18n.t("ui.topTextTitle"); }, content: "{title}" },
+  { id: "subtitle", get label() { return i18n.t("ui.bottomTextSubtitle"); }, content: "{subtitle}" },
+  { id: "name", get label() { return i18n.t("ui.timerNameRundowns"); }, content: "{name}" },
+  { id: "speaker", get label() { return i18n.t("ui.speakerRundowns"); }, content: "{speaker}" },
+  { id: "message", get label() { return i18n.t("ui.message"); }, content: "{message}" },
 ];
 
 export function roleForContent(content: string | undefined, roles: Array<{ id: string; content: string }> = TEXT_ROLES): string {

@@ -5,7 +5,8 @@ import type { DockSceneRoute } from "../dockSceneRouting";
 
 const onScreen = vi.hoisted(() => ({ names: ["MCE Presentation"] }));
 vi.mock("../useOutputsOnScreen", () => ({ useOutputsOnScreen: () => onScreen.names }));
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (_key: string, text: string) => text }) }));
+vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined }, useTranslation: () => ({ t: (_key: string, text: string) => text }) }));
 
 const off: DockSceneRoute = { enabled: false, sceneName: "A", targets: [{ sceneName: "A", mode: "inherit" }], syncPresentation: true };
 const draw = (route: DockSceneRoute) => renderToStaticMarkup(

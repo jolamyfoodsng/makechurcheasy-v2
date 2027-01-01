@@ -7,6 +7,7 @@
  * 3. Curated popular translations + live catalog search
  */
 
+import i18n from "../i18n";
 import { fuzzyMatchTranslations } from "./dockBibleFuzzySearch";
 import { searchCatalog } from "../bible/bibleApi";
 import { getInstalledTranslationsFast } from "../bible/bibleDb";
@@ -353,9 +354,9 @@ export async function downloadBibleInDock(
 
   if (!isAllowed) {
     showUpgradeModal(
-      `You've reached your Bible version limit (${bibleVersionLimit}). Upgrade to Basic or Growth to download more versions.`,
+      i18n.t("ui.youVeReachedYourBibleVersionLimit", { bibleVersionLimit }),
     );
-    throw new Error("Plan limit reached. Upgrade required.");
+    throw new Error(i18n.t("ui.planLimitReachedUpgradeRequired"));
   }
 
   const catalogEntry: CatalogBible = {

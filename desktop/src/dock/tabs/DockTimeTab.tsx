@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { uiText } from "../../i18n/uiText";
 import { useReportedProblem } from "../../services/activityTracking";
 import { useCallback, useEffect, useMemo, useState } from "react";
@@ -118,11 +119,11 @@ interface ClockThemeOption {
 }
 
 const CLOCK_THEMES: ClockThemeOption[] = [
-  { id: "digital-modern", name: "Modern Digital", icon: "schedule", get desc() { return uiText("dock.ui.cleanBroadcastStyle", "Clean broadcast style"); } },
-  { id: "analog-wall", name: "Wall Clock", icon: "watch_later", desc: "SVG analog dial" },
-  { id: "broadcast-pill", name: "Stream Pill", icon: "radio_button_checked", get desc() { return uiText("dock.ui.compactRoundedCapsule", "Compact rounded capsule"); } },
-  { id: "neon", name: "Neon LED", icon: "wb_incandescent", get desc() { return uiText("dock.ui.glowingCyberDisplay", "Glowing cyber display"); } },
-  { id: "elegant", name: "Elegant Gold", icon: "auto_awesome", get desc() { return uiText("dock.ui.liturgicalSerifLayout", "Liturgical serif layout"); } },
+  { id: "digital-modern", get name() { return i18n.t("ui.modernDigital2"); }, icon: "schedule", get desc() { return uiText("dock.ui.cleanBroadcastStyle", "Clean broadcast style"); } },
+  { id: "analog-wall", get name() { return i18n.t("ui.wallClock2"); }, icon: "watch_later", get desc() { return i18n.t("ui.svgAnalogDial"); } },
+  { id: "broadcast-pill", get name() { return i18n.t("ui.streamPill2"); }, icon: "radio_button_checked", get desc() { return uiText("dock.ui.compactRoundedCapsule", "Compact rounded capsule"); } },
+  { id: "neon", get name() { return i18n.t("ui.neonLed"); }, icon: "wb_incandescent", get desc() { return uiText("dock.ui.glowingCyberDisplay", "Glowing cyber display"); } },
+  { id: "elegant", get name() { return i18n.t("ui.elegantGold2"); }, icon: "auto_awesome", get desc() { return uiText("dock.ui.liturgicalSerifLayout", "Liturgical serif layout"); } },
   ...CLOCK_TEMPLATES.map((template) => ({
     id: template.id,
     name: template.name,
@@ -519,7 +520,7 @@ function BackgroundColorControl({
 }
 
 /** The lower-third clock is plain text: no dial, no style choice. */
-const LOWER_THIRD_STYLE: ClockThemeOption = { ...CLOCK_THEMES.find((theme) => theme.id === "digital-modern")!, name: "Lower-third clock" };
+const LOWER_THIRD_STYLE: ClockThemeOption = { ...CLOCK_THEMES.find((theme) => theme.id === "digital-modern")!, get name() { return i18n.t("ui.lowerThirdClock"); } };
 
 /** All clock designs as cards: the drawn templates first, then the original five styles. */
 const CLOCK_CARD_THEMES: ClockThemeOption[] = [
@@ -982,7 +983,7 @@ export default function DockTimeTab({
 
     try {
       await ensureObsConnected();
-      if (!dockObsClient.isConnected) throw new Error("OBS is not connected.");
+      if (!dockObsClient.isConnected) throw new Error(i18n.t("ui.obsIsNotConnected"));
 
       // Every output starts at the same moment; one that fails does not stop the others.
       const { sent, error: failed } = await dockObsClient.liveSend(() => settleRouteSends(targets.map((target) => ({
@@ -1032,7 +1033,7 @@ export default function DockTimeTab({
 
     try {
       await ensureObsConnected();
-      if (!dockObsClient.isConnected) throw new Error("OBS is not connected.");
+      if (!dockObsClient.isConnected) throw new Error(i18n.t("ui.obsIsNotConnected"));
 
       const routeTargets = hasSceneRoute
         ? sceneRoute.targets.filter((target) => target.sceneName.trim())

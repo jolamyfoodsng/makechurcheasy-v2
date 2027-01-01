@@ -20,6 +20,7 @@ export function Topbar({
   sidebarCollapsed?: boolean;
   onToggleSidebar?: () => void;
 }) {
+  const say = useTranslations();
   const t = useTranslations();
   const pathname = usePathname();
   const router = useRouter();
@@ -27,14 +28,14 @@ export function Topbar({
   const [isProfileOpen, setIsProfileOpen] = useState(false);
   const profileRef = useRef<HTMLDivElement>(null);
 
-  const displayName = mongoUser?.name || "User";
+  const displayName = mongoUser?.name || say("ui.user");
   const email = mongoUser?.email || "";
-  const role = mongoUser?.role || "User";
+  const role = mongoUser?.role || say("ui.user");
   const isAdmin = pathname.startsWith("/admin");
-  const ambassadorInfo = getAmbassadorInfo(mongoUser?.ambassador, mongoUser?.role);
+  const ambassadorInfo = getAmbassadorInfo(say, mongoUser?.ambassador, mongoUser?.role);
   const subscriptionState = getSubscriptionState(mongoUser || null);
   const planBadge = ambassadorInfo.isAmbassador
-    ? { label: "Ambassador", tone: "bg-purple-100 text-purple-700 border border-purple-200" }
+    ? { label: say("ui.ambassador"), tone: "bg-purple-100 text-purple-700 border border-purple-200" }
     : subscriptionState.isTrialActive
     ? { label: subscriptionState.planLabel, tone: isAdmin ? "bg-amber-500/15 text-amber-300" : "bg-amber-50 text-amber-700" }
     : subscriptionState.isFreePlan
@@ -59,8 +60,8 @@ export function Topbar({
     if (pathname.startsWith('/error')) return t("pageTitles.actionRequired");
     if (pathname === '/settings/deactivate') return t("pageTitles.deactivateAccount");
     if (pathname === '/credits/history') return t("pageTitles.creditsHistory");
-    if (pathname === '/multistream-hours') return "Multi-Stream hours";
-    if (pathname.startsWith('/referrals')) return "Referrals";
+    if (pathname === '/multistream-hours') return say("ui.multiStreamHours");
+    if (pathname.startsWith('/referrals')) return say("ui.referrals");
 
     switch (pathname) {
       case "/": return t("pageTitles.overview");
@@ -75,7 +76,7 @@ export function Topbar({
       case "/billing": return t("pageTitles.billing");
       case "/tutorials": return t("pageTitles.tutorials");
       case "/community": return t("pageTitles.community");
-      case "/support": return t("navigation.helpAndResources") || "Help & Resources";
+      case "/support": return t("navigation.helpAndResources") || say("ui.helpResources");
       default: return t("pageTitles.dashboard");
     }
   };
@@ -94,8 +95,8 @@ export function Topbar({
           <button
             type="button"
             onClick={onToggleSidebar}
-            aria-label={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
-            title={sidebarCollapsed ? "Show sidebar" : "Hide sidebar"}
+            aria-label={sidebarCollapsed ? say("ui.showSidebar") : say("ui.hideSidebar")}
+            title={sidebarCollapsed ? say("ui.showSidebar") : say("ui.hideSidebar")}
             className={`hidden md:inline-flex p-1.5 rounded-lg transition-colors ${isAdmin ? "text-slate-400 hover:text-slate-100 hover:bg-gray-800" : "text-slate-700 hover:text-slate-900 hover:bg-slate-100"}`}
           >
             <Menu className="w-6 h-6" />
@@ -133,11 +134,11 @@ export function Topbar({
                 {ambassadorInfo.isAmbassador ? (
                   <span className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold bg-purple-100 text-purple-700 border border-purple-200">
                     <Sparkles className="w-2.5 h-2.5 text-purple-600" />
-                    Ambassador
+                    {say("ui.ambassador")}
                   </span>
                 ) : (
                   <div className={`text-sm ${isAdmin ? "text-slate-400" : "text-slate-500"}`}>
-                    {mongoUser?.role === "admin" ? "Admin" : role}
+                    {mongoUser?.role === "admin" ? say("ui.admin") : role}
                   </div>
                 )}
               </div>
@@ -154,7 +155,7 @@ export function Topbar({
                   <div className="mt-2.5 p-2 rounded-lg bg-purple-50 border border-purple-100 space-y-1">
                     <div className="flex items-center gap-1.5 text-xs font-bold text-purple-800">
                       <Sparkles className="w-3.5 h-3.5 text-purple-600" />
-                      <span>Ambassador Access</span>
+                      <span>{say("ui.ambassadorAccess")}</span>
                     </div>
                     <p className="text-[11px] text-purple-700/90 font-medium">
                       {ambassadorInfo.tenureLabel} ({ambassadorInfo.remainingLabel})

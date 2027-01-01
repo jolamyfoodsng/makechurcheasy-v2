@@ -2,6 +2,8 @@
  * The Customize / Edit window: words, colours and starting position on one side, a preview on the
  * other. The preview holds still and swaps the new words in while the person types.
  */
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import LargeDialog from "../../components/LargeDialog";
 import ModalDialog from "../../components/ModalDialog";
@@ -71,6 +73,7 @@ interface EditorProps {
 }
 
 export default function GraphicEditorDialog({ initial, inDock, saving, onSave, onClose, onProblem }: EditorProps) {
+  const { t: tr } = useTranslation();
   const [draft, setDraft] = useState(initial);
   const [confirmDiscard, setConfirmDiscard] = useState(false);
   /** The words before "Use my church info" or "Reset all". */
@@ -120,7 +123,7 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
     const known = [info.churchName, info.mainPastorName, info.website, info.phone, info.email, info.address].some((v) => (v ?? "").trim())
       || Object.keys(info.socials ?? {}).length > 0;
     if (!known) {
-      onProblem("Your church profile is empty. Fill it in at makechurcheazy.com/church-profile, then try again.");
+      onProblem(i18n.t("ui.yourChurchProfileIsEmptyFillIt"));
       return;
     }
     setUndoValues(draft.variables);
@@ -215,23 +218,23 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
         <div key={key} className="bg-form-group" role="group" aria-labelledby={id}>
           <span id={id} className="bg-form-group__label">{label}</span>
           <div className="bg-image-field">
-            <div className="bg-image-field__thumb">{value ? <img src={value} alt="" /> : "Church logo"}</div>
+            <div className="bg-image-field__thumb">{value ? <img src={value} alt="" /> : tr("ui.churchLogo")}</div>
             <label className="app-btn bg-file-btn">
-              Upload
+              {tr("ui.upload")}
               <input
                 type="file"
                 accept="image/*"
-                aria-label={`Upload ${label}`}
+                aria-label={tr("ui.upload2", { label })}
                 onChange={(e) => {
                   const file = e.target.files?.[0];
                   e.target.value = "";
-                  if (file) void readImageForGraphic(file).then(set).catch(() => onProblem("Couldn't read that picture. Try another one."));
+                  if (file) void readImageForGraphic(file).then(set).catch(() => onProblem(i18n.t("ui.couldnTReadThatPictureTryAnother")));
                 }}
               />
             </label>
-            {value && <button type="button" className="app-btn" onClick={() => set("")}>Remove</button>}
+            {value && <button type="button" className="app-btn" onClick={() => set("")}>{tr("ui.remove")}</button>}
           </div>
-          <span className="bg-form-group__hint">Leave it empty to use your church logo.</span>
+          <span className="bg-form-group__hint">{tr("ui.leaveItEmptyToUseYourChurch")}</span>
         </div>
       );
     }
@@ -251,8 +254,8 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
         <div className="bg-field-head">
           <label className="bg-form-group__label" htmlFor={id}>{guide.heading}</label>
           {value !== original && (
-            <button type="button" className="bg-text-btn" onClick={() => set(original)} aria-label={`Reset ${guide.heading}`}>
-              <RotateCcw size={12} />Reset
+            <button type="button" className="bg-text-btn" onClick={() => set(original)} aria-label={tr("ui.reset2", { heading: guide.heading })}>
+              <RotateCcw size={12} />{tr("ui.reset")}
             </button>
           )}
         </div>
@@ -276,7 +279,7 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
         <input
           type="color"
           className="bg-colour-row__swatch"
-          aria-label={`${label}: pick a color`}
+          aria-label={tr("ui.pickAColor", { label })}
           value={/^#[0-9a-f]{6}$/i.test(value) ? value : "#000000"}
           onChange={(e) => set(e.target.value)}
         />
@@ -288,8 +291,8 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
   return (
     <>
       <LargeDialog
-        title={draft.savedId ? "Edit graphic" : "Customize graphic"}
-        subtitle={`Design: ${template.name}`}
+        title={draft.savedId ? tr("ui.editGraphic") : tr("ui.customizeGraphic")}
+        subtitle={tr("ui.design2", { name: template.name })}
         width={1180}
         tall
         closeOnBackdrop={false}
@@ -297,18 +300,18 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
         bodyClassName="bg-editor"
         footer={
           <>
-            <button type="button" className="app-btn" onClick={requestClose} disabled={saving}>Cancel</button>
+            <button type="button" className="app-btn" onClick={requestClose} disabled={saving}>{tr("ui.cancel")}</button>
             {inDock ? (
               <button type="button" className="app-btn app-btn--primary" onClick={() => onSave(draft, true)} disabled={saving}>
-                {saving ? "Saving…" : "Save changes"}
+                {saving ? tr("ui.saving") : tr("ui.saveChanges")}
               </button>
             ) : (
               <>
                 <button type="button" className="app-btn" onClick={() => onSave(draft, false)} disabled={saving}>
-                  {draft.savedId ? "Save changes" : "Save to My Graphics"}
+                  {draft.savedId ? tr("ui.saveChanges") : tr("ui.saveToMyGraphics2")}
                 </button>
                 <button type="button" className="app-btn app-btn--primary" onClick={() => onSave(draft, true)} disabled={saving}>
-                  {saving ? "Saving…" : "Save & add to Dock"}
+                  {saving ? tr("ui.saving") : tr("ui.saveAddToDock")}
                 </button>
               </>
             )}
@@ -317,41 +320,41 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
       >
         <div className="bg-editor__form">
           <div className="bg-form-group">
-            <label className="bg-form-group__label" htmlFor="bg-graphic-name">Graphic name</label>
+            <label className="bg-form-group__label" htmlFor="bg-graphic-name">{tr("ui.graphicName")}</label>
             <input
               id="bg-graphic-name"
               type="text"
               className="bg-form-group__input"
               value={draft.name}
-              placeholder="e.g. Sunday speaker"
+              placeholder={tr("ui.eGSundaySpeaker")}
               onChange={(e) => { const name = e.target.value; setDraft((prev) => ({ ...prev, name })); }}
             />
           </div>
 
           <div className="bg-section-head">
-            <h3>Words</h3>
+            <h3>{tr("ui.words")}</h3>
             {undoValues && (
               <button type="button" className="bg-text-btn" onClick={() => { setDraft((prev) => ({ ...prev, variables: undoValues })); setUndoValues(null); }}>
-                <Undo2 size={12} />Undo
+                <Undo2 size={12} />{tr("ui.undo")}
               </button>
             )}
-            <button type="button" className="bg-text-btn" onClick={fillChurchInfo}>Use my church info</button>
-            <button type="button" className="bg-text-btn" onClick={resetAllText}>Reset all</button>
+            <button type="button" className="bg-text-btn" onClick={fillChurchInfo}>{tr("ui.useMyChurchInfo")}</button>
+            <button type="button" className="bg-text-btn" onClick={resetAllText}>{tr("ui.resetAll")}</button>
           </div>
 
           {speakers.length > 0 && isSpeakerTheme(template as unknown as LowerThirdTheme) && (
             <div className="bg-form-group">
-              <label className="bg-form-group__label" htmlFor="bg-speaker-pick">Pastor / speaker</label>
+              <label className="bg-form-group__label" htmlFor="bg-speaker-pick">{tr("ui.pastorSpeaker")}</label>
               <select
                 id="bg-speaker-pick"
                 className="bg-form-group__select"
                 defaultValue=""
                 onChange={(e) => { if (e.target.value !== "") pickSpeaker(Number(e.target.value)); }}
               >
-                <option value="">Choose from your church profile…</option>
+                <option value="">{tr("ui.chooseFromYourChurchProfile")}</option>
                 {speakers.map((speaker, i) => (
                   <option key={`${speaker.name}-${i}`} value={i}>
-                    {speaker.name}{speaker.role ? `, ${speaker.role}` : ""}{speaker.isMain ? " (main pastor)" : ""}
+                    {speaker.name}{speaker.role ? `, ${speaker.role}` : ""}{speaker.isMain ? ` ${tr("ui.mainPastor")}` : ""}
                   </option>
                 ))}
               </select>
@@ -369,15 +372,15 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
 
           {fields.map(renderField)}
 
-          {(colours.length > 0 || hasAccent) && <div className="bg-section-head"><h3>Colors</h3></div>}
+          {(colours.length > 0 || hasAccent) && <div className="bg-section-head"><h3>{tr("ui.colors")}</h3></div>}
           {colours.map((f) => colourField(f.key, f.label, draft.variables[f.key] || f.defaultValue || "#000000", (next) => setValues({ [f.key]: next })))}
-          {hasAccent && colourField("kxColor", "Accent color", draft.accentColor, (next) => setDraft((prev) => ({
+          {hasAccent && colourField("kxColor", i18n.t("ui.accentColor"), draft.accentColor, (next) => setDraft((prev) => ({
             ...prev, accentColor: next, variables: { ...prev.variables, kxColor: next },
           })))}
 
-          <div className="bg-section-head"><h3>Starting position</h3></div>
+          <div className="bg-section-head"><h3>{tr("ui.startingPosition")}</h3></div>
           <div className="bg-form-group">
-            <label className="bg-form-group__label" htmlFor="bg-position">Where it appears on screen</label>
+            <label className="bg-form-group__label" htmlFor="bg-position">{tr("ui.whereItAppearsOnScreen")}</label>
             <select
               id="bg-position"
               className="bg-form-group__select"
@@ -387,17 +390,17 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
             >
               {LT_POSITIONS.map((p) => <option key={p} value={p}>{LT_POSITION_LABELS[p]}</option>)}
             </select>
-            <span id="bg-position-hint" className="bg-form-group__hint">You can move it later in the Dock.</span>
+            <span id="bg-position-hint" className="bg-form-group__hint">{tr("ui.youCanMoveItLaterInThe")}</span>
           </div>
 
-          <div className="bg-section-head"><h3>Show it live</h3></div>
+          <div className="bg-section-head"><h3>{tr("ui.showItLive")}</h3></div>
           <ShowLiveSteps name={draft.name.trim() || template.name} />
         </div>
 
         <div className="bg-editor__preview">
           <div className="bg-stage">
             {/* Sends the latest words again in case they changed while the preview was loading. */}
-            <iframe ref={frameRef} srcDoc={html} sandbox={obsPreviewSandbox(template)} title="Graphic preview" tabIndex={-1} onLoad={sendDraft} />
+            <iframe ref={frameRef} srcDoc={html} sandbox={obsPreviewSandbox(template)} title={tr("ui.graphicPreview")} tabIndex={-1} onLoad={sendDraft} />
           </div>
           {live && <AnimateButtons post={(type) => frameRef.current?.contentWindow?.postMessage({ type }, "*")} />}
         </div>
@@ -407,14 +410,14 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
         <ModalDialog
           tone="warning"
           icon={<AlertTriangle size={26} />}
-          title="Discard your changes?"
+          title={tr("ui.discardYourChanges")}
           onClose={() => setConfirmDiscard(false)}
           actions={[
-            { label: "Keep editing", onClick: () => setConfirmDiscard(false), variant: "ghost", autoFocus: true },
-            { label: "Discard changes", onClick: onClose, variant: "danger" },
+            { label: tr("ui.keepEditing"), onClick: () => setConfirmDiscard(false), variant: "ghost", autoFocus: true },
+            { label: tr("ui.discardChanges"), onClick: onClose, variant: "danger" },
           ]}
         >
-          What you changed in &ldquo;{draft.name.trim() || template.name}&rdquo; hasn&rsquo;t been saved.
+          {tr("ui.whatYouChangedIn")}{draft.name.trim() || template.name}{tr("ui.hasnTBeenSaved")}
         </ModalDialog>
       )}
     </>

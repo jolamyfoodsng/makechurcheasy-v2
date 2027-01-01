@@ -62,7 +62,14 @@
       "../dist/mobile/index.html",
       "../dist/kinetic/**/*",
       "../dist/tailwind.min.css",
-      "../dist/theme-renderer.js"
+      "../dist/theme-renderer.js",
+      "../dist/verse-ai-output.html",
+      "../dist/mce-multiview-screen.html",
+      "../dist/mce-multiview-scripture-arch.html",
+      "../dist/mce-multiview-scripture-circle.html",
+      "../dist/mce-multiview-scripture-gold-circle.html",
+      "../dist/mce-multiview-scripture-gold-frame.html",
+      "../dist/multiview-screen.js"
     ],
     "windows": {
       "nsis": {

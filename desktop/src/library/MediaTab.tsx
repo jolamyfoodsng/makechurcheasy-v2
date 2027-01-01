@@ -116,12 +116,12 @@ export async function expandLibraryMediaImportFiles(
 function timeAgo(iso: string): string {
   const diff = Date.now() - new Date(iso).getTime();
   const mins = Math.floor(diff / 60_000);
-  if (mins < 1) return "Just now";
-  if (mins < 60) return `${mins} min ago`;
+  if (mins < 1) return i18n.t("ui.justNow");
+  if (mins < 60) return i18n.t("ui.minutesAgo", { number: mins });
   const hrs = Math.floor(mins / 60);
-  if (hrs < 24) return `${hrs} hour${hrs > 1 ? "s" : ""} ago`;
+  if (hrs < 24) return i18n.t("ui.nHoursAgo", { count: hrs });
   const days = Math.floor(hrs / 24);
-  return `${days} day${days > 1 ? "s" : ""} ago`;
+  return i18n.t("ui.nDaysAgo", { count: days });
 }
 
 function getVideoDuration(dataUrl: string): Promise<number> {
@@ -222,7 +222,7 @@ export async function saveLibraryMediaItem(
 ): Promise<void> {
   const { file, documentPage } = item;
   if (!isSupportedMediaFile(file)) {
-    throw new Error(`Unsupported file type. Only image and video files are allowed.`);
+    throw new Error(i18n.t("ui.unsupportedFileTypeOnlyImageAndVideo"));
   }
   const documentBaseName = documentPage
     ? (overrideName || documentPage.sourceName).replace(/\.[^.]+$/, "").trim()
@@ -235,7 +235,7 @@ export async function saveLibraryMediaItem(
     : (overrideName ?? file.name).trim();
   const category = getMediaKind(file);
   if (!category) {
-    throw new Error(`Unsupported file type. Only image and video files are allowed.`);
+    throw new Error(i18n.t("ui.unsupportedFileTypeOnlyImageAndVideo"));
   }
 
   try {
@@ -340,6 +340,7 @@ async function getMediaQuotaRoom(effectivePlan: string): Promise<{ image: number
 }
 
 export function MediaTab({ focusMediaId, openReceiver = false }: { focusMediaId?: string; openReceiver?: boolean }) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const [items, setItems] = useState<MediaItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -871,9 +872,9 @@ export function MediaTab({ focusMediaId, openReceiver = false }: { focusMediaId?
 
             {showMediaUsage && (
               <span className="lib-song-usage-badge">
-                {!isImageUnlimited && `Images ${imageCount}/${imageLimit}`}
+                {!isImageUnlimited && tr("ui.images2", { imageCount, imageLimit })}
                 {!isImageUnlimited && !isVideoUnlimited && " · "}
-                {!isVideoUnlimited && `Videos ${videoCount}/${videoLimit}`}
+                {!isVideoUnlimited && tr("ui.videos2", { videoCount, videoLimit })}
               </span>
             )}
 
@@ -1100,7 +1101,7 @@ export function MediaTab({ focusMediaId, openReceiver = false }: { focusMediaId?
                         {m.name.length > 22 ? `${m.name.slice(0, 22)}...` : m.name}
                       </h4>
                       <p className="lib-media-meta">
-                        {m.createdAt ? timeAgo(m.createdAt) : "Just now"}
+                        {m.createdAt ? timeAgo(m.createdAt) : tr("ui.justNow")}
                       </p>
                     </>
                   )}
@@ -1239,8 +1240,8 @@ export function MediaTab({ focusMediaId, openReceiver = false }: { focusMediaId?
         <div className="lib-media-drop-overlay" aria-hidden="true">
           <div className="lib-media-drop-overlay__card">
             <Icon name="cloud_upload" size={22} />
-            <div className="lib-media-drop-overlay__title">Drag to add</div>
-            <div className="lib-media-drop-overlay__text">Drop images, videos, PDFs, DOCX, or PPTX files to save them into the library.</div>
+            <div className="lib-media-drop-overlay__title">{tr("ui.dragToAdd")}</div>
+            <div className="lib-media-drop-overlay__text">{tr("ui.dropImagesVideosPdfsDocxOrPptx")}</div>
           </div>
         </div>
       )}
@@ -1292,8 +1293,8 @@ function receiverFileTypeIsVideo(file: File): boolean {
 }
 
 function receiverFileTypeLabel(file: ReceiverFile): string {
-  if (file.fileType.startsWith("image/")) return "Image";
-  if (file.fileType.startsWith("video/")) return "Video";
+  if (file.fileType.startsWith("image/")) return i18n.t("ui.image");
+  if (file.fileType.startsWith("video/")) return i18n.t("ui.video");
   return file.fileName.split(".").pop()?.toUpperCase() || "FILE";
 }
 
@@ -1308,6 +1309,7 @@ export function MediaReceiverPanel({
   onIncomingFile,
   onMediaChanged,
 }: MediaReceiverPanelProps) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const { user: receiverUser } = useAuth();
   const receiverPlan = getEffectivePlan(receiverUser);
@@ -1373,7 +1375,7 @@ export function MediaReceiverPanel({
         if (typeof folderPath !== "string" || !folderPath.trim()) return;
         const result = await saveReceiverFileToFolder(file, folderPath);
         removeFile(file.pendingId);
-        setStatus({ tone: "success", message: `${result.fileName} saved to the selected folder.` });
+        setStatus({ tone: "success", message: tr("ui.savedToTheSelectedFolder", { fileName: result.fileName }) });
         return;
       }
 
@@ -1389,7 +1391,7 @@ export function MediaReceiverPanel({
       await writable.close();
       await completeReceiverFile(file);
       removeFile(file.pendingId);
-      setStatus({ tone: "success", message: `${file.fileName} saved to the selected folder.` });
+      setStatus({ tone: "success", message: tr("ui.savedToTheSelectedFolder", { fileName: file.fileName }) });
     } catch (error) {
       if (!isReceiverAbortError(error)) {
         setStatus({
@@ -1436,7 +1438,7 @@ export function MediaReceiverPanel({
       await completeReceiverFile(file);
       removeFile(file.pendingId);
       onMediaChanged();
-      setStatus({ tone: "success", message: `${file.fileName} is now ready in Media.` });
+      setStatus({ tone: "success", message: tr("ui.isNowReadyInMedia", { fileName: file.fileName }) });
     } catch (error) {
       setStatus({
         tone: "error",
@@ -1473,7 +1475,7 @@ export function MediaReceiverPanel({
         <span className="lib-media-receiver__ready-icon"><Icon name="phonelink_ring" size={19} /></span>
         <span>
           <strong>{t("library.receiver.ready")}</strong>
-          <small>{files.length === 0 ? t("library.receiver.waitingForPhone") : `${files.length} file${files.length === 1 ? "" : "s"} waiting for a save choice`}</small>
+          <small>{files.length === 0 ? t("library.receiver.waitingForPhone") : tr("ui.filesWaitingToSave", { number: files.length })}</small>
         </span>
         <span className="lib-media-receiver__ready-dot" aria-hidden="true" />
       </div>
@@ -1538,6 +1540,7 @@ export function MediaReceiverPanel({
 /* ========================================================================= */
 
 function MediaPreviewModal({ item, onClose }: { item: MediaItem; onClose: () => void }) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const videoRef = useRef<HTMLVideoElement>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1578,7 +1581,7 @@ function MediaPreviewModal({ item, onClose }: { item: MediaItem; onClose: () => 
       } catch (err) {
         if (cancelled) return;
         console.error("[MediaPreview] Failed to fetch media:", err);
-        setError(`Failed to load: ${resolvedUrl}`);
+        setError(tr("ui.failedToLoad", { resolvedUrl }));
         setLoading(false);
       }
     };
@@ -1680,6 +1683,7 @@ function MediaPreviewModal({ item, onClose }: { item: MediaItem; onClose: () => 
 /* ========================================================================= */
 
 function AddMediaModal({ onClose, onSave, effectivePlan }: { onClose: () => void; onSave: () => void; effectivePlan: string }) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const [file, setFile] = useState<File | null>(null);
   const [fileName, setFileName] = useState("");
@@ -1784,7 +1788,7 @@ function AddMediaModal({ onClose, onSave, effectivePlan }: { onClose: () => void
                     {" "}
                     <span className="lib-dropzone-browse">{t("library.mediaTab.addModal.browse").toLowerCase()}</span>
                   </p>
-                  <p className="lib-dropzone-hint">PNG, JPG, MP4, MOV, PDF, DOCX, PPTX</p>
+                  <p className="lib-dropzone-hint">{tr("ui.pngJpgMp4MovPdfDocxPptx")}</p>
                 </>
               )}
             </div>

@@ -11,6 +11,8 @@
  *
  * Media and Docs (`fillLabel`): just two choices, the picture / document or the camera.
  */
+import { useTranslation } from "react-i18next";
+import i18n from "../../i18n";
 import { Monitor, PanelBottom, Video } from "../../components/icons/NativeIcons";
 import { memoHandlers } from "./memoHandlers";
 import { comboLabel, useShortcutBindings, type ShortcutId } from "../shortcuts";
@@ -26,10 +28,10 @@ export const SCENE_SHORTCUT: Record<StudioScene, ShortcutId> = {
 };
 
 const SCENES: { id: StudioScene; label: string; title: string; icon: React.ReactNode }[] = [
-  { id: "fullscreen", label: "Full screen", title: "The words (Bible, songs, notes) fill the screen, no camera", icon: <Monitor size={16} /> },
-  { id: "lower-third", label: "Lower third", title: "The words as a bar across the bottom, no camera", icon: <PanelBottom size={16} /> },
-  { id: "camera", label: "Camera", title: "Just the camera, no words", icon: <Video size={16} /> },
-  { id: "camera-lt", label: "Camera + lower third", title: "The camera with the words as a bar across the bottom", icon: <span className="st-lo__t2icons"><Video size={14} /><PanelBottom size={14} /></span> },
+  { id: "fullscreen", get label() { return i18n.t("ui.fullScreen"); }, get title() { return i18n.t("ui.theWordsBibleSongsNotesFillThe"); }, icon: <Monitor size={16} /> },
+  { id: "lower-third", get label() { return i18n.t("ui.lowerThird2"); }, get title() { return i18n.t("ui.theWordsAsABarAcrossThe"); }, icon: <PanelBottom size={16} /> },
+  { id: "camera", get label() { return i18n.t("ui.camera3"); }, get title() { return i18n.t("ui.justTheCameraNoWords"); }, icon: <Video size={16} /> },
+  { id: "camera-lt", get label() { return i18n.t("ui.cameraLowerThird"); }, get title() { return i18n.t("ui.theCameraWithTheWordsAsA"); }, icon: <span className="st-lo__t2icons"><Video size={14} /><PanelBottom size={14} /></span> },
 ];
 
 interface ScenePickerProps {
@@ -44,19 +46,20 @@ interface ScenePickerProps {
 export function sceneChoices(fillLabel?: string): typeof SCENES {
   if (!fillLabel) return SCENES;
   return [
-    { id: "fullscreen", label: fillLabel, title: `The ${fillLabel.toLowerCase()} fills the screen, no camera`, icon: <Monitor size={16} /> },
-    { id: "camera", label: "Camera", title: "Just the camera", icon: <Video size={16} /> },
+    { id: "fullscreen", label: fillLabel, title: i18n.t("ui.theFillsTheScreenNoCamera", { value: fillLabel.toLowerCase() }), icon: <Monitor size={16} /> },
+    { id: "camera", label: i18n.t("ui.camera3"), title: i18n.t("ui.justTheCamera"), icon: <Video size={16} /> },
   ];
 }
 
 function ScenePicker({ active, onChoose, fillLabel }: ScenePickerProps) {
+  const { t: tr } = useTranslation();
   const bindings = useShortcutBindings();
   const keyText = (scene: StudioScene) => {
     const combo = bindings[SCENE_SHORTCUT[scene]]?.[0];
     return combo ? ` (${comboLabel(combo)})` : "";
   };
   return (
-    <div className="st-lo__tiles2 st-lo__tiles3" role="group" aria-label="What's on the screen">
+    <div className="st-lo__tiles2 st-lo__tiles3" role="group" aria-label={tr("ui.whatSOnTheScreen")}>
       {sceneChoices(fillLabel).map((scene) => (
         <button
           key={scene.id}

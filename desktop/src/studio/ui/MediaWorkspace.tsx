@@ -8,6 +8,8 @@
  *  Playback  for the video or sound on the screen: play / pause, stop, seek, loop, volume,
  *            mute, Fit / Fill. Only shown while one is playing.
  */
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import {
@@ -134,6 +136,7 @@ function duration(sec?: number): string {
 }
 
 export default function MediaWorkspace(props: MediaWorkspaceProps) {
+  const { t: tr } = useTranslation();
   const { media, base, selectedId, liveId } = props;
   const tab = "library" as const;
   const [query, setQuery] = useState("");
@@ -165,8 +168,8 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
       const kindNow = cur.length ? byId.get(cur[0])?.type : null;
       if (kindNow && kindNow !== item.type) {
         setTickNote(item.type === "video"
-          ? "A slideshow is only pictures or only videos — started a new video selection."
-          : "A slideshow is only pictures or only videos — started a new picture selection.");
+          ? i18n.t("ui.aSlideshowIsOnlyPicturesOrOnly")
+          : i18n.t("ui.aSlideshowIsOnlyPicturesOrOnly2"));
         return [item.id];
       }
       return [...cur, item.id];
@@ -210,37 +213,37 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
       setTicked((cur) => cur.filter((id) => !pendingDelete.some((item) => item.id === id)));
       setPendingDelete([]);
     } catch (error) {
-      setDeleteError(error instanceof Error && error.message ? error.message : "Could not delete. Please try again.");
+      setDeleteError(error instanceof Error && error.message ? error.message : tr("ui.couldNotDeletePleaseTryAgain"));
     } finally {
       setDeleting(false);
     }
   };
 
   return (
-    <section className="st-media" aria-label="Media">
+    <section className="st-media" aria-label={tr("ui.media")}>
       <div className="st-media__bar">
         {tab === "library" && (
           <>
             <div className="st-searchbox">
               <Search size={13} />
-              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search media" aria-label="Search media" />
-              {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={12} /></button>}
+              <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("ui.searchMedia")} aria-label={tr("ui.searchMedia")} />
+              {query && <button type="button" onClick={() => setQuery("")} aria-label={tr("ui.clearSearch")}><X size={12} /></button>}
             </div>
-            <div className="st-chips" role="group" aria-label="Type">
+            <div className="st-chips" role="group" aria-label={tr("ui.type")}>
               {(["all", "image", "video", "audio"] as Kind[]).map((k) => (
                 <button key={k} type="button" className={kind === k ? "is-on" : ""} onClick={() => setKind(k)}>
-                  {k === "all" ? "All" : k === "image" ? "Pictures" : k === "video" ? "Videos" : "Sound"}
+                  {k === "all" ? tr("ui.all") : k === "image" ? tr("ui.pictures") : k === "video" ? tr("ui.videos") : tr("ui.sound")}
                 </button>
               ))}
             </div>
-            <select value={origin} onChange={(e) => setOrigin(e.target.value as Origin)} aria-label="Folder" className="st-sel" title="Where the media came from">
-              <option value="all">All media</option>
-              <option value="local">My uploads</option>
-              <option value="templates">Ready-made</option>
+            <select value={origin} onChange={(e) => setOrigin(e.target.value as Origin)} aria-label={tr("ui.folder")} className="st-sel" title={tr("ui.whereTheMediaCameFrom")}>
+              <option value="all">{tr("ui.allMedia")}</option>
+              <option value="local">{tr("ui.myUploads")}</option>
+              <option value="templates">{tr("ui.readyMade")}</option>
             </select>
-            <div className="st-seg st-seg--icons" role="group" aria-label="View">
-              <button type="button" className={view === "grid" ? "is-on" : ""} onClick={() => setView("grid")} aria-label="Grid"><Grid3x3 size={14} /></button>
-              <button type="button" className={view === "list" ? "is-on" : ""} onClick={() => setView("list")} aria-label="List"><List size={14} /></button>
+            <div className="st-seg st-seg--icons" role="group" aria-label={tr("ui.view")}>
+              <button type="button" className={view === "grid" ? "is-on" : ""} onClick={() => setView("grid")} aria-label={tr("ui.grid")}><Grid3x3 size={14} /></button>
+              <button type="button" className={view === "list" ? "is-on" : ""} onClick={() => setView("list")} aria-label={tr("ui.list")}><List size={14} /></button>
             </div>
             {props.onSlideshow && (
               <button
@@ -248,13 +251,13 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
                 className={`studio-btn${showChecks ? " is-on" : ""}`}
                 onClick={() => { if (showChecks) { setSelectMode(false); setTicked([]); setTickNote(""); } else setSelectMode(true); }}
                 aria-pressed={showChecks}
-                title="Tick several pictures or videos to make a slideshow"
+                title={tr("ui.tickSeveralPicturesOrVideosToMake")}
               >
-                <CheckSquare size={14} /> {showChecks ? "Done" : "Select"}
+                <CheckSquare size={14} /> {showChecks ? tr("ui.done") : tr("ui.select")}
               </button>
             )}
             <button type="button" className="studio-btn studio-btn--primary" onClick={() => (props.onImportClick ? props.onImportClick() : fileRef.current?.click())} disabled={Boolean(props.importing)}>
-              {props.importing ? <Loader2 size={14} className="st-spin" /> : <Upload size={14} />} Import Media
+              {props.importing ? <Loader2 size={14} className="st-spin" /> : <Upload size={14} />} {tr("ui.importMedia")}
             </button>
             <input
               ref={fileRef}
@@ -268,41 +271,41 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
         )}
       </div>
       {props.importing && <div className="st-banner" role="status">{props.importing}</div>}
-      {props.dropActive && !props.importing && <div className="st-banner" role="status">Drop to add to your media library</div>}
+      {props.dropActive && !props.importing && <div className="st-banner" role="status">{tr("ui.dropToAddToYourMediaLibrary")}</div>}
 
       {props.previewFirst && list.some((item) => item.type === "video") && !showChecks && (
         <div className="st-media__hint" role="status">
-          Preview first is on. Click a video to preview it, or use <strong>Send to Screen</strong> on its card to project it.
+          {tr("ui.previewFirstIsOnClickAVideo")} <strong>{tr("ui.sendToScreen2")}</strong> {tr("ui.onItsCardToProjectIt")}
         </div>
       )}
 
       {props.onSlideshow && showChecks && (
-        <div className="st-mselect" role="region" aria-label="Slideshow selection">
+        <div className="st-mselect" role="region" aria-label={tr("ui.slideshowSelection")}>
           <span className="st-mselect__count">
             {ticked.length === 0
-              ? "Tick pictures or videos for a slideshow"
-              : `${ticked.length} ${tickedKind === "video" ? "video" : "picture"}${ticked.length === 1 ? "" : "s"} selected`}
+              ? tr("ui.tickPicturesOrVideosForASlideshow")
+              : (tickedKind === "video" ? tr("ui.videosSelected", { number: ticked.length }) : tr("ui.picturesSelected", { number: ticked.length }))}
           </span>
-          {ticked.length === 1 && <span className="st-mselect__hint">Tick one more to make a slideshow</span>}
+          {ticked.length === 1 && <span className="st-mselect__hint">{tr("ui.tickOneMoreToMakeASlideshow")}</span>}
           {tickNote && <span className="st-mselect__hint">{tickNote}</span>}
           <span className="st-mselect__spacer" />
           <button type="button" className="studio-btn" onClick={selectAllOfKind}>
-            Select all {(tickedKind ?? (kind === "video" ? "video" : "image")) === "video" ? "videos" : "pictures"}
+            {tr("ui.selectAll")} {(tickedKind ?? (kind === "video" ? "video" : "image")) === "video" ? "videos" : "pictures"}
           </button>
-          {ticked.length > 0 && <button type="button" className="studio-btn" onClick={() => { setTicked([]); setTickNote(""); }}>Clear</button>}
+          {ticked.length > 0 && <button type="button" className="studio-btn" onClick={() => { setTicked([]); setTickNote(""); }}>{tr("ui.clear")}</button>}
           {props.onDelete && ticked.length > 0 && (
             <button
               type="button"
               className="studio-btn studio-btn--danger"
               onClick={() => askDelete(ticked.map((id) => byId.get(id)).filter((m): m is MediaItem => Boolean(m)))}
-              title="Delete the selected items from your media library"
+              title={tr("ui.deleteTheSelectedItemsFromYourMedia")}
             >
               <Trash2 size={14} /> Delete
             </button>
           )}
           {resumeAt !== null && (
-            <button type="button" className="studio-btn" onClick={() => props.onSlideshow?.(ticked, tickedKind ?? "image", resumeAt)} title="Carry on from where the slideshow stopped">
-              <RotateCcw size={14} /> Resume at {resumeAt + 1}
+            <button type="button" className="studio-btn" onClick={() => props.onSlideshow?.(ticked, tickedKind ?? "image", resumeAt)} title={tr("ui.carryOnFromWhereTheSlideshowStopped")}>
+              <RotateCcw size={14} /> {tr("ui.resumeAt")} {resumeAt + 1}
             </button>
           )}
           <button
@@ -311,7 +314,7 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
             disabled={ticked.length < 2}
             onClick={() => props.onSlideshow?.(ticked, tickedKind ?? "image", 0)}
           >
-            <Presentation size={14} /> {resumeAt !== null ? "Start over" : "Start slideshow"}
+            <Presentation size={14} /> {resumeAt !== null ? tr("ui.startOver") : tr("ui.startSlideshow")}
           </button>
         </div>
       )}
@@ -319,7 +322,7 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
       {(
         <div className={`st-media__items st-media__items--${view}`}>
           {list.length === 0 && (
-            <div className="st-empty st-empty--big">{media.length === 0 ? "No media yet. Press Import Media to add pictures, videos or sound." : "Nothing matches."}</div>
+            <div className="st-empty st-empty--big">{media.length === 0 ? tr("ui.noMediaYetPressImportMediaTo") : tr("ui.nothingMatches")}</div>
           )}
           {list.map((item) => {
             const thumb = thumbOf(item, base);
@@ -349,13 +352,13 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
                 onContextMenu={(e) => {
                   e.preventDefault();
                   setMenu(menuAt(e, [
-                    { label: "Preview", icon: <Eye size={14} />, onSelect: () => props.onPick(item.id) },
-                    { label: "Project", icon: <Play size={14} />, onSelect: () => props.onProject(item.id) },
-                    { label: "Add to Schedule", icon: <CalendarPlus size={14} />, divider: true, onSelect: () => props.onSchedule(item.id) },
-                    ...(canTick ? [{ label: tickAt >= 0 ? "Untick (slideshow)" : "Tick for a slideshow", icon: <CheckSquare size={14} />, onSelect: () => toggleTick(item) }] : []),
-                    ...(isReference && props.onRelink ? [{ label: isMissing ? "Locate missing file…" : "Locate file…", icon: <FolderSearch size={14} />, divider: true, onSelect: () => props.onRelink?.(item.id) }] : []),
-                    ...(isReference && props.onMakeCopy && item.storage !== "copy" && !isMissing ? [{ label: "Make a local copy", icon: <Copy size={14} />, onSelect: () => props.onMakeCopy?.(item.id) }] : []),
-                    ...(props.onDelete ? [{ label: "Delete…", icon: <Trash2 size={14} />, danger: true, divider: true, onSelect: () => askDelete([item]) }] : []),
+                    { label: tr("ui.preview"), icon: <Eye size={14} />, onSelect: () => props.onPick(item.id) },
+                    { label: tr("ui.project"), icon: <Play size={14} />, onSelect: () => props.onProject(item.id) },
+                    { label: tr("ui.addToSchedule"), icon: <CalendarPlus size={14} />, divider: true, onSelect: () => props.onSchedule(item.id) },
+                    ...(canTick ? [{ label: tickAt >= 0 ? tr("ui.untickSlideshow") : tr("ui.tickForASlideshow"), icon: <CheckSquare size={14} />, onSelect: () => toggleTick(item) }] : []),
+                    ...(isReference && props.onRelink ? [{ label: isMissing ? tr("ui.locateMissingFile") : tr("ui.locateFile"), icon: <FolderSearch size={14} />, divider: true, onSelect: () => props.onRelink?.(item.id) }] : []),
+                    ...(isReference && props.onMakeCopy && item.storage !== "copy" && !isMissing ? [{ label: tr("ui.makeALocalCopy"), icon: <Copy size={14} />, onSelect: () => props.onMakeCopy?.(item.id) }] : []),
+                    ...(props.onDelete ? [{ label: tr("ui.delete"), icon: <Trash2 size={14} />, danger: true, divider: true, onSelect: () => askDelete([item]) }] : []),
                   ]));
                 }}
                 title={item.name}
@@ -370,12 +373,12 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
                       className="st-tag st-mitem__missing"
                       onClick={(e) => { e.stopPropagation(); props.onRelink?.(item.id); }}
                       onDoubleClick={(e) => e.stopPropagation()}
-                      title="The original file was moved or deleted. Click to locate it."
+                      title={tr("ui.theOriginalFileWasMovedOrDeleted")}
                     >
-                      File missing
+                      {tr("ui.fileMissing")}
                     </button>
                   )}
-                  {running.has(item.id) && !isLive && <span className="st-tag st-mitem__inshow">In slideshow</span>}
+                  {running.has(item.id) && !isLive && <span className="st-tag st-mitem__inshow">{tr("ui.inSlideshow")}</span>}
                   {canTick && (
                     <button
                       type="button"
@@ -383,8 +386,8 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
                       onClick={(e) => { e.stopPropagation(); toggleTick(item); }}
                       onDoubleClick={(e) => e.stopPropagation()}
                       aria-pressed={tickAt >= 0}
-                      aria-label={tickAt >= 0 ? `Untick ${item.name}` : `Tick ${item.name} for a slideshow`}
-                      title={tickAt >= 0 ? `Number ${tickAt + 1} in the slideshow` : "Tick for a slideshow"}
+                      aria-label={tickAt >= 0 ? tr("ui.untick", { name: item.name }) : tr("ui.tickForASlideshow2", { name: item.name })}
+                      title={tickAt >= 0 ? tr("ui.numberInTheSlideshow", { value: tickAt + 1 }) : tr("ui.tickForASlideshow")}
                     >
                       {tickAt >= 0 ? <span>{tickAt + 1}</span> : <Check size={12} />}
                     </button>
@@ -395,8 +398,8 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
                       className="st-mitem__del"
                       onClick={(e) => { e.stopPropagation(); askDelete([item]); }}
                       onDoubleClick={(e) => e.stopPropagation()}
-                      aria-label={`Delete ${item.name}`}
-                      title="Delete"
+                      aria-label={tr("ui.delete2", { name: item.name })}
+                      title={i18n.t("ui.delete4")}
                     >
                       <Trash2 size={13} />
                     </button>
@@ -411,10 +414,10 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
                       onClick={(e) => { e.preventDefault(); e.stopPropagation(); props.onProject(item.id); }}
                       onDoubleClick={(e) => e.stopPropagation()}
                       onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") e.stopPropagation(); }}
-                      aria-label={`Send ${item.name} to screen`}
-                      title={`Send ${item.name} to screen`}
+                      aria-label={tr("ui.sendToScreen3", { name: item.name })}
+                      title={tr("ui.sendToScreen3", { name: item.name })}
                     >
-                      <Play size={12} /> <span>Send</span>
+                      <Play size={12} /> <span>{tr("ui.send")}</span>
                     </button>
                   )}
                 </span>
@@ -426,28 +429,28 @@ export default function MediaWorkspace(props: MediaWorkspaceProps) {
       <StudioMenu menu={menu} onClose={() => setMenu(null)} />
       {pendingDelete.length > 0 && (
         <StudioModal
-          title={pendingDelete.length === 1 ? "Delete this media?" : `Delete ${pendingDelete.length} items?`}
+          title={pendingDelete.length === 1 ? tr("ui.deleteThisMedia") : tr("ui.deleteItems", { number: pendingDelete.length })}
           onClose={closeDelete}
         >
           <div className="st-confirm">
             <p className="st-confirm__text">
               {pendingDelete.every((item) => isReferenceMediaItem(item) && item.storage !== "copy")
                 ? (pendingDelete.length === 1
-                  ? <><strong>{pendingDelete[0].name}</strong> will be removed from your media library. The original file stays where it is on this computer.</>
-                  : <>These {pendingDelete.length} items will be removed from your media library. The original files stay where they are on this computer.</>)
+                  ? <><strong>{pendingDelete[0].name}</strong> {tr("ui.willBeRemovedFromYourMediaLibrary")}</>
+                  : <>{tr("ui.these")} {pendingDelete.length} {tr("ui.itemsWillBeRemovedFromYourMedia")}</>)
                 : pendingDelete.length === 1
-                  ? <><strong>{pendingDelete[0].name}</strong> will be removed from your media library and its file deleted from this computer.</>
-                  : <>These {pendingDelete.length} items will be removed from your media library and their files deleted from this computer.</>}
-              {" "}This can't be undone.
+                  ? <><strong>{pendingDelete[0].name}</strong> {tr("ui.willBeRemovedFromYourMediaLibrary2")}</>
+                  : <>{tr("ui.these")} {pendingDelete.length} {tr("ui.itemsWillBeRemovedFromYourMedia2")}</>}
+              {" "}{tr("ui.thisCanTBeUndone")}
             </p>
             {deleteBlocked.length > 0 && (
               <p className="st-confirm__warn" role="alert">
-                {deleteBlocked.length === 1 ? `“${deleteBlocked[0].name}” is` : `${deleteBlocked.length} of these are`} on the screen or in a running slideshow. Clear it from the screen first, then delete.
+                {deleteBlocked.length === 1 ? `“${deleteBlocked[0].name}” is` : tr("ui.ofTheseAre", { number: deleteBlocked.length })} {tr("ui.onTheScreenOrInARunning")}
               </p>
             )}
             {deleteError && <p className="st-confirm__warn" role="alert">{deleteError}</p>}
             <div className="st-confirm__actions">
-              <button type="button" className="studio-btn" onClick={closeDelete} disabled={deleting} autoFocus>Cancel</button>
+              <button type="button" className="studio-btn" onClick={closeDelete} disabled={deleting} autoFocus>{tr("ui.cancel")}</button>
               <button type="button" className="studio-btn studio-btn--danger" onClick={() => void confirmDelete()} disabled={deleting || deleteBlocked.length > 0}>
                 {deleting ? <Loader2 size={14} className="st-spin" /> : <Trash2 size={14} />} Delete
               </button>
@@ -472,6 +475,7 @@ interface MediaControlsProps {
 
 /** Playback bar for the video / sound that is on the screen. */
 export function MediaControls({ slide, durationSec, control, onChange, onStopSound, compact = false }: MediaControlsProps) {
+  const { t: tr } = useTranslation();
   // The output doesn't report its position back, so the bar keeps its own clock.
   const [anchor, setAnchor] = useState({ at: Date.now(), pos: 0 });
   const [, tick] = useState(0);
@@ -506,19 +510,19 @@ export function MediaControls({ slide, durationSec, control, onChange, onStopSou
     return (
       <div className="st-playbar">
         <span className="st-playbar__name"><ImageIcon size={13} /> {slide.itemTitle}</span>
-        <div className="st-seg" role="group" aria-label="Fit">
-          <button type="button" className={control.fit === "contain" ? "is-on" : ""} onClick={() => onChange({ fit: "contain" })}>Fit</button>
-          <button type="button" className={control.fit === "cover" ? "is-on" : ""} onClick={() => onChange({ fit: "cover" })}>Fill</button>
+        <div className="st-seg" role="group" aria-label={tr("ui.fit")}>
+          <button type="button" className={control.fit === "contain" ? "is-on" : ""} onClick={() => onChange({ fit: "contain" })}>{tr("ui.fit")}</button>
+          <button type="button" className={control.fit === "cover" ? "is-on" : ""} onClick={() => onChange({ fit: "cover" })}>{tr("ui.fill")}</button>
         </div>
       </div>
     );
   }
 
   return (
-    <div className="st-playbar" aria-label="Playback">
+    <div className="st-playbar" aria-label={tr("ui.playback")}>
       {!compact && <span className="st-playbar__name">{isAudio ? <Music2 size={13} /> : <Film size={13} />} {slide.itemTitle}</span>}
       {!compact && (
-        <button type="button" className="st-iconbtn" onClick={togglePause} aria-label={control.paused ? "Play" : "Pause"} title={control.paused ? "Play" : "Pause"}>
+        <button type="button" className="st-iconbtn" onClick={togglePause} aria-label={control.paused ? tr("ui.play2") : tr("ui.pause")} title={control.paused ? tr("ui.play2") : tr("ui.pause")}>
           {control.paused ? <Play size={15} /> : <Pause size={15} />}
         </button>
       )}
@@ -530,8 +534,8 @@ export function MediaControls({ slide, durationSec, control, onChange, onStopSou
             if (isAudio && onStopSound) onStopSound();
             else onChange({ paused: true, seekTo: 0, seekRev: Date.now() });
           }}
-          aria-label="Stop"
-          title={isAudio ? "Stop the sound" : "Stop (back to the start)"}
+          aria-label={tr("ui.stop")}
+          title={isAudio ? tr("ui.stopTheSound") : tr("ui.stopBackToTheStart")}
         >
           <Square size={13} />
         </button>
@@ -545,23 +549,23 @@ export function MediaControls({ slide, durationSec, control, onChange, onStopSou
         value={Math.min(position, Math.max(1, length))}
         disabled={!length}
         onChange={(e) => onChange({ seekTo: Number(e.target.value), seekRev: Date.now() })}
-        aria-label="Seek"
+        aria-label={tr("ui.seek")}
         className="st-playbar__seek"
       />
       <span className="st-playbar__time">{duration(length) || "–"}</span>
       {!compact && (
-        <button type="button" className={`st-iconbtn${control.loop ? " is-on" : ""}`} onClick={() => onChange({ loop: !control.loop })} aria-pressed={control.loop} aria-label="Loop" title="Loop">
+        <button type="button" className={`st-iconbtn${control.loop ? " is-on" : ""}`} onClick={() => onChange({ loop: !control.loop })} aria-pressed={control.loop} aria-label={tr("ui.loop")} title={tr("ui.loop")}>
           <Repeat size={14} />
         </button>
       )}
-      <button type="button" className="st-iconbtn" onClick={() => onChange({ muted: !control.muted })} aria-label={control.muted ? "Unmute" : "Mute"} title={control.muted ? "Unmute" : "Mute"}>
+      <button type="button" className="st-iconbtn" onClick={() => onChange({ muted: !control.muted })} aria-label={control.muted ? tr("ui.unmute") : tr("ui.mute")} title={control.muted ? tr("ui.unmute") : tr("ui.mute")}>
         {control.muted ? <VolumeX size={15} /> : <Volume2 size={15} />}
       </button>
-      <input type="range" min={0} max={100} value={Math.round(control.volume * 100)} onChange={(e) => onChange({ volume: Number(e.target.value) / 100, muted: false })} aria-label="Volume" className="st-playbar__vol" />
+      <input type="range" min={0} max={100} value={Math.round(control.volume * 100)} onChange={(e) => onChange({ volume: Number(e.target.value) / 100, muted: false })} aria-label={tr("ui.volume")} className="st-playbar__vol" />
       {isVideo && (
-        <div className="st-seg" role="group" aria-label="Fit">
-          <button type="button" className={control.fit === "contain" ? "is-on" : ""} onClick={() => onChange({ fit: "contain" })}>Fit</button>
-          <button type="button" className={control.fit === "cover" ? "is-on" : ""} onClick={() => onChange({ fit: "cover" })}>Fill</button>
+        <div className="st-seg" role="group" aria-label={tr("ui.fit")}>
+          <button type="button" className={control.fit === "contain" ? "is-on" : ""} onClick={() => onChange({ fit: "contain" })}>{tr("ui.fit")}</button>
+          <button type="button" className={control.fit === "cover" ? "is-on" : ""} onClick={() => onChange({ fit: "cover" })}>{tr("ui.fill")}</button>
         </div>
       )}
     </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useCallback, useEffect } from "react";
 import {
   Play,
@@ -22,6 +23,7 @@ import CountdownSettings, {
 } from "@/components/countdowns/CountdownSettings";
 
 export default function CountdownsPage() {
+  const say = useTranslations();
   const {
     countdowns,
     loaded,
@@ -77,7 +79,7 @@ export default function CountdownsPage() {
       const copy = duplicateCountdown(id);
       if (copy) {
         setActiveId(copy.id);
-        showToast("Countdown duplicated");
+        showToast(say("ui.countdownDuplicated"));
       }
     },
     [duplicateCountdown, showToast],
@@ -90,7 +92,7 @@ export default function CountdownsPage() {
         const remaining = countdowns.filter((cd) => cd.id !== id);
         setActiveId(remaining[0]?.id ?? null);
       }
-      showToast("Countdown deleted");
+      showToast(say("ui.countdownDeleted"));
     },
     [deleteCountdown, activeId, countdowns, showToast],
   );
@@ -106,7 +108,7 @@ export default function CountdownsPage() {
       a.download = `countdown-${id}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("Countdown exported");
+      showToast(say("ui.countdownExported"));
     },
     [exportCountdown, showToast],
   );
@@ -144,7 +146,7 @@ export default function CountdownsPage() {
 
     // Copy the HTML to clipboard for OBS Browser Source
     navigator.clipboard.writeText(html).then(() => {
-      showToast("HTML overlay copied to clipboard — paste into OBS Browser Source");
+      showToast(say("ui.htmlOverlayCopiedToClipboardPasteInto"));
     }).catch(() => {
       // Fallback: download the file
       const a = document.createElement("a");
@@ -152,7 +154,7 @@ export default function CountdownsPage() {
       a.download = `countdown-overlay-${active.id}.html`;
       a.click();
       URL.revokeObjectURL(url);
-      showToast("HTML file downloaded — add as Browser Source in OBS");
+      showToast(say("ui.htmlFileDownloadedAddAsBrowserSource"));
     });
   }, [active, showToast]);
 
@@ -173,11 +175,11 @@ export default function CountdownsPage() {
           <button
             onClick={() => setShowSidebar(!showSidebar)}
             className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors"
-            title="Toggle sidebar"
+            title={say("ui.toggleSidebar")}
           >
             <PanelLeftClose className="w-4 h-4" />
           </button>
-          <h1 className="text-sm font-semibold text-slate-900">Countdowns</h1>
+          <h1 className="text-sm font-semibold text-slate-900">{say("ui.countdowns")}</h1>
         </div>
 
         {active && (
@@ -192,11 +194,11 @@ export default function CountdownsPage() {
             >
               {active.isRunning ? (
                 <>
-                  <Pause className="w-3.5 h-3.5" /> Pause
+                  <Pause className="w-3.5 h-3.5" /> {say("ui.pause")}
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5" /> Play
+                  <Play className="w-3.5 h-3.5" /> {say("ui.play")}
                 </>
               )}
             </button>
@@ -204,7 +206,7 @@ export default function CountdownsPage() {
             <button
               onClick={handleReset}
               className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors"
-              title="Reset"
+              title={say("ui.reset")}
             >
               <RotateCcw className="w-4 h-4" />
             </button>
@@ -215,20 +217,20 @@ export default function CountdownsPage() {
               onClick={() => handleUpdate({ title: active.title })}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-slate-100 text-slate-700 hover:bg-slate-200 transition-colors"
             >
-              <Save className="w-3.5 h-3.5" /> Save
+              <Save className="w-3.5 h-3.5" /> {say("ui.save2")}
             </button>
 
             <button
               onClick={handleSendToOBS}
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-medium bg-blue-600 text-white hover:bg-blue-700 transition-colors"
             >
-              <Send className="w-3.5 h-3.5" /> Send to OBS
+              <Send className="w-3.5 h-3.5" /> {say("ui.sendToObs")}
             </button>
 
             <button
               onClick={() => handleDelete(active.id)}
               className="p-1.5 rounded-lg hover:bg-red-50 text-slate-400 hover:text-red-600 transition-colors"
-              title="Delete"
+              title={say("ui.delete")}
             >
               <Trash2 className="w-4 h-4" />
             </button>
@@ -238,7 +240,7 @@ export default function CountdownsPage() {
         <button
           onClick={() => setShowSettings(!showSettings)}
           className="p-1.5 rounded-lg hover:bg-slate-100 text-slate-500 transition-colors"
-          title="Toggle settings"
+          title={say("ui.toggleSettings")}
         >
           <PanelRightClose className="w-4 h-4" />
         </button>
@@ -270,7 +272,7 @@ export default function CountdownsPage() {
                   value={active.title}
                   onChange={(e) => handleUpdate({ title: e.target.value })}
                   className="text-center bg-transparent text-sm font-medium text-slate-700 border-none outline-none w-full"
-                  placeholder="Countdown title..."
+                  placeholder={say("ui.countdownTitle")}
                 />
               </div>
             </div>
@@ -278,16 +280,16 @@ export default function CountdownsPage() {
             <div className="text-center">
               <Clock className="w-16 h-16 text-slate-300 mx-auto mb-4" />
               <h2 className="text-lg font-semibold text-slate-900 mb-2">
-                No countdown selected
+                {say("ui.noCountdownSelected")}
               </h2>
               <p className="text-sm text-slate-500 mb-4">
-                Create a countdown to get started
+                {say("ui.createACountdownToGetStarted")}
               </p>
               <button
                 onClick={() => handleCreate("circular")}
                 className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
               >
-                + Create Countdown
+                {say("ui.createCountdown2")}
               </button>
             </div>
           )}

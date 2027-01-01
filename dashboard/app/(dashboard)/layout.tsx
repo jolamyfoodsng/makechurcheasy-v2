@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import { useRouter, usePathname } from "next/navigation";
 import { Loader2, ShieldAlert } from "lucide-react";
@@ -28,6 +29,7 @@ export default function DashboardLayout({
 }: {
   children: React.ReactNode;
 }) {
+  const say = useTranslations();
   const { mongoUser, loading, logOut } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
@@ -91,22 +93,22 @@ export default function DashboardLayout({
         <div className="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-6 shadow-xl shadow-amber-500/5">
           <ShieldAlert className="w-8 h-8 text-amber-400" />
         </div>
-        <h1 className="text-2xl font-bold text-slate-50 mb-2 tracking-tight">Access Restricted</h1>
+        <h1 className="text-2xl font-bold text-slate-50 mb-2 tracking-tight">{say("ui.accessRestricted")}</h1>
         <p className="text-slate-400 text-sm max-w-md mb-8 leading-relaxed">
-          You are signed in as <span className="font-semibold text-slate-200">{mongoUser.email}</span>, but your account does not have administrator privileges to view this section.
+          {say.rich("ui.youAreSignedInAsButYour", { email: mongoUser.email, c1: (chunks) => <span className="font-semibold text-slate-200">{chunks}</span> })}
         </p>
         <div className="flex flex-col sm:flex-row items-center gap-3 w-full max-w-xs sm:max-w-none justify-center">
           <button
             onClick={() => router.push("/dashboard")}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-semibold text-sm transition-all shadow-md active:scale-95"
           >
-            Return to Dashboard
+            {say("ui.returnToDashboard")}
           </button>
           <button
             onClick={() => logOut()}
             className="w-full sm:w-auto px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 font-medium text-sm transition-all border border-slate-800 active:scale-95"
           >
-            Sign Out
+            {say("ui.signOut2")}
           </button>
         </div>
       </div>

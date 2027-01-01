@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { safeTauriInvoke, safeTauriListen, type TauriUnlisten } from "./tauriSafe";
 import { obsService } from "./obsService";
 import { BUILTIN_THEMES } from "../bible/themes/builtinThemes";
@@ -787,7 +788,7 @@ async function getBibleTranslationsPayload() {
     .filter((item) => item.value);
 
   if (!mapped.some((item) => item.value === "KJV")) {
-    mapped.unshift({ value: "KJV", label: "King James Version", language: "English" });
+    mapped.unshift({ value: "KJV", label: i18n.t("ui.kingJamesVersion"), language: "English" });
   }
 
   return mapped;
@@ -860,7 +861,7 @@ function serializeSong(song: Song) {
     linesPerSlide: song.linesPerSlide,
     slides: song.slides.map((slide, index) => ({
       index,
-      label: slide.label || `Slide ${index + 1}`,
+      label: slide.label || i18n.t("ui.slide3", { value: index + 1 }),
       text: slide.content,
       type: slide.type,
     })),
@@ -1189,7 +1190,7 @@ async function showMobileTicker(command: Extract<MobileCommand, { type: "show_ti
     .map((message) => String(message || "").trim())
     .filter(Boolean)
     .slice(0, 100);
-  if (messages.length === 0) throw new Error("Add at least one ticker message.");
+  if (messages.length === 0) throw new Error(i18n.t("ui.addAtLeastOneTickerMessage"));
 
   const presentation = await resolveMobileTickerPresentation();
   const html = renderDockTickerThemeHtml({
@@ -1320,7 +1321,7 @@ function saveNotesPayload(notes: DockNote[]) {
 async function showNote(note: DockNote) {
   const title = note.title.trim();
   const content = note.content.trim();
-  if (!title || !content) throw new Error("The note needs a title and content.");
+  if (!title || !content) throw new Error(i18n.t("ui.theNoteNeedsATitleAndContent"));
   const dockStyle = await getDockTextPresentationStyle("notes");
   await dockObsClient.pushNotesLyrics({
     sectionText: content,
@@ -1336,9 +1337,9 @@ async function showNote(note: DockNote) {
 async function clearMultiview(
   command: Extract<MobileCommand, { type: "clear_multiview" }>,
 ) {
-  if (obsService.status !== "connected") throw new Error("OBS is not connected.");
+  if (obsService.status !== "connected") throw new Error(i18n.t("ui.obsIsNotConnected"));
   const sceneName = command.scene_name.trim();
-  if (!sceneName) throw new Error("The Multi-View scene is missing.");
+  if (!sceneName) throw new Error(i18n.t("ui.theMultiViewSceneIsMissing"));
 
   await dockObsClient.fadeOutAllSceneItems(sceneName).catch(() => {});
   const program = await obsService.getCurrentProgramScene().catch(() => "");
@@ -1364,10 +1365,10 @@ async function registerUploadedMedia(
 ) {
   const port = await safeTauriInvoke<number>("get_overlay_port");
   const uploadsResponse = await fetch(`http://127.0.0.1:${port}/api/uploads-dir`);
-  if (!uploadsResponse.ok) throw new Error("Could not resolve the desktop uploads folder.");
+  if (!uploadsResponse.ok) throw new Error(i18n.t("ui.couldNotResolveTheDesktopUploadsFolder"));
   const uploadsPayload = (await uploadsResponse.json()) as { path?: string };
   const uploadsDirectory = uploadsPayload.path?.trim();
-  if (!uploadsDirectory) throw new Error("The desktop uploads folder is unavailable.");
+  if (!uploadsDirectory) throw new Error(i18n.t("ui.theDesktopUploadsFolderIsUnavailable"));
 
   const separator = uploadsDirectory.includes("\\") ? "\\" : "/";
   const filePath = `${uploadsDirectory}${separator}${command.disk_file_name}`;
@@ -1378,7 +1379,7 @@ async function registerUploadedMedia(
     // Reuse the existing desktop document importer so PDFs, Word files, and
     // PowerPoint files become the same page cards as a desktop upload.
     const response = await fetch(fileUrl);
-    if (!response.ok) throw new Error("The uploaded document is not available on the desktop.");
+    if (!response.ok) throw new Error(i18n.t("ui.theUploadedDocumentIsNotAvailableOn"));
     const blob = await response.blob();
     const file = new File([blob], command.name, {
       type: command.mime_type || blob.type || "application/octet-stream",
@@ -1422,22 +1423,22 @@ async function resolveMediaFilePath(item: MediaItem): Promise<string> {
   // that filename against the same uploads directory used by the desktop Dock.
   const fileName = item.diskFileName || item.url.split("/").pop() || item.name;
   if (!fileName || item.url.startsWith("data:")) {
-    throw new Error("This media item has no local file available on the desktop.");
+    throw new Error(i18n.t("ui.thisMediaItemHasNoLocalFile"));
   }
 
   const port = await safeTauriInvoke<number>("get_overlay_port");
   const response = await fetch(`http://127.0.0.1:${port}/api/uploads-dir`);
-  if (!response.ok) throw new Error("Could not resolve the desktop uploads directory.");
+  if (!response.ok) throw new Error(i18n.t("ui.couldNotResolveTheDesktopUploadsDirectory"));
   const payload = (await response.json()) as { path?: string };
   const directory = payload.path?.trim();
-  if (!directory) throw new Error("The desktop uploads directory is unavailable.");
+  if (!directory) throw new Error(i18n.t("ui.theDesktopUploadsDirectoryIsUnavailable"));
   const separator = directory.includes("\\") ? "\\" : "/";
   return `${directory}${separator}${decodeURIComponent(fileName)}`;
 }
 
 async function handleMediaCommand(command: Extract<MobileCommand, { type: "show_media" }>) {
   const item = (await getAllMedia()).find((candidate) => candidate.id === command.media_id);
-  if (!item) throw new Error("The selected media item is no longer in the desktop library.");
+  if (!item) throw new Error(i18n.t("ui.theSelectedMediaItemIsNoLonger"));
 
   const filePath = await resolveMediaFilePath(item);
   await dockObsClient.focusMcePresentationModule("media").catch(() => {});
@@ -1454,14 +1455,14 @@ async function handleMediaToSceneCommand(
   command: Extract<MobileCommand, { type: "send_media_to_scene" }>,
 ) {
   const sceneName = command.scene_name.trim();
-  if (!sceneName) throw new Error("Choose an OBS scene first.");
+  if (!sceneName) throw new Error(i18n.t("ui.chooseAnObsSceneFirst"));
 
   const item = (await getAllMedia()).find((candidate) => candidate.id === command.media_id);
-  if (!item) throw new Error("The selected media item is no longer in the desktop library.");
+  if (!item) throw new Error(i18n.t("ui.theSelectedMediaItemIsNoLonger"));
 
   const scenes = await obsService.getSceneList();
   if (!scenes.some((scene) => scene.sceneName === sceneName)) {
-    throw new Error("The selected OBS scene is no longer available.");
+    throw new Error(i18n.t("ui.theSelectedObsSceneIsNoLonger"));
   }
 
   const filePath = await resolveMediaFilePath(item);
@@ -1493,11 +1494,11 @@ async function handleWorshipNavigation(
   command: Extract<MobileCommand, { type: "next_slide" | "prev_slide" }>,
 ) {
   if (!command.song_id || command.slide_index === undefined) {
-    throw new Error("Select a song before using slide navigation.");
+    throw new Error(i18n.t("ui.selectASongBeforeUsingSlideNavigation"));
   }
 
   const song = await getSong(command.song_id);
-  if (!song || song.slides.length === 0) throw new Error("The selected song is no longer available.");
+  if (!song || song.slides.length === 0) throw new Error(i18n.t("ui.theSelectedSongIsNoLongerAvailable"));
 
   const delta = command.type === "next_slide" ? 1 : -1;
   const slideIndex = Math.max(0, Math.min(song.slides.length - 1, command.slide_index + delta));
@@ -1509,7 +1510,7 @@ async function handleWorshipNavigation(
     song_title: song.metadata.title,
     artist: song.metadata.artist,
     slide_text: slide.content,
-    section_label: slide.label || `Slide ${slideIndex + 1}`,
+    section_label: slide.label || i18n.t("ui.slide3", { value: slideIndex + 1 }),
   });
   return { songId: song.id, slideIndex, songTitle: song.metadata.title, section: slide.label };
 }
@@ -1708,7 +1709,7 @@ async function handleLowerThirdCommand(command: Extract<MobileCommand, { type: "
     ?? favoriteThemes[0]
     ?? LT_THEMES.find((item) => item.category === "general")
     ?? LT_THEMES[0];
-  if (!theme) throw new Error("No lower-third theme is available.");
+  if (!theme) throw new Error(i18n.t("ui.noLowerThirdThemeIsAvailable"));
 
   const values: Record<string, string> = {};
   for (const variable of theme.variables) {
@@ -1757,14 +1758,14 @@ async function handleLowerThirdCommand(command: Extract<MobileCommand, { type: "
 async function handleWorshipSlideCommand(command: Extract<MobileCommand, { type: "show_slide" }>) {
   const sectionText = command.slide_text?.trim();
   if (!sectionText) {
-    throw new Error("The mobile worship command did not include slide text.");
+    throw new Error(i18n.t("ui.theMobileWorshipCommandDidNotInclude"));
   }
 
   const dockStyle = await getDockTextPresentationStyle("worship", command.overlay_mode);
   const overlayMode: "fullscreen" | "lower-third" = dockStyle.overlayMode;
   const obsData = {
     sectionText,
-    sectionLabel: command.section_label || `Slide ${command.slide_index + 1}`,
+    sectionLabel: command.section_label || i18n.t("ui.slide3", { value: command.slide_index + 1 }),
     songTitle: command.song_title || command.song_id,
     artist: command.artist || "",
     overlayMode,
@@ -1874,7 +1875,7 @@ async function runMobileCommand(command: MobileCommand): Promise<unknown> {
       {
         const micState = await getPrimaryMicState();
         if (!micState.inputName) {
-          throw new Error("No OBS microphone input was found.");
+          throw new Error(i18n.t("ui.noObsMicrophoneInputWasFound"));
         }
         await obsService.call("SetInputMute", {
           inputName: micState.inputName,
@@ -1944,7 +1945,7 @@ async function runMobileCommand(command: MobileCommand): Promise<unknown> {
     case "save_macro": {
       const data = command.macro_data;
       if (typeof data.name !== "string" || !Array.isArray(data.steps)) {
-        throw new Error("A macro needs a name and at least one ordered step.");
+        throw new Error(i18n.t("ui.aMacroNeedsANameAndAt"));
       }
       return saveMacro({
         ...data,
@@ -1965,7 +1966,7 @@ async function runMobileCommand(command: MobileCommand): Promise<unknown> {
     case "save_automation_rule": {
       const data = command.rule_data as Partial<StoredAutomationRule>;
       if (typeof data.name !== "string" || !data.trigger || !Array.isArray(data.actions)) {
-        throw new Error("An automation needs a name, trigger, and ordered actions.");
+        throw new Error(i18n.t("ui.anAutomationNeedsANameTriggerAnd"));
       }
       return saveAutomationRule({
         ...data,

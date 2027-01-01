@@ -1,0 +1,139 @@
+/* LanguageDialog.css: the shared dialog with its icon beside the title and a list of languages. */
+.mce-modal.language-dialog {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
+  text-align: left;
+}
+
+.language-dialog > * {
+  grid-column: 1 / -1;
+}
+
+.language-dialog > .mce-modal__badge {
+  grid-column: 1;
+  width: 32px;
+  height: 32px;
+  margin: 0;
+  border-radius: var(--radius);
+}
+
+.language-dialog > .mce-modal__title {
+  grid-column: 2;
+  margin: 0;
+  padding-right: 32px;
+}
+
+.language-dialog > .mce-modal__text {
+  margin: 10px 0 14px;
+}
+
+/* The box itself is the app's normal text field; the icon sits over its left end. */
+.language-dialog__search {
+  position: relative;
+  margin-bottom: 12px;
+}
+
+.language-dialog__search svg {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  z-index: 1;
+  transform: translateY(-50%);
+  color: var(--text-secondary);
+  pointer-events: none;
+}
+
+.language-dialog__search input {
+  box-sizing: border-box;
+  width: 100%;
+  height: 40px;
+  /* The app's text field rule is stronger than a class, and would put the text under the icon. */
+  padding: 0 12px 0 38px !important;
+}
+
+/* A fixed height, so the dialog doesn't jump while searching; shorter in a low window. Six and a half rows show there is more. */
+.language-dialog__list {
+  height: clamp(88px, calc(100vh - 340px), 286px);
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.language-dialog__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-bottom-color: var(--border);
+  color: var(--text-primary);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.language-dialog__row:hover {
+  background: var(--surface-hover);
+}
+
+.language-dialog__row:has(input:checked) {
+  border-color: var(--primary);
+  border-radius: var(--radius);
+  background: var(--primary-soft);
+}
+
+.language-dialog__row:has(input:focus-visible) {
+  outline: 2px solid var(--primary);
+  outline-offset: -3px;
+  border-radius: var(--radius);
+}
+
+.language-dialog__name {
+  font-weight: 600;
+}
+
+.language-dialog__note {
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+
+.language-dialog__row input[type="radio"] {
+  flex: 0 0 auto;
+  appearance: none;
+  -webkit-appearance: none;
+  box-sizing: border-box;
+  width: 16px;
+  height: 16px;
+  margin: 0 0 0 auto;
+  padding: 0;
+  border: 1.5px solid var(--text-secondary);
+  border-radius: 50%;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+}
+
+.language-dialog__row input[type="radio"]:checked {
+  border: 5px solid var(--primary);
+  background: #fff;
+}
+
+.language-dialog__empty {
+  margin: 0;
+  padding: 24px 12px;
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+.language-dialog > .mce-modal__actions {
+  justify-content: flex-end;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.language-dialog > .mce-modal__actions .mce-modal__btn {
+  flex: 0 0 auto;
+}

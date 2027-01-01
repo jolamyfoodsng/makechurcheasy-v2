@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Coins, CreditCard, Loader2, ShieldCheck } from "lucide-react";
 
 export type PaymentMethod = "flutterwave" | "paystack" | "nowpayments" | "bachs";
@@ -83,6 +84,7 @@ export function PaymentMethodChoice({
   busyLabel?: string;
   disabled?: boolean;
 }) {
+  const say = useTranslations();
   if (methods.length === 0) {
     return (
       <button
@@ -91,7 +93,7 @@ export function PaymentMethodChoice({
         className="flex w-full items-center justify-center gap-2 rounded-xl bg-[#0238E9] px-4 py-3 text-sm font-bold text-white opacity-50"
       >
         <Loader2 className="h-4 w-4 animate-spin text-white" aria-hidden />
-        <span>Loading payment options…</span>
+        <span>{say("ui.loadingPaymentOptions")}</span>
       </button>
     );
   }
@@ -100,7 +102,7 @@ export function PaymentMethodChoice({
     <div className="space-y-2.5">
       <fieldset>
         <legend className="mb-1.5 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-          Choose how to pay
+          {say("ui.chooseHowToPay")}
         </legend>
         <div className="space-y-1.5">
           {methods.map((method) => {
@@ -140,7 +142,7 @@ export function PaymentMethodChoice({
 
       {methods.length > 1 && (
         <p className="text-[11px] leading-4 text-slate-500">
-          If one payment option gives you trouble, pick another one — they all activate your plan the same way.
+          {say("ui.ifOnePaymentOptionGivesYouTrouble")}
         </p>
       )}
 
@@ -156,13 +158,13 @@ export function PaymentMethodChoice({
             <span>{busyLabel || "Processing..."}</span>
           </>
         ) : (
-          <span>{selected ? payLabel(selected) : "Choose a payment option"}</span>
+          <span>{selected ? payLabel(selected) : say("ui.chooseAPaymentOption")}</span>
         )}
       </button>
 
       <div className="flex items-center justify-center gap-1.5 pt-1 text-[11px] text-slate-400">
         <ShieldCheck className="h-3.5 w-3.5 text-emerald-600" aria-hidden />
-        <span>Instant activation · Secure checkout</span>
+        <span>{say("ui.instantActivationSecureCheckout")}</span>
       </div>
     </div>
   );

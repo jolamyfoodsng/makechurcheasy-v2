@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { AlertTriangle, CheckCircle2, Gift, Loader2, SkipForward } from "lucide-react";
@@ -35,6 +36,7 @@ export default function SignupReferralPage() {
 }
 
 function ReferralStep() {
+  const say = useTranslations();
   const { mongoUser, loading: authLoading, refreshMongoUser } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -45,7 +47,7 @@ function ReferralStep() {
 
   const [code, setCode] = useState("");
   const [serverError, setServerError] = useState(
-    linkCodeWasInvalid ? "The referral code from your link wasn't valid. Enter another one to continue." : "",
+    linkCodeWasInvalid ? say("ui.theReferralCodeFromYourLinkWasn") : "",
   );
   const [submitting, setSubmitting] = useState(false);
   const [skipping, setSkipping] = useState(false);
@@ -106,7 +108,7 @@ function ReferralStep() {
       leave();
     } catch (err: any) {
       setSubmitting(false);
-      setServerError(err?.message || "Could not apply this referral code. Please try again.");
+      setServerError(err?.message || say("ui.couldNotApplyThisReferralCodePlease"));
     }
   }
 
@@ -142,9 +144,9 @@ function ReferralStep() {
             <Gift className="w-5 h-5 text-blue-600" />
           </div>
           <div>
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight">Have a referral code?</h1>
+            <h1 className="text-lg font-bold text-slate-900 tracking-tight">{say("ui.haveAReferralCode")}</h1>
             <p className="text-xs text-slate-500 mt-0.5">
-              Enter the referral code from the friend or ministry who sent you to MakeChurchEazy to continue.
+              {say("ui.enterTheReferralCodeFromTheFriend")}
             </p>
           </div>
         </div>
@@ -153,12 +155,12 @@ function ReferralStep() {
           <div>
             <div className="flex items-center justify-between mb-1.5">
               <label htmlFor="referral-code" className="block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                Referral code
+                {say("ui.referralCode")}
               </label>
               {check.status === "valid" && (
                 <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-emerald-600 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/60">
                   <CheckCircle2 className="w-3 h-3" />
-                  Code is valid
+                  {say("ui.codeIsValid")}
                 </span>
               )}
             </div>
@@ -193,7 +195,7 @@ function ReferralStep() {
             ) : code && check.status === "checking" ? (
               <p className="mt-1.5 flex items-center gap-1.5 text-xs text-slate-500">
                 <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                Checking code…
+                {say("ui.checkingCode")}
               </p>
             ) : null}
           </div>
@@ -204,12 +206,12 @@ function ReferralStep() {
             className="h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
           >
             {submitting && <Loader2 className="w-4 h-4 animate-spin" />}
-            {submitting ? "Applying…" : "Apply code and continue"}
+            {submitting ? say("ui.applying") : say("ui.applyCodeAndContinue")}
           </button>
 
           <div className="flex items-center gap-3 py-1">
             <div className="h-px flex-1 bg-slate-200" />
-            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">or</span>
+            <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">{say("ui.or")}</span>
             <div className="h-px flex-1 bg-slate-200" />
           </div>
 
@@ -220,7 +222,7 @@ function ReferralStep() {
             className="flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white text-base font-semibold text-slate-950 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
           >
             {skipping ? <Loader2 className="w-4 h-4 animate-spin" /> : <SkipForward className="w-4 h-4" />}
-            {skipping ? "Skipping…" : "I don't have a code — skip this step"}
+            {skipping ? say("ui.skipping") : say("ui.iDonTHaveACodeSkip2")}
           </button>
         </form>
 

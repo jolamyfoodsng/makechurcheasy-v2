@@ -11,6 +11,8 @@
  * the session to match, so themes, backgrounds, media and Multi-View all find their files again.
  * A plain .json (older exports, or a session with no media) still imports as before.
  */
+import i18n from "../i18n";
+import { englishOf } from "../i18n/englishOf";
 import JSZip from "jszip";
 import { getOverlayBaseUrlSync } from "../services/overlayUrl";
 import {
@@ -217,16 +219,16 @@ export async function downloadDockSessionBundle(): Promise<DockBundleDownloadRes
       }
       const blob = await response.blob();
       mediaBytes += blob.size;
-      if (mediaBytes > MAX_BUNDLE_BYTES) throw new Error("The pictures and videos in this session are over 4 GB. Remove some, then export again.");
+      if (mediaBytes > MAX_BUNDLE_BYTES) throw new Error(i18n.t("ui.thePicturesAndVideosInThisSession"));
       zip.file(`${BUNDLE_MEDIA_DIR}${rel}`, (JSZip.support.blob && typeof FileReader !== "undefined") ? blob : new Uint8Array(await blob.arrayBuffer()), { binary: true });
     } catch (error) {
-      if (error instanceof Error && /4 GB/.test(error.message)) throw error;
+      if (error instanceof Error && /4 GB/.test(englishOf(error.message))) throw error;
       missing.push(rel);
     }
   }
   const mediaCount = refs.length - missing.length;
   if (missing.length) {
-    session.warnings.push(`${missing.length} file${missing.length === 1 ? " was" : "s were"} not found on this computer and could not be included: ${missing.slice(0, 5).join(", ")}${missing.length > 5 ? "…" : ""}`);
+    session.warnings.push(i18n.t("ui.bundleFilesNotFound", { count: missing.length, names: missing.slice(0, 5).join(", ") + (missing.length > 5 ? "…" : "") }));
   }
 
   const json = JSON.stringify(session, null, 2);
@@ -248,7 +250,7 @@ export async function downloadDockSessionBundle(): Promise<DockBundleDownloadRes
   const blob = (JSZip.support.blob && typeof FileReader !== "undefined")
     ? await zip.generateAsync({ type: "blob", compression: "STORE", streamFiles: true })
     : new Blob([await zip.generateAsync({ type: "uint8array", compression: "STORE" })], { type: "application/zip" });
-  const saved = await saveBytes(`makechurch-easy-session-${stamp}.zip`, blob, "application/zip", "Session bundle", "zip");
+  const saved = await saveBytes(`makechurch-easy-session-${stamp}.zip`, blob, "application/zip", i18n.t("ui.sessionBundle"), "zip");
   return {
     session,
     savedPath: saved.status === "saved" ? saved.path : null,
@@ -296,7 +298,7 @@ export async function restoreMediaFiles(
   let failed = 0;
   if (entries.length === 0) return { renamed, written, skippedSame, uploadsDir, failed };
   if (!isTauriRuntime() || !uploadsDir) {
-    warnings.push("This window cannot save files, so the pictures and videos in the bundle were not copied. Import it in the MakeChurchEazy app.");
+    warnings.push(i18n.t("ui.thisWindowCannotSaveFilesSoThe"));
     return { renamed, written, skippedSame, uploadsDir, failed: entries.length };
   }
 
@@ -327,7 +329,7 @@ export async function restoreMediaFiles(
       failed += 1;
     }
   }
-  if (failed) warnings.push(`${failed} picture or video file${failed === 1 ? "" : "s"} could not be copied.`);
+  if (failed) warnings.push(i18n.t("ui.bundleFilesNotCopied", { count: failed }));
   return { renamed, written, skippedSame, uploadsDir, failed };
 }
 
@@ -369,7 +371,7 @@ export async function importDockSessionAnyFile(
   try {
     zip = await JSZip.loadAsync(typeof FileReader !== "undefined" ? file : await file.arrayBuffer());
   } catch {
-    throw new Error("The selected file is not a valid session bundle.");
+    throw new Error(i18n.t("ui.theSelectedFileIsNotAValid"));
   }
   const sessionEntry = zip.file(BUNDLE_SESSION_FILE);
   if (!sessionEntry) throw new Error("This zip file is not a MakeChurchEazy session bundle (session.json is missing).");

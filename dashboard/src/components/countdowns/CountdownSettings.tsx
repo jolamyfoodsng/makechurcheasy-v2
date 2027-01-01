@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import type { Countdown, BackgroundType, AnimationType, AutoAction } from "@/lib/countdowns/types";
 import { FONT_FAMILIES, MOTION_BACKGROUNDS } from "@/lib/countdowns/types";
 
@@ -216,15 +218,16 @@ function RadioGroup({
 // ─── Timer Settings ───────────────────────────────────────────────
 
 function TimerSettings({ countdown, onUpdate }: Props) {
+  const say = useTranslations();
   const cd = countdown;
   return (
-    <Section title="Timer">
+    <Section title={say("ui.timer")}>
       <RadioGroup
         value={cd.timerMode}
         onChange={(v) => onUpdate({ timerMode: v as "fixed" | "endAt" })}
         options={[
-          { value: "fixed", label: "Fixed Duration", desc: "Set a specific countdown length" },
-          { value: "endAt", label: "End At Specific Time", desc: "Count down to a time of day" },
+          { value: "fixed", label: say("ui.fixedDuration"), desc: say("ui.setASpecificCountdownLength") },
+          { value: "endAt", label: say("ui.endAtSpecificTime"), desc: say("ui.countDownToATimeOfDay") },
         ]}
       />
 
@@ -244,7 +247,7 @@ function TimerSettings({ countdown, onUpdate }: Props) {
             </button>
           ))}
           <InputField
-            label="Custom (seconds)"
+            label={say("ui.customSeconds")}
             value={cd.fixedDuration}
             onChange={(v) => {
               const n = Number(v);
@@ -256,7 +259,7 @@ function TimerSettings({ countdown, onUpdate }: Props) {
         </div>
       ) : (
         <InputField
-          label="Service Starts At"
+          label={say("ui.serviceStartsAt")}
           value={cd.endAtTime}
           onChange={(v) => onUpdate({ endAtTime: v })}
           type="time"
@@ -264,9 +267,9 @@ function TimerSettings({ countdown, onUpdate }: Props) {
       )}
 
       <div className="flex gap-3">
-        <ToggleField label="Hours" checked={cd.showHours} onChange={(v) => onUpdate({ showHours: v })} />
-        <ToggleField label="Minutes" checked={cd.showMinutes} onChange={(v) => onUpdate({ showMinutes: v })} />
-        <ToggleField label="Seconds" checked={cd.showSeconds} onChange={(v) => onUpdate({ showSeconds: v })} />
+        <ToggleField label={say("ui.hours")} checked={cd.showHours} onChange={(v) => onUpdate({ showHours: v })} />
+        <ToggleField label={say("ui.minutes")} checked={cd.showMinutes} onChange={(v) => onUpdate({ showMinutes: v })} />
+        <ToggleField label={say("ui.seconds")} checked={cd.showSeconds} onChange={(v) => onUpdate({ showSeconds: v })} />
       </div>
     </Section>
   );
@@ -275,6 +278,7 @@ function TimerSettings({ countdown, onUpdate }: Props) {
 // ─── Background Settings ─────────────────────────────────────────
 
 function BackgroundSettings({ countdown, onUpdate }: Props) {
+  const say = useTranslations();
   const cd = countdown;
   const bg = cd.background;
 
@@ -283,24 +287,24 @@ function BackgroundSettings({ countdown, onUpdate }: Props) {
   };
 
   return (
-    <Section title="Background">
+    <Section title={say("ui.background")}>
       <RadioGroup
         value={bg.type}
         onChange={(v) => updateBg({ type: v as BackgroundType })}
         options={[
-          { value: "solid", label: "Solid Color" },
-          { value: "gradient", label: "Gradient" },
-          { value: "image", label: "Image" },
-          { value: "video", label: "Video" },
-          { value: "motion", label: "Motion Background" },
+          { value: "solid", label: say("ui.solidColor") },
+          { value: "gradient", label: say("ui.gradient") },
+          { value: "image", label: say("ui.image") },
+          { value: "video", label: say("ui.video") },
+          { value: "motion", label: say("ui.motionBackground") },
         ]}
       />
 
-      {bg.type === "solid" && <ColorField label="Color" value={bg.color} onChange={(v) => updateBg({ color: v })} />}
+      {bg.type === "solid" && <ColorField label={say("ui.color")} value={bg.color} onChange={(v) => updateBg({ color: v })} />}
 
       {bg.type === "gradient" && (
         <>
-          <SliderField label="Angle" value={bg.gradientAngle} onChange={(v) => updateBg({ gradientAngle: v })} min={0} max={360} unit="°" />
+          <SliderField label={say("ui.angle")} value={bg.gradientAngle} onChange={(v) => updateBg({ gradientAngle: v })} min={0} max={360} unit="°" />
           {bg.gradientStops.map((stop, i) => (
             <div key={i} className="flex items-center gap-2">
               <input type="color" value={stop.color} onChange={(e) => {
@@ -321,7 +325,7 @@ function BackgroundSettings({ countdown, onUpdate }: Props) {
 
       {bg.type === "image" && (
         <>
-          <Field label="Image URL">
+          <Field label={say("ui.imageUrl")}>
             <input
               type="url"
               value={bg.imageUrl}
@@ -330,15 +334,15 @@ function BackgroundSettings({ countdown, onUpdate }: Props) {
               className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
             />
           </Field>
-          <SliderField label="Blur" value={bg.blur} onChange={(v) => updateBg({ blur: v })} min={0} max={20} unit="px" />
-          <SliderField label="Brightness" value={bg.brightness} onChange={(v) => updateBg({ brightness: v })} min={10} max={200} unit="%" />
-          <SliderField label="Overlay" value={bg.overlayOpacity} onChange={(v) => updateBg({ overlayOpacity: v })} min={0} max={100} unit="%" />
-          <SliderField label="Zoom" value={bg.zoom} onChange={(v) => updateBg({ zoom: v })} min={50} max={200} unit="%" />
+          <SliderField label={say("ui.blur")} value={bg.blur} onChange={(v) => updateBg({ blur: v })} min={0} max={20} unit="px" />
+          <SliderField label={say("ui.brightness")} value={bg.brightness} onChange={(v) => updateBg({ brightness: v })} min={10} max={200} unit="%" />
+          <SliderField label={say("ui.overlay")} value={bg.overlayOpacity} onChange={(v) => updateBg({ overlayOpacity: v })} min={0} max={100} unit="%" />
+          <SliderField label={say("ui.zoom")} value={bg.zoom} onChange={(v) => updateBg({ zoom: v })} min={50} max={200} unit="%" />
         </>
       )}
 
       {bg.type === "video" && (
-        <Field label="Video URL">
+        <Field label={say("ui.videoUrl")}>
           <input
             type="url"
             value={bg.videoUrl}
@@ -351,7 +355,7 @@ function BackgroundSettings({ countdown, onUpdate }: Props) {
 
       {bg.type === "motion" && (
         <SelectField
-          label="Motion Style"
+          label={say("ui.motionStyle")}
           value={bg.imageUrl}
           onChange={(v) => updateBg({ imageUrl: v })}
           options={MOTION_BACKGROUNDS.map((m) => ({ value: m.id, label: m.name }))}
@@ -364,6 +368,7 @@ function BackgroundSettings({ countdown, onUpdate }: Props) {
 // ─── Text Settings ───────────────────────────────────────────────
 
 function TextSettings({ countdown, onUpdate }: Props) {
+  const say = useTranslations();
   const cd = countdown;
   const text = cd.text;
 
@@ -372,39 +377,39 @@ function TextSettings({ countdown, onUpdate }: Props) {
   };
 
   return (
-    <Section title="Text">
-      <InputField label="Title" value={text.title} onChange={(v) => updateText({ title: v })} placeholder="Service Starts Soon" />
-      <InputField label="Subtitle" value={text.subtitle} onChange={(v) => updateText({ subtitle: v })} placeholder="Welcome to Worship" />
+    <Section title={say("ui.text")}>
+      <InputField label={say("ui.title")} value={text.title} onChange={(v) => updateText({ title: v })} placeholder={say("ui.serviceStartsSoon")} />
+      <InputField label={say("ui.subtitle")} value={text.subtitle} onChange={(v) => updateText({ subtitle: v })} placeholder={say("ui.welcomeToWorship")} />
 
       <SelectField
-        label="Font Family"
+        label={say("ui.fontFamily")}
         value={text.fontFamily}
         onChange={(v) => updateText({ fontFamily: v })}
         options={FONT_FAMILIES.map((f) => ({ value: f, label: f }))}
       />
 
       <SelectField
-        label="Font Weight"
+        label={say("ui.fontWeight")}
         value={String(text.fontWeight)}
         onChange={(v) => updateText({ fontWeight: Number(v) })}
         options={[
-          { value: "300", label: "Light" },
-          { value: "400", label: "Regular" },
-          { value: "500", label: "Medium" },
-          { value: "600", label: "Semi Bold" },
-          { value: "700", label: "Bold" },
-          { value: "800", label: "Extra Bold" },
-          { value: "900", label: "Black" },
+          { value: "300", label: say("ui.light") },
+          { value: "400", label: say("ui.regular") },
+          { value: "500", label: say("ui.medium") },
+          { value: "600", label: say("ui.semiBold") },
+          { value: "700", label: say("ui.bold") },
+          { value: "800", label: say("ui.extraBold") },
+          { value: "900", label: say("ui.black") },
         ]}
       />
 
-      <SliderField label="Font Size" value={text.fontSize} onChange={(v) => updateText({ fontSize: v })} min={12} max={120} unit="px" />
-      <SliderField label="Letter Spacing" value={text.letterSpacing} onChange={(v) => updateText({ letterSpacing: v })} min={-5} max={20} unit="px" />
-      <SliderField label="Line Height" value={text.lineHeight} onChange={(v) => updateText({ lineHeight: v })} min={0.8} max={2.5} step={0.1} />
+      <SliderField label={say("ui.fontSize")} value={text.fontSize} onChange={(v) => updateText({ fontSize: v })} min={12} max={120} unit="px" />
+      <SliderField label={say("ui.letterSpacing")} value={text.letterSpacing} onChange={(v) => updateText({ letterSpacing: v })} min={-5} max={20} unit="px" />
+      <SliderField label={say("ui.lineHeight")} value={text.lineHeight} onChange={(v) => updateText({ lineHeight: v })} min={0.8} max={2.5} step={0.1} />
 
-      <ColorField label="Text Color" value={text.color} onChange={(v) => updateText({ color: v })} />
-      <ColorField label="Shadow Color" value={text.shadowColor} onChange={(v) => updateText({ shadowColor: v })} />
-      <SliderField label="Shadow Blur" value={text.shadowBlur} onChange={(v) => updateText({ shadowBlur: v })} min={0} max={30} unit="px" />
+      <ColorField label={say("ui.textColor")} value={text.color} onChange={(v) => updateText({ color: v })} />
+      <ColorField label={say("ui.shadowColor")} value={text.shadowColor} onChange={(v) => updateText({ shadowColor: v })} />
+      <SliderField label={say("ui.shadowBlur")} value={text.shadowBlur} onChange={(v) => updateText({ shadowBlur: v })} min={0} max={30} unit="px" />
     </Section>
   );
 }
@@ -412,6 +417,7 @@ function TextSettings({ countdown, onUpdate }: Props) {
 // ─── Animation Settings ──────────────────────────────────────────
 
 function AnimationSettings({ countdown, onUpdate }: Props) {
+  const say = useTranslations();
   const cd = countdown;
   const anim = cd.animation;
 
@@ -420,20 +426,20 @@ function AnimationSettings({ countdown, onUpdate }: Props) {
   };
 
   const animOptions = [
-    { value: "none", label: "None" },
-    { value: "fadeIn", label: "Fade In" },
-    { value: "slideUp", label: "Slide Up" },
-    { value: "scale", label: "Scale" },
-    { value: "pulse", label: "Pulse" },
-    { value: "breathing", label: "Breathing" },
+    { value: "none", label: say("ui.none") },
+    { value: "fadeIn", label: say("ui.fadeIn") },
+    { value: "slideUp", label: say("ui.slideUp") },
+    { value: "scale", label: say("ui.scale") },
+    { value: "pulse", label: say("ui.pulse") },
+    { value: "breathing", label: say("ui.breathing") },
   ];
 
   return (
-    <Section title="Animation">
-      <SelectField label="Text Animation" value={anim.textAnimation} onChange={(v) => updateAnim({ textAnimation: v as AnimationType })} options={animOptions} />
-      <SelectField label="Ring Animation" value={anim.ringAnimation} onChange={(v) => updateAnim({ ringAnimation: v as AnimationType })} options={animOptions} />
-      <SelectField label="Background Animation" value={anim.backgroundAnimation} onChange={(v) => updateAnim({ backgroundAnimation: v as AnimationType })} options={animOptions} />
-      <SliderField label="Speed" value={anim.speed} onChange={(v) => updateAnim({ speed: v })} min={0.25} max={3} step={0.25} unit="x" />
+    <Section title={say("ui.animation")}>
+      <SelectField label={say("ui.textAnimation")} value={anim.textAnimation} onChange={(v) => updateAnim({ textAnimation: v as AnimationType })} options={animOptions} />
+      <SelectField label={say("ui.ringAnimation")} value={anim.ringAnimation} onChange={(v) => updateAnim({ ringAnimation: v as AnimationType })} options={animOptions} />
+      <SelectField label={say("ui.backgroundAnimation")} value={anim.backgroundAnimation} onChange={(v) => updateAnim({ backgroundAnimation: v as AnimationType })} options={animOptions} />
+      <SliderField label={say("ui.speed")} value={anim.speed} onChange={(v) => updateAnim({ speed: v })} min={0.25} max={3} step={0.25} unit="x" />
     </Section>
   );
 }
@@ -441,6 +447,7 @@ function AnimationSettings({ countdown, onUpdate }: Props) {
 // ─── OBS Settings ────────────────────────────────────────────────
 
 function OBSSettings({ countdown, onUpdate }: Props) {
+  const say = useTranslations();
   const cd = countdown;
   const obs = cd.obs;
 
@@ -449,26 +456,26 @@ function OBSSettings({ countdown, onUpdate }: Props) {
   };
 
   return (
-    <Section title="OBS Integration">
-      <ToggleField label="Enable OBS Source" checked={obs.enabled} onChange={(v) => updateObs({ enabled: v })} />
-      <InputField label="Source Name" value={obs.sourceName} onChange={(v) => updateObs({ sourceName: v })} placeholder="MCE Countdown" />
+    <Section title={say("ui.obsIntegration")}>
+      <ToggleField label={say("ui.enableObsSource")} checked={obs.enabled} onChange={(v) => updateObs({ enabled: v })} />
+      <InputField label={say("ui.sourceName")} value={obs.sourceName} onChange={(v) => updateObs({ sourceName: v })} placeholder={say("ui.mceCountdown")} />
 
-      <Field label="When Countdown Reaches Zero">
+      <Field label={say("ui.whenCountdownReachesZero")}>
         <select
           value={obs.autoAction}
           onChange={(e) => updateObs({ autoAction: e.target.value as AutoAction })}
           className="w-full h-9 px-3 bg-slate-50 border border-slate-200 rounded-lg text-sm text-slate-900 appearance-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 outline-none"
         >
-          <option value="none">Do Nothing</option>
-          <option value="switchScene">Switch OBS Scene</option>
-          <option value="hideCountdown">Hide Countdown</option>
-          <option value="showWelcome">Show Welcome Graphic</option>
-          <option value="playVideo">Play Video</option>
+          <option value="none">{say("ui.doNothing")}</option>
+          <option value="switchScene">{say("ui.switchObsScene")}</option>
+          <option value="hideCountdown">{say("ui.hideCountdown")}</option>
+          <option value="showWelcome">{say("ui.showWelcomeGraphic")}</option>
+          <option value="playVideo">{say("ui.playVideo")}</option>
         </select>
       </Field>
 
       {obs.autoAction === "switchScene" && (
-        <InputField label="Scene Name" value={obs.sceneName} onChange={(v) => updateObs({ sceneName: v })} placeholder="Main Scene" />
+        <InputField label={say("ui.sceneName")} value={obs.sceneName} onChange={(v) => updateObs({ sceneName: v })} placeholder={say("ui.mainScene")} />
       )}
     </Section>
   );
@@ -478,19 +485,20 @@ function OBSSettings({ countdown, onUpdate }: Props) {
 
 export type SettingsTab = "timer" | "background" | "text" | "animation" | "obs";
 
-const SETTINGS_TABS: { key: SettingsTab; label: string; icon: string }[] = [
-  { key: "timer", label: "Timer", icon: "⏱" },
-  { key: "background", label: "Background", icon: "🎨" },
-  { key: "text", label: "Text", icon: "Aa" },
-  { key: "animation", label: "Animation", icon: "✨" },
+const SETTINGS_TABS = (say: Translate): { key: SettingsTab; label: string; icon: string }[] => [
+  { key: "timer", label: say("ui.timer"), icon: "⏱" },
+  { key: "background", label: say("ui.background"), icon: "🎨" },
+  { key: "text", label: say("ui.text"), icon: "Aa" },
+  { key: "animation", label: say("ui.animation"), icon: "✨" },
   { key: "obs", label: "OBS", icon: "📡" },
 ];
 
 export default function CountdownSettings({ countdown, onUpdate, activeTab, onTabChange }: Props & { activeTab: SettingsTab; onTabChange: (t: SettingsTab) => void }) {
+  const say = useTranslations();
   return (
     <div>
       <div className="flex gap-1 mb-4 bg-slate-100 rounded-lg p-1">
-        {SETTINGS_TABS.map((tab) => (
+        {SETTINGS_TABS(say).map((tab) => (
           <button
             key={tab.key}
             onClick={() => onTabChange(tab.key)}

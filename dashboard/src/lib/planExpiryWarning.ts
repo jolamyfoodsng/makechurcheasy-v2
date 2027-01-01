@@ -5,6 +5,8 @@
  * tomorrow). The count in the message ticks down every day; the stage only decides how urgent it looks and
  * whether it can be dismissed.
  */
+import type { Translate } from "@/i18n/translate";
+
 export type ExpiryStage = 14 | 7 | 3 | 1;
 
 export interface PlanExpiryWarning {
@@ -43,10 +45,9 @@ export function getPlanExpiryWarning(expiresAt: Date | string | null | undefined
 }
 
 /** The sentence shown in the bar, e.g. "Your Growth plan expires in 7 days (Dec 24)." */
-export function expiryMessage(planName: string, warning: Pick<PlanExpiryWarning, "daysLeft" | "endsToday" | "stage">, dateLabel: string): string {
-  const plan = `Your ${planName} plan`;
+export function expiryMessage(say: Translate, plan: string, warning: Pick<PlanExpiryWarning, "daysLeft" | "endsToday" | "stage">, dateLabel: string): string {
   if (warning.stage === 1) {
-    return warning.endsToday ? `${plan} expires today.` : `${plan} expires tomorrow (${dateLabel}).`;
+    return warning.endsToday ? say("ui.planExpiresToday", { plan }) : say("ui.planExpiresTomorrow", { plan, date: dateLabel });
   }
-  return `${plan} expires in ${warning.daysLeft} days (${dateLabel}).`;
+  return say("ui.planExpiresInDays", { plan, count: warning.daysLeft, date: dateLabel });
 }

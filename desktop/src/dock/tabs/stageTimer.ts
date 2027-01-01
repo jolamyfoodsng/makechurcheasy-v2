@@ -42,6 +42,9 @@ export function bottomTextOf(cd: CountdownConfig): string | null {
   return draws(cd.layout, "{speaker}") ? "" : null;
 }
 
+/** Classic countdowns always show the message line; a layer design only when it has a place for it (the ready-made ones do not). */
+export const showsMessage = (cd: CountdownConfig): boolean => !isLayoutDesign(cd) || draws(cd.layout, "{message}");
+
 const typedSpeaker = new WeakMap<ThemeLayout, ThemeLayout>();
 /** The same design with the typed text in its speaker line. Cached: the preview redraws when the design object changes. */
 function withTypedSpeaker(layout: ThemeLayout): ThemeLayout {

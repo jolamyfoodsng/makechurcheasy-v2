@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 export interface TemplateImageUpload {
   src: string;
   width: number;
@@ -16,8 +17,8 @@ function blobToDataUrl(blob: Blob): Promise<string> {
     const reader = new FileReader();
     reader.onload = () => typeof reader.result === "string"
       ? resolve(reader.result)
-      : reject(new Error("Could not prepare the image."));
-    reader.onerror = () => reject(new Error("Could not prepare the image."));
+      : reject(new Error(i18n.t("ui.couldNotPrepareTheImage")));
+    reader.onerror = () => reject(new Error(i18n.t("ui.couldNotPrepareTheImage")));
     reader.readAsDataURL(blob);
   });
 }
@@ -26,7 +27,7 @@ function imageDimensions(src: string): Promise<{ width: number; height: number }
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve({ width: image.naturalWidth, height: image.naturalHeight });
-    image.onerror = () => reject(new Error("Could not read the image dimensions."));
+    image.onerror = () => reject(new Error(i18n.t("ui.couldNotReadTheImageDimensions")));
     image.src = src;
   });
 }
@@ -35,7 +36,7 @@ function loadImage(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
     image.onload = () => resolve(image);
-    image.onerror = () => reject(new Error("Could not prepare the image."));
+    image.onerror = () => reject(new Error(i18n.t("ui.couldNotPrepareTheImage")));
     image.src = src;
   });
 }
@@ -43,15 +44,15 @@ function loadImage(src: string): Promise<HTMLImageElement> {
 /** Convert an operator-uploaded image into a portable source for an MCE template. */
 export async function prepareTemplateImageUpload(file: File): Promise<TemplateImageUpload> {
   if (!file.type.startsWith("image/")) {
-    throw new Error("Choose an image file.");
+    throw new Error(i18n.t("ui.chooseAnImageFile"));
   }
   if (file.size > 15 * 1024 * 1024) {
-    throw new Error("Choose an image smaller than 15 MB.");
+    throw new Error(i18n.t("ui.chooseAnImageSmallerThan15Mb"));
   }
 
   const src = await blobToDataUrl(file);
   const { width, height } = await imageDimensions(src);
-  if (!width || !height) throw new Error("Could not read the image dimensions.");
+  if (!width || !height) throw new Error(i18n.t("ui.couldNotReadTheImageDimensions"));
   return { src, width, height };
 }
 
@@ -64,7 +65,7 @@ export async function removeTemplateImageBackground(
   onProgress?: (progress: number | null) => void,
 ): Promise<string> {
   const response = await fetch(src);
-  if (!response.ok) throw new Error("Could not prepare the selected image.");
+  if (!response.ok) throw new Error(i18n.t("ui.couldNotPrepareTheSelectedImage"));
 
   const source = await response.blob();
   const { removeBackground } = await import("@imgly/background-removal");
@@ -91,7 +92,7 @@ export async function cropTemplateImage(src: string, crop: TemplateImageCrop): P
   canvas.width = width;
   canvas.height = height;
   const context = canvas.getContext("2d");
-  if (!context) throw new Error("Could not crop the image.");
+  if (!context) throw new Error(i18n.t("ui.couldNotCropTheImage"));
   context.drawImage(image, x, y, width, height, 0, 0, width, height);
   return canvas.toDataURL("image/png");
 }

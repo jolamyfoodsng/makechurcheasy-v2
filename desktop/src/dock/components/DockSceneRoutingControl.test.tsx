@@ -4,6 +4,7 @@ import DockSceneRoutingControl from "./DockSceneRoutingControl";
 import type { DockSceneRoute } from "../dockSceneRouting";
 
 vi.mock("react-i18next", () => ({
+  initReactI18next: { type: "3rdParty", init: () => undefined },
   useTranslation: () => ({
     t: (key: string, defaultValue?: string | Record<string, unknown>, options?: Record<string, unknown>) => {
       let str = typeof defaultValue === "string" ? defaultValue : key;

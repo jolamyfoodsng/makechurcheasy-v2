@@ -15,6 +15,7 @@ import { Link } from "react-router-dom";
 import { useTranslations } from "next-intl";
 
 export default function Tutorials() {
+  const say = useTranslations();
   const t = useTranslations("tutorials");
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col gap-6 pb-16">
@@ -51,7 +52,7 @@ export default function Tutorials() {
           <div className="aspect-video bg-slate-800 rounded-sm overflow-hidden shadow-2xl relative group/video border border-slate-700 cursor-pointer">
             <img
               src="https://images.unsplash.com/photo-1438283173091-5dbf5c5a3206?q=80&w=800&auto=format&fit=crop"
-              alt="Tutorial Preview"
+              alt={say("ui.tutorialPreview")}
               className="w-full h-full object-cover opacity-80 group-hover/video:opacity-100 transition-opacity duration-300"
             />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-900/90 via-slate-900/40 to-transparent"></div>
@@ -64,7 +65,7 @@ export default function Tutorials() {
 
             <div className="absolute bottom-6 left-6 right-6 flex justify-between items-end">
               <div>
-                <h4 className="text-white text-lg font-bold mb-1">Great is Thy faithfulness, O God my Father</h4>
+                <h4 className="text-white text-lg font-bold mb-1">{say("ui.greatIsThyFaithfulnessOGodMy")}</h4>
                 <p className="text-slate-300 text-xs font-semibold uppercase tracking-wider">{t("previewSubtitle")}</p>
               </div>
             </div>
@@ -131,7 +132,7 @@ export default function Tutorials() {
 
           <div className="bg-white border border-slate-200 rounded-sm p-4 flex flex-col sm:flex-row gap-6 items-start sm:items-center hover:bg-slate-50 transition-all cursor-pointer shadow-sm">
             <div className="w-full sm:w-56 aspect-video shrink-0 relative rounded-xl overflow-hidden bg-slate-100">
-              <img src="https://images.unsplash.com/photo-1517336714731-489689fd1ca8?q=80&w=600&auto=format&fit=crop" alt="Thumbnail" className="w-full h-full object-cover" />
+              <img src="https://images.unsplash.com/photo-1517336714731-489689fd1ca8?q=80&w=600&auto=format&fit=crop" alt={say("ui.thumbnail")} className="w-full h-full object-cover" />
               <div className="absolute bottom-2 right-2 px-2 py-1 bg-black/70 backdrop-blur-sm rounded-md text-[10px] text-white font-bold tracking-wider">5:23</div>
             </div>
             <div className="flex-1 w-full">
@@ -147,7 +148,7 @@ export default function Tutorials() {
 
           <div className="bg-white border border-slate-200 rounded-sm p-4 flex flex-col sm:flex-row gap-6 items-start sm:items-center hover:bg-slate-50 transition-all cursor-pointer shadow-sm">
             <div className="w-full sm:w-56 aspect-video shrink-0 relative rounded-xl overflow-hidden bg-slate-100">
-              <img src="https://images.unsplash.com/photo-1478737270239-2f02b77fc618?q=80&w=600&auto=format&fit=crop" alt="Thumbnail" className="w-full h-full object-cover" />
+              <img src="https://images.unsplash.com/photo-1478737270239-2f02b77fc618?q=80&w=600&auto=format&fit=crop" alt={say("ui.thumbnail")} className="w-full h-full object-cover" />
               <div className="absolute bottom-2 right-2 px-2 py-1 bg-black/70 backdrop-blur-sm rounded-md text-[10px] text-white font-bold tracking-wider">7:12</div>
             </div>
             <div className="flex-1 w-full">
@@ -163,7 +164,7 @@ export default function Tutorials() {
 
           <div className="bg-white border border-slate-200 rounded-sm p-4 flex flex-col sm:flex-row gap-6 items-start sm:items-center hover:bg-slate-50 transition-all cursor-pointer shadow-sm">
             <div className="w-full sm:w-56 aspect-video shrink-0 relative rounded-xl overflow-hidden bg-slate-100">
-              <img src="https://images.unsplash.com/photo-1587825140708-dfaf72ae4b04?q=80&w=600&auto=format&fit=crop" alt="Thumbnail" className="w-full h-full object-cover" />
+              <img src="https://images.unsplash.com/photo-1587825140708-dfaf72ae4b04?q=80&w=600&auto=format&fit=crop" alt={say("ui.thumbnail")} className="w-full h-full object-cover" />
               <div className="absolute bottom-2 right-2 px-2 py-1 bg-black/70 backdrop-blur-sm rounded-md text-[10px] text-white font-bold tracking-wider">6:45</div>
             </div>
             <div className="flex-1 w-full">

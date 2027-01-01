@@ -3,6 +3,7 @@
  * theme cards). Uses the same renderer as the OBS overlays, so what you see
  * here is what goes to OBS.
  */
+import i18n from "../../i18n";
 import { useEffect, useRef, type CSSProperties } from "react";
 import { ThemeRenderer } from "./renderer";
 import { resolveOverlayAssetUrl } from "../../services/overlayUrl";
@@ -14,7 +15,7 @@ function previewAssetUrl(src: string): string {
 import type { ThemeContent, ThemeLayout } from "./types";
 
 export const SAMPLE_THEME_CONTENT: ThemeContent = {
-  text: "[16] For God so loved the world that He gave His only begotten Son, that whoever believes in Him should not perish but have everlasting life.",
+  get text() { return i18n.t("ui.16ForGodSoLovedTheWorld"); },
   reference: "John 3:16 (NKJV)",
 };
 

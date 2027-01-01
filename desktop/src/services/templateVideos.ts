@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { getAllMedia, saveMedia } from "../library/libraryDb";
 import type { MediaItem } from "../library/libraryTypes";
 import { getOverlayBaseUrl } from "./overlayUrl";
@@ -100,7 +101,7 @@ async function universalFetch(input: string, extraHeaders?: Record<string, strin
         const proxyUrl = `${await getOverlayBaseUrl()}/api/proxy?url=${encodeURIComponent(input)}`;
         return await fetch(proxyUrl);
       } catch {
-        throw new Error(`Failed to fetch ${input}`);
+        throw new Error(i18n.t("ui.failedToFetch", { input }));
       }
     }
   }
@@ -157,7 +158,7 @@ function bytesToDataUrl(bytes: Uint8Array, mimeType: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => resolve(String(reader.result || ""));
-    reader.onerror = () => reject(reader.error || new Error("Unable to encode file as data URL."));
+    reader.onerror = () => reject(reader.error || new Error(i18n.t("ui.unableToEncodeFileAsDataUrl")));
     // Cast to any to satisfy BlobPart typing across different TS lib versions
     reader.readAsDataURL(new Blob([bytes as any], { type: mimeType }));
   });
@@ -252,7 +253,7 @@ async function readResponseBytes(
 ): Promise<Uint8Array> {
   const response = await universalFetch(url);
   if (!response.ok) {
-    const error = new Error(`Download failed with status ${response.status}`);
+    const error = new Error(i18n.t("ui.downloadFailedWithStatus", { status: response.status }));
     (error as Error & { status?: number }).status = response.status;
     throw error;
   }
@@ -319,7 +320,7 @@ async function readErrorMessage(response: Response): Promise<string> {
     // Ignore text parse failures and fall back to status.
   }
 
-  return `Template videos request failed (${response.status})`;
+  return i18n.t("ui.templateVideosRequestFailed", { status: response.status });
 }
 
 export async function fetchTemplateVideos(): Promise<TemplateVideoAsset[]> {
@@ -344,7 +345,7 @@ export async function fetchTemplateVideos(): Promise<TemplateVideoAsset[]> {
       const raw = await response.json();
       const data = unwrapEnvelope<TemplateVideoAsset[]>(raw);
       if (!Array.isArray(data)) {
-        throw new Error("Template videos response was not an array.");
+        throw new Error(i18n.t("ui.templateVideosResponseWasNotAnArray"));
       }
 
       return data.slice().sort(compareTemplateAssetsNewest);
@@ -353,7 +354,7 @@ export async function fetchTemplateVideos(): Promise<TemplateVideoAsset[]> {
     }
   }
 
-  throw lastError ?? new Error("Template videos request failed.");
+  throw lastError ?? new Error(i18n.t("ui.templateVideosRequestFailed2"));
 }
 
 export async function fetchTemplatePictures(): Promise<TemplatePictureAsset[]> {
@@ -378,7 +379,7 @@ export async function fetchTemplatePictures(): Promise<TemplatePictureAsset[]> {
       const raw = await response.json();
       const data = unwrapEnvelope<TemplatePictureAsset[]>(raw);
       if (!Array.isArray(data)) {
-        throw new Error("Template pictures response was not an array.");
+        throw new Error(i18n.t("ui.templatePicturesResponseWasNotAnArray"));
       }
 
       return data.slice().sort(compareTemplateAssetsNewest);
@@ -387,7 +388,7 @@ export async function fetchTemplatePictures(): Promise<TemplatePictureAsset[]> {
     }
   }
 
-  throw lastError ?? new Error("Template pictures request failed.");
+  throw lastError ?? new Error(i18n.t("ui.templatePicturesRequestFailed"));
 }
 
 async function saveTemplateVideoBytes(
@@ -413,7 +414,7 @@ async function saveTemplateVideoBytes(
 
     const payload = await response.json() as { path?: string };
     if (!payload.path) {
-      throw new Error("Template video save path was not returned.");
+      throw new Error(i18n.t("ui.templateVideoSavePathWasNotReturned"));
     }
 
     return {
@@ -458,7 +459,7 @@ async function saveTemplatePictureBytes(
 
     const payload = await response.json() as { path?: string };
     if (!payload.path) {
-      throw new Error("Template picture save path was not returned.");
+      throw new Error(i18n.t("ui.templatePictureSavePathWasNotReturned"));
     }
 
     return {

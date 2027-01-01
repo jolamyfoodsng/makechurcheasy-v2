@@ -1,8 +1,6 @@
-import { useId, useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
-import { Globe2 } from "./icons/NativeIcons";
-import ModalDialog from "./ModalDialog";
-import { INTERFACE_LOCALES } from "../i18n/localeCatalog";
+import { useState } from "react";
+import i18n from "../i18n";
+import { LanguageDialog } from "./LanguageDialog";
 import {
   applyInterfaceLanguagePreference,
   getResolvedInterfaceLanguage,
@@ -27,54 +25,25 @@ function markPromptSeen(): void {
   }
 }
 
+/** First launch, over the sign-in page: "Welcome, set your language". The choice shows at once and is saved for Settings. */
 export function InterfaceLanguagePrompt() {
-  const { t } = useTranslation();
-  const selectId = useId();
   const [visible, setVisible] = useState(() => !getStoredInterfaceLanguage() && !hasSeenPrompt());
-  const [selectedLanguage, setSelectedLanguage] = useState(() => getResolvedInterfaceLanguage());
-  const selectedLocale = useMemo(
-    () => INTERFACE_LOCALES.find((locale) => locale.code === selectedLanguage) ?? INTERFACE_LOCALES[0],
-    [selectedLanguage],
-  );
+  const [detected] = useState(() => getResolvedInterfaceLanguage(null, navigator.language));
 
   if (!visible) return null;
 
-  const handleContinue = () => {
-    void applyInterfaceLanguagePreference(selectedLocale.code, { broadcast: true }).finally(() => {
-      markPromptSeen();
-      setVisible(false);
-    });
-  };
-
   return (
-    <ModalDialog
-      tone="brand"
-      icon={<Globe2 size={26} />}
-      title={t("interfaceLanguagePrompt.title")}
+    <LanguageDialog
+      welcome
+      value={detected}
       zIndex={100000}
-      width={420}
-      extra={
-        <div className="obs-field">
-          <label htmlFor={selectId}>{t("interfaceLanguagePrompt.label")}</label>
-          <select
-            id={selectId}
-            value={selectedLanguage}
-            onChange={(event) => setSelectedLanguage(event.target.value)}
-            style={{ width: "100%" }}
-            autoFocus
-          >
-            {INTERFACE_LOCALES.map((locale) => (
-              <option key={locale.code} value={locale.code}>
-                {locale.nativeName}
-              </option>
-            ))}
-          </select>
-        </div>
-      }
-      hint={t("interfaceLanguagePrompt.helper")}
-      actions={[{ label: t("interfaceLanguagePrompt.continue"), variant: "primary", onClick: handleContinue }]}
-    >
-      {t("interfaceLanguagePrompt.description")}
-    </ModalDialog>
+      onPreview={(code) => void i18n.changeLanguage(code)}
+      onSave={(code) => {
+        void applyInterfaceLanguagePreference(code, { broadcast: true }).finally(() => {
+          markPromptSeen();
+          setVisible(false);
+        });
+      }}
+    />
   );
 }

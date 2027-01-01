@@ -11,6 +11,8 @@
  * is its own line. Interim text is a separate active entry with a live indicator.
  */
 
+import i18n from "../i18n";
+import { englishOf } from "../i18n/englishOf";
 import { dockBridge } from "./dockBridge";
 import { getAdminControls } from "./desktopConfig";
 import { getSpeechLanguage, rewritesUnfinishedLines, speechLanguageCodes, speechModelFor } from "./speechLanguage";
@@ -280,7 +282,7 @@ function withTimeout<T>(promise: Promise<T>, ms: number, message: string): Promi
 }
 
 function isLocalStartupFailure(message: string): boolean {
-  return /microphone|mic|audio stream|input device|permission|timed out|timeout|default input|enumerate devices/i.test(message);
+  return /microphone|mic|audio stream|input device|permission|timed out|timeout|default input|enumerate devices/i.test(englishOf(message));
 }
 
 /**
@@ -660,7 +662,7 @@ export class LmDockService {
       this.snapshot = {
         ...this.snapshot,
         status: "error",
-        error: "You have run out of Verse AI credits. Top up to keep listening.",
+        error: i18n.t("ui.youHaveRunOutOfVerseAi"),
       };
       this.pushStatus();
       this.stopListening();
@@ -1108,7 +1110,7 @@ export class LmDockService {
   private showMissingTranslation(translation: string): void {
     this.snapshot = {
       ...this.snapshot,
-      translationNotice: `${translation} is not installed. Download it from the Bible selector in the Dock (in OBS or vMix). Installed versions appear in that selector.`,
+      translationNotice: i18n.t("ui.isNotInstalledDownloadItFromThe", { translation }),
     };
     this.pushStatus();
     if (this.translationNoticeTimer) clearTimeout(this.translationNoticeTimer);
@@ -1329,7 +1331,7 @@ export class LmDockService {
       this.snapshot = {
         ...this.snapshot,
         status: "connecting",
-        error: nextAttempt === 1 ? "Reconnecting speech service…" : `Reconnecting speech service… (try ${nextAttempt})`,
+        error: nextAttempt === 1 ? i18n.t("ui.reconnectingSpeechService") : i18n.t("ui.reconnectingSpeechServiceTry", { nextAttempt }),
       };
       this.pushStatus();
 
@@ -1372,7 +1374,7 @@ export class LmDockService {
       if (this.snapshot.status === "connecting" || this.snapshot.status === "requesting-mic") {
         console.warn("[LmDockService] Connection watchdog timed out while waiting for speech service.");
         vaiDiag("connection watchdog fired: no Begin from the speech service in time, trying again", this.diagState());
-        this.recoverFromUnexpectedStreamEnd("Connection to the speech service timed out.");
+        this.recoverFromUnexpectedStreamEnd(i18n.t("ui.connectionToTheSpeechServiceTimedOut"));
       }
     }, LmDockService.CONNECTION_WATCHDOG_TIMEOUT_MS);
   }
@@ -1420,7 +1422,7 @@ export class LmDockService {
       this.audioRecoveryAttempts += 1;
       console.warn("[LmDockService] Listening is connected but no microphone audio was received; restarting capture.");
       this.stopAudioSignalMonitor();
-      this.recoverFromUnexpectedStreamEnd("Microphone input is not receiving audio.");
+      this.recoverFromUnexpectedStreamEnd(i18n.t("ui.microphoneInputIsNotReceivingAudio"));
     }, 1_000);
   }
 
@@ -1441,7 +1443,7 @@ export class LmDockService {
     ) {
       vaiDiag("stall watchdog: microphone audio stopped arriving", this.diagState());
       this.stopAudioSignalMonitor();
-      this.recoverFromUnexpectedStreamEnd("Microphone audio stopped arriving.");
+      this.recoverFromUnexpectedStreamEnd(i18n.t("ui.microphoneAudioStoppedArriving"));
       return true;
     }
 
@@ -1456,7 +1458,7 @@ export class LmDockService {
       vaiDiag("stall watchdog: speech heard but no words returned", { loudMs: this.loudMsSinceWords, ...this.diagState() });
       this.loudMsSinceWords = 0;
       this.stopAudioSignalMonitor();
-      this.recoverFromUnexpectedStreamEnd("The speech service stopped returning words.");
+      this.recoverFromUnexpectedStreamEnd(i18n.t("ui.theSpeechServiceStoppedReturningWords"));
       return true;
     }
     return false;
@@ -1737,7 +1739,7 @@ export class LmDockService {
 
     try {
       if (!hasTauriInvoke()) {
-        throw new Error("Speech listening must run inside the desktop app so the microphone engine can start.");
+        throw new Error(i18n.t("ui.speechListeningMustRunInsideTheDesktop"));
       }
       if (token !== this.sessionToken) return;
 
@@ -1775,7 +1777,7 @@ export class LmDockService {
           this.handleTranscriptStream(event.payload);
         }),
         LmDockService.MIC_START_TIMEOUT_MS,
-        "Microphone startup timed out while preparing audio events.",
+        i18n.t("ui.microphoneStartupTimedOutWhilePreparingAudio"),
       );
       if (token !== this.sessionToken) {
         await this.cleanup();
@@ -1816,12 +1818,12 @@ export class LmDockService {
             this.stopInactivityMonitor();
             this.snapshot = { ...this.snapshot, status: "idle" };
             this.pushStatus();
-            this.recoverFromUnexpectedStreamEnd("The speech connection closed unexpectedly.");
+            this.recoverFromUnexpectedStreamEnd(i18n.t("ui.theSpeechConnectionClosedUnexpectedly"));
           }
           },
         ),
         LmDockService.MIC_START_TIMEOUT_MS,
-        "Microphone startup timed out while preparing connection events.",
+        i18n.t("ui.microphoneStartupTimedOutWhilePreparingConnection"),
       );
       if (token !== this.sessionToken) {
         await this.cleanup();
@@ -1875,7 +1877,7 @@ export class LmDockService {
           },
         ),
         LmDockService.MIC_START_TIMEOUT_MS,
-        "Microphone startup timed out while preparing the audio meter.",
+        i18n.t("ui.microphoneStartupTimedOutWhilePreparingThe"),
       );
       if (token !== this.sessionToken) {
         await this.cleanup();
@@ -1942,7 +1944,7 @@ export class LmDockService {
       await withTimeout(
         nativeStartPromise,
         LmDockService.MIC_START_TIMEOUT_MS,
-        "Microphone start timed out. Check microphone permission, the default input device, or choose another input.",
+        i18n.t("ui.microphoneStartTimedOutCheckMicrophonePermission"),
       );
       nativeStartCompleted = true;
       if (token !== this.sessionToken) {
@@ -2345,8 +2347,8 @@ export class LmDockService {
       ...this.snapshot,
       inactivityPrompt: null,
       inactivityNotice: reason === "screen-off"
-        ? "Verse AI stopped because the screen turned off"
-        : "Stopped due to inactivity",
+        ? i18n.t("ui.verseAiStoppedBecauseTheScreenTurned")
+        : i18n.t("ui.stoppedDueToInactivity"),
     };
     this.pushStatus();
   }
@@ -2360,7 +2362,7 @@ export class LmDockService {
     this.snapshot = {
       ...this.snapshot,
       inactivityPrompt: null,
-      inactivityNotice: "Stopped due to inactivity",
+      inactivityNotice: i18n.t("ui.stoppedDueToInactivity"),
     };
     this.pushStatus();
   }
@@ -2453,7 +2455,7 @@ export class LmDockService {
       this.nativeStopPromise = withTimeout(
         Promise.resolve(safeTauriInvoke("stop_assemblyai_stream")),
         LmDockService.NATIVE_STOP_TIMEOUT_MS,
-        "Stopping the speech stream took too long.",
+        i18n.t("ui.stoppingTheSpeechStreamTookTooLong"),
       )
         .then(() => undefined)
         .catch((err) => {
@@ -2479,7 +2481,7 @@ export class LmDockService {
     // match cpal device names, so we must not mix the two.
     try {
       if (!hasTauriInvoke()) {
-        return [{ id: "", label: "Default microphone" }];
+        return [{ id: "", label: i18n.t("ui.defaultMicrophone") }];
       }
       const devices = await safeTauriInvoke<Array<{ id: string; name: string; is_default: boolean }>>(
         "list_audio_devices",

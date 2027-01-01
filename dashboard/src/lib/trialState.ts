@@ -7,6 +7,7 @@
  * days, and what label to display everywhere.
  */
 
+import { dateLocale } from "@/i18n/translate";
 import { isActiveTrial as isCanonicalTrialActive, normalizePlanId } from "@/lib/subscriptionSourceOfTruth";
 
 export interface TrialState {
@@ -135,7 +136,7 @@ export function isTrialExpiredForUpgrade(
  */
 export function formatTrialEndDate(dateStr: string): string {
   try {
-    return new Date(dateStr).toLocaleDateString("en-US", {
+    return new Date(dateStr).toLocaleDateString(dateLocale(), {
       month: "short",
       day: "numeric",
       year: "numeric",

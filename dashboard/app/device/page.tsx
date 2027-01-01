@@ -34,6 +34,7 @@ type ErrorType =
   | "unknown";
 
 function DeviceAuthContent() {
+  const say = useTranslations();
   const t = useTranslations();
   const { mongoUser, loading: authLoading } = useAuth();
   const router = useRouter();
@@ -75,7 +76,7 @@ function DeviceAuthContent() {
       setAuthorized(true);
     } catch (err: unknown) {
       const msg =
-        err instanceof Error ? err.message : "Failed to authorize device";
+        err instanceof Error ? err.message : say("ui.failedToAuthorizeDevice");
 
       let type: ErrorType = "unknown";
       if (err instanceof ApiError) {
@@ -103,7 +104,7 @@ function DeviceAuthContent() {
     if (codeToUse) {
       rejectPairingCode(codeToUse).catch(() => { });
     }
-    setError("Login not successful. Authorization was cancelled.");
+    setError(say("ui.loginNotSuccessfulAuthorizationWasCancelled"));
     setErrorType(null);
   }
 
@@ -122,7 +123,7 @@ function DeviceAuthContent() {
         setCooldown(60);
       }
     } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : "Failed to send email";
+      const msg = err instanceof Error ? err.message : say("ui.failedToSendEmail");
       setResendError(msg);
     } finally {
       setResending(false);
@@ -141,10 +142,10 @@ function DeviceAuthContent() {
         setErrorType(null);
         setError("");
       } else {
-        setError("Your email is still not verified. Please check your inbox and verify, then try again.");
+        setError(say("ui.yourEmailIsStillNotVerifiedPlease"));
       }
     } catch {
-      setError("Could not check verification status. The pairing code may have expired — go back and enter a new code.");
+      setError(say("ui.couldNotCheckVerificationStatusThePairing"));
     } finally {
       setChecking(false);
     }
@@ -386,7 +387,7 @@ function DeviceAuthContent() {
             }}
             className="h-10 w-full rounded-lg bg-blue-600 text-sm font-bold text-white transition-colors hover:bg-blue-700"
           >
-            Try Again
+            {say("ui.tryAgain2")}
           </button>
         </div>
       </div>
@@ -402,11 +403,10 @@ function DeviceAuthContent() {
             <ServerCrash className="w-6 h-6 text-red-600" />
           </div>
           <h2 className="mb-1 text-base font-bold text-slate-900">
-            Something Went Wrong
+            {say("ui.somethingWentWrong")}
           </h2>
           <p className="mb-5 text-sm text-slate-500 leading-relaxed">
-            An unexpected error occurred. Please try again or contact support
-            if the problem persists.
+            {say("ui.anUnexpectedErrorOccurredPleaseTryAgain")}
           </p>
           <button
             onClick={() => {
@@ -415,7 +415,7 @@ function DeviceAuthContent() {
             }}
             className="h-10 w-full rounded-lg bg-blue-600 text-sm font-bold text-white transition-colors hover:bg-blue-700"
           >
-            Try Again
+            {say("ui.tryAgain2")}
           </button>
         </div>
       </div>
@@ -441,20 +441,20 @@ function DeviceAuthContent() {
                 }}
                 className="h-10 w-full rounded-lg bg-slate-100 text-sm font-bold text-slate-700 transition-colors hover:bg-slate-200"
               >
-                Try Again
+                {say("ui.tryAgain2")}
               </button>
             </>
           ) : (
             <>
               <h2 className="mb-1 text-base font-bold text-slate-900">
-                Are you trying to authorize this device?
+                {say("ui.areYouTryingToAuthorizeThisDevice")}
               </h2>
               <p className="mb-5 text-sm text-slate-500">
-                A MakeChurchEazy app is requesting access to your account.
+                {say("ui.aMakechurcheazyAppIsRequestingAccessTo")}
               </p>
               {loading ? (
                 <div className="flex h-10 items-center justify-center gap-2 text-sm text-slate-500">
-                  <Loader2 className="w-4 h-4 animate-spin" /> Authorizing...
+                  <Loader2 className="w-4 h-4 animate-spin" /> {say("ui.authorizing")}
                 </div>
               ) : (
                 <div className="flex gap-3">
@@ -462,13 +462,13 @@ function DeviceAuthContent() {
                     onClick={handleDenyAuthorize}
                     className="h-10 flex-1 rounded-lg border border-slate-200 bg-white text-sm font-bold text-red-600 transition-colors hover:bg-red-50"
                   >
-                    No
+                    {say("ui.no")}
                   </button>
                   <button
                     onClick={handleConfirmAuthorize}
                     className="h-10 flex-1 rounded-lg bg-blue-600 text-sm font-bold text-white transition-colors hover:bg-blue-700"
                   >
-                    Yes
+                    {say("ui.yes")}
                   </button>
                 </div>
               )}
@@ -485,10 +485,10 @@ function DeviceAuthContent() {
       <div className="w-full max-w-sm">
         <div className="mb-8 text-center">
           <h1 className="mb-1 text-lg font-bold text-slate-900">
-            Enter Pairing Code
+            {say("ui.enterPairingCode")}
           </h1>
           <p className="text-sm text-slate-500">
-            Enter the code shown in your MakeChurchEazy app.
+            {say("ui.enterTheCodeShownInYourMakechurcheazy")}
           </p>
         </div>
 
@@ -521,15 +521,15 @@ function DeviceAuthContent() {
         >
           {loading ? (
             <span className="flex items-center justify-center gap-2">
-              <Loader2 className="w-4 h-4 animate-spin" /> Authorizing...
+              <Loader2 className="w-4 h-4 animate-spin" /> {say("ui.authorizing")}
             </span>
           ) : (
-            "Authorize"
+            say("ui.authorizeButton")
           )}
         </button>
 
         <p className="mt-4 text-center text-xs text-slate-400">
-          Signed in as {mongoUser.email}
+          {say("ui.signedInAs", { email: mongoUser.email })}
         </p>
       </div>
     </div>

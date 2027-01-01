@@ -3,6 +3,9 @@
  *
  * History is only read when it is opened, so the page costs nothing extra while projecting.
  */
+import { uiLocale } from "../i18n/uiLocale";
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import { ChevronDown, Plus, RefreshCw } from "./icons/NativeIcons";
@@ -17,7 +20,7 @@ const RING = 2 * Math.PI * 26;
 
 const PLATFORM_NAMES: Record<string, string> = {
   youtube: "YouTube", facebook: "Facebook", instagram: "Instagram", tiktok: "TikTok",
-  twitch: "Twitch", kick: "Kick", custom: "Custom (RTMP)", other: "Other",
+  twitch: "Twitch", kick: "Kick", get custom() { return i18n.t("ui.customRtmp"); }, get other() { return i18n.t("ui.other"); },
 };
 
 export interface MultistreamUsagePanelProps {
@@ -34,16 +37,16 @@ export function recentMonths(now = new Date(), count = MONTHS_SHOWN): string[] {
 }
 
 function monthLabel(month: string): string {
-  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(undefined, { month: "long", year: "numeric", timeZone: "UTC" });
+  return new Date(`${month}-01T00:00:00Z`).toLocaleDateString(uiLocale(), { month: "long", year: "numeric", timeZone: "UTC" });
 }
 
 /** "2 of 20 hours used" for whole hours, "2h 30m of 20 hours used" otherwise. */
 export function usageTitle(usage: MultistreamUsageInfo, unlimited: boolean): string {
-  if (unlimited) return `${formatHoursAndMinutes(usage.usedSeconds)} used this month`;
+  if (unlimited) return i18n.t("ui.usedThisMonth", { value: formatHoursAndMinutes(usage.usedSeconds) });
   const minutes = Math.floor(usage.usedSeconds / 60);
   const used = minutes % 60 === 0 && usage.usedSeconds % 3600 < 60 ? String(minutes / 60) : formatHoursAndMinutes(usage.usedSeconds);
-  const total = Number.isInteger(usage.totalHours) ? `${usage.totalHours} hours` : formatHoursAndMinutes(usage.totalHours * 3600);
-  return `${used} of ${total} used`;
+  const total = Number.isInteger(usage.totalHours) ? i18n.t("ui.hours", { totalHours: usage.totalHours }) : formatHoursAndMinutes(usage.totalHours * 3600);
+  return i18n.t("ui.ofUsed2", { used, total });
 }
 
 /** Rounded up to the minute, so the time used and the time left add up to the total. */
@@ -56,15 +59,15 @@ export function streamDuration(seconds: number): string {
   const minutes = Math.round(seconds / 60);
   const hours = Math.floor(minutes / 60);
   const rest = minutes % 60;
-  return [hours ? `${hours} hr` : "", rest ? `${rest} min` : ""].filter(Boolean).join(" ");
+  return [hours ? i18n.t("ui.hr", { hours }) : "", rest ? i18n.t("ui.min2", { rest }) : ""].filter(Boolean).join(" ");
 }
 
 function streamDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" });
+  return new Date(iso).toLocaleDateString(uiLocale(), { weekday: "short", month: "short", day: "numeric" });
 }
 
 function streamTime(entry: StreamHistoryEntry): string {
-  const time = (iso: string) => new Date(iso).toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" });
+  const time = (iso: string) => new Date(iso).toLocaleTimeString(uiLocale(), { hour: "numeric", minute: "2-digit" });
   return entry.live ? `${time(entry.startedAt)} – now` : `${time(entry.startedAt)} – ${time(entry.endedAt)}`;
 }
 
@@ -77,6 +80,7 @@ function readOpen(): boolean {
 }
 
 export function MultistreamUsagePanel({ usage, unlimited, onAddHours, renderPlatformIcon }: MultistreamUsagePanelProps) {
+  const { t: tr } = useTranslation();
   const [open, setOpen] = useState(readOpen);
   const months = useMemo(() => recentMonths(), []);
   const [month, setMonth] = useState(months[0]);
@@ -112,10 +116,10 @@ export function MultistreamUsagePanel({ usage, unlimited, onAddHours, renderPlat
   const tone = usage.isExhausted ? "error" : percent >= 80 ? "warning" : "normal";
 
   return (
-    <section className="multistream-usage" aria-label="Multi-stream hours">
+    <section className="multistream-usage" aria-label={tr("ui.multiStreamHours")}>
       <div className="multistream-usage__summary">
         {!unlimited && (
-          <svg className={`multistream-usage__ring multistream-usage__ring--${tone}`} viewBox="0 0 64 64" role="img" aria-label={`${percent}% of this month's hours used`}>
+          <svg className={`multistream-usage__ring multistream-usage__ring--${tone}`} viewBox="0 0 64 64" role="img" aria-label={tr("ui.ofThisMonthSHoursUsed", { percent })}>
             <circle cx="32" cy="32" r="26" className="multistream-usage__track" />
             {percent > 0 && <circle cx="32" cy="32" r="26" className="multistream-usage__value" strokeDasharray={`${(RING * percent) / 100} ${RING}`} transform="rotate(-90 32 32)" />}
             <text x="32" y="32" dy=".36em" textAnchor="middle">{percent}%</text>
@@ -125,19 +129,19 @@ export function MultistreamUsagePanel({ usage, unlimited, onAddHours, renderPlat
           <h3>{usageTitle(usage, unlimited)}</h3>
           <p className={usage.isExhausted && !unlimited ? "multistream-usage__none-left" : undefined}>
             {unlimited
-              ? "Your plan has no hour limit."
+              ? tr("ui.yourPlanHasNoHourLimit")
               : usage.isExhausted
-              ? "No hours left. Your plan's hours renew next month."
-              : `${timeLeft(usage)} left this month`}
+              ? tr("ui.noHoursLeftYourPlanSHours")
+              : tr("ui.leftThisMonth", { value: timeLeft(usage) })}
           </p>
         </div>
         <div className="multistream-usage__actions">
           <button type="button" className="app-btn" onClick={toggle} aria-expanded={open} aria-controls="multistream-history">
-            <ChevronDown size={16} className={open ? "multistream-usage__chevron--open" : undefined} aria-hidden="true" />Usage history
+            <ChevronDown size={16} className={open ? "multistream-usage__chevron--open" : undefined} aria-hidden="true" />{tr("ui.usageHistory")}
           </button>
           {!unlimited && (
-            <button type="button" className="app-btn app-btn--primary" onClick={onAddHours} title="Opens your MakeChurchEazy dashboard">
-              <Plus size={16} aria-hidden="true" />Add hours
+            <button type="button" className="app-btn app-btn--primary" onClick={onAddHours} title={tr("ui.opensYourMakechurcheazyDashboard")}>
+              <Plus size={16} aria-hidden="true" />{tr("ui.addHours")}
             </button>
           )}
         </div>
@@ -146,9 +150,9 @@ export function MultistreamUsagePanel({ usage, unlimited, onAddHours, renderPlat
       {open && (
         <div id="multistream-history" className="multistream-history">
           <div className="multistream-history__heading">
-            <h3>Stream history</h3>
+            <h3>{tr("ui.streamHistory")}</h3>
             <span className="multistream-history__month">
-              <select value={month} onChange={(event) => setMonth(event.target.value)} aria-label="Month">
+              <select value={month} onChange={(event) => setMonth(event.target.value)} aria-label={tr("ui.month")}>
                 {months.map((value) => <option key={value} value={value}>{monthLabel(value)}</option>)}
               </select>
               <ChevronDown size={14} aria-hidden="true" />
@@ -157,17 +161,17 @@ export function MultistreamUsagePanel({ usage, unlimited, onAddHours, renderPlat
           {failed ? (
             <div className="multistream-history__message" role="alert">
               <span>{failed === "offline"
-                ? "Could not load your stream history. Check your internet connection."
-                : "Stream history isn't available right now. Your hours are still counted."}</span>
-              <button type="button" className="app-btn" onClick={() => setAttempt((value) => value + 1)}><RefreshCw size={14} aria-hidden="true" />Try again</button>
+                ? tr("ui.couldNotLoadYourStreamHistoryCheck")
+                : tr("ui.streamHistoryIsnTAvailableRightNow")}</span>
+              <button type="button" className="app-btn" onClick={() => setAttempt((value) => value + 1)}><RefreshCw size={14} aria-hidden="true" />{tr("ui.tryAgain")}</button>
             </div>
           ) : !streams ? (
-            <p className="multistream-history__message" role="status">Loading…</p>
+            <p className="multistream-history__message" role="status">{tr("ui.loading")}</p>
           ) : streams.length === 0 ? (
-            <p className="multistream-history__message">No multi-streams in {monthLabel(month)}. Streams to more than one channel show here.</p>
+            <p className="multistream-history__message">{tr("ui.noMultiStreamsIn")} {monthLabel(month)}{tr("ui.streamsToMoreThanOneChannelShow")}</p>
           ) : (
             <table>
-              <thead><tr><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Platforms</th><th scope="col">Duration</th></tr></thead>
+              <thead><tr><th scope="col">{tr("ui.date")}</th><th scope="col">{tr("ui.time")}</th><th scope="col">{tr("ui.platforms")}</th><th scope="col">{tr("ui.duration")}</th></tr></thead>
               <tbody>
                 {streams.map((entry) => (
                   <tr key={`${entry.startedAt}-${entry.endedAt}`}>

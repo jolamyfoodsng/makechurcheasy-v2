@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { useSyncExternalStore } from "react";
 import { readNativeDockSetting, writeNativeDockSetting } from "./localDockSettings";
 import { buildDockFontFamilyStack, normalizeDockFontFamily } from "../dock/dockFontFamily";
@@ -58,43 +59,43 @@ export const DEFAULT_APP_APPEARANCE: AppAppearancePreferences = {
 export const APP_APPEARANCE_PALETTES: readonly AppAppearancePalette[] = [
   {
     id: "classic-blue",
-    label: "System Blue",
-    description: "Neutral surfaces with familiar blue controls",
+    get label() { return i18n.t("ui.systemBlue"); },
+    get description() { return i18n.t("ui.neutralSurfacesWithFamiliarBlueControls"); },
     accent: "#0067C0",
     swatches: ["#18181B", "#0067C0", "#2C2C30"],
   },
   {
     id: "ocean-teal",
-    label: "Ocean Teal",
-    description: "Calm and modern",
+    get label() { return i18n.t("ui.oceanTeal"); },
+    get description() { return i18n.t("ui.calmAndModern"); },
     accent: "#0F766E",
     swatches: ["#18181B", "#0F766E", "#2C2C30"],
   },
   {
     id: "royal-purple",
-    label: "Royal Purple",
-    description: "Warm and expressive",
+    get label() { return i18n.t("ui.royalPurple"); },
+    get description() { return i18n.t("ui.warmAndExpressive"); },
     accent: "#6D28D9",
     swatches: ["#18181B", "#6D28D9", "#2C2C30"],
   },
   {
     id: "forest",
-    label: "Forest",
-    description: "Grounded and peaceful",
+    get label() { return i18n.t("ui.forest"); },
+    get description() { return i18n.t("ui.groundedAndPeaceful"); },
     accent: "#15803D",
     swatches: ["#18181B", "#15803D", "#2C2C30"],
   },
   {
     id: "ember",
-    label: "Ember",
-    description: "Warm amber tone",
+    get label() { return i18n.t("ui.ember"); },
+    get description() { return i18n.t("ui.warmAmberTone"); },
     accent: "#D97706",
     swatches: ["#18181B", "#D97706", "#2C2C30"],
   },
   {
     id: "slate",
-    label: "Slate",
-    description: "Quiet and professional",
+    get label() { return i18n.t("ui.slate"); },
+    get description() { return i18n.t("ui.quietAndProfessional"); },
     accent: "#6366F1",
     swatches: ["#18181B", "#6366F1", "#2C2C30"],
   },

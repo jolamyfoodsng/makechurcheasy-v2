@@ -3,6 +3,7 @@
  * every page of the app.
  * Yes keeps listening; No, or letting the countdown run out, stops it.
  */
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { Clock } from "./icons/NativeIcons";
 import ModalDialog from "./ModalDialog";
@@ -10,6 +11,7 @@ import ModalDialog from "./ModalDialog";
 type Prompt = { active: boolean; remainingSeconds: number; intervalMinutes: number } | null;
 
 export function VoiceAiInactivityModal() {
+  const { t: tr } = useTranslation();
   const [prompt, setPrompt] = useState<Prompt>(null);
 
   useEffect(() => {
@@ -36,16 +38,16 @@ export function VoiceAiInactivityModal() {
       role="alertdialog"
       tone="warning"
       icon={<Clock size={26} />}
-      title="Are you still using Verse AI?"
+      title={tr("ui.areYouStillUsingVerseAi")}
       zIndex={10000}
       actions={[
-        { label: "No, stop", variant: "ghost", onClick: () => void stop() },
-        { label: "Yes, keep listening", variant: "primary", autoFocus: true, onClick: () => void keepListening() },
+        { label: tr("ui.noStop"), variant: "ghost", onClick: () => void stop() },
+        { label: tr("ui.yesKeepListening"), variant: "primary", autoFocus: true, onClick: () => void keepListening() },
       ]}
     >
       <p>
-        No speech detected for {prompt.intervalMinutes} minutes. Verse AI will stop in{" "}
-        <strong>{prompt.remainingSeconds}s</strong> unless you keep it on.
+        {tr("ui.noSpeechDetectedFor")} {prompt.intervalMinutes} {tr("ui.minutesVerseAiWillStopIn")}{" "}
+        <strong>{prompt.remainingSeconds}s</strong> {tr("ui.unlessYouKeepItOn")}
       </p>
     </ModalDialog>
   );

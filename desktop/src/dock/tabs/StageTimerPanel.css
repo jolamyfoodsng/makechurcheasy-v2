@@ -591,6 +591,11 @@
   font-size: 12px;
 }
 
+/* The label stacks its parts, so the width the dropdown asks for in a row would become its height here. */
+.stage-timer__fields .stage-timer__pick {
+  flex: none;
+}
+
 .stage-timer__fields input {
   width: 100%;
   min-width: 0;

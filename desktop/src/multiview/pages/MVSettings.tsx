@@ -5,6 +5,8 @@
  * Tabs: General, OBS Connection, Appearance, Branding, Bible, Free Usage
  */
 
+import { LanguageDialog, languageOwnName } from "../../components/LanguageDialog";
+import i18n from "../../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useSearchParams } from "react-router-dom";
@@ -19,9 +21,6 @@ import { isLocalDevAdmin } from "../../services/localDevPlanOverride";
 import { UpgradeModal } from "../../components/UpgradeModal";
 import { CloudSyncSettingsCard } from "../../components/CloudSyncSettingsCard";
 import { useAuth } from "../../contexts/AuthContext";
-import {
-  INTERFACE_LOCALES,
-} from "../../i18n/localeCatalog";
 import { ltDurationStore } from "../../lowerthirds/ltDurationStore";
 import { useAppTheme } from "../../hooks/useAppTheme";
 import { APP_APPEARANCE_PALETTES } from "../../services/appAppearance";
@@ -31,7 +30,6 @@ import { applyBrandingSettingsToDom } from "../../services/branding";
 import { fetchCreditDetails, fetchCreditTransactions, onCreditChange, type CreditDetails, type CreditTransaction } from "../../services/credits";
 import {
   applyInterfaceLanguagePreference,
-  getInterfaceLanguageLabel,
   getResolvedInterfaceLanguage,
 } from "../../services/interfaceLanguage";
 import { canUseMobileControl, getEffectivePlan, getTrialDaysRemaining, getUserPlan, isInTrial } from "../../services/licenseService";
@@ -118,7 +116,7 @@ import "./MVSettings.css";
 
 /* ── Constants ── */
 const FALLBACK_TRANSLATIONS: { value: string; label: string }[] = [
-  { value: "KJV", label: "King James Version (KJV)" },
+  { value: "KJV", get label() { return i18n.t("ui.kingJamesVersionKjv"); } },
 ];
 
 export type SettingsTab = "general" | "appearance" | "bible" | "branding" | "obs" | "vmix" | "broadcast" | "mobile" | "automation" | "usage" | "storage" | "audio";
@@ -139,34 +137,34 @@ export const SETTINGS_CATEGORIES: SettingsNavCategory[] = [
   {
     group: "Application",
     items: [
-      { id: "general", label: "General", icon: Settings, description: "Studio preferences, language, and desktop updates." },
-      { id: "appearance", label: "Appearance", icon: Palette, description: "Theme modes, Antigravity accent colors, and UI density." },
-      { id: "bible", label: "Scripture & Bible", icon: BookOpen, description: "Default translation, slide layout, and verse presentation." },
+      { id: "general", get label() { return i18n.t("ui.general"); }, icon: Settings, get description() { return i18n.t("ui.studioPreferencesLanguageAndDesktopUpdates"); } },
+      { id: "appearance", get label() { return i18n.t("ui.appearance"); }, icon: Palette, get description() { return i18n.t("ui.themeModesAntigravityAccentColorsAndUi"); } },
+      { id: "bible", get label() { return i18n.t("ui.scriptureBible"); }, icon: BookOpen, get description() { return i18n.t("ui.defaultTranslationSlideLayoutAndVersePresentation"); } },
     ],
   },
   {
     group: "Production & Stream",
     items: [
-      { id: "broadcast", label: "Live Broadcast", icon: Radio, description: "Manage speaker profiles, stream keys, and social broadcast destinations." },
-      { id: "branding", label: "Church & Branding", icon: Paintbrush, description: "Church identity, logo assets, lower-thirds, and speakers." },
-      { id: "obs", label: "OBS Studio", icon: Radio, description: "WebSocket connection, credentials, and live status." },
-      { id: "vmix", label: "vMix", icon: MonitorPlay, description: "Web Controller connection, overlay channel and output." },
-      { id: "audio", label: "Audio & Verse AI", icon: Mic, description: "Microphone input, gain boost, and Verse AI settings." },
+      { id: "broadcast", get label() { return i18n.t("ui.liveBroadcast"); }, icon: Radio, get description() { return i18n.t("ui.manageSpeakerProfilesStreamKeysAndSocial"); } },
+      { id: "branding", get label() { return i18n.t("ui.churchBranding"); }, icon: Paintbrush, get description() { return i18n.t("ui.churchIdentityLogoAssetsLowerThirdsAnd"); } },
+      { id: "obs", label: "OBS Studio", icon: Radio, get description() { return i18n.t("ui.websocketConnectionCredentialsAndLiveStatus"); } },
+      { id: "vmix", label: "vMix", icon: MonitorPlay, get description() { return i18n.t("ui.webControllerConnectionOverlayChannelAndOutput"); } },
+      { id: "audio", get label() { return i18n.t("ui.audioVerseAi"); }, icon: Mic, get description() { return i18n.t("ui.microphoneInputGainBoostAndVerseAi"); } },
     ],
   },
   {
     group: "Account & System",
     items: [
-      { id: "usage", label: "Plan & AI Credits", icon: History, description: "Plan tier, remaining credits, and transaction history." },
-      { id: "storage", label: "Data & Storage", icon: Trash2, description: "Import from EasyWorship, database reset, worship cleanup, and cache management." },
+      { id: "usage", get label() { return i18n.t("ui.planAiCredits"); }, icon: History, get description() { return i18n.t("ui.planTierRemainingCreditsAndTransactionHistory"); } },
+      { id: "storage", get label() { return i18n.t("ui.dataStorage"); }, icon: Trash2, get description() { return i18n.t("ui.importFromEasyworshipDatabaseResetWorshipCleanup"); } },
     ],
   },
   {
     group: "Coming soon",
     items: [
       // The tab itself is kept (see activeTab === "mobile" below); remove `comingSoon` to switch it back on.
-      { id: "mobile", label: "Mobile Companion", icon: Smartphone, description: "Wireless phone pairing, QR code, and remote permissions.", comingSoon: true },
-      { id: "automation", label: "Automations", icon: Zap, description: "Create and manage desktop automations for OBS.", comingSoon: true },
+      { id: "mobile", get label() { return i18n.t("ui.mobileCompanion"); }, icon: Smartphone, get description() { return i18n.t("ui.wirelessPhonePairingQrCodeAndRemote"); }, comingSoon: true },
+      { id: "automation", get label() { return i18n.t("ui.automations"); }, icon: Zap, get description() { return i18n.t("ui.createAndManageDesktopAutomationsForObs"); }, comingSoon: true },
     ],
   },
 ];
@@ -283,6 +281,7 @@ const profileMessage = (message: string, t: (key: string) => string) =>
   PROFILE_MESSAGE_KEYS[message] ? t(PROFILE_MESSAGE_KEYS[message]) : message;
 
 export function MVSettings() {
+  const { t: tr } = useTranslation();
   const { t, i18n } = useTranslation();
   const [searchParams] = useSearchParams();
   const validTabs: SettingsTab[] = ["general", "appearance", "bible", "branding", "obs", "vmix", "broadcast", "mobile", "automation", "usage", "storage", "audio"];
@@ -500,7 +499,6 @@ export function MVSettings() {
   const [roundedCorners, setRoundedCorners] = useState<boolean>(true);
   const [interfaceLanguage, setInterfaceLanguage] = useState<string>(() => getResolvedInterfaceLanguage());
   const [showLanguageModal, setShowLanguageModal] = useState(false);
-  const [pendingLanguage, setPendingLanguage] = useState<string | null>(null);
   const downloadState = useUpdateDownload();
 
   const isGlobalDownloading =
@@ -537,9 +535,9 @@ export function MVSettings() {
   // ── OBS advanced state ──
   const [showLogsPanel, setShowLogsPanel] = useState(false);
   const [obsLogs, setObsLogs] = useState<Array<{ id: number; timestamp: string; message: string; source: string }>>([
-    { id: 1, timestamp: "10:24:02", message: "Initializing OBS WebSocket connection module...", source: "System" },
-    { id: 2, timestamp: "10:24:03", message: "Handshaking with server ws://localhost:4455", source: "Network" },
-    { id: 3, timestamp: "10:24:04", message: "OBS server accepted connection. Version 30.1.2", source: "OBS" },
+    { id: 1, timestamp: "10:24:02", message: tr("ui.initializingObsWebsocketConnectionModule"), source: "System" },
+    { id: 2, timestamp: "10:24:03", message: tr("ui.handshakingWithServerWsLocalhost4455"), source: "Network" },
+    { id: 3, timestamp: "10:24:04", message: tr("ui.obsServerAcceptedConnectionVersion301"), source: "OBS" },
   ]);
 
   // ── Audio & Voice AI state ──
@@ -980,7 +978,7 @@ export function MVSettings() {
       triggerToast(t("mvSettings.toast.obsConnected"), "success");
     } catch (err: any) {
       trackProblem("obs_connect", err, { step: "Testing the OBS connection in Settings" });
-      setObsTestResult(t("mvSettings.obs.testResultFailed", { message: err.message || "Connection failed" }));
+      setObsTestResult(t("mvSettings.obs.testResultFailed", { message: err.message || tr("ui.connectionFailed") }));
       setObsStatus("disconnected");
       triggerToast(t("mvSettings.toast.obsConnectionFailed"), "accent");
     }
@@ -1148,7 +1146,7 @@ export function MVSettings() {
       case "vmix": return t("mvSettings.tabDesc.vmix");
       case "broadcast": return t("mvSettings.tabDesc.broadcast");
       case "mobile": return t("mvSettings.tabDesc.mobile");
-      case "automation": return "Create, run, and store desktop automations for OBS.";
+      case "automation": return i18n.t("ui.createRunAndStoreDesktopAutomationsFor");
       case "appearance": return t("mvSettings.tabDesc.appearance");
       case "branding": return t("mvSettings.tabDesc.branding");
       case "bible": return t("mvSettings.tabDesc.bible");
@@ -1211,13 +1209,13 @@ export function MVSettings() {
       setMobilePairingInfo(info);
       triggerToast(
         status.running
-          ? "Mobile connection is ready on this Wi-Fi."
-          : "Mobile connection is not running yet.",
+          ? i18n.t("ui.mobileConnectionIsReadyOnThisWi")
+          : i18n.t("ui.mobileConnectionIsNotRunningYet"),
         status.running ? "success" : "accent",
       );
     } catch (error) {
       console.error("[MVSettings] Could not refresh mobile status", error);
-      triggerToast("Could not refresh mobile connection status.", "accent");
+      triggerToast(i18n.t("ui.couldNotRefreshMobileConnectionStatus"), "accent");
     } finally {
       setMobileStatusBusy(false);
     }
@@ -1228,10 +1226,10 @@ export function MVSettings() {
     try {
       const info = await invoke<MobilePairingInfo>("get_mobile_pairing_info");
       setMobilePairingInfo(info);
-      triggerToast("Pairing code refreshed.", "success");
+      triggerToast(i18n.t("ui.pairingCodeRefreshed"), "success");
     } catch (error) {
       console.error("[MVSettings] Could not refresh pairing code", error);
-      triggerToast("Could not refresh the pairing code.", "accent");
+      triggerToast(i18n.t("ui.couldNotRefreshThePairingCode"), "accent");
     } finally {
       setMobilePairingBusy(false);
     }
@@ -1239,33 +1237,33 @@ export function MVSettings() {
 
   const handleMobileCopyPayload = useCallback(async () => {
     if (!mobilePairingPayload) {
-      triggerToast("Pairing payload is not ready yet.", "accent");
+      triggerToast(i18n.t("ui.pairingPayloadIsNotReadyYet"), "accent");
       return;
     }
     const copied = await copyTextToClipboard(mobilePairingPayload);
     if (copied) {
       triggerToast(t("mvSettings.toast.mobileCopied"), "success");
     } else {
-      triggerToast("Could not copy the pairing payload.", "accent");
+      triggerToast(i18n.t("ui.couldNotCopyThePairingPayload"), "accent");
     }
   }, [mobilePairingPayload, triggerToast, t]);
 
   const handleMobileCopyWebUrl = useCallback(async () => {
     if (!mobileWebUrl) {
-      triggerToast("Start Mobile Remote to generate a link.", "accent");
+      triggerToast(i18n.t("ui.startMobileRemoteToGenerateALink"), "accent");
       return;
     }
     const copied = await copyTextToClipboard(mobileWebUrl);
     if (copied) {
       triggerToast("iPhone link copied.", "success");
     } else {
-      triggerToast("Could not copy the iPhone link.", "accent");
+      triggerToast(i18n.t("ui.couldNotCopyTheIphoneLink"), "accent");
     }
   }, [mobileWebUrl, triggerToast]);
 
   const handleMobilePrintQR = useCallback(() => {
     if (!mobilePairingQrDataUrl) {
-      triggerToast("The QR code is still loading.", "accent");
+      triggerToast(i18n.t("ui.theQrCodeIsStillLoading"), "accent");
       return;
     }
     setIsPrintingMobileQr(true);
@@ -1273,14 +1271,14 @@ export function MVSettings() {
 
   const handleMobileOpenWebUrl = useCallback(async () => {
     if (!mobileWebUrl) {
-      triggerToast("Start Mobile Remote to generate a link.", "accent");
+      triggerToast(i18n.t("ui.startMobileRemoteToGenerateALink"), "accent");
       return;
     }
     try {
       await openUrl(mobileWebUrl);
     } catch {
       const opened = window.open(mobileWebUrl, "_blank", "noopener,noreferrer");
-      if (!opened) triggerToast("Could not open the iPhone link.", "accent");
+      if (!opened) triggerToast(i18n.t("ui.couldNotOpenTheIphoneLink"), "accent");
     }
   }, [mobileWebUrl, triggerToast]);
 
@@ -1378,7 +1376,7 @@ export function MVSettings() {
       } catch (error) {
         console.error("[MVSettings] Could not open QR print dialog", error);
         setIsPrintingMobileQr(false);
-        triggerToast("Could not open the print dialog.", "accent");
+        triggerToast(i18n.t("ui.couldNotOpenThePrintDialog"), "accent");
       }
     }, 100);
 
@@ -1399,7 +1397,7 @@ export function MVSettings() {
       {isPrintingMobileQr && mobilePairingQrDataUrl && (
         <div className="mr-qr-print-view" aria-hidden="true">
           <h1>MakeChurchEazy</h1>
-          <img src={mobilePairingQrDataUrl} alt="QR Pairing Code" />
+          <img src={mobilePairingQrDataUrl} alt={tr("ui.qrPairingCode")} />
           <p>{t("mvSettings.mobile.qrCode")} {mobilePairingInfo?.pairingToken ?? ""}</p>
         </div>
       )}
@@ -1529,11 +1527,16 @@ export function MVSettings() {
                         <span className="switch-subtitle">{t("mvSettings.general.globalInterfaceLanguageDesc")}</span>
                       </div>
                       <div className="form-select-container" style={{ width: "180px" }}>
-                        <select className="custom-select" value={interfaceLanguage} onChange={(e) => { setPendingLanguage(e.target.value); setShowLanguageModal(true); }}>
-                          {INTERFACE_LOCALES.map((lang) => (
-                            <option key={lang.code} value={lang.code}>{lang.nativeName}</option>
-                          ))}
-                        </select>
+                        <button
+                          type="button"
+                          className="custom-select"
+                          style={{ textAlign: "left" }}
+                          aria-haspopup="dialog"
+                          aria-label={`${t("mvSettings.general.globalInterfaceLanguage")}: ${languageOwnName(interfaceLanguage)}`}
+                          onClick={() => setShowLanguageModal(true)}
+                        >
+                          {languageOwnName(interfaceLanguage)}
+                        </button>
                         <span className="select-arrow"><ChevronDown size={14} /></span>
                       </div>
                     </div>
@@ -2025,7 +2028,7 @@ export function MVSettings() {
                                 disabled={mobileStatusBusy}
                               >
                                 <RefreshCw size={14} className={mobileStatusBusy ? "animate-spin" : ""} />
-                                {mobileStatusBusy ? "Refreshing..." : "Refresh status"}
+                                {mobileStatusBusy ? "Refreshing..." : tr("ui.refreshStatus")}
                               </button>
                             </div>
                           </div>
@@ -2044,7 +2047,7 @@ export function MVSettings() {
                               {mobilePairingQrDataUrl ? (
                                 <img
                                   src={mobilePairingQrDataUrl}
-                                  alt="QR Code"
+                                  alt={tr("ui.qrCode")}
                                   className="mr-qr-image"
                                 />
                               ) : null}
@@ -2092,7 +2095,7 @@ export function MVSettings() {
 
                     {/* ── Section 4: iPhone / iPad PWA ── */}
                     <div className="section-header" style={{ marginTop: 24 }}>
-                      <h3 className="section-title">iPhone / iPad Web App</h3>
+                      <h3 className="section-title">{tr("ui.iphoneIpadWebApp")}</h3>
                     </div>
                     <div className="settings-card mr-pwa-card">
                       <div className="mr-pwa-heading">
@@ -2100,19 +2103,19 @@ export function MVSettings() {
                           <Smartphone size={18} />
                         </div>
                         <div>
-                          <h4 className="mr-pwa-title">Use MakeChurchEazy in Safari</h4>
+                          <h4 className="mr-pwa-title">{tr("ui.useMakechurcheazyInSafari")}</h4>
                           <p className="section-desc">
-                            On the same Wi-Fi, paste this local link into Safari. Then use Share → Add to Home Screen.
+                            {tr("ui.onTheSameWiFiPasteThis")}
                           </p>
                         </div>
                       </div>
                       <div className="mr-pwa-url-row">
                         <input
                           className="mr-pwa-url"
-                          value={mobileWebUrl || "Start Mobile Remote to generate a link"}
+                          value={mobileWebUrl || i18n.t("ui.startMobileRemoteLink")}
                           readOnly
                           onFocus={(event) => event.currentTarget.select()}
-                          aria-label="Local iPhone web app link"
+                          aria-label={tr("ui.localIphoneWebAppLink")}
                         />
                         <button
                           type="button"
@@ -2120,7 +2123,7 @@ export function MVSettings() {
                           onClick={handleMobileCopyWebUrl}
                           disabled={!mobileWebUrl}
                         >
-                          <Copy size={14} /> Copy link
+                          <Copy size={14} /> {tr("ui.copyLink")}
                         </button>
                         <button
                           type="button"
@@ -2128,11 +2131,11 @@ export function MVSettings() {
                           onClick={handleMobileOpenWebUrl}
                           disabled={!mobileWebUrl}
                         >
-                          <ExternalLink size={14} /> Open
+                          <ExternalLink size={14} /> {tr("ui.open")}
                         </button>
                       </div>
                       <p className="mr-pwa-hint">
-                        This link is local to this desktop and includes the current pairing code. Keep both devices on the same Wi-Fi.
+                        {tr("ui.thisLinkIsLocalToThisDesktop")}
                       </p>
                     </div>
 
@@ -3428,65 +3431,25 @@ export function MVSettings() {
       </div>
     </div>
 
-      {/* Language Change Confirmation Modal */}
-      {showLanguageModal && pendingLanguage && (
-        <div
-          className="mv-modal-backdrop"
-          onClick={() => {
+      {showLanguageModal && (
+        <LanguageDialog
+          value={interfaceLanguage}
+          onClose={() => setShowLanguageModal(false)}
+          onSave={(code) => {
             setShowLanguageModal(false);
-            setPendingLanguage(null);
+            void applyInterfaceLanguagePreference(code, { broadcast: true }).then(setInterfaceLanguage);
           }}
-        >
-          <div className="mv-modal mv-modal--language" onClick={(e) => e.stopPropagation()}>
-            <div className="mv-modal-icon-badge mv-modal-icon-badge--indigo">
-              <Globe size={28} />
-            </div>
-            <h3 className="mv-modal-title">{t("mvSettings.modal.language.changeLanguage", "Change Language")}</h3>
-            <p className="mv-modal-prompt">
-              {t("mvSettings.modal.language.switchLanguagePrompt", {
-                language: getInterfaceLanguageLabel(pendingLanguage),
-                defaultValue: `Switch interface language to ${getInterfaceLanguageLabel(pendingLanguage)}?`,
-              })}
-            </p>
-            <p className="mv-modal-hint">
-              {t("mvSettings.modal.language.interfaceUpdateImmediately", "The interface will update immediately.")}
-            </p>
-            <div className="mv-modal-actions mv-modal-actions--modern">
-              <button
-                type="button"
-                className="mv-modal-btn mv-modal-btn--ghost"
-                onClick={() => {
-                  setShowLanguageModal(false);
-                  setPendingLanguage(null);
-                }}
-              >
-                {t("mvSettings.modal.language.cancel", "Cancel")}
-              </button>
-              <button
-                type="button"
-                className="mv-modal-btn mv-modal-btn--primary"
-                onClick={() => {
-                  const code = pendingLanguage!;
-                  void applyInterfaceLanguagePreference(code, { broadcast: true }).then(setInterfaceLanguage);
-                  setShowLanguageModal(false);
-                  setPendingLanguage(null);
-                }}
-              >
-                {t("mvSettings.modal.language.change", "Change Language")}
-              </button>
-            </div>
-          </div>
-        </div>
+        />
       )}
 
       {/* Mobile Remote upgrade modal */}
       <UpgradeModal
         open={showMobileUpgrade}
         onClose={() => setShowMobileUpgrade(false)}
-        feature="Mobile Remote"
+        feature={i18n.t("ui.mobileRemote")}
         requiredPlan="growth"
         currentPlan={effectivePlan}
-        message="Mobile Remote access is available on Growth."
+        message={tr("ui.mobileRemoteAccessIsAvailableOnGrowth")}
       />
 
       {easyWorshipImportOpen && (

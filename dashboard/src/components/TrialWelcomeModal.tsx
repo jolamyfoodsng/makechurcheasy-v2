@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
 import { useState, useEffect } from "react";
 import { CheckCircle2, PartyPopper, X } from "lucide-react";
 import { useTranslations } from "next-intl";
@@ -36,7 +37,7 @@ export function TrialWelcomeModal() {
   if (!open) return null;
 
   const endDate = trialEndsAt
-    ? new Date(trialEndsAt).toLocaleDateString("en-US", { year: "numeric", month: "long", day: "numeric" })
+    ? new Date(trialEndsAt).toLocaleDateString(dateLocale(), { year: "numeric", month: "long", day: "numeric" })
     : "";
 
   return (

@@ -6,6 +6,8 @@
  * When the plan is full it opens the visible limit modal (-> plans page) and
  * resolves false. Render `modal` once in the component that uses the hook.
  */
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useMemo, useState } from "react";
 import type { ReactNode } from "react";
 import PlanLimitModal from "../components/PlanLimitModal";
@@ -23,8 +25,8 @@ interface Prompt {
 
 export function themeLimitMessage(limit: number, current: number): string {
   return limit === 0
-    ? "Your plan doesn't include custom themes. Upgrade to create your own."
-    : `Your plan includes up to ${limit} custom themes and you already have ${current}. Delete one, or upgrade to create more.`;
+    ? i18n.t("ui.yourPlanDoesnTIncludeCustomThemes")
+    : i18n.t("ui.yourPlanIncludesUpToCustomThemes", { limit, current });
 }
 
 export function useThemeCreateGate(): {
@@ -35,6 +37,7 @@ export function useThemeCreateGate(): {
   promptLocked: (message: string) => void;
   modal: ReactNode;
 } {
+  const { t: tr } = useTranslation();
   const { user } = useAuth();
   const plan = getEffectivePlan(user);
   const [prompt, setPrompt] = useState<Prompt | null>(null);
@@ -54,7 +57,7 @@ export function useThemeCreateGate(): {
     setPrompt({
       message: themeLimitMessage(result.limit, count),
       requiredPlan: result.requiredPlan,
-      usage: result.limit > 0 ? { used: count, limit: result.limit, unit: "Custom themes" } : undefined,
+      usage: result.limit > 0 ? { used: count, limit: result.limit, unit: i18n.t("ui.customThemes") } : undefined,
     });
     return false;
   }, [plan]);
@@ -63,7 +66,7 @@ export function useThemeCreateGate(): {
     (message: string) => {
       const next = checkEntitlementSync("themes", plan, themeLimit < 0 ? 0 : themeLimit);
       setPrompt({
-        title: "This theme is locked",
+        title: tr("ui.thisThemeIsLocked"),
         message,
         requiredPlan: next.requiredPlan || "basic",
         reason: "theme_locked",
@@ -77,7 +80,7 @@ export function useThemeCreateGate(): {
       <PlanLimitModal
         open={prompt !== null}
         onClose={() => setPrompt(null)}
-        title={prompt?.title ?? "Custom theme limit reached"}
+        title={prompt?.title ?? tr("ui.customThemeLimitReached")}
         message={prompt?.message ?? ""}
         requiredPlan={prompt?.requiredPlan}
         reason={prompt?.reason ?? "theme_limit"}

@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+import { englishOf } from "../i18n/englishOf";
 import { cloneEditableTemplate, type EditableTemplate, type TemplateLayer } from "./editableTemplateCatalog";
 import { ensureGoogleFontsLoaded } from "./googleFonts";
 
@@ -98,7 +100,7 @@ export async function parseMceTemplatePackage(source: Blob | string): Promise<Ed
   const raw = typeof source === "string" ? source : await source.text();
   const lines = raw.split("\n");
   if (lines[0] !== MCE_TEMPLATE_PACKAGE_MAGIC || lines[1] !== String(MCE_TEMPLATE_PACKAGE_VERSION)) {
-    throw new Error("This is not a valid MakeChurchEazy template package.");
+    throw new Error(i18n.t("ui.thisIsNotAValidMakechurcheazyTemplate"));
   }
 
   try {
@@ -108,12 +110,12 @@ export async function parseMceTemplatePackage(source: Blob | string): Promise<Ed
       || payload.app !== "MakeChurchEasy"
       || payload.kind !== "editable-template"
       || !isEditableTemplate(payload.template)) {
-      throw new Error("The template package is invalid or unsupported.");
+      throw new Error(i18n.t("ui.theTemplatePackageIsInvalidOrUnsupported"));
     }
     return cloneEditableTemplate(payload.template);
   } catch (error) {
-    if (error instanceof Error && error.message.includes("template package")) throw error;
-    throw new Error("The template package is invalid or unreadable.");
+    if (error instanceof Error && englishOf(error.message).includes("template package")) throw error;
+    throw new Error(i18n.t("ui.theTemplatePackageIsInvalidOrUnreadable"));
   }
 }
 
@@ -209,14 +211,14 @@ async function imageUrlToDataUrl(source: string): Promise<string> {
   if (source.startsWith("data:")) return source;
 
   const response = await fetch(source);
-  if (!response.ok) throw new Error("Could not load the template image.");
+  if (!response.ok) throw new Error(i18n.t("ui.couldNotLoadTheTemplateImage"));
   const blob = await response.blob();
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
     reader.onload = () => typeof reader.result === "string"
       ? resolve(reader.result)
-      : reject(new Error("Could not prepare the template image."));
-    reader.onerror = () => reject(new Error("Could not prepare the template image."));
+      : reject(new Error(i18n.t("ui.couldNotPrepareTheTemplateImage")));
+    reader.onerror = () => reject(new Error(i18n.t("ui.couldNotPrepareTheTemplateImage")));
     reader.readAsDataURL(blob);
   });
 }
@@ -244,7 +246,7 @@ async function ensureTemplateFonts(template: EditableTemplate): Promise<void> {
  */
 export async function templateToPngDataUrl(template: EditableTemplate): Promise<string> {
   if (typeof document === "undefined" || typeof Image === "undefined") {
-    throw new Error("Template image rendering requires a browser canvas.");
+    throw new Error(i18n.t("ui.templateImageRenderingRequiresABrowserCanvas"));
   }
 
   await ensureTemplateFonts(template);
@@ -273,14 +275,14 @@ export async function templateToPngDataUrl(template: EditableTemplate): Promise<
         canvas.width = width;
         canvas.height = height;
         const context = canvas.getContext("2d");
-        if (!context) throw new Error("Could not create a template image canvas.");
+        if (!context) throw new Error(i18n.t("ui.couldNotCreateATemplateImageCanvas"));
         context.drawImage(image, 0, 0, width, height);
         resolve(canvas.toDataURL("image/png"));
       } catch (error) {
-        reject(error instanceof Error ? error : new Error("Could not render the template image."));
+        reject(error instanceof Error ? error : new Error(i18n.t("ui.couldNotRenderTheTemplateImage")));
       }
     };
-    image.onerror = () => reject(new Error("Could not load the template image for rendering."));
+    image.onerror = () => reject(new Error(i18n.t("ui.couldNotLoadTheTemplateImageFor")));
     image.src = source;
   });
 }

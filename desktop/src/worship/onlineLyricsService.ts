@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import { unicodeSearchNormalize } from "./unicodeUtils";
 
@@ -97,7 +98,7 @@ function errorMessage(error: unknown): string {
   try {
     return JSON.stringify(error);
   } catch {
-    return "Unknown error";
+    return i18n.t("ui.unknownError");
   }
 }
 
@@ -111,14 +112,14 @@ export function formatOnlineLyricsSearchError(error: unknown): string {
     || lowerMessage.includes("__tauri")
     || lowerMessage.includes("desktop backend")
   ) {
-    return `Online lyrics search needs the desktop app backend. Restart the app, then try again. (${message})`;
+    return i18n.t("ui.onlineLyricsSearchNeedsTheDesktopApp", { message });
   }
 
   if (lowerMessage.includes("failed to fetch") || lowerMessage.includes("network")) {
-    return "Online lyrics search could not reach the lyrics sources. Check the connection and try again.";
+    return i18n.t("ui.onlineLyricsSearchCouldNotReachThe");
   }
 
-  return `Online lyrics search failed: ${message}`;
+  return i18n.t("ui.onlineLyricsSearchFailed", { message });
 }
 
 function cleanInlineText(text: string): string {
@@ -383,7 +384,7 @@ async function resolveSpotifyTrackTitle(query: string): Promise<string> {
   const title = cleanInlineText(payload.title ?? "");
 
   if (!title) {
-    throw new Error("Spotify did not return a track title");
+    throw new Error(i18n.t("ui.spotifyDidNotReturnATrackTitle"));
   }
 
   return title;
@@ -448,7 +449,7 @@ async function searchWordPressLyricsSource(
 
   const posts = (await response.json()) as WpPost[];
   if (!Array.isArray(posts)) {
-    throw new Error(`${source.sourceName} returned an invalid response`);
+    throw new Error(i18n.t("ui.returnedAnInvalidResponse", { sourceName: source.sourceName }));
   }
 
   return posts
@@ -469,7 +470,7 @@ async function searchAfricanGospelLyricsSource(query: string): Promise<OnlineLyr
   }
 
   if (typeof DOMParser === "undefined") {
-    throw new Error(`${AFRICAN_GOSPEL_LYRICS_SOURCE.sourceName} requires a browser parser`);
+    throw new Error(i18n.t("ui.requiresABrowserParser", { sourceName: AFRICAN_GOSPEL_LYRICS_SOURCE.sourceName }));
   }
 
   const searchDocument = new DOMParser().parseFromString(await response.text(), "text/html");
@@ -551,7 +552,7 @@ async function searchLrcLibLyricsSource(query: string): Promise<OnlineLyricsSear
 
   const tracks = (await response.json()) as LrcLibTrack[];
   if (!Array.isArray(tracks)) {
-    throw new Error("LRCLIB returned an invalid response");
+    throw new Error(i18n.t("ui.lrclibReturnedAnInvalidResponse"));
   }
 
   return tracks
@@ -573,7 +574,7 @@ async function searchOnlineSongLyricsFallback(query: string): Promise<OnlineLyri
     throw new Error(
       firstError?.reason
         ? errorMessage(firstError.reason)
-        : "No online lyrics sources responded",
+        : i18n.t("ui.noOnlineLyricsSourcesResponded"),
     );
   }
 
@@ -634,12 +635,12 @@ export async function searchOnlineSongLyrics(query: string): Promise<OnlineLyric
     } catch (fallbackError) {
       if (invokeError) {
         throw new Error(
-          `Desktop search failed (${errorMessage(invokeError)}). Browser fallback failed (${errorMessage(fallbackError)}).`
+          i18n.t("ui.desktopSearchFailedBrowserFallbackFailed", { value: errorMessage(invokeError), value2: errorMessage(fallbackError) })
         );
       }
 
       if (!hasTauriRuntime()) {
-        throw new Error(`Desktop backend is unavailable. Browser fallback failed (${errorMessage(fallbackError)}).`);
+        throw new Error(i18n.t("ui.desktopBackendIsUnavailableBrowserFallbackFailed", { value: errorMessage(fallbackError) }));
       }
 
       throw fallbackError;

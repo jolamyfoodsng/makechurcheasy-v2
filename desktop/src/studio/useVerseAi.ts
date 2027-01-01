@@ -11,6 +11,8 @@
  * The service lives outside React, so leaving the Bible section or the Studio does not stop
  * listening; the hook only subscribes to it.
  */
+import { uiLocale } from "../i18n/uiLocale";
+import i18n from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import type { LmDockSnapshot, LmServiceStatus } from "../services/lmDockService";
 import type { VoiceBibleCandidate } from "../services/voiceBibleTypes";
@@ -130,7 +132,7 @@ export function useVerseAi(enabled: boolean): StudioVerseAi {
         setMicState((current) => (current && list.some((m) => m.id === current) ? current : list[0]?.id ?? ""));
       }).catch(() => undefined);
     }).catch((err) => {
-      if (!cancelled) setError(err instanceof Error ? `Verse AI could not load: ${err.message}` : "Verse AI could not load.");
+      if (!cancelled) setError(err instanceof Error ? i18n.t("ui.verseAiCouldNotLoad", { message: err.message }) : i18n.t("ui.verseAiCouldNotLoad2"));
     });
     return () => {
       cancelled = true;
@@ -180,7 +182,7 @@ export function useVerseAi(enabled: boolean): StudioVerseAi {
       setMicState((current) => current && list.some((device) => device.id === current) ? current : list[0]?.id ?? "");
       setError("");
     } catch (err) {
-      setError(err instanceof Error ? `Could not refresh microphones: ${err.message}` : "Could not refresh microphones.");
+      setError(err instanceof Error ? i18n.t("ui.couldNotRefreshMicrophones", { message: err.message }) : i18n.t("ui.couldNotRefreshMicrophones2"));
     } finally {
       setRefreshingMics(false);
     }
@@ -200,7 +202,7 @@ export function useVerseAi(enabled: boolean): StudioVerseAi {
   const start = useCallback(async () => {
     const service = serviceRef.current;
     if (!service) {
-      setError("Verse AI is still loading. Try again in a moment.");
+      setError(i18n.t("ui.verseAiIsStillLoadingTryAgain"));
       return;
     }
     if (listening || starting) return;
@@ -216,7 +218,7 @@ export function useVerseAi(enabled: boolean): StudioVerseAi {
       }
       await service.startListening(mic || undefined);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Could not start listening.");
+      setError(err instanceof Error ? err.message : i18n.t("ui.couldNotStartListening"));
     } finally {
       setStarting(false);
     }
@@ -271,12 +273,12 @@ export function useVerseAi(enabled: boolean): StudioVerseAi {
 
   const pushToNotes = useCallback((text: string): string | null => {
     if (getDockPlan() === "free") {
-      setNotice("Saving to Notes needs a paid plan.");
+      setNotice(i18n.t("ui.savingToNotesNeedsAPaidPlan"));
       return null;
     }
     const startedAt = sessionStartRef.current;
     const sessionId = startedAt ? `lm-session-${startedAt}` : undefined;
-    const title = startedAt ? `Speech Notes · ${new Date(startedAt).toLocaleString()}` : undefined;
+    const title = startedAt ? i18n.t("ui.speechNotes", { value: new Date(startedAt).toLocaleString(uiLocale()) }) : undefined;
     const result = appendTextToDockNotes(text, title, { sessionId });
     return result?.note.id ?? null;
   }, []);

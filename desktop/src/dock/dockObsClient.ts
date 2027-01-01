@@ -78,6 +78,7 @@ import { scheduleRetiredMceSourceCleanup } from "../services/retiredMceSources";
 import { recordPresentationHistory } from "./dockScheduleService";
 import { hasHeading } from "../themes/layout/heading";
 import { isThemeLayout } from "../themes/layout/types";
+import { isScreenPage, screenPageShows } from "../multiview/screens/screenLook";
 import { runRouteSends } from "./routeSends";
 import { getDockSceneRouteTargets, type DockSceneRoute } from "./dockSceneRouting";
 import { DOCK_COUNTDOWN_SOURCE_NAME } from "./tabs/dockCountdownScene";
@@ -866,6 +867,20 @@ export class DockObsClient {
       layerHeading: tab === "worship" && themeHasLayerHeading(data.bibleThemeSettings),
     });
   }
+
+  /** The song or note title and its section on their own, for pages that show them whatever the label setting is. */
+  private titleFields(data: { songTitle?: string; sectionLabel?: string; noteTitle?: string; backgroundOnly?: boolean }): { songTitle?: string; sectionLabel?: string } {
+    if (data.backgroundOnly) return {};
+    return { songTitle: data.noteTitle || data.songTitle || "", sectionLabel: data.sectionLabel || "" };
+  }
+
+  private withTitles(
+    slide: Record<string, unknown> | null,
+    data: { songTitle?: string; sectionLabel?: string; noteTitle?: string; backgroundOnly?: boolean },
+  ): Record<string, unknown> | null {
+    return slide && { ...slide, ...this.titleFields(data) };
+  }
+
   /** Last overlay mode for the unified Bible source ("fullscreen" | "lower-third") */
   private _lastBibleMode: string = "";
   /** Guard: only the current OBS instance can change status */
@@ -3652,7 +3667,7 @@ export class DockObsClient {
     if (!this.isConnected) return;
     if (!await this.isStudioModeEnabled().catch(() => false)) return;
     if (this._previewSceneName === DOCK_PRESENTATION_SCENE) return;
-    if (await this.isPresentationInPreview()) return;
+    if (await this.isPresentationInPreview(false, tabId)) return;
     await this.ensurePresentationPreviewActive(tabId);
   }
 
@@ -3671,7 +3686,7 @@ export class DockObsClient {
     const liveScene = await this.getCurrentProgramSceneName();
     if (!liveScene || liveScene === DOCK_PRESENTATION_SCENE) return;
     // A Multi-View (or any scene) that already holds MCE Presentation shows the verse where it is.
-    if (await this.sceneShowsPresentation(liveScene)) return;
+    if (await this.sceneShowsPresentation(liveScene, tabId)) return;
     // Clearing returns to the scene that was live at this click, not to one from an earlier send.
     this._programSceneBeforePush.set(tabId || "__global__", liveScene);
     await this.promotePresentationScene(tabId);
@@ -3699,7 +3714,7 @@ export class DockObsClient {
     if (!stillShowing) await this.restoreProgramSceneBeforePush();
   }
 
-  private async sceneShowsPresentation(sceneName: string): Promise<boolean> {
+  private async sceneShowsPresentation(sceneName: string, tabId?: DockPreviewTab): Promise<boolean> {
     const { sceneItems } = await this.call("GetSceneItemList", { sceneName }) as {
       sceneItems?: Array<{ sourceName: string; sceneItemEnabled?: boolean }>;
     };
@@ -3708,22 +3723,33 @@ export class DockObsClient {
       // A hidden Multi-View box counts too: Multi-View opens it when a verse shows.
       (sourceName === DOCK_PRESENTATION_SCENE && (isMultiView || sceneItemEnabled !== false))
       || (isMultiView && sourceName.endsWith(` box - ${DOCK_PRESENTATION_SCENE}`))
+      // A screen from the Multi-View page draws these words itself.
+      || (isMultiView && sceneItemEnabled !== false && screenPageShows(sourceName, tabId))
     ));
   }
 
+  private async sceneShowsScreenPage(sceneName: string, tabId?: DockPreviewTab): Promise<boolean> {
+    if (!tabId || !/^MV:/i.test(sceneName)) return false;
+    const { sceneItems } = await this.call("GetSceneItemList", { sceneName }).catch(() => ({})) as {
+      sceneItems?: Array<{ sourceName: string; sceneItemEnabled?: boolean }>;
+    };
+    return (sceneItems ?? []).some((item) => item.sceneItemEnabled !== false && screenPageShows(item.sourceName, tabId));
+  }
+
   /** MCE Presentation is the Preview scene, or is part of the Multi-View scene that is in Preview. */
-  private async isPresentationInPreview(multiViewOnly = false): Promise<boolean> {
+  private async isPresentationInPreview(multiViewOnly = false, tabId?: DockPreviewTab): Promise<boolean> {
     const preview = this._previewSceneName || await this.getCurrentPreviewSceneName().catch(() => "");
     if (preview === DOCK_PRESENTATION_SCENE) return !multiViewOnly;
     if (!/^MV:/i.test(preview)) return false;
     try {
       const { sceneItems } = await this.call("GetSceneItemList", { sceneName: preview }) as {
-        sceneItems?: Array<{ sourceName: string }>;
+        sceneItems?: Array<{ sourceName: string; sceneItemEnabled?: boolean }>;
       };
       // A Multi-View box can hold the scene through a helper scene: "MV: Multiview 1 box - MCE Presentation".
       // A hidden box counts too: Multi-View opens it when a verse shows.
-      return (sceneItems ?? []).some(({ sourceName }) => (
+      return (sceneItems ?? []).some(({ sourceName, sceneItemEnabled }) => (
         sourceName === DOCK_PRESENTATION_SCENE || sourceName.endsWith(` box - ${DOCK_PRESENTATION_SCENE}`)
+        || (sceneItemEnabled !== false && screenPageShows(sourceName, tabId))
       ));
     } catch {
       return false;
@@ -3739,7 +3765,7 @@ export class DockObsClient {
    * the overlays; no-clone keeps MCE Presentation overlay-only.
    */
   private async promotePresentationScene(tabId?: DockPreviewTab): Promise<void> {
-    if (await this.isStudioModeEnabled(true).catch(() => false) && await this.isPresentationInPreview(true)) return;
+    if (await this.isStudioModeEnabled(true).catch(() => false) && await this.isPresentationInPreview(true, tabId)) return;
     if (await this.ensurePresentationPreviewActive(tabId).catch(() => false)) {
       return;
     }
@@ -3747,6 +3773,8 @@ export class DockObsClient {
     await this.ensurePresentationSceneReady();
 
     const currentProgramScene = await this.getCurrentProgramSceneName(true).catch(() => "");
+    // A live screen from the Multi-View page already shows these words.
+    if (await this.sceneShowsScreenPage(currentProgramScene, tabId)) return;
     if (currentProgramScene && currentProgramScene !== DOCK_PRESENTATION_SCENE) {
       this.rememberUserScene(currentProgramScene, tabId);
     }
@@ -4542,7 +4570,7 @@ export class DockObsClient {
         const sceneName = await this.getCurrentProgramSceneName().catch(() => "");
         this.rememberUserScene(sceneName, tabId);
         await this.ensureNoProgramSceneUnderlayInPresentation();
-        if (!await this.isPresentationInPreview()) {
+        if (!await this.isPresentationInPreview(false, tabId)) {
           await this.setCurrentPreviewScene(DOCK_PRESENTATION_SCENE);
           await this.waitForSceneMatch("preview", DOCK_PRESENTATION_SCENE).catch(() => { });
         }
@@ -4584,7 +4612,7 @@ export class DockObsClient {
       return { sceneName: DOCK_PRESENTATION_SCENE, studioMode };
     }
 
-    if (studioMode && await this.isPresentationInPreview()) {
+    if (studioMode && await this.isPresentationInPreview(false, tabId)) {
       return { sceneName: DOCK_PRESENTATION_SCENE, studioMode };
     }
 
@@ -5581,7 +5609,7 @@ export class DockObsClient {
         if (isPresentationLinkUrl(settings?.inputSettings?.url)) protectedSources.add(input.inputName);
       }
       for (const input of inputs) {
-        if (DockObsClient.isMCESource(input.inputName) && !protectedSources.has(input.inputName)) {
+        if ((DockObsClient.isMCESource(input.inputName) || isScreenPage(input.inputName)) && !protectedSources.has(input.inputName)) {
           try {
             await this.call("RemoveInput", { inputName: input.inputName }, { bypassFreeMutationGate: true });
             cleanedSources++;
@@ -7984,7 +8012,7 @@ export class DockObsClient {
       : effectiveThemeSettings;
     const { cleanSettings, css } = this.stripThemeDataUris(themeForOverlay);
     const themeCss = mode === "lower-third" ? stripCompatModeCSS(css) : css;
-    const slide = this.buildBibleSlide(sectionText, this.tabLabel("worship", data, ""), "", translationText, data.translationOrder);
+    const slide = this.withTitles(this.buildBibleSlide(sectionText, this.tabLabel("worship", data, ""), "", translationText, data.translationOrder), data);
     const packet: Record<string, unknown> = {
       slide,
       theme: cleanSettings ?? null,
@@ -8494,6 +8522,7 @@ export class DockObsClient {
       slide: sectionText ? {
         id: `dock-${tab}-route-slide`,
         reference: this.tabLabel(tab, data, ""),
+          ...this.titleFields(data),
         text: sectionText,
         translationText,
         translationOrder: data.translationOrder ?? "original-first",
@@ -9595,7 +9624,7 @@ export class DockObsClient {
       themeCss = stripCompatModeCSS(css);
     }
 
-    const slide = this.buildBibleSlide(sectionText, this.tabLabel("worship", data, ""), "", translationText, data.translationOrder);
+    const slide = this.withTitles(this.buildBibleSlide(sectionText, this.tabLabel("worship", data, ""), "", translationText, data.translationOrder), data);
     const packetWithMode: Record<string, unknown> = {
       slide,
       theme: cleanTheme,
@@ -9728,7 +9757,7 @@ export class DockObsClient {
       themeCss = stripCompatModeCSS(css);
     }
 
-    const slide = this.buildBibleSlide(sectionText, this.tabLabel("notes", data, ""), "", translationText, data.translationOrder);
+    const slide = this.withTitles(this.buildBibleSlide(sectionText, this.tabLabel("notes", data, ""), "", translationText, data.translationOrder), data);
     const packetWithMode: Record<string, unknown> = {
       slide,
       theme: cleanTheme,
@@ -9796,7 +9825,7 @@ export class DockObsClient {
       : effectiveThemeSettings;
     const { cleanSettings, css } = this.stripThemeDataUris(themeForOverlay);
     const themeCss = mode === "lower-third" ? stripCompatModeCSS(css) : css;
-    const slide = this.buildBibleSlide(sectionText, this.tabLabel("notes", data, ""), "", translationText, data.translationOrder);
+    const slide = this.withTitles(this.buildBibleSlide(sectionText, this.tabLabel("notes", data, ""), "", translationText, data.translationOrder), data);
     const packet: Record<string, unknown> = {
       slide,
       theme: cleanSettings ?? null,
@@ -10840,6 +10869,7 @@ export class DockObsClient {
         const slide = sectionText ? {
           id: `dock-${tab}-slide`,
           reference: this.tabLabel(tab, data, ""),
+          ...this.titleFields(data),
           text: sectionText,
           translationText,
           translationOrder: data.translationOrder ?? "original-first",
@@ -11000,6 +11030,7 @@ export class DockObsClient {
         const slide = sectionText ? {
           id: `dock-${tab}-slide`,
           reference: this.tabLabel(tab, data, ""),
+          ...this.titleFields(data),
           text: sectionText,
           translationText,
           verseRange: sectionLabel,
@@ -11091,7 +11122,7 @@ export class DockObsClient {
           const { overlayTheme } = this.prepareDedicatedLowerThirdTheme(effectiveThemeSettings);
           const { cleanSettings: wltClean, css } = this.stripThemeDataUris(overlayTheme);
           themeCss = stripCompatModeCSS(css);
-          const slide = this.buildBibleSlide(sectionText, this.tabLabel(tab, data, sectionLabel), "", translationText, data.translationOrder);
+          const slide = this.withTitles(this.buildBibleSlide(sectionText, this.tabLabel(tab, data, sectionLabel), "", translationText, data.translationOrder), data);
           cssOverlayPacket = {
             slide,
             theme: wltClean ?? null,
@@ -11121,7 +11152,7 @@ export class DockObsClient {
             await this.ensureActiveMceOverlaySource(sceneName, sourceName, [sourceName], resources);
           }
         } else {
-          const slide = this.buildBibleSlide(sectionText, this.tabLabel(tab, data, sectionLabel), "", translationText, data.translationOrder);
+          const slide = this.withTitles(this.buildBibleSlide(sectionText, this.tabLabel(tab, data, sectionLabel), "", translationText, data.translationOrder), data);
           cssOverlayPacket = {
             slide,
             theme: null,

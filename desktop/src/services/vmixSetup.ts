@@ -16,6 +16,7 @@
  * needs no other data path. Nothing here touches OBS.
  */
 
+import i18n from "../i18n";
 import type { PresentationRemoteState } from "./presentationState";
 import { getPresentationRemoteAccessInfo } from "./presentationRemote";
 import { getPresentationSettings } from "./presentationSettings";
@@ -417,8 +418,8 @@ export function slotForChurchTitle(input: VmixInput): VmixChurchTitleSlot {
 /** Titles mode: where broadcast graphics appear, for the setup step. */
 export function vmixGraphicsHint(settings: VmixSettings, added: boolean): string {
   return added
-    ? `Broadcast graphics play on “${MCE_VMIX_INPUT_NAMES.graphics}”, Overlay ${settings.graphicsOverlay}.`
-    : `Set up vMix also adds “${MCE_VMIX_INPUT_NAMES.graphics}”, a Web Browser input for broadcast graphics on Overlay ${settings.graphicsOverlay}.`;
+    ? i18n.t("ui.broadcastGraphicsPlayOnOverlay", { graphics: MCE_VMIX_INPUT_NAMES.graphics, graphicsOverlay: settings.graphicsOverlay })
+    : i18n.t("ui.setUpVmixAlsoAddsAWeb", { graphics: MCE_VMIX_INPUT_NAMES.graphics, graphicsOverlay: settings.graphicsOverlay });
 }
 
 /** What MCE uses in vMix, for the setup step. */
@@ -427,21 +428,21 @@ export function vmixInputsHint(settings: VmixSettings, ready: boolean): string {
     if (!usesMceTitle(settings)) {
       return ready
         ? "Your vMix titles are ready. MakeChurchEazy fills them in; it doesn't change their design."
-        : "Pick a vMix title for each line below.";
+        : i18n.t("ui.pickAVmixTitleForEachLine");
     }
     return ready
-      ? "Ready. vMix draws the titles itself, so they update instantly and use very little of the computer."
-      : "Set up vMix adds MakeChurchEazy's vMix title, “MCE Presentation”. Your own titles are not changed, and you can use them instead below.";
+      ? i18n.t("ui.readyVmixDrawsTheTitlesItselfSo")
+      : i18n.t("ui.setUpVmixAddsMakechurcheazySVmix");
   }
   return ready
-    ? "“MCE Presentation” is in vMix with MakeChurchEazy's full themes. Everything you show appears on it."
-    : "Set up vMix adds one Web Browser input, “MCE Presentation”. Your own inputs are not changed.";
+    ? i18n.t("ui.mcePresentationIsInVmixWithMakechurcheazy")
+    : i18n.t("ui.setUpVmixAddsOneWebBrowser");
 }
 
 /** What "show and hide automatically" does with these settings. */
 export function vmixAutoOverlayHint(settings: VmixSettings): string {
   if (!settings.autoOverlay) {
-    return "The overlay stays as it is. Use the overlay button, or vMix itself, to bring it in and out.";
+    return i18n.t("ui.theOverlayStaysAsItIsUse");
   }
-  return `When you show something, Overlay ${settings.overlay} comes in with your vMix transition, and goes out when you clear it.`;
+  return i18n.t("ui.whenYouShowSomethingOverlayComesIn", { overlay: settings.overlay });
 }

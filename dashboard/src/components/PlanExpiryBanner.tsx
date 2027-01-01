@@ -1,5 +1,7 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
@@ -20,8 +22,9 @@ export function PlanExpiryBannerView({
   warning: Pick<PlanExpiryWarning, "daysLeft" | "endsToday" | "stage" | "expiresAt">;
   onDismiss?: () => void;
 }) {
+  const say = useTranslations();
   const urgent = warning.stage <= 3;
-  const dateLabel = warning.expiresAt.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  const dateLabel = warning.expiresAt.toLocaleDateString(dateLocale(), { month: "short", day: "numeric" });
   return (
     <div
       role="status"
@@ -31,21 +34,21 @@ export function PlanExpiryBannerView({
     >
       <AlertTriangle className="h-4 w-4 shrink-0 text-amber-800" aria-hidden="true" />
       <p className="min-w-0 flex-1 truncate">
-        <span className="font-semibold">{expiryMessage(planName, warning, dateLabel)}</span>
-        <span className="hidden sm:inline"> Renew to keep your features.</span>
+        <span className="font-semibold">{expiryMessage(say, planName, warning, dateLabel)}</span>
+        <span className="hidden sm:inline"> {say("ui.renewToKeepYourFeatures")}</span>
       </p>
       <Link
         href="/subscription/plans"
         className="inline-flex shrink-0 items-center gap-1.5 rounded-md bg-amber-800 px-3 py-1 text-xs font-semibold text-white transition-colors hover:bg-amber-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-900"
       >
-        Renew now
+        {say("ui.renewNow")}
         <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
       </Link>
       {onDismiss && (
         <button
           type="button"
           onClick={onDismiss}
-          aria-label="Hide this reminder"
+          aria-label={say("ui.hideThisReminder")}
           className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-amber-900 hover:bg-amber-200 focus-visible:outline-2 focus-visible:outline-amber-900"
         >
           <X className="h-4 w-4" aria-hidden="true" />

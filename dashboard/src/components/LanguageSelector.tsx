@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState } from "react";
 import { LOCALES, Locale, resolveLocalePreference } from "@/i18n/routing";
 import { Globe, X } from "lucide-react";
@@ -12,6 +13,7 @@ interface LanguageSelectorProps {
 }
 
 export default function LanguageSelector({ isOpen, onClose }: LanguageSelectorProps) {
+  const say = useTranslations();
   const { mongoUser, refreshMongoUser } = useAuth();
   const [selectedLocale, setSelectedLocale] = useState<string>(() => {
     if (typeof document === "undefined") return LOCALES[0].code;
@@ -27,7 +29,7 @@ export default function LanguageSelector({ isOpen, onClose }: LanguageSelectorPr
 
   const handleConfirm = async () => {
     if (!mongoUser?._id) {
-      setError("Could not identify your account. Please try again.");
+      setError(say("ui.couldNotIdentifyYourAccountPleaseTry"));
       return;
     }
 
@@ -40,7 +42,7 @@ export default function LanguageSelector({ isOpen, onClose }: LanguageSelectorPr
       onClose();
       window.location.reload();
     } catch {
-      setError("Could not save your language. Please try again.");
+      setError(say("ui.couldNotSaveYourLanguagePleaseTry"));
     } finally {
       setSaving(false);
     }
@@ -58,8 +60,8 @@ export default function LanguageSelector({ isOpen, onClose }: LanguageSelectorPr
               <Globe className="h-5 w-5 text-white" />
             </div>
             <div>
-              <h2 className="text-lg font-bold text-white">Select Your Language</h2>
-              <p className="text-sm text-white/80">Choose your preferred language</p>
+              <h2 className="text-lg font-bold text-white">{say("ui.selectYourLanguage")}</h2>
+              <p className="text-sm text-white/80">{say("ui.chooseYourPreferredLanguage")}</p>
             </div>
           </div>
           <button
@@ -106,7 +108,7 @@ export default function LanguageSelector({ isOpen, onClose }: LanguageSelectorPr
             disabled={saving}
             className="w-full mt-6 bg-gradient-to-r from-[#1D4ED8] to-[#7C3AED] text-white px-6 py-3.5 rounded-xl text-sm font-semibold hover:shadow-lg transition-all transform hover:-translate-y-0.5 disabled:opacity-50"
           >
-            Continue with {LOCALES.find(l => l.code === selectedLocale)?.nativeName}
+            {say("ui.continueWith", { nativeName: LOCALES.find(l => l.code === selectedLocale)?.nativeName ?? "" })}
           </button>
         </div>
       </div>

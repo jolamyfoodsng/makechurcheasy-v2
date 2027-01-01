@@ -10,6 +10,9 @@ import type { TFunction } from "i18next";
 import ModalDialog from "../../components/ModalDialog";
 import DockIcon from "../DockIcon";
 import type { GalleryLayout, SlotShape } from "../../multiview/galleryLayouts";
+import ScreenStage from "../../multiview/screens/ScreenStage";
+import { screenLayoutId } from "../../multiview/screens/screenLook";
+import { planHasScreen, screenPlan, type MultiviewScreen } from "../../multiview/screens/screenModel";
 import {
   DEFAULT_GLIDE_MS,
   DEFAULT_VERSE_LAYOUT,
@@ -40,6 +43,7 @@ const CORNERS = [
 ];
 /** The four layouts always on the card. The rest are under "View all". */
 const SHOWN_LAYOUTS = ["quick:full", "quick:halves", "quick:lead-side", "quick:corner"];
+const SHOWN_SCREENS = 3;
 const MOMENT_NAMES = ["Worship", "Sermon", "Offering", "Announcements"];
 
 /** Layouts and moments on keys 1 to 9, unless the church picks its own. */
@@ -97,11 +101,66 @@ function useLayoutName() {
   );
 }
 
+/** The screens the church built on the app's Multi-View page. */
+function ScreensPanel({ card, screens, plan, busy, actions }: {
+  card: QuickPanelCard;
+  screens: MultiviewScreen[];
+  plan: string;
+  busy: boolean;
+  actions: QuickPanelActions;
+}) {
+  const { t } = useTranslation();
+  const [showAll, setShowAll] = useState(false);
+  // The screen in use is always one of those shown.
+  const inUse = screens.findIndex((screen) => screenLayoutId(screen.id) === card.layoutId);
+  const shown = showAll ? screens : inUse < SHOWN_SCREENS ? screens.slice(0, SHOWN_SCREENS) : [...screens.slice(0, SHOWN_SCREENS - 1), screens[inUse]];
+  return (
+    <>
+      <div className="dock-mv-section-head">
+        <span>{t("multiview.myScreens", "My screens")}</span>
+        {screens.length > SHOWN_SCREENS && (
+          <button type="button" className="dock-mv-section-head__action" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
+            <span>{showAll ? t("multiview.showLess", "Show less") : t("multiview.viewAll", "View all")}</span>
+            <DockIcon name={showAll ? "expand_less" : "chevron_right"} size={14} />
+          </button>
+        )}
+      </div>
+      {screens.length === 0 ? (
+        <span className="dock-mv-quick__hint">{t("multiview.noScreens", "Screens you build on the app's Multi-View page show here.")}</span>
+      ) : (
+        <div className="dock-mv-quick__grid dock-mv-quick__grid--screens" aria-busy={busy}>
+          {shown.map((screen) => {
+            const active = screenLayoutId(screen.id) === card.layoutId;
+            const locked = !planHasScreen(plan, screen.items);
+            const needs = screenPlan(screen.items);
+            return (
+              <div key={screen.id} className="dock-mv-quick__cell">
+                <button
+                  type="button"
+                  className={`dock-mv-quick__item dock-mv-quick__item--screen${active ? " dock-mv-quick__item--active" : ""}`}
+                  aria-pressed={active}
+                  title={locked ? `${screen.name} (${needs === "growth" ? "Growth" : "Basic"})` : screen.name}
+                  onClick={() => (locked ? actions.onLocked(needs) : actions.onLayout(screenLayoutId(screen.id)))}
+                >
+                  <div className="dock-mv-quick__picture" aria-hidden="true"><ScreenStage items={screen.items} groups={screen.groups} /></div>
+                  <span>{screen.name}</span>
+                </button>
+                {locked && <DockIcon name="lock" size={12} className="dock-mv-quick__lock" />}
+              </div>
+            );
+          })}
+        </div>
+      )}
+    </>
+  );
+}
+
 export function LayoutPanel({
-  card, sceneCount, ownLayouts, plan, currentName, busy, canSaveMoment, savingMoment, onSavingMoment, actions,
+  card, sceneCount, screens, ownLayouts, plan, currentName, busy, canSaveMoment, savingMoment, onSavingMoment, actions,
 }: {
   card: QuickPanelCard;
   sceneCount: number;
+  screens: MultiviewScreen[];
   ownLayouts: GalleryLayout[];
   plan: string;
   currentName?: string;
@@ -217,7 +276,9 @@ export function LayoutPanel({
         )}
       </div>
 
-      {waiting > 0 && (
+      <ScreensPanel card={card} screens={screens} plan={plan} busy={busy} actions={actions} />
+
+      {waiting > 0 && !card.layoutId.startsWith("screen:") && (
         <span className="dock-mv-quick__hint">
           {t("multiview.quickWaiting", "Scenes waiting for a bigger layout: {{count}}", { count: waiting })}
         </span>

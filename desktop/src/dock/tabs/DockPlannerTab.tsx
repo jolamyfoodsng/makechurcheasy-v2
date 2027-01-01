@@ -1,3 +1,4 @@
+import { uiLocale } from "../../i18n/uiLocale";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import i18next from "i18next";
@@ -112,7 +113,7 @@ async function loadPlannerSnapshotFromUploads(): Promise<ServicePlannerSnapshot 
 
 function planDateLabel(date: string, t: (key: string) => string): string {
   if (!date) return t("planner.noDate");
-  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, { month: "short", day: "numeric" });
+  return new Date(`${date}T00:00:00`).toLocaleDateString(uiLocale(), { month: "short", day: "numeric" });
 }
 
 function cueKindLabel(type: ServicePlanItem["type"], t: (key: string) => string): string {

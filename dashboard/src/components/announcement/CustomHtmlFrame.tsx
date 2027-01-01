@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /**
@@ -55,6 +56,7 @@ export function CustomHtmlFrame({
   maxHeight?: number;
   className?: string;
 }) {
+  const say = useTranslations();
   const frameRef = useRef<HTMLIFrameElement>(null);
   const [height, setHeight] = useState(minHeight);
   const srcDoc = useMemo(() => buildDocument(html), [html]);
@@ -79,7 +81,7 @@ export function CustomHtmlFrame({
   return (
     <iframe
       ref={frameRef}
-      title="Announcement content"
+      title={say("ui.announcementContent")}
       sandbox="allow-scripts"
       srcDoc={srcDoc}
       className={className}

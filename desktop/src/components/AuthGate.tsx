@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/contexts/AuthContext";
 import LoginPage from "@/pages/LoginPage";
 import LoadingScreen from "./LoadingScreen";
@@ -10,12 +11,13 @@ import { isProfileSetupPending } from "@/services/authService";
  * Shows the login screen otherwise.
  */
 export default function AuthGate({ children }: { children: React.ReactNode }) {
+  const { t: tr } = useTranslation();
   const { authenticated, loading, user, setUser } = useAuth();
 
   console.log("[AuthGate] render — authenticated:", authenticated, "loading:", loading);
 
   if (loading) {
-    return <LoadingScreen variant="fullscreen" label="Authenticating…" />;
+    return <LoadingScreen variant="fullscreen" label={tr("ui.authenticating")} />;
   }
 
   if (!authenticated) {

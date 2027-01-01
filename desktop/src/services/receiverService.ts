@@ -1,3 +1,4 @@
+import { uiLocale } from "../i18n/uiLocale";
 import { invoke } from "@tauri-apps/api/core";
 import { getOverlayBaseUrlSync } from "./overlayUrl";
 
@@ -80,5 +81,5 @@ export function formatReceiverFileSize(bytes: number): string {
 export function formatReceiverFileTime(value: string): string {
   const date = new Date(value);
   if (!Number.isFinite(date.getTime())) return "Just now";
-  return date.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+  return date.toLocaleString(uiLocale(), { dateStyle: "medium", timeStyle: "short" });
 }

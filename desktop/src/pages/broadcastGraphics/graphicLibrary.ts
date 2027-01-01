@@ -1,4 +1,5 @@
 /** Categories, sorting and picture helpers for the Broadcast Graphics page. */
+import i18n from "../../i18n";
 import { graphicAddedAt, isNewGraphic, splitNewGraphics } from "../../lowerthirds/graphicCategory";
 import type { BroadcastTheme } from "../../lowerthirds/broadcastPreviewHtml";
 import { offloadImageToDisk, type SavedBroadcastGraphic } from "../../services/broadcastGraphicsStorage";
@@ -56,19 +57,19 @@ function mixAcrossCategories<T>(items: T[], categoryOf: (item: T) => string, see
 // Every category a graphic can be filed under. The library only shows the pills that
 // have graphics in them (see visibleCategoryTabs), so empty categories never appear.
 export const CATEGORY_TABS: { key: CategoryFilter; label: string }[] = [
-  { key: "all", label: "All" },
-  { key: "speaker", label: "Speaker" },
-  { key: "service", label: "Service" },
-  { key: "welcome", label: "Welcome" },
-  { key: "giving", label: "Giving" },
-  { key: "subscribe", label: "Subscribe" },
-  { key: "announcements", label: "Announcements" },
-  { key: "countdown", label: "Countdown" },
-  { key: "social", label: "Social Media" },
-  { key: "branding", label: "Logo & Branding" },
-  { key: "scripture", label: "Scripture" },
-  { key: "quotes", label: "Quotes" },
-  { key: "others", label: "Others" },
+  { key: "all", get label() { return i18n.t("ui.all"); } },
+  { key: "speaker", get label() { return i18n.t("ui.speaker"); } },
+  { key: "service", get label() { return i18n.t("ui.service"); } },
+  { key: "welcome", get label() { return i18n.t("ui.welcome"); } },
+  { key: "giving", get label() { return i18n.t("ui.giving"); } },
+  { key: "subscribe", get label() { return i18n.t("ui.subscribe"); } },
+  { key: "announcements", get label() { return i18n.t("ui.announcements"); } },
+  { key: "countdown", get label() { return i18n.t("ui.countdown"); } },
+  { key: "social", get label() { return i18n.t("ui.socialMedia"); } },
+  { key: "branding", get label() { return i18n.t("ui.logoBranding"); } },
+  { key: "scripture", get label() { return i18n.t("ui.scripture"); } },
+  { key: "quotes", get label() { return i18n.t("ui.quotes"); } },
+  { key: "others", get label() { return i18n.t("ui.others"); } },
 ];
 
 const CATEGORY_KEYS = new Set<string>(CATEGORY_TABS.map((c) => c.key).filter((k) => k !== "all"));
@@ -129,12 +130,12 @@ export function getTemplateCategory(theme: BroadcastTheme): GraphicCategory {
 export function readImageForGraphic(file: File, maxSide = 600): Promise<string> {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
-    reader.onerror = () => reject(reader.error || new Error("Unable to read image."));
+    reader.onerror = () => reject(reader.error || new Error(i18n.t("ui.unableToReadImage")));
     reader.onload = () => {
       const src = String(reader.result || "");
       if (file.type === "image/svg+xml") { void offloadImageToDisk(src).then(resolve); return; }
       const img = new Image();
-      img.onerror = () => reject(new Error("Unable to load image."));
+      img.onerror = () => reject(new Error(i18n.t("ui.unableToLoadImage")));
       img.onload = () => {
         const k = Math.min(1, maxSide / Math.max(img.width, img.height));
         const canvas = document.createElement("canvas");

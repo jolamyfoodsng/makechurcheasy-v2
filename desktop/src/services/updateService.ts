@@ -10,6 +10,7 @@
  * Signing key is set via TAURI_SIGNING_PRIVATE_KEY at build time.
  */
 
+import i18n from "../i18n";
 import { check, type Update } from "@tauri-apps/plugin-updater";
 import { relaunch, exit } from "@tauri-apps/plugin-process";
 import { writeFile } from "@tauri-apps/plugin-fs";
@@ -244,7 +245,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
           );
           return {
             available: false,
-            error: `Updater manifest v${update.version} does not match the published release v${release.version}`,
+            error: i18n.t("ui.updaterManifestVDoesNotMatchThe", { version: update.version, version2: release.version }),
           };
         }
       } catch (validationError: any) {
@@ -252,7 +253,7 @@ export async function checkForUpdate(): Promise<UpdateCheckResult> {
         logUpdateEvent("check: could not validate manifest", validationError);
         return {
           available: false,
-          error: validationError?.message || "Could not verify the published update.",
+          error: validationError?.message || i18n.t("ui.couldNotVerifyThePublishedUpdate"),
         };
       }
 
@@ -370,9 +371,9 @@ export function describeInstallError(err: unknown): Error {
     );
   }
   if (/signature/i.test(raw)) {
-    return new Error("The downloaded update failed its security check. Please try again later.");
+    return new Error(i18n.t("ui.theDownloadedUpdateFailedItsSecurityCheck"));
   }
-  return new Error(raw ? `Update failed: ${raw}` : "Update failed. Please try again.");
+  return new Error(raw ? i18n.t("ui.updateFailed3", { raw }) : i18n.t("ui.updateFailedPleaseTryAgain"));
 }
 
 /**
@@ -557,7 +558,7 @@ export async function fetchLatestPublishedRelease(): Promise<PublishedRelease> {
   } else {
     response = await fetch(RELEASES_API, headers ? { headers } : undefined);
   }
-  if (!response.ok) throw new Error(`Failed to fetch release info (${response.status})`);
+  if (!response.ok) throw new Error(i18n.t("ui.failedToFetchReleaseInfo", { status: response.status }));
 
   const release = (await response.json()) as {
     tag_name?: string;
@@ -569,7 +570,7 @@ export async function fetchLatestPublishedRelease(): Promise<PublishedRelease> {
   const version = normalizeVersion(tagName);
 
   if (!version || release.draft || release.prerelease) {
-    throw new Error("No valid published MakeChurchEazy release is available");
+    throw new Error(i18n.t("ui.noValidPublishedMakechurcheazyReleaseIsAvailable"));
   }
 
   const result: PublishedRelease = {
@@ -632,7 +633,7 @@ export async function downloadInstallerFromUrl(
     .replace(/[^a-zA-Z0-9._-]/g, "_") || fallbackName;
 
   const response = await tauriFetch(url);
-  if (!response.ok) throw new Error(`Download failed (${response.status})`);
+  if (!response.ok) throw new Error(i18n.t("ui.downloadFailed3", { status: response.status }));
 
   const contentLength = Number(response.headers.get("content-length")) || 0;
   let downloaded = 0;
@@ -719,7 +720,7 @@ export async function downloadAndInstallFromGitHub(
   // 2. Detect platform and find matching installer asset
   const platform = detectPlatform();
   const asset = findPlatformAsset(release.assets ?? [], platform);
-  if (!asset) throw new Error(`No installer available for ${platform}`);
+  if (!asset) throw new Error(i18n.t("ui.noInstallerAvailableFor", { platform }));
   onStatusChange?.("downloading");
   const prepared = await downloadInstallerFromUrl(asset.browser_download_url, onProgress, release.version);
   await prepared.install({ onStatusChange });
@@ -732,7 +733,7 @@ export async function downloadInstallerFromGitHub(
   const release = await fetchLatestPublishedRelease();
   const platform = detectPlatform();
   const asset = findPlatformAsset(release.assets ?? [], platform);
-  if (!asset) throw new Error(`No installer available for ${platform}`);
+  if (!asset) throw new Error(i18n.t("ui.noInstallerAvailableFor", { platform }));
   return downloadInstallerFromUrl(asset.browser_download_url, onProgress, release.version);
 }
 

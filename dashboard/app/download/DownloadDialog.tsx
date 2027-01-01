@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState } from "react";
 import { Download, Play, X } from "lucide-react";
 import styles from "./download.module.css";
@@ -11,6 +12,7 @@ export function DownloadDialog({ dismiss, start }: {
   /** Starts the download. Resolves to false when the setup email could not be sent. */
   start: (request?: SetupRequest) => Promise<boolean>;
 }) {
+  const say = useTranslations();
   const dialog = useRef<HTMLDialogElement>(null);
   const doneTitle = useRef<HTMLHeadingElement>(null);
   const [started, setStarted] = useState(false);
@@ -30,8 +32,8 @@ export function DownloadDialog({ dismiss, start }: {
     setStarted(true);
     const sent = await start(request);
     setEmailNote(sent
-      ? `We’ve emailed these steps to ${request.email}.`
-      : "We couldn’t email the steps, but your download isn’t affected.");
+      ? say("ui.weVeEmailedTheseStepsTo", { email: request.email })
+      : say("ui.weCouldnTEmailTheStepsBut"));
   }
 
   return (
@@ -45,41 +47,41 @@ export function DownloadDialog({ dismiss, start }: {
               const data = new FormData(event.currentTarget);
               void begin({ name: String(data.get("name")).trim(), email: String(data.get("email")).trim() });
             }}>
-              <h2 id="setup-title">Get ready for <span>this Sunday.</span></h2>
-              <p>Your download starts straight away. We’ll email you the steps to set it up.</p>
-              <label htmlFor="setup-name">Your name</label>
-              <input id="setup-name" name="name" autoComplete="name" placeholder="Samuel" maxLength={60}
-                required pattern=".*\S.*" title="Enter your name" />
-              <label htmlFor="setup-email">Email address</label>
+              <h2 id="setup-title">{say.rich("ui.getReadyForThisSunday", { c1: (chunks) => <span>{chunks}</span> })}</h2>
+              <p>{say("ui.yourDownloadStartsStraightAwayWeLl")}</p>
+              <label htmlFor="setup-name">{say("ui.yourName")}</label>
+              <input id="setup-name" name="name" autoComplete="name" placeholder={say("ui.samuel")} maxLength={60}
+                required pattern=".*\S.*" title={say("ui.enterYourName")} />
+              <label htmlFor="setup-email">{say("ui.emailAddress")}</label>
               <input id="setup-email" name="email" type="email" autoComplete="email" placeholder="you@church.org"
-                maxLength={254} required pattern=".+@.+[.].+" title="Enter a full email address, like name@church.org" />
+                maxLength={254} required pattern=".+@.+[.].+" title={say("ui.enterAFullEmailAddressLikeName")} />
               <button type="submit" className={styles.primary}>
-                <Download size={18} aria-hidden /> Download for free
+                <Download size={18} aria-hidden /> {say("ui.downloadForFree")}
               </button>
             </form>
           ) : (
             <>
-              <h2 id="setup-title" ref={doneTitle} tabIndex={-1}>Your download <span>has started.</span></h2>
-              <p>While it finishes, here’s what to do next.</p>
+              <h2 id="setup-title" ref={doneTitle} tabIndex={-1}>{say.rich("ui.yourDownloadHasStarted", { c1: (chunks) => <span>{chunks}</span> })}</h2>
+              <p>{say("ui.whileItFinishesHereSWhatTo")}</p>
               <ol>
-                <li>Open the file and install MakeChurchEazy.</li>
-                <li>Open the app and sign in with your email.</li>
-                <li>Connect OBS or vMix, or use MakeChurchEazy Studio on its own.</li>
+                <li>{say("ui.openTheFileAndInstallMakechurcheazy")}</li>
+                <li>{say("ui.openTheAppAndSignInWith")}</li>
+                <li>{say("ui.connectObsOrVmixOrUseMakechurcheazy")}</li>
               </ol>
               <a className={styles.primary} href={TUTORIALS_URL} target="_blank" rel="noopener noreferrer">
-                <Play size={18} aria-hidden /> Watch the tutorials
+                <Play size={18} aria-hidden /> {say("ui.watchTheTutorials")}
               </a>
               <small role="status">{emailNote}</small>
-              <small>Nothing downloading? <button type="button" onClick={() => void start()}>Try again</button></small>
+              <small>{say("ui.nothingDownloading")} <button type="button" onClick={() => void start()}>{say("ui.tryAgain")}</button></small>
             </>
           )}
         </div>
         <div className={styles.preview} aria-hidden>
           <img src="/homepage/bible-obs-live.webp" alt="" />
-          <strong>Bible verses, live on screen</strong>
-          <span>Works with OBS and vMix, or on its own.</span>
+          <strong>{say("ui.bibleVersesLiveOnScreen")}</strong>
+          <span>{say("ui.worksWithObsAndVmixOrOn")}</span>
         </div>
-        <button type="button" className={styles.close} aria-label="Close" onClick={dismiss}><X size={20} aria-hidden /></button>
+        <button type="button" className={styles.close} aria-label={say("ui.close")} onClick={dismiss}><X size={20} aria-hidden /></button>
       </div>
     </dialog>
   );

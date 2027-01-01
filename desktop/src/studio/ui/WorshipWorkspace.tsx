@@ -8,6 +8,8 @@
  * Songs are added and edited on the Worship page (New / Edit open it); Import document
  * opens the document song import.
  */
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { CalendarPlus, ChevronDown, ChevronLeft, ChevronUp, Eye, FileUp, GripVertical, Mic, Music, Pencil, Play, Plus, Search, Star, X } from "../../components/icons/NativeIcons";
@@ -73,6 +75,7 @@ interface WorshipWorkspaceProps {
 }
 
 export default function WorshipWorkspace(props: WorshipWorkspaceProps) {
+  const { t: tr } = useTranslation();
   const { songs, songId, slides, selectedKey, liveKey } = props;
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("all");
@@ -159,7 +162,7 @@ export default function WorshipWorkspace(props: WorshipWorkspaceProps) {
   };
 
   return (
-    <section ref={rootRef} className={`st-split2${narrow ? " is-narrow" : ""} ${listing || !song ? "is-listing" : "is-open"}`} aria-label="Worship">
+    <section ref={rootRef} className={`st-split2${narrow ? " is-narrow" : ""} ${listing || !song ? "is-listing" : "is-open"}`} aria-label={tr("ui.worship")}>
       <div className="st-lib">
         <div className="st-lib__top">
           <div className="st-searchbox st-searchbox--big">
@@ -177,15 +180,15 @@ export default function WorshipWorkspace(props: WorshipWorkspaceProps) {
                   (e.target as HTMLInputElement).blur();
                 }
               }}
-              placeholder="Search songs or lyrics, then Enter to show"
-              aria-label="Search songs"
+              placeholder={tr("ui.searchSongsOrLyricsThenEnterTo")}
+              aria-label={tr("ui.searchSongs")}
             />
-            {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={12} /></button>}
+            {query && <button type="button" onClick={() => setQuery("")} aria-label={tr("ui.clearSearch")}><X size={12} /></button>}
           </div>
-          <div className="st-chips" role="group" aria-label="Filter songs">
+          <div className="st-chips" role="group" aria-label={tr("ui.filterSongs")}>
             {(["all", "favorites", "recent", "custom"] as Filter[]).map((f) => (
               <button key={f} type="button" className={filter === f ? "is-on" : ""} onClick={() => setFilter(f)}>
-                {f === "all" ? "All" : f === "favorites" ? "Favorites" : f === "recent" ? "Recent" : "Custom"}
+                {f === "all" ? tr("ui.all") : f === "favorites" ? tr("ui.favorites") : f === "recent" ? tr("ui.recent") : tr("ui.custom2")}
               </button>
             ))}
           </div>
@@ -193,47 +196,47 @@ export default function WorshipWorkspace(props: WorshipWorkspaceProps) {
         <div className="st-lib__list">
           {list.length === 0 && (
             <div className="st-empty">
-              {songs.length === 0 ? "No songs yet." : filter === "favorites" ? "Star a song to keep it here." : filter === "recent" ? "Songs you show appear here." : "No song matches."}
+              {songs.length === 0 ? tr("ui.noSongsYet") : filter === "favorites" ? tr("ui.starASongToKeepItHere") : filter === "recent" ? tr("ui.songsYouShowAppearHere") : tr("ui.noSongMatches")}
             </div>
           )}
           {list.map((s, i) => (
             <div key={s.id} className={`st-lib__row${s.id === songId ? " is-on" : ""}${query && i === active ? " is-next" : ""}`}>
               <button type="button" className="st-lib__main" onClick={() => { setListing(false); props.onSong(s.id); }}>
                 <span className="st-lib__title">{s.metadata.title}</span>
-                <span className="st-lib__sub" title={[s.metadata.artist, s.metadata.key ? `Key ${s.metadata.key}` : "", `${s.slides?.length ?? 0} slides`, s.slides?.length ? songLineStats(s).short : ""].filter(Boolean).join(" · ")}>{s.lyrics.split("\n").find((l) => l.trim() && !/^\s*[\[(]?(verse|chorus|bridge|refrain|intro|outro|tag|pre-?chorus)\b/i.test(l))?.trim() ?? "No lyrics yet"}</span>
+                <span className="st-lib__sub" title={[s.metadata.artist, s.metadata.key ? i18n.t("ui.key", { key: s.metadata.key }) : "", i18n.t("ui.slides2", { value: s.slides?.length ?? 0 }), s.slides?.length ? songLineStats(s).short : ""].filter(Boolean).join(" · ")}>{s.lyrics.split("\n").find((l) => l.trim() && !/^\s*[\[(]?(verse|chorus|bridge|refrain|intro|outro|tag|pre-?chorus)\b/i.test(l))?.trim() ?? tr("ui.noLyricsYet")}</span>
               </button>
-              <button type="button" className={`st-star${favorites.includes(s.id) ? " is-on" : ""}`} onClick={() => toggleFavorite(s.id)} aria-label={favorites.includes(s.id) ? "Remove from favorites" : "Add to favorites"} title="Favorite">
+              <button type="button" className={`st-star${favorites.includes(s.id) ? " is-on" : ""}`} onClick={() => toggleFavorite(s.id)} aria-label={favorites.includes(s.id) ? tr("ui.removeFromFavorites") : tr("ui.addToFavorites")} title={tr("ui.favorite")}>
                 <Star size={13} />
               </button>
             </div>
           ))}
         </div>
         <div className="st-lib__foot st-lib__foot--pair">
-          <button type="button" className="studio-btn" onClick={props.onNewSong}><Plus size={13} /> New song</button>
-          <button type="button" className="studio-btn" onClick={props.onImportSongs} title="Import songs from a PDF, Word, PowerPoint or text file"><FileUp size={13} /> Import document</button>
+          <button type="button" className="studio-btn" onClick={props.onNewSong}><Plus size={13} /> {tr("ui.newSong")}</button>
+          <button type="button" className="studio-btn" onClick={props.onImportSongs} title={tr("ui.importSongsFromAPdfWordPowerpoint")}><FileUp size={13} /> {tr("ui.importDocument")}</button>
         </div>
       </div>
 
       <div className="st-sections">
         {!song ? (
-          <div className="st-empty st-empty--big"><Music size={22} /> Pick a song on the left to see its sections.</div>
+          <div className="st-empty st-empty--big"><Music size={22} /> {tr("ui.pickASongOnTheLeftTo")}</div>
         ) : (
           <>
-            <button type="button" className="st2-back" onClick={() => setListing(true)}><ChevronLeft size={15} /> Back to songs</button>
+            <button type="button" className="st2-back" onClick={() => setListing(true)}><ChevronLeft size={15} /> {tr("ui.backToSongs")}</button>
             <div className="st-sections__head">
               <div className="st-sections__title">
                 <h2>{song.metadata.title}</h2>
-                <span>{[song.metadata.artist, song.metadata.key ? `Key ${song.metadata.key}` : ""].filter(Boolean).join(" · ")}</span>
-                {song.slides?.length > 0 && <span className="st-sections__stats" title="Measured from this song's slides">{lineStats(song.slides).slides} slides · {lineStats(song.slides).lines} lines · {lineStats(song.slides).label}</span>}
+                <span>{[song.metadata.artist, song.metadata.key ? i18n.t("ui.key", { key: song.metadata.key }) : ""].filter(Boolean).join(" · ")}</span>
+                {song.slides?.length > 0 && <span className="st-sections__stats" title={tr("ui.measuredFromThisSongSSlides")}>{lineStats(song.slides).slides} {tr("ui.slides")} {lineStats(song.slides).lines} {tr("ui.lines")} {lineStats(song.slides).label}</span>}
               </div>
-              <button type="button" className={`studio-btn st2-follow${props.following ? " is-on" : ""}`} onClick={props.onToggleFollow} aria-pressed={props.following} title={props.following ? "Following the singing. Click to stop." : "Listen and move to the slide being sung"}><Mic size={13} /> {props.following ? "Following" : "Follow"}</button>
-              <button type="button" className="studio-btn" onClick={() => props.onEditSong(song.id)} title="Edit on the Worship page"><Pencil size={13} /> Edit</button>
-              <button type="button" className="studio-btn" onClick={props.onScheduleSong} title="Add song to Schedule" aria-label="Add song to Schedule"><CalendarPlus size={13} /> <span className="st-btnlabel--wide">Add song to Schedule</span></button>
+              <button type="button" className={`studio-btn st2-follow${props.following ? " is-on" : ""}`} onClick={props.onToggleFollow} aria-pressed={props.following} title={props.following ? tr("ui.followingTheSingingClickToStop") : tr("ui.listenAndMoveToTheSlideBeing")}><Mic size={13} /> {props.following ? tr("ui.following") : tr("ui.follow")}</button>
+              <button type="button" className="studio-btn" onClick={() => props.onEditSong(song.id)} title={tr("ui.editOnTheWorshipPage")}><Pencil size={13} /> {tr("ui.edit3")}</button>
+              <button type="button" className="studio-btn" onClick={props.onScheduleSong} title={tr("ui.addSongToSchedule")} aria-label={tr("ui.addSongToSchedule")}><CalendarPlus size={13} /> <span className="st-btnlabel--wide">{tr("ui.addSongToSchedule")}</span></button>
             </div>
             {props.followError && <p className="st2-follow__error" role="alert">{props.followError}</p>}
             {props.tools}
             <div className="st-sections__list" ref={sectionsRef}>
-              {slides.length === 0 && <div className="st-empty">This song has no slides yet. Open it on the Worship page to split the lyrics.</div>}
+              {slides.length === 0 && <div className="st-empty">{tr("ui.thisSongHasNoSlidesYetOpen")}</div>}
               {slides.map((slide, i) => {
                 const tone = toneStyle(slide.tone);
                 const isSel = slide.key === selectedKey;
@@ -251,26 +254,26 @@ export default function WorshipWorkspace(props: WorshipWorkspaceProps) {
                     onContextMenu={(e) => {
                       e.preventDefault();
                       setMenu(menuAt(e, [
-                        { label: "Preview", icon: <Eye size={14} />, onSelect: () => props.onPick(i) },
-                        { label: "Project", icon: <Play size={14} />, hint: "Double-click", onSelect: () => props.onProject(i) },
-                        { label: "Move up", icon: <ChevronUp size={14} />, divider: true, disabled: i === 0, onSelect: () => props.onReorder(i, i - 1) },
-                        { label: "Move down", icon: <ChevronDown size={14} />, disabled: i === slides.length - 1, onSelect: () => props.onReorder(i, i + 1) },
-                        { label: "Add section to Schedule", icon: <CalendarPlus size={14} />, divider: true, onSelect: () => props.onScheduleSection(i) },
-                        { label: "Add song to Schedule", icon: <CalendarPlus size={14} />, onSelect: props.onScheduleSong },
+                        { label: tr("ui.preview"), icon: <Eye size={14} />, onSelect: () => props.onPick(i) },
+                        { label: tr("ui.project"), icon: <Play size={14} />, hint: tr("ui.doubleClick"), onSelect: () => props.onProject(i) },
+                        { label: tr("ui.moveUp"), icon: <ChevronUp size={14} />, divider: true, disabled: i === 0, onSelect: () => props.onReorder(i, i - 1) },
+                        { label: tr("ui.moveDown"), icon: <ChevronDown size={14} />, disabled: i === slides.length - 1, onSelect: () => props.onReorder(i, i + 1) },
+                        { label: tr("ui.addSectionToSchedule"), icon: <CalendarPlus size={14} />, divider: true, onSelect: () => props.onScheduleSection(i) },
+                        { label: tr("ui.addSongToSchedule"), icon: <CalendarPlus size={14} />, onSelect: props.onScheduleSong },
                       ]));
                     }}
                   >
                     <span
                       className="st2-grip"
-                      title="Drag to move this slide"
+                      title={tr("ui.dragToMoveThisSlide")}
                       aria-hidden="true"
                       onClick={(e) => e.stopPropagation()}
                       onDoubleClick={(e) => e.stopPropagation()}
                       onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); setDrag({ from: i, over: i }); }}
                     ><GripVertical size={14} /></span>
-                    <span className="st-section__tag" style={{ background: tone.bg, color: tone.fg }}>{(slide.label || tone.name || `Slide ${i + 1}`).toUpperCase()}</span>
+                    <span className="st-section__tag" style={{ background: tone.bg, color: tone.fg }}>{(slide.label || tone.name || i18n.t("ui.slide3", { value: i + 1 })).toUpperCase()}</span>
                     <span className="st-section__text">{slide.text}</span>
-                    <span className="st-section__lines" title="Lines on this slide">{slide.text.split("\n").filter((l) => l.trim()).length} line{slide.text.split("\n").filter((l) => l.trim()).length === 1 ? "" : "s"}</span>
+                    <span className="st-section__lines" title={tr("ui.linesOnThisSlide")}>{tr("ui.nLines", { count: slide.text.split("\n").filter((l) => l.trim()).length })}</span>
                     {isLive && <span className="st-tag st-tag--live">LIVE</span>}
                   </div>
                 );

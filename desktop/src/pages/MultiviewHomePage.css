@@ -1,0 +1,48 @@
+.mvh .app-page__inner { gap: 32px; background: none; }
+.mvh .app-btn { font-family: inherit; }
+.mvh-heading { margin: 0 0 12px; font-size: 18px; font-weight: 700; color: var(--text-primary); }
+.mvh-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+
+.mvh-card {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface);
+  transition: border-color var(--transition);
+}
+
+.mvh-card:hover { border-color: var(--primary); }
+
+.mvh-card__open {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--text-primary);
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.mvh-card__open:focus-visible { outline: 2px solid var(--primary); outline-offset: -2px; }
+.mvh-card__picture { display: block; pointer-events: none; }
+.mvh-card__name { display: block; overflow: hidden; padding: 12px 12px 8px; font-size: 14px; font-weight: 600; text-overflow: ellipsis; white-space: nowrap; }
+.mvh-card__foot { display: flex; align-items: center; gap: 4px; min-height: 12px; padding: 0 12px 8px; }
+.mvh-card__foot .app-btn { flex: none; width: 34px; padding: 0; }
+.mvh-space { flex: 1; }
+
+.mvh-plan {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--surface-raised);
+  color: var(--text-secondary);
+  font-size: 12px;
+}

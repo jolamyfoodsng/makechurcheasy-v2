@@ -1,5 +1,8 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useEffect, useState, useCallback } from "react";
 import { useParams, useRouter } from "next/navigation";
 import {
@@ -45,7 +48,7 @@ import { useAuth } from "@/contexts/AuthContext";
 
 function formatDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString("en-US", {
+    return new Date(iso).toLocaleDateString(dateLocale(), {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -57,7 +60,7 @@ function formatDate(iso: string): string {
 
 function formatDateTime(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString("en-US", {
+    return new Date(iso).toLocaleDateString(dateLocale(), {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -108,18 +111,18 @@ function formatCycle(cycle: string): string {
   }
 }
 
-function typeLabel(type: string): string {
+function typeLabel(say: Translate, type: string): string {
   switch (type) {
     case "subscription_purchase":
-      return "New Subscription";
+      return say("ui.newSubscription");
     case "subscription_renewal":
-      return "Subscription Renewal";
+      return say("ui.subscriptionRenewal");
     case "plan_upgrade":
-      return "Plan Upgrade";
+      return say("ui.planUpgrade2");
     case "credit_purchase":
-      return "Credit Purchase";
+      return say("ui.creditPurchase2");
     case "refund":
-      return "Refund";
+      return say("ui.refund");
     default:
       return type.replace(/_/g, " ").replace(/\b\w/g, (l) => l.toUpperCase());
   }
@@ -169,18 +172,18 @@ function statusBadgeVariant(
   }
 }
 
-function statusLabel(status: string): string {
+function statusLabel(say: Translate, status: string): string {
   switch (status) {
     case "success":
-      return "Paid";
+      return say("ui.paid");
     case "completed":
-      return "Completed";
+      return say("ui.completed");
     case "failed":
-      return "Failed";
+      return say("ui.failed");
     case "pending":
-      return "Pending";
+      return say("ui.pending");
     case "refunded":
-      return "Refunded";
+      return say("ui.refunded");
     default:
       return status;
   }
@@ -196,6 +199,7 @@ function paymentMethodLabel(method: string | null | undefined): string {
 // ─── Copy Button ──────────────────────────────────────────────────────────────
 
 function CopyButton({ value }: { value: string }) {
+  const say = useTranslations();
   const [copied, setCopied] = useState(false);
   const handleCopy = useCallback(() => {
     navigator.clipboard.writeText(value).then(() => {
@@ -207,7 +211,7 @@ function CopyButton({ value }: { value: string }) {
     <button
       onClick={(e) => { e.stopPropagation(); handleCopy(); }}
       className="inline-flex items-center gap-1 text-[11px] text-slate-400 hover:text-slate-600 transition-colors"
-      title="Copy to clipboard"
+      title={say("ui.copyToClipboard")}
     >
       {copied ? <Check className="w-3.5 h-3.5 text-green-500" /> : <Copy className="w-3.5 h-3.5" />}
     </button>
@@ -217,6 +221,7 @@ function CopyButton({ value }: { value: string }) {
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function TransactionDetailPage() {
+  const say = useTranslations();
   const params = useParams();
   const router = useRouter();
   const transactionId = params?.transactionId as string;
@@ -245,7 +250,7 @@ export default function TransactionDetailPage() {
         if (err?.status === 404 || err?.message?.includes("not found")) {
           setNotFound(true);
         } else {
-          setError(err?.message || "Failed to load transaction details");
+          setError(err?.message || say("ui.failedToLoadTransactionDetails"));
         }
       })
       .finally(() => setLoading(false));
@@ -276,7 +281,7 @@ export default function TransactionDetailPage() {
       window.location.href = result.authorization_url;
     } catch (err) {
       setRetryError(
-        err instanceof Error ? err.message : "Failed to initiate payment retry"
+        err instanceof Error ? err.message : say("ui.failedToInitiatePaymentRetry")
       );
       setRetrying(false);
     }
@@ -308,14 +313,14 @@ export default function TransactionDetailPage() {
       <div className="max-w-lg mx-auto px-4 py-24">
         <EmptyState
           icon={<Receipt className="w-5 h-5" />}
-          title="Transaction not found"
-          description="The transaction may have been removed or you may not have access to it."
+          title={say("ui.transactionNotFound")}
+          description={say("ui.theTransactionMayHaveBeenRemovedOr")}
           action={
             <a
               href="/billing"
               className="inline-flex items-center gap-1.5 h-9 px-4 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors"
             >
-              <ArrowLeft className="w-3.5 h-3.5" /> Back to Billing
+              <ArrowLeft className="w-3.5 h-3.5" /> {say("ui.backToBilling")}
             </a>
           }
         />
@@ -332,16 +337,16 @@ export default function TransactionDetailPage() {
           <AlertCircle className="w-6 h-6" />
         </div>
         <p className="text-sm font-semibold text-slate-900 mb-1">
-          Failed to load
+          {say("ui.failedToLoad")}
         </p>
         <p className="text-xs text-slate-500 mb-4">
-          {error || "Could not load transaction details."}
+          {error || say("ui.couldNotLoadTransactionDetails")}
         </p>
         <button
           onClick={() => window.location.reload()}
           className="h-9 px-4 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors"
         >
-          Try Again
+          {say("ui.tryAgain2")}
         </button>
       </div>
     );
@@ -369,10 +374,9 @@ export default function TransactionDetailPage() {
       {/* Shown on paper only */}
       <div className="mb-5 hidden border-b border-slate-300 pb-3 print:block">
         <p className="text-xl font-bold text-slate-900">MakeChurchEazy</p>
-        <p className="text-sm text-slate-700">Transaction receipt</p>
+        <p className="text-sm text-slate-700">{say("ui.transactionReceipt")}</p>
         <p className="mt-1 text-xs text-slate-600">
-          {[mongoUser?.name, mongoUser?.email].filter(Boolean).join(" · ")}
-          {mongoUser?.name || mongoUser?.email ? " · " : ""}Printed {new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}
+          {say("ui.printed2", { value: [mongoUser?.name, mongoUser?.email].filter(Boolean).join(" · "), value2: mongoUser?.name || mongoUser?.email ? " · " : "", value3: new Date().toLocaleDateString(dateLocale(), { month: "long", day: "numeric", year: "numeric" }) })}
         </p>
       </div>
 
@@ -382,15 +386,15 @@ export default function TransactionDetailPage() {
           href="/billing"
           className="mb-4 inline-flex items-center gap-1.5 text-sm text-slate-500 transition-colors hover:text-slate-700 print:hidden"
         >
-          <ArrowLeft className="w-4 h-4" /> Back to Billing History
+          <ArrowLeft className="w-4 h-4" /> {say("ui.backToBillingHistory")}
         </a>
         <div className="flex items-start justify-between gap-4">
           <div>
             <h1 className="text-2xl font-bold text-slate-900 mb-1">
-              Transaction Details
+              {say("ui.transactionDetails")}
             </h1>
             <p className="text-sm text-slate-500">
-              View complete information about this transaction.
+              {say("ui.viewCompleteInformationAboutThisTransaction")}
             </p>
           </div>
           <button
@@ -398,7 +402,7 @@ export default function TransactionDetailPage() {
             onClick={() => window.print()}
             className="inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 text-sm font-semibold text-slate-800 transition-colors hover:bg-slate-50 print:hidden"
           >
-            <Printer className="w-4 h-4" aria-hidden="true" /> Print
+            <Printer className="w-4 h-4" aria-hidden="true" /> {say("ui.print")}
           </button>
         </div>
       </div>
@@ -437,7 +441,7 @@ export default function TransactionDetailPage() {
                   </h2>
                   <div className="flex items-center gap-3 flex-wrap">
                     <Badge variant={statusBadgeVariant(txn.status)} size="sm">
-                      {statusLabel(txn.status)}
+                      {statusLabel(say, txn.status)}
                     </Badge>
                     <span className="text-xs text-slate-400 font-mono flex items-center gap-1">
                       {txn._id}
@@ -455,9 +459,9 @@ export default function TransactionDetailPage() {
                       : "text-slate-900"
                 }`}>
                   {(isAiUsage || isCredit) && !txn.isCredit ? (
-                    <>−{txn.creditChange != null ? Math.abs(txn.creditChange).toLocaleString() : txn.amount?.toLocaleString()} credits</>
+                    <>{say("ui.credits3", { value: txn.creditChange != null ? Math.abs(txn.creditChange).toLocaleString() : txn.amount?.toLocaleString() })}</>
                   ) : isCredit && txn.isCredit ? (
-                    <>+{txn.creditChange?.toLocaleString() || txn.amount?.toLocaleString()} credits</>
+                    <>{say("ui.credits4", { value: txn.creditChange?.toLocaleString() || txn.amount?.toLocaleString() })}</>
                   ) : (
                     formatCurrency(txn.amount, txn.currency || "USD")
                   )}
@@ -473,14 +477,14 @@ export default function TransactionDetailPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 {/* Description */}
                 <div>
-                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Description</p>
+                  <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.description")}</p>
                   <p className="text-sm text-slate-700">{txn.description || "—"}</p>
                 </div>
 
                 {/* Plan (billing only) */}
                 {isBilling && txn.planName && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Plan</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.plan4")}</p>
                     <p className="text-sm text-slate-700">{txn.planName}</p>
                   </div>
                 )}
@@ -488,7 +492,7 @@ export default function TransactionDetailPage() {
                 {/* Feature (AI only) */}
                 {isAiUsage && txn.feature && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Feature</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.feature")}</p>
                     <p className="text-sm text-slate-700">{txn.feature}</p>
                   </div>
                 )}
@@ -496,7 +500,7 @@ export default function TransactionDetailPage() {
                 {/* Billing Period */}
                 {isBilling && txn.billingPeriodStart && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Billing Period</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.billingPeriod")}</p>
                     <p className="text-sm text-slate-700">
                       {formatDate(txn.billingPeriodStart)} &ndash; {txn.billingPeriodEnd ? formatDate(txn.billingPeriodEnd) : "—"}
                     </p>
@@ -506,7 +510,7 @@ export default function TransactionDetailPage() {
                 {/* Failure Reason */}
                 {isFailed && txn.failureReason && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Failure Reason</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.failureReason")}</p>
                     <p className="text-sm text-red-600 font-medium">{txn.failureReason}</p>
                   </div>
                 )}
@@ -514,7 +518,7 @@ export default function TransactionDetailPage() {
                 {/* Payment Method */}
                 {isBilling && txn.paymentMethod && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Payment Method</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.paymentMethod")}</p>
                     <p className="text-sm text-slate-700 flex items-center gap-1.5">
                       <CreditCard className="w-3.5 h-3.5 text-slate-400" />
                       {paymentMethodLabel(txn.paymentMethod)}
@@ -525,7 +529,7 @@ export default function TransactionDetailPage() {
                 {/* Payment Provider */}
                 {isBilling && txn.paymentProvider && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Payment Provider</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.paymentProvider")}</p>
                     <p className="text-sm text-slate-700">{txn.paymentProvider}</p>
                   </div>
                 )}
@@ -533,7 +537,7 @@ export default function TransactionDetailPage() {
                 {/* Provider Reference */}
                 {isBilling && txn.providerReference && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Provider Reference</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.providerReference")}</p>
                     <p className="text-sm text-slate-700 font-mono text-xs flex items-center gap-1">
                       {txn.providerReference}
                       <CopyButton value={txn.providerReference} />
@@ -544,7 +548,7 @@ export default function TransactionDetailPage() {
                 {/* Currency */}
                 {isBilling && txn.currency && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Currency</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.currency")}</p>
                     <p className="text-sm text-slate-700">{txn.currency}</p>
                   </div>
                 )}
@@ -552,9 +556,9 @@ export default function TransactionDetailPage() {
                 {/* Auto-Renewal */}
                 {isBilling && isSuccessful && txn.autoRenew != null && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Auto-Renewal</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.autoRenewal")}</p>
                     <p className={`text-sm font-medium ${txn.autoRenew ? "text-green-600" : "text-slate-500"}`}>
-                      {txn.autoRenew ? "Enabled" : "Disabled"}
+                      {txn.autoRenew ? say("ui.enabled") : say("ui.disabled")}
                     </p>
                   </div>
                 )}
@@ -562,7 +566,7 @@ export default function TransactionDetailPage() {
                 {/* Next Billing */}
                 {isBilling && isSuccessful && txn.nextBillingDate && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Next Billing Date</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.nextBillingDate")}</p>
                     <p className="text-sm font-semibold text-slate-900">{formatDate(txn.nextBillingDate)}</p>
                   </div>
                 )}
@@ -570,39 +574,39 @@ export default function TransactionDetailPage() {
                 {/* Credits Used (AI) */}
                 {isAiUsage && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Credits Used</p>
-                    <p className="text-sm text-red-600 font-medium">{txn.creditChange != null ? Math.abs(txn.creditChange).toLocaleString() : txn.amount?.toLocaleString()} credits</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.creditsUsed")}</p>
+                    <p className="text-sm text-red-600 font-medium">{say("ui.credits5", { value: txn.creditChange != null ? Math.abs(txn.creditChange).toLocaleString() : txn.amount?.toLocaleString() })}</p>
                   </div>
                 )}
 
                 {/* Balance Before (credit/AI) */}
                 {showCreditBalance && txn.balanceBefore != null && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Balance Before</p>
-                    <p className="text-sm text-slate-700">{txn.balanceBefore.toLocaleString()} credits</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.balanceBefore")}</p>
+                    <p className="text-sm text-slate-700">{say("ui.credits5", { value: txn.balanceBefore.toLocaleString() })}</p>
                   </div>
                 )}
 
                 {/* Balance After (credit/AI) */}
                 {showCreditBalance && txn.balanceAfter != null && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Balance After</p>
-                    <p className="text-sm text-slate-700 font-medium">{txn.balanceAfter.toLocaleString()} credits</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.balanceAfter")}</p>
+                    <p className="text-sm text-slate-700 font-medium">{say("ui.credits5", { value: txn.balanceAfter.toLocaleString() })}</p>
                   </div>
                 )}
 
                 {/* Credits Added (allocation) */}
                 {isCredit && txn.isCredit && txn.creditChange != null && txn.creditChange > 0 && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Credits Added</p>
-                    <p className="text-sm text-green-600 font-medium">+{txn.creditChange.toLocaleString()} credits</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.creditsAdded2")}</p>
+                    <p className="text-sm text-green-600 font-medium">{say("ui.credits4", { value: txn.creditChange.toLocaleString() })}</p>
                   </div>
                 )}
 
                 {/* Duration (AI) */}
                 {isAiUsage && txn.duration && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Duration</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.duration")}</p>
                     <p className="text-sm text-slate-700">{txn.duration}</p>
                   </div>
                 )}
@@ -611,7 +615,7 @@ export default function TransactionDetailPage() {
                 {isAiUsage && txn.usageQuantity && (
                   <div>
                     <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">
-                      Usage {txn.usageUnit ? `(${txn.usageUnit})` : ""}
+                      {say("ui.usage", { value: txn.usageUnit ? `(${txn.usageUnit})` : "" })}
                     </p>
                     <p className="text-sm text-slate-700">{txn.usageQuantity.toLocaleString()}</p>
                   </div>
@@ -620,9 +624,9 @@ export default function TransactionDetailPage() {
                 {/* Type (credit only) */}
                 {isCredit && (
                   <div>
-                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">Type</p>
+                    <p className="text-[11px] font-semibold text-slate-400 uppercase tracking-wider mb-1">{say("ui.type")}</p>
                     <p className="text-sm text-slate-700 capitalize">
-                      {txn.type?.replace(/_/g, " ") || "Credit"}
+                      {txn.type?.replace(/_/g, " ") || say("ui.credit")}
                     </p>
                   </div>
                 )}
@@ -637,29 +641,29 @@ export default function TransactionDetailPage() {
           {showPaymentBreakdown && (
             <Card padding="md">
               <h3 className="text-sm font-semibold text-slate-900 mb-4">
-                Payment Breakdown
+                {say("ui.paymentBreakdown")}
               </h3>
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-slate-500">Subtotal</span>
+                  <span className="text-xs text-slate-500">{say("ui.subtotal")}</span>
                   <span className="text-sm text-slate-700">
                     {formatMoneyDetails(txn.subtotal || txn.amount, txn.currency || "USD")}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-slate-500">Discount</span>
+                  <span className="text-xs text-slate-500">{say("ui.discount")}</span>
                   <span className="text-sm text-slate-700">
                     {formatMoneyDetails(txn.discount || 0, txn.currency || "USD")}
                   </span>
                 </div>
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-slate-500">Tax (0%)</span>
+                  <span className="text-xs text-slate-500">{say("ui.tax0")}</span>
                   <span className="text-sm text-slate-700">
                     {formatMoneyDetails(txn.tax || 0, txn.currency || "USD")}
                   </span>
                 </div>
                 <div className="flex justify-between items-center pt-3 border-t border-slate-100">
-                  <span className="text-xs font-semibold text-slate-900">Total {isSuccessful ? "Paid" : "Amount"}</span>
+                  <span className="text-xs font-semibold text-slate-900">{say("ui.total", { value: isSuccessful ? say("ui.paid") : say("ui.amount") })}</span>
                   <span className="text-base font-bold text-slate-900">
                     {formatCurrency(txn.total || txn.amount, txn.currency || "USD")}
                   </span>
@@ -681,7 +685,7 @@ export default function TransactionDetailPage() {
                     ) : (
                       <RefreshCw className="w-4 h-4" />
                     )}
-                    Retry Payment
+                    {say("ui.retryPayment")}
                   </button>
                 </div>
               )}
@@ -692,26 +696,26 @@ export default function TransactionDetailPage() {
           {isCredit && txn.isCredit && (
             <Card padding="md">
               <h3 className="text-sm font-semibold text-slate-900 mb-4">
-                Credit Allocation
+                {say("ui.creditAllocation")}
               </h3>
               <div className="space-y-3">
                 <div className="flex justify-between items-center">
-                  <span className="text-xs text-slate-500">Credits Added</span>
+                  <span className="text-xs text-slate-500">{say("ui.creditsAdded2")}</span>
                   <span className="text-sm font-medium text-green-600">
-                    +{(txn.creditChange || txn.amount || 0).toLocaleString()} credits
+                    {say("ui.credits4", { value: (txn.creditChange || txn.amount || 0).toLocaleString() })}
                   </span>
                 </div>
                 {txn.balanceBefore != null && (
                   <div className="flex justify-between items-center">
-                    <span className="text-xs text-slate-500">Balance Before</span>
-                    <span className="text-sm text-slate-700">{txn.balanceBefore.toLocaleString()} credits</span>
+                    <span className="text-xs text-slate-500">{say("ui.balanceBefore")}</span>
+                    <span className="text-sm text-slate-700">{say("ui.credits5", { value: txn.balanceBefore.toLocaleString() })}</span>
                   </div>
                 )}
                 {txn.balanceAfter != null && (
                   <div className="flex justify-between items-center pt-3 border-t border-slate-100">
-                    <span className="text-xs font-semibold text-slate-900">Current Balance</span>
+                    <span className="text-xs font-semibold text-slate-900">{say("ui.currentBalance")}</span>
                     <span className="text-base font-bold text-slate-900">
-                      {txn.balanceAfter.toLocaleString()} credits
+                      {say("ui.credits5", { value: txn.balanceAfter.toLocaleString() })}
                     </span>
                   </div>
                 )}
@@ -726,21 +730,21 @@ export default function TransactionDetailPage() {
                 <div className="w-8 h-8 rounded-lg bg-blue-50 flex items-center justify-center">
                   <Receipt className="w-4 h-4 text-blue-600" />
                 </div>
-                <span className="text-sm font-semibold text-slate-900">Receipt</span>
+                <span className="text-sm font-semibold text-slate-900">{say("ui.receipt")}</span>
               </div>
               <div className="space-y-2 mb-4">
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-500">Invoice</span>
+                  <span className="text-slate-500">{say("ui.invoice")}</span>
                   <span className="text-slate-700 font-mono text-[11px]">
                     {txn._id.slice(0, 12).toUpperCase()}
                   </span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-500">Plan</span>
+                  <span className="text-slate-500">{say("ui.plan4")}</span>
                   <span className="text-slate-700">{txn.planName || txn.plan}</span>
                 </div>
                 <div className="flex justify-between text-xs">
-                  <span className="text-slate-500">Payment Date</span>
+                  <span className="text-slate-500">{say("ui.paymentDate")}</span>
                   <span className="text-slate-700">{txn.paidAt ? formatDate(txn.paidAt) : formatDate(txn.createdAt)}</span>
                 </div>
               </div>
@@ -752,21 +756,21 @@ export default function TransactionDetailPage() {
                     rel="noopener noreferrer"
                     className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors"
                   >
-                    <Download className="w-3.5 h-3.5" /> Download
+                    <Download className="w-3.5 h-3.5" /> {say("ui.download")}
                   </a>
                 ) : (
                   <button
                     onClick={() => window.print()}
                     className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors"
                   >
-                    <Download className="w-3.5 h-3.5" /> Download
+                    <Download className="w-3.5 h-3.5" /> {say("ui.download")}
                   </button>
                 )}
                 <button
                   onClick={() => window.print()}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 h-9 bg-white text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg hover:bg-slate-50 transition-colors"
                 >
-                  <Printer className="w-3.5 h-3.5" /> Print
+                  <Printer className="w-3.5 h-3.5" /> {say("ui.print")}
                 </button>
               </div>
             </Card>
@@ -777,7 +781,7 @@ export default function TransactionDetailPage() {
             <Card padding="md">
               <div className="flex items-center gap-2 text-[11px] text-slate-500 italic leading-relaxed">
                 <BarChart3 className="w-3.5 h-3.5 shrink-0 text-slate-400" />
-                <span>Credit usage is calculated based on the duration of audio processed and the complexity of the AI model used.</span>
+                <span>{say("ui.creditUsageIsCalculatedBasedOnThe")}</span>
               </div>
             </Card>
           )}
@@ -790,23 +794,23 @@ export default function TransactionDetailPage() {
               </div>
               <div className="flex-1">
                 <h3 className="text-sm font-semibold text-slate-900 mb-1">
-                  Need help with this transaction?
+                  {say("ui.needHelpWithThisTransaction")}
                 </h3>
                 <p className="text-xs text-slate-500 mb-3">
-                  Our support team is here to help with any questions about this transaction.
+                  {say("ui.ourSupportTeamIsHereToHelp2")}
                 </p>
                 <div className="flex gap-2">
                   <a
                     href="mailto:support@makechurcheazy.com"
                     className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 bg-white text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg hover:bg-slate-50 transition-colors"
                   >
-                    <Mail className="w-3.5 h-3.5" /> Email
+                    <Mail className="w-3.5 h-3.5" /> {say("ui.email")}
                   </a>
                   <a
                     href="/support"
                     className="flex-1 inline-flex items-center justify-center gap-1.5 h-8 bg-blue-600 text-white text-xs font-semibold rounded-lg hover:bg-blue-700 transition-colors"
                   >
-                    <MessageCircle className="w-3.5 h-3.5" /> Support
+                    <MessageCircle className="w-3.5 h-3.5" /> {say("ui.support")}
                   </a>
                 </div>
               </div>

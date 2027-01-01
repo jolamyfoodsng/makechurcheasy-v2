@@ -6,6 +6,9 @@
  * admin's order with the main one as the large button, and the Sunday emergency hotline.
  * Built on the shared ModalDialog; styles in supportDialog.css (theme tokens only).
  */
+import { knownText } from "../i18n/knownText";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import type { ReactNode } from "react";
 import ModalDialog from "./ModalDialog";
 import { ExternalLink, Globe, Headphones, Mail, MessageCircle, Phone, Send, Video } from "./icons/NativeIcons";
@@ -23,12 +26,12 @@ const CHANNEL_ICONS: Record<SupportChannelKind, (size: number) => ReactNode> = {
 
 /** The big card's heading: what kind of support it is. */
 const CHANNEL_HEADINGS: Record<SupportChannelKind, string> = {
-  whatsapp: "WhatsApp support",
-  telegram: "Telegram support",
-  email: "Email support",
-  phone: "Phone support",
-  youtube: "Help videos",
-  website: "Support website",
+  get whatsapp() { return i18n.t("ui.whatsappSupport"); },
+  get telegram() { return i18n.t("ui.telegramSupport"); },
+  get email() { return i18n.t("ui.emailSupport"); },
+  get phone() { return i18n.t("ui.phoneSupport"); },
+  get youtube() { return i18n.t("ui.helpVideos"); },
+  get website() { return i18n.t("ui.supportWebsite"); },
 };
 
 /** The link a channel opens: a web address, mailto: or tel:. */
@@ -57,11 +60,12 @@ function linkProps(channel: SupportChannel) {
 function emergencyLink(phone: string) {
   const chat = whatsappChatLink(phone);
   return chat
-    ? { href: chat, target: "_blank", rel: "noopener noreferrer", title: "Chat on WhatsApp" }
+    ? { href: chat, target: "_blank", rel: "noopener noreferrer", title: i18n.t("ui.chatOnWhatsapp") }
     : { href: supportChannelHref({ kind: "phone", value: phone }) };
 }
 
 export default function SupportDialog({ content, onClose }: { content: SupportContent; onClose: () => void }) {
+  const { t: tr } = useTranslation();
   const { primary, others } = visibleSupportChannels(content);
   const emergency = content.emergency.enabled && content.emergency.phone ? content.emergency : null;
   const hasColumns = Boolean(primary) && others.length > 0;
@@ -70,7 +74,7 @@ export default function SupportDialog({ content, onClose }: { content: SupportCo
     <ModalDialog
       className="support-modal"
       icon={<Headphones size={32} />}
-      title={content.title}
+      title={knownText(content.title)}
       width={760}
       onClose={onClose}
       actions={[]}
@@ -85,7 +89,7 @@ export default function SupportDialog({ content, onClose }: { content: SupportCo
                   {content.status.text && (
                     <p className={`support-status${content.status.online ? " is-online" : ""}`}>
                       <span className="support-status__dot" aria-hidden="true" />
-                      {content.status.text}
+                      {knownText(content.status.text)}
                     </p>
                   )}
                   <a className="support-primary__button" {...linkProps(primary)}>
@@ -96,14 +100,14 @@ export default function SupportDialog({ content, onClose }: { content: SupportCo
               )}
 
               {others.length > 0 && (
-                <ul className="support-channels" aria-label="Other ways to reach us">
+                <ul className="support-channels" aria-label={tr("ui.otherWaysToReachUs")}>
                   {others.map((channel) => (
                     <li key={channel.id}>
                       <a className="support-channel" {...linkProps(channel)}>
                         <span className="support-channel__icon" aria-hidden="true">{CHANNEL_ICONS[channel.kind](24)}</span>
                         <span className="support-channel__text">
-                          <strong>{channel.label}</strong>
-                          {channel.description && <span>{channel.description}</span>}
+                          <strong>{knownText(channel.label)}</strong>
+                          {channel.description && <span>{knownText(channel.description)}</span>}
                         </span>
                         <ExternalLink size={16} aria-hidden="true" className="support-channel__go" />
                       </a>
@@ -118,23 +122,23 @@ export default function SupportDialog({ content, onClose }: { content: SupportCo
             <a className="support-emergency" {...emergencyLink(emergency.phone)}>
               <span className="support-emergency__icon" aria-hidden="true"><Phone size={22} /></span>
               <span className="support-emergency__text">
-                <strong>{emergency.title}</strong>
-                {emergency.description && <span>{emergency.description}</span>}
+                <strong>{knownText(emergency.title)}</strong>
+                {emergency.description && <span>{knownText(emergency.description)}</span>}
               </span>
               <span className="support-emergency__number">
-                {whatsappChatLink(emergency.phone) && <MessageCircle size={18} aria-label="WhatsApp" />}
+                {whatsappChatLink(emergency.phone) && <MessageCircle size={18} aria-label={tr("ui.whatsapp")} />}
                 {emergency.phone}
               </span>
             </a>
           )}
 
           {!primary && others.length === 0 && !emergency && (
-            <p className="support-empty">Support contacts aren't available right now. Please try again later.</p>
+            <p className="support-empty">{tr("ui.supportContactsArenTAvailableRightNow")}</p>
           )}
         </div>
       }
     >
-      {content.subtitle || null}
+      {content.subtitle ? knownText(content.subtitle) : null}
     </ModalDialog>
   );
 }

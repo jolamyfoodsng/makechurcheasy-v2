@@ -13,6 +13,7 @@
  *   "https://…"      → a Cloudflare transcription endpoint
  */
 
+import i18n from "../i18n";
 import { getDeviceApiBaseCandidates, getDeviceId, getDeviceSecret } from "./authService";
 
 const APP_VERSION: string =
@@ -34,26 +35,26 @@ export class SpeechAccessDeniedError extends Error {
 export function speechDeniedMessage(reason: string): string {
   switch (reason) {
     case "daily_speech_limit":
-      return "You've reached today's Verse AI limit. It resets tomorrow.";
+      return i18n.t("ui.youVeReachedTodaySVerseAi");
     case "weekly_speech_limit":
-      return "You've reached this week's Verse AI limit.";
+      return i18n.t("ui.youVeReachedThisWeekSVerse");
     case "insufficient_credits":
     case "TRANSCRIPTION_CREDITS_EXHAUSTED":
-      return "You're out of credits for Verse AI.";
+      return i18n.t("ui.youReOutOfCreditsForVerse");
     case "feature_not_available":
-      return "Verse AI isn't included in your plan.";
+      return i18n.t("ui.verseAiIsnTIncludedInYour");
     case "feature_disabled":
-      return "Verse AI is paused for maintenance. Please try again later.";
+      return i18n.t("ui.verseAiIsPausedForMaintenancePlease");
     case "subscription_expired":
     case "trial_expired":
-      return "Your plan has ended, so Verse AI is unavailable.";
+      return i18n.t("ui.yourPlanHasEndedSoVerseAi");
     case "account_suspended":
-      return "This account is restricted.";
+      return i18n.t("ui.thisAccountIsRestricted");
     case "device_not_found":
     case "device_revoked":
-      return "This computer is no longer connected to your account. Please sign in again.";
+      return i18n.t("ui.thisComputerIsNoLongerConnectedTo");
     default:
-      return "Verse AI isn't available right now.";
+      return i18n.t("ui.verseAiIsnTAvailableRightNow");
   }
 }
 
@@ -109,7 +110,7 @@ async function requestToken(): Promise<string> {
       if (data.allowed === false && data.reason && data.reason !== "server_error") {
         throw new SpeechAccessDeniedError(data.reason, data.message);
       }
-      lastError = new Error(data.message || `Speech service unavailable (${res.status})`);
+      lastError = new Error(data.message || i18n.t("ui.speechServiceUnavailable", { status: res.status }));
     } catch (err) {
       if (err instanceof SpeechAccessDeniedError) throw err;
       lastError = err;
@@ -117,7 +118,7 @@ async function requestToken(): Promise<string> {
       clearTimeout(timer);
     }
   }
-  throw lastError instanceof Error ? lastError : new Error("Could not reach the speech service.");
+  throw lastError instanceof Error ? lastError : new Error(i18n.t("ui.couldNotReachTheSpeechService"));
 }
 
 /** Credential string for `start_assemblyai_stream`. Throws if speech isn't available. */

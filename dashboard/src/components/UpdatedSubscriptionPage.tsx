@@ -5,6 +5,8 @@
  */
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useState } from "react";
 import { ArrowRight, Check, Clock, Crown, LifeBuoy, Loader2, ShieldCheck, Zap } from "lucide-react";
 import { useCountryPricing } from "../lib/useCountryPricing";
@@ -22,48 +24,48 @@ interface PlanDef {
   badge?: string;
 }
 
-const PLANS: PlanDef[] = [
+const PLANS = (say: Translate): PlanDef[] => [
   {
     id: "free",
     name: "Free",
-    description: "Start with the essentials",
+    description: say("ui.startWithTheEssentials"),
     features: [
       "3 songs, 3 images, and 2 videos",
       "3 Bible versions",
       "1 device",
       "50 credits",
-      "Single-channel live stream (Free)",
-      "No credit card required",
+      say("ui.singleChannelLiveStreamFree"),
+      say("ui.noCreditCardRequired"),
     ],
   },
   {
     id: "basic",
     name: "Basic",
-    description: "For small and medium churches",
+    description: say("ui.forSmallAndMediumChurches"),
     features: [
       "100 songs, 100 images, and 100 videos",
-      "Unlimited Bible versions",
+      say("ui.unlimitedBibleVersions"),
       "3 devices",
-      "Bible, Worship, Media, and Countdowns",
+      say("ui.bibleWorshipMediaAndCountdowns"),
       "10 hrs/mo multi-platform streaming in OBS (no extra plugins)",
-      "Verse AI with 100 monthly credits",
-      "No Tickers, Lower Thirds, Multiview, or transcript translation",
+      say("ui.verseAiWith100MonthlyCredits"),
+      say("ui.noTickersLowerThirdsMultiviewOrTranscript"),
     ],
   },
   {
     id: "growth",
     name: "Growth",
-    description: "For churches ready to run production with confidence",
+    description: say("ui.forChurchesReadyToRunProductionWith"),
     features: [
-      "Unlimited songs, images, videos, and Bible versions",
+      say("ui.unlimitedSongsImagesVideosAndBibleVersions"),
       "10 devices and 20 team members",
-      "Presentation Mode and mobile control",
-      "Bulk import, EasyWorship, and ProPresenter import",
+      say("ui.presentationModeAndMobileControl"),
+      say("ui.bulkImportEasyworshipAndPropresenterImport"),
       "20 hrs/mo multi-platform streaming in OBS (no extra plugins)",
-      "Cloud Sync and 2,000 monthly credits",
-      "Priority support",
+      say("ui.cloudSyncAnd2000MonthlyCredits"),
+      say("ui.prioritySupport"),
     ],
-    badge: "MOST POPULAR",
+    badge: say("ui.mostPopular"),
   },
 ];
 
@@ -75,6 +77,7 @@ function normalizePublicPlan(plan?: string | null): PublicPlan {
 }
 
 export default function UpdatedSubscriptionPage() {
+  const say = useTranslations();
   const { plan: currentPlan, planLabel, isOnTrial, trialDaysLeft, loading: subLoading } = useSubscription();
   const { getFormattedPlanPrice, getPlanPrice, getIntroPrice, formatPrice, pricing, loading: pricingLoading } = useCountryPricing();
 
@@ -93,13 +96,13 @@ export default function UpdatedSubscriptionPage() {
         body: JSON.stringify({ plan: planId, billingCycle }),
       });
       const data = await res.json();
-      if (!res.ok) throw new Error(data.error || "Payment initialization failed");
+      if (!res.ok) throw new Error(data.error || say("ui.paymentInitializationFailed"));
       if (data.authorization_url) {
         window.location.href = data.authorization_url;
       }
     } catch (err) {
       console.error("[SubscriptionPage] Payment init failed:", err);
-      alert(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+      alert(err instanceof Error ? err.message : say("ui.somethingWentWrongPleaseTryAgain"));
     } finally {
       setProcessing(null);
     }
@@ -108,19 +111,19 @@ export default function UpdatedSubscriptionPage() {
   return (
     <main className="mx-auto max-w-6xl px-4 py-12 font-sans text-[#0F172A] lg:py-20">
       <div className="mb-10 text-center">
-        <h1 className="mb-3 text-[40px] font-bold leading-tight">Choose Your Plan</h1>
+        <h1 className="mb-3 text-[40px] font-bold leading-tight">{say("ui.chooseYourPlan")}</h1>
         <p className="mx-auto max-w-lg text-base text-[#64748B]">
-          Choose the plan that fits your church: Free, Basic, or Growth.
+          {say("ui.chooseThePlanThatFitsYourChurch")}
         </p>
 
         {!subLoading && currentPlan && (
           <div className="mt-4 inline-flex items-center gap-2 rounded-full border border-[#CBD5E1] bg-[#F1F5F9] px-4 py-1.5 text-sm text-[#334155]">
-            <span className="font-semibold">Current plan:</span>
+            <span className="font-semibold">{say("ui.currentPlan")}</span>
             <span className="font-bold text-[#1D4ED8]">
-              {isOnTrial ? "Growth Trial" : normalizedCurrentPlan === "growth" ? "Growth" : normalizedCurrentPlan === "basic" ? "Basic" : planLabel}
+              {isOnTrial ? say("ui.growthTrial") : normalizedCurrentPlan === "growth" ? say("ui.growth") : normalizedCurrentPlan === "basic" ? say("ui.basic") : planLabel}
             </span>
             {isOnTrial && (
-              <span className="text-xs font-semibold text-[#F59E0B]">({trialDaysLeft}d left)</span>
+              <span className="text-xs font-semibold text-[#F59E0B]">{say("ui.dLeft", { trialDaysLeft })}</span>
             )}
           </div>
         )}
@@ -139,7 +142,7 @@ export default function UpdatedSubscriptionPage() {
             >
               {cycle}
               {cycle === "yearly" && (
-                <span className="ml-1.5 text-xs font-bold text-[#22C55E]">Save 2mo</span>
+                <span className="ml-1.5 text-xs font-bold text-[#22C55E]">{say("ui.save2mo")}</span>
               )}
             </button>
           ))}
@@ -147,7 +150,7 @@ export default function UpdatedSubscriptionPage() {
       </div>
 
       <div className="mb-12 grid grid-cols-1 items-start gap-6 md:grid-cols-3">
-        {PLANS.map((plan) => {
+        {PLANS(say).map((plan) => {
           const isGrowth = plan.id === "growth";
           const isBasic = plan.id === "basic";
           const paidPlan = plan.id === "free" ? null : plan.id;
@@ -173,7 +176,7 @@ export default function UpdatedSubscriptionPage() {
 
               {isCurrent && (
                 <div className="absolute right-4 top-4 rounded-full bg-[#22C55E] px-2.5 py-1 text-[10px] font-bold text-white">
-                  CURRENT
+                  {say("ui.current")}
                 </div>
               )}
 
@@ -199,10 +202,10 @@ export default function UpdatedSubscriptionPage() {
                 ) : isPaid ? (
                   billingCycle === "monthly" && introPrice ? (
                     <div>
-                      <div className="mb-1 text-[13px] font-semibold text-[#22C55E]">First month</div>
+                      <div className="mb-1 text-[13px] font-semibold text-[#22C55E]">{say("ui.firstMonth")}</div>
                       <div className="text-[40px] font-bold leading-none">{formatPrice(introPrice)}</div>
                       <div className="mt-1.5 text-xs text-[#64748B]">
-                        Then {formatPrice(getPlanPrice(paidPlan!, "monthly"))}/mo
+                        {say("ui.thenMo", { value: formatPrice(getPlanPrice(paidPlan!, "monthly")) })}
                       </div>
                     </div>
                   ) : (
@@ -214,7 +217,7 @@ export default function UpdatedSubscriptionPage() {
                         /{billingCycle === "yearly" ? "yr" : "mo"}
                         {billingCycle === "yearly" && yearlySavings > 0 && (
                           <span className="ml-2 text-xs font-semibold text-[#22C55E]">
-                            Save {pricing.currencySymbol}{Math.round(yearlySavings).toLocaleString("en-US")}
+                            {say("ui.save3", { currencySymbol: pricing.currencySymbol, value: Math.round(yearlySavings).toLocaleString("en-US") })}
                           </span>
                         )}
                       </div>
@@ -223,7 +226,7 @@ export default function UpdatedSubscriptionPage() {
                 ) : (
                   <div>
                     <div className="text-[40px] font-bold leading-none">{formatPrice(price)}</div>
-                    <div className="mt-1 text-sm text-[#64748B]">/forever</div>
+                    <div className="mt-1 text-sm text-[#64748B]">{say("ui.forever")}</div>
                   </div>
                 )}
               </div>
@@ -254,15 +257,15 @@ export default function UpdatedSubscriptionPage() {
                 type="button"
               >
                 {isCurrent ? (
-                  "Current Plan"
+                  say("ui.currentPlan2")
                 ) : processing === plan.id ? (
                   <>
                     <Loader2 className="h-4 w-4 animate-spin" />
-                    Redirecting...
+                    {say("ui.redirecting")}
                   </>
                 ) : isPaid && normalizedCurrentPlan !== "growth" ? (
                   <>
-                    Upgrade to {plan.name}
+                    {say("ui.upgradeTo", { name: plan.name })}
                     <ArrowRight className="h-4 w-4" />
                   </>
                 ) : (
@@ -278,9 +281,9 @@ export default function UpdatedSubscriptionPage() {
         className="flex flex-wrap items-center justify-between gap-6 bg-white p-6 md:p-8"
         style={{ borderRadius: 12, border: "1px solid #E2E8F0" }}
       >
-        <TrustItem icon={<ShieldCheck className="h-5 w-5 text-[#1D4ED8]" />} title="Secure Payments" text="Powered by Flutterwave" />
-        <TrustItem icon={<Clock className="h-5 w-5 text-[#22C55E]" />} title="Cancel Anytime" text="No questions asked" />
-        <TrustItem icon={<LifeBuoy className="h-5 w-5 text-[#1D4ED8]" />} title="Support" text="We are here to help" />
+        <TrustItem icon={<ShieldCheck className="h-5 w-5 text-[#1D4ED8]" />} title={say("ui.securePayments")} text={say("ui.poweredByFlutterwave")} />
+        <TrustItem icon={<Clock className="h-5 w-5 text-[#22C55E]" />} title={say("ui.cancelAnytime")} text={say("ui.noQuestionsAsked")} />
+        <TrustItem icon={<LifeBuoy className="h-5 w-5 text-[#1D4ED8]" />} title={say("ui.support")} text={say("ui.weAreHereToHelp")} />
       </div>
     </main>
   );

@@ -1,5 +1,8 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -37,7 +40,7 @@ const BTN_OUTLINE =
 function formatDate(value: string | null): string {
   if (!value) return "—";
   try {
-    return new Date(value).toLocaleDateString("en-US", {
+    return new Date(value).toLocaleDateString(dateLocale(), {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -47,16 +50,17 @@ function formatDate(value: string | null): string {
   }
 }
 
-function referralName(referral: ReferralListItem): string {
+function referralName(say: Translate, referral: ReferralListItem): string {
   return (
     referral.referredUser?.name ||
     referral.referredUser?.churchName ||
     referral.referredUser?.email ||
-    "Church Partner"
+    say("ui.churchPartner")
   );
 }
 
 export default function ReferralsPage() {
+  const say = useTranslations();
   const [data, setData] = useState<ReferralDashboardData | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -75,7 +79,7 @@ export default function ReferralsPage() {
       const result = await getReferrals();
       setData(result);
     } catch (err: any) {
-      setError(err?.message || "Failed to load referrals");
+      setError(err?.message || say("ui.failedToLoadReferrals"));
     } finally {
       setLoading(false);
     }
@@ -97,7 +101,7 @@ export default function ReferralsPage() {
       setCopied(kind);
       setTimeout(() => setCopied(null), 2000);
     } catch {
-      setError("Could not copy automatically. Please select and copy manually.");
+      setError(say("ui.couldNotCopyAutomaticallyPleaseSelectAnd"));
     }
   }
 
@@ -113,21 +117,21 @@ export default function ReferralsPage() {
     try {
       const res = await apiApplyReferralCode(clean);
       if (res.alreadyApplied) {
-        setApplySuccess("Referral code was already applied to your account.");
+        setApplySuccess(say("ui.referralCodeWasAlreadyAppliedToYour"));
       } else {
-        setApplySuccess(`Referral code ${clean} applied successfully! Bonus credits have been queued.`);
+        setApplySuccess(say("ui.referralCodeAppliedSuccessfullyBonusCreditsHave", { clean }));
       }
       setInputCode("");
       await loadData();
     } catch (err: any) {
-      setApplyError(err?.message || "Could not apply referral code. Please check the code and try again.");
+      setApplyError(err?.message || say("ui.couldNotApplyReferralCodePleaseCheck"));
     } finally {
       setApplyingCode(false);
     }
   }
 
   const shareMessage = useMemo(() => {
-    return `We use MakeChurchEazy for Sunday service presentation and offline scripture display. Sign up with our church invite link: ${shareLink}`;
+    return say("ui.weUseMakechurcheazyForSundayServicePresentation", { shareLink });
   }, [shareLink]);
 
   const whatsappUrl = useMemo(() => {
@@ -135,7 +139,7 @@ export default function ReferralsPage() {
   }, [shareMessage]);
 
   const mailtoUrl = useMemo(() => {
-    return `mailto:?subject=${encodeURIComponent("Join MakeChurchEazy for Church Presentations")}&body=${encodeURIComponent(shareMessage)}`;
+    return `mailto:?subject=${encodeURIComponent(say("ui.joinMakechurcheazyForChurchPresentations"))}&body=${encodeURIComponent(shareMessage)}`;
   }, [shareMessage]);
 
   if (loading) {
@@ -158,11 +162,11 @@ export default function ReferralsPage() {
       <div className="mx-auto w-full max-w-4xl p-6 md:p-8">
         <EmptyState
           icon={<Gift className="h-10 w-10 text-slate-400" />}
-          title="Referrals could not load"
+          title={say("ui.referralsCouldNotLoad")}
           description={error}
           action={
             <Button onClick={() => loadData()} variant="secondary">
-              Try Again
+              {say("ui.tryAgain2")}
             </Button>
           }
         />
@@ -171,25 +175,25 @@ export default function ReferralsPage() {
   }
 
   const stats = [
-    { label: "Total signups", value: String(data?.stats.totalSignups ?? 0), icon: Users, tile: "bg-brand-blue-tint text-brand-blue", number: "text-text-primary" },
-    { label: "Paid referrals", value: String(data?.stats.paidSignups ?? 0), icon: CheckCircle2, tile: "bg-emerald-50 text-emerald-600", number: "text-emerald-700" },
-    { label: "Pending", value: String(data?.stats.pendingSignups ?? 0), icon: Clock, tile: "bg-amber-50 text-amber-600", number: "text-amber-600" },
-    { label: "Conversion", value: `${data?.stats.conversionRate ?? 0}%`, icon: Percent, tile: "bg-brand-purple/10 text-brand-purple", number: "text-brand-purple" },
+    { label: say("ui.totalSignups"), value: String(data?.stats.totalSignups ?? 0), icon: Users, tile: "bg-brand-blue-tint text-brand-blue", number: "text-text-primary" },
+    { label: say("ui.paidReferrals"), value: String(data?.stats.paidSignups ?? 0), icon: CheckCircle2, tile: "bg-emerald-50 text-emerald-600", number: "text-emerald-700" },
+    { label: say("ui.pending"), value: String(data?.stats.pendingSignups ?? 0), icon: Clock, tile: "bg-amber-50 text-amber-600", number: "text-amber-600" },
+    { label: say("ui.conversion"), value: `${data?.stats.conversionRate ?? 0}%`, icon: Percent, tile: "bg-brand-purple/10 text-brand-purple", number: "text-brand-purple" },
   ];
-  const steps = ["Share your link", "A church signs up", "Earn credits when they upgrade"];
+  const steps = [say("ui.shareYourLink"), say("ui.aChurchSignsUp"), say("ui.earnCreditsWhenTheyUpgrade")];
   const recordCount = data?.referrals.length || 0;
 
   return (
     <div className="mx-auto w-full max-w-6xl space-y-6 p-4 pb-16 md:p-8">
       <header>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">Referrals &amp; invitations</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">{say("ui.referralsInvitations")}</h1>
           <span className="inline-flex items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-sm font-semibold text-emerald-700">
             <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-            Partner program active
+            {say("ui.partnerProgramActive")}
           </span>
         </div>
-        <p className="mt-1 text-base text-text-muted">Earn bonus AI credits when a church you invite upgrades to a paid plan.</p>
+        <p className="mt-1 text-base text-text-muted">{say("ui.earnBonusAiCreditsWhenAChurch")}</p>
       </header>
 
       {error && (
@@ -202,14 +206,14 @@ export default function ReferralsPage() {
       {/* Invite a church */}
       <section aria-labelledby="invite-heading" className="relative overflow-hidden rounded-2xl border border-brand-blue/15 bg-brand-blue-tint p-6 sm:p-8">
         <div className="relative max-w-xl">
-          <h2 id="invite-heading" className="text-3xl font-bold tracking-tight text-text-primary">Invite a church</h2>
-          <p className="mt-4 text-base text-text-secondary">Your referral code</p>
+          <h2 id="invite-heading" className="text-3xl font-bold tracking-tight text-text-primary">{say("ui.inviteAChurch")}</h2>
+          <p className="mt-4 text-base text-text-secondary">{say("ui.yourReferralCode")}</p>
           <div className="mt-2 inline-flex min-h-[56px] items-center justify-between gap-6 rounded-lg border border-border-subtle bg-surface px-5">
             <span className="font-mono text-2xl font-bold tracking-widest text-text-primary">{data?.code}</span>
             <button
               type="button"
               onClick={() => data?.code && copyValue(data.code, "code")}
-              aria-label="Copy referral code"
+              aria-label={say("ui.copyReferralCode")}
               className="flex h-9 w-9 items-center justify-center rounded-md text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue"
             >
               {copied === "code" ? <Check className="h-5 w-5 text-emerald-600" aria-hidden="true" /> : <Copy className="h-5 w-5" aria-hidden="true" />}
@@ -218,7 +222,7 @@ export default function ReferralsPage() {
           <div className="mt-5 flex flex-wrap gap-3">
             <button type="button" onClick={() => shareLink && copyValue(shareLink, "link")} className={BTN_PRIMARY}>
               {copied === "link" ? <Check className="h-5 w-5" aria-hidden="true" /> : <Copy className="h-5 w-5" aria-hidden="true" />}
-              {copied === "link" ? "Link copied" : "Copy invite link"}
+              {copied === "link" ? say("ui.linkCopied") : say("ui.copyInviteLink")}
             </button>
             <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className={BTN_OUTLINE}>
               <MessageCircle className="h-5 w-5 text-emerald-600" aria-hidden="true" />
@@ -226,7 +230,7 @@ export default function ReferralsPage() {
             </a>
             <a href={mailtoUrl} className={BTN_OUTLINE}>
               <Mail className="h-5 w-5" aria-hidden="true" />
-              Email
+              {say("ui.email")}
             </a>
           </div>
         </div>
@@ -250,7 +254,7 @@ export default function ReferralsPage() {
 
       {/* How it works */}
       <section aria-labelledby="how-heading" className={`${CARD} p-5 sm:p-6`}>
-        <h2 id="how-heading" className="text-xl font-bold tracking-tight text-text-primary">How it works</h2>
+        <h2 id="how-heading" className="text-xl font-bold tracking-tight text-text-primary">{say("ui.howItWorks")}</h2>
         <ol className="mt-4 flex flex-col gap-4 md:flex-row md:items-center">
           {steps.map((step, index) => (
             <li key={step} className="flex items-center gap-3 md:flex-1 md:last:flex-none">
@@ -263,7 +267,7 @@ export default function ReferralsPage() {
       </section>
 
       {/* Numbers */}
-      <section aria-label="Referral numbers">
+      <section aria-label={say("ui.referralNumbers")}>
         <dl className="grid grid-cols-2 gap-4 lg:grid-cols-4">
           {stats.map(({ label, value, icon: Icon, tile, number }) => (
             <div key={label} className={`${CARD} flex items-center gap-4 p-5`}>
@@ -283,8 +287,8 @@ export default function ReferralsPage() {
       <section aria-labelledby="activity-heading" className={`${CARD} overflow-hidden`}>
         <div className="flex items-start justify-between gap-4 border-b border-border-subtle p-5 sm:px-6">
           <div>
-            <h2 id="activity-heading" className="text-xl font-bold tracking-tight text-text-primary">Referral activity</h2>
-            <p className="mt-0.5 text-base text-text-muted">Live status of churches that joined through your invitation.</p>
+            <h2 id="activity-heading" className="text-xl font-bold tracking-tight text-text-primary">{say("ui.referralActivity")}</h2>
+            <p className="mt-0.5 text-base text-text-muted">{say("ui.liveStatusOfChurchesThatJoinedThrough")}</p>
           </div>
           <span className="shrink-0 rounded-full bg-elevated px-3 py-1 text-sm font-medium text-text-secondary">
             {recordCount} {recordCount === 1 ? "record" : "records"}
@@ -296,39 +300,39 @@ export default function ReferralsPage() {
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border-subtle bg-elevated/60 text-sm font-semibold text-text-secondary">
                 <tr>
-                  <th scope="col" className="px-6 py-3">Church</th>
-                  <th scope="col" className="px-4 py-3">Status</th>
-                  <th scope="col" className="px-4 py-3">Signed up</th>
-                  <th scope="col" className="px-4 py-3">Paid</th>
-                  <th scope="col" className="px-6 py-3 text-right">Plan</th>
+                  <th scope="col" className="px-6 py-3">{say("ui.church")}</th>
+                  <th scope="col" className="px-4 py-3">{say("ui.status")}</th>
+                  <th scope="col" className="px-4 py-3">{say("ui.signedUp")}</th>
+                  <th scope="col" className="px-4 py-3">{say("ui.paid")}</th>
+                  <th scope="col" className="px-6 py-3 text-right">{say("ui.plan4")}</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border-subtle text-text-secondary">
                 {data.referrals.map((referral) => (
                   <tr key={referral.id} className="hover:bg-elevated/50">
                     <td className="px-6 py-3.5">
-                      <div className="text-base font-semibold text-text-primary">{referralName(referral)}</div>
+                      <div className="text-base font-semibold text-text-primary">{referralName(say, referral)}</div>
                       <div className="text-sm text-text-muted">
                         {referral.referredUser?.churchName
                           ? `${referral.referredUser.churchName} • ${referral.referredUser.email || ""}`
-                          : referral.referredUser?.email || "Account created"}
+                          : referral.referredUser?.email || say("ui.accountCreated")}
                       </div>
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">
                       {referral.status === "paid" ? (
                         <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-sm font-semibold text-emerald-700">
                           <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                          Paid
+                          {say("ui.paid")}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-sm font-semibold text-amber-700">Signed up</span>
+                        <span className="inline-flex items-center rounded-full border border-amber-200 bg-amber-50 px-2.5 py-0.5 text-sm font-semibold text-amber-700">{say("ui.signedUp")}</span>
                       )}
                     </td>
                     <td className="whitespace-nowrap px-4 py-3.5">{formatDate(referral.createdAt)}</td>
                     <td className="whitespace-nowrap px-4 py-3.5">{referral.paidAt ? formatDate(referral.paidAt) : "—"}</td>
                     <td className="whitespace-nowrap px-6 py-3.5 text-right">
                       <span className="inline-flex items-center rounded bg-elevated px-2 py-0.5 text-sm font-semibold capitalize text-text-primary">
-                        {referral.paidPlan || referral.referredUser?.plan || "Free"}
+                        {referral.paidPlan || referral.referredUser?.plan || say("ui.free")}
                       </span>
                     </td>
                   </tr>
@@ -341,8 +345,8 @@ export default function ReferralsPage() {
             <span className="mx-auto mb-3 flex h-14 w-14 items-center justify-center rounded-lg bg-elevated text-text-secondary" aria-hidden="true">
               <UserPlus className="h-7 w-7" />
             </span>
-            <h3 className="text-xl font-bold text-text-primary">No referrals yet</h3>
-            <p className="mt-1 text-base text-text-muted">New signups will appear here.</p>
+            <h3 className="text-xl font-bold text-text-primary">{say("ui.noReferralsYet")}</h3>
+            <p className="mt-1 text-base text-text-muted">{say("ui.newSignupsWillAppearHere")}</p>
           </div>
         )}
       </section>
@@ -353,24 +357,23 @@ export default function ReferralsPage() {
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             <span className="inline-flex items-center gap-3 text-lg font-semibold text-text-primary">
               <CheckCircle2 className="h-7 w-7 text-emerald-600" aria-hidden="true" />
-              Linked to sponsor
+              {say("ui.linkedToSponsor")}
             </span>
             <span className="hidden h-6 w-px bg-border sm:block" aria-hidden="true" />
-            <span className="text-base text-text-secondary">Invited on {formatDate(data.referredBy.appliedAt)}</span>
+            <span className="text-base text-text-secondary">{say("ui.invitedOn", { value: formatDate(data.referredBy.appliedAt) })}</span>
             <button
               type="button"
               onClick={() => setShowSponsor((v) => !v)}
               aria-expanded={showSponsor}
               className="ml-auto inline-flex items-center gap-1 py-2 text-lg font-semibold text-brand-blue hover:underline focus-visible:outline-2 focus-visible:outline-brand-blue"
             >
-              View details
+              {say("ui.viewDetails")}
               <ChevronRight className={`h-5 w-5 transition-transform ${showSponsor ? "rotate-90" : ""}`} aria-hidden="true" />
             </button>
           </div>
           {showSponsor && (
             <p className="mt-2 border-t border-border-subtle pt-3 text-base text-text-secondary">
-              You were invited to MakeChurchEazy through a partner church referral with code{" "}
-              <span className="font-mono font-semibold text-text-primary">{data.referredBy.code}</span>.
+              {say.rich("ui.youWereInvitedToMakechurcheazyThroughA", { code: data.referredBy.code, c1: (chunks) => <span className="font-mono font-semibold text-text-primary">{chunks}</span> })}
             </p>
           )}
         </section>
@@ -378,9 +381,9 @@ export default function ReferralsPage() {
         <section className={`${CARD} p-5`}>
           <div className="flex flex-col justify-between gap-4 md:flex-row md:items-center">
             <div className="max-w-xl">
-              <h2 className="text-lg font-bold text-text-primary">Were you invited by another ministry?</h2>
+              <h2 className="text-lg font-bold text-text-primary">{say("ui.wereYouInvitedByAnotherMinistry")}</h2>
               <p className="mt-1 text-base text-text-muted">
-                If a church recommended MakeChurchEazy to you, enter their referral code to link accounts and receive bonus credits.
+                {say("ui.ifAChurchRecommendedMakechurcheazyToYou")}
               </p>
             </div>
             <form onSubmit={handleApplyCode} className="flex w-full items-center gap-2 md:w-auto">
@@ -390,12 +393,12 @@ export default function ReferralsPage() {
                 onChange={(e) => setInputCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ""))}
                 placeholder="e.g. MCEABC12"
                 maxLength={16}
-                aria-label="Referral code"
+                aria-label={say("ui.referralCode")}
                 className="h-12 w-full rounded-lg border border-border bg-surface px-3.5 font-mono text-base font-semibold uppercase tracking-wider text-text-primary outline-none placeholder:font-sans placeholder:font-normal placeholder:normal-case placeholder:text-text-muted focus-visible:border-brand-blue focus-visible:ring-2 focus-visible:ring-brand-blue/30 sm:w-52"
               />
               <button type="submit" disabled={applyingCode || !inputCode.trim()} className={`${BTN_PRIMARY} shrink-0 disabled:cursor-not-allowed disabled:opacity-50`}>
                 {applyingCode ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : <ArrowRight className="h-5 w-5" aria-hidden="true" />}
-                Apply code
+                {say("ui.applyCode")}
               </button>
             </form>
           </div>

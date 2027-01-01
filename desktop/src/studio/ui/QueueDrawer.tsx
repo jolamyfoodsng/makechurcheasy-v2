@@ -12,6 +12,7 @@
  * Queue (left) and Suggestions (right) are both always visible. Drag the top edge to make it
  * taller; the chevron collapses it to one row with the two counts.
  */
+import { useTranslation } from "react-i18next";
 import { useRef, useState, type DragEvent, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
 import { ArrowDown, ArrowUp, CalendarPlus, ChevronDown, ChevronUp, Eye, GripVertical, ListPlus, Play, Trash2, X } from "../../components/icons/NativeIcons";
 import type { VoiceBibleCandidate } from "../../services/voiceBibleTypes";
@@ -64,6 +65,7 @@ function readSplit(): number {
 }
 
 export default function QueueDrawer(props: QueueDrawerProps) {
+  const { t: tr } = useTranslation();
   const { open, onToggle, view, onView, queue, suggestions, recentSpeech, liveKey, previewKey } = props;
   const [dragFrom, setDragFrom] = useState<number | null>(null);
   const [dropAt, setDropAt] = useState<number | null>(null);
@@ -110,39 +112,39 @@ export default function QueueDrawer(props: QueueDrawerProps) {
         onContextMenu={(e) => {
           e.preventDefault();
           setMenu(menuAt(e, kind === "queue" ? [
-            { label: "Preview", icon: <Eye size={14} />, onSelect: () => props.onOpen(c) },
-            { label: "Project", icon: <Play size={14} />, onSelect: () => props.onProject(c) },
-            { label: "Add to Schedule", icon: <CalendarPlus size={14} />, onSelect: () => props.onSchedule(c) },
-            { label: "Move up", icon: <ArrowUp size={14} />, disabled: index === 0, divider: true, onSelect: () => props.onMove(index, index - 1) },
-            { label: "Move down", icon: <ArrowDown size={14} />, disabled: index >= queue.length - 1, onSelect: () => props.onMove(index, index + 1) },
-            { label: "Remove", icon: <Trash2 size={14} />, danger: true, divider: true, onSelect: () => props.onRemove(c) },
+            { label: tr("ui.preview"), icon: <Eye size={14} />, onSelect: () => props.onOpen(c) },
+            { label: tr("ui.project"), icon: <Play size={14} />, onSelect: () => props.onProject(c) },
+            { label: tr("ui.addToSchedule"), icon: <CalendarPlus size={14} />, onSelect: () => props.onSchedule(c) },
+            { label: tr("ui.moveUp"), icon: <ArrowUp size={14} />, disabled: index === 0, divider: true, onSelect: () => props.onMove(index, index - 1) },
+            { label: tr("ui.moveDown"), icon: <ArrowDown size={14} />, disabled: index >= queue.length - 1, onSelect: () => props.onMove(index, index + 1) },
+            { label: tr("ui.remove"), icon: <Trash2 size={14} />, danger: true, divider: true, onSelect: () => props.onRemove(c) },
           ] : [
-            { label: "Preview", icon: <Eye size={14} />, onSelect: () => props.onOpen(c) },
-            { label: "Project", icon: <Play size={14} />, onSelect: () => props.onProject(c) },
-            { label: "Add to Queue", icon: <ListPlus size={14} />, onSelect: () => props.onAddToQueue(c) },
-            { label: "Add to Schedule", icon: <CalendarPlus size={14} />, onSelect: () => props.onSchedule(c) },
+            { label: tr("ui.preview"), icon: <Eye size={14} />, onSelect: () => props.onOpen(c) },
+            { label: tr("ui.project"), icon: <Play size={14} />, onSelect: () => props.onProject(c) },
+            { label: tr("ui.addToQueue"), icon: <ListPlus size={14} />, onSelect: () => props.onAddToQueue(c) },
+            { label: tr("ui.addToSchedule"), icon: <CalendarPlus size={14} />, onSelect: () => props.onSchedule(c) },
           ]));
         }}
       >
         {kind === "queue" ? (
-          <span className="st-qrow__grip" title="Drag to reorder"><GripVertical size={14} /><span>{index + 1}</span></span>
+          <span className="st-qrow__grip" title={tr("ui.dragToReorder")}><GripVertical size={14} /><span>{index + 1}</span></span>
         ) : (
           <span className="st-qrow__grip st-qrow__grip--plain"><span>{Math.round(c.confidence * 100)}%</span></span>
         )}
-        <button type="button" className="st-qrow__main" onClick={() => props.onOpen(c)} onDoubleClick={() => props.onProject(c)} title="Click to open in the Bible reader · double-click to project">
-          <strong>{c.label}{kind === "queue" && props.newKeys?.has(key) && !isLive && <span className="st-tag st-tag--new">NEW</span>}{c.source === "fuzzy" && <span className="st-tag">Possible match</span>}{isLive && <span className="st-tag st-tag--live">LIVE</span>}</strong>
+        <button type="button" className="st-qrow__main" onClick={() => props.onOpen(c)} onDoubleClick={() => props.onProject(c)} title={tr("ui.clickToOpenInTheBibleReader")}>
+          <strong>{c.label}{kind === "queue" && props.newKeys?.has(key) && !isLive && <span className="st-tag st-tag--new">NEW</span>}{c.source === "fuzzy" && <span className="st-tag">{tr("ui.possibleMatch")}</span>}{isLive && <span className="st-tag st-tag--live">LIVE</span>}</strong>
           <span className="st-qrow__text">{c.snippet}</span>
           {kind === "suggestion" && <span className="st-qrow__why">{suggestionReason(c, recentSpeech)}</span>}
         </button>
         <div className="st-qrow__actions">
           {kind === "suggestion" && (
             <>
-              <button type="button" className="st-chip" onClick={() => props.onAddToQueue(c)} title="Add to the Queue" aria-label={`Add ${c.label} to the Queue`}><ListPlus size={13} /> <span className="st-qrow__lbl">Queue</span></button>
+              <button type="button" className="st-chip" onClick={() => props.onAddToQueue(c)} title={tr("ui.addToTheQueue")} aria-label={tr("ui.addToTheQueue2", { label: c.label })}><ListPlus size={13} /> <span className="st-qrow__lbl">{tr("ui.queue")}</span></button>
             </>
           )}
-          <button type="button" className="st-project" onClick={() => props.onProject(c)} title="Show on the screen now" aria-label={`Project ${c.label}`}><Play size={13} /> <span className="st-qrow__lbl">Project</span></button>
+          <button type="button" className="st-project" onClick={() => props.onProject(c)} title={tr("ui.showOnTheScreenNow")} aria-label={tr("ui.project3", { label: c.label })}><Play size={13} /> <span className="st-qrow__lbl">{tr("ui.project")}</span></button>
           {kind === "queue" && (
-            <button type="button" className="st-chip st-chip--icon" onClick={() => props.onRemove(c)} aria-label={`Remove ${c.label}`} title="Remove from the Queue"><X size={13} /></button>
+            <button type="button" className="st-chip st-chip--icon" onClick={() => props.onRemove(c)} aria-label={tr("ui.remove2", { label: c.label })} title={tr("ui.removeFromTheQueue")}><X size={13} /></button>
           )}
         </div>
       </div>
@@ -155,16 +157,16 @@ export default function QueueDrawer(props: QueueDrawerProps) {
           ref={colsRef}
           style={props.embedded ? { gridTemplateRows: `minmax(0, ${split}fr) 10px minmax(0, ${100 - split}fr)` } : undefined}
         >
-          <div className="st-dcol" aria-label="Queue">
+          <div className="st-dcol" aria-label={tr("ui.queue")}>
             <div className="st-dcol__head">
-              <strong>Queue</strong>
+              <strong>{tr("ui.queue")}</strong>
               <span className="st-count">{queue.length}</span>
-              <span className="st-dcol__sub">what the pastor said</span>
-              {queue.length > 0 && <button type="button" className="st-linkbtn" onClick={props.onClear}>Clear queue</button>}
+              <span className="st-dcol__sub">{tr("ui.whatThePastorSaid")}</span>
+              {queue.length > 0 && <button type="button" className="st-linkbtn" onClick={props.onClear}>{tr("ui.clearQueue")}</button>}
             </div>
             <div className="st-dcol__list">
               {queue.length === 0 && (
-                <div className="st-empty">References the pastor mentions land here. You can also right-click a verse → Add to Queue.</div>
+                <div className="st-empty">{tr("ui.referencesThePastorMentionsLandHereYou")}</div>
               )}
               {queue.map((c, i) => row(c, i, "queue"))}
             </div>
@@ -174,8 +176,8 @@ export default function QueueDrawer(props: QueueDrawerProps) {
               className="st-qsplit"
               role="separator"
               aria-orientation="horizontal"
-              aria-label="Make Queue or Suggestions taller"
-              title="Drag up or down to resize (double-click to reset)"
+              aria-label={tr("ui.makeQueueOrSuggestionsTaller")}
+              title={tr("ui.dragUpOrDownToResizeDouble")}
               onPointerDown={(e) => { if (e.button !== 0) return; e.preventDefault(); dragging.current = true; e.currentTarget.setPointerCapture(e.pointerId); document.documentElement.classList.add("st-resizing"); }}
               onPointerMove={moveSplit}
               onPointerUp={endSplit}
@@ -183,15 +185,15 @@ export default function QueueDrawer(props: QueueDrawerProps) {
               onDoubleClick={() => { setSplit(50); try { localStorage.setItem(SPLIT_KEY, "50"); } catch { /* not saved */ } }}
             />
           )}
-          <div className="st-dcol" aria-label="Suggestions">
+          <div className="st-dcol" aria-label={tr("ui.suggestions")}>
             <div className="st-dcol__head">
-              <strong>Suggestions</strong>
+              <strong>{tr("ui.suggestions")}</strong>
               <span className="st-count">{suggestions.length}</span>
-              <span className="st-dcol__sub">never shown on the screen by themselves</span>
+              <span className="st-dcol__sub">{tr("ui.neverShownOnTheScreenByThemselves")}</span>
             </div>
             <div className="st-dcol__list">
               {suggestions.length === 0 && (
-                <div className="st-empty">While Verse AI listens, verses that fit the sermon show up here.</div>
+                <div className="st-empty">{tr("ui.whileVerseAiListensVersesThatFit")}</div>
               )}
               {suggestions.map((c, i) => row(c, i, "suggestion"))}
             </div>
@@ -209,24 +211,24 @@ export default function QueueDrawer(props: QueueDrawerProps) {
   }
 
   return (
-    <section className={`st-drawer${open ? " is-open" : ""}`} aria-label="Verse AI and broadcast graphics">
+    <section className={`st-drawer${open ? " is-open" : ""}`} aria-label={tr("ui.verseAiAndBroadcastGraphics")}>
       <div className="st-drawer__head">
         <div className="st-drawer__counts" role="tablist">
           {!props.hideVerseAi && (
             <button type="button" role="tab" aria-selected={view === "verseai"} className={`st-drawer__count${view === "verseai" ? " is-on" : ""}`} onClick={() => onView("verseai")}>
-              Verse AI <span className="st-count">{queue.length + suggestions.length}</span>
+              {tr("ui.verseAi")} <span className="st-count">{queue.length + suggestions.length}</span>
             </button>
           )}
           {!props.hideGraphics && (
             <button type="button" role="tab" aria-selected={view === "graphics"} className={`st-drawer__count${view === "graphics" ? " is-on" : ""}`} onClick={() => onView("graphics")}>
-              Broadcast graphics {props.graphicLive && <span className="st-drawer__live" title="A graphic is on the screen" />}
+              {tr("ui.broadcastGraphics")} {props.graphicLive && <span className="st-drawer__live" title={tr("ui.aGraphicIsOnTheScreen")} />}
             </button>
           )}
         </div>
         <span className="st-drawer__hint">
-          {view === "verseai" ? "Click to open in the reader · Project shows it now · drag to reorder" : view === "mine" ? "Graphics you edited and saved: view, edit or project them" : "Preview a template, edit it, then Project it on top of the screen"}
+          {view === "verseai" ? tr("ui.clickToOpenInTheReaderProject") : view === "mine" ? tr("ui.graphicsYouEditedAndSavedViewEdit") : tr("ui.previewATemplateEditItThenProject")}
         </span>
-        <button type="button" className="st-iconbtn" onClick={onToggle} aria-label={open ? "Collapse" : "Expand"} title={open ? "Collapse" : "Expand"}>
+        <button type="button" className="st-iconbtn" onClick={onToggle} aria-label={open ? tr("ui.collapse") : tr("ui.expand")} title={open ? tr("ui.collapse") : tr("ui.expand")}>
           {open ? <ChevronDown size={16} /> : <ChevronUp size={16} />}
         </button>
       </div>

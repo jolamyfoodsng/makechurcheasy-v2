@@ -1,4 +1,6 @@
 /** VersePreview.tsx — the verse about to go out, and the ways to correct it. */
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { BookOpen, ChevronLeft, ChevronRight, Eye } from "../icons/NativeIcons";
 import { useInstalledTranslations } from "../../dock/useInstalledTranslations";
@@ -16,6 +18,7 @@ export default function VersePreview({ verse, held, manual, waiting, defaultTran
   onShowWaiting: () => void;
   onRelease: () => void;
 }) {
+  const { t: tr } = useTranslation();
   const installed = useInstalledTranslations();
   const [typed, setTyped] = useState("");
   const [problem, setProblem] = useState("");
@@ -34,7 +37,7 @@ export default function VersePreview({ verse, held, manual, waiting, defaultTran
     resolveScriptureProjection(verse, translation)
       .then((full) => { if (!cancelled) setPassage({ key, text: full.snippet || verse.snippet, missing: "" }); })
       .catch((err) => {
-        if (!cancelled) setPassage({ key, text: verse.snippet, missing: err instanceof Error ? err.message : "This verse could not be loaded." });
+        if (!cancelled) setPassage({ key, text: verse.snippet, missing: err instanceof Error ? err.message : i18n.t("ui.thisVerseCouldNotBeLoaded") });
       });
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -50,7 +53,7 @@ export default function VersePreview({ verse, held, manual, waiting, defaultTran
       onChoose(next, true);
       return true;
     } catch (err) {
-      if (mine === request.current) setProblem(err instanceof Error ? err.message : "That verse could not be loaded.");
+      if (mine === request.current) setProblem(err instanceof Error ? err.message : i18n.t("ui.thatVerseCouldNotBeLoaded"));
       return false;
     }
   };
@@ -64,7 +67,7 @@ export default function VersePreview({ verse, held, manual, waiting, defaultTran
     <section className="vai-panel vai-preview" aria-labelledby="vai-preview-title">
       <header className="vai-panel__head">
         <Eye size={16} aria-hidden="true" />
-        <h2 id="vai-preview-title">Preview</h2>
+        <h2 id="vai-preview-title">{tr("ui.preview")}</h2>
       </header>
 
       <form className="vai-find" onSubmit={(event) => void submit(event)}>
@@ -72,37 +75,37 @@ export default function VersePreview({ verse, held, manual, waiting, defaultTran
           className="vai-input"
           value={typed}
           onChange={(event) => { setTyped(event.target.value); setProblem(""); }}
-          placeholder="Wrong verse? Type John 3:16"
-          aria-label="Type a Bible reference"
+          placeholder={tr("ui.wrongVerseTypeJohn316")}
+          aria-label={tr("ui.typeABibleReference")}
           aria-invalid={Boolean(problem)}
           aria-describedby={problem ? "vai-find-problem" : undefined}
         />
-        <button type="submit" className="app-btn" disabled={!typed.trim()}>Show</button>
+        <button type="submit" className="app-btn" disabled={!typed.trim()}>{tr("ui.show")}</button>
       </form>
       {problem && <p id="vai-find-problem" className="vai-note vai-note--error" role="alert">{problem}</p>}
 
       {!verse ? (
         <div className="vai-empty">
           <BookOpen size={26} aria-hidden="true" />
-          <h3>No verse yet</h3>
-          <p>Detected verses show here. You can also type a reference above.</p>
+          <h3>{tr("ui.noVerseYet")}</h3>
+          <p>{tr("ui.detectedVersesShowHereYouCanAlso")}</p>
         </div>
       ) : (
         <div className="vai-preview__body">
           <div className="vai-preview__title">
             <h3>{verse.label}</h3>
-            {!manual && <span className="vai-verse__score">{Math.round(verse.confidence * 100)}% match</span>}
+            {!manual && <span className="vai-verse__score">{Math.round(verse.confidence * 100)}{tr("ui.match")}</span>}
           </div>
           <div className="vai-preview__tools">
             <button type="button" className="app-btn" onClick={() => void change(() => stepVerse({ ...verse, translation }, -1))}>
-              <ChevronLeft size={14} /> Previous
+              <ChevronLeft size={14} /> {tr("ui.previous")}
             </button>
             <button type="button" className="app-btn" onClick={() => void change(() => stepVerse({ ...verse, translation }, 1))}>
-              Next <ChevronRight size={14} />
+              {tr("ui.next")} <ChevronRight size={14} />
             </button>
             <select
               className="vai-input"
-              aria-label="Bible version"
+              aria-label={tr("ui.bibleVersion")}
               value={translation}
               onChange={(event) => {
                 const next = event.target.value;
@@ -114,8 +117,8 @@ export default function VersePreview({ verse, held, manual, waiting, defaultTran
           </div>
           {(waiting || held) && (
             <div className="vai-held">
-              <span>{waiting ? <>Just heard: <strong>{waiting.label}</strong></> : "Holding this verse. New verses will not replace it."}</span>
-              <button type="button" className="app-btn" onClick={waiting ? onShowWaiting : onRelease}>{waiting ? "Show it" : "Follow new verses"}</button>
+              <span>{waiting ? <>{tr("ui.justHeard")} <strong>{waiting.label}</strong></> : tr("ui.holdingThisVerseNewVersesWillNot")}</span>
+              <button type="button" className="app-btn" onClick={waiting ? onShowWaiting : onRelease}>{waiting ? tr("ui.showIt") : tr("ui.followNewVerses")}</button>
             </div>
           )}
           {passage.key === key && passage.missing && <p className="vai-note vai-note--error" role="alert">{passage.missing}</p>}

@@ -6,6 +6,7 @@
  * update immediately through the shared event bus.
  */
 
+import { useTranslation } from "react-i18next";
 import { Zap, CloudOff } from "./icons/NativeIcons";
 import { useEffect, useRef, useState } from "react";
 import {
@@ -34,16 +35,18 @@ const BACKGROUND_REFRESH_MS = 10 * 60 * 1000;
 const LOW_MINUTES = 10;
 
 function PendingBadge({ count }: { count: number }) {
+  const { t: tr } = useTranslation();
   if (count <= 0) return null;
   return (
-    <span className="credits-pill__pending" title="These will be counted when you are back online">
+    <span className="credits-pill__pending" title={tr("ui.theseWillBeCountedWhenYouAre")}>
       <CloudOff size={12} aria-hidden="true" />
-      {count} waiting to sync
+      {count} {tr("ui.waitingToSync")}
     </span>
   );
 }
 
 export default function CreditsDisplay({ refreshKey, userId, sessionCreditsUsed = 0 }: CreditsDisplayProps) {
+  const { t: tr } = useTranslation();
   const [balance, setBalance] = useState<number>(0);
   const [isUnlimited, setIsUnlimited] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
@@ -135,9 +138,9 @@ export default function CreditsDisplay({ refreshKey, userId, sessionCreditsUsed 
 
   if (isUnlimited) {
     return (
-      <div className="credits-pill" title="Your plan includes unlimited Verse AI time">
+      <div className="credits-pill" title={tr("ui.yourPlanIncludesUnlimitedVerseAiTime")}>
         <Zap size={14} aria-hidden="true" />
-        <span>Unlimited credits</span>
+        <span>{tr("ui.unlimitedCredits")}</span>
         <PendingBadge count={pendingCount} />
       </div>
     );
@@ -152,21 +155,21 @@ export default function CreditsDisplay({ refreshKey, userId, sessionCreditsUsed 
   return (
     <div
       className={`credits-pill${empty ? " credits-pill--empty" : low ? " credits-pill--low" : ""}`}
-      title={`About ${formatAiTime(minutes)} of Verse AI time left`}
+      title={tr("ui.aboutOfVerseAiTimeLeft", { value: formatAiTime(minutes) })}
     >
       <Zap size={14} aria-hidden="true" />
       <span role={low || empty ? "status" : undefined}>
         {loading
-          ? "Checking credits…"
+          ? tr("ui.checkingCredits")
           : empty
-            ? "No credits left"
+            ? tr("ui.noCreditsLeft")
             : low
-              ? `About ${formatAiTime(minutes)} left`
-              : `${credits} credit${credits === 1 ? "" : "s"}`}
+              ? tr("ui.aboutLeft", { value: formatAiTime(minutes) })
+              : tr("ui.creditsCount", { number: credits })}
       </span>
       <PendingBadge count={pendingCount} />
       {(low || empty) && (
-        <button type="button" className="app-btn" onClick={() => void openExternalUrl(getDashboardUrl("/credits"))}>Add credits</button>
+        <button type="button" className="app-btn" onClick={() => void openExternalUrl(getDashboardUrl("/credits"))}>{tr("ui.addCredits")}</button>
       )}
     </div>
   );

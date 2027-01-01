@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import {
   getDesktopConfig,
   readDesktopConfigCache,
@@ -399,7 +400,7 @@ function mapDesktopConfigToAppSettings(config: DesktopConfig): AppVersionSetting
     emergencyLockDelay: config.appUpdates.emergencyLockDelay ?? 0,
     minimumSupportedVersion: config.appUpdates.minimumSupportedVersion ?? "",
     gracePeriodHours: config.appUpdates.gracePeriodHours ?? 0,
-    updateMessage: config.appUpdates.updateMessage ?? "A newer version is required.",
+    updateMessage: config.appUpdates.updateMessage ?? i18n.t("ui.aNewerVersionIsRequired"),
     latestVersion:
       config.appUpdates.latestVersion ??
       config.appUpdates.minimumSupportedVersion ??
@@ -408,7 +409,7 @@ function mapDesktopConfigToAppSettings(config: DesktopConfig): AppVersionSetting
       (!config.appUpdates.emergencyLock && config.security.maintenanceMode && config.security.maintenanceMessage?.trim())
         ? config.security.maintenanceMessage.trim()
         : config.appUpdates.emergencyLockMessage ??
-      "MakeChurchEazy is temporarily unavailable due to emergency maintenance.",
+      i18n.t("ui.makechurcheazyIsTemporarilyUnavailableDueToEmergency"),
     windowsDownloadUrl: config.appUpdates.windowsDownloadUrl ?? "",
     macDownloadUrl: config.appUpdates.macDownloadUrl ?? "",
     linuxDownloadUrl: config.appUpdates.linuxDownloadUrl ?? "",
@@ -443,7 +444,7 @@ export function getPolicyUpdateNotice(
     currentVersion: version,
     downloadUrl: getDownloadUrlForCurrentPlatform(settings),
     releaseNotesUrl: settings.releaseNotesUrl,
-    message: settings.updateMessage || `A newer version of MakeChurchEazy (v${settings.latestVersion}) is available.`,
+    message: settings.updateMessage || i18n.t("ui.aNewerVersionOfMakechurcheazyVIs", { latestVersion: settings.latestVersion }),
   };
 }
 
@@ -621,7 +622,7 @@ export function getForcedUpdateState(
       lockAt,
       updateMessage:
         settings.emergencyLockMessage ||
-        "MakeChurchEazy is temporarily unavailable due to emergency maintenance.",
+        i18n.t("ui.makechurcheazyIsTemporarilyUnavailableDueToEmergency"),
       currentVersion: ver,
       downloadUrl,
       releaseNotesUrl: settings.releaseNotesUrl,
@@ -734,10 +735,10 @@ export function getLiveCountdown(
 
 /** "6 days left", "23h 10m left", "42m left". Used by the top-right chip. */
 export function formatTimeLeft(hours: number): string {
-  if (hours <= 0) return "Update required";
+  if (hours <= 0) return i18n.t("ui.updateRequired2");
   if (hours > FINAL_DAY_HOURS) {
     const days = Math.ceil(hours / 24);
-    return `${days} day${days === 1 ? "" : "s"} left`;
+    return i18n.t("ui.updateDaysLeft", { count: days });
   }
   if (hours >= 1) {
     const h = Math.floor(hours);
@@ -801,7 +802,7 @@ export async function installLatestUpdate(
 ): Promise<void> {
   if (import.meta.env.DEV) {
     throw new Error(
-      "Updates can't be installed from a development build. Use the installed app to test this.",
+      i18n.t("ui.updatesCanTBeInstalledFromA"),
     );
   }
   const { checkForUpdate, downloadAndInstallVerifiedUpdate } = await import("./updateService");
@@ -809,8 +810,8 @@ export async function installLatestUpdate(
   if (!result.available || !result.update) {
     throw new Error(
       result.error
-        ? `Couldn't get the update: ${result.error}`
-        : "The new version isn't published yet. Please try again in a few minutes.",
+        ? i18n.t("ui.couldnTGetTheUpdate", { error: result.error })
+        : i18n.t("ui.theNewVersionIsnTPublishedYet"),
     );
   }
   await downloadAndInstallVerifiedUpdate(result.update, onProgress, onStatusChange);

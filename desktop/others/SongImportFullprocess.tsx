@@ -1,4 +1,6 @@
 import { createPortal } from "react-dom";
+import i18n from "i18next";
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlertCircle,
@@ -37,6 +39,7 @@ import type {
   SmartImportSectionDraft,
   SmartImportSongDraft,
 } from "../src/worship/smartImportTypes";
+import { englishOf } from "../src/i18n/englishOf";
 import "./SongimportFullprocess.css";
 
 type ImportStep = "pick" | "review" | "importing" | "done";
@@ -82,12 +85,12 @@ function toSectionDrafts(lyrics: string): SmartImportSectionDraft[] {
 }
 
 function defaultSongTitle(sourceName: string, index = 0): string {
-  const base = sourceName.replace(/\.[^.]+$/, "").trim() || "Imported Song";
+  const base = sourceName.replace(/\.[^.]+$/, "").trim() || i18n.t("ui.impUntitled");
   return index > 0 ? `${base} ${index + 1}` : base;
 }
 
 function titleCountLabel(count: number): string {
-  return `${count} song${count === 1 ? "" : "s"}`;
+  return i18n.t("ui.impSongs", { count });
 }
 
 function compactNumberRanges(values: number[]): string[] {
@@ -121,7 +124,7 @@ function compactNumberRanges(values: number[]): string[] {
 }
 
 function summarizeImportedTitles(titles: string[]): string {
-  if (titles.length === 0) return "No songs were imported.";
+  if (titles.length === 0) return i18n.t("ui.impNoSongs");
 
   const hymnNumbers = titles
     .map((title) => title.match(/\bhymn\s+(\d+)\b/i)?.[1])
@@ -133,12 +136,14 @@ function summarizeImportedTitles(titles: string[]): string {
     const ranges = compactNumberRanges(hymnNumbers);
     const visibleRanges = ranges.slice(0, 8);
     const hiddenRangeCount = ranges.length - visibleRanges.length;
-    return `Hymns ${visibleRanges.join(", ")}${hiddenRangeCount > 0 ? `, +${hiddenRangeCount} more range${hiddenRangeCount === 1 ? "" : "s"}` : ""}`;
+    return i18n.t("ui.impHymns", {
+      list: `${visibleRanges.join(", ")}${hiddenRangeCount > 0 ? `, ${i18n.t("ui.impMore", { count: hiddenRangeCount })}` : ""}`,
+    });
   }
 
   const visibleTitles = titles.slice(0, 5);
   const hiddenCount = titles.length - visibleTitles.length;
-  return `${visibleTitles.join(", ")}${hiddenCount > 0 ? `, +${hiddenCount} more` : ""}`;
+  return `${visibleTitles.join(", ")}${hiddenCount > 0 ? `, ${i18n.t("ui.impMore", { count: hiddenCount })}` : ""}`;
 }
 
 function sanitizeDraftsForImport(drafts: EditableImportSongDraft[]): SmartImportSongDraft[] {
@@ -167,18 +172,20 @@ export default function SongImportFullprocess({
   onImported,
   saveBatch,
 }: SongImportFullprocessProps) {
+  const { t: tr } = useTranslation();
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [step, setStep] = useState<ImportStep>("pick");
   const [sourceMode, setSourceMode] = useState<SourceMode>("file");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [pastedText, setPastedText] = useState("");
-  const [sourceName, setSourceName] = useState("Imported Document");
+  const [sourceName, setSourceName] = useState(() => tr("ui.impImportedDocument"));
   const [drafts, setDrafts] = useState<EditableImportSongDraft[]>([]);
   const [activeSongId, setActiveSongId] = useState<string | null>(null);
   const [quality, setQuality] = useState<ExtractedTextQuality | null>(null);
   const [warnings, setWarnings] = useState<string[]>([]);
   const [error, setError] = useState("");
-  const [loadingLabel, setLoadingLabel] = useState("Preparing import...");
+  const [loadingLabel, setLoadingLabel] = useState(() => tr("ui.impPreparing"));
+  const [savingSongs, setSavingSongs] = useState(false);
   const [importProgress, setImportProgress] = useState({ saved: 0, total: 0 });
   const [importedTitles, setImportedTitles] = useState<string[]>([]);
 
@@ -205,13 +212,13 @@ export default function SongImportFullprocess({
     setStep("pick");
     setSelectedFile(null);
     setPastedText("");
-    setSourceName("Imported Document");
+    setSourceName(tr("ui.impImportedDocument"));
     setDrafts([]);
     setActiveSongId(null);
     setQuality(null);
     setWarnings([]);
     setError("");
-    setLoadingLabel("Preparing import...");
+    setLoadingLabel(tr("ui.impPreparing"));
     setImportProgress({ saved: 0, total: 0 });
     setImportedTitles([]);
   };
@@ -222,12 +229,13 @@ export default function SongImportFullprocess({
 
     try {
       setStep("importing");
-      setLoadingLabel("Extracting text...");
+      setSavingSongs(false);
+      setLoadingLabel(tr("ui.impExtracting"));
 
       const fileToProcess = fileOverride ?? selectedFile;
       const resolvedSourceName = sourceMode === "file"
-        ? fileToProcess?.name || "Imported Document"
-        : "Pasted Lyrics";
+        ? fileToProcess?.name || tr("ui.impImportedDocument")
+        : tr("ui.impPastedLyrics");
 
       const nextWarnings: string[] = [];
       let normalizedText = "";
@@ -236,37 +244,37 @@ export default function SongImportFullprocess({
       if (sourceMode === "file") {
         try {
           if (!fileToProcess) {
-            throw new Error("Choose a document before starting the import.");
+            throw new Error(tr("ui.impChooseFirst"));
           }
           const rawText = await extractTextFromFile(fileToProcess);
           normalizedText = normalizeExtractedLyricsText(rawText);
           if (normalizedText.trim()) {
             textQuality = assessExtractedTextQuality(normalizedText);
             if (!textQuality.usable) {
-              nextWarnings.push("The extracted text looks noisy. Review titles and lyrics carefully before importing.");
+              nextWarnings.push(tr("ui.impNoisyFile"));
             }
           } else {
-            throw new Error("No readable text was extracted locally. Try a clearer PDF, DOCX, or PPTX, or paste the lyrics text.");
+            throw new Error(tr("ui.impNoReadable"));
           }
         } catch (extractError) {
           const message = extractError instanceof Error ? extractError.message : String(extractError);
-          throw new Error(`Local text extraction failed: ${message}`);
+          throw new Error(tr("ui.impExtractionFailed", { message }));
         }
       } else {
         normalizedText = normalizeExtractedLyricsText(pastedText);
         if (!normalizedText.trim()) {
-          throw new Error("Paste readable lyrics before importing.");
+          throw new Error(tr("ui.impPasteReadable"));
         }
         textQuality = assessExtractedTextQuality(normalizedText);
         if (!textQuality.usable) {
-          nextWarnings.push("The pasted text looks noisy. Review titles and lyrics carefully before importing.");
+          nextWarnings.push(tr("ui.impNoisyText"));
         }
       }
 
       setQuality(textQuality);
       setSourceName(resolvedSourceName);
 
-      setLoadingLabel("Structuring songs locally...");
+      setLoadingLabel(tr("ui.impStructuring"));
       setImportProgress({ saved: 0, total: 0 });
 
       let processedSongs: SmartImportSongDraft[] = [];
@@ -286,19 +294,19 @@ export default function SongImportFullprocess({
         const message = localError instanceof Error ? localError.message : String(localError);
         const fallbackDrafts = buildFallbackDraft(normalizedText, resolvedSourceName);
         if (fallbackDrafts.length === 0) {
-          throw new Error(`Local import failed: ${message}`);
+          throw new Error(tr("ui.impLocalFailed", { message }));
         }
         processedSongs = fallbackDrafts;
-        nextWarnings.push("Automatic song structuring was unavailable. The document was opened as editable text for review.");
+        nextWarnings.push(tr("ui.impOpenedAsText"));
       }
 
       if (processedSongs.length === 0) {
-        throw new Error("No songs were detected. Try another document or paste readable lyrics.");
+        throw new Error(tr("ui.impNoneDetected"));
       }
 
       const editableDrafts = processedSongs.map((draft) => ({
         ...draft,
-        enabled: !draft.warnings.some((warning) => warning.includes("not fully recovered")),
+        enabled: !draft.warnings.some((warning) => englishOf(warning).includes("not fully recovered")),
         title: draft.title.trim() || defaultSongTitle(resolvedSourceName),
         sections: draft.sections.length > 0 ? draft.sections : toSectionDrafts(normalizedText),
       }));
@@ -327,13 +335,14 @@ export default function SongImportFullprocess({
 
     const sanitizedDrafts = sanitizeDraftsForImport(drafts);
     if (sanitizedDrafts.length === 0) {
-      setError("Select at least one song with a title and lyrics before importing.");
+      setError(tr("ui.impSelectOne"));
       return;
     }
 
     try {
       setStep("importing");
-      setLoadingLabel("Saving songs to your worship library...");
+      setSavingSongs(true);
+      setLoadingLabel(tr("ui.impSaving"));
       setImportProgress({ saved: 0, total: sanitizedDrafts.length });
 
       const imported = await importSmartSongs(
@@ -412,15 +421,15 @@ export default function SongImportFullprocess({
         }}
         role="dialog"
         aria-modal="true"
-        aria-label="Bulk import songs"
+        aria-label={tr("ui.impBulkTitle")}
         onMouseDown={(event) => event.stopPropagation()}
       >
         <header className="song-import-modal__header">
           <div>
-            <p className="song-import-modal__eyebrow">Worship</p>
-            <h2>Bulk Import Songs</h2>
+            <p className="song-import-modal__eyebrow">{tr("dashboard.feature.worship")}</p>
+            <h2>{tr("ui.impBulkTitle")}</h2>
             <p className="song-import-modal__description">
-              Import a hymn book as separate songs, then review the titles, numbers, and lyrics.
+              {tr("ui.impBulkHint")}
             </p>
           </div>
 
@@ -430,18 +439,18 @@ export default function SongImportFullprocess({
                 type="button"
                 className="song-import-btn song-import-btn--secondary"
                 onClick={handleReset}
-                title="Start over"
+                title={tr("ui.startOver")}
               >
                 <RefreshCcw size={16} />
-                Start Over
+                {tr("ui.startOver")}
               </button>
             )}
             <button
               type="button"
               className="song-import-modal__close"
               onClick={onClose}
-              title="Close"
-              aria-label="Close bulk import"
+              title={tr("worship.bulkImport.close")}
+              aria-label={tr("ui.impCloseBulk")}
               disabled={step === "importing"}
             >
               <X size={18} />
@@ -450,10 +459,10 @@ export default function SongImportFullprocess({
         </header>
 
         <div className="song-import-steps">
-          <div className={`song-import-step${step === "pick" ? " is-active" : ""}`}>1. Pick</div>
-          <div className={`song-import-step${step === "review" ? " is-active" : ""}`}>2. Review</div>
-          <div className={`song-import-step${step === "importing" ? " is-active" : ""}`}>3. Import</div>
-          <div className={`song-import-step${step === "done" ? " is-active" : ""}`}>4. Done</div>
+          <div className={`song-import-step${step === "pick" ? " is-active" : ""}`}>{tr("ui.impStep1")}</div>
+          <div className={`song-import-step${step === "review" ? " is-active" : ""}`}>{tr("ui.impStep2")}</div>
+          <div className={`song-import-step${step === "importing" ? " is-active" : ""}`}>{tr("ui.impStep3")}</div>
+          <div className={`song-import-step${step === "done" ? " is-active" : ""}`}>{tr("ui.impStep4")}</div>
         </div>
 
         {error && (
@@ -473,7 +482,7 @@ export default function SongImportFullprocess({
                   onClick={() => setSourceMode("file")}
                 >
                   <FileUp size={16} />
-                  File Upload
+                  {tr("ui.impFileUpload")}
                 </button>
                 <button
                   type="button"
@@ -481,7 +490,7 @@ export default function SongImportFullprocess({
                   onClick={() => setSourceMode("text")}
                 >
                   <ClipboardPaste size={16} />
-                  Paste Text
+                  {tr("ui.impPasteText")}
                 </button>
               </div>
 
@@ -507,21 +516,21 @@ export default function SongImportFullprocess({
                     onChange={(event) => { handleFileSelected(event.target.files?.[0] ?? null); event.target.value = ""; }}
                   />
                   <Upload size={28} />
-                  <h3>{selectedFile ? selectedFile.name : "Choose a document or drop it here"}</h3>
+                  <h3>{selectedFile ? selectedFile.name : tr("ui.impDrop")}</h3>
                   <p>
                     {selectedFile
-                      ? `${getFileTypeLabel(selectedFile.name)} ready for extraction`
-                      : "PDF, Word (.docx), PowerPoint (.pptx), OpenDocument, HTML, Markdown, or text."}
+                      ? tr("ui.impReady", { type: getFileTypeLabel(selectedFile.name) })
+                      : tr("ui.impFormats")}
                   </p>
                 </div>
               ) : (
                 <div className="song-import-paste">
-                  <label htmlFor="song-import-text">Paste lyrics or hymn text</label>
+                  <label htmlFor="song-import-text">{tr("ui.impPasteLabel")}</label>
                   <textarea
                     id="song-import-text"
                     value={pastedText}
                     onChange={(event) => setPastedText(event.target.value)}
-                    placeholder="Paste one song or many songs here."
+                    placeholder={tr("ui.impPasteHint")}
                   />
                 </div>
               )}
@@ -533,8 +542,8 @@ export default function SongImportFullprocess({
                   <FileSearch size={18} />
                 </div>
                 <div>
-                  <h3>What happens next</h3>
-                  <p>Text is extracted, songs are detected, then you review titles and lyrics before anything is saved.</p>
+                  <h3>{tr("ui.impNext")}</h3>
+                  <p>{tr("ui.impNextHint")}</p>
                 </div>
               </div>
 
@@ -543,8 +552,8 @@ export default function SongImportFullprocess({
                   <Music2 size={18} />
                 </div>
                 <div>
-                  <h3>One number, one song</h3>
-                  <p>Song numbers stay with their lyrics. Verses and choruses stay inside each song, ready for the Dock.</p>
+                  <h3>{tr("ui.impOneNumber")}</h3>
+                  <p>{tr("ui.impOneNumberHint")}</p>
                 </div>
               </div>
             </aside>
@@ -555,19 +564,19 @@ export default function SongImportFullprocess({
           <section className="song-import-review">
             <div className="song-import-review__summary">
               <div className="song-import-summary-card">
-                <span className="song-import-summary-card__label">Source</span>
+                <span className="song-import-summary-card__label">{tr("ui.impSource")}</span>
                 <strong>{sourceName}</strong>
               </div>
               <div className="song-import-summary-card">
-                <span className="song-import-summary-card__label">Detected</span>
-                <strong>{drafts.length} song{drafts.length === 1 ? "" : "s"}</strong>
+                <span className="song-import-summary-card__label">{tr("ui.impDetected")}</span>
+                <strong>{titleCountLabel(drafts.length)}</strong>
               </div>
               <div className="song-import-summary-card">
-                <span className="song-import-summary-card__label">Importing</span>
-                <strong>{enabledCount} selected</strong>
+                <span className="song-import-summary-card__label">{tr("ui.impImporting")}</span>
+                <strong>{tr("ui.impSelected", { count: enabledCount })}</strong>
               </div>
               <div className="song-import-summary-card">
-                <span className="song-import-summary-card__label">Text Quality</span>
+                <span className="song-import-summary-card__label">{tr("ui.impQuality")}</span>
                 <strong>{quality ? `${quality.score}/100` : "--"}</strong>
               </div>
             </div>
@@ -608,12 +617,12 @@ export default function SongImportFullprocess({
                               updateSong(draft.id, (current) => ({ ...current, enabled: event.target.checked }));
                             }}
                           />
-                          <span>{draft.enabled ? "Import" : "Skip"}</span>
+                          <span>{draft.enabled ? tr("library.songsTab.import") : tr("setup.skip")}</span>
                         </label>
                         <button
                           type="button"
                           className="song-import-icon-btn"
-                          title="Remove from batch"
+                          title={tr("ui.impRemove")}
                           onClick={(event) => {
                             event.stopPropagation();
                             setDrafts((current) => {
@@ -629,10 +638,10 @@ export default function SongImportFullprocess({
                         </button>
                       </div>
                       <button type="button" className="song-import-song-title" onClick={() => setActiveSongId(draft.id)}>
-                        <strong>{draft.hymnNumber && !draft.title.split(/\s+/).includes(draft.hymnNumber) ? `${draft.hymnNumber}. ` : ""}{draft.title || "Untitled song"}</strong>
+                        <strong>{draft.hymnNumber && !draft.title.split(/\s+/).includes(draft.hymnNumber) ? `${draft.hymnNumber}. ` : ""}{draft.title || tr("ui.impUntitled")}</strong>
                       </button>
-                      <span>{draft.sections.length} sections</span>
-                      <span>{slideCount} slides</span>
+                      <span>{tr("ui.impSections", { count: draft.sections.length })}</span>
+                      <span>{tr("ui.impSlides", { count: slideCount })}</span>
                     </div>
                   );
                 })}
@@ -641,7 +650,7 @@ export default function SongImportFullprocess({
               <div className="song-import-review__editor">
                 <div className="song-import-editor-grid">
                   <label>
-                    <span>Song title</span>
+                    <span>{tr("ui.songTitle2")}</span>
                     <input
                       value={activeSong.title}
                       onChange={(event) => {
@@ -652,33 +661,33 @@ export default function SongImportFullprocess({
                   </label>
 
                   <label>
-                    <span>Artist</span>
+                    <span>{tr("worship.song.artist")}</span>
                     <input
                       value={activeSong.artist ?? ""}
                       onChange={(event) => {
                         const value = event.target.value;
                         updateSong(activeSong.id, (draft) => ({ ...draft, artist: value }));
                       }}
-                      placeholder="Optional"
+                      placeholder={tr("obsConnectGate.optional")}
                     />
                   </label>
 
                   <label>
-                    <span>Hymn number</span>
+                    <span>{tr("ui.impHymnNumber")}</span>
                     <input
                       value={activeSong.hymnNumber ?? ""}
                       onChange={(event) => {
                         const value = event.target.value;
                         updateSong(activeSong.id, (draft) => ({ ...draft, hymnNumber: value }));
                       }}
-                      placeholder="Optional"
+                      placeholder={tr("obsConnectGate.optional")}
                     />
                   </label>
                 </div>
 
                 <div className="song-import-sections">
                   <div className="song-import-sections__head">
-                    <h3>Sections</h3>
+                    <h3>{tr("ui.impSectionsTitle")}</h3>
                     <button
                       type="button"
                       className="song-import-btn song-import-btn--secondary"
@@ -690,7 +699,7 @@ export default function SongImportFullprocess({
                       }}
                     >
                       <Plus size={16} />
-                      Add Section
+                      {tr("ui.impAddSection")}
                     </button>
                   </div>
 
@@ -700,29 +709,29 @@ export default function SongImportFullprocess({
                         <input
                           value={section.label}
                           onChange={(event) => updateActiveSection(activeSong.id, section.id, "label", event.target.value)}
-                          placeholder="Section label"
+                          placeholder={tr("ui.impSectionLabel")}
                         />
 
                         <select
                           value={section.type}
                           onChange={(event) => updateActiveSection(activeSong.id, section.id, "type", event.target.value)}
                         >
-                          <option value="verse">Verse</option>
-                          <option value="chorus">Chorus</option>
-                          <option value="bridge">Bridge</option>
-                          <option value="pre-chorus">Pre-Chorus</option>
-                          <option value="tag">Tag</option>
-                          <option value="intro">Intro</option>
-                          <option value="outro">Outro</option>
-                          <option value="other">Other</option>
-                          <option value="refrain">Refrain</option>
+                          <option value="verse">{tr("ui.impVerse")}</option>
+                          <option value="chorus">{tr("ui.impChorus")}</option>
+                          <option value="bridge">{tr("ui.impBridge")}</option>
+                          <option value="pre-chorus">{tr("ui.impPreChorus")}</option>
+                          <option value="tag">{tr("ui.impTag")}</option>
+                          <option value="intro">{tr("ui.impIntro")}</option>
+                          <option value="outro">{tr("ui.impOutro")}</option>
+                          <option value="other">{tr("ui.impOther")}</option>
+                          <option value="refrain">{tr("ui.impRefrain")}</option>
                         </select>
                       </div>
 
                       <textarea
                         value={section.content}
                         onChange={(event) => updateActiveSection(activeSong.id, section.id, "content", event.target.value)}
-                        placeholder="Section lyrics"
+                        placeholder={tr("ui.impSectionLyrics")}
                       />
                     </div>
                   ))}
@@ -731,24 +740,24 @@ export default function SongImportFullprocess({
 
               <aside className="song-import-review__preview">
                 <div className="song-import-preview-card">
-                  <h3>Preview</h3>
+                  <h3>{tr("bibleModule.slidePreview.preview")}</h3>
                   <pre>{activeSongLyricsPreview}</pre>
                 </div>
 
                 {quality && (
                   <div className="song-import-preview-card">
-                    <h3>Extraction Stats</h3>
+                    <h3>{tr("ui.impStats")}</h3>
                     <dl className="song-import-stats">
                       <div>
-                        <dt>Words</dt>
+                        <dt>{tr("ui.impWords")}</dt>
                         <dd>{quality.stats.words}</dd>
                       </div>
                       <div>
-                        <dt>Lines</dt>
+                        <dt>{tr("ui.impLines")}</dt>
                         <dd>{quality.stats.lines}</dd>
                       </div>
                       <div>
-                        <dt>Readable</dt>
+                        <dt>{tr("ui.impReadable")}</dt>
                         <dd>{quality.stats.readableLines}</dd>
                       </div>
                     </dl>
@@ -765,10 +774,10 @@ export default function SongImportFullprocess({
             <h3>{loadingLabel}</h3>
             <p>
               {importProgress.total > 0
-                ? loadingLabel.toLowerCase().includes("saving")
-                  ? `${importProgress.saved} of ${importProgress.total} saved`
-                  : `${importProgress.saved} of ${importProgress.total} batch${importProgress.total === 1 ? "" : "es"} complete`
-                : "Please wait while the document is processed."}
+                ? savingSongs
+                  ? tr("ui.impSaved", importProgress)
+                  : tr("ui.impBatches", importProgress)
+                : tr("ui.impWait")}
             </p>
             {importProgress.total > 0 && (
               <div className="song-import-progress">
@@ -786,34 +795,34 @@ export default function SongImportFullprocess({
         {step === "done" && (
           <section className="song-import-done">
             <CheckCircle2 size={42} />
-            <h3>Import complete</h3>
-            <p>{titleCountLabel(importedTitles.length)} added to the worship library.</p>
+            <h3>{tr("ui.impComplete")}</h3>
+            <p>{tr("ui.impAdded", { count: importedTitles.length })}</p>
 
             {importedTitles.length > 0 && (
-              <div className="song-import-done__summary" aria-label="Import summary">
+              <div className="song-import-done__summary" aria-label={tr("ui.impSummary")}>
                 <div className="song-import-done__stat">
-                  <span>Added</span>
+                  <span>{tr("ui.impAddedLabel")}</span>
                   <strong>{titleCountLabel(importedTitles.length)}</strong>
                 </div>
                 <div className="song-import-done__stat">
-                  <span>Source</span>
+                  <span>{tr("ui.impSource")}</span>
                   <strong>{sourceName}</strong>
                 </div>
                 <div className="song-import-done__stat song-import-done__stat--wide">
-                  <span>Summary</span>
+                  <span>{tr("ui.impSummary")}</span>
                   <strong>{importedTitleSummary}</strong>
                 </div>
               </div>
             )}
 
             {importedTitlePreview.length > 0 && (
-              <div className="song-import-done__preview" aria-label="Imported song examples">
-                <span className="song-import-done__preview-label">Examples imported</span>
+              <div className="song-import-done__preview" aria-label={tr("ui.impExamples")}>
+                <span className="song-import-done__preview-label">{tr("ui.impExamples")}</span>
                 <div>
                   {importedTitlePreview.map((title) => (
                     <span key={title}>{title}</span>
                   ))}
-                  {hiddenImportedTitleCount > 0 ? <span>+{hiddenImportedTitleCount} more</span> : null}
+                  {hiddenImportedTitleCount > 0 ? <span>{tr("ui.impMore", { count: hiddenImportedTitleCount })}</span> : null}
                 </div>
               </div>
             )}
@@ -828,7 +837,7 @@ export default function SongImportFullprocess({
                 className="song-import-btn song-import-btn--secondary"
                 onClick={onClose}
               >
-                Close
+                {tr("worship.bulkImport.close")}
               </button>
               <button
                 type="button"
@@ -836,7 +845,7 @@ export default function SongImportFullprocess({
                 onClick={() => void handleDetectSongs()}
                 disabled={sourceMode === "file" ? !selectedFile : !pastedText.trim()}
               >
-                Detect Songs
+                {tr("worship.bulkImport.footer.detectSongs")}
                 <FileSearch size={16} />
               </button>
             </>
@@ -850,7 +859,7 @@ export default function SongImportFullprocess({
                 onClick={handleReset}
               >
                 <ArrowLeft size={16} />
-                Back
+                {tr("worship.bulkImport.footer.back")}
               </button>
               <button
                 type="button"
@@ -858,7 +867,7 @@ export default function SongImportFullprocess({
                 onClick={() => void handleImport()}
                 disabled={enabledCount === 0 || drafts.length === 0}
               >
-                Import Selected
+                {tr("ui.impImportSelected")}
                 <FileText size={16} />
               </button>
             </>
@@ -871,14 +880,14 @@ export default function SongImportFullprocess({
                 className="song-import-btn song-import-btn--secondary"
                 onClick={handleReset}
               >
-                Import Another
+                {tr("ui.impImportAnother")}
               </button>
               <button
                 type="button"
                 className="song-import-btn song-import-btn--primary"
                 onClick={onClose}
               >
-                Close
+                {tr("worship.bulkImport.close")}
                 <ArrowLeft size={16} className="song-import-btn__flip" />
               </button>
             </>

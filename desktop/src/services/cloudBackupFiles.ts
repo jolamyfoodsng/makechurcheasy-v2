@@ -6,6 +6,7 @@
  * Everything here is best-effort: a file that cannot be sent never stops the text backup.
  */
 
+import i18n from "../i18n";
 import { getDeviceApiBaseCandidates, getDeviceId, getDeviceSecret } from "./authService";
 import { getAllMedia } from "../library/libraryDb";
 import type { MediaItem } from "../library/libraryTypes";
@@ -70,7 +71,7 @@ export async function cloudFetch(path: string, init: RequestInit = {}): Promise<
       lastError = err;
     }
   }
-  throw lastError instanceof Error ? lastError : new Error("Could not reach the cloud.");
+  throw lastError instanceof Error ? lastError : new Error(i18n.t("ui.couldNotReachTheCloud"));
 }
 
 export async function fetchCloudStorageUsage(): Promise<{
@@ -246,7 +247,7 @@ export async function uploadBackupFiles(
       const blob = await readLocalFile(file.url);
       if (!blob || blob.size === 0) {
         result.failed += 1;
-        result.firstError ??= `Could not read ${file.name} on this computer`;
+        result.firstError ??= i18n.t("ui.couldNotReadOnThisComputer", { name: file.name });
         continue;
       }
       const sizedKey = `${file.fileKey}:${blob.size}`;
@@ -273,13 +274,13 @@ export async function uploadBackupFiles(
           break;
         }
         result.failed += 1; // that one file is too large
-        result.firstError ??= `${file.name} is too large to back up`;
+        result.firstError ??= i18n.t("ui.isTooLargeToBackUp", { name: file.name });
         continue;
       }
       if (!presign.ok) {
         result.failed += 1;
         const body = await presign.json().catch(() => ({}));
-        result.firstError ??= `Server said ${presign.status}${body?.error ? `: ${body.error}` : ""}`;
+        result.firstError ??= i18n.t("ui.serverSaid", { status: presign.status, value: body?.error ? `: ${body.error}` : "" });
         continue;
       }
       const info = await presign.json();
@@ -296,7 +297,7 @@ export async function uploadBackupFiles(
       });
       if (!put.ok) {
         result.failed += 1;
-        result.firstError ??= `Storage refused the upload (${put.status})`;
+        result.firstError ??= i18n.t("ui.storageRefusedTheUpload", { status: put.status });
         continue;
       }
       const complete = await cloudFetch("/api/cloud-sync/files", {
@@ -306,7 +307,7 @@ export async function uploadBackupFiles(
       if (!complete.ok) {
         result.failed += 1;
         const body = await complete.json().catch(() => ({}));
-        result.firstError ??= `Could not confirm the upload (${complete.status}${body?.error ? `: ${body.error}` : ""})`;
+        result.firstError ??= i18n.t("ui.couldNotConfirmTheUpload", { status: complete.status, value: body?.error ? `: ${body.error}` : "" });
         continue;
       }
       rememberUploaded(sizedKey);

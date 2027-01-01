@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type CSSProperties } from "react";
 import { Layer, Rect, Circle, Image as KonvaImage, Stage, Text as KonvaText } from "react-konva";
 import type Konva from "konva";
@@ -259,6 +261,7 @@ export const TemplateCanvas = forwardRef<TemplateCanvasHandle, TemplateCanvasPro
   onPreparedImage,
   onImageProcessingChange,
 }, ref) {
+  const { t: tr } = useTranslation();
   const shellRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<Konva.Stage>(null);
   const inlineEditorRef = useRef<HTMLTextAreaElement>(null);
@@ -319,7 +322,7 @@ export const TemplateCanvas = forwardRef<TemplateCanvasHandle, TemplateCanvasPro
   useImperativeHandle(ref, () => ({
     capturePng: async () => {
       const stage = stageRef.current;
-      if (!stage) throw new Error("The template canvas is still loading.");
+      if (!stage) throw new Error(i18n.t("ui.theTemplateCanvasIsStillLoading"));
 
       // Selection borders are editor-only UI. Hide them for one paint before
       // capturing the exact Konva canvas the operator is looking at.
@@ -328,7 +331,7 @@ export const TemplateCanvas = forwardRef<TemplateCanvasHandle, TemplateCanvasPro
 
       try {
         const activeStage = stageRef.current;
-        if (!activeStage) throw new Error("The template canvas is no longer available.");
+        if (!activeStage) throw new Error(i18n.t("ui.theTemplateCanvasIsNoLongerAvailable"));
         return activeStage.toDataURL({
           mimeType: "image/png",
           pixelRatio: template.canvas.width / Math.max(1, activeStage.width()),
@@ -574,7 +577,7 @@ export const TemplateCanvas = forwardRef<TemplateCanvasHandle, TemplateCanvasPro
             transformOrigin: "top left",
             whiteSpace: inlineLayer.wrap === "none" ? "pre" : "pre-wrap",
           } as CSSProperties}
-          aria-label={`Edit ${inlineLayer.text || "text layer"}`}
+          aria-label={tr("ui.edit", { value: inlineLayer.text || tr("ui.textLayer2") })}
           />;
         })()
       )}

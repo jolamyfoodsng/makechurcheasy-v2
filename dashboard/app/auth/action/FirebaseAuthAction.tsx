@@ -8,6 +8,7 @@ import { useTranslations } from "next-intl";
 type ActionMode = "resetPassword" | "verifyEmail" | "recoverEmail" | "migrateAccount" | "unknown";
 
 export default function FirebaseAuthAction() {
+  const say = useTranslations();
   const t = useTranslations();
   const searchParams = useSearchParams();
   const router = useRouter();
@@ -51,7 +52,7 @@ export default function FirebaseAuthAction() {
             setStatus("success");
           } else {
             setStatus("error");
-            setError(data.error || "This email verification link is invalid or has expired.");
+            setError(data.error || say("ui.thisEmailVerificationLinkIsInvalidOr"));
           }
         })
         .catch(() => {
@@ -208,13 +209,13 @@ export default function FirebaseAuthAction() {
               <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-8 h-8 text-green-600" />
               </div>
-              <h2 className="text-lg font-bold text-slate-900 mb-2">Password Reset</h2>
-              <p className="text-sm text-slate-500 mb-6">Your password has been updated. You can now sign in with your new password.</p>
+              <h2 className="text-lg font-bold text-slate-900 mb-2">{say("ui.passwordReset")}</h2>
+              <p className="text-sm text-slate-500 mb-6">{say("ui.yourPasswordHasBeenUpdatedYouCan")}</p>
               <button
                 onClick={() => router.push("/login")}
                 className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
-                Sign In
+                {say("ui.signIn")}
               </button>
             </div>
           </div>
@@ -233,13 +234,13 @@ export default function FirebaseAuthAction() {
               <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle className="w-8 h-8 text-red-500" />
               </div>
-              <h2 className="text-lg font-bold text-slate-900 mb-2">Invalid Link</h2>
+              <h2 className="text-lg font-bold text-slate-900 mb-2">{say("ui.invalidLink")}</h2>
               <p className="text-sm text-slate-500 mb-6">{error}</p>
               <button
                 onClick={() => router.push("/login")}
                 className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
-                Go to Sign In
+                {say("ui.goToSignIn")}
               </button>
             </div>
           </div>
@@ -254,7 +255,7 @@ export default function FirebaseAuthAction() {
           <div className="flex flex-col items-center mb-6">
             <img src="/logos/make_church_easy_logo.png" alt="MakeChurchEazy" className="h-12 w-auto mb-3" />
             <h1 className="text-lg font-bold text-slate-900">MakeChurchEazy</h1>
-            <p className="text-sm text-slate-500 mt-1">Reset your password</p>
+            <p className="text-sm text-slate-500 mt-1">{say("ui.resetYourPassword")}</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-6">
@@ -266,7 +267,7 @@ export default function FirebaseAuthAction() {
 
             <form onSubmit={handlePasswordReset} className="flex flex-col gap-3">
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">New Password</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">{say("ui.newPassword")}</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
@@ -276,7 +277,7 @@ export default function FirebaseAuthAction() {
                     required
                     minLength={6}
                     className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-10 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600"
-                    placeholder="6+ characters"
+                    placeholder={say("ui.sixPlusCharacters")}
                   />
                   <button
                     type="button"
@@ -294,7 +295,7 @@ export default function FirebaseAuthAction() {
                 className="mt-0.5 h-11 rounded-xl bg-blue-700 text-sm font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                Reset Password
+                {say("ui.resetPassword")}
               </button>
             </form>
           </div>
@@ -310,7 +311,7 @@ export default function FirebaseAuthAction() {
         <div className="min-h-screen bg-slate-50 flex items-center justify-center p-4">
           <div className="w-full max-w-[420px] text-center">
             <Loader2 className="w-8 h-8 text-blue-600 animate-spin mx-auto mb-4" />
-            <p className="text-sm text-slate-500">Setting your password...</p>
+            <p className="text-sm text-slate-500">{say("ui.settingYourPassword")}</p>
           </div>
         </div>
       );
@@ -327,13 +328,13 @@ export default function FirebaseAuthAction() {
               <div className="w-16 h-16 bg-green-50 rounded-full flex items-center justify-center mx-auto mb-4">
                 <CheckCircle2 className="w-8 h-8 text-green-600" />
               </div>
-              <h2 className="text-lg font-bold text-slate-900 mb-2">Password Set</h2>
-              <p className="text-sm text-slate-500 mb-6">Your password has been updated. You can now sign in with your email and password.</p>
+              <h2 className="text-lg font-bold text-slate-900 mb-2">{say("ui.passwordSet")}</h2>
+              <p className="text-sm text-slate-500 mb-6">{say("ui.yourPasswordHasBeenUpdatedYouCan2")}</p>
               <button
                 onClick={() => router.push("/login")}
                 className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
-                Sign In
+                {say("ui.signIn")}
               </button>
             </div>
           </div>
@@ -352,13 +353,13 @@ export default function FirebaseAuthAction() {
               <div className="w-16 h-16 bg-red-50 rounded-full flex items-center justify-center mx-auto mb-4">
                 <AlertTriangle className="w-8 h-8 text-red-500" />
               </div>
-              <h2 className="text-lg font-bold text-slate-900 mb-2">Migration Failed</h2>
+              <h2 className="text-lg font-bold text-slate-900 mb-2">{say("ui.migrationFailed")}</h2>
               <p className="text-sm text-slate-500 mb-6">{error}</p>
               <button
                 onClick={() => router.push("/login")}
                 className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
               >
-                Go to Sign In
+                {say("ui.goToSignIn")}
               </button>
             </div>
           </div>
@@ -373,12 +374,12 @@ export default function FirebaseAuthAction() {
           <div className="flex flex-col items-center mb-6">
             <img src="/logos/make_church_easy_logo.png" alt="MakeChurchEazy" className="h-12 w-auto mb-3" />
             <h1 className="text-lg font-bold text-slate-900">MakeChurchEazy</h1>
-            <p className="text-sm text-slate-500 mt-1">Set your new password</p>
+            <p className="text-sm text-slate-500 mt-1">{say("ui.setYourNewPassword")}</p>
           </div>
 
           <div className="bg-white rounded-2xl border border-slate-200 p-6">
             <p className="text-sm text-slate-500 mb-4">
-              We&apos;ve upgraded our authentication system. Please set a new password for your account.
+              {say("ui.weVeUpgradedOurAuthenticationSystemPlease")}
             </p>
 
             {error && (
@@ -389,7 +390,7 @@ export default function FirebaseAuthAction() {
 
             <form onSubmit={handleMigrateAccount} className="flex flex-col gap-3">
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">Email</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">{say("ui.email")}</label>
                 <input
                   type="email"
                   value={migrateEmail}
@@ -400,7 +401,7 @@ export default function FirebaseAuthAction() {
                 />
               </div>
               <div>
-                <label className="mb-1 block text-sm font-medium text-slate-700">New Password</label>
+                <label className="mb-1 block text-sm font-medium text-slate-700">{say("ui.newPassword")}</label>
                 <div className="relative">
                   <Lock className="w-4 h-4 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
@@ -410,7 +411,7 @@ export default function FirebaseAuthAction() {
                     required
                     minLength={6}
                     className="h-11 w-full rounded-xl border border-slate-200 bg-white pl-9 pr-10 text-sm text-slate-900 outline-none transition-colors placeholder:text-slate-400 focus:ring-2 focus:ring-blue-600/25 focus:border-blue-600"
-                    placeholder="6+ characters"
+                    placeholder={say("ui.sixPlusCharacters")}
                   />
                   <button
                     type="button"
@@ -428,7 +429,7 @@ export default function FirebaseAuthAction() {
                 className="mt-0.5 h-11 rounded-xl bg-blue-700 text-sm font-semibold text-white transition-colors hover:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2"
               >
                 {loading && <Loader2 className="w-4 h-4 animate-spin" />}
-                Set Password
+                {say("ui.setPassword")}
               </button>
             </form>
           </div>
@@ -445,12 +446,12 @@ export default function FirebaseAuthAction() {
           <img src="/logos/make_church_easy_logo.png" alt="MakeChurchEazy" className="h-12 w-auto mb-3" />
         </div>
         <div className="bg-white rounded-2xl border border-slate-200 p-8 text-center">
-          <p className="text-sm text-slate-500 mb-4">This link is not valid.</p>
+          <p className="text-sm text-slate-500 mb-4">{say("ui.thisLinkIsNotValid")}</p>
           <button
             onClick={() => router.push("/login")}
             className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white hover:bg-blue-700 active:bg-blue-800 transition-colors"
           >
-            Go to Sign In
+            {say("ui.goToSignIn")}
           </button>
         </div>
       </div>

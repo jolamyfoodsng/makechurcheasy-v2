@@ -2,9 +2,11 @@
 
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
-import { PartyPopper, Download, X, CheckCircle2, Church, Presentation, Smartphone, BookOpen } from "lucide-react";
+import { ChevronDown, PartyPopper, Download, X, CheckCircle2, Church, Presentation, Smartphone, BookOpen } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useAuth } from "@/contexts/AuthContext";
+import { normalizeLanguageValue } from "@/i18n/routing";
+import { LanguageDialog, languageOwnName } from "./LanguageDialog";
 
 const WELCOME_KEY = "mce_first_login_welcome_shown";
 
@@ -20,6 +22,8 @@ export function FirstLoginWelcomeModal() {
   const { mongoUser, refreshMongoUser } = useAuth();
   const router = useRouter();
   const [open, setOpen] = useState(false);
+  const [choosingLanguage, setChoosingLanguage] = useState(false);
+  const language = normalizeLanguageValue(mongoUser?.language || "en", mongoUser?.country);
 
   useEffect(() => {
     if (!mongoUser) return;
@@ -88,6 +92,23 @@ export function FirstLoginWelcomeModal() {
 
         {/* Body */}
         <div className="px-6 py-5">
+          <p id="welcome-language-label" className="block text-sm font-semibold text-slate-700 mb-1.5">
+            {t("onboarding.setLanguage")}
+          </p>
+          <button
+            type="button"
+            id="welcome-language"
+            aria-haspopup="dialog"
+            aria-labelledby="welcome-language-label welcome-language"
+            onClick={() => setChoosingLanguage(true)}
+            className="w-full h-11 px-3 mb-4 flex items-center justify-between rounded-xl border border-slate-200 bg-white text-sm text-slate-900 hover:bg-slate-50"
+          >
+            {languageOwnName(language)}
+            <ChevronDown className="w-4 h-4 text-slate-500" aria-hidden="true" />
+          </button>
+          {/* Saving loads the page again in that language, with this window still open. */}
+          {choosingLanguage && <LanguageDialog value={language} onClose={() => setChoosingLanguage(false)} />}
+
           <p className="text-sm text-slate-600 mb-4 text-center">
             {t("onboarding.welcomeDescription")}
           </p>

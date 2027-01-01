@@ -1,3 +1,4 @@
+import { getTranslations } from "next-intl/server";
 import type { Metadata } from "next";
 import { MarketingHeader, MarketingFooter } from "../marketing-shell";
 import { BlogFeedClient, BlogPostFeedItem } from "./components/BlogFeedClient";
@@ -38,15 +39,16 @@ async function getPublishedPosts(): Promise<{ posts: BlogPostFeedItem[]; unavail
 }
 
 export default async function BlogPage({ searchParams }: { searchParams: Promise<{ topic?: string }> }) {
+  const say = await getTranslations();
   const [{ posts, unavailable }, { topic }] = await Promise.all([getPublishedPosts(), searchParams]);
   return <div className={`${home.home} ${styles.journal}`}>
-    <a href="#journal-main" className={home.skipLink}>Skip to stories</a>
+    <a href="#journal-main" className={home.skipLink}>{say("ui.skipToStories")}</a>
     <MarketingHeader />
     <main id="journal-main">
       <header className={styles.masthead}>
-        <p className={styles.eyebrow}>The MakeChurchEazy journal</p>
-        <h1>For the people<br />behind the service.</h1>
-        <p className={styles.intro}>Practical ideas, thoughtful guides, and better ways to bring your church’s message to the screen.</p>
+        <p className={styles.eyebrow}>{say("ui.theMakechurcheazyJournal")}</p>
+        <h1>{say.rich("ui.forThePeopleBehindTheService", { br: () => <br /> })}</h1>
+        <p className={styles.intro}>{say("ui.practicalIdeasThoughtfulGuidesAndBetterWays")}</p>
       </header>
       <BlogFeedClient initialPosts={posts} initialTopic={topic} unavailable={unavailable} />
     </main>

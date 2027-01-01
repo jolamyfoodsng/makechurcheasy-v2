@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useCountdownTimer, type TimerState } from "@/lib/countdowns/timer";
 import type { Countdown } from "@/lib/countdowns/types";
 
@@ -184,6 +185,7 @@ const PREVIEW_MAP = {
 };
 
 export default function CountdownPreview({ countdown }: Props) {
+  const say = useTranslations();
   const timer = useCountdownTimer(countdown);
   const PreviewComponent = PREVIEW_MAP[countdown.template];
 
@@ -218,7 +220,7 @@ export default function CountdownPreview({ countdown }: Props) {
     letterSpacing: countdown.text.letterSpacing,
     lineHeight: countdown.text.lineHeight,
     color: countdown.text.color,
-    textShadow: `${countdown.text.shadowOffsetX}px ${countdown.text.shadowOffsetY}px ${countdown.text.shadowBlur}px ${countdown.text.shadowColor}`,
+    textShadow: say("ui.pxPxPx", { shadowOffsetX: countdown.text.shadowOffsetX, shadowOffsetY: countdown.text.shadowOffsetY, shadowBlur: countdown.text.shadowBlur, shadowColor: countdown.text.shadowColor }),
   };
 
   const hasOverlay = bg.type === "image" || bg.type === "video";
@@ -239,7 +241,7 @@ export default function CountdownPreview({ countdown }: Props) {
       {!countdown.isRunning && (
         <div className="absolute inset-0 bg-black/40 flex items-center justify-center z-20">
           <div className="bg-white/20 backdrop-blur-sm rounded-full px-4 py-2 text-white text-sm font-medium">
-            Press Play to start preview
+            {say("ui.pressPlayToStartPreview")}
           </div>
         </div>
       )}

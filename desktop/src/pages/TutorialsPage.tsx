@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
@@ -44,13 +46,14 @@ async function openInBrowser(url: string): Promise<void> {
 }
 
 function progressLabel(completed: number, total: number): string {
-  if (!total) return "No current videos yet";
-  if (completed === total) return "Complete";
-  if (completed === 0) return `${total} video${total === 1 ? "" : "s"}`;
-  return `${completed} of ${total} complete`;
+  if (!total) return i18n.t("ui.noCurrentVideosYet");
+  if (completed === total) return i18n.t("ui.complete");
+  if (completed === 0) return i18n.t("ui.nVideos", { count: total });
+  return i18n.t("ui.ofComplete", { completed, total });
 }
 
 export default function TutorialsPage() {
+  const { t: tr } = useTranslation();
   const [playlists, setPlaylists] = useState<TutorialPlaylist[]>(() => getCachedTutorialCatalog());
   const [progress, setProgress] = useState<TutorialProgress>(() => getTutorialProgress());
   const [search, setSearch] = useState("");
@@ -149,7 +152,7 @@ export default function TutorialsPage() {
                 className="tutorials-back-btn"
                 onClick={() => setSelectedPlaylist(null)}
               >
-                <ArrowLeft size={16} /> <span>All Playlists</span>
+                <ArrowLeft size={16} /> <span>{tr("ui.allPlaylists")}</span>
               </button>
             </div>
 
@@ -170,7 +173,7 @@ export default function TutorialsPage() {
                     type="button"
                     className="tutorials-playlist-hero__play-btn"
                     onClick={playFirstUncompleted}
-                    aria-label="Play playlist"
+                    aria-label={tr("ui.playPlaylist")}
                   >
                     <Play size={24} fill="currentColor" />
                   </button>
@@ -181,7 +184,7 @@ export default function TutorialsPage() {
                 <div className="tutorials-playlist-hero__meta">
                   <span className="tutorials-badge">{selectedPlaylist.category}</span>
                   <span className="tutorials-video-count">
-                    <ListVideo size={14} /> {currentVideos.length} {currentVideos.length === 1 ? "video" : "videos"}
+                    <ListVideo size={14} /> {tr("ui.nVideos", { count: currentVideos.length })}
                   </span>
                 </div>
 
@@ -199,8 +202,8 @@ export default function TutorialsPage() {
                     <Play size={16} fill="currentColor" />
                     <span>
                       {currentPlaylistSummary.completed > 0 && currentPlaylistSummary.completed < currentPlaylistSummary.total
-                        ? "Continue Watching"
-                        : "Start Playlist"}
+                        ? tr("ui.continueWatching")
+                        : tr("ui.startPlaylist")}
                     </span>
                   </button>
 
@@ -219,7 +222,7 @@ export default function TutorialsPage() {
             </div>
 
             <div className="tutorials-playlist-section-header">
-              <h3>Videos in this Playlist ({currentVideos.length})</h3>
+              <h3>{tr("ui.videosInThisPlaylist")}{currentVideos.length})</h3>
             </div>
 
             <div className="tutorials-video-list-view">
@@ -272,7 +275,7 @@ export default function TutorialsPage() {
 
                     <div className="tutorial-list-item__actions">
                       <span className={`tutorial-status-pill ${isCompleted ? "is-complete" : isStarted ? "is-started" : ""}`}>
-                        {isCompleted ? "Completed" : isStarted ? "In progress" : "Not started"}
+                        {isCompleted ? tr("ui.completed") : isStarted ? tr("ui.inProgress") : tr("ui.notStarted")}
                       </span>
                       <button
                         type="button"
@@ -281,10 +284,10 @@ export default function TutorialsPage() {
                           e.stopPropagation();
                           watchVideo(video);
                         }}
-                        title="Opens on YouTube in your browser"
+                        title={tr("ui.opensOnYoutubeInYourBrowser")}
                       >
                         <ExternalLink size={14} />
-                        <span>Watch on YouTube</span>
+                        <span>{tr("ui.watchOnYoutube")}</span>
                       </button>
                       <button
                         type="button"
@@ -295,7 +298,7 @@ export default function TutorialsPage() {
                         }}
                       >
                         <CheckCircle2 size={14} />
-                        <span>{isCompleted ? "Completed" : "Mark complete"}</span>
+                        <span>{isCompleted ? tr("ui.completed") : tr("ui.markComplete")}</span>
                       </button>
                     </div>
                   </article>
@@ -308,27 +311,27 @@ export default function TutorialsPage() {
           <>
             <header className="app-page__header tutorials-page__header">
               <div className="app-page__header-copy tutorials-page__header-copy">
-                <p className="app-page__eyebrow">LEARN MAKECHURCHEAZY</p>
-                <h1 className="app-page__title">Tutorials</h1>
-                <p className="app-page__subtitle">Step-by-step training for your service team. Newly published detailed videos appear here automatically.</p>
+                <p className="app-page__eyebrow">{tr("ui.learnMakechurcheazy")}</p>
+                <h1 className="app-page__title">{tr("ui.tutorials")}</h1>
+                <p className="app-page__subtitle">{tr("ui.stepByStepTrainingForYourService")}</p>
               </div>
               <button className="tutorials-refresh" type="button" onClick={() => void loadCatalogue(true)} disabled={refreshing}>
                 <RefreshCw size={16} className={refreshing ? "tutorials-refresh__icon--spinning" : undefined} />
-                {refreshing ? "Checking…" : "Refresh"}
+                {refreshing ? tr("ui.checking") : tr("ui.refresh")}
               </button>
             </header>
 
-            <section className="tutorials-toolbar" aria-label="Find tutorials">
+            <section className="tutorials-toolbar" aria-label={tr("ui.findTutorials")}>
               <label className="tutorials-search">
                 <Search size={17} aria-hidden="true" />
                 <input
                   value={search}
                   onChange={(event) => setSearch(event.target.value)}
-                  placeholder="Search tutorials"
-                  aria-label="Search tutorials"
+                  placeholder={tr("ui.searchTutorials")}
+                  aria-label={tr("ui.searchTutorials")}
                 />
               </label>
-              <div className="tutorials-categories" role="tablist" aria-label="Tutorial categories">
+              <div className="tutorials-categories" role="tablist" aria-label={tr("ui.tutorialCategories")}>
                 {categories.map((item) => (
                   <button
                     key={item}
@@ -338,7 +341,7 @@ export default function TutorialsPage() {
                     className={category === item ? "tutorials-category is-active" : "tutorials-category"}
                     onClick={() => setCategory(item)}
                   >
-                    {item}
+                    {item === "All" ? tr("ui.all") : item}
                   </button>
                 ))}
               </div>
@@ -347,10 +350,10 @@ export default function TutorialsPage() {
             {loading ? (
               <div className="tutorials-empty" role="status">
                 <RefreshCw size={22} className="tutorials-refresh__icon--spinning" />
-                <p>Loading tutorials…</p>
+                <p>{tr("ui.loadingTutorials")}</p>
               </div>
             ) : filteredPlaylists.length > 0 ? (
-              <section className="tutorials-grid" aria-label="Tutorial playlists">
+              <section className="tutorials-grid" aria-label={tr("ui.tutorialPlaylists")}>
                 {filteredPlaylists.map((playlist) => {
                   const summary = getTutorialProgressSummary(playlist, progress);
                   const videos = getCurrentTutorialVideos(playlist);
@@ -360,7 +363,7 @@ export default function TutorialsPage() {
                       <div className="tutorial-card__cover" style={cover ? { backgroundImage: `url("${cover}")` } : undefined}>
                         {!cover && <BookOpen size={30} aria-hidden="true" />}
                         <span className="tutorial-card__play"><Play size={19} fill="currentColor" aria-hidden="true" /></span>
-                        {playlist.featured && <span className="tutorial-card__badge">Featured</span>}
+                        {playlist.featured && <span className="tutorial-card__badge">{tr("ui.featured")}</span>}
                       </div>
                       <div className="tutorial-card__body">
                         <div className="tutorial-card__meta">
@@ -368,7 +371,7 @@ export default function TutorialsPage() {
                           <span><ListVideo size={14} aria-hidden="true" /> {videos.length}</span>
                         </div>
                         <h2>{playlist.title}</h2>
-                        <p>{playlist.description || "A guided MakeChurchEazy training playlist."}</p>
+                        <p>{playlist.description || tr("ui.aGuidedMakechurcheazyTrainingPlaylist")}</p>
                         <div className="tutorial-card__progress">
                           <span>{progressLabel(summary.completed, summary.total)}</span>
                           <span className="tutorial-card__progress-track" aria-hidden="true"><i style={{ width: `${summary.total ? (summary.completed / summary.total) * 100 : 0}%` }} /></span>
@@ -381,8 +384,8 @@ export default function TutorialsPage() {
             ) : (
               <section className="tutorials-empty">
                 <BookOpen size={28} aria-hidden="true" />
-                <h2>{availablePlaylists.length ? "No matching tutorials" : "New tutorials are on the way"}</h2>
-                <p>{availablePlaylists.length ? "Try a different search or category." : "Detailed training playlists will appear here as soon as they are published."}</p>
+                <h2>{availablePlaylists.length ? tr("ui.noMatchingTutorials") : tr("ui.newTutorialsAreOnTheWay")}</h2>
+                <p>{availablePlaylists.length ? tr("ui.tryADifferentSearchOrCategory") : tr("ui.detailedTrainingPlaylistsWillAppearHereAs")}</p>
               </section>
             )}
           </>

@@ -15,10 +15,11 @@ const Line = memo(function Line({ entry, isLast, isCopied, copiedLabel, onCopy }
   copiedLabel: string;
   onCopy: (id: string, text: string) => void;
 }) {
+  const { t: tr } = useTranslation();
   const time = entry.startTime ? <span className="vai-line__time">{formatSessionTime(entry.startTime)}</span> : null;
   if (!entry.finalized) return <div className="vai-line is-interim">{time}<span>{entry.text}</span></div>;
   return (
-    <button type="button" data-row className="vai-line" tabIndex={isLast ? 0 : -1} title="Copy this line" onClick={() => onCopy(entry.id, entry.text)}>
+    <button type="button" data-row className="vai-line" tabIndex={isLast ? 0 : -1} title={tr("ui.copyThisLine")} onClick={() => onCopy(entry.id, entry.text)}>
       {time}
       <span>{entry.text}{isCopied && <em className="vai-line__copied"><Check size={12} /> {copiedLabel}</em>}</span>
     </button>
@@ -32,6 +33,7 @@ export default function LiveTranscript({ entries, listening, onCopyText, onCopyA
   onCopyAll: () => Promise<boolean>;
   onDownload: () => void;
 }) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const [query, setQuery] = useState("");
   const [copied, setCopied] = useState("");
@@ -90,7 +92,7 @@ export default function LiveTranscript({ entries, listening, onCopyText, onCopyA
         ))}
         {shown.length === 0 && (
           <p className="vai-lines__empty">
-            {query.trim() ? "No lines match your search." : listening ? "Listening. Words will show here." : t("verseAi.transcriptEmpty")}
+            {query.trim() ? tr("ui.noLinesMatchYourSearch") : listening ? tr("ui.listeningWordsWillShowHere") : t("verseAi.transcriptEmpty")}
           </p>
         )}
       </div>

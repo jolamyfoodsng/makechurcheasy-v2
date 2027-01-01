@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, CheckCircle2, ChevronLeft, ChevronRight, Crown, Megaphone, Tag, X } from "./icons/NativeIcons";
 import ModalDialog, { ModalChoices, ModalCodeRow, type ModalAction, type ModalTone } from "./ModalDialog";
@@ -23,11 +25,11 @@ import { getDashboardSubscriptionPlansUrl, getDashboardUrl } from "../services/s
 import "./AnnouncementPager.css";
 
 function toneLabel(tone: DesktopAnnouncement["tone"]) {
-  if (tone === "upgrade") return "Upgrade";
-  if (tone === "offer") return "Offer";
-  if (tone === "warning") return "Notice";
-  if (tone === "success") return "Update";
-  return "Announcement";
+  if (tone === "upgrade") return i18n.t("ui.upgrade");
+  if (tone === "offer") return i18n.t("ui.offer");
+  if (tone === "warning") return i18n.t("ui.notice");
+  if (tone === "success") return i18n.t("ui.update");
+  return i18n.t("ui.announcement");
 }
 
 export function withOfferCode(url: string, offerCode?: string | null): string {
@@ -96,7 +98,7 @@ export function getAnnouncementButtons(announcement: DesktopAnnouncement): Annou
     return [
       {
         id: "cta",
-        label: announcement.ctaLabel || (announcement.offerCode ? "Claim Offer" : "Open"),
+        label: announcement.ctaLabel || (announcement.offerCode ? i18n.t("ui.claimOffer") : i18n.t("ui.open")),
         url: announcement.ctaUrl,
         style: "primary",
       },
@@ -130,8 +132,8 @@ function clampDiscount(value?: number | null): number | null {
 
 function offerDurationLabel(months?: number | null): string {
   if (!months || months <= 0) return "limited time";
-  if (months === 1) return "1 month";
-  return `${months} months`;
+  if (months === 1) return i18n.t("ui.1Month");
+  return i18n.t("ui.months", { months });
 }
 
 function formatCountdown(expiresAt?: string | null, now = Date.now()): string | null {
@@ -172,21 +174,21 @@ function getOfferCards(announcement: DesktopAnnouncement, discountPercent: numbe
   return [
     {
       cycle: "monthly" as DiscountBillingCycle,
-      title: "Monthly Billing",
-      meta: `Save ${discountPercent}%`,
-      body: `Discount applies for ${duration}.`,
+      title: i18n.t("ui.monthlyBilling"),
+      meta: i18n.t("ui.save2", { discountPercent }),
+      body: i18n.t("ui.discountAppliesFor", { duration }),
     },
     {
       cycle: "yearly" as DiscountBillingCycle,
-      title: "Yearly Billing",
-      meta: `Save ${discountPercent}%`,
-      body: "Applies to annual plan checkout.",
+      title: i18n.t("ui.yearlyBilling"),
+      meta: i18n.t("ui.save2", { discountPercent }),
+      body: i18n.t("ui.appliesToAnnualPlanCheckout"),
     },
     {
       cycle: "lifetime" as DiscountBillingCycle,
-      title: "Lifetime Access",
-      meta: `Save ${discountPercent}%`,
-      body: "One-time premium access.",
+      title: i18n.t("ui.lifetimeAccess"),
+      meta: i18n.t("ui.save2", { discountPercent }),
+      body: i18n.t("ui.oneTimePremiumAccess"),
     },
   ].filter((card) => cycles.includes(card.cycle));
 }
@@ -282,14 +284,15 @@ function AnnouncementPager({
   index: number;
   onChange: (next: number) => void;
 }) {
+  const { t: tr } = useTranslation();
   return (
-    <div className="desktop-announcement-pager" role="group" aria-label="Announcements">
+    <div className="desktop-announcement-pager" role="group" aria-label={tr("ui.announcements")}>
       <button
         type="button"
         className="desktop-announcement-pager__arrow"
         onClick={() => onChange(index - 1)}
         disabled={index === 0}
-        aria-label="Previous announcement"
+        aria-label={tr("ui.previousAnnouncement")}
       >
         <ChevronLeft size={16} />
       </button>
@@ -302,7 +305,7 @@ function AnnouncementPager({
               dotIndex === index ? " desktop-announcement-pager__dot--active" : ""
             }`}
             onClick={() => onChange(dotIndex)}
-            aria-label={`Announcement ${dotIndex + 1} of ${count}`}
+            aria-label={tr("ui.announcementOf", { value: dotIndex + 1, number: count })}
             aria-current={dotIndex === index ? "true" : undefined}
           />
         ))}
@@ -315,7 +318,7 @@ function AnnouncementPager({
         className="desktop-announcement-pager__arrow"
         onClick={() => onChange(index + 1)}
         disabled={index >= count - 1}
-        aria-label="Next announcement"
+        aria-label={tr("ui.nextAnnouncement")}
       >
         <ChevronRight size={16} />
       </button>
@@ -324,6 +327,7 @@ function AnnouncementPager({
 }
 
 export function AnnouncementModalHost() {
+  const { t: tr } = useTranslation();
   const navigate = useNavigate();
   const [{ items, index }, setPaging] = useState<{ items: DesktopAnnouncement[]; index: number }>({
     items: [],
@@ -490,7 +494,7 @@ export function AnnouncementModalHost() {
               e.stopPropagation();
               closeAll();
             }}
-            aria-label="Dismiss announcement"
+            aria-label={tr("ui.dismissAnnouncement")}
           >
             <X size={18} />
           </button>
@@ -505,11 +509,11 @@ export function AnnouncementModalHost() {
                 void openAction();
               }
             }}
-            title={actionUrl ? `Open ${actionUrl}` : "Announcement"}
+            title={actionUrl ? tr("ui.open2", { actionUrl }) : tr("ui.announcement")}
           >
             <img
               src={announcement.imageUrl}
-              alt={announcement.title || "Announcement"}
+              alt={announcement.title || tr("ui.announcement")}
               className="desktop-announcement-image-only"
             />
           </div>
@@ -533,7 +537,7 @@ export function AnnouncementModalHost() {
             type="button"
             className="desktop-announcement-close"
             onClick={() => closeAll()}
-            aria-label="Dismiss announcement"
+            aria-label={tr("ui.dismissAnnouncement")}
           >
             <X size={16} />
           </button>
@@ -606,6 +610,7 @@ export function AnnouncementDialog({
   onOpenButton: (button: AnnouncementButton) => void;
   pager?: ReactNode;
 }) {
+  const { t: tr } = useTranslation();
   const [copied, setCopied] = useState(false);
   const layout = resolveLayout(announcement);
   const buttons = getAnnouncementButtons(announcement);
@@ -631,32 +636,32 @@ export function AnnouncementDialog({
     const actionLabel =
       buttons[0]?.label ||
       announcement.ctaLabel ||
-      (discountPercent ? `Claim ${discountPercent}% Discount` : "Upgrade Now");
+      (discountPercent ? i18n.t("ui.claimDiscount", { discountPercent }) : i18n.t("ui.upgradeNow"));
     const actionUrl = resolveActionUrl(announcement, activeCycle);
-    const label = discountPercent ? `${discountPercent}% off` : "Special offer";
+    const label = discountPercent ? `${discountPercent}% off` : i18n.t("ui.specialOffer");
 
     return (
       <ModalDialog
         tone="brand"
         icon={announcement.imageUrl ? null : <Tag size={26} />}
         image={announcement.imageUrl || undefined}
-        eyebrow={countdown ? `${label} · Ends in ${countdown}` : label}
+        eyebrow={countdown ? tr("ui.endsIn", { label, countdown }) : label}
         title={announcement.title}
         extra={
           announcement.offerCode || offerCards.length > 1 ? (
             <>
               {announcement.offerCode ? (
                 <ModalCodeRow
-                  label="Promo code"
+                  label={tr("ui.promoCode")}
                   code={announcement.offerCode}
-                  note="Applied automatically at checkout"
+                  note={tr("ui.appliedAutomaticallyAtCheckout")}
                   copied={copied}
                   onCopy={copyCode}
                 />
               ) : null}
               {offerCards.length > 1 ? (
                 <ModalChoices
-                  label="Billing"
+                  label={tr("ui.billing")}
                   value={activeCycle}
                   onChange={(id) => onSelectCycle(id as DiscountBillingCycle)}
                   choices={offerCards.map((card) => ({
@@ -670,9 +675,9 @@ export function AnnouncementDialog({
             </>
           ) : undefined
         }
-        hint="Premium features unlock straight away. Cancel or switch plans anytime."
+        hint={tr("ui.premiumFeaturesUnlockStraightAwayCancelOr")}
         actions={[
-          { label: "Maybe later", variant: "ghost", onClick: onLater },
+          { label: tr("ui.maybeLater"), variant: "ghost", onClick: onLater },
           actionUrl
             ? { label: actionLabel, variant: "primary", autoFocus: true, onClick: () => onOpenAction(activeCycle) }
             : { label: "OK", variant: "primary", autoFocus: true, onClick: onLater },
@@ -687,9 +692,9 @@ export function AnnouncementDialog({
   }
 
   const offerNote = announcement.offerDiscountPercent
-    ? `${announcement.offerDiscountPercent}% off${
+    ? `${tr("ui.percentOff", { percent: announcement.offerDiscountPercent })}${
         announcement.offerDurationMonths
-          ? ` for ${announcement.offerDurationMonths} month${announcement.offerDurationMonths === 1 ? "" : "s"}`
+          ? ` · ${tr("ui.nMonths", { count: announcement.offerDurationMonths })}`
           : ""
       }`
     : undefined;
@@ -703,13 +708,13 @@ export function AnnouncementDialog({
       title={announcement.title}
       extra={
         announcement.offerCode ? (
-          <ModalCodeRow label="Offer code" code={announcement.offerCode} note={offerNote} copied={copied} onCopy={copyCode} />
+          <ModalCodeRow label={tr("ui.offerCode")} code={announcement.offerCode} note={offerNote} copied={copied} onCopy={copyCode} />
         ) : undefined
       }
       actions={
         buttons.length > 0
           ? [
-              { label: "Later", variant: "ghost", onClick: onLater },
+              { label: tr("ui.later"), variant: "ghost", onClick: onLater },
               ...buttons.map((button, index) => ({
                 label: button.label,
                 variant: (button.style === "primary" || (index === buttons.length - 1 && !buttons.some((b) => b.style === "primary"))

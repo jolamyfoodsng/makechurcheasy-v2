@@ -5,6 +5,7 @@
  * Listening, billing and saving the transcript all live in lmDockService, so they work the same
  * whether a session is run from here or from the Dock.
  */
+import i18n from "../i18n";
 import { memo, useCallback, useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
 import { useTranslation } from "react-i18next";
@@ -218,6 +219,7 @@ function toYouTubeWatchUrl(url: string): string {
 }
 
 export default function SpeechToScripturePage() {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const navigate = useNavigate();
   const { user, logout, isAdmin } = useAuth();
@@ -600,15 +602,15 @@ export default function SpeechToScripturePage() {
 
   // ── What to say out loud to a screen reader ──
   const listeningText = reconnecting
-    ? "Reconnecting. Your verses are kept."
-    : isListening ? t("verseAi.listening") : isConnecting ? t("verseAi.connecting") : "Not listening";
+    ? i18n.t("ui.reconnectingYourVersesAreKept")
+    : isListening ? t("verseAi.listening") : isConnecting ? t("verseAi.connecting") : i18n.t("ui.notListening");
   const latestLabel = snapshot.latestMatch?.label;
 
-  const outputText = outputRunning ? "Output on" : obsConnected ? "OBS connected through the Dock" : "Output not connected";
+  const outputText = outputRunning ? i18n.t("ui.outputOn") : obsConnected ? i18n.t("ui.obsConnectedThroughTheDock") : i18n.t("ui.outputNotConnected");
   const micLabel = mics.find((mic) => mic.id === selectedMic)?.label ?? t("verseAi.noMicrophone");
-  const startBlocked = !planLocked && !hasCredits ? t("verseAi.noCredits") : noMic ? "Connect a microphone first" : "";
+  const startBlocked = !planLocked && !hasCredits ? t("verseAi.noCredits") : noMic ? i18n.t("ui.connectAMicrophoneFirst") : "";
   const verseOnOutput = outputRunning ? verseKey(output.screen.verse) : "";
-  const freeAllowance = `Free accounts can use Verse AI for ${FREE_SPEECH_TO_SCRIPTURE_MINUTES} minutes each day and ${FREE_SPEECH_TO_SCRIPTURE_SUNDAY_MINUTES} minutes on Sundays.`;
+  const freeAllowance = i18n.t("ui.freeAccountsCanUseVerseAiFor", { FREE_SPEECH_TO_SCRIPTURE_MINUTES, FREE_SPEECH_TO_SCRIPTURE_SUNDAY_MINUTES });
 
   const startButton = (
     <button type="button" className="app-btn app-btn--primary vai-start" onClick={startOrExplain} disabled={checkingAccess || Boolean(startBlocked)} title={startBlocked || undefined}>
@@ -621,12 +623,12 @@ export default function SpeechToScripturePage() {
     <div className="vai-root">
       <header className="vai-header">
         <div className="vai-header__title">
-          <h1>Verse AI</h1>
+          <h1>{tr("ui.verseAi")}</h1>
           <p>{t("verseAi.headerDesc", "Finds the verse as it is spoken, for OBS and vMix")}</p>
         </div>
         <div className="vai-header__actions">
-          <button type="button" className="app-btn" onClick={() => setShowGuide(true)}><HelpCircle size={14} /> <span>Show on screen</span></button>
-          <button type="button" className="app-btn" onClick={() => navigate("/transcripts")}><FileText size={14} /> <span>Transcripts</span></button>
+          <button type="button" className="app-btn" onClick={() => setShowGuide(true)}><HelpCircle size={14} /> <span>{tr("ui.showOnScreen")}</span></button>
+          <button type="button" className="app-btn" onClick={() => navigate("/transcripts")}><FileText size={14} /> <span>{tr("ui.transcripts")}</span></button>
           <CreditsDisplay userId={user?.id} />
           {inSession ? (
             <button type="button" className="app-btn vai-stop" onClick={() => setShowStopConfirm(true)}><StopCircle size={16} /> {t("verseAi.stopListening")}</button>
@@ -643,18 +645,18 @@ export default function SpeechToScripturePage() {
           {inSession && <SessionTimer startedAt={startedAt} />}
         </span>
         <span className={`vai-pill${outputRunning || obsConnected ? " is-on" : ""}`}><i className="vai-dot" aria-hidden="true" />{outputText}</span>
-        {auto && <span className="vai-pill is-auto">Sending automatically</span>}
-        {effectivePlan === "free" && <span className="vai-status__note">Free plan: {FREE_SPEECH_TO_SCRIPTURE_MINUTES} minutes a day, {FREE_SPEECH_TO_SCRIPTURE_SUNDAY_MINUTES} on Sundays</span>}
+        {auto && <span className="vai-pill is-auto">{tr("ui.sendingAutomatically")}</span>}
+        {effectivePlan === "free" && <span className="vai-status__note">{tr("ui.freePlan4")} {FREE_SPEECH_TO_SCRIPTURE_MINUTES} {tr("ui.minutesADay")} {FREE_SPEECH_TO_SCRIPTURE_SUNDAY_MINUTES} {tr("ui.onSundays")}</span>}
       </div>
       <div className="vai-sr" role="status" aria-live="polite">{listeningText}</div>
-      <div className="vai-sr" role="status" aria-live="polite">{latestLabel ? `Heard ${latestLabel}` : ""}</div>
-      <div className="vai-sr" role="status" aria-live="polite">{verseOnOutput ? `${output.screen.verse?.label} is on the output` : ""}</div>
+      <div className="vai-sr" role="status" aria-live="polite">{latestLabel ? tr("ui.heard", { latestLabel }) : ""}</div>
+      <div className="vai-sr" role="status" aria-live="polite">{verseOnOutput ? tr("ui.isOnTheOutput", { label: output.screen.verse?.label }) : ""}</div>
 
       {!isOnline && (
         <div className="app-banner app-banner--warning vai-banner" role="alert">
           <div className="app-banner__content">
             <WifiOff size={16} />
-            <span>{inSession ? "No internet. Verse AI will carry on by itself when it is back. Your verses and transcript are kept." : t("verseAi.offlineDesc")}</span>
+            <span>{inSession ? tr("ui.noInternetVerseAiWillCarryOn") : t("verseAi.offlineDesc")}</span>
           </div>
         </div>
       )}
@@ -664,10 +666,10 @@ export default function SpeechToScripturePage() {
       <div className={`vai-main${inSession ? " is-listening" : ""}`}>
         <div className="vai-scroll">
           <div className="vai-left">
-            <section className="vai-panel vai-setup" aria-label="Setup">
+            <section className="vai-panel vai-setup" aria-label={tr("ui.setup")}>
               <button type="button" className="vai-setup__head" aria-expanded={setupOpen} onClick={() => setSetupOpen((open) => !open)}>
                 <Mic size={16} aria-hidden="true" />
-                <span className="vai-setup__summary">{setupOpen ? "Setup" : micLabel}</span>
+                <span className="vai-setup__summary">{setupOpen ? tr("ui.setup") : micLabel}</span>
                 <ChevronDown size={14} aria-hidden="true" />
               </button>
               <MicLevelMeter active={isListening} />
@@ -695,8 +697,8 @@ export default function SpeechToScripturePage() {
                   </div>
                   {noMic && (
                     <div className="vai-held">
-                      <span>No microphone found. Connect one, then check again.</span>
-                      <button type="button" className="app-btn" onClick={() => void enumerateMics()}>Check again</button>
+                      <span>{tr("ui.noMicrophoneFoundConnectOneThenCheck")}</span>
+                      <button type="button" className="app-btn" onClick={() => void enumerateMics()}>{tr("ui.checkAgain")}</button>
                     </div>
                   )}
                   <label className="vai-gain">
@@ -748,16 +750,16 @@ export default function SpeechToScripturePage() {
             shownKey={verseKey(shown)}
             onScreenKey={verseOnOutput}
             title={t("verseAi.detectedScriptures", "Detected verses")}
-            latestLabel="Latest"
+            latestLabel={i18n.t("ui.latest")}
             onPick={choose}
             onRemove={removeVerse}
             empty={(
               <>
                 <Mic size={26} aria-hidden="true" />
-                <h3>{inSession ? "Listening for verses" : "Ready when the message starts"}</h3>
+                <h3>{inSession ? tr("ui.listeningForVerses") : tr("ui.readyWhenTheMessageStarts")}</h3>
                 <p>{inSession
-                  ? "Say a reference such as “John 3:16”, or quote a verse. It will show here."
-                  : noMic ? "Connect a microphone, then start listening." : "Choose your microphone, then start listening. Verses show here as they are spoken."}
+                  ? tr("ui.sayAReferenceSuchAsJohn3")
+                  : noMic ? tr("ui.connectAMicrophoneThenStartListening") : tr("ui.chooseYourMicrophoneThenStartListeningVerses")}
                 </p>
               </>
             )}
@@ -792,7 +794,7 @@ export default function SpeechToScripturePage() {
         {savedTranscript && (
           <Notice icon={<CheckCircle size={16} />} onDismiss={() => lmDockService.clearSavedTranscript()}>
             {savedTranscript.synced ? t("verseAi.transcriptSaved") : t("verseAi.savedLocallyCloudFailed")}
-            <button type="button" className="app-btn" onClick={() => navigate(`/transcripts/${savedTranscript.id}`)}>View</button>
+            <button type="button" className="app-btn" onClick={() => navigate(`/transcripts/${savedTranscript.id}`)}>{tr("ui.view")}</button>
           </Notice>
         )}
         {translationNotice && (
@@ -850,11 +852,12 @@ export default function SpeechToScripturePage() {
 }
 
 function Notice({ icon, testId, onDismiss, children }: { icon: ReactNode; testId?: string; onDismiss: () => void; children: ReactNode }) {
+  const { t: tr } = useTranslation();
   return (
     <div className="vai-notice" role="status" data-testid={testId}>
       {icon}
       <div>{children}</div>
-      <button type="button" className="vai-icon-btn" onClick={onDismiss} aria-label="Dismiss"><X size={14} /></button>
+      <button type="button" className="vai-icon-btn" onClick={onDismiss} aria-label={tr("ui.dismiss")}><X size={14} /></button>
     </div>
   );
 }

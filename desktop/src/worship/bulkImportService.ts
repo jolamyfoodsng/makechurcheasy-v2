@@ -1,5 +1,6 @@
 
 
+import i18n from "../i18n";
 import { invoke } from "@tauri-apps/api/core";
 import JSZip from "jszip";
 import mammoth from "mammoth";
@@ -48,9 +49,9 @@ export async function extractTextFromFile(file: File): Promise<string> {
     case "pages":
     case "key":
     case "wps":
-      throw new Error(`.${ext} files can't be read directly. Open it and save it as ${ext === "ppt" || ext === "key" ? "PowerPoint (.pptx)" : "Word (.docx)"} or PDF, then import that file.`);
+      throw new Error(i18n.t("ui.impOldFormat", { ext, format: ext === "ppt" || ext === "key" ? i18n.t("ui.powerpointPptx") : i18n.t("ui.wordDocx") }));
     default:
-      throw new Error(`Unsupported file type: .${ext}. Use PDF, DOCX, PPTX, ODT, ODP, RTF, HTML, Markdown, or TXT.`);
+      throw new Error(i18n.t("ui.unsupportedFileTypeUsePdfDocxPptx", { ext }));
   }
 }
 
@@ -425,27 +426,27 @@ export function assessExtractedTextQuality(text: string): ExtractedTextQuality {
 
   if (trimmed.length < 120) {
     score -= 35;
-    reasons.push("Very little text was extracted.");
+    reasons.push(i18n.t("ui.veryLittleTextWasExtracted"));
   }
   if (words < 20) {
     score -= 35;
-    reasons.push("Too few readable words were extracted.");
+    reasons.push(i18n.t("ui.tooFewReadableWordsWereExtracted"));
   }
   if (nonEmptyLines.length > 0 && readableLines / nonEmptyLines.length < 0.35) {
     score -= 20;
-    reasons.push("Most extracted lines are too short to be useful.");
+    reasons.push(i18n.t("ui.mostExtractedLinesAreTooShortTo"));
   }
   if (avgLineLength > 0 && avgLineLength < 5) {
     score -= 15;
-    reasons.push("Average extracted line length is suspiciously short.");
+    reasons.push(i18n.t("ui.averageExtractedLineLengthIsSuspiciouslyShort"));
   }
   if (singletonRatio > 0.35) {
     score -= 20;
-    reasons.push("The extracted text appears to contain many broken single-letter tokens.");
+    reasons.push(i18n.t("ui.theExtractedTextAppearsToContainMany"));
   }
   if (symbolRatio > 0.25) {
     score -= 20;
-    reasons.push("The extracted text contains too much symbol noise.");
+    reasons.push(i18n.t("ui.theExtractedTextContainsTooMuchSymbol"));
   }
 
   const usable = score >= 50 && trimmed.length >= 80 && words >= 10;
@@ -586,7 +587,7 @@ function extractMarkupText(markup: string): string {
 async function extractOpenDocumentText(file: File): Promise<string> {
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const content = zip.file("content.xml");
-  if (!content) throw new Error("This OpenDocument file is missing its text content.");
+  if (!content) throw new Error(i18n.t("ui.thisOpendocumentFileIsMissingItsText"));
   const xml = await content.async("string");
   if (/\.odp$/i.test(file.name)) {
     return Array.from(xml.matchAll(/<draw:page\b[^>]*>([\s\S]*?)<\/draw:page>/g))
@@ -635,7 +636,7 @@ async function extractPptxText(file: File): Promise<string> {
   const presentationEntry = zip.file(presentationPath);
   const relationshipEntry = zip.file("ppt/_rels/presentation.xml.rels");
   if (!presentationEntry || !relationshipEntry) {
-    throw new Error("The PowerPoint file is missing its presentation metadata.");
+    throw new Error(i18n.t("ui.thePowerpointFileIsMissingItsPresentation"));
   }
 
   const presentationXml = await presentationEntry.async("string");
@@ -656,7 +657,7 @@ async function extractPptxText(file: File): Promise<string> {
     .map((target) => resolveZipPath(presentationPath, target));
 
   if (slidePaths.length === 0) {
-    throw new Error("The PowerPoint file does not contain any slides.");
+    throw new Error(i18n.t("ui.thePowerpointFileDoesNotContainAny"));
   }
 
   const slideTexts: string[] = [];

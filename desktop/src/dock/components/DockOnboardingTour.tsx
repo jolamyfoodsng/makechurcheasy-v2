@@ -344,8 +344,7 @@ export const DockOnboardingTour: React.FC = () => {
       </div>
 
       {/* Embedded keyframe styles */}
-      <style>{`
-        @keyframes dockSpotlightPulse {
+      <style>{`\n        @keyframes dockSpotlightPulse {
           0%, 100% {
             box-shadow: 0 0 0 3px #3b82f6, 0 0 15px rgba(59, 130, 246, 0.4);
           }
@@ -362,8 +361,7 @@ export const DockOnboardingTour: React.FC = () => {
             opacity: 1;
             transform: scale(1) translateY(0);
           }
-        }
-      `}</style>
+        }\n      `}</style>
     </>
   );
 };

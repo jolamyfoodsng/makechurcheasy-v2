@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { getEnvConfig } from "./envConfig";
 import type { LowerThirdTheme, LTVariable } from "../lowerthirds/types";
 import type { TickerThemeColors, TickerThemeConfig } from "../components/modules/tickerThemes";
@@ -134,7 +135,7 @@ export async function fetchRemoteProductionThemes(options: { force?: boolean } =
         method: "GET",
         cache: "no-store",
       });
-      if (!res.ok) throw new Error(`Production theme catalog failed: ${res.status}`);
+      if (!res.ok) throw new Error(i18n.t("ui.productionThemeCatalogFailed", { status: res.status }));
       const body = await res.json() as { themes?: unknown[] };
       const themes = (Array.isArray(body.themes) ? body.themes : [])
         .map(normalizeTheme)
@@ -164,7 +165,7 @@ export function remoteThemeToLowerThird(theme: RemoteProductionTheme): LowerThir
   return {
     id: theme.themeId,
     name: theme.name,
-    description: theme.description || "Admin-managed lower-third theme",
+    description: theme.description || i18n.t("ui.adminManagedLowerThirdTheme"),
     category: theme.category === "bible" || theme.category === "worship" || theme.category === "speaker"
       ? theme.category
       : "general",
@@ -190,7 +191,7 @@ export function remoteThemeToTickerConfig(theme: RemoteProductionTheme): TickerT
   return {
     id: theme.themeId,
     name: theme.name,
-    description: theme.description || "Admin-managed ticker theme",
+    description: theme.description || i18n.t("ui.adminManagedTickerTheme"),
     icon: theme.icon || "campaign",
     tags: theme.tags || [],
     defaultColors: colors,
@@ -211,10 +212,10 @@ export function remoteThemeToPermanentTickerTheme(theme: RemoteProductionTheme):
   return {
     id: theme.themeId,
     name: theme.name,
-    description: theme.description || "Admin-managed ticker template",
+    description: theme.description || i18n.t("ui.adminManagedTickerTemplate"),
     accentColor: colors.accent,
     badge: String(theme.preview?.defaultHeading || theme.preview?.heading || "LIVE"),
-    tickerText: String(theme.preview?.tickerText || "Welcome to church"),
+    tickerText: String(theme.preview?.tickerText || i18n.t("ui.welcomeToChurch")),
     speed: String(theme.preview?.speed || "24s"),
     html: theme.html || "",
     css: theme.css || "",

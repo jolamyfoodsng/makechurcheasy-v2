@@ -1,3 +1,6 @@
+import { uiLocale } from "../i18n/uiLocale";
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { save } from '@tauri-apps/plugin-dialog';
 import { writeFile } from '@tauri-apps/plugin-fs';
 import { Document, Packer, Paragraph, TextRun } from 'docx';
@@ -133,7 +136,7 @@ function sanitizeFilename(name: string): string {
 }
 
 function buildFilename(transcript: Transcript, type: 'Transcript' | 'Summary' = 'Transcript'): string {
-  const date = new Date(transcript.createdAt).toLocaleDateString('en-US', {
+  const date = new Date(transcript.createdAt).toLocaleDateString(uiLocale(), {
     month: 'short', day: 'numeric', year: 'numeric',
   });
   const duration = formatDurationLabel(transcript.durationSeconds).replace(/\s+/g, '');
@@ -233,7 +236,7 @@ async function exportPDF(
   doc.setTextColor(120, 120, 120);
   const meta: string[] = [];
   if (transcript.church) meta.push(transcript.church);
-  meta.push(new Date(transcript.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
+  meta.push(new Date(transcript.createdAt).toLocaleDateString(uiLocale(), { month: 'long', day: 'numeric', year: 'numeric' }));
   meta.push(formatDurationLabel(transcript.durationSeconds));
   meta.push(transcript.language);
   doc.text(meta.join('  ·  '), margin, y);
@@ -268,7 +271,7 @@ async function exportPDF(
     checkPage(16);
     useFont('bold');
     doc.setFontSize(12);
-    doc.text('Detected Scriptures', margin, y);
+    doc.text(i18n.t("ui.detectedScriptures"), margin, y);
     y += 8;
     useFont('normal');
     doc.setFontSize(9);
@@ -313,7 +316,7 @@ async function exportDOCX(
   // Metadata
   const meta: string[] = [];
   if (transcript.church) meta.push(transcript.church);
-  meta.push(new Date(transcript.createdAt).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }));
+  meta.push(new Date(transcript.createdAt).toLocaleDateString(uiLocale(), { month: 'long', day: 'numeric', year: 'numeric' }));
   meta.push(formatDurationLabel(transcript.durationSeconds));
   meta.push(transcript.language);
   children.push(new Paragraph({
@@ -330,7 +333,7 @@ async function exportDOCX(
 
   // Transcript heading
   children.push(new Paragraph({
-    children: [new TextRun({ text: 'Transcript', bold: true, size: 26, font: 'Calibri' })],
+    children: [new TextRun({ text: i18n.t("ui.transcript"), bold: true, size: 26, font: 'Calibri' })],
     spacing: { before: 200, after: 150 },
   }));
 
@@ -348,7 +351,7 @@ async function exportDOCX(
   // Scriptures section
   if (scriptures.length > 0) {
     children.push(new Paragraph({
-      children: [new TextRun({ text: 'Detected Scriptures', bold: true, size: 26, font: 'Calibri' })],
+      children: [new TextRun({ text: i18n.t("ui.detectedScriptures"), bold: true, size: 26, font: 'Calibri' })],
       spacing: { before: 400, after: 150 },
     }));
     for (const s of scriptures) {
@@ -390,6 +393,7 @@ interface AccessDeniedDialogProps {
 }
 
 function AccessDeniedDialog({ isOpen, reason, onClose }: AccessDeniedDialogProps) {
+  const { t: tr } = useTranslation();
   const msg = getPremiumAccessDeniedMessage(reason);
   return (
     <div className={`modal-overlay ${isOpen ? 'open' : ''}`} onClick={onClose}>
@@ -399,28 +403,28 @@ function AccessDeniedDialog({ isOpen, reason, onClose }: AccessDeniedDialogProps
             <ShieldCheck size={20} color="var(--error)" />
             <h2 className="modal-title">{msg.title}</h2>
           </div>
-          <button className="modal-close" onClick={onClose} title="Close"><X size={18} /></button>
+          <button className="modal-close" onClick={onClose} title={tr("ui.close")}><X size={18} /></button>
         </div>
         <div className="modal-body">
           <p style={{ fontSize: 14, color: 'var(--text-secondary)', lineHeight: 1.6 }}>{msg.description}</p>
         </div>
         <div className="modal-footer" style={{ gap: 8 }}>
           {msg.action === 'upgrade' && (
-            <button className="btn btn-primary btn-block" onClick={onClose} title="Upgrade">
-              <Zap size={16} /> Upgrade Plan
+            <button className="btn btn-primary btn-block" onClick={onClose} title={tr("ui.upgrade")}>
+              <Zap size={16} /> {tr("ui.upgradePlan")}
             </button>
           )}
           {msg.action === 'reconnect' && (
-            <button className="btn btn-primary btn-block" onClick={onClose} title="Search">
-              <Search size={16} /> Check Connection
+            <button className="btn btn-primary btn-block" onClick={onClose} title={tr("ui.search")}>
+              <Search size={16} /> {tr("ui.checkConnection")}
             </button>
           )}
           {msg.action === 'contact' && (
-            <button className="btn btn-primary btn-block" onClick={onClose} title="Info">
-              <Info size={16} /> Contact Support
+            <button className="btn btn-primary btn-block" onClick={onClose} title={tr("ui.info")}>
+              <Info size={16} /> {tr("ui.contactSupport")}
             </button>
           )}
-          <button className="btn btn-outline btn-block" onClick={onClose} title="Close">Close</button>
+          <button className="btn btn-outline btn-block" onClick={onClose} title={tr("ui.close")}>{tr("ui.close")}</button>
         </div>
       </div>
     </div>
@@ -435,6 +439,7 @@ interface TranscriptDetailProps {
 }
 
 export default function TranscriptDetailPage({ transcriptId, onBack }: TranscriptDetailProps) {
+  const { t: tr } = useTranslation();
   const { isAdmin } = useAuth();
   const isAdminUser = Boolean(isAdmin);
   const [transcript, setTranscript] = useState<Transcript | null>(null);
@@ -516,7 +521,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
       }
       const saved = type === 'pdf'
         ? await saveViaTauriDialog(`${filename}.pdf`, bytes, 'PDF', ['pdf'])
-        : await saveViaTauriDialog(`${filename}.docx`, bytes, 'Word Document', ['docx']);
+        : await saveViaTauriDialog(`${filename}.docx`, bytes, i18n.t("ui.wordDocument2"), ['docx']);
       if (saved) {
         setExporting(`done_${type}` as typeof exporting);
         trackTranscriptExported(type);
@@ -555,7 +560,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
       }
       const saved = type === 'pdf'
         ? await saveViaTauriDialog(`${filename}.pdf`, bytes, 'PDF', ['pdf'])
-        : await saveViaTauriDialog(`${filename}.docx`, bytes, 'Word Document', ['docx']);
+        : await saveViaTauriDialog(`${filename}.docx`, bytes, i18n.t("ui.wordDocument2"), ['docx']);
       if (saved) {
         setTranslationExporting(prev => ({ ...prev, [translationId]: `done_${type}` as any }));
         trackTranscriptExported(type);
@@ -607,7 +612,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
   if (loading) {
     return (
       <div className="detail-view">
-        <div className="back-link" style={{ padding: 24, color: 'var(--app-text-muted)' }}>Loading transcript…</div>
+        <div className="back-link" style={{ padding: 24, color: 'var(--app-text-muted)' }}>{tr("ui.loadingTranscript")}</div>
       </div>
     );
   }
@@ -616,11 +621,11 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
     return (
       <div className="detail-view">
         <div style={{ padding: 24 }}>
-          <button className="back-link" onClick={onBack} title="Go back">
-            <ArrowLeft size={16} /> Back to Transcripts
+          <button className="back-link" onClick={onBack} title={tr("ui.goBack")}>
+            <ArrowLeft size={16} /> {tr("ui.backToTranscripts")}
           </button>
-          <h2 className="main-title" style={{ marginTop: 24 }}>Transcript not found</h2>
-          <p style={{ color: 'var(--app-text-muted)' }}>The transcript you're looking for doesn't exist.</p>
+          <h2 className="main-title" style={{ marginTop: 24 }}>{tr("ui.transcriptNotFound")}</h2>
+          <p style={{ color: 'var(--app-text-muted)' }}>{tr("ui.theTranscriptYouReLookingForDoesn")}</p>
         </div>
       </div>
     );
@@ -629,8 +634,8 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
   /* ── Derived data ── */
 
   const createdDate = new Date(transcript.createdAt);
-  const dateLabel = createdDate.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
-  const timeLabel = createdDate.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+  const dateLabel = createdDate.toLocaleDateString(uiLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
+  const timeLabel = createdDate.toLocaleTimeString(uiLocale(), { hour: 'numeric', minute: '2-digit' });
   const durationLabel = formatDurationLabel(transcript.durationSeconds);
 
   const showTranslations = canUseTranslations && transcript.translations.length > 0;
@@ -639,15 +644,15 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
     <div className="detail-view">
       {/* Header Section */}
       <div className="detail-header-section">
-        <button className="back-link" onClick={onBack} title="Go back">
-          <ArrowLeft size={16} /> Back to Transcripts
+        <button className="back-link" onClick={onBack} title={tr("ui.goBack")}>
+          <ArrowLeft size={16} /> {tr("ui.backToTranscripts")}
         </button>
 
         <div className="detail-title-row">
           <div className="title-left">
             <div className="title-flex">
               <h1 className="main-title">{transcript.title}</h1>
-              <button className="edit-btn" title="Edit title"><Edit2 size={12} /></button>
+              <button className="edit-btn" title={tr("ui.editTitle")}><Edit2 size={12} /></button>
             </div>
             <div className="meta-row">
               {transcript.church && <div className="meta-item"><Church size={14} /> {transcript.church}</div>}
@@ -675,16 +680,16 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                   setShowExportMenu(!showExportMenu);
                 }}
                 disabled={exporting !== 'idle' && !exporting.startsWith('done')}
-                title="Done">
+                title={tr("ui.done")}>
                 {exporting !== 'idle' && !exporting.startsWith('done') ? (
                   <span style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                     <div style={{ width: 14, height: 14, border: '2px solid rgba(255,255,255,0.3)', borderTopColor: '#fff', borderRadius: '50%', animation: 'spin 1s linear infinite' }} />
-                    Saving…
+                    {tr("ui.saving")}
                   </span>
                 ) : exporting === 'done_pdf' || exporting === 'done_docx' ? (
-                  <><CheckCircle2 size={16} /> Exported</>
+                  <><CheckCircle2 size={16} /> {tr("ui.exported")}</>
                 ) : (
-                  <><Download size={16} /> Export <ChevronDown size={14} style={{ marginLeft: 2, opacity: 0.6 }} /></>
+                  <><Download size={16} /> {tr("ui.export")} <ChevronDown size={14} style={{ marginLeft: 2, opacity: 0.6 }} /></>
                 )}
               </button>
               {showExportMenu && (
@@ -697,17 +702,17 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                     <button
                       className="export-popover-item"
                       onClick={() => { setShowExportMenu(false); doExport('pdf'); }}
-                      title="Export">
+                      title={tr("ui.export")}>
                       <FileText size={15} />
-                      <span>Export as PDF</span>
+                      <span>{tr("ui.exportAsPdf")}</span>
                     </button>
                     <div className="export-popover-divider" />
                     <button
                       className="export-popover-item"
                       onClick={() => { setShowExportMenu(false); doExport('docx'); }}
-                      title="Export">
+                      title={tr("ui.export")}>
                       <FileCode size={15} />
-                      <span>Export as DOCX</span>
+                      <span>{tr("ui.exportAsDocx")}</span>
                     </button>
                   </div>
                 </>
@@ -718,7 +723,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
 
         {/* Tabs */}
         <div className="detail-tabs">
-          <button className="tab-btn active" title="Transcript">Transcript</button>
+          <button className="tab-btn active" title={tr("ui.transcript")}>{tr("ui.transcript")}</button>
         </div>
       </div>
 
@@ -734,18 +739,18 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                   type="button"
                   className="transcript-language-back"
                   onClick={() => setSelectedTranslationId(null)}
-                  title="Back to original transcript"
+                  title={tr("ui.backToOriginalTranscript")}
                 >
                   <ArrowLeft size={16} />
                 </button>
                 <div>
-                  <span className="transcript-language-label">Translated transcript</span>
+                  <span className="transcript-language-label">{tr("ui.translatedTranscript")}</span>
                   <strong>{selectedTranslation.language}</strong>
                 </div>
               </div>
             ) : (
               <div className="search-input-wrapper">
-                <input type="text" className="search-input" placeholder="Search in transcript…" />
+                <input type="text" className="search-input" placeholder={tr("ui.searchInTranscript")} />
               </div>
             )}
             <div className="toolbar-actions">
@@ -756,7 +761,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                   color: copyState === 'done' ? '#34d399' : undefined
                 }}
                 onClick={handleCopy}
-                title="Copy">
+                title={tr("ui.copy2")}>
                 {copyState === 'done' ? <CheckCircle2 size={16} color="#34d399" /> : <Copy size={16} className="text-muted" />}
               </button>
             </div>
@@ -785,9 +790,9 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
             <button
               className={`sidebar-tab ${sidebarTab === 'scriptures' ? 'active' : ''}`}
               onClick={() => setSidebarTab('scriptures')}
-              title="Scriptures detected.length 0 && ( )">
+              title={tr("ui.scripturesDetectedTitle")}>
               <BookOpen size={14} />
-              Scriptures
+              {tr("ui.scriptures")}
               {detected.length > 0 && (
                 <span className="tab-count">{detected.length}</span>
               )}
@@ -796,10 +801,10 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
               <button
                 className={`sidebar-tab ${sidebarTab === 'translations' ? 'active' : ''}`}
                 onClick={() => setSidebarTab('translations')}
-                title="Translations"
+                title={tr("ui.translations")}
               >
                 <Languages size={14} />
-                Translations
+                {tr("ui.translations")}
                 {transcript.translations.length > 0 && (
                   <span className="tab-count">{transcript.translations.length}</span>
                 )}
@@ -832,7 +837,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                 {detected.length === 0 && (
                   <div className="sidebar-empty-state">
                     <BookOpen size={32} style={{ opacity: 0.3, marginBottom: 8 }} />
-                    <p>No scriptures detected in this transcript.</p>
+                    <p>{tr("ui.noScripturesDetectedInThisTranscript")}</p>
                   </div>
                 )}
               </div>
@@ -854,7 +859,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                           <span>{t.language}</span>
                         </div>
                         <div className="translation-date">
-                          {new Date(t.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}
+                          {new Date(t.createdAt).toLocaleDateString(uiLocale(), { month: 'short', day: 'numeric' })}
                         </div>
                       </div>
                       <div className="translation-preview">
@@ -863,8 +868,8 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                       <div className="translation-actions">
                         <button
                           className="btn-icon-small"
-                          title="View translation"
-                          aria-label={`View ${t.language} transcript`}
+                          title={tr("ui.viewTranslation")}
+                          aria-label={tr("ui.viewTranscript", { language: t.language })}
                           onClick={() => {
                             setSelectedTranslationId(t.id);
                             setSidebarTab('translations');
@@ -875,7 +880,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                         </button>
                         <button
                           className="btn-icon-small"
-                          title="Copy translation"
+                          title={tr("ui.copyTranslation")}
                           onClick={async () => {
                             const access = await checkPremiumAccess('translationExport');
                             if (!access.allowed) {
@@ -891,7 +896,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                           <div className="translation-export-group">
                             <button
                               className={`btn-icon-small ${expState === 'done_pdf' ? 'export-success' : ''}`}
-                              title="Export as PDF"
+                              title={tr("ui.exportAsPdf")}
                               disabled={isExporting}
                               onClick={() => doExportTranslation(t.id, t.translatedText, t.language, 'pdf')}
                             >
@@ -905,7 +910,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
                             </button>
                             <button
                               className={`btn-icon-small ${expState === 'done_docx' ? 'export-success' : ''}`}
-                              title="Export as Word"
+                              title={tr("ui.exportAsWord")}
                               disabled={isExporting}
                               onClick={() => doExportTranslation(t.id, t.translatedText, t.language, 'docx')}
                             >

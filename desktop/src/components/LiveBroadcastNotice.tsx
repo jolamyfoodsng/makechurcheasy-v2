@@ -7,6 +7,7 @@
  * Clicking it goes to Broadcast.
  */
 
+import { useTranslation } from "react-i18next";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Radio, ChevronRight } from "./icons/NativeIcons";
 import { useLiveBroadcast } from "../hooks/useLiveBroadcast";
@@ -14,6 +15,7 @@ import { useMultistreamMeter } from "../hooks/useMultistreamMeter";
 import "./live-broadcast-notice.css";
 
 export function LiveBroadcastNotice() {
+  const { t: tr } = useTranslation();
   const live = useLiveBroadcast();
   useMultistreamMeter();
   const navigate = useNavigate();
@@ -28,13 +30,13 @@ export function LiveBroadcastNotice() {
       type="button"
       className="live-broadcast-notice"
       onClick={() => navigate("/broadcast")}
-      title={name ? `Broadcasting with ${name} — open Broadcast` : "Open Broadcast"}
+      title={name ? tr("ui.broadcastingWithOpenBroadcast", { name }) : tr("ui.openBroadcast")}
     >
       <span className="live-broadcast-notice__dot" aria-hidden="true" />
       <Radio size={14} />
       <span className="live-broadcast-notice__text">
-        {name ? `Broadcasting with ${name}` : "Broadcasting"}
-        {live.via === "synced" && <span className="live-broadcast-notice__hint"> (last synced)</span>}
+        {name ? tr("ui.broadcastingWith", { name }) : tr("ui.broadcasting")}
+        {live.via === "synced" && <span className="live-broadcast-notice__hint"> {tr("ui.lastSynced")}</span>}
       </span>
       <ChevronRight size={14} />
     </button>

@@ -6,6 +6,8 @@
  * but it re-appears on next launch if still not verified.
  */
 
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useState, useCallback } from "react";
 import { retryVerification } from "../services/internetVerificationService";
 import Icon from "./Icon";
@@ -19,6 +21,7 @@ interface Props {
 type VerifyStatus = "idle" | "verifying" | "success" | "error";
 
 export default function VerificationModal({ daysOffline, daysUntilNextTier, onDismiss }: Props) {
+  const { t: tr } = useTranslation();
   const [status, setStatus] = useState<VerifyStatus>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -32,11 +35,11 @@ export default function VerificationModal({ daysOffline, daysUntilNextTier, onDi
         setTimeout(() => onDismiss(), 1200);
       } else {
         setStatus("error");
-        setErrorMsg("Verification failed. Please check your internet connection and try again.");
+        setErrorMsg(i18n.t("ui.verificationFailedPleaseCheckYourInternetConnection2"));
       }
     } catch {
       setStatus("error");
-      setErrorMsg("Verification failed. Please try again later.");
+      setErrorMsg(i18n.t("ui.verificationFailedPleaseTryAgainLater"));
     }
   }, [onDismiss]);
 
@@ -46,8 +49,8 @@ export default function VerificationModal({ daysOffline, daysUntilNextTier, onDi
   }, []);
 
   const lockWarning = daysUntilNextTier !== null
-    ? `Access will be restricted in ${daysUntilNextTier} day${daysUntilNextTier === 1 ? "" : "s"} if not verified.`
-    : "Please verify your account to continue using the app.";
+    ? tr("ui.accessRestrictedInDays", { count: daysUntilNextTier })
+    : i18n.t("ui.pleaseVerifyYourAccountToContinueUsing");
 
   return (
     <div className="verification-overlay">
@@ -55,16 +58,16 @@ export default function VerificationModal({ daysOffline, daysUntilNextTier, onDi
         {/* Banner */}
         <div className="verification-modal__banner">
           <Icon name="wifi_off" size={14} />
-          <span>Verification Required</span>
+          <span>{tr("ui.verificationRequired")}</span>
         </div>
 
         {/* Header */}
         <div className="verification-modal__header">
           <Icon name="verified_user" size={24} />
           <div>
-            <h2 className="verification-modal__title">Account Verification Needed</h2>
+            <h2 className="verification-modal__title">{tr("ui.accountVerificationNeeded")}</h2>
             <p className="verification-modal__subtitle">
-              Your device has been offline for {daysOffline} day{daysOffline === 1 ? "" : "s"}
+              {tr("ui.deviceOfflineDays", { count: daysOffline })}
             </p>
           </div>
         </div>
@@ -72,8 +75,7 @@ export default function VerificationModal({ daysOffline, daysUntilNextTier, onDi
         {/* Body */}
         <div className="verification-modal__body">
           <p className="verification-modal__message">
-            MakeChurchEazy needs to verify your account periodically to ensure continued access.
-            Please connect to the internet and verify your account.
+            {tr("ui.makechurcheazyNeedsToVerifyYourAccountPeriodically")}
           </p>
 
           <div className="verification-modal__warning">
@@ -84,7 +86,7 @@ export default function VerificationModal({ daysOffline, daysUntilNextTier, onDi
           {status === "success" && (
             <div className="verification-modal__success">
               <Icon name="check_circle" size={14} />
-              <span>Account verified successfully!</span>
+              <span>{tr("ui.accountVerifiedSuccessfully")}</span>
             </div>
           )}
 
@@ -103,8 +105,8 @@ export default function VerificationModal({ daysOffline, daysUntilNextTier, onDi
               type="button"
               className="verification-modal__btn verification-modal__btn--secondary"
               onClick={onDismiss}
-             title="Continue">
-              Continue Offline
+             title={tr("ui.continue")}>
+              {tr("ui.continueOffline")}
             </button>
           )}
 
@@ -113,18 +115,18 @@ export default function VerificationModal({ daysOffline, daysUntilNextTier, onDi
               type="button"
               className="verification-modal__btn verification-modal__btn--primary"
               onClick={status === "error" ? handleRetry : handleVerify}
-             title="Verify Now">
+             title={tr("ui.verifyNow")}>
               <Icon name={status === "error" ? "refresh" : "wifi"} size={14} />
-              {status === "error" ? "Try Again" : "Verify Now"}
+              {status === "error" ? tr("ui.tryAgain2") : tr("ui.verifyNow")}
             </button>
           ) : status === "verifying" ? (
             <button
               type="button"
               className="verification-modal__btn verification-modal__btn--primary"
               disabled
-             title="Sync">
+             title={tr("ui.sync")}>
               <Icon name="sync" size={14} className="verification-modal__icon--spin" />
-              Verifying...
+              {tr("ui.verifying")}
             </button>
           ) : null}
         </div>

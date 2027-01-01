@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -25,6 +27,7 @@ export function triggerEasyWorshipBanner() {
 const EW_BANNER_DISMISS_KEY = "mce_ew_banner_dismissed";
 
 export default function EasyWorshipAnnouncementBanner() {
+  const { t: tr } = useTranslation();
   const [chooserOpen, setChooserOpen] = useState(false);
   const [visible, setVisible] = useState<boolean>(() => {
     if (typeof window === "undefined") return false;
@@ -39,7 +42,7 @@ export default function EasyWorshipAnnouncementBanner() {
     return "prompt";
   });
   const [progress, setProgress] = useState<EWImportProgress>({
-    stage: "Preparing import...",
+    stage: i18n.t("ui.preparingImport"),
     percent: 0,
   });
   const [summary, setSummary] = useState<EWImportSummary | null>(() => {
@@ -138,10 +141,10 @@ export default function EasyWorshipAnnouncementBanner() {
             {stage === "prompt" && (
               <>
                 <strong className="ew-announcement-title">
-                  Import from EasyWorship
+                  {tr("ui.importFromEasyworship")}
                 </strong>
                 <span className="ew-announcement-desc">
-                  Bring your EasyWorship songs, pictures, videos and themes into MakeChurchEazy. EasyWorship can stay open.
+                  {tr("ui.bringYourEasyworshipSongsPicturesVideosAnd")}
                 </span>
               </>
             )}
@@ -149,10 +152,10 @@ export default function EasyWorshipAnnouncementBanner() {
             {stage === "running" && (
               <>
                 <strong className="ew-announcement-title">
-                  Importing in the background...
+                  {tr("ui.importingInTheBackground")}
                 </strong>
                 <span className="ew-announcement-desc">
-                  Keep this running in the background while it is importing. You can continue using MakeChurchEazy. {progress.stage ? `(${progress.stage})` : ""}
+                  {tr("ui.keepThisRunningInTheBackgroundWhile")} {progress.stage ? `(${progress.stage})` : ""}
                 </span>
               </>
             )}
@@ -160,12 +163,17 @@ export default function EasyWorshipAnnouncementBanner() {
             {stage === "completed" && (
               <>
                 <strong className="ew-announcement-title">
-                  Imported from EasyWorship
+                  {tr("ui.importedFromEasyworship")}
                 </strong>
                 <span className="ew-announcement-desc">
                   {summary
-                    ? `Added ${summary.importedCount.toLocaleString()} ${summary.importedCount === 1 ? "song" : "songs"}${summary.alreadyInLibraryCount ? `; ${summary.alreadyInLibraryCount.toLocaleString()} you already had were skipped` : ""}${summary.overLimitCount ? `; ${summary.overLimitCount.toLocaleString()} didn’t fit your plan’s song limit` : ""}${summary.assets ? `; ${summary.assets.mediaImported.toLocaleString()} pictures and videos and ${summary.assets.themesImported.toLocaleString()} themes added` : ""}.`
-                    : "Your songs are in the library."}
+                    ? [
+                        tr("ui.ewSongsAdded", { number: summary.importedCount.toLocaleString() }),
+                        summary.alreadyInLibraryCount ? tr("ui.ewSongsSkipped", { number: summary.alreadyInLibraryCount.toLocaleString() }) : "",
+                        summary.overLimitCount ? tr("ui.ewSongsOverLimit", { number: summary.overLimitCount.toLocaleString() }) : "",
+                        summary.assets ? tr("ui.ewMediaThemesAdded", { media: summary.assets.mediaImported.toLocaleString(), themes: summary.assets.themesImported.toLocaleString() }) : "",
+                      ].filter(Boolean).join(" ")
+                    : tr("ui.yourSongsAreInTheLibrary")}
                 </span>
               </>
             )}
@@ -182,13 +190,13 @@ export default function EasyWorshipAnnouncementBanner() {
                 onClick={handleStartImport}
               >
                 <Download size={15} />
-                <span>Choose what to import</span>
+                <span>{tr("ui.chooseWhatToImport")}</span>
               </button>
               <button
                 type="button"
                 className="ew-announcement-btn ew-announcement-btn--ghost"
                 onClick={handleDismiss}
-                title="Dismiss"
+                title={tr("ui.dismiss")}
               >
                 <X size={16} />
               </button>
@@ -200,9 +208,9 @@ export default function EasyWorshipAnnouncementBanner() {
               type="button"
               className="ew-announcement-btn ew-announcement-btn--secondary"
               onClick={handleDismiss}
-              title="Acknowledge and keep running in background"
+              title={tr("ui.acknowledgeAndKeepRunningInBackground")}
             >
-              OK (Keep in Background)
+              {tr("ui.okKeepInBackground")}
             </button>
           )}
 
@@ -211,7 +219,7 @@ export default function EasyWorshipAnnouncementBanner() {
               type="button"
               className="ew-announcement-btn ew-announcement-btn--primary"
               onClick={handleDismiss}
-              title="Close announcement"
+              title={tr("ui.closeAnnouncement")}
             >
               OK
             </button>

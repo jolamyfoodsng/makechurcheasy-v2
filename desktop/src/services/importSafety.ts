@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 /**
  * importSafety.ts — checks a file before it is imported (Studio, Media page, Dock).
  *
@@ -16,16 +17,16 @@ export const BLOCKED_IMPORT_EXTENSIONS = new Set([
 
 /** Old binary Office / Apple formats the Studio cannot read. The message tells people what to do instead. */
 const LEGACY_FORMATS: Record<string, string> = {
-  doc: "Old Word (.doc) files cannot be read. Open it in Word and save it as .docx or PDF.",
-  ppt: "Old PowerPoint (.ppt) files cannot be read. Open it in PowerPoint and save it as .pptx or PDF.",
-  pps: "Old PowerPoint (.pps) files cannot be read. Save it as .pptx or PDF.",
-  ppsx: "Slide-show files (.ppsx) cannot be read. Save it as .pptx or PDF.",
+  get doc() { return i18n.t("ui.oldWordDocFilesCannotBeRead"); },
+  get ppt() { return i18n.t("ui.oldPowerpointPptFilesCannotBeRead"); },
+  get pps() { return i18n.t("ui.oldPowerpointPpsFilesCannotBeRead"); },
+  get ppsx() { return i18n.t("ui.slideShowFilesPpsxCannotBeRead"); },
   key: "Keynote files cannot be read. In Keynote choose File → Export To → PowerPoint or PDF.",
-  pages: "Pages files cannot be read. In Pages choose File → Export To → Word or PDF.",
-  xls: "Spreadsheets are not documents the Studio can show. Save the sheet as PDF.",
-  xlsx: "Spreadsheets are not documents the Studio can show. Save the sheet as PDF.",
-  gdoc: "A Google Docs shortcut has no content. In Google Docs choose File → Download → PDF.",
-  gslides: "A Google Slides shortcut has no content. In Google Slides choose File → Download → PDF.",
+  get pages() { return i18n.t("ui.pagesFilesCannotBeReadInPages"); },
+  get xls() { return i18n.t("ui.spreadsheetsAreNotDocumentsTheStudioCan"); },
+  get xlsx() { return i18n.t("ui.spreadsheetsAreNotDocumentsTheStudioCan"); },
+  get gdoc() { return i18n.t("ui.aGoogleDocsShortcutHasNoContent"); },
+  get gslides() { return i18n.t("ui.aGoogleSlidesShortcutHasNoContent"); },
 };
 
 export interface ImportCheck {
@@ -49,10 +50,10 @@ const ascii = (head: Uint8Array, from: number, to: number) => String.fromCharCod
 
 /** The first bytes of a program: Windows (MZ), Linux (ELF), macOS (Mach-O) or a script (#!). */
 function programKind(head: Uint8Array): string {
-  if (startsWith(head, [0x4d, 0x5a])) return "a Windows program";
-  if (startsWith(head, [0x7f, 0x45, 0x4c, 0x46])) return "a Linux program";
-  if (startsWith(head, [0xcf, 0xfa, 0xed, 0xfe]) || startsWith(head, [0xce, 0xfa, 0xed, 0xfe]) || startsWith(head, [0xca, 0xfe, 0xba, 0xbe]) || startsWith(head, [0xfe, 0xed, 0xfa, 0xce]) || startsWith(head, [0xfe, 0xed, 0xfa, 0xcf])) return "a macOS program";
-  if (startsWith(head, [0x23, 0x21])) return "a script";
+  if (startsWith(head, [0x4d, 0x5a])) return i18n.t("ui.aWindowsProgram");
+  if (startsWith(head, [0x7f, 0x45, 0x4c, 0x46])) return i18n.t("ui.aLinuxProgram");
+  if (startsWith(head, [0xcf, 0xfa, 0xed, 0xfe]) || startsWith(head, [0xce, 0xfa, 0xed, 0xfe]) || startsWith(head, [0xca, 0xfe, 0xba, 0xbe]) || startsWith(head, [0xfe, 0xed, 0xfa, 0xce]) || startsWith(head, [0xfe, 0xed, 0xfa, 0xcf])) return i18n.t("ui.aMacosProgram");
+  if (startsWith(head, [0x23, 0x21])) return i18n.t("ui.aScript");
   return "";
 }
 
@@ -68,23 +69,23 @@ export const MAX_MEDIA_BYTES = 2 * 1024 * 1024 * 1024;
 export async function checkImportFile(file: File, kind: "media" | "document"): Promise<ImportCheck> {
   const ext = extOf(file.name);
   if (BLOCKED_IMPORT_EXTENSIONS.has(ext)) {
-    return { ok: false, reason: `“${file.name}” is a program or script, not a picture, video, sound or document.` };
+    return { ok: false, reason: i18n.t("ui.isAProgramOrScriptNotA", { name: file.name }) };
   }
   if (LEGACY_FORMATS[ext]) return { ok: false, reason: LEGACY_FORMATS[ext] };
-  if (file.size === 0) return { ok: false, reason: `“${file.name}” is empty.` };
+  if (file.size === 0) return { ok: false, reason: i18n.t("ui.isEmpty", { name: file.name }) };
   if (kind === "document" && ["txt", "md", "markdown", "html", "htm", "rtf"].includes(ext) && file.size > 20 * 1024 * 1024) {
-    return { ok: false, reason: `“${file.name}” is a text file bigger than 20 MB.` };
+    return { ok: false, reason: i18n.t("ui.isATextFileBiggerThan20", { name: file.name }) };
   }
-  if (kind === "document" && file.size > MAX_DOCUMENT_BYTES) return { ok: false, reason: `“${file.name}” is bigger than 200 MB.` };
-  if (kind === "media" && file.size > MAX_MEDIA_BYTES) return { ok: false, reason: `“${file.name}” is bigger than 2 GB.` };
+  if (kind === "document" && file.size > MAX_DOCUMENT_BYTES) return { ok: false, reason: i18n.t("ui.isBiggerThan200Mb", { name: file.name }) };
+  if (kind === "media" && file.size > MAX_MEDIA_BYTES) return { ok: false, reason: i18n.t("ui.isBiggerThan2Gb", { name: file.name }) };
 
   const head = await readHead(file, 4100);
   const program = programKind(head);
-  if (program) return { ok: false, reason: `“${file.name}” is ${program} with a different name on it. It was not imported.` };
+  if (program) return { ok: false, reason: i18n.t("ui.isWithADifferentNameOnIt", { name: file.name, program }) };
 
   if (kind === "media") return { ok: true };
 
-  const wrong = (what: string) => ({ ok: false, reason: `“${file.name}” is not a real ${what} file (its content does not match its name).` });
+  const wrong = (what: string) => ({ ok: false, reason: i18n.t("ui.isNotARealFileItsContent", { name: file.name, what }) });
   if (ext === "pdf") return startsWith(head, [0x25, 0x50, 0x44, 0x46]) || ascii(head, 0, 1024).includes("%PDF-") ? { ok: true } : wrong("PDF");
   if (ext === "docx" || ext === "pptx" || ext === "odt" || ext === "odp") {
     if (!startsWith(head, [0x50, 0x4b, 0x03, 0x04])) return wrong(ext === "docx" ? "Word" : ext === "pptx" ? "PowerPoint" : "OpenDocument");
@@ -92,9 +93,9 @@ export async function checkImportFile(file: File, kind: "media" | "document"): P
   }
   if (ext === "rtf") return ascii(head, 0, 5) === "{\\rtf" ? { ok: true } : wrong("RTF");
   if (["txt", "md", "markdown", "html", "htm"].includes(ext)) {
-    return hasBinary(head) ? { ok: false, reason: `“${file.name}” contains binary data, so it is not a text file.` } : { ok: true };
+    return hasBinary(head) ? { ok: false, reason: i18n.t("ui.containsBinaryDataSoItIsNot", { name: file.name }) } : { ok: true };
   }
-  return { ok: false, reason: `“${file.name}” is not a document type the Studio can show.` };
+  return { ok: false, reason: i18n.t("ui.isNotADocumentTypeTheStudio", { name: file.name }) };
 }
 
 /** Document types the Studio turns into pages. */

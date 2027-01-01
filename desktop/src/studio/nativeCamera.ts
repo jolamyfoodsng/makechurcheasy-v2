@@ -9,6 +9,7 @@
  * Everything here fails soft: if the native side is missing or says no (for example camera access
  * was not given yet), callers fall back to the old browser camera.
  */
+import i18n from "../i18n";
 import { studioBaseUrl } from "./studioEngine";
 
 /** A camera on this computer (`index`) or an NDI® source on the network (`ndi`, its full name). */
@@ -49,7 +50,7 @@ export async function listNativeCameras(): Promise<{ devices: NativeCameraDevice
   const data = await call<{ devices?: NativeCameraDevice[]; error?: string; ndiError?: string }>("/api/studio-cam/devices");
   return {
     devices: data?.devices ?? [],
-    error: data?.error ?? (data ? "" : "The native camera did not answer."),
+    error: data?.error ?? (data ? "" : i18n.t("ui.theNativeCameraDidNotAnswer")),
     ndiError: data?.ndiError ?? "",
   };
 }
@@ -62,7 +63,7 @@ export async function startNativeCamera(source: number | { ndi: string }): Promi
       headers: { "Content-Type": "text/plain" },
       body: JSON.stringify(typeof source === "number" ? { index: source } : source),
     });
-    return { ok: Boolean(data?.ok), error: data?.error ?? (data ? "" : "The native camera did not answer.") };
+    return { ok: Boolean(data?.ok), error: data?.error ?? (data ? "" : i18n.t("ui.theNativeCameraDidNotAnswer")) };
   });
 }
 
@@ -86,12 +87,12 @@ export async function waitNativePictures(timeoutMs = 5000): Promise<{ ok: boolea
   const until = Date.now() + timeoutMs;
   while (Date.now() < until) {
     const status = await nativeCameraStatus();
-    if (!status) return { ok: false, error: "The native camera did not answer." };
+    if (!status) return { ok: false, error: i18n.t("ui.theNativeCameraDidNotAnswer") };
     if (status.error) return { ok: false, error: status.error };
     if (status.running && status.frames > 0) return { ok: true, error: "" };
     await new Promise((resolve) => window.setTimeout(resolve, 250));
   }
-  return { ok: false, error: "The native camera opened but sent no pictures." };
+  return { ok: false, error: i18n.t("ui.theNativeCameraOpenedButSentNo") };
 }
 
 /**
@@ -123,7 +124,7 @@ export async function readCameraStream(
   signal: AbortSignal,
 ): Promise<void> {
   const res = await fetch(url, { cache: "no-store", signal });
-  if (res.status !== 200 || !res.body) throw new Error(`The camera stream answered ${res.status}.`);
+  if (res.status !== 200 || !res.body) throw new Error(i18n.t("ui.theCameraStreamAnswered", { status: res.status }));
   const reader = res.body.getReader();
   const decoder = new TextDecoder();
   let buf = new Uint8Array(0);

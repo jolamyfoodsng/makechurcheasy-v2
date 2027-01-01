@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 /**
  * dockEntitlement.ts — Entitlement guard for OBS Browser Dock tabs
  *
@@ -11,6 +12,8 @@
  * the overlay server's auth session.
  */
 
+import { knownText } from "../i18n/knownText";
+import { englishOf } from "../i18n/englishOf";
 import { uiText } from "../i18n/uiText";
 import {
   checkEntitlementSync,
@@ -151,7 +154,7 @@ function checkWithServerLimits(
         const result: EntitlementResult = {
           allowed: limit,
           limit: limit ? -1 : 0,
-          reason: limit ? undefined : `${getFeatureLabel(feature)} requires ${capitalize(requiredPlan)} plan or higher.`,
+          reason: limit ? undefined : i18n.t("ui.requiresPlanOrHigher", { label: getFeatureLabel(feature), value: capitalize(requiredPlan) }),
           requiredPlan: limit ? undefined : requiredPlan,
         };
         console.log("[Dock Entitlements]", { feature, current: currentCount, limit, allowed: limit, source, plan, result });
@@ -168,7 +171,7 @@ function checkWithServerLimits(
           limit,
           current: currentCount,
           remaining,
-          reason: allowed ? undefined : `${getFeatureLabel(feature)} limit reached (${currentCount}/${limit}). Upgrade to ${capitalize(requiredPlan)} for more.`,
+          reason: allowed ? undefined : i18n.t("ui.limitReachedUpgradeToForMore", { label: getFeatureLabel(feature), currentCount, limit, value: capitalize(requiredPlan) }),
           requiredPlan: allowed ? undefined : requiredPlan,
         };
         console.log("[Dock Entitlements]", { feature, current: currentCount, limit, allowed, source, plan, remaining, result });
@@ -211,7 +214,7 @@ const _featureRequiredPlan = deriveFeatureRequiredPlan(DEFAULT_PLAN_CONFIG);
 const PURCHASED_PLAN_HIERARCHY = ["free", "basic", "growth"] as const;
 
 function getFeatureLabel(feature: string): string {
-  return FEATURE_LABELS[feature] || feature;
+  return knownText(FEATURE_LABELS[feature] || feature);
 }
 
 function getRequiredPlan(feature: string, currentCount: number = 0): string {
@@ -349,10 +352,10 @@ export async function requireEntitlement(
  * Use this when you need to show an upgrade prompt without going through
  * the standard entitlement check (e.g., per-file-type quota rejection).
  *
- * `opensPlans` sends them to the plans page instead. Pass it for translated text: the guess
- * from the wording only works in English.
+ * `opensPlans` sends them to the plans page instead. Without it, that is
+ * guessed from the English wording of the message.
  */
-export function showUpgradeModal(message: string, opensPlans = /\b(upgrade|plan|premium|entitlement|limit)\b/i.test(message)): void {
+export function showUpgradeModal(message: string, opensPlans = /\b(upgrade|plan|premium|entitlement|limit)\b/i.test(englishOf(message))): void {
   if (opensPlans) {
     void openDashboardSubscriptionPlans();
     return;

@@ -12,6 +12,7 @@
  *   - Subscribe pattern for React components
  */
 
+import { uiLocale } from "../i18n/uiLocale";
 import type { LTDurationConfig, LTExitStyle } from "./types";
 import { LT_DEFAULT_DURATION_CONFIG } from "./types";
 import { getUserScopedKey } from "../services/userScopedStorage";
@@ -90,11 +91,11 @@ function formatTimeLabel(ts: number): string {
     date.getMonth() === yesterday.getMonth() &&
     date.getFullYear() === yesterday.getFullYear();
 
-  const timeStr = date.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
+  const timeStr = date.toLocaleTimeString(uiLocale(), { hour: "numeric", minute: "2-digit" });
 
   if (isToday) return `Today ${timeStr}`;
   if (isYesterday) return `Yesterday ${timeStr}`;
-  return date.toLocaleDateString([], { month: "short", day: "numeric" }) + ` ${timeStr}`;
+  return date.toLocaleDateString(uiLocale(), { month: "short", day: "numeric" }) + ` ${timeStr}`;
 }
 
 /**

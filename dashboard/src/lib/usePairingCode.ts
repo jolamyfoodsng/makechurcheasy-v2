@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { ApiError, createPairingCode, normalizePairingCode } from "./api";
 
@@ -81,6 +82,7 @@ interface UsePairingCodeOptions {
 }
 
 export function usePairingCode({ onPaired }: UsePairingCodeOptions = {}) {
+  const say = useTranslations();
   const [code, setCode] = useState("");
   const [expiresAt, setExpiresAt] = useState("");
   const [countdown, setCountdown] = useState("");
@@ -178,7 +180,7 @@ export function usePairingCode({ onPaired }: UsePairingCodeOptions = {}) {
           generatedAtRef.current = 0;
           ttlRef.current = 0;
           clearPairing();
-          setError(data.message || data.error || "Device pairing failed. Please generate a new code and try again.");
+          setError(data.message || data.error || say("ui.devicePairingFailedGenerateANewCode"));
         }
       } catch {
         // ignore network errors during polling

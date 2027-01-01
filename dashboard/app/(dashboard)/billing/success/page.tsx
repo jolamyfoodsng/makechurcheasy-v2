@@ -1,5 +1,8 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useState, useCallback, Suspense } from "react";
 import { useRouter } from "next/navigation";
@@ -22,25 +25,25 @@ import { trackProductEvent } from "@/lib/productTracking";
 
 // ─── Plan feature maps ─────────────────────────────────────────────────────
 
-const PLAN_FEATURES: Record<string, { icon: React.ElementType; label: string }[]> = {
+const PLAN_FEATURES = (say: Translate): Record<string, { icon: React.ElementType; label: string }[]> => ({
   basic: [
-    { icon: MonitorPlay, label: "Lower Thirds & Tickers for your services" },
+    { icon: MonitorPlay, label: say("ui.lowerThirdsTickersForYourServices") },
     { icon: Music, label: "30 songs, 20 images, 10 videos in your library" },
     { icon: Zap, label: "50 AI credits for Speech-to-Scripture" },
-    { icon: Crown, label: "Slideshow mode" },
+    { icon: Crown, label: say("ui.slideshowMode") },
     { icon: Download, label: "2 devices, 20 Bible versions" },
   ],
   growth: [
-    { icon: MonitorPlay, label: "Countdowns to keep services on time" },
-    { icon: Mic, label: "Speech-to-Scripture — never type a verse again" },
-    { icon: Smartphone, label: "Mobile Control from your phone" },
-    { icon: Languages, label: "Live Translation for multilingual congregations" },
-    { icon: Music, label: "Import EasyWorship library in one click" },
-    { icon: Mic, label: "Free sermon transcription with every service" },
-    { icon: RefreshCw, label: "Unlimited themes, devices, and cloud sync" },
+    { icon: MonitorPlay, label: say("ui.countdownsToKeepServicesOnTime") },
+    { icon: Mic, label: say("ui.speechToScriptureNeverTypeAVerse") },
+    { icon: Smartphone, label: say("ui.mobileControlFromYourPhone") },
+    { icon: Languages, label: say("ui.liveTranslationForMultilingualCongregations") },
+    { icon: Music, label: say("ui.importEasyworshipLibraryInOneClick") },
+    { icon: Mic, label: say("ui.freeSermonTranscriptionWithEveryService") },
+    { icon: RefreshCw, label: say("ui.unlimitedThemesDevicesAndCloudSync") },
     { icon: Zap, label: "2,000 AI credits per month" },
   ],
-};
+});
 
 // ─── Verify result type ────────────────────────────────────────────────────
 
@@ -81,6 +84,7 @@ interface PendingPayment {
 // ─── Success page content ──────────────────────────────────────────────────
 
 function SuccessPageContent() {
+  const say = useTranslations();
   const searchParams = useSearchParams();
   const router = useRouter();
   const reference = searchParams.get("reference") || searchParams.get("trxref") || searchParams.get("tx_ref") || "";
@@ -95,7 +99,7 @@ function SuccessPageContent() {
   const verifyPayment = useCallback(async () => {
     if (!reference) {
       setStatus("error");
-      setErrorMsg("No payment reference found. Please check your email for confirmation.");
+      setErrorMsg(say("ui.noPaymentReferenceFoundPleaseCheckYour"));
       return;
     }
 
@@ -159,7 +163,7 @@ function SuccessPageContent() {
           }
           if (data.status === "FAILED" || (!res.ok && res.status !== 202)) {
             setStatus("error");
-            setErrorMsg(data.error || "The crypto payment was not completed.");
+            setErrorMsg(data.error || say("ui.theCryptoPaymentWasNotCompleted"));
             return;
           }
           if (attempt < 39) {
@@ -186,7 +190,7 @@ function SuccessPageContent() {
           }
           if (data.status === "FAILED" || (!res.ok && res.status !== 202)) {
             setStatus("error");
-            setErrorMsg(data.error || "The Bachs.io payment was not completed.");
+            setErrorMsg(data.error || say("ui.theBachsIoPaymentWasNotCompleted"));
             return;
           }
           if (attempt < 19) await new Promise((resolve) => window.setTimeout(resolve, 3000));
@@ -213,13 +217,13 @@ function SuccessPageContent() {
           }
           if (data.status === "FAILED" || (!res.ok && res.status !== 202)) {
             setStatus("error");
-            setErrorMsg(data.error || "The Flutterwave payment was not completed.");
+            setErrorMsg(data.error || say("ui.theFlutterwavePaymentWasNotCompleted"));
             return;
           }
           if (attempt < 4) await new Promise((resolve) => window.setTimeout(resolve, 1500));
         }
         setStatus("error");
-        setErrorMsg("Your payment is still being confirmed. You can close this page: we will turn on your plan and email you as soon as it clears.");
+        setErrorMsg(say("ui.yourPaymentIsStillBeingConfirmedYou"));
         return;
       }
 
@@ -249,18 +253,18 @@ function SuccessPageContent() {
         markSuccess(data);
       } else {
         setStatus("error");
-        setErrorMsg(data.error || "Payment verification failed. Please try again.");
+        setErrorMsg(data.error || say("ui.paymentVerificationFailedPleaseTryAgain"));
       }
     } catch {
       setStatus("error");
       setErrorMsg(
         paymentType === "nowpayments"
-          ? "Something went wrong while checking your crypto payment. Check Billing before trying again."
+          ? say("ui.somethingWentWrongWhileCheckingYourCrypto")
           : paymentType === "flutterwave"
-            ? "Something went wrong while checking your Flutterwave payment. Check Billing before trying again."
+            ? say("ui.somethingWentWrongWhileCheckingYourFlutterwave")
           : paymentType === "bachs"
-            ? "Something went wrong while checking your Bachs.io payment. Check Billing before trying again."
-          : "Something went wrong while verifying your payment. Your card was not charged.",
+            ? say("ui.somethingWentWrongWhileCheckingYourBachs")
+          : say("ui.somethingWentWrongWhileVerifyingYourPayment"),
       );
     }
   }, [paymentType, providerStatus, reference, transactionId]);
@@ -277,8 +281,8 @@ function SuccessPageContent() {
           <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-6">
             <Loader2 className="w-8 h-8 text-blue-700 animate-spin" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Verifying your payment</h2>
-          <p className="text-slate-500 text-sm">This will only take a moment...</p>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">{say("ui.verifyingYourPayment")}</h2>
+          <p className="text-slate-500 text-sm">{say("ui.thisWillOnlyTakeAMoment")}</p>
         </div>
       </div>
     );
@@ -292,20 +296,20 @@ function SuccessPageContent() {
           <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-6">
             <Shield className="w-8 h-8 text-red-500" />
           </div>
-          <h2 className="text-2xl font-bold text-slate-900 mb-2">Payment verification failed</h2>
+          <h2 className="text-2xl font-bold text-slate-900 mb-2">{say("ui.paymentVerificationFailed")}</h2>
           <p className="text-slate-500 text-sm mb-8">{errorMsg}</p>
           <div className="flex gap-3 justify-center">
             <button
               onClick={() => router.push("/")}
               className="px-6 h-11 py-2.5 rounded-xl font-semibold border border-slate-200 text-slate-500 hover:bg-gray-50 transition-colors text-sm"
             >
-              Go Back
+              {say("ui.goBack")}
             </button>
             <button
               onClick={() => router.push("/subscription/plans")}
               className="px-6 h-11 py-2.5 rounded-xl font-semibold bg-blue-700 text-white hover:bg-blue-800 transition-colors text-sm"
             >
-              Try Again
+              {say("ui.tryAgain2")}
             </button>
           </div>
         </div>
@@ -317,13 +321,13 @@ function SuccessPageContent() {
   if (!result) return null;
 
   const planName = result.planName || result.plan;
-  const features = PLAN_FEATURES[result.plan] || [];
+  const features = PLAN_FEATURES(say)[result.plan] || [];
   const isCreditPurchase = result.type === "credits";
   const renewDate = result.billingCycle === "lifetime"
     || result.purchaseKind === "one_time"
-    ? "Lifetime"
+    ? say("ui.lifetime")
     : result.expiresAt
-    ? new Date(result.expiresAt).toLocaleDateString("en-US", {
+    ? new Date(result.expiresAt).toLocaleDateString(dateLocale(), {
       year: "numeric",
       month: "long",
       day: "numeric",
@@ -345,28 +349,28 @@ function SuccessPageContent() {
 
         {/* Heading */}
         <p className="text-blue-700 text-sm font-semibold uppercase tracking-wider mb-3">
-          Payment Confirmed
+          {say("ui.paymentConfirmed")}
         </p>
         <h1 className="text-4xl font-bold text-slate-900 mb-3">
-          {isCreditPurchase ? "Credits added" : `Welcome to ${planName}!`}
+          {isCreditPurchase ? say("ui.creditsAdded") : say("ui.welcomeTo", { planName })}
         </h1>
         <p className="text-slate-500 text-base mb-8 max-w-sm mx-auto">
           {isCreditPurchase
-            ? `${result.credits.toLocaleString()} credits are now available for your AI workflows.`
-            : "Your ministry just leveled up. Here's everything you now have access to."}
+            ? say("ui.creditsAreNowAvailableForYourAi", { value: result.credits.toLocaleString() })
+            : say("ui.yourMinistryJustLeveledUpHereS")}
         </p>
 
         {/* Feature checklist */}
         {isCreditPurchase ? (
           <div className="bg-gray-50 rounded-2xl p-6 mb-8 text-left">
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">
-              Ready to use
+              {say("ui.readyToUse")}
             </h3>
             <ul className="space-y-3">
               {[
-                "Speech-to-Scripture sessions",
-                "Live translation minutes",
-                "AI summaries, notes, and sermon points",
+                say("ui.speechToScriptureSessions"),
+                say("ui.liveTranslationMinutes"),
+                say("ui.aiSummariesNotesAndSermonPoints"),
               ].map((label) => (
                 <li key={label} className="flex items-start gap-3">
                   <div className="w-5 h-5 rounded-full bg-emerald-100 flex items-center justify-center flex-shrink-0 mt-0.5">
@@ -380,7 +384,7 @@ function SuccessPageContent() {
         ) : features.length > 0 && (
           <div className="bg-gray-50 rounded-2xl p-6 mb-8 text-left">
             <h3 className="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-4">
-              What you&apos;ve unlocked
+              {say("ui.whatYouVeUnlocked")}
             </h3>
             <ul className="space-y-3">
               {features.map((feature, idx) => {
@@ -434,7 +438,7 @@ function SuccessPageContent() {
           onClick={() => router.push(isCreditPurchase ? "/credits" : "/")}
           className="px-8 h-12 rounded-xl font-semibold bg-blue-700 text-white hover:bg-blue-800 transition-colors text-sm"
         >
-          {isCreditPurchase ? "Go to Credits" : "Go to Dashboard"}
+          {isCreditPurchase ? say("ui.goToCredits") : say("ui.goToDashboard")}
         </button>
       </div>
     </div>
@@ -444,6 +448,7 @@ function SuccessPageContent() {
 // ─── Page export with Suspense boundary (required for useSearchParams) ─────
 
 export default function BillingSuccessPage() {
+  const say = useTranslations();
   return (
     <Suspense
       fallback={
@@ -452,7 +457,7 @@ export default function BillingSuccessPage() {
             <div className="w-16 h-16 rounded-full bg-blue-50 flex items-center justify-center mx-auto mb-6">
               <Loader2 className="w-8 h-8 text-blue-700 animate-spin" />
             </div>
-            <h2 className="text-2xl font-bold text-slate-900 mb-2">Loading...</h2>
+            <h2 className="text-2xl font-bold text-slate-900 mb-2">{say("ui.loading")}</h2>
           </div>
         </div>
       }

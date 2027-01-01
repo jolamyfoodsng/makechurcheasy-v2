@@ -18,6 +18,9 @@
  *   • Existing songs are NEVER hidden or deleted on downgrade.
  */
 
+import { uiLocale } from "../i18n/uiLocale";
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Icon from "../components/Icon";
 import {
@@ -130,6 +133,7 @@ function readEasyWorshipBannerVisible(): boolean {
 }
 
 export function SongsTab() {
+  const { t: tr } = useTranslation();
   const [songs, setSongs] = useState<Song[]>([]);
   const [archivedSongs, setArchivedSongs] = useState<Song[]>([]);
   const [search, setSearch] = useState("");
@@ -267,7 +271,7 @@ export function SongsTab() {
         const hymnNumber = song.metadata.hymnNumber?.trim() ?? "";
         const hymnNumberCompact = normalizeCompactSearch(hymnNumber);
         const hymnLabelCompact = hymnNumberCompact ? `hymn${hymnNumberCompact}` : "";
-        const searchText = `${song.metadata.title}\n${song.metadata.artist}\n${song.lyrics}\n${hymnNumber}\nHymn ${hymnNumber}`.toLowerCase();
+        const searchText = [song.metadata.title, song.metadata.artist, song.lyrics, hymnNumber, `Hymn ${hymnNumber}`].join("\n").toLowerCase();
         let score = 0;
 
         if (searchNumber) {
@@ -333,7 +337,7 @@ export function SongsTab() {
 
   const hasActiveFilters = search.trim().length > 0 || languageFilter !== "all";
   const languageFilterLabel = languageFilter === "all"
-    ? "All languages"
+    ? i18n.t("ui.allLanguages")
     : languageFilter.charAt(0).toUpperCase() + languageFilter.slice(1);
 
   const importedSongsLookup = useMemo(() => {
@@ -375,7 +379,7 @@ export function SongsTab() {
       onlineSearchRequestRef.current += 1;
       setOnlineSearchResults([]);
       setOnlineSearchState("idle");
-      setOnlineSearchMessage(`Type at least ${MIN_ONLINE_LYRICS_QUERY_LENGTH} letters to search online lyrics.`);
+      setOnlineSearchMessage(tr("ui.typeAtLeastLettersToSearchOnline", { MIN_ONLINE_LYRICS_QUERY_LENGTH }));
       return;
     }
 
@@ -392,7 +396,7 @@ export function SongsTab() {
         }
         setOnlineSearchResults(results);
         setOnlineSearchState("ready");
-        setOnlineSearchMessage(results.length === 0 ? "No online lyrics found for this search yet." : "");
+        setOnlineSearchMessage(results.length === 0 ? tr("ui.noOnlineLyricsFoundForThisSearch") : "");
       } catch (error) {
         if (onlineSearchRequestRef.current !== requestId) {
           return;
@@ -540,18 +544,18 @@ export function SongsTab() {
           <input
             className="worship-search-input"
             type="text"
-            placeholder="Search by title, artist, or hymn number"
+            placeholder={tr("ui.searchByTitleArtistOrHymnNumber")}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            aria-label="Search songs by title, artist, or hymn number"
+            aria-label={tr("ui.searchSongsByTitleArtistOrHymn")}
           />
           {search && (
             <button
               type="button"
               className="worship-search-clear"
               onClick={() => setSearch("")}
-              aria-label="Clear song search"
-              title="Clear song search"
+              aria-label={tr("ui.clearSongSearch")}
+              title={tr("ui.clearSongSearch")}
             >
               <X size={14} />
             </button>
@@ -563,20 +567,20 @@ export function SongsTab() {
             type="button"
             className="worship-search-online-btn"
             onClick={handleOpenOnlineSearch}
-            title="Search for song lyrics online"
+            title={tr("ui.searchForSongLyricsOnline")}
           >
             <Globe size={16} />
-            <span>Search Online</span>
+            <span>{tr("ui.searchOnline")}</span>
           </button>
 
           <button
             type="button"
             className={`worship-add-song-btn ${hasReachedSongLimit ? "lib-add-btn--at-limit" : ""}`}
             onClick={handleAddSong}
-            title="Add a song"
+            title={tr("ui.addASong")}
           >
             <Plus size={18} />
-            <span>Add Song</span>
+            <span>{tr("ui.addSong")}</span>
           </button>
 
           <div className="worship-more-tools-container" ref={moreToolsRef}>
@@ -587,10 +591,10 @@ export function SongsTab() {
                 setShowMoreTools((prev) => !prev);
                 setHasUnseenArchive(false);
               }}
-              aria-label={hasUnseenArchive ? "More tools (a song was archived)" : "More tools"}
-              title={hasUnseenArchive ? "Archived songs are in More tools → Archive" : "More tools"}
+              aria-label={hasUnseenArchive ? tr("ui.moreToolsASongWasArchived") : tr("ui.moreTools")}
+              title={hasUnseenArchive ? tr("ui.archivedSongsAreInMoreToolsArchive") : tr("ui.moreTools")}
             >
-              <span>More tools</span>
+              <span>{tr("ui.moreTools")}</span>
               {hasUnseenArchive && <span className="worship-more-tools-dot" aria-hidden="true" />}
               <ChevronDown size={14} />
             </button>
@@ -606,7 +610,7 @@ export function SongsTab() {
                   }}
                 >
                   <Archive size={16} />
-                  <span>Archive</span>
+                  <span>{tr("ui.archive")}</span>
                   {archivedSongs.length > 0 && (
                     <span className="worship-dropdown-badge">{archivedSongs.length}</span>
                   )}
@@ -620,7 +624,7 @@ export function SongsTab() {
                   }}
                 >
                   <Upload size={16} />
-                  <span>Import File</span>
+                  <span>{tr("ui.importFile")}</span>
                 </button>
                 <button
                   type="button"
@@ -631,7 +635,7 @@ export function SongsTab() {
                   }}
                 >
                   <FolderUp size={16} />
-                  <span>Import EasyWorship</span>
+                  <span>{tr("ui.importEasyworship")}</span>
                 </button>
               </div>
             )}
@@ -648,8 +652,8 @@ export function SongsTab() {
             <FolderUp size={22} />
           </div>
           <div className="worship-ew-text">
-            <h3 className="worship-ew-title">Bring in your EasyWorship library</h3>
-            <p className="worship-ew-subtitle">Import songs, media, and themes in one step.</p>
+            <h3 className="worship-ew-title">{tr("ui.bringInYourEasyworshipLibrary")}</h3>
+            <p className="worship-ew-subtitle">{tr("ui.importSongsMediaAndThemesInOne")}</p>
           </div>
         </div>
         <div className="worship-ew-actions">
@@ -657,24 +661,24 @@ export function SongsTab() {
             type="button"
             className="worship-ew-later-btn"
             onClick={() => hideEasyWorshipBanner(false)}
-            title="Hide this for a week"
+            title={tr("ui.hideThisForAWeek")}
           >
-            Remind me later
+            {tr("ui.remindMeLater")}
           </button>
           <button
             type="button"
             className="worship-ew-import-btn"
             onClick={() => setEasyWorshipModalOpen(true)}
-            title="Import EasyWorship library"
+            title={tr("ui.importEasyworshipLibrary")}
           >
-            Import EasyWorship
+            {tr("ui.importEasyworship")}
           </button>
           <button
             type="button"
             className="worship-ew-close-btn"
             onClick={() => hideEasyWorshipBanner(true)}
-            title="Close. You can still import from Settings → Data & Storage"
-            aria-label="Close"
+            title={tr("ui.closeYouCanStillImportFromSettings")}
+            aria-label={tr("ui.close")}
           >
             <X size={16} />
           </button>
@@ -686,9 +690,9 @@ export function SongsTab() {
       {hasActiveFilters && (
         <div className="lib-song-section-head lib-song-section-head--active" style={{ padding: "0 4px" }}>
           <div className="lib-song-section-summary">
-            <span className="lib-song-section-label">Library</span>
+            <span className="lib-song-section-label">{tr("ui.library")}</span>
             <span className="lib-song-section-note">
-              {visible.length} result{visible.length === 1 ? "" : "s"}
+              {tr("ui.nResults", { count: visible.length })}
             </span>
           </div>
           <div className="lib-song-section-chips">
@@ -714,9 +718,9 @@ export function SongsTab() {
             <div className="lib-empty-icon">
               <Globe size={30} />
             </div>
-            <h3 className="lib-empty-title">No songs match this view</h3>
+            <h3 className="lib-empty-title">{tr("ui.noSongsMatchThisView")}</h3>
             <p className="lib-empty-copy">
-              Try a different title, hymn number, or language filter. You can also search online lyrics and import directly.
+              {tr("ui.tryADifferentTitleHymnNumberOr")}
             </p>
             <div className="lib-empty-actions">
               <button
@@ -727,11 +731,11 @@ export function SongsTab() {
                   setLanguageFilter("all");
                 }}
               >
-                Clear Filters
+                {tr("ui.clearFilters2")}
               </button>
               <button type="button" className="worship-add-song-btn" onClick={handleOpenOnlineSearch}>
                 <Globe size={16} />
-                Search Online
+                {tr("ui.searchOnline")}
               </button>
             </div>
           </div>
@@ -740,22 +744,22 @@ export function SongsTab() {
             <div className="lib-empty-icon">
               <ListMusic size={34} />
             </div>
-            <h3 className="lib-empty-title">Build your worship library</h3>
+            <h3 className="lib-empty-title">{tr("ui.buildYourWorshipLibrary")}</h3>
             <p className="lib-empty-copy">
-              Add a single song, import a document, or pull lyrics from online sources. Songs added here become available across the app and dock.
+              {tr("ui.addASingleSongImportADocument")}
             </p>
             <div className="lib-empty-actions">
-              <button type="button" className="worship-add-song-btn" onClick={handleAddSong} title="Add">
+              <button type="button" className="worship-add-song-btn" onClick={handleAddSong} title={tr("ui.add")}>
                 <Plus size={18} />
-                Add Song
+                {tr("ui.addSong")}
               </button>
-              <button type="button" className="lib-toolbar-btn lib-toolbar-btn--secondary" onClick={handleBulkImport} title="Import songs from a document">
+              <button type="button" className="lib-toolbar-btn lib-toolbar-btn--secondary" onClick={handleBulkImport} title={tr("ui.importSongsFromADocument")}>
                 <Upload size={16} />
-                Import File
+                {tr("ui.importFile")}
               </button>
-              <button type="button" className="lib-toolbar-btn lib-toolbar-btn--secondary" onClick={handleOpenOnlineSearch} title="Search lyrics online">
+              <button type="button" className="lib-toolbar-btn lib-toolbar-btn--secondary" onClick={handleOpenOnlineSearch} title={tr("ui.searchLyricsOnline")}>
                 <Globe size={16} />
-                Search Online
+                {tr("ui.searchOnline")}
               </button>
             </div>
           </div>
@@ -817,7 +821,7 @@ export function SongsTab() {
                     {isGated ? (
                       <div className="lib-song-gated-badge" style={{ marginTop: "14px" }}>
                         <Lock size={14} />
-                        <span>Upgrade</span>
+                        <span>{tr("ui.upgrade")}</span>
                       </div>
                     ) : (
                       <div className="worship-song-card-bottom">
@@ -825,9 +829,9 @@ export function SongsTab() {
                           type="button"
                           className="worship-song-view-btn"
                           onClick={() => setEditSong(s)}
-                          title={`View ${s.metadata.title}`}
+                          title={tr("ui.view2", { title: s.metadata.title })}
                         >
-                          <span>View</span>
+                          <span>{tr("ui.view")}</span>
                           <ChevronRight size={14} />
                         </button>
 
@@ -835,8 +839,8 @@ export function SongsTab() {
                           <button
                             type="button"
                             className="worship-song-menu-btn"
-                            aria-label={`Options for ${s.metadata.title}`}
-                            title="More options"
+                            aria-label={tr("ui.optionsFor3", { title: s.metadata.title })}
+                            title={tr("ui.moreOptions")}
                             onClick={(e) => {
                               e.stopPropagation();
                               setActiveCardMenuId((prev) => (prev === s.id ? null : s.id));
@@ -856,7 +860,7 @@ export function SongsTab() {
                                 }}
                               >
                                 <Edit size={14} />
-                                <span>Edit</span>
+                                <span>{tr("ui.edit3")}</span>
                               </button>
                               <button
                                 type="button"
@@ -867,7 +871,7 @@ export function SongsTab() {
                                 }}
                               >
                                 <Archive size={14} />
-                                <span>Archive</span>
+                                <span>{tr("ui.archive")}</span>
                               </button>
                             </div>
                           )}
@@ -888,7 +892,7 @@ export function SongsTab() {
                 onClick={() => setDisplayLimit((prev) => Math.min(visible.length, prev + SONGS_PER_PAGE))}
               >
                 <ChevronDown size={18} />
-                Load More Songs ({visible.length - displayLimit} remaining)
+                {tr("ui.loadMoreSongs")}{visible.length - displayLimit} {tr("ui.remaining")}
               </button>
             </div>
           )}
@@ -909,13 +913,13 @@ export function SongsTab() {
               </div>
               <div className="lib-upgrade-banner-body">
                 <span className="lib-upgrade-banner-title">
-                  Song limit reached — {songLimit} of {songLimit}
+                  {tr("ui.songLimitReached")} {songLimit} {tr("ui.of")} {songLimit}
                 </span>
                 <span className="lib-upgrade-banner-hint">
-                  Upgrade to upload more songs and unlock additional features
+                  {tr("ui.upgradeToUploadMoreSongsAndUnlock")}
                 </span>
               </div>
-              <span className="lib-upgrade-banner-cta">Upgrade</span>
+              <span className="lib-upgrade-banner-cta">{tr("ui.upgrade")}</span>
             </div>
           )}
         </>
@@ -933,15 +937,15 @@ export function SongsTab() {
           >
             <div className="lib-add-modal-header">
               <div>
-                <h3 id="online-lyrics-search-title">Search Online Lyrics</h3>
-                <p className="lib-online-search-subtitle">Find a song, then review the lyrics before saving it.</p>
+                <h3 id="online-lyrics-search-title">{tr("ui.searchOnlineLyrics")}</h3>
+                <p className="lib-online-search-subtitle">{tr("ui.findASongThenReviewTheLyrics")}</p>
               </div>
               <button
                 type="button"
                 className="lib-modal-close-btn"
-                aria-label="Close online lyrics search"
+                aria-label={tr("ui.closeOnlineLyricsSearch")}
                 onClick={() => setShowOnlineSearchModal(false)}
-                title="Close">
+                title={tr("ui.close")}>
                 <Icon name="close" size={20} />
               </button>
             </div>
@@ -951,8 +955,8 @@ export function SongsTab() {
                 <input
                   className="lib-search-input"
                   type="text"
-                  aria-label="Search online lyrics"
-                  placeholder="Search title, artist, lyrics, or paste a Spotify track link..."
+                  aria-label={tr("ui.searchOnlineLyrics2")}
+                  placeholder={tr("ui.searchTitleArtistLyricsOrPasteA")}
                   value={onlineSearchQuery}
                   autoFocus
                   onChange={(e) => setOnlineSearchQuery(e.target.value)}
@@ -962,8 +966,8 @@ export function SongsTab() {
                     type="button"
                     className="lib-search-clear"
                     onClick={() => setOnlineSearchQuery("")}
-                    aria-label="Clear online lyrics search"
-                    title="Clear online lyrics search"
+                    aria-label={tr("ui.clearOnlineLyricsSearch")}
+                    title={tr("ui.clearOnlineLyricsSearch")}
                   >
                     <Icon name="close" size={14} />
                   </button>
@@ -972,7 +976,7 @@ export function SongsTab() {
 
               <div className="lib-online-results">
                 {onlineSearchState === "loading" && (
-                  <div className="lib-online-status">Searching online lyrics…</div>
+                  <div className="lib-online-status">{tr("ui.searchingOnlineLyrics")}</div>
                 )}
 
                 {onlineSearchState !== "loading" && onlineSearchMessage && (
@@ -982,12 +986,12 @@ export function SongsTab() {
                 )}
 
                 {onlineSearchState === "idle" && !onlineSearchQuery.trim() && (
-                  <div className="lib-online-status">Search by song title, artist, lyrics, or Spotify track link.</div>
+                  <div className="lib-online-status">{tr("ui.searchBySongTitleArtistLyricsOr")}</div>
                 )}
 
                 {onlineSearchResults.map((result) => {
                   const importedSong = findImportedSong(result);
-                  const actionLabel = importedSong ? "Open" : "Import";
+                  const actionLabel = importedSong ? i18n.t("ui.open") : i18n.t("ui.import");
 
                   return (
                     <div key={result.id} className="lib-online-result-row">
@@ -1002,9 +1006,9 @@ export function SongsTab() {
                             <span className="lib-song-artist-badge">{result.artist}</span>
                           )}
                           <span className="lib-song-source-badge">{result.sourceName}</span>
-                          {importedSong && <span className="lib-song-imported-badge">Imported</span>}
+                          {importedSong && <span className="lib-song-imported-badge">{tr("ui.imported")}</span>}
                         </div>
-                        <p className="lib-song-lyric-line">{result.preview || "No preview available yet."}</p>
+                        <p className="lib-song-lyric-line">{result.preview || tr("ui.noPreviewAvailableYet")}</p>
                       </div>
 
                       <button
@@ -1028,8 +1032,8 @@ export function SongsTab() {
         <div className="lib-modal-backdrop" onClick={() => setShowArchiveModal(false)}>
           <div className="lib-song-modal lib-archive-modal" onClick={(e) => e.stopPropagation()}>
             <div className="lib-add-modal-header">
-              <h3>Archived Songs</h3>
-              <button className="lib-modal-close-btn" onClick={() => setShowArchiveModal(false)} title="Close">
+              <h3>{tr("ui.archivedSongs")}</h3>
+              <button className="lib-modal-close-btn" onClick={() => setShowArchiveModal(false)} title={tr("ui.close")}>
                 <Icon name="close" size={20} />
               </button>
             </div>
@@ -1038,7 +1042,7 @@ export function SongsTab() {
               {archivedSongs.length === 0 ? (
                 <div className="lib-empty lib-empty--compact">
                   <Icon name="archive" size={44} style={{ opacity: 0.28 }} />
-                  <p>No archived songs yet</p>
+                  <p>{tr("ui.noArchivedSongsYet")}</p>
                 </div>
               ) : (
                 <div className="lib-archive-list">
@@ -1059,7 +1063,7 @@ export function SongsTab() {
                           </div>
                           {song.archivedAt && (
                             <p className="lib-archive-meta">
-                              Archived {new Date(song.archivedAt).toLocaleString()}
+                              {tr("ui.archived")} {new Date(song.archivedAt).toLocaleString(uiLocale())}
                             </p>
                           )}
                           {lines[0] && <p className="lib-song-lyric-line">{lines[0]}</p>}
@@ -1068,7 +1072,7 @@ export function SongsTab() {
 
                         <div className="lib-song-meta">
                           <span className="lib-song-slides-badge">
-                            {song.slides.length} slide{song.slides.length !== 1 ? "s" : ""}
+                            {tr("ui.nSlides", { count: song.slides.length })}
                           </span>
                         </div>
 
@@ -1076,16 +1080,16 @@ export function SongsTab() {
                           <button
                             type="button"
                             className="lib-archive-btn"
-                            title="Put this song back in your library"
+                            title={tr("ui.putThisSongBackInYourLibrary")}
                             onClick={() => handleRestore(song.id)}
                           >
                             <Icon name="replay" size={15} />
-                            <span>Restore</span>
+                            <span>{tr("ui.restore")}</span>
                           </button>
                           <button
                             type="button"
                             className="lib-archive-btn lib-archive-btn--danger"
-                            title="Delete this song for good"
+                            title={tr("ui.deleteThisSongForGood")}
                             onClick={() => setDeleteConfirmId(song.id)}
                           >
                             <Icon name="delete" size={15} />
@@ -1100,8 +1104,8 @@ export function SongsTab() {
             </div>
 
             <div className="lib-add-modal-footer">
-              <button className="lib-modal-cancel-btn" onClick={() => setShowArchiveModal(false)} title="Close">
-                Close
+              <button className="lib-modal-cancel-btn" onClick={() => setShowArchiveModal(false)} title={tr("ui.close")}>
+                {tr("ui.close")}
               </button>
             </div>
           </div>
@@ -1113,15 +1117,14 @@ export function SongsTab() {
         <ModalDialog
           tone="danger"
           icon={<Icon name="delete" size={26} />}
-          title="Delete this song for good?"
+          title={tr("ui.deleteThisSongForGood2")}
           onClose={() => setDeleteConfirmId(null)}
           actions={[
-            { label: "Cancel", onClick: () => setDeleteConfirmId(null), variant: "ghost", autoFocus: true },
-            { label: "Delete song", onClick: () => void handlePermanentDelete(deleteConfirmId), variant: "danger" },
+            { label: tr("ui.cancel"), onClick: () => setDeleteConfirmId(null), variant: "ghost", autoFocus: true },
+            { label: tr("ui.deleteSong"), onClick: () => void handlePermanentDelete(deleteConfirmId), variant: "danger" },
           ]}
         >
-          &ldquo;{archivedSongs.find((song) => song.id === deleteConfirmId)?.metadata.title ?? "This song"}&rdquo; and its
-          lyrics will be removed from this computer. This can&apos;t be undone.
+          &ldquo;{archivedSongs.find((song) => song.id === deleteConfirmId)?.metadata.title ?? tr("ui.thisSong")}{tr("ui.andItsLyricsWillBeRemovedFrom")}
         </ModalDialog>
       )}
 
@@ -1171,7 +1174,7 @@ export function SongsTab() {
           feature="songs"
           requiredPlan={effectivePlan === "free" ? "basic" : "growth"}
           currentPlan={effectivePlan}
-          message={`Your ${effectivePlan.charAt(0).toUpperCase() + effectivePlan.slice(1)} plan allows up to ${songLimit} songs. Upgrade for more.`}
+          message={tr("ui.yourPlanAllowsUpToSongsUpgrade", { value: effectivePlan.charAt(0).toUpperCase() + effectivePlan.slice(1), songLimit })}
         />
       )}
     </>

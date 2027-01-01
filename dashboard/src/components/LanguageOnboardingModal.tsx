@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useState, useEffect } from "react";
 import { Globe, Check } from "lucide-react";
 import { LOCALES, type Locale } from "@/i18n/routing";
@@ -12,6 +13,7 @@ function setCookie(name: string, value: string, days = 365) {
 }
 
 export function LanguageOnboardingModal() {
+  const say = useTranslations();
   const { mongoUser, refreshMongoUser } = useAuth();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState<string | null>(null);
@@ -32,7 +34,7 @@ export function LanguageOnboardingModal() {
     setSaving(true);
 
     if (!mongoUser?._id) {
-      setError("We could not identify your account. Please try again.");
+      setError(say("ui.weCouldNotIdentifyYourAccountPlease"));
       setSaving(false);
       return;
     }
@@ -44,7 +46,7 @@ export function LanguageOnboardingModal() {
       setOpen(false);
       window.location.reload();
     } catch {
-      setError("Could not save your language. Please try again.");
+      setError(say("ui.couldNotSaveYourLanguagePleaseTry"));
     } finally {
       setSaving(false);
     }
@@ -70,9 +72,9 @@ export function LanguageOnboardingModal() {
           <div className="w-14 h-14 bg-white/20 rounded-full flex items-center justify-center mx-auto mb-3">
             <Globe className="w-7 h-7 text-white" />
           </div>
-          <h2 className="text-xl font-bold text-white">Choose Your Language</h2>
+          <h2 className="text-xl font-bold text-white">{say("ui.chooseYourLanguage")}</h2>
           <p className="text-sm text-blue-100 mt-1">
-            Which language would you like to use?
+            {say("ui.whichLanguageWouldYouLikeToUse")}
           </p>
         </div>
 
@@ -116,7 +118,7 @@ export function LanguageOnboardingModal() {
             disabled={saving}
             className="w-full text-sm text-slate-400 hover:text-slate-600 transition-colors py-1"
           >
-            Skip for now
+            {say("ui.skipForNow")}
           </button>
         </div>
       </div>

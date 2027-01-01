@@ -6,6 +6,7 @@
  * pattern, thumbnail generation, and local library persistence.
  */
 
+import i18n from "../i18n";
 import { uiText } from "../i18n/uiText";
 import type { MediaItem } from "../library/libraryTypes";
 import { getOverlayBaseUrlSync } from "../services/overlayUrl";
@@ -204,11 +205,11 @@ export async function saveToDisk(file: File, safeName: string): Promise<string> 
     });
     console.log("[UPLOAD] saveToDisk: HTTP response", { status: response.status, ok: response.ok });
     if (!response.ok) {
-      throw new Error(`Upload failed with ${response.status}`);
+      throw new Error(i18n.t("ui.uploadFailedWith", { status: response.status }));
     }
     const data = await response.json();
     if (!data.path) {
-      throw new Error("Upload path was not returned.");
+      throw new Error(i18n.t("ui.uploadPathWasNotReturned"));
     }
     console.log("[UPLOAD] saveToDisk: HTTP save OK →", data.path);
     return String(data.path);
@@ -330,14 +331,14 @@ export async function uploadFileToDock(
   console.log("[UPLOAD] uploadFileToDock: start", { name: file.name, size: file.size, type: file.type });
   if (!isSupportedMediaFile(file)) {
     console.warn("[UPLOAD] uploadFileToDock: unsupported file type", file.type);
-    return { item: null as unknown as MediaItem, error: `Unsupported file type. Only image, video, and audio files are allowed.` };
+    return { item: null as unknown as MediaItem, error: i18n.t("ui.unsupportedFileTypeOnlyImageVideoAnd") };
   }
   // File.type is empty or incorrect for some native/Tauri picker results.
   // Resolve the kind from MIME first, then fall back to the file extension so
   // a video cannot be saved as an image and disappear from the Videos filter.
   const category = getMediaKind(file);
   if (!category) {
-    return { item: null as unknown as MediaItem, error: `Unsupported file type. Only image, video, and audio files are allowed.` };
+    return { item: null as unknown as MediaItem, error: i18n.t("ui.unsupportedFileTypeOnlyImageVideoAnd") };
   }
 
   const uploadStartedAt = Date.now();

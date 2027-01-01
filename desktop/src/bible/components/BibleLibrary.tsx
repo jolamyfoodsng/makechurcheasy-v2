@@ -11,6 +11,10 @@
  * - Horizontal list layout (no cards)
  */
 
+import { uiLocale } from "../../i18n/uiLocale";
+import { englishOf } from "../../i18n/englishOf";
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   searchCatalog,
@@ -86,6 +90,7 @@ export default function BibleLibrary({
   onTranslationsChanged,
   mode = "modal",
 }: BibleLibraryProps) {
+  const { t: tr } = useTranslation();
   const [tab, setTab] = useState<Tab>("browse");
   const [query, setQuery] = useState("");
   const [language, setLanguage] = useState("");
@@ -155,7 +160,7 @@ export default function BibleLibrary({
     return fuzzyFilter(allLanguages, needle, (lang) => lang);
   }, [allLanguages, languageQuery]);
 
-  const languageLabel = language || "All languages";
+  const languageLabel = language || i18n.t("ui.allLanguages");
 
   const selectLanguage = useCallback((nextLanguage: string) => {
     setLanguage(nextLanguage);
@@ -214,7 +219,7 @@ export default function BibleLibrary({
         setCatalogResult(result);
         setPage(p);
       } catch (err: any) {
-        setCatalogError(err.message || "Search failed");
+        setCatalogError(err.message || tr("ui.searchFailed"));
       } finally {
         setCatalogLoading(false);
       }
@@ -331,8 +336,8 @@ export default function BibleLibrary({
           });
         }, 3000);
       } catch (err: any) {
-        const message = err?.message || "Download failed";
-        if (/already installed/i.test(message)) {
+        const message = err?.message || i18n.t("ui.downloadFailed2");
+        if (/already installed/i.test(englishOf(message))) {
           setDownloads((prev) => {
             const next = new Map(prev);
             next.delete(catalogId);
@@ -379,7 +384,7 @@ export default function BibleLibrary({
       if (hasReachedBibleLimit) {
         return;
       }
-      setImportStatus({ type: "parsing", message: `Parsing ${file.name}…` });
+      setImportStatus({ type: "parsing", message: tr("ui.parsing", { name: file.name }) });
 
       try {
         const text = await file.text();
@@ -428,14 +433,14 @@ export default function BibleLibrary({
 
         setImportStatus({
           type: "success",
-          message: `"${rawName}" imported as ${finalAbbr} — ${bookCount} books found`,
+          message: tr("ui.importedAsBooksFound", { rawName, finalAbbr, bookCount }),
         });
 
         setTimeout(() => setImportStatus({ type: "idle" }), 5000);
       } catch (err: any) {
         setImportStatus({
           type: "error",
-          message: err.message || "Failed to parse Bible XML",
+          message: err.message || tr("ui.failedToParseBibleXml"),
         });
       }
     },
@@ -465,7 +470,7 @@ export default function BibleLibrary({
       if (file && (file.name.endsWith(".xml") || file.type === "text/xml")) {
         handleImportFile(file);
       } else {
-        setImportStatus({ type: "error", message: "Only .xml files are supported" });
+        setImportStatus({ type: "error", message: tr("ui.onlyXmlFilesAreSupported") });
       }
     },
     [handleImportFile]
@@ -529,20 +534,20 @@ export default function BibleLibrary({
       <div className="bible-library-header">
         <h2>
           <Icon name="library_books" size={20} />
-          Bible Library
+          {tr("ui.bibleLibrary")}
           {showBibleUsage && (
             <span className="lib-song-usage-badge" style={{ marginLeft: 8, fontSize: 11, verticalAlign: "middle" }}>
-              {installed.length} / {bibleVersionLimit} versions
+              {installed.length} / {bibleVersionLimit} {tr("ui.versions")}
             </span>
           )}
         </h2>
         {isPageMode ? (
-          <button className="bible-library-page-back" onClick={onClose} title="Go back">
+          <button className="bible-library-page-back" onClick={onClose} title={tr("ui.goBack")}>
             <Icon name="arrow_back" size={18} />
-            Back to Settings
+            {tr("ui.backToSettings")}
           </button>
         ) : isEmbeddedMode ? null : (
-          <button className="bible-library-close" onClick={onClose} title="Close">
+          <button className="bible-library-close" onClick={onClose} title={tr("ui.close")}>
             <Icon name="close" size={20} />
           </button>
         )}
@@ -553,17 +558,17 @@ export default function BibleLibrary({
         <button
           className={`bible-library-tab${tab === "browse" ? " active" : ""}`}
           onClick={() => setTab("browse")}
-          title="Download">
+          title={tr("ui.download")}>
           <Icon name="explore" size={20} />
-          Browse &amp; Download
+          {tr("ui.browseDownload")}
         </button>
         <button
           type="button"
           className={`bible-library-tab${tab === "installed" ? " active" : ""}`}
           onClick={() => setTab("installed")}
-          title="Installed Bibles">
+          title={tr("ui.installedBibles")}>
           <Icon name="download_done" size={20} />
-          Installed ({installed.length})
+          {tr("ui.installed")}{installed.length})
         </button>
         {/* <button
           className={`bible-library-tab${tab === "import" ? " active" : ""}`}
@@ -583,21 +588,19 @@ export default function BibleLibrary({
             </div>
             <div className="bible-free-mode-banner__body">
               <div className="bible-free-mode-banner__header">
-                <span className="bible-free-mode-banner__tag">Free Plan</span>
+                <span className="bible-free-mode-banner__tag">{tr("ui.freePlan2")}</span>
                 <span className="bible-free-mode-banner__limit-count">
-                  {installed.length} / {bibleVersionLimit} versions
+                  {installed.length} / {bibleVersionLimit} {tr("ui.versions")}
                 </span>
               </div>
               <p className="bible-free-mode-banner__text">
                 {hasReachedBibleLimit ? (
                   <>
-                    You have reached your Free plan limit ({installed.length}/{bibleVersionLimit} versions).
-                    To add new translations, delete versions you don't need in the <strong>Installed</strong> tab, or upgrade to unlock unlimited translations.
+                    {tr("ui.youHaveReachedYourFreePlanLimit")}{installed.length}/{bibleVersionLimit} {tr("ui.versionsToAddNewTranslationsDeleteVersions")} <strong>{tr("ui.installed2")}</strong> {tr("ui.tabOrUpgradeToUnlockUnlimitedTranslations")}
                   </>
                 ) : (
                   <>
-                    Your Free plan gives you access to up to {bibleVersionLimit} offline Bible versions.
-                    You can delete any installed translation at any time to try others, or upgrade for unlimited versions.
+                    {tr("ui.yourFreePlanGivesYouAccessTo")} {bibleVersionLimit} {tr("ui.offlineBibleVersionsYouCanDeleteAny")}
                   </>
                 )}
               </p>
@@ -610,7 +613,7 @@ export default function BibleLibrary({
                 className="bible-free-mode-banner__btn bible-free-mode-banner__btn--secondary"
                 onClick={() => setTab("installed")}
               >
-                Manage Installed ({installed.length})
+                {tr("ui.manageInstalled")}{installed.length})
               </button>
             )}
             <a
@@ -619,7 +622,7 @@ export default function BibleLibrary({
               rel="noopener noreferrer"
               className="bible-free-mode-banner__btn bible-free-mode-banner__btn--primary"
             >
-              Upgrade Plan
+              {tr("ui.upgradePlan")}
             </a>
           </div>
         </div>
@@ -629,7 +632,7 @@ export default function BibleLibrary({
       {autoDownloadRunning && (
         <div className="bible-library-auto-banner">
           <Icon name="sync" size={20} className="spin" />
-          Downloading essential translations for first-time setup…
+          {tr("ui.downloadingEssentialTranslationsForFirstTimeSetup")}
         </div>
       )}
 
@@ -642,10 +645,10 @@ export default function BibleLibrary({
               <input
                 ref={searchRef}
                 type="text"
-                placeholder="Search bibles… (3+ letters to auto-search)"
+                placeholder={tr("ui.searchBibles3LettersToAutoSearch")}
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                aria-label="Search Bible catalog"
+                aria-label={tr("ui.searchBibleCatalog")}
                 onKeyDown={(e) => {
                   if (e.key === "Enter") doSearch(1);
                 }}
@@ -658,8 +661,8 @@ export default function BibleLibrary({
                     setQuery("");
                     searchRef.current?.focus();
                   }}
-                  aria-label="Clear Bible catalog search"
-                  title="Clear Bible catalog search"
+                  aria-label={tr("ui.clearBibleCatalogSearch")}
+                  title={tr("ui.clearBibleCatalogSearch")}
                 >
                   <Icon name="close" size={14} />
                 </button>
@@ -671,9 +674,9 @@ export default function BibleLibrary({
                 type="button"
                 className="bible-library-lang-trigger"
                 onClick={() => setLanguageMenuOpen((current) => !current)}
-                aria-label="Filter by language"
+                aria-label={tr("ui.filterByLanguage")}
                 aria-expanded={languageMenuOpen}
-                title="Filter by language"
+                title={tr("ui.filterByLanguage")}
               >
                 <Icon name="language" size={16} />
                 <span>{languageLabel}</span>
@@ -688,8 +691,8 @@ export default function BibleLibrary({
                       type="text"
                       value={languageQuery}
                       onChange={(event) => setLanguageQuery(event.target.value)}
-                      placeholder="Search languages..."
-                      aria-label="Search languages"
+                      placeholder={tr("ui.searchLanguages")}
+                      aria-label={tr("ui.searchLanguages2")}
                       autoFocus
                     />
                   </div>
@@ -699,7 +702,7 @@ export default function BibleLibrary({
                       className={`bible-library-lang-option${language === "" ? " active" : ""}`}
                       onClick={() => selectLanguage("")}
                     >
-                      <span>All languages</span>
+                      <span>{tr("ui.allLanguages")}</span>
                       {language === "" && <Icon name="check" size={16} />}
                     </button>
 
@@ -716,7 +719,7 @@ export default function BibleLibrary({
                     ))}
 
                     {filteredLanguages.length === 0 && (
-                      <div className="bible-library-lang-empty">No languages found</div>
+                      <div className="bible-library-lang-empty">{tr("ui.noLanguagesFound")}</div>
                     )}
                   </div>
                 </div>
@@ -734,9 +737,9 @@ export default function BibleLibrary({
               <button
                 className="bible-library-retry-btn"
                 onClick={() => doSearch(page)}
-                title="Retry">
+                title={tr("ui.retry")}>
                 <Icon name="refresh" size={14} />
-                Retry
+                {tr("ui.retry")}
               </button>
             </div>
           )}
@@ -744,16 +747,16 @@ export default function BibleLibrary({
           {catalogLoading && (
             <div className="bible-library-loading">
               <Icon name="sync" size={20} className="spin" />
-              Searching…
+              {tr("ui.searching")}
             </div>
           )}
 
           {catalogResult && !catalogLoading && (
             <>
               <div className="bible-library-result-count">
-                {catalogResult.total} Bible{catalogResult.total !== 1 ? "s" : ""} found
+                {tr("ui.nBiblesFound", { count: catalogResult.total })}
                 {catalogResult.pages > 1 &&
-                  ` — Page ${catalogResult.page} of ${catalogResult.pages}`}
+                  tr("ui.pageOf", { page: catalogResult.page, pages: catalogResult.pages })}
               </div>
 
               <div className="bible-library-list">
@@ -779,7 +782,7 @@ export default function BibleLibrary({
                         {isInst ? (
                           <span className="bible-library-row-installed">
                             <Icon name="check_circle" size={20} />
-                            Installed
+                            {tr("ui.installed2")}
                           </span>
                         ) : dl?.status === "downloading" ? (
                           <div className="bible-library-row-progress">
@@ -798,7 +801,7 @@ export default function BibleLibrary({
                         ) : dl?.status === "done" ? (
                           <span className="bible-library-row-installed">
                             <Icon name="check_circle" size={20} />
-                            Installed
+                            {tr("ui.installed2")}
                           </span>
                         ) : dl?.status === "error" ? (
                           <button
@@ -806,7 +809,7 @@ export default function BibleLibrary({
                             onClick={() =>
                               downloadBible(bible.id, abbr, bible.name, bible.language, bible.filesize)
                             }
-                            title={dl.error || "Failed"}
+                            title={dl.error || tr("ui.failed")}
                           >
                             <Icon name="refresh" size={20} />
                           </button>
@@ -817,7 +820,7 @@ export default function BibleLibrary({
                               if (hasReachedBibleLimit) { void openDashboardSubscriptionPlans(); return; }
                               downloadBible(bible.id, abbr, bible.name, bible.language, bible.filesize);
                             }}
-                            title={hasReachedBibleLimit ? "Bible version limit reached — upgrade to add more" : "Download"}
+                            title={hasReachedBibleLimit ? tr("ui.bibleVersionLimitReachedUpgradeToAdd") : tr("ui.download")}
                           >
                             <Icon name={hasReachedBibleLimit ? "lock" : "download"} size={20} />
                           </button>
@@ -834,18 +837,18 @@ export default function BibleLibrary({
                   <button
                     disabled={page <= 1}
                     onClick={() => doSearch(page - 1)}
-                    title="Previous">
+                    title={tr("ui.previous")}>
                     <Icon name="chevron_left" size={20} />
-                    Previous
+                    {tr("ui.previous")}
                   </button>
                   <span>
-                    Page {page} / {catalogResult.pages}
+                    {tr("ui.page")} {page} / {catalogResult.pages}
                   </span>
                   <button
                     disabled={page >= catalogResult.pages}
                     onClick={() => doSearch(page + 1)}
-                    title="Next">
-                    Next
+                    title={tr("ui.next")}>
+                    {tr("ui.next")}
                     <Icon name="chevron_right" size={20} />
                   </button>
                 </div>
@@ -862,19 +865,19 @@ export default function BibleLibrary({
             <div className="bible-library-installed-note" style={{ marginBottom: 12, borderColor: "rgba(37, 99, 235, 0.3)", background: "rgba(37, 99, 235, 0.08)" }}>
               <Icon name="info" size={18} />
               <span>
-                Free Plan ({installed.length}/{bibleVersionLimit} versions): You can delete any custom or non-default translation to make room for new downloads, or upgrade for unlimited versions.
+                {tr("ui.freePlan3")}{installed.length}/{bibleVersionLimit} {tr("ui.versionsYouCanDeleteAnyCustomOr")}
               </span>
             </div>
           )}
           <div className="bible-library-installed-note">
             <Icon name="info" size={18} />
-            <span>Installed Bible versions will appear in the Bible selector when using the Dock UI in OBS.</span>
+            <span>{tr("ui.installedBibleVersionsWillAppearInThe")}</span>
           </div>
           {installed.length === 0 ? (
             <div className="bible-library-empty">
               <Icon name="library_books" size={20} />
-              <p>No translations installed yet.</p>
-              <p>Switch to the Browse tab to download Bibles.</p>
+              <p>{tr("ui.noTranslationsInstalledYet")}</p>
+              <p>{tr("ui.switchToTheBrowseTabToDownload")}</p>
             </div>
           ) : (
             <div className="bible-library-installed-list">
@@ -887,12 +890,12 @@ export default function BibleLibrary({
                       <span className="bible-library-installed-name">
                         {b.name}
                         {isProtected && (
-                          <span className="bible-library-installed-default-badge">Default</span>
+                          <span className="bible-library-installed-default-badge">{tr("ui.default")}</span>
                         )}
                       </span>
                       <span className="bible-library-installed-meta">
-                        {b.language} · {formatBibleFileSize(b.filesize)} · Downloaded{" "}
-                        {new Date(b.downloadedAt).toLocaleDateString()}
+                        {b.language} · {formatBibleFileSize(b.filesize)} {tr("ui.downloaded")}{" "}
+                        {new Date(b.downloadedAt).toLocaleDateString(uiLocale())}
                       </span>
                     </div>
                     <div className="bible-library-installed-actions">
@@ -901,8 +904,8 @@ export default function BibleLibrary({
                           type="button"
                           className="bible-library-delete-btn"
                           onClick={() => handleDeleteRequest(b.abbr, b.name)}
-                          title={`Delete ${b.name} (${b.abbr})`}
-                          aria-label={`Delete ${b.name} (${b.abbr})`}
+                          title={tr("ui.delete3", { name: b.name, abbr: b.abbr })}
+                          aria-label={tr("ui.delete3", { name: b.name, abbr: b.abbr })}
                         >
                           <Icon name="delete" size={18} />
                         </button>
@@ -920,21 +923,13 @@ export default function BibleLibrary({
       {tab === "import" && (
         <div className="bible-library-body">
           <div className="bible-library-import-info">
-            <h3>Import Custom Bible</h3>
+            <h3>{tr("ui.importCustomBible")}</h3>
             <p>
-              Upload a Bible in XML format. The file must follow the standard structure:
+              {tr("ui.uploadABibleInXmlFormatThe")}
             </p>
-            <pre className="bible-library-import-format">{`<bible translation="My Translation">
-  <testament name="Old">
-    <book number="1">
-      <chapter number="1">
-        <verse number="1">In the beginning...</verse>
-      </chapter>
-    </book>
-  </testament>
-</bible>`}</pre>
+            <pre className="bible-library-import-format">{tr("ui.bibleTranslationMyTranslationTestamentNameOld")}</pre>
             <p className="bible-library-import-note">
-              Book numbers 1–66 follow standard Protestant order (Genesis to Revelation).
+              {tr("ui.bookNumbers166FollowStandardProtestant")}
             </p>
           </div>
 
@@ -950,10 +945,10 @@ export default function BibleLibrary({
             {importStatus.type === "idle" && (
               <>
                 <span className="bible-library-import-dropzone-text">
-                  Drag &amp; drop an XML file here
+                  {tr("ui.dragDropAnXmlFileHere")}
                 </span>
                 <span className="bible-library-import-dropzone-sub">
-                  or click to browse
+                  {tr("ui.orClickToBrowse")}
                 </span>
               </>
             )}
@@ -992,25 +987,24 @@ export default function BibleLibrary({
           <div className="bible-library-confirm-modal" onClick={(e) => e.stopPropagation()}>
             <div className="bible-library-confirm-header">
               <Icon name="warning" size={20} style={{ color: "var(--error)" }} />
-              <h3>Delete Translation</h3>
+              <h3>{tr("ui.deleteTranslation")}</h3>
             </div>
             <p className="bible-library-confirm-text">
-              Are you sure you want to delete <strong>{confirmDelete.name}</strong> ({confirmDelete.abbr})?
-              This cannot be undone.
+              {tr("ui.areYouSureYouWantToDelete")} <strong>{confirmDelete.name}</strong> ({confirmDelete.abbr}{tr("ui.thisCannotBeUndone")}
             </p>
             <div className="bible-library-confirm-actions">
               <button
                 type="button"
                 className="bible-library-confirm-cancel"
                 onClick={() => setConfirmDelete(null)}
-                title="Cancel">
-                Cancel
+                title={tr("ui.cancel")}>
+                {tr("ui.cancel")}
               </button>
               <button
                 type="button"
                 className="bible-library-confirm-delete"
                 onClick={handleDeleteConfirm}
-                title="Delete">
+                title={i18n.t("ui.delete4")}>
                 <Icon name="delete" size={16} />
                 Delete
               </button>

@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { uiText } from "../../i18n/uiText";
 import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState, type Ref } from "react";
@@ -25,7 +26,7 @@ interface DockVerseAiBarProps {
 function statusLabel(status: VerseAiActivity["status"]): string {
   if (status === "listening") return uiText("dock.ui.listening", "Listening");
   if (status === "starting") return uiText("dock.ui.starting2", "Starting");
-  if (status === "off") return "Off";
+  if (status === "off") return i18n.t("ui.off");
   return uiText("dock.ui.appOffline", "App offline");
 }
 
@@ -45,7 +46,7 @@ export function DockVerseAiBar({ activity, open, onToggleOpen, onOpenSettings, o
         className={`dock-verse-ai-bar__title${live ? " dock-verse-ai-bar__title--live" : ""}`}
         onClick={onToggleOpen}
         aria-expanded={open}
-        aria-label={`Verse AI, ${statusLabel(activity.status)}${heard > 0 ? `, ${t("dock.ui.versesHeard", "{{total}} heard", { total: heard })}` : ""}`}
+        aria-label={i18n.t("ui.verseAi2", { value: statusLabel(activity.status), value2: heard > 0 ? `, ${t("dock.ui.versesHeard", "{{total}} heard", { total: heard })}` : "" })}
         title={t("dock.ui.verseAi2", "Verse AI: {{status}}", { status: statusLabel(activity.status) })}
         data-testid="dock-verse-ai-title"
       >

@@ -10,6 +10,7 @@
  * Uses a simple in-memory store with React state sync.
  */
 
+import { uiLocale } from "../../i18n/uiLocale";
 import { useState, useCallback, useEffect, useRef, useSyncExternalStore } from "react";
 import Icon from "../../components/Icon";
 
@@ -188,7 +189,7 @@ export default function MVHistoryPanel() {
 
   const formatTime = useCallback((iso: string) => {
     const d = new Date(iso);
-    return d.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
+    return d.toLocaleTimeString(uiLocale(), { hour: "2-digit", minute: "2-digit", second: "2-digit" });
   }, []);
 
   // auto-scroll when new entries arrive

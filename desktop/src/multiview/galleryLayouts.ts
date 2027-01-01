@@ -9,8 +9,16 @@
  * either append to GALLERY_EXTRA or add to TEMPLATE_LIBRARY.
  */
 
+import i18n from "../i18n";
 import { TEMPLATE_LIBRARY } from "./templates";
 import type { TemplateDefinition } from "./types";
+
+const OVERLAY_CORNERS: Record<string, string> = {
+  "top left": "ui.topLeft",
+  "top right": "ui.topRight",
+  "bottom left": "ui.bottomLeft",
+  "bottom right": "ui.bottomRight",
+};
 
 export type GalleryLayoutCategory =
   | "cameras"
@@ -54,15 +62,15 @@ export interface GalleryLayout {
 }
 
 export const GALLERY_CATEGORIES: { key: GalleryLayoutCategory | "all"; label: string; icon: string }[] = [
-  { key: "all", label: "All", icon: "apps" },
-  { key: "added", label: "Added", icon: "check_circle" },
+  { key: "all", get label() { return i18n.t("ui.all"); }, icon: "apps" },
+  { key: "added", get label() { return i18n.t("ui.added"); }, icon: "check_circle" },
   { key: "cameras", label: "Multi-source", icon: "view_week" },
-  { key: "scripture", label: "Scripture", icon: "menu_book" },
-  { key: "translation", label: "Translation", icon: "translate" },
-  { key: "speaker-focus", label: "Speaker Focus", icon: "person" },
-  { key: "hybrid", label: "Combined", icon: "dashboard" },
-  { key: "multimedia", label: "Media", icon: "perm_media" },
-  { key: "custom", label: "Custom", icon: "tune" },
+  { key: "scripture", get label() { return i18n.t("ui.scripture"); }, icon: "menu_book" },
+  { key: "translation", get label() { return i18n.t("ui.translation"); }, icon: "translate" },
+  { key: "speaker-focus", get label() { return i18n.t("ui.speakerFocus"); }, icon: "person" },
+  { key: "hybrid", get label() { return i18n.t("ui.combined"); }, icon: "dashboard" },
+  { key: "multimedia", get label() { return i18n.t("ui.media"); }, icon: "perm_media" },
+  { key: "custom", get label() { return i18n.t("ui.custom2"); }, icon: "tune" },
 ];
 
 // ── Template → Gallery mapping helpers ─────────────────────────────────────
@@ -86,35 +94,35 @@ const CATEGORY_MAP: Record<string, GalleryLayoutCategory> = {
 const GALLERY_COPY_OVERRIDES: Record<string, Pick<GalleryLayout, "name" | "description">> = {
   "tpl_two-up-split": {
     name: "Two-Up Split",
-    description: "Two equal content areas side by side. Choose the scenes or sources to place in each area.",
+    get description() { return i18n.t("ui.twoEqualContentAreasSideBySide"); },
   },
   "tpl_pre-service": {
     name: "Centered Content",
-    description: "A centered content area on a branded background for countdowns, welcome screens, or announcements.",
+    get description() { return i18n.t("ui.aCenteredContentAreaOnABranded"); },
   },
   "tpl_quad": {
     name: "Four-Up Grid",
-    description: "Four equal content areas for monitoring or side-by-side content.",
+    get description() { return i18n.t("ui.fourEqualContentAreasForMonitoringOr"); },
   },
   "tpl_sermon-scripture": {
     name: "Main Content + Scripture",
-    description: "A large content area beside a Scripture or notes panel. Assign your own scenes to both areas.",
+    get description() { return i18n.t("ui.aLargeContentAreaBesideAScripture"); },
   },
   "tpl_three-up": {
     name: "Three-Up Columns",
-    description: "Three equal content areas for monitoring or comparison.",
+    get description() { return i18n.t("ui.threeEqualContentAreasForMonitoringOr"); },
   },
   "tpl_six-up": {
     name: "Six-Up Grid",
-    description: "Six equal content areas for monitoring multiple scenes at once.",
+    get description() { return i18n.t("ui.sixEqualContentAreasForMonitoringMultiple"); },
   },
   "tpl_multimedia-scene-portrait": {
     name: "Main + Portrait Panel",
-    description: "A full-canvas area with a portrait panel for vertical media or a secondary scene.",
+    get description() { return i18n.t("ui.aFullCanvasAreaWithAPortrait"); },
   },
   "tpl_multimedia-scene-half-left": {
     name: "Main + Left Panel",
-    description: "A full-canvas area with a half-width panel on the left for secondary content.",
+    get description() { return i18n.t("ui.aFullCanvasAreaWithAHalf"); },
   },
 };
 
@@ -149,7 +157,7 @@ function getGallerySlotLabel(
   const label = (slotLabel || name).trim();
 
   if (contentType === "camera" && /^(main|primary|full[- ]screen)\s+(source|slot)$/i.test(label)) {
-    return "Main content";
+    return i18n.t("ui.mainContent");
   }
 
   if (contentType === "camera" && /camera/i.test(label)) {
@@ -158,7 +166,7 @@ function getGallerySlotLabel(
 
   if (contentType === "image" && /logo/i.test(label)) {
     const position = label.match(/top[- ]left|top[- ]right|bottom[- ]left|bottom[- ]right/i)?.[0];
-    return position ? `${position.replace(/-/g, " ")} overlay` : "Overlay area";
+    return position ? i18n.t("ui.overlay2", { value: i18n.t(OVERLAY_CORNERS[position.toLowerCase().replace(/-/g, " ")]).toLowerCase() }) : i18n.t("ui.overlayArea");
   }
 
   return label;

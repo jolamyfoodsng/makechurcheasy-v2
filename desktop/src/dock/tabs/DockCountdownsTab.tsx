@@ -18,7 +18,7 @@ import { isPresentationLinkTarget } from "../dockPresentationTarget";
 import Icon from "../DockIcon";
 import StageTimerPanel, { type RunOut, type StageTimerActions } from "./StageTimerPanel";
 import {
-  STAGE_TIMER_ID, applyTimerChoices, bottomTextOf, changeTimerChoices, readLiveTimer, readTimerChoices, timerPhase,
+  STAGE_TIMER_ID, applyTimerChoices, bottomTextOf, changeTimerChoices, readLiveTimer, readTimerChoices, showsMessage, timerPhase,
   writeLiveTimer, writeTimerChoices, type LiveTimerState, type TimerChoices,
 } from "./stageTimer";
 import DockSceneRoutingControl from "../components/DockSceneRoutingControl";
@@ -1246,7 +1246,7 @@ export default function DockCountdownsTab({
 
             </>)}
             {/* ── Message Section ────────────────────────────────── */}
-            <div style={{ padding: 12, border: "1px solid var(--dock-border, var(--border))", borderRadius: 10, background: "rgba(255,255,255,0.025)" }}>
+            {showsMessage(editingCd) && <div style={{ padding: 12, border: "1px solid var(--dock-border, var(--border))", borderRadius: 10, background: "rgba(255,255,255,0.025)" }}>
               <div style={{ display: "flex", alignItems: "flex-start", gap: 8, marginBottom: 10 }}>
                 <Icon name="text_fields" size={15} />
                 <div>
@@ -1288,7 +1288,7 @@ export default function DockCountdownsTab({
                   </div>
                 </div>
               </div>
-            </div>
+            </div>}
 
             </div>
 

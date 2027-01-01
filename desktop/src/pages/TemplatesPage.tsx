@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import Icon from "../components/Icon";
@@ -23,8 +25,18 @@ const CATEGORY_ICONS: Record<CategoryFilter, string> = {
   Service: "church",
 };
 
+function categoryLabel(category: CategoryFilter): string {
+  switch (category) {
+    case "All": return i18n.t("ui.all");
+    case "Bible": return i18n.t("ui.bible2");
+    case "Worship": return i18n.t("ui.worship");
+    case "Announcements": return i18n.t("ui.announcements");
+    default: return i18n.t("ui.service");
+  }
+}
+
 function formatCategory(category: TemplateCategory): string {
-  return category === "Announcements" ? "Announcements" : category;
+  return categoryLabel(category);
 }
 
 function formatCanvas(template: EditableTemplate): string {
@@ -34,8 +46,8 @@ function formatCanvas(template: EditableTemplate): string {
     : Math.abs(ratio - 4 / 3) < 0.06
       ? "4:3"
       : ratio > 1
-        ? "Landscape"
-        : "Portrait";
+        ? i18n.t("ui.landscape")
+        : i18n.t("ui.portrait");
   return `${ratioLabel} · ${template.canvas.width} × ${template.canvas.height}`;
 }
 
@@ -60,18 +72,19 @@ function TemplateCard({
   onPreview: (template: EditableTemplate) => void;
   onEdit: (template: EditableTemplate) => void;
 }) {
+  const { t: tr } = useTranslation();
   return (
     <article className="templates-card">
       <button
         type="button"
         className="templates-card__preview-button"
         onClick={() => onPreview(template)}
-        aria-label={`Preview ${template.name}`}
+        aria-label={tr("ui.preview2", { name: template.name })}
       >
         <TemplateCanvas template={template} />
         <span className="templates-card__preview-overlay">
           <Icon name="visibility" size={16} />
-          View template
+          {tr("ui.viewTemplate")}
         </span>
       </button>
 
@@ -90,11 +103,11 @@ function TemplateCard({
         <div className="templates-card__actions">
           <button type="button" className="templates-button templates-button--secondary" onClick={() => onPreview(template)}>
             <Icon name="visibility" size={15} />
-            Preview
+            {tr("ui.preview")}
           </button>
           <button type="button" className="templates-button templates-button--primary" onClick={() => onEdit(template)}>
             <Icon name="edit" size={15} />
-            Edit template
+            {tr("ui.editTemplate")}
           </button>
         </div>
       </div>
@@ -111,6 +124,7 @@ function PreviewModal({
   onClose: () => void;
   onEdit: () => void;
 }) {
+  const { t: tr } = useTranslation();
   return (
     <div className="templates-modal-backdrop" role="presentation" onMouseDown={onClose}>
       <section
@@ -122,10 +136,10 @@ function PreviewModal({
       >
         <header className="templates-preview-modal__header">
           <div>
-            <p className="templates-preview-modal__eyebrow">{formatCategory(template.category)} template</p>
+            <p className="templates-preview-modal__eyebrow">{formatCategory(template.category)} {tr("ui.template3")}</p>
             <h2 id="templates-preview-title">{template.name}</h2>
           </div>
-          <button type="button" className="templates-icon-button" onClick={onClose} aria-label="Close preview" title="Close preview">
+          <button type="button" className="templates-icon-button" onClick={onClose} aria-label={tr("ui.closePreview")} title={tr("ui.closePreview")}>
             <Icon name="close" size={18} />
           </button>
         </header>
@@ -136,21 +150,21 @@ function PreviewModal({
           </div>
           <aside className="templates-preview-modal__details">
             <div>
-              <p className="templates-section-label">About this template</p>
+              <p className="templates-section-label">{tr("ui.aboutThisTemplate")}</p>
               <p className="templates-preview-modal__description">{template.description}</p>
             </div>
             <div className="templates-preview-modal__specs">
-              <div><span>Canvas</span><strong>{formatCanvas(template)}</strong></div>
-              <div><span>Editable</span><strong>Text, artwork, and layout</strong></div>
-              <div><span>Best for</span><strong>{template.tags.join(" · ")}</strong></div>
+              <div><span>{tr("ui.canvas")}</span><strong>{formatCanvas(template)}</strong></div>
+              <div><span>{tr("ui.editable")}</span><strong>{tr("ui.textArtworkAndLayout")}</strong></div>
+              <div><span>{tr("ui.bestFor")}</span><strong>{template.tags.join(" · ")}</strong></div>
             </div>
             <div className="templates-preview-modal__note">
               <Icon name="layers" size={17} />
-              <span>Every element stays separate. Click an object to select it, drag it anywhere, or double-click text to edit it.</span>
+              <span>{tr("ui.everyElementStaysSeparateClickAnObject")}</span>
             </div>
             <button type="button" className="templates-button templates-button--primary templates-button--large" onClick={onEdit}>
               <Icon name="edit" size={17} />
-              Edit this template
+              {tr("ui.editThisTemplate")}
             </button>
           </aside>
         </div>
@@ -160,6 +174,7 @@ function PreviewModal({
 }
 
 export default function TemplatesPage() {
+  const { t: tr } = useTranslation();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const [templates] = useState<EditableTemplate[]>(() => loadEditableTemplates());
@@ -204,34 +219,34 @@ export default function TemplatesPage() {
       <div className="app-page__inner templates-page__inner">
         <header className="app-page__header templates-page__header">
           <div className="app-page__header-copy">
-            <p className="app-page__eyebrow">MAKECHURCHEAZY TEMPLATES</p>
-            <h1 className="app-page__title">Start with a service-ready design</h1>
+            <p className="app-page__eyebrow">{tr("ui.makechurcheazyTemplates")}</p>
+            <h1 className="app-page__title">{tr("ui.startWithAServiceReadyDesign")}</h1>
             <p className="app-page__subtitle">
-              Choose a structured graphic, preview it, and update the words in the app. Your team can move from idea to a usable church visual in minutes.
+              {tr("ui.chooseAStructuredGraphicPreviewItAnd")}
             </p>
           </div>
           <div className="templates-page__header-mark" aria-hidden="true">
             <Icon name="layers" size={18} />
-            <span>{templates.length} editable templates</span>
+            <span>{templates.length} {tr("ui.editableTemplates")}</span>
           </div>
         </header>
 
-        <section className="templates-toolbar" aria-label="Find templates">
+        <section className="templates-toolbar" aria-label={tr("ui.findTemplates")}>
           <label className="templates-search">
             <Icon name="search" size={17} />
             <input
               value={query}
               onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search templates, verses, events…"
-              aria-label="Search templates"
+              placeholder={tr("ui.searchTemplatesVersesEvents")}
+              aria-label={tr("ui.searchTemplates")}
             />
             {query && (
-              <button type="button" className="templates-search__clear" onClick={() => setQuery("")} aria-label="Clear template search">
+              <button type="button" className="templates-search__clear" onClick={() => setQuery("")} aria-label={tr("ui.clearTemplateSearch")}>
                 <Icon name="close" size={14} />
               </button>
             )}
           </label>
-          <div className="templates-category-tabs" role="tablist" aria-label="Template categories">
+          <div className="templates-category-tabs" role="tablist" aria-label={tr("ui.templateCategories")}>
             {CATEGORY_FILTERS.map((item) => (
               <button
                 key={item}
@@ -242,7 +257,7 @@ export default function TemplatesPage() {
                 onClick={() => setCategory(item)}
               >
                 <Icon name={CATEGORY_ICONS[item]} size={15} />
-                {item}
+                {categoryLabel(item)}
               </button>
             ))}
           </div>
@@ -250,14 +265,14 @@ export default function TemplatesPage() {
 
         <div className="templates-results-bar">
           <div>
-            <strong>{filteredTemplates.length}</strong> {filteredTemplates.length === 1 ? "template" : "templates"}
-            {category !== "All" && <span> in {category}</span>}
+            <strong>{tr("ui.nTemplates", { count: filteredTemplates.length })}</strong>
+            {category !== "All" && <span> · {categoryLabel(category)}</span>}
           </div>
-          <span className="templates-results-bar__hint">Every template keeps its text editable.</span>
+          <span className="templates-results-bar__hint">{tr("ui.everyTemplateKeepsItsTextEditable")}</span>
         </div>
 
         {filteredTemplates.length > 0 ? (
-          <section className="templates-grid" aria-label="Editable church templates">
+          <section className="templates-grid" aria-label={tr("ui.editableChurchTemplates")}>
             {filteredTemplates.map((template) => (
               <TemplateCard
                 key={template.id}
@@ -270,10 +285,10 @@ export default function TemplatesPage() {
         ) : (
           <section className="templates-empty">
             <Icon name="search_off" size={28} />
-            <h2>No matching templates</h2>
-            <p>Try another search or choose a different category.</p>
+            <h2>{tr("ui.noMatchingTemplates")}</h2>
+            <p>{tr("ui.tryAnotherSearchOrChooseADifferent")}</p>
             <button type="button" className="templates-button templates-button--secondary" onClick={() => { setQuery(""); setCategory("All"); }}>
-              Clear filters
+              {tr("ui.clearFilters")}
             </button>
           </section>
         )}

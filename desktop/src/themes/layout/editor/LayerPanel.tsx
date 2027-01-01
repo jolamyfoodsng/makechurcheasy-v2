@@ -2,6 +2,8 @@
  * LayerPanel — the right-hand panel of the Theme Editor for layer themes:
  * the layers list (top = drawn last) and an inspector for the selected layer.
  */
+import { useTranslation } from "react-i18next";
+import i18n from "../../../i18n";
 import { useRef, useState, type ReactNode } from "react";
 import {
   AlignCenter, AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignLeft, AlignRight,
@@ -55,8 +57,8 @@ const FONTS = [
 ];
 
 /** Font weights by the names people know (CSS number first). */
-const FONT_WEIGHTS: ReadonlyArray<readonly [number, string]> = [
-  [300, "Light"], [400, "Regular"], [500, "Medium"], [600, "Semibold"], [700, "Bold"], [800, "Extra bold"], [900, "Black"],
+const FONT_WEIGHTS = (): ReadonlyArray<readonly [number, string]> => [
+  [300, i18n.t("ui.light")], [400, i18n.t("ui.regular")], [500, i18n.t("ui.medium")], [600, i18n.t("ui.semibold")], [700, i18n.t("ui.bold")], [800, i18n.t("ui.extraBold")], [900, i18n.t("ui.black")],
 ];
 
 /** Extra fonts the built-in countdown designs ship (public/fonts/countdown-fonts.css). */
@@ -65,26 +67,26 @@ const COUNTDOWN_FONTS = [...FONTS.slice(0, -1), "Anton", "Kaushan Script", "Arch
 const WARN_DEFAULT_COLORS: Record<WarnLevel, string> = { green: "#22c55e", yellow: "#eab308", red: "#ef4444" };
 
 const ANIMATIONS: Array<{ id: AnimationPreset; label: string }> = [
-  { id: "none", label: "None" },
-  { id: "fade", label: "Fade" },
-  { id: "slide-up", label: "Slide up" },
-  { id: "slide-down", label: "Slide down" },
-  { id: "slide-left", label: "Slide from right" },
-  { id: "slide-right", label: "Slide from left" },
-  { id: "wipe-left", label: "Wipe left to right" },
-  { id: "wipe-right", label: "Wipe right to left" },
-  { id: "wipe-up", label: "Wipe upward" },
-  { id: "wipe-down", label: "Wipe downward" },
-  { id: "grow-x", label: "Grow sideways" },
-  { id: "grow-y", label: "Grow up/down" },
-  { id: "scale", label: "Scale" },
-  { id: "pop", label: "Pop" },
-  { id: "blur-in", label: "Blur in" },
-  { id: "word-rise", label: "Words rise" },
-  { id: "line-rise", label: "Lines rise" },
+  { id: "none", get label() { return i18n.t("ui.none"); } },
+  { id: "fade", get label() { return i18n.t("ui.fade"); } },
+  { id: "slide-up", get label() { return i18n.t("ui.slideUp2"); } },
+  { id: "slide-down", get label() { return i18n.t("ui.slideDown"); } },
+  { id: "slide-left", get label() { return i18n.t("ui.slideFromRight"); } },
+  { id: "slide-right", get label() { return i18n.t("ui.slideFromLeft"); } },
+  { id: "wipe-left", get label() { return i18n.t("ui.wipeLeftToRight"); } },
+  { id: "wipe-right", get label() { return i18n.t("ui.wipeRightToLeft"); } },
+  { id: "wipe-up", get label() { return i18n.t("ui.wipeUpward"); } },
+  { id: "wipe-down", get label() { return i18n.t("ui.wipeDownward"); } },
+  { id: "grow-x", get label() { return i18n.t("ui.growSideways"); } },
+  { id: "grow-y", get label() { return i18n.t("ui.growUpDown"); } },
+  { id: "scale", get label() { return i18n.t("ui.scale"); } },
+  { id: "pop", get label() { return i18n.t("ui.pop"); } },
+  { id: "blur-in", get label() { return i18n.t("ui.blurIn"); } },
+  { id: "word-rise", get label() { return i18n.t("ui.wordsRise"); } },
+  { id: "line-rise", get label() { return i18n.t("ui.linesRise"); } },
 ];
 
-const TYPE_LABEL: Record<LayerType, string> = { text: "Text", box: "Box", image: "Image", divider: "Line" };
+const TYPE_LABEL: Record<LayerType, string> = { get text() { return i18n.t("ui.text"); }, get box() { return i18n.t("ui.box"); }, get image() { return i18n.t("ui.image"); }, get divider() { return i18n.t("ui.line2"); } };
 const LAYER_HELP_TOPIC = { text: "layerText", box: "layerBox", image: "layerImage", divider: "layerDivider" } as const satisfies Record<LayerType, string>;
 
 interface Props {
@@ -128,7 +130,7 @@ interface Props {
 
 type BgKind = "off" | "colour" | "image" | "video" | "pattern";
 
-const BG_KIND_LABEL: Record<BgKind, string> = { off: "Off", colour: "Colour", image: "Picture", video: "Video", pattern: "Pattern" };
+const BG_KIND_LABEL: Record<BgKind, string> = { get off() { return i18n.t("ui.off"); }, get colour() { return i18n.t("ui.colour"); }, get image() { return i18n.t("ui.picture"); }, get video() { return i18n.t("ui.video"); }, get pattern() { return i18n.t("ui.pattern"); } };
 /** "Off" keeps the layer but makes it see-through (a transparent fill), so it can be switched back on. */
 const BG_OFF_FILL = "transparent";
 const isNoFill = (fill: string | undefined) => !fill || fill === BG_OFF_FILL || fill === "none";
@@ -182,6 +184,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
   missingMediaIds?: ReadonlySet<string>;
   onRelinkMedia?: (id: string) => Promise<void> | void;
 }) {
+  const { t: tr } = useTranslation();
   const s = layer.style;
   const isPattern = Boolean(s.src) && !s.videoSrc && BACKGROUND_PATTERNS.some((p) => p.src === s.src);
   const kind: BgKind = s.videoSrc ? "video" : isPattern ? "pattern" : s.src ? "image" : !s.gradient && isNoFill(s.fill) ? "off" : "colour";
@@ -195,7 +198,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
   const items = mediaItems.filter((m) => m.type === (shown === "video" ? "video" : "image"));
   const current = shown === "video" ? s.videoSrc : s.src;
   const previewItems = pickPreviewMedia(items, current ?? undefined, MEDIA_PREVIEW_COUNT);
-  const mediaNoun = shown === "video" ? "videos" : "pictures";
+  const mediaNoun = shown === "video" ? i18n.t("ui.nounVideos") : i18n.t("ui.nounPictures");
   const chooseMedia = (item: LayerMediaItem) => {
     const url = themeMediaUrl(item);
     setPicking(null);
@@ -209,7 +212,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
         key={item.id}
         type="button"
         className={`le-media${current === themeMediaUrl(item) ? " le-media--on" : ""}${missing ? " le-media--missing" : ""}`}
-        title={missing ? `${item.name} (file not found at its original location)` : item.name}
+        title={missing ? tr("ui.fileNotFoundAtItsOriginalLocation2", { name: item.name }) : item.name}
         onClick={() => chooseMedia(item)}
       >
         {item.type === "video" && !item.thumbnailUrl ? (
@@ -252,7 +255,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
       const updated = rows.map((row) => byKey.get(row.key)
         ? { ...row, ...byKey.get(row.key)! }
         : row.status === "adding" && [...pendingKeys.values()].includes(row.key)
-          ? { ...row, status: "failed" as const, note: `Couldn't add this ${uploadKind === "video" ? "video" : "picture"}` }
+          ? { ...row, status: "failed" as const, note: tr("ui.couldnTAddThis", { value: uploadKind === "video" ? i18n.t("ui.nounVideo") : i18n.t("ui.nounPicture") }) }
           : row);
       const fresh = finished.filter((row) => !rows.some((r) => r.key === row.key));
       return [...fresh, ...updated];
@@ -268,14 +271,14 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
     try {
       showResult(await onPickMedia(uploadKind));
     } catch (err) {
-      showResult(failedResult(["Chosen files"], err instanceof Error ? err.message : "Couldn't add the chosen files"));
+      showResult(failedResult([i18n.t("ui.chosenFiles")], err instanceof Error ? err.message : i18n.t("ui.couldnTAddTheChosenFiles")));
     } finally {
       setImporting(false);
     }
   };
   /** Dropped (or browser-chosen) files: a row each while they are added. */
   const uploadFiles = async (accepted: File[], rejected: File[] = []) => {
-    const wrongKind = `Not a ${uploadKind === "video" ? "video" : "picture"} file`;
+    const wrongKind = i18n.t(uploadKind === "video" ? "ui.notAVideoFile" : "ui.notAPictureFile");
     const rejectedRows: UploadRow[] = rejected.map((file) => ({ key: nextRowKey(), name: file.name, size: file.size, status: "failed", note: wrongKind }));
     const pendingKeys = new Map<string, string>();
     const pendingRows: UploadRow[] = accepted.map((file) => {
@@ -303,7 +306,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
         }
       }
     } catch (err) {
-      showResult(failedResult(accepted.map((f) => f.name), err instanceof Error ? err.message : "Couldn't add it"), pendingKeys);
+      showResult(failedResult(accepted.map((f) => f.name), err instanceof Error ? err.message : i18n.t("ui.couldnTAddIt")), pendingKeys);
     } finally {
       setImporting(false);
       if (fileRef.current) fileRef.current.value = "";
@@ -324,7 +327,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
     try {
       showResult(await onDropPaths(uploadKind, paths), pendingKeys);
     } catch (err) {
-      showResult(failedResult([...pendingKeys.keys()], err instanceof Error ? err.message : "Couldn't add it"), pendingKeys);
+      showResult(failedResult([...pendingKeys.keys()], err instanceof Error ? err.message : i18n.t("ui.couldnTAddIt")), pendingKeys);
     } finally {
       setImporting(false);
     }
@@ -338,7 +341,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
             key={k}
             type="button"
             className={`le-chip${shown === k ? " le-chip--on" : ""}`}
-            title={k === "off" ? "No background: see-through (shows what is behind it in OBS)" : undefined}
+            title={k === "off" ? tr("ui.noBackgroundSeeThroughShowsWhatIs") : undefined}
             onClick={() => {
               setPicking(k === kind ? null : k);
               if (k === "off") {
@@ -357,16 +360,16 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
         ))}
       </div>
       {shown === "off" ? (
-        <p className="le-hint">No background. It is see-through, so in OBS or vMix whatever is behind it shows.</p>
+        <p className="le-hint">{tr("ui.noBackgroundItIsSeeThroughSo")}</p>
       ) : shown === "image" || shown === "video" ? null : (
         <>
-          <ColorField label={shown === "colour" ? "Colour" : "Colour under it"} value={s.gradient || isNoFill(s.fill) ? undefined : s.fill} allowNone onChange={(v) => { if (v && !isNoFill(v)) lastFill.current = v; onStyle({ fill: v, gradient: undefined }); }} />
-          {s.gradient && <p className="le-hint">This layer uses a gradient. Picking a fill colour replaces it.</p>}
+          <ColorField label={shown === "colour" ? tr("ui.colour") : tr("ui.colourUnderIt")} value={s.gradient || isNoFill(s.fill) ? undefined : s.fill} allowNone onChange={(v) => { if (v && !isNoFill(v)) lastFill.current = v; onStyle({ fill: v, gradient: undefined }); }} />
+          {s.gradient && <p className="le-hint">{tr("ui.thisLayerUsesAGradientPickingA")}</p>}
         </>
       )}
       {shown === "pattern" && (
         <>
-          <div className="le-field"><span>Patterns</span></div>
+          <div className="le-field"><span>{tr("ui.patterns")}</span></div>
           <div className="le-media-grid">
             {BACKGROUND_PATTERNS.map((p) => (
               <button
@@ -385,19 +388,18 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
       )}
       {(shown === "image" || shown === "video") && (
         <>
-          <div className="le-field"><span>From your Media Library</span></div>
+          <div className="le-field"><span>{tr("ui.fromYourMediaLibrary")}</span></div>
           {items.length === 0 ? (
-            <p className="le-hint">No {mediaNoun} in your Media Library yet.</p>
+            <p className="le-hint">{shown === "video" ? tr("ui.noVideosInLibraryYet") : tr("ui.noPicturesInLibraryYet")}</p>
           ) : (
             <div className="le-media-grid">{previewItems.map(mediaTile)}</div>
           )}
           {missingCurrent && (
             <div className="le-warning" role="alert">
               <span>
-                This {shown === "video" ? "video" : "picture"} isn't at its original location any more (moved, renamed, or on a drive that isn't connected).
-                Nothing was copied into the app, so put the file back or point to it again. It won't show in OBS until then.
+                {shown === "video" ? tr("ui.videoMovedNotice") : tr("ui.pictureMovedNotice")}
               </span>
-              {onRelinkMedia && <button type="button" className="le-btn" onClick={() => void onRelinkMedia(missingCurrent.id)}>Locate file…</button>}
+              {onRelinkMedia && <button type="button" className="le-btn" onClick={() => void onRelinkMedia(missingCurrent.id)}>{tr("ui.locateFile")}</button>}
             </div>
           )}
           <button
@@ -405,17 +407,17 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
             className="le-btn"
             onClick={() => setBrowserTab(items.length > 0 ? "library" : "upload")}
           >
-            {items.length > MEDIA_PREVIEW_COUNT ? `See all ${items.length} ${mediaNoun} or upload` : `More ${mediaNoun} or upload`}
+            {items.length > MEDIA_PREVIEW_COUNT ? tr("ui.seeAllOrUpload", { number: items.length, mediaNoun }) : tr("ui.moreOrUpload", { mediaNoun })}
           </button>
           {browserTab && (
             <ModalDialog
               tone="brand"
               icon={shown === "video" ? <Film size={26} /> : <Images size={26} />}
-              title={shown === "video" ? "Choose a background video" : "Choose a background picture"}
+              title={shown === "video" ? tr("ui.chooseABackgroundVideo") : tr("ui.chooseABackgroundPicture")}
               width={720}
               zIndex={MEDIA_BROWSER_Z_INDEX}
               onClose={() => setBrowserTab(null)}
-              actions={[{ label: "Close", variant: "ghost", onClick: () => setBrowserTab(null) }]}
+              actions={[{ label: tr("ui.close"), variant: "ghost", onClick: () => setBrowserTab(null) }]}
               extra={(
                 <div className="le-media-browser">
                   <div className="le-media-browser__tabs" role="tablist">
@@ -428,13 +430,13 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
                         className={`le-media-browser__tab${browserTab === tab ? " is-active" : ""}`}
                         onClick={() => setBrowserTab(tab)}
                       >
-                        {tab === "library" ? `Media Library (${items.length})` : "Upload"}
+                        {tab === "library" ? tr("ui.mediaLibrary", { number: items.length }) : tr("ui.upload")}
                       </button>
                     ))}
                   </div>
                   {browserTab === "library" ? (
                     items.length === 0 ? (
-                      <p className="le-hint">No {mediaNoun} in your Media Library yet. Add one from the Upload tab.</p>
+                      <p className="le-hint">{shown === "video" ? tr("ui.noVideosInLibraryYet") : tr("ui.noPicturesInLibraryYet")} {tr("ui.addOneAbove")}</p>
                     ) : (
                       <div className="le-media-grid le-media-grid--full">{items.map(mediaTile)}</div>
                     )
@@ -463,7 +465,7 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
                           />
                         </>
                       ) : (
-                        <p className="le-hint">Add {mediaNoun} in Library → Media, then come back.</p>
+                        <p className="le-hint">{tr("ui.add")} {mediaNoun} {tr("ui.inLibraryMediaThenComeBack")}</p>
                       )}
                     </div>
                   )}
@@ -477,11 +479,11 @@ function BoxBackground({ layer, onStyle, mediaItems, mediaPreviewSrc, onImportMe
         <>
           <div className="le-chips">
             {(["cover", "contain", "fill"] as const).map((f) => (
-              <button key={f} type="button" className={`le-chip${(s.fit ?? "cover") === f ? " le-chip--on" : ""}`} onClick={() => onStyle({ fit: f })}>{f === "cover" ? "Fill area" : f === "contain" ? "Fit inside" : "Stretch"}</button>
+              <button key={f} type="button" className={`le-chip${(s.fit ?? "cover") === f ? " le-chip--on" : ""}`} onClick={() => onStyle({ fit: f })}>{f === "cover" ? tr("ui.fillArea") : f === "contain" ? tr("ui.fitInside") : tr("ui.stretch")}</button>
             ))}
           </div>
           <label className="le-field">
-            <span>Darkness {Math.round(s.dim ?? 0)}%</span>
+            <span>{tr("ui.darkness")} {Math.round(s.dim ?? 0)}%</span>
             <input type="range" min={0} max={90} step={5} value={s.dim ?? 0} onChange={(e) => onStyle({ dim: Number(e.target.value) || undefined })} />
           </label>
         </>
@@ -557,6 +559,7 @@ function ColorField({ label, value, onChange, allowNone }: { label: string; valu
 }
 
 function AnimField({ label, value, onChange }: { label: string; value: LayerAnimation; onChange: (v: LayerAnimation) => void }) {
+  const { t: tr } = useTranslation();
   return (
     <div className="le-anim">
       <label className="le-field">
@@ -567,8 +570,8 @@ function AnimField({ label, value, onChange }: { label: string; value: LayerAnim
       </label>
       {value.preset !== "none" && (
         <div className="le-grid-2">
-          <Num label="Length (ms)" value={value.duration} step={50} min={0} onChange={(v) => onChange({ ...value, duration: v })} />
-          <Num label="Delay (ms)" value={value.delay} step={50} min={0} onChange={(v) => onChange({ ...value, delay: v })} />
+          <Num label={tr("ui.lengthMs")} value={value.duration} step={50} min={0} onChange={(v) => onChange({ ...value, duration: v })} />
+          <Num label={tr("ui.delayMs")} value={value.delay} step={50} min={0} onChange={(v) => onChange({ ...value, delay: v })} />
         </div>
       )}
     </div>
@@ -579,13 +582,14 @@ type StylePatch = (patch: Partial<LayerStyle>) => void;
 
 /** Colour that follows the timer's green / yellow / red level. */
 function WarnControls({ s, onStyle, targets }: { s: LayerStyle; onStyle: StylePatch; targets: Array<"text" | "fill" | "border"> }) {
-  const labels = { text: "Text colour", fill: "Fill colour", border: "Border colour" } as const;
+  const { t: tr } = useTranslation();
+  const labels = { text: i18n.t("ui.textColour"), fill: i18n.t("ui.fillColour"), border: i18n.t("ui.borderColour") } as const;
   return (
     <>
       <label className="le-field">
-        <span>Follows timer level</span>
+        <span>{tr("ui.followsTimerLevel")}</span>
         <select className="tc-input tc-select" value={s.warn ?? ""} onChange={(e) => onStyle({ warn: (e.target.value || undefined) as LayerStyle["warn"] })}>
-          <option value="">No (fixed colour)</option>
+          <option value="">{tr("ui.noFixedColour")}</option>
           {targets.map((t) => <option key={t} value={t}>{labels[t]}</option>)}
         </select>
       </label>
@@ -594,12 +598,12 @@ function WarnControls({ s, onStyle, targets }: { s: LayerStyle; onStyle: StylePa
           {(["green", "yellow", "red"] as WarnLevel[]).map((lvl) => (
             <ColorField
               key={lvl}
-              label={lvl === "green" ? "Normal (green)" : lvl === "yellow" ? "Warning (yellow)" : "Time almost up (red)"}
+              label={lvl === "green" ? tr("ui.normalGreen") : lvl === "yellow" ? tr("ui.warningYellow") : tr("ui.timeAlmostUpRed")}
               value={s.warnColors?.[lvl] ?? WARN_DEFAULT_COLORS[lvl]}
               onChange={(v) => onStyle({ warnColors: { ...s.warnColors, [lvl]: v ?? WARN_DEFAULT_COLORS[lvl] } })}
             />
           ))}
-          <p className="le-hint">Set the yellow and red times in the Timer tab. With no times set, the colour stays green.</p>
+          <p className="le-hint">{tr("ui.setTheYellowAndRedTimesIn")}</p>
         </>
       )}
     </>
@@ -610,27 +614,28 @@ const DEFAULT_SEGMENT: SegmentStyle = { thickness: 12, gap: 2.4, spacing: 18, sl
 
 /** Seven-segment, flip, one-line and distressed controls for time digits. */
 function TimerTextControls({ s, onStyle }: { s: LayerStyle; onStyle: StylePatch }) {
+  const { t: tr } = useTranslation();
   const seg = s.segment;
   const setSeg = (patch: Partial<SegmentStyle>) => onStyle({ segment: { ...DEFAULT_SEGMENT, ...seg, ...patch } });
   return (
     <>
-      <div className="le-subtitle le-title-with-help">Timer digits <SectionHelp topic="timerDigits" /></div>
+      <div className="le-subtitle le-title-with-help">{tr("ui.timerDigits")} <SectionHelp topic="timerDigits" /></div>
       <div className="le-chips">
-        <button type="button" className={`le-chip${s.nowrap ? " le-chip--on" : ""}`} title="Keep on one line and shrink to fit the width" onClick={() => onStyle({ nowrap: !s.nowrap })}>One line</button>
-        <button type="button" className={`le-chip${s.flip ? " le-chip--on" : ""}`} title="Flip animation each time the number changes" onClick={() => onStyle({ flip: !s.flip })}>Flip on change</button>
-        <button type="button" className={`le-chip${seg ? " le-chip--on" : ""}`} title="Draw the digits as a seven-segment display" onClick={() => onStyle({ segment: seg ? undefined : { ...DEFAULT_SEGMENT } })}>7-segment</button>
+        <button type="button" className={`le-chip${s.nowrap ? " le-chip--on" : ""}`} title={tr("ui.keepOnOneLineAndShrinkTo")} onClick={() => onStyle({ nowrap: !s.nowrap })}>{tr("ui.oneLine")}</button>
+        <button type="button" className={`le-chip${s.flip ? " le-chip--on" : ""}`} title={tr("ui.flipAnimationEachTimeTheNumberChanges")} onClick={() => onStyle({ flip: !s.flip })}>{tr("ui.flipOnChange")}</button>
+        <button type="button" className={`le-chip${seg ? " le-chip--on" : ""}`} title={tr("ui.drawTheDigitsAsASevenSegment")} onClick={() => onStyle({ segment: seg ? undefined : { ...DEFAULT_SEGMENT } })}>{tr("ui.7Segment")}</button>
       </div>
       {seg && (
         <div className="le-grid-2">
-          <Num label="Thickness %" value={seg.thickness ?? 12} min={4} max={30} onChange={(v) => setSeg({ thickness: v })} />
-          <Num label="Segment gap" value={seg.gap ?? 2.4} step={0.2} min={0} onChange={(v) => setSeg({ gap: v })} />
-          <Num label="Digit spacing %" value={seg.spacing ?? 18} min={0} onChange={(v) => setSeg({ spacing: v })} />
-          <Num label="Lean (deg)" value={seg.slant ?? 0} min={0} max={25} onChange={(v) => setSeg({ slant: v })} />
-          <Num label="Unlit opacity" value={seg.offOpacity ?? 0} step={0.02} min={0} max={1} onChange={(v) => setSeg({ offOpacity: v })} />
-          <Num label="Glow (px)" value={seg.glow ?? 0} min={0} max={60} onChange={(v) => setSeg({ glow: v })} />
+          <Num label={tr("ui.thickness")} value={seg.thickness ?? 12} min={4} max={30} onChange={(v) => setSeg({ thickness: v })} />
+          <Num label={tr("ui.segmentGap")} value={seg.gap ?? 2.4} step={0.2} min={0} onChange={(v) => setSeg({ gap: v })} />
+          <Num label={tr("ui.digitSpacing")} value={seg.spacing ?? 18} min={0} onChange={(v) => setSeg({ spacing: v })} />
+          <Num label={tr("ui.leanDeg")} value={seg.slant ?? 0} min={0} max={25} onChange={(v) => setSeg({ slant: v })} />
+          <Num label={tr("ui.unlitOpacity")} value={seg.offOpacity ?? 0} step={0.02} min={0} max={1} onChange={(v) => setSeg({ offOpacity: v })} />
+          <Num label={tr("ui.glowPx")} value={seg.glow ?? 0} min={0} max={60} onChange={(v) => setSeg({ glow: v })} />
         </div>
       )}
-      <Num label="Rough edges (0–10)" value={s.roughen ?? 0} min={0} max={10} onChange={(v) => onStyle({ roughen: v || undefined })} />
+      <Num label={tr("ui.roughEdges010")} value={s.roughen ?? 0} min={0} max={10} onChange={(v) => onStyle({ roughen: v || undefined })} />
       <WarnControls s={s} onStyle={onStyle} targets={["text"]} />
     </>
   );
@@ -638,26 +643,28 @@ function TimerTextControls({ s, onStyle }: { s: LayerStyle; onStyle: StylePatch 
 
 /** Progress bar / marker / zones for box layers in a countdown design. */
 function TimerBoxControls({ s, onStyle }: { s: LayerStyle; onStyle: StylePatch }) {
+  const { t: tr } = useTranslation();
   return (
     <>
-      <div className="le-subtitle le-title-with-help">Timer bar <SectionHelp topic="timerBar" /></div>
+      <div className="le-subtitle le-title-with-help">{tr("ui.timerBar")} <SectionHelp topic="timerBar" /></div>
       <label className="le-field">
-        <span>Behaves as</span>
+        <span>{tr("ui.behavesAs")}</span>
         <select className="tc-input tc-select" value={s.progress ?? ""} onChange={(e) => onStyle({ progress: (e.target.value || undefined) as LayerStyle["progress"] })}>
-          <option value="">Normal box</option>
-          <option value="elapsed">Progress bar — fills as time passes</option>
-          <option value="remaining">Progress bar — shrinks as time passes</option>
-          <option value="marker">Marker — slides along its parent</option>
-          <option value="zones">Zones — green / yellow / red stretches</option>
+          <option value="">{tr("ui.normalBox")}</option>
+          <option value="elapsed">{tr("ui.progressBarFillsAsTimePasses")}</option>
+          <option value="remaining">{tr("ui.progressBarShrinksAsTimePasses")}</option>
+          <option value="marker">{tr("ui.markerSlidesAlongItsParent")}</option>
+          <option value="zones">{tr("ui.zonesGreenYellowRedStretches")}</option>
         </select>
       </label>
-      {s.progress === "marker" && <p className="le-hint">Put this layer inside a wide box (Parent) and it slides across it as time passes.</p>}
+      {s.progress === "marker" && <p className="le-hint">{tr("ui.putThisLayerInsideAWideBox")}</p>}
       <WarnControls s={s} onStyle={onStyle} targets={["fill", "border"]} />
     </>
   );
 }
 
 export default function LayerPanel({ layout, selectedId, onSelect, onChange, mediaItems = [], mediaPreviewSrc = (item) => item.url || "", onImportMedia, onAlign, onPickMedia, onUploadFiles, onDropPaths, missingMediaIds, onRelinkMedia, selectedIds, onToggleSelect, onAutoCentre, onLayerMenu }: Props) {
+  const { t: tr } = useTranslation();
   const isCountdown = layout.kind === "countdown";
   const roles = isCountdown ? COUNTDOWN_TEXT_ROLES : TEXT_ROLES;
   const fonts = isCountdown ? COUNTDOWN_FONTS : FONTS;
@@ -688,32 +695,32 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
   // Quick "move it" buttons: snap the layer to a side or the middle of the screen (or of its box).
   const positionBar = layer && onAlign && !layer.locked && !isBackdropLayer(layer) ? (
     <>
-      <div className="le-subtitle le-title-with-help">Position on screen <SectionHelp topic="positionOnScreen" /></div>
-      <div className="le-iconbar" role="toolbar" aria-label="Position on screen">
-        <IconGroup label="Across">
-          {([["left", "Move to the left", AlignStartHorizontal], ["center", "Move to the centre", AlignCenterHorizontal], ["right", "Move to the right", AlignEndHorizontal]] as const).map(([how, label, Icon]) => (
+      <div className="le-subtitle le-title-with-help">{tr("ui.positionOnScreen")} <SectionHelp topic="positionOnScreen" /></div>
+      <div className="le-iconbar" role="toolbar" aria-label={tr("ui.positionOnScreen")}>
+        <IconGroup label={tr("ui.across")}>
+          {([["left", i18n.t("ui.moveToTheLeft"), AlignStartHorizontal], ["center", i18n.t("ui.moveToTheCentre"), AlignCenterHorizontal], ["right", i18n.t("ui.moveToTheRight"), AlignEndHorizontal]] as const).map(([how, label, Icon]) => (
             <button key={how} type="button" className="le-iconbtn" title={label} aria-label={label} onClick={() => onAlign(how)}>
               <Icon size={16} />
             </button>
           ))}
         </IconGroup>
-        <IconGroup label="Up and down">
-          {([["top", "Move to the top", AlignStartVertical], ["middle", "Move to the middle", AlignCenterVertical], ["bottom", "Move to the bottom", AlignEndVertical]] as const).map(([how, label, Icon]) => (
+        <IconGroup label={tr("ui.upAndDown")}>
+          {([["top", i18n.t("ui.moveToTheTop"), AlignStartVertical], ["middle", i18n.t("ui.moveToTheMiddle"), AlignCenterVertical], ["bottom", i18n.t("ui.moveToTheBottom"), AlignEndVertical]] as const).map(([how, label, Icon]) => (
             <button key={how} type="button" className="le-iconbtn" title={label} aria-label={label} onClick={() => onAlign(how)}>
               <Icon size={16} />
             </button>
           ))}
         </IconGroup>
         {onAutoCentre && (
-          <IconGroup label="Inside">
+          <IconGroup label={tr("ui.inside")}>
             <button
               type="button"
               className="le-iconbtn le-iconbtn--wide"
-              title="Auto: centre what is inside this box or bar (or the selected layers inside the biggest one)"
-              aria-label="Auto-centre what is inside"
+              title={tr("ui.autoCentreWhatIsInsideThisBox")}
+              aria-label={tr("ui.autoCentreWhatIsInside")}
               onClick={onAutoCentre}
             >
-              Auto
+              {tr("ui.auto")}
             </button>
           </IconGroup>
         )}
@@ -749,11 +756,11 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
       <div className="le-section">
         <div className="le-section-head">
           <span className="le-title-with-help">
-            <span className="tc-inspector-section-title" style={{ margin: 0 }}>LAYERS</span>
+            <span className="tc-inspector-section-title" style={{ margin: 0 }}>{tr("ui.layers2")}</span>
             <SectionHelp topic="layers" />
           </span>
           <div className="le-add">
-            <button type="button" className="le-btn" onClick={() => setAddOpen((v) => !v)}>+ Add</button>
+            <button type="button" className="le-btn" onClick={() => setAddOpen((v) => !v)}>{tr("ui.add2")}</button>
             {addOpen && (
               <div className="le-menu" onMouseLeave={() => setAddOpen(false)}>
                 {(["text", "box", "image", "divider"] as LayerType[]).map((t) => (
@@ -777,8 +784,8 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
         {hasHeading(layout) && !isHeadingShown(layout) && (
           // The heading can be hidden from the right-click menu; say so here so it is easy to bring back.
           <div className="le-heading-toggle">
-            <span>The heading (Bible reference, song part) is hidden.</span>
-            <button type="button" className="le-btn" onClick={() => onChange({ ...layout, showHeading: undefined })}>Show it</button>
+            <span>{tr("ui.theHeadingBibleReferenceSongPartIs")}</span>
+            <button type="button" className="le-btn" onClick={() => onChange({ ...layout, showHeading: undefined })}>{tr("ui.showIt")}</button>
           </div>
         )}
         <ul className="le-layers">
@@ -810,16 +817,16 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
               ) : (
                 <span
                   className="le-layer-name"
-                  title="Double-click to rename"
+                  title={tr("ui.doubleClickToRename")}
                   onDoubleClick={(e) => { e.stopPropagation(); setRenameDraft(l.name); setRenamingId(l.id); }}
                 >
-                  {l.name}{isHeadingLayer(l.id) && <span className="le-layer-tag" title="Part of the heading">H</span>}
+                  {l.name}{isHeadingLayer(l.id) && <span className="le-layer-tag" title={tr("ui.partOfTheHeading")}>H</span>}
                 </span>
               )}
               <button
                 type="button"
                 className="le-icon-btn"
-                title={l.hidden ? "Show" : "Hide"}
+                title={l.hidden ? tr("ui.show") : tr("ui.hide")}
                 onClick={(e) => { e.stopPropagation(); onChange(updateLayer(layout, l.id, { hidden: !l.hidden })); }}
               >
                 {l.hidden ? <EyeOff size={13} /> : <Eye size={13} />}
@@ -827,7 +834,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
               <button
                 type="button"
                 className="le-icon-btn"
-                title={l.locked ? "Unlock" : "Lock position"}
+                title={l.locked ? tr("ui.unlock") : tr("ui.lockPosition")}
                 onClick={(e) => { e.stopPropagation(); onChange(updateLayer(layout, l.id, { locked: !l.locked })); }}
               >
                 {l.locked ? <Lock size={13} /> : <Unlock size={13} />}
@@ -837,8 +844,8 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
         </ul>
         {layer && (
           <div className="le-layer-actions">
-            <button type="button" className="le-btn" title="Bring forward" onClick={() => onChange(moveLayer(layout, layer.id, "up"))}>↑</button>
-            <button type="button" className="le-btn" title="Send backward" onClick={() => onChange(moveLayer(layout, layer.id, "down"))}>↓</button>
+            <button type="button" className="le-btn" title={tr("ui.bringForward")} onClick={() => onChange(moveLayer(layout, layer.id, "up"))}>↑</button>
+            <button type="button" className="le-btn" title={tr("ui.sendBackward")} onClick={() => onChange(moveLayer(layout, layer.id, "down"))}>↓</button>
             <button
               type="button"
               className="le-btn"
@@ -848,7 +855,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
                 onSelect(r.id);
               }}
             >
-              Duplicate
+              {tr("ui.duplicate")}
             </button>
             <button
               type="button"
@@ -866,7 +873,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
       {themeBg && (!layer || layer.id === themeBg.id) && (
         <div className="le-section le-themebg">
           <span className="le-title-with-help">
-            <span className="tc-inspector-section-title" style={{ margin: 0 }}>THEME BACKGROUND</span>
+            <span className="tc-inspector-section-title" style={{ margin: 0 }}>{tr("ui.themeBackground2")}</span>
             <SectionHelp topic="themeBackground" />
           </span>
           <BoxBackground
@@ -886,7 +893,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
       )}
 
       {!layer ? (
-        <p className="le-hint">Click a part of the theme on the canvas, or a layer above, to change it. Drag to move; drag the corner to resize. Hold Shift to move straight, Alt to turn off snapping.</p>
+        <p className="le-hint">{tr("ui.clickAPartOfTheThemeOn")}</p>
       ) : (
         <div className="le-section">
           <div className="tc-inspector-section-title le-title-with-help">
@@ -894,7 +901,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
             <SectionHelp topic={LAYER_HELP_TOPIC[layer.type]} />
           </div>
           {(selectedIds?.length ?? 0) > 1 && (
-            <p className="le-hint">{selectedIds!.length} layers selected. Drag any of them on the canvas to move them together. Auto centres them inside the biggest one. The settings below are for “{layer.name}”.</p>
+            <p className="le-hint">{selectedIds!.length} {tr("ui.layersSelectedDragAnyOfThemOn")}{layer.name}”.</p>
           )}
 
           {/* ── Quick changes: what people change most (words, colour, font, background) ── */}
@@ -902,33 +909,33 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
             <>
               {role === "custom" && (
                 <label className="le-field">
-                  <span>Text</span>
+                  <span>{tr("ui.text")}</span>
                   <input className="tc-input" value={layer.content ?? ""} onChange={(e) => set({ content: e.target.value })} />
                 </label>
               )}
               <div className="le-grid-2">
-                <ColorField label="Text colour" value={s.color} onChange={(v) => style({ color: v })} />
+                <ColorField label={tr("ui.textColour")} value={s.color} onChange={(v) => style({ color: v })} />
                 <label className="le-field">
-                  <span>Font</span>
+                  <span>{tr("ui.font")}</span>
                   <select className="tc-input tc-select" value={s.fontFamily ?? "Montserrat"} onChange={(e) => style({ fontFamily: e.target.value })}>
                     {fonts.map((f) => <option key={f} value={f} style={{ fontFamily: f }}>{f}</option>)}
                   </select>
                 </label>
               </div>
               <div className="le-grid-2">
-                <Num label="Size" value={s.fontSize} min={8} onChange={(v) => style({ fontSize: v })} />
+                <Num label={tr("ui.size")} value={s.fontSize} min={8} onChange={(v) => style({ fontSize: v })} />
                 <label className="le-field">
-                  <span>Weight</span>
+                  <span>{tr("ui.weight")}</span>
                   <select className="tc-input tc-select" value={String(s.fontWeight ?? 400)} onChange={(e) => style({ fontWeight: Number(e.target.value) })}>
-                    {FONT_WEIGHTS.map(([w, label]) => <option key={w} value={w}>{label}</option>)}
-                    {!FONT_WEIGHTS.some(([w]) => w === (s.fontWeight ?? 400)) && <option value={s.fontWeight ?? 400}>Custom ({s.fontWeight})</option>}
+                    {FONT_WEIGHTS().map(([w, label]) => <option key={w} value={w}>{label}</option>)}
+                    {!FONT_WEIGHTS().some(([w]) => w === (s.fontWeight ?? 400)) && <option value={s.fontWeight ?? 400}>{tr("ui.custom")}{s.fontWeight})</option>}
                   </select>
                 </label>
               </div>
               {/* One compact row of icon buttons: alignment, letter case, italic, shadow. */}
-              <div className="le-iconbar" role="toolbar" aria-label="Text style">
-                <IconGroup label="Align">
-                  {([["left", "Align left", AlignLeft], ["center", "Align centre", AlignCenter], ["right", "Align right", AlignRight]] as const).map(([a, label, Icon]) => {
+              <div className="le-iconbar" role="toolbar" aria-label={tr("ui.textStyle")}>
+                <IconGroup label={tr("ui.align")}>
+                  {([["left", i18n.t("ui.alignLeft"), AlignLeft], ["center", i18n.t("ui.alignCentre"), AlignCenter], ["right", i18n.t("ui.alignRight"), AlignRight]] as const).map(([a, label, Icon]) => {
                     const on = (s.align ?? "left") === a;
                     return (
                       <button key={a} type="button" className={`le-iconbtn${on ? " le-iconbtn--on" : ""}`} title={label} aria-label={label} aria-pressed={on} onClick={() => style({ align: a })}>
@@ -937,8 +944,8 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
                     );
                   })}
                 </IconGroup>
-                <IconGroup label="Letters">
-                  {([["none", "As typed", "Aa"], ["uppercase", "ALL CAPITALS", "AA"], ["capitalize", "Capital First Letters", "Tt"]] as const).map(([t, label, glyph]) => {
+                <IconGroup label={tr("ui.letters")}>
+                  {([["none", i18n.t("ui.asTypedCase"), "Aa"], ["uppercase", i18n.t("ui.allCapitalsCase"), "AA"], ["capitalize", i18n.t("ui.capitalFirstLetters"), "Tt"]] as const).map(([t, label, glyph]) => {
                     const on = (s.textTransform ?? "none") === t;
                     return (
                       <button key={t} type="button" className={`le-iconbtn le-iconbtn--glyph${on ? " le-iconbtn--on" : ""}`} title={label} aria-label={label} aria-pressed={on} onClick={() => style({ textTransform: t })}>
@@ -947,32 +954,32 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
                     );
                   })}
                 </IconGroup>
-                <IconGroup label="Style">
-                  <button type="button" className={`le-iconbtn${s.italic ? " le-iconbtn--on" : ""}`} title="Italic" aria-label="Italic" aria-pressed={!!s.italic} onClick={() => style({ italic: !s.italic })}>
+                <IconGroup label={tr("ui.style")}>
+                  <button type="button" className={`le-iconbtn${s.italic ? " le-iconbtn--on" : ""}`} title={tr("ui.italic")} aria-label={tr("ui.italic")} aria-pressed={!!s.italic} onClick={() => style({ italic: !s.italic })}>
                     <Italic size={16} />
                   </button>
-                  <button type="button" className={`le-iconbtn le-iconbtn--glyph le-iconbtn--shadow${s.textShadow ? " le-iconbtn--on" : ""}`} title="Text shadow" aria-label="Text shadow" aria-pressed={!!s.textShadow} onClick={() => style({ textShadow: s.textShadow ? undefined : "0 2px 8px rgba(0,0,0,0.6)" })}>
+                  <button type="button" className={`le-iconbtn le-iconbtn--glyph le-iconbtn--shadow${s.textShadow ? " le-iconbtn--on" : ""}`} title={tr("ui.textShadow")} aria-label={tr("ui.textShadow")} aria-pressed={!!s.textShadow} onClick={() => style({ textShadow: s.textShadow ? undefined : "0 2px 8px rgba(0,0,0,0.6)" })}>
                     A
                   </button>
                 </IconGroup>
               </div>
               {positionBar}
               {role === "verse" && (
-                <ColorField label="Verse number colour" value={s.verseNumberColor} onChange={(v) => style({ verseNumberColor: v })} />
+                <ColorField label={tr("ui.verseNumberColour")} value={s.verseNumberColor} onChange={(v) => style({ verseNumberColor: v })} />
               )}
               {(role === "verse" || layer.content === "{text}") && (
-                <ColorField label="Important words colour (*words*)" value={s.emphasisColor} onChange={(v) => style({ emphasisColor: v })} />
+                <ColorField label={tr("ui.importantWordsColourWords")} value={s.emphasisColor} onChange={(v) => style({ emphasisColor: v })} />
               )}
               {isCountdown && <TimerTextControls s={s} onStyle={style} />}
 
-              <label className="le-check" title="A coloured bar behind the words. Turn it off to show the words on their own.">
+              <label className="le-check" title={tr("ui.aColouredBarBehindTheWordsTurn")}>
                 <input type="checkbox" checked={hasTextBar} onChange={(e) => toggleTextBar(e.target.checked)} />
-                <span>Background bar behind the text</span>
+                <span>{tr("ui.backgroundBarBehindTheText")}</span>
               </label>
               {hasTextBar && (
                 <>
-                  <ColorField label="Bar colour" value={s.gradient ? undefined : s.fill} onChange={(v) => style({ fill: v, gradient: undefined })} />
-                  {s.gradient && <p className="le-hint">This bar uses a gradient. Picking a colour replaces it.</p>}
+                  <ColorField label={tr("ui.barColour")} value={s.gradient ? undefined : s.fill} onChange={(v) => style({ fill: v, gradient: undefined })} />
+                  {s.gradient && <p className="le-hint">{tr("ui.thisBarUsesAGradientPickingA")}</p>}
                 </>
               )}
             </>
@@ -981,7 +988,7 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
           {layer.type === "image" && (
             <>
               <label className="le-field">
-                <span>Upload a picture</span>
+                <span>{tr("ui.uploadAPicture")}</span>
                 <input
                   type="file"
                   accept="image/*"
@@ -1004,15 +1011,15 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
 
           {layer.type !== "image" && layer.type !== "text" && (
             <>
-              <div className="le-subtitle le-title-with-help">{layer.type === "box" ? "Background" : "Fill"} <SectionHelp topic="fill" /></div>
+              <div className="le-subtitle le-title-with-help">{layer.type === "box" ? tr("ui.background") : tr("ui.fill")} <SectionHelp topic="fill" /></div>
               {layer.type === "box" && themeBg && layer.id === themeBg.id ? (
-                <p className="le-hint">This is the theme background. Change it in the Theme background box above.</p>
+                <p className="le-hint">{tr("ui.thisIsTheThemeBackgroundChangeIt")}</p>
               ) : layer.type === "box" ? (
                 <BoxBackground layer={layer} onStyle={style} mediaItems={mediaItems} mediaPreviewSrc={mediaPreviewSrc} onImportMedia={onImportMedia} onPickMedia={onPickMedia} onUploadFiles={onUploadFiles} onDropPaths={onDropPaths} missingMediaIds={missingMediaIds} onRelinkMedia={onRelinkMedia} />
               ) : (
                 <>
-                  <ColorField label="Fill" value={s.gradient ? undefined : s.fill} allowNone onChange={(v) => style({ fill: v, gradient: undefined })} />
-                  {s.gradient && <p className="le-hint">This layer uses a gradient. Picking a fill colour replaces it.</p>}
+                  <ColorField label={tr("ui.fill")} value={s.gradient ? undefined : s.fill} allowNone onChange={(v) => style({ fill: v, gradient: undefined })} />
+                  {s.gradient && <p className="le-hint">{tr("ui.thisLayerUsesAGradientPickingA")}</p>}
                 </>
               )}
               {isCountdown && layer.type === "box" && <TimerBoxControls s={s} onStyle={style} />}
@@ -1021,76 +1028,76 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
 
           {layer.type !== "text" && positionBar}
 
-          <div className="le-subtitle le-title-with-help">Animation <SectionHelp topic="layerAnimation" /></div>
-          <AnimField label="Animate in" value={layer.in} onChange={(v) => set({ in: v })} />
-          <AnimField label="Animate out" value={layer.out} onChange={(v) => set({ out: v })} />
+          <div className="le-subtitle le-title-with-help">{tr("ui.animation2")} <SectionHelp topic="layerAnimation" /></div>
+          <AnimField label={tr("ui.animateIn")} value={layer.in} onChange={(v) => set({ in: v })} />
+          <AnimField label={tr("ui.animateOut")} value={layer.out} onChange={(v) => set({ out: v })} />
 
           {/* ── Advanced: names, what a text shows, exact position and fine-tuning ── */}
           <details className="le-advanced" open={advancedOpen} onToggle={(e) => setAdvancedOpen((e.currentTarget as HTMLDetailsElement).open)}>
-            <summary className="le-advanced__summary">Advanced options</summary>
+            <summary className="le-advanced__summary">{tr("ui.advancedOptions")}</summary>
             <div className="le-advanced__body">
               <label className="le-field">
-                <span>Layer name (only you see it)</span>
+                <span>{tr("ui.layerNameOnlyYouSeeIt")}</span>
                 <input className="tc-input" value={layer.name} onChange={(e) => set({ name: e.target.value })} />
               </label>
-              {layer.parentId && <p className="le-hint">Inside “{parentName(layer.parentId)}”: positions are measured from its top-left corner.</p>}
+              {layer.parentId && <p className="le-hint">{tr("ui.inside2")}{parentName(layer.parentId)}{tr("ui.positionsAreMeasuredFromItsTopLeft")}</p>}
               {!isCountdown && layer.type !== "image" && !(layer.type === "text" && roleForContent(layer.content) === "verse") && (
-                <label className="le-check" title="Heading layers hide together when the heading is switched off, or when Worship / Notes send no label.">
+                <label className="le-check" title={tr("ui.headingLayersHideTogetherWhenTheHeading")}>
                   <input type="checkbox" checked={isHeadingLayer(layer.id)} onChange={(e) => setHeading(layer.id, e.target.checked)} />
-                  <span>Part of the heading</span>
+                  <span>{tr("ui.partOfTheHeading")}</span>
                 </label>
               )}
 
               {layer.type === "text" && (
                 <label className="le-field">
-                  <span>Shows</span>
+                  <span>{tr("ui.shows")}</span>
                   <select
                     className="tc-input tc-select"
                     value={role}
                     onChange={(e) => {
                       const r = roles.find((x) => x.id === e.target.value);
                       if (r) set({ content: r.content });
-                      else set({ content: layer.content && roleForContent(layer.content, roles) === "custom" ? layer.content : "Your text" });
+                      else set({ content: layer.content && roleForContent(layer.content, roles) === "custom" ? layer.content : i18n.t("ui.yourText") });
                     }}
                   >
                     {roles.map((r) => <option key={r.id} value={r.id}>{r.label}</option>)}
-                    <option value="custom">Fixed text (type it above)</option>
+                    <option value="custom">{tr("ui.fixedTextTypeItAbove")}</option>
                   </select>
                 </label>
               )}
 
               {isBackdropLayer(layer) ? (
-                <p className="le-hint">This is the theme background. It always fills the whole screen. Change it in Theme background above.</p>
+                <p className="le-hint">{tr("ui.thisIsTheThemeBackgroundItAlways")}</p>
               ) : (
                 <>
-                  <div className="le-subtitle le-title-with-help">Exact position & size <SectionHelp topic="exactPosition" /></div>
-                  <p className="le-hint">In pixels on a 1920 × 1080 screen. You can also drag the layer on the canvas.</p>
+                  <div className="le-subtitle le-title-with-help">{tr("ui.exactPositionSize")} <SectionHelp topic="exactPosition" /></div>
+                  <p className="le-hint">{tr("ui.inPixelsOnA19201080Screen")}</p>
                   <div className="le-grid-2">
                     <Num label="X" value={layer.x} onChange={(v) => set({ x: v })} />
                     <Num label="Y" value={layer.y} onChange={(v) => set({ y: v })} />
-                    <Num label="Width" value={layer.w} min={1} onChange={(v) => set({ w: v })} />
+                    <Num label={tr("ui.width2")} value={layer.w} min={1} onChange={(v) => set({ w: v })} />
                     {layer.h === "auto" ? (
-                      <label className="le-field"><span>Height</span><input className="tc-input" value="Fits text" disabled /></label>
+                      <label className="le-field"><span>{tr("ui.height2")}</span><input className="tc-input" value={i18n.t("ui.fitsTextValue")} disabled /></label>
                     ) : (
-                      <Num label="Height" value={layer.h} min={1} onChange={(v) => set({ h: v })} />
+                      <Num label={tr("ui.height2")} value={layer.h} min={1} onChange={(v) => set({ h: v })} />
                     )}
                   </div>
                 </>
               )}
-              <Num label="Opacity (0–1)" value={layer.opacity ?? 1} step={0.05} min={0} max={1} onChange={(v) => set({ opacity: Math.min(1, Math.max(0, v)) })} />
+              <Num label={tr("ui.opacity01")} value={layer.opacity ?? 1} step={0.05} min={0} max={1} onChange={(v) => set({ opacity: Math.min(1, Math.max(0, v)) })} />
 
               {layer.type === "text" && (
                 <>
-                  <div className="le-subtitle le-title-with-help">Text fine-tuning <SectionHelp topic="textFineTuning" /></div>
+                  <div className="le-subtitle le-title-with-help">{tr("ui.textFineTuning")} <SectionHelp topic="textFineTuning" /></div>
                   <div className="le-grid-2">
-                    <Num label="Smallest size" value={s.minFontSize} min={8} onChange={(v) => style({ minFontSize: v })} />
-                    <Num label="Max lines" value={s.maxLines} min={1} onChange={(v) => style({ maxLines: v })} />
-                    <Num label="Line height" value={s.lineHeight ?? 1.3} step={0.05} min={0.8} onChange={(v) => style({ lineHeight: v })} />
-                    <Num label="Letter spacing" value={s.letterSpacing ?? 0} step={0.1} onChange={(v) => style({ letterSpacing: v })} />
+                    <Num label={tr("ui.smallestSize")} value={s.minFontSize} min={8} onChange={(v) => style({ minFontSize: v })} />
+                    <Num label={tr("ui.maxLines")} value={s.maxLines} min={1} onChange={(v) => style({ maxLines: v })} />
+                    <Num label={tr("ui.lineHeight2")} value={s.lineHeight ?? 1.3} step={0.05} min={0.8} onChange={(v) => style({ lineHeight: v })} />
+                    <Num label={tr("ui.letterSpacing2")} value={s.letterSpacing ?? 0} step={0.1} onChange={(v) => style({ letterSpacing: v })} />
                   </div>
-                  <div className="le-iconbar" role="toolbar" aria-label="Text placement">
-                    <IconGroup label="Words in the box">
-                      {([["top", "Words at the top of the box", AlignVerticalJustifyStart], ["middle", "Words in the middle of the box", AlignVerticalJustifyCenter], ["bottom", "Words at the bottom of the box", AlignVerticalJustifyEnd]] as const).map(([a, label, Icon]) => {
+                  <div className="le-iconbar" role="toolbar" aria-label={tr("ui.textPlacement")}>
+                    <IconGroup label={tr("ui.wordsInTheBox")}>
+                      {([["top", i18n.t("ui.wordsAtTheTopOfTheBox"), AlignVerticalJustifyStart], ["middle", i18n.t("ui.wordsInTheMiddleOfTheBox"), AlignVerticalJustifyCenter], ["bottom", i18n.t("ui.wordsAtTheBottomOfTheBox"), AlignVerticalJustifyEnd]] as const).map(([a, label, Icon]) => {
                         const on = (s.verticalAlign ?? "middle") === a;
                         return (
                           <button key={a} type="button" className={`le-iconbtn${on ? " le-iconbtn--on" : ""}`} title={label} aria-label={label} aria-pressed={on} onClick={() => style({ verticalAlign: a })}>
@@ -1099,43 +1106,43 @@ export default function LayerPanel({ layout, selectedId, onSelect, onChange, med
                         );
                       })}
                     </IconGroup>
-                    <IconGroup label="Underline">
-                      <button type="button" className={`le-iconbtn${s.underline ? " le-iconbtn--on" : ""}`} title="Underline" aria-label="Underline" aria-pressed={!!s.underline} onClick={() => style({ underline: !s.underline })}>
+                    <IconGroup label={tr("ui.underline")}>
+                      <button type="button" className={`le-iconbtn${s.underline ? " le-iconbtn--on" : ""}`} title={tr("ui.underline")} aria-label={tr("ui.underline")} aria-pressed={!!s.underline} onClick={() => style({ underline: !s.underline })}>
                         <Underline size={16} />
                       </button>
                     </IconGroup>
                   </div>
-                  <label className="le-check" title="The bar behind the words shrinks to fit them (for tabs and labels).">
+                  <label className="le-check" title={tr("ui.theBarBehindTheWordsShrinksTo")}>
                     <input type="checkbox" checked={!!s.hug} onChange={(e) => style({ hug: e.target.checked || undefined })} />
-                    <span>Bar hugs the words</span>
+                    <span>{tr("ui.barHugsTheWords")}</span>
                   </label>
                 </>
               )}
 
               {layer.type === "image" && (
                 <label className="le-field">
-                  <span>Image address</span>
+                  <span>{tr("ui.imageAddress")}</span>
                   <input className="tc-input" value={s.src ?? ""} placeholder="https://… or data:image/…" onChange={(e) => style({ src: e.target.value })} />
                 </label>
               )}
 
               {layer.type !== "image" && (
                 <>
-                  <div className="le-subtitle le-title-with-help">{layer.type === "text" ? "Bar shape" : "Shape"} <SectionHelp topic="shape" /></div>
+                  <div className="le-subtitle le-title-with-help">{layer.type === "text" ? tr("ui.barShape") : tr("ui.shape")} <SectionHelp topic="shape" /></div>
                   <div className="le-grid-2">
-                    <Num label="Corners" value={s.radius ?? 0} min={0} onChange={(v) => style({ radius: v })} />
-                    <Num label="Border" value={s.borderWidth ?? 0} min={0} onChange={(v) => style({ borderWidth: v })} />
+                    <Num label={tr("ui.corners2")} value={s.radius ?? 0} min={0} onChange={(v) => style({ radius: v })} />
+                    <Num label={tr("ui.border")} value={s.borderWidth ?? 0} min={0} onChange={(v) => style({ borderWidth: v })} />
                   </div>
-                  {(s.borderWidth ?? 0) > 0 && <ColorField label="Border colour" value={s.borderColor} onChange={(v) => style({ borderColor: v })} />}
+                  {(s.borderWidth ?? 0) > 0 && <ColorField label={tr("ui.borderColour")} value={s.borderColor} onChange={(v) => style({ borderColor: v })} />}
                   {layer.type === "text" && (
                     <div className="le-grid-2">
-                      <Num label="Padding top/bottom" value={s.padding?.[0] ?? 0} min={0} onChange={(v) => { const p = s.padding ?? [0, 0, 0, 0]; style({ padding: [v, p[1], v, p[3]] }); }} />
-                      <Num label="Padding sides" value={s.padding?.[1] ?? 0} min={0} onChange={(v) => { const p = s.padding ?? [0, 0, 0, 0]; style({ padding: [p[0], v, p[2], v] }); }} />
+                      <Num label={tr("ui.paddingTopBottom")} value={s.padding?.[0] ?? 0} min={0} onChange={(v) => { const p = s.padding ?? [0, 0, 0, 0]; style({ padding: [v, p[1], v, p[3]] }); }} />
+                      <Num label={tr("ui.paddingSides")} value={s.padding?.[1] ?? 0} min={0} onChange={(v) => { const p = s.padding ?? [0, 0, 0, 0]; style({ padding: [p[0], v, p[2], v] }); }} />
                     </div>
                   )}
                   <div className="le-chips">
-                    <button type="button" className={`le-chip${s.shadow ? " le-chip--on" : ""}`} onClick={() => style({ shadow: s.shadow ? undefined : "0 12px 30px rgba(0,0,0,0.35)" })}>Drop shadow</button>
-                    <button type="button" className={`le-chip${s.backdropBlur ? " le-chip--on" : ""}`} title="Frosted glass. Heavier for OBS; use on one layer at most." onClick={() => style({ backdropBlur: s.backdropBlur ? undefined : 12 })}>Glass blur</button>
+                    <button type="button" className={`le-chip${s.shadow ? " le-chip--on" : ""}`} onClick={() => style({ shadow: s.shadow ? undefined : "0 12px 30px rgba(0,0,0,0.35)" })}>{tr("ui.dropShadow")}</button>
+                    <button type="button" className={`le-chip${s.backdropBlur ? " le-chip--on" : ""}`} title={tr("ui.frostedGlassHeavierForObsUseOn")} onClick={() => style({ backdropBlur: s.backdropBlur ? undefined : 12 })}>{tr("ui.glassBlur")}</button>
                   </div>
                 </>
               )}

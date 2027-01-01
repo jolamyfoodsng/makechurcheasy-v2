@@ -4,6 +4,8 @@
  * The dock keeps Bible, Worship + Notes, and Media production controls inside OBS.
  */
 
+import { LanguageDialog, languageOwnName } from "../components/LanguageDialog";
+import { resolveInterfaceLocale } from "../i18n/localeCatalog";
 import { uiText } from "../i18n/uiText";
 import { setUsagePage } from "../services/usageTracker";
 import { trackProblem } from "../services/activityTracking";
@@ -132,7 +134,7 @@ import "./dock.css";
 import "./dock-theme.css";
 import "../accessibility.css";
 import DockScheduleDrawer from "./components/DockScheduleDrawer";
-import { Globe, Layers, Trash2 } from "../components/icons/NativeIcons";
+import { Layers, Trash2 } from "../components/icons/NativeIcons";
 import ModalDialog, { ModalPanel } from "../components/ModalDialog";
 import Icon from "./DockIcon";
 import {
@@ -711,10 +713,10 @@ function DockPageContent({
           ? t("dock.ui.downloadedToYourBrowsersDownloadsFolder", "Downloaded to your browser's Downloads folder.")
           : t("dock.ui.savedAsAJsonFile", "Saved as a JSON file.");
       const mediaNote = result.mediaCount > 0
-        ? ` ${result.mediaCount} picture${result.mediaCount === 1 ? "" : "s"}/video${result.mediaCount === 1 ? "" : "s"} included.`
+        ? ` ${t("ui.mediaIncludedCount", { number: result.mediaCount })}`
         : "";
-      const missingNote = result.missingMedia.length > 0 ? ` ${result.missingMedia.length} missing file${result.missingMedia.length === 1 ? "" : "s"} skipped.` : "";
-      showDockSessionFeedback(`Exported ${sectionCount || result.session.sections.length} Dock sections.${mediaNote}${missingNote} ${destination}`);
+      const missingNote = result.missingMedia.length > 0 ? ` ${t("ui.missingSkippedCount", { number: result.missingMedia.length })}` : "";
+      showDockSessionFeedback(`${t("ui.dockSectionsExported", { number: sectionCount || result.session.sections.length })}${mediaNote}${missingNote} ${destination}`);
     } catch (error) {
       console.error("[Dock] Failed to export Dock session:", error);
       showDockSessionFeedback(t("dock.ui.couldNotExportTheDockSession", "Could not export the Dock session."), "error");
@@ -732,9 +734,9 @@ function DockPageContent({
     try {
       const result = await importDockSessionFromFile(file, { merge: dockSessionMerge });
       setShowSettingsMenu(false);
-      const copied = result.warnings.length > 0 ? ` (${result.warnings.length} note${result.warnings.length === 1 ? "" : "s"}, see console)` : "";
+      const copied = result.warnings.length > 0 ? ` ${t("ui.importNotesCount", { number: result.warnings.length })}` : "";
       if (result.warnings.length > 0) console.warn("[Dock] Session import notes:", result.warnings);
-      showDockSessionFeedback(`Imported ${result.sectionCount} Dock sections${copied}. Refreshing the Dock…`);
+      showDockSessionFeedback(`${t("ui.dockSectionsImported", { number: result.sectionCount })}${copied}`);
       window.setTimeout(() => window.location.reload(), 850);
     } catch (error) {
       console.error("[Dock] Failed to import Dock session:", error);
@@ -1404,10 +1406,14 @@ function DockPageContent({
   const [clearScenesLoading, setClearScenesLoading] = useState(false);
 
   // ── Language Selector ──
-  const ALL_LANGUAGES: string[] = ["English", "French", "Spanish", "Portuguese", "Yoruba", "Igbo", "Hausa", "Ghanaian"];
-  const [interfaceLanguage, setInterfaceLanguage] = useState<string>(() => readNativeDockSetting<string>("mce_interface_language") || "English");
+  const [interfaceLanguage, setInterfaceLanguage] = useState<string>(() => resolveInterfaceLocale(readNativeDockSetting<string>("mce_interface_language")));
+  // The app can change the language while the Dock is open.
+  useEffect(() => {
+    const onChange = (code: string) => setInterfaceLanguage(resolveInterfaceLocale(code));
+    i18n.on("languageChanged", onChange);
+    return () => i18n.off("languageChanged", onChange);
+  }, []);
   const [showLanguageModal, setShowLanguageModal] = useState(false);
-  const [pendingLanguage, setPendingLanguage] = useState<string | null>(null);
 
   const dockStyle = useMemo<CSSProperties>(() => {
     const dockVariables = getDockAppearanceCssVariables(appearance, effective);
@@ -1967,32 +1973,16 @@ function DockPageContent({
                 )}
 
                 {/* Language */}
-                <div className="dock-sidebar__item" style={{ cursor: "default" }}>
+                <button
+                  type="button"
+                  className="dock-sidebar__item"
+                  aria-haspopup="dialog"
+                  title={t('dock.changeLanguage')}
+                  onClick={() => setShowLanguageModal(true)}
+                >
                   <Icon name="translate" size={16} />
-                  <select
-                    className="dock-sidebar__select"
-                    value={interfaceLanguage}
-                    onChange={(e) => {
-                      setPendingLanguage(e.target.value);
-                      setShowLanguageModal(true);
-                    }}
-                    style={{
-                      background: "transparent",
-                      border: "none",
-                      color: "inherit",
-                      fontSize: "inherit",
-                      fontFamily: "inherit",
-                      cursor: "pointer",
-                      outline: "none",
-                      flex: 1,
-                      padding: 0,
-                    }}
-                  >
-                    {ALL_LANGUAGES.map((lang) => (
-                      <option key={lang} value={lang}>{lang}</option>
-                    ))}
-                  </select>
-                </div>
+                  <span>{languageOwnName(interfaceLanguage)}</span>
+                </button>
 
                 <div className="dock-sidebar__divider" />
 
@@ -2770,43 +2760,19 @@ function DockPageContent({
       {/* ── Schedule & History Intro / Guide modal (Root Level) ── */}
       <DockScheduleIntroModal />
 
-      {/* ── Language change confirmation modal ── */}
-      {showLanguageModal && pendingLanguage && (
-        <ModalDialog
-          tone="brand"
-          icon={<Globe size={26} />}
-          title={t('dock.changeLanguage') || 'Change Language'}
-          actions={[
-            {
-              label: t('common.cancel') || 'Cancel',
-              variant: "ghost",
-              onClick: () => { setShowLanguageModal(false); setPendingLanguage(null); },
-            },
-            {
-              label: t('dock.changeLanguage') || 'Change Language',
-              variant: "primary",
-              autoFocus: true,
-              onClick: () => {
-                const lang = pendingLanguage!;
-                const langToCode: Record<string, string> = {
-                  English: "en", French: "fr", Spanish: "es", Portuguese: "pt",
-                  Yoruba: "yo", Igbo: "ig", Hausa: "ha", Ghanaian: "gh",
-                };
-                const code = langToCode[lang] || "en";
-                writeNativeDockSetting("mce_interface_language", lang);
-                i18n.changeLanguage(code);
-                dockBridge.sendLanguageChanged(code);
-                setInterfaceLanguage(lang);
-                setShowLanguageModal(false);
-                setPendingLanguage(null);
-              },
-            },
-          ]}
-          onClose={() => { setShowLanguageModal(false); setPendingLanguage(null); }}
+      {showLanguageModal && (
+        <LanguageDialog
+          value={interfaceLanguage}
           zIndex={10002}
-        >
-          <p>{t('dock.changeLanguageConfirm', { language: pendingLanguage }) || `Change interface language to ${pendingLanguage}?`}</p>
-        </ModalDialog>
+          onClose={() => setShowLanguageModal(false)}
+          onSave={(code) => {
+            setShowLanguageModal(false);
+            writeNativeDockSetting("mce_interface_language", code);
+            void i18n.changeLanguage(code);
+            dockBridge.sendLanguageChanged(code);
+            setInterfaceLanguage(code);
+          }}
+        />
       )}
       {/* Program scenes are OBS only: not asked in vMix or on the Free plan's link. */}
       {askProgramBackground && !presentationLinkMode && (

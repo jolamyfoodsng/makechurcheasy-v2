@@ -10,6 +10,7 @@
  * - Deduplicates concurrent fetches via module-level promise
  */
 
+import i18n from "../i18n";
 import {
   DEFAULT_DESKTOP_ADMIN_CONTROLS,
   DEFAULT_DESKTOP_CONFIG,
@@ -419,11 +420,11 @@ export function isAdminFeatureEnabled(feature: DesktopFeatureSwitch): boolean {
 }
 
 export const ADMIN_FEATURE_OFF_MESSAGES: Record<DesktopFeatureSwitch, string> = {
-  speechToScripture: "Verse AI is paused for maintenance. Please try again later.",
-  liveTranslation: "Live translation is paused for maintenance. Please try again later.",
-  mobileRemote: "The mobile remote is paused for maintenance. Please try again later.",
-  multistream: "Multistream is paused for maintenance. Please try again later.",
-  presentationLink: "The presentation link is paused for maintenance. Please try again later.",
+  get speechToScripture() { return i18n.t("ui.verseAiIsPausedForMaintenancePlease"); },
+  get liveTranslation() { return i18n.t("ui.liveTranslationIsPausedForMaintenancePlease"); },
+  get mobileRemote() { return i18n.t("ui.theMobileRemoteIsPausedForMaintenance"); },
+  get multistream() { return i18n.t("ui.multistreamIsPausedForMaintenancePleaseTry"); },
+  get presentationLink() { return i18n.t("ui.thePresentationLinkIsPausedForMaintenance"); },
 };
 
 /** Throws a friendly error when the feature is switched off by an admin. */

@@ -1,5 +1,9 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { listText } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
@@ -105,60 +109,60 @@ const PLAN_TINT: Record<PublicPlan, string> = {
 };
 
 // Features synchronized word-for-word from /pricing
-const PLAN_COPY: Record<PublicPlan, { subtitle: string; badge?: string; inherits?: string; features: string[] }> = {
+const PLAN_COPY = (say: Translate): Record<PublicPlan, { subtitle: string; badge?: string; inherits?: string; features: string[] }> => ({
   free: {
-    subtitle: "Explore the essentials for your next service.",
+    subtitle: say("ui.exploreTheEssentialsForYourNextService"),
     features: [
-      "Up to 10 songs, lyrics & media",
+      say("ui.upTo10SongsLyricsMedia"),
       "5 Bible versions",
       "30-minute speech-to-scripture trial",
-      "Free EW / ProPresenter import",
-      "Multi-View: Full layout",
+      say("ui.freeEwPropresenterImport"),
+      say("ui.multiViewFullLayout"),
     ],
   },
   basic: {
-    subtitle: "A simpler setup for your weekly services.",
+    subtitle: say("ui.aSimplerSetupForYourWeeklyServices"),
     features: [
-      "Unlimited local songs, lyrics & media",
-      "Unlimited lower thirds",
+      say("ui.unlimitedLocalSongsLyricsMedia"),
+      say("ui.unlimitedLowerThirds"),
       "5 GB cloud storage",
-      "All Bible versions",
-      "Automatic OBS scenes & sources",
-      "OBS Multistream (10 hrs/mo — no extra plugin needed)",
+      say("ui.allBibleVersions"),
+      say("ui.automaticObsScenesSources"),
+      say("ui.obsMultistream10HrsMoNoExtra"),
       "4 speech-to-scripture hours / month",
       "Multi-View: 5 layouts",
-      "Free EW / ProPresenter import",
+      say("ui.freeEwPropresenterImport"),
     ],
   },
   growth: {
-    subtitle: "Keep your operators and content connected.",
-    badge: "For growing teams",
-    inherits: "Everything in Basic, plus:",
+    subtitle: say("ui.keepYourOperatorsAndContentConnected"),
+    badge: say("ui.forGrowingTeams"),
+    inherits: say("ui.everythingInBasicPlus"),
     features: [
-      "OBS Multistream (20 hrs/mo — YouTube & Facebook together)",
+      say("ui.obsMultistream20HrsMoYoutubeFacebook"),
       "20 GB cloud storage for songs, lyrics & media",
-      "Cloud sync across operators",
-      "Mobile control app",
-      "Sermon notes export",
+      say("ui.cloudSyncAcrossOperators"),
+      say("ui.mobileControlApp"),
+      say("ui.sermonNotesExport"),
       "10 speech-to-scripture hours / month",
-      "Multi-View: all layouts, draw your own & saved moments",
-      "Priority support",
+      say("ui.multiViewAllLayoutsDrawYourOwn"),
+      say("ui.prioritySupport"),
     ],
   },
   pro: {
-    subtitle: "One connected workflow across your campuses.",
+    subtitle: say("ui.oneConnectedWorkflowAcrossYourCampuses"),
     badge: "Multi-Campus",
-    inherits: "Everything in Growth, plus:",
+    inherits: say("ui.everythingInGrowthPlus"),
     features: [
-      "OBS Multistream (40 hrs/mo — multi-platform broadcasting)",
+      say("ui.obsMultistream40HrsMoMultiPlatform"),
       "50 GB cloud storage",
-      "Unlimited multi-campus content sync",
+      say("ui.unlimitedMultiCampusContentSync"),
       "20 speech-to-scripture hours / month",
-      "Full phone support & direct line",
-      "Online remote laptop control — coming soon",
+      say("ui.fullPhoneSupportDirectLine"),
+      say("ui.onlineRemoteLaptopControlComingSoon"),
     ],
   },
-};
+});
 
 function normalizePublicPlan(plan?: string | null): PublicPlan {
   const value = String(plan || "free").toLowerCase();
@@ -180,31 +184,32 @@ function formatOfferAmount(amount: number, currency: string, symbol: string) {
   }
 }
 
-function getLocalPaymentMethods(countryCode?: string, currency?: string) {
+function getLocalPaymentMethods(say: Translate, countryCode?: string, currency?: string) {
   const country = String(countryCode || "").toUpperCase();
   const code = String(currency || "").toUpperCase();
-  if (country === "NG" || code === "NGN") return "Cards, Bank Transfer, USSD";
-  if (country === "GH" || code === "GHS") return "Cards, Bank Transfer, Mobile Money (MTN, Telecel, AirtelTigo)";
-  if (country === "KE" || code === "KES") return "Cards, Bank Transfer, M-Pesa";
-  if (country === "ZA" || code === "ZAR") return "Cards & Instant EFT";
-  if (country === "EG" || code === "EGP") return "Cards & Fawry";
-  if (country === "ET" || code === "ETB") return "Cards & Amole Money";
-  if (country === "RW" || code === "RWF") return "Cards & Mobile Money (MTN, M-Pesa)";
-  if (country === "UG" || code === "UGX") return "Cards, Bank Transfer, Mobile Money (MTN, Airtel)";
-  if (country === "TZ" || code === "TZS") return "Cards, Bank Transfer, Mobile Money";
-  if (country === "ZM" || code === "ZMW") return "Cards, Bank Transfer, M-Pesa";
-  if (country === "CM" || code === "XAF") return "Cards & Mobile Money (MTN, Orange)";
-  if (country === "CI" || code === "XOF") return "Cards & Mobile Money (Orange, Wave, MTN)";
-  if (country === "SN" || code === "XOF") return "Cards & Mobile Money (Orange, Wave)";
-  if (country === "GB" || code === "GBP") return "Cards, Apple Pay & Google Pay";
-  if (country === "CA" || code === "CAD") return "Cards, Apple Pay & Google Pay";
-  if (country === "US") return "Cards, Apple Pay & Google Pay";
-  if (code === "EUR") return "Cards & SEPA Transfer";
-  if (code === "USD") return "International Cards (USD)";
-  return "Cards & local bank transfer";
+  if (country === "NG" || code === "NGN") return say("ui.cardsBankTransferUssd");
+  if (country === "GH" || code === "GHS") return say("ui.cardsBankTransferMobileMoneyMtnTelecel");
+  if (country === "KE" || code === "KES") return say("ui.cardsBankTransferMPesa");
+  if (country === "ZA" || code === "ZAR") return say("ui.cardsInstantEft");
+  if (country === "EG" || code === "EGP") return say("ui.cardsFawry");
+  if (country === "ET" || code === "ETB") return say("ui.cardsAmoleMoney");
+  if (country === "RW" || code === "RWF") return say("ui.cardsMobileMoneyMtnMPesa");
+  if (country === "UG" || code === "UGX") return say("ui.cardsBankTransferMobileMoneyMtnAirtel");
+  if (country === "TZ" || code === "TZS") return say("ui.cardsBankTransferMobileMoney");
+  if (country === "ZM" || code === "ZMW") return say("ui.cardsBankTransferMPesa");
+  if (country === "CM" || code === "XAF") return say("ui.cardsMobileMoneyMtnOrange");
+  if (country === "CI" || code === "XOF") return say("ui.cardsMobileMoneyOrangeWaveMtn");
+  if (country === "SN" || code === "XOF") return say("ui.cardsMobileMoneyOrangeWave");
+  if (country === "GB" || code === "GBP") return say("ui.cardsApplePayGooglePay");
+  if (country === "CA" || code === "CAD") return say("ui.cardsApplePayGooglePay");
+  if (country === "US") return say("ui.cardsApplePayGooglePay");
+  if (code === "EUR") return say("ui.cardsSepaTransfer");
+  if (code === "USD") return say("ui.internationalCardsUsd");
+  return say("ui.cardsLocalBankTransfer");
 }
 
 export default function ComparePlansPage() {
+  const say = useTranslations();
   const pricing = useLocalizedPricing();
   const { plan: currentPlan, isOnTrial, trialDaysLeft, subscription } = useSubscription();
   const [billing, setBilling] = useState<BillingCycle>("monthly");
@@ -264,7 +269,7 @@ export default function ComparePlansPage() {
     };
   }, [hasPaidPlan, billing, currentPlanKey, currentCycle]);
   const isNigerian = pricing.pricing?.country?.toUpperCase() === "NG";
-  const localMethods = getLocalPaymentMethods(pricing.pricing?.country, pricing.pricing?.currency);
+  const localMethods = getLocalPaymentMethods(say, pricing.pricing?.country, pricing.pricing?.currency);
 
   const flutterwaveReady = flutterwaveConfigLoaded && flutterwaveEnabled;
   const paystackReady = paystackConfigLoaded && paystackEnabled;
@@ -279,24 +284,24 @@ export default function ComparePlansPage() {
   const [chosenPaymentMethod, setChosenPaymentMethod] = useState<PaymentMethod | null>(null);
   const paymentMethodCopy: Record<PaymentMethod, { label: string; caption: string }> = {
     flutterwave: {
-      label: "Pay with Flutterwave",
-      caption: isNigerian ? "Cards, Bank Transfer, USSD" : localMethods,
+      label: say("ui.payWithFlutterwave"),
+      caption: isNigerian ? say("ui.cardsBankTransferUssd") : localMethods,
     },
     paystack: {
-      label: "Pay with Paystack",
-      caption: "Cards, Bank Transfer, USSD",
+      label: say("ui.payWithPaystack"),
+      caption: say("ui.cardsBankTransferUssd"),
     },
     nowpayments: {
-      label: "Pay with Crypto",
-      caption: "BTC, ETH, USDT & more · NOWPayments",
+      label: say("ui.payWithCrypto"),
+      caption: say("ui.btcEthUsdtMoreNowpayments"),
     },
     bachs: {
-      label: "Pay with Bachs.io",
+      label: say("ui.payWithBachsIo"),
       caption: bachsConfig?.currency === "NGN"
-        ? "Cards, Bank Transfer, Crypto"
+        ? say("ui.cardsBankTransferCrypto")
         : bachsChargesLocal
-          ? "Cards, Crypto"
-          : "Cards, Crypto · charged in USD",
+          ? say("ui.cardsCrypto")
+          : say("ui.cardsCryptoChargedInUsd"),
     },
   };
   const isAnyUpgrading = Boolean(upgradingState || offerCheckout);
@@ -334,9 +339,9 @@ export default function ComparePlansPage() {
                 body: JSON.stringify({ code: promoCode.trim(), plan, billingCycle: billing }),
               });
               const data = await res.json().catch(() => ({}));
-              return { plan, discount: res.ok ? (data.discount as AppliedDiscountView | undefined) ?? null : null, error: res.ok ? "" : String(data.error || "Invalid discount code") };
+              return { plan, discount: res.ok ? (data.discount as AppliedDiscountView | undefined) ?? null : null, error: res.ok ? "" : String(data.error || say("ui.invalidDiscountCode")) };
             } catch {
-              return { plan, discount: null, error: "Could not validate discount code" };
+              return { plan, discount: null, error: say("ui.couldNotValidateDiscountCode") };
             }
           }),
         );
@@ -345,7 +350,7 @@ export default function ComparePlansPage() {
         for (const r of results) if (r.discount) next[r.plan] = r.discount;
         setDiscountsByPlan(next);
         // Only an error when the code is no good for any plan; otherwise it simply applies to some plans.
-        setDiscountError(Object.keys(next).length === 0 ? (results.find((r) => r.plan === "growth")?.error || results[0]?.error || "Invalid discount code") : "");
+        setDiscountError(Object.keys(next).length === 0 ? (results.find((r) => r.plan === "growth")?.error || results[0]?.error || say("ui.invalidDiscountCode")) : "");
       } finally {
         if (!cancelled) setDiscountChecking(false);
       }
@@ -468,7 +473,7 @@ export default function ComparePlansPage() {
       ...discountCodeFor(payload.plan),
     });
     if (!res.ok || !data.authorization_url || data.paymentMethod !== "nowpayments") {
-      throw new Error(data.error || "Could not start crypto checkout");
+      throw new Error(data.error || say("ui.couldNotStartCryptoCheckout"));
     }
     try {
       localStorage.setItem(
@@ -502,7 +507,7 @@ export default function ComparePlansPage() {
       ...discountCodeFor(payload.plan),
     });
     if (!res.ok || !data.authorization_url || data.paymentMethod !== "paystack") {
-      throw new Error(data.error || "Could not start Paystack checkout");
+      throw new Error(data.error || say("ui.couldNotStartPaystackCheckout"));
     }
     try {
       localStorage.setItem(
@@ -536,7 +541,7 @@ export default function ComparePlansPage() {
       ...discountCodeFor(payload.plan),
     });
     if (!res.ok || !data.authorization_url || data.paymentMethod !== "bachs") {
-      throw new Error(data.error || "Could not start Bachs.io checkout");
+      throw new Error(data.error || say("ui.couldNotStartBachsIoCheckout"));
     }
     try {
       localStorage.setItem(
@@ -570,7 +575,7 @@ export default function ComparePlansPage() {
       ...discountCodeFor(payload.plan),
     });
     if (!res.ok || !data.authorization_url || data.paymentMethod !== "flutterwave") {
-      throw new Error(data.error || "Could not start Flutterwave checkout");
+      throw new Error(data.error || say("ui.couldNotStartFlutterwaveCheckout"));
     }
     try {
       localStorage.setItem(
@@ -641,7 +646,7 @@ export default function ComparePlansPage() {
         paymentMethod,
         surface: "subscription_plans",
       });
-      setError(e instanceof Error ? e.message : "Failed to start payment");
+      setError(e instanceof Error ? e.message : say("ui.failedToStartPayment"));
       setUpgradingState(null);
     }
   };
@@ -650,8 +655,8 @@ export default function ComparePlansPage() {
   const handleCreditSwitch = async (plan: PaidPlan, quote: PlanChangeQuote) => {
     const label = PLAN_NAMES[plan];
     const sure = window.confirm(
-      `Switch to ${label} now? Your unused ${PLAN_NAMES[currentPlanKey]} time covers it, so there is nothing to pay. ` +
-      `${label} features start immediately and any ${PLAN_NAMES[currentPlanKey]}-only features stop.`,
+      `${say("ui.switchToNowYourUnusedTimeCovers", { label, value: PLAN_NAMES[currentPlanKey] })} ` +
+      say("ui.featuresStartImmediatelyAndAnyOnlyFeatures", { label, value: PLAN_NAMES[currentPlanKey] }),
     );
     if (!sure) return;
     setError("");
@@ -663,12 +668,12 @@ export default function ComparePlansPage() {
         billingCycle: quote.newCycle,
       });
       if (!res.ok || data?.switched !== true) {
-        throw new Error(data?.error || "Could not switch your plan");
+        throw new Error(data?.error || say("ui.couldNotSwitchYourPlan"));
       }
       trackProductEvent("plan_changed_with_credit", { plan, billingCycle: quote.newCycle, surface: "subscription_plans" });
       window.location.assign("/subscription?switched=1");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Could not switch your plan");
+      setError(e instanceof Error ? e.message : say("ui.couldNotSwitchYourPlan"));
       setUpgradingState(null);
     }
   };
@@ -705,7 +710,7 @@ export default function ComparePlansPage() {
         offerId: offer.id,
         surface: "special_offer",
       });
-      setError(e instanceof Error ? e.message : "Failed to start payment");
+      setError(e instanceof Error ? e.message : say("ui.failedToStartPayment"));
       setOfferCheckout(null);
     }
   };
@@ -723,17 +728,17 @@ export default function ComparePlansPage() {
       {/* Top Header */}
       <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">Compare plans</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">{say("ui.comparePlans")}</h1>
           <p className="mt-1 text-base text-text-muted">
-            Choose a plan for your church media team.{" "}
+            {say("ui.chooseAPlanForYourChurchMedia")}
             <Link href="/subscription" className="inline-flex items-center gap-1 font-semibold text-brand-blue hover:underline">
-              Your plan &amp; billing
+              {say("ui.yourPlanBilling")}
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </p>
         </div>
 
-        <div role="group" aria-label="Billing period" className="flex shrink-0 items-center rounded-xl border border-border-subtle bg-surface p-1.5 shadow-xs">
+        <div role="group" aria-label={say("ui.billingPeriod2")} className="flex shrink-0 items-center rounded-xl border border-border-subtle bg-surface p-1.5 shadow-xs">
           {(["monthly", "yearly"] as BillingCycle[]).map((cycle) => (
             <button
               key={cycle}
@@ -746,7 +751,7 @@ export default function ComparePlansPage() {
             >
               {cycle}
               {cycle === "yearly" && (
-                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-semibold text-emerald-800">Save 2 months</span>
+                <span className="rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-semibold text-emerald-800">{say("ui.save2Months")}</span>
               )}
             </button>
           ))}
@@ -763,10 +768,10 @@ export default function ComparePlansPage() {
             </span>
             <div>
               <p className="font-bold text-emerald-950">
-                Promo Code Applied: <span className="font-mono bg-emerald-100 px-1.5 py-0.5 rounded text-emerald-800">{validatedDiscount.code}</span> ({validatedDiscount.percentOff}% off)
+                {say.rich("ui.promoCodeAppliedOff", { code: validatedDiscount.code, percentOff: validatedDiscount.percentOff, c1: (chunks) => <span className="font-mono bg-emerald-100 px-1.5 py-0.5 rounded text-emerald-800">{chunks}</span> })}
               </p>
               <p className="text-xs text-emerald-700 mt-0.5">
-                Enjoy {validatedDiscount.percentOff}% off for {validatedDiscount.durationMonths} month{validatedDiscount.durationMonths > 1 ? "s" : ""}. It applies to the {discountPlanNames.join(" and ")} plan{discountPlanNames.length > 1 ? "s" : ""} below and is taken off automatically at checkout.
+                {say("ui.enjoyOffForMonthItAppliesTo", { percentOff: validatedDiscount.percentOff, durationMonths: validatedDiscount.durationMonths, value: discountPlanNames.join(", ") })}
               </p>
             </div>
           </div>
@@ -778,7 +783,7 @@ export default function ComparePlansPage() {
             }}
             className="text-xs text-emerald-700 hover:text-emerald-950 font-semibold underline shrink-0 px-2 py-1"
           >
-            Remove
+            {say("ui.remove")}
           </button>
         </div>
       )}
@@ -795,19 +800,19 @@ export default function ComparePlansPage() {
       {!offersLoading && offers.length > 0 && (
         <section className="space-y-3">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Available Offers</h2>
+            <h2 className="text-lg font-bold text-slate-900">{say("ui.availableOffers")}</h2>
             <p className="mt-1 text-sm text-slate-500">
-              These offers are based on your account history and may not be available later.
+              {say("ui.theseOffersAreBasedOnYourAccount")}
             </p>
           </div>
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             {offers.map((offer) => {
               const original = offer.originalPrice > offer.price ? offer.originalPrice : 0;
               const billingLabel = offer.purchaseKind === "one_time"
-                ? "one-time payment"
+                ? say("ui.oneTimePayment2")
                 : offer.billingCycle === "yearly"
-                  ? "first yearly payment"
-                  : "first monthly payment";
+                  ? say("ui.firstYearlyPayment")
+                  : say("ui.firstMonthlyPayment");
               const offerMethods = preferredFirst([
                 ...(flutterwaveReady ? (["flutterwave"] as const) : []),
                 ...(paystackReady ? (["paystack"] as const) : []),
@@ -826,21 +831,21 @@ export default function ComparePlansPage() {
                         </Badge>
                         {offer.discountPercent ? (
                           <span className="rounded-full bg-emerald-50 px-2 py-1 text-xs font-semibold text-emerald-700">
-                            {offer.discountPercent}% off
+                            {say("ui.off5", { discountPercent: offer.discountPercent })}
                           </span>
                         ) : null}
                       </div>
                       <h3 className="text-xl font-bold text-slate-900">{offer.name}</h3>
                       <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">{offer.description}</p>
                       <div className="mt-4 flex flex-wrap items-center gap-3 text-xs font-medium text-slate-500">
-                        <span>{PLAN_NAMES[offer.plan]} access</span>
+                        <span>{say("ui.access", { value: PLAN_NAMES[offer.plan] })}</span>
                         {offer.accountAgeDays != null && (
-                          <span>{Math.floor(offer.accountAgeDays / 30)} months with MakeChurchEazy</span>
+                          <span>{say("ui.monthsWithMakechurcheazy", { value: Math.floor(offer.accountAgeDays / 30) })}</span>
                         )}
                         {offer.endsAt && (
                           <span className="inline-flex items-center gap-1">
                             <Clock3 className="h-3.5 w-3.5" />
-                            Ends {new Date(offer.endsAt).toLocaleDateString()}
+                            {say("ui.ends", { value: new Date(offer.endsAt).toLocaleDateString(dateLocale()) })}
                           </span>
                         )}
                       </div>
@@ -872,10 +877,10 @@ export default function ComparePlansPage() {
                           offerCheckout?.method === "flutterwave"
                             ? "Processing..."
                             : offerCheckout?.method === "paystack"
-                              ? "Connecting Paystack..."
+                              ? say("ui.connectingPaystack")
                               : offerCheckout?.method === "bachs"
-                                ? "Connecting Bachs.io..."
-                                : "Connecting Crypto..."
+                                ? say("ui.connectingBachsIo")
+                                : say("ui.connectingCrypto")
                         }
                         disabled={isAnyUpgrading}
                       />
@@ -920,7 +925,7 @@ export default function ComparePlansPage() {
           const needsAdminForMonthly = isYearlySubscriber && billing === "monthly" && (planKey === "basic" || planKey === "growth");
           const discountedMonthlyEquivalent = billing === "yearly" ? discountedPrice / 12 : discountedPrice;
 
-          const planCopy = PLAN_COPY[planKey];
+          const planCopy = PLAN_COPY(say)[planKey];
 
           // Bachs.io, when it charges USD instead of the local price, is not offered
           // on a plan change that has unused days credited to it. Crypto is paid
@@ -936,12 +941,12 @@ export default function ComparePlansPage() {
           const PlanIcon = PLAN_ICON[planKey];
           const isUpgradeTarget = PLAN_RANK[planKey] > PLAN_RANK[currentPlanKey];
           const planActionLabel = isSamePlanAndCycle
-            ? `Renew ${PLAN_NAMES[planKey]}`
+            ? say("ui.renew", { value: PLAN_NAMES[planKey] })
             : isPaidCurrent
-            ? `Switch to ${billing} billing`
+            ? say("ui.switchToBilling", { billing: say(billing === "yearly" ? "ui.billingWordYearly" : "ui.billingWordMonthly") })
             : hasPaidPlan
-              ? `${isUpgradeTarget ? "Upgrade to" : "Switch to"} ${PLAN_NAMES[planKey]}`
-              : `Choose ${PLAN_NAMES[planKey]}`;
+              ? `${isUpgradeTarget ? say("ui.upgradeTo2") : say("ui.switchTo")} ${PLAN_NAMES[planKey]}`
+              : say("ui.choose", { value: PLAN_NAMES[planKey] });
           const payOpen = payOpenPlan === planKey;
           const BTN_FILLED = "flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-blue bg-brand-blue px-4 text-lg font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60";
           const BTN_OUTLINE = "flex min-h-[52px] w-full items-center justify-center gap-2 rounded-lg border-2 border-brand-blue bg-surface px-4 text-lg font-semibold text-brand-blue transition-colors hover:bg-brand-blue-tint focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-60";
@@ -967,7 +972,7 @@ export default function ComparePlansPage() {
                           isOnTrial && isGrowth ? "border-amber-200 bg-amber-50 text-amber-700" : "border-emerald-200 bg-emerald-50 text-emerald-700"
                         }`}
                       >
-                        {isOnTrial && isGrowth ? "Growth trial" : "Current plan"}
+                        {isOnTrial && isGrowth ? say("ui.growthTrial2") : say("ui.currentPlan3")}
                       </span>
                     )}
                   </div>
@@ -980,7 +985,7 @@ export default function ComparePlansPage() {
               {/* Price */}
               <div className="mt-6">
                 {contactOnly ? (
-                  <span className="text-4xl font-bold tracking-tight text-text-primary">Let&apos;s talk</span>
+                  <span className="text-4xl font-bold tracking-tight text-text-primary">{say("ui.letSTalk")}</span>
                 ) : (
                   <div className="flex items-baseline gap-2">
                     {isDiscountApplicable ? (
@@ -991,26 +996,26 @@ export default function ComparePlansPage() {
                     ) : (
                       <span className="text-4xl font-bold tracking-tight text-text-primary">{pricing.formatPrice(monthlyEquivalent)}</span>
                     )}
-                    <span className="text-lg text-text-muted">/month</span>
+                    <span className="text-lg text-text-muted">{say("ui.month3")}</span>
                   </div>
                 )}
 
                 {contactOnly ? (
-                  <p className="mt-1 text-sm font-medium text-text-muted">Pricing for multi-campus teams</p>
+                  <p className="mt-1 text-sm font-medium text-text-muted">{say("ui.pricingForMultiCampusTeams")}</p>
                 ) : planDiscount ? (
                   <p className="mt-1 text-sm font-semibold text-emerald-700">
-                    {planDiscount.percentOff}% off for {planDiscount.durationMonths} month{planDiscount.durationMonths > 1 ? "s" : ""}
+                    {say("ui.offForMonth", { percentOff: planDiscount.percentOff, durationMonths: planDiscount.durationMonths })}
                   </p>
                 ) : billing === "yearly" ? (
-                  <p className="mt-1 text-sm font-medium text-text-muted">{pricing.formatPrice(price)} billed annually</p>
+                  <p className="mt-1 text-sm font-medium text-text-muted">{say("ui.billedAnnually", { price: pricing.formatPrice(price) })}</p>
                 ) : null}
 
                 {codeNotForThisPlan && (
-                  <p className="mt-1 text-sm text-text-muted">Your discount code is for {discountPlanNames.join(" and ")} only.</p>
+                  <p className="mt-1 text-sm text-text-muted">{say("ui.yourDiscountCodeIsForOnly", { value: listText(discountPlanNames, "and") })}</p>
                 )}
 
                 {!contactOnly && !isDiscountApplicable && introPrice && introPrice < price && (
-                  <p className="mt-1 text-sm font-semibold text-emerald-700">{pricing.formatPrice(introPrice)} first month</p>
+                  <p className="mt-1 text-sm font-semibold text-emerald-700">{say("ui.firstMonth2", { introPrice: pricing.formatPrice(introPrice) })}</p>
                 )}
               </div>
 
@@ -1025,7 +1030,7 @@ export default function ComparePlansPage() {
               <div className="mt-auto space-y-3">
                 {contactOnly && !isPaidCurrent ? (
                   <a href="mailto:support@makechurcheazy.com?subject=MakeChurchEazy%20Pro%20plan" className={BTN_OUTLINE}>
-                    Contact sales
+                    {say("ui.contactSales")}
                     <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
                   </a>
                 ) : needsAdminForMonthly ? (
@@ -1036,24 +1041,21 @@ export default function ComparePlansPage() {
                       rel="noopener noreferrer"
                       className={BTN_OUTLINE}
                     >
-                      Contact admin
+                      {say("ui.contactAdmin")}
                       <ArrowUpRight className="h-5 w-5" aria-hidden="true" />
                     </a>
-                    <p className="text-center text-sm text-text-muted">A yearly plan can&apos;t be switched to monthly online.</p>
+                    <p className="text-center text-sm text-text-muted">{say("ui.aYearlyPlanCanTBeSwitched")}</p>
                   </div>
                 ) : isBlockedByHigherPlan ? (
                   <div className="flex min-h-[52px] w-full items-center justify-center rounded-lg border border-border-subtle bg-elevated px-4 text-base font-semibold text-text-secondary">
-                    Included in your active plan
+                    {say("ui.includedInYourActivePlan")}
                   </div>
                 ) : creditQuote?.coversAll ? (
                   <>
                     <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900">
-                      <p className="font-semibold">Nothing to pay</p>
+                      <p className="font-semibold">{say("ui.nothingToPay")}</p>
                       <p>
-                        Your {creditQuote.daysLeft} unused days on {PLAN_NAMES[currentPlanKey]} are worth{" "}
-                        {pricing.formatPrice(creditQuote.creditValue)}, which covers {PLAN_NAMES[planKey]}.
-                        {creditQuote.extraDays > 0 ? ` The rest adds ${creditQuote.extraDays} extra days.` : ""}{" "}
-                        {PLAN_NAMES[planKey]} runs until {new Date(creditQuote.newExpiresAt).toLocaleDateString()}.
+                        {say("ui.yourUnusedDaysOnAreWorthWhich", { daysLeft: creditQuote.daysLeft, value: PLAN_NAMES[currentPlanKey], value2: pricing.formatPrice(creditQuote.creditValue), value3: PLAN_NAMES[planKey], value4: creditQuote.extraDays > 0 ? ` ${say("ui.theRestAddsExtraDays", { extraDays: creditQuote.extraDays })}` : "", value5: new Date(creditQuote.newExpiresAt).toLocaleDateString(dateLocale()) })}
                       </p>
                     </div>
                     <button
@@ -1063,7 +1065,7 @@ export default function ComparePlansPage() {
                       className={BTN_FILLED}
                     >
                       {upgradingState?.plan === planKey ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null}
-                      <span>{upgradingState?.plan === planKey ? "Switching..." : `Switch to ${PLAN_NAMES[planKey]} now`}</span>
+                      <span>{upgradingState?.plan === planKey ? "Switching..." : say("ui.switchToNow", { value: PLAN_NAMES[planKey] })}</span>
                     </button>
                   </>
                 ) : (
@@ -1079,25 +1081,24 @@ export default function ComparePlansPage() {
                     <PlanCheckoutModal
                       open={payOpen}
                       onClose={() => setPayOpenPlan(null)}
-                      title={isSamePlanAndCycle ? `Renew ${PLAN_NAMES[planKey]} plan` : isPaidCurrent ? `Switch ${PLAN_NAMES[planKey]} to ${billing} billing` : `${planActionLabel} plan`}
+                      title={isSamePlanAndCycle ? say("ui.renewPlan", { value: PLAN_NAMES[planKey] }) : isPaidCurrent ? say("ui.switchToBilling2", { value: PLAN_NAMES[planKey], billing: say(billing === "yearly" ? "ui.billingWordYearly" : "ui.billingWordMonthly") }) : say("ui.plan8", { planActionLabel })}
                       planName={PLAN_NAMES[planKey]}
                       Icon={PlanIcon}
                       tintClass={PLAN_TINT[planKey]}
-                      cycleLabel={billing === "yearly" ? "Yearly billing" : "Monthly billing"}
+                      cycleLabel={billing === "yearly" ? say("ui.yearlyBilling2") : say("ui.monthlyBilling2")}
                       headlinePrice={pricing.formatPrice(isDiscountApplicable ? discountedPrice : price)}
                       quoteLoading={quoteLoading}
                       creditNote={
                         creditQuote ? (
                           <div className="rounded-lg border border-blue-100 bg-blue-50/70 p-3 text-sm leading-6 text-blue-950">
-                            <p className="font-semibold">Pay {pricing.formatPrice(creditQuote.amountDue)} today</p>
+                            <p className="font-semibold">{say("ui.payToday", { value: pricing.formatPrice(creditQuote.amountDue) })}</p>
                             <p>
-                              {pricing.formatPrice(creditQuote.newPrice)} minus {pricing.formatPrice(creditQuote.creditValue)} credit
-                              for your {creditQuote.daysLeft} unused days on {PLAN_NAMES[currentPlanKey]}.
+                              {say("ui.minusCreditForYourUnusedDaysOn", { value: pricing.formatPrice(creditQuote.newPrice), value2: pricing.formatPrice(creditQuote.creditValue), daysLeft: creditQuote.daysLeft, value3: PLAN_NAMES[currentPlanKey] })}
                             </p>
                           </div>
                         ) : isSamePlanAndCycle ? (
                           <p className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm leading-6 text-emerald-900">
-                            Renewing early keeps your unused days: they are added to the new period.
+                            {say("ui.renewingEarlyKeepsYourUnusedDaysThey")}
                           </p>
                         ) : undefined
                       }
@@ -1105,7 +1106,7 @@ export default function ComparePlansPage() {
                       onPromoChange={(value) => setPromoCode(value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
                       discountNote={
                         planDiscount
-                          ? `${planDiscount.percentOff}% off for ${planDiscount.durationMonths} month${planDiscount.durationMonths > 1 ? "s" : ""}`
+                          ? say("ui.offForMonth", { percentOff: planDiscount.percentOff, durationMonths: planDiscount.durationMonths })
                           : null
                       }
                       discountError={discountError}
@@ -1122,10 +1123,10 @@ export default function ComparePlansPage() {
                         upgradingState?.method === "flutterwave"
                           ? "Processing..."
                           : upgradingState?.method === "paystack"
-                            ? "Connecting Paystack..."
+                            ? say("ui.connectingPaystack")
                             : upgradingState?.method === "bachs"
-                              ? "Connecting Bachs.io..."
-                              : "Connecting Crypto..."
+                              ? say("ui.connectingBachsIo")
+                              : say("ui.connectingCrypto")
                       }
                       disabled={isAnyUpgrading}
                     />
@@ -1134,7 +1135,7 @@ export default function ComparePlansPage() {
 
                 {isOnTrial && trialDaysLeft > 0 && !isPaidCurrent && (
                   <p className="text-center text-sm leading-5 text-text-muted">
-                    Your {trialDaysLeft} trial days will be added to your subscription.
+                    {say("ui.yourTrialDaysWillBeAddedTo", { trialDaysLeft })}
                   </p>
                 )}
               </div>
@@ -1147,17 +1148,17 @@ export default function ComparePlansPage() {
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-xl border border-border-subtle bg-surface px-5 py-4 shadow-xs">
         <label className="flex flex-wrap items-center gap-x-4 gap-y-2">
           <Tag className="h-6 w-6 text-text-secondary" aria-hidden="true" />
-          <span className="text-lg font-semibold text-text-primary">Have a discount code?</span>
+          <span className="text-lg font-semibold text-text-primary">{say("ui.haveADiscountCode")}</span>
           <input
             value={promoCode}
             onChange={(event) => setPromoCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ""))}
             placeholder="DISCOUNT"
-            aria-label="Discount code"
+            aria-label={say("ui.discountCode")}
             className="h-10 w-36 rounded-lg border border-border-subtle bg-surface px-3 text-base font-semibold uppercase text-text-primary outline-none placeholder:text-text-muted focus-visible:border-brand-blue focus-visible:ring-2 focus-visible:ring-brand-blue/30"
           />
         </label>
         <a href="#compare" className="ml-auto inline-flex items-center gap-2 py-2 text-lg font-semibold text-brand-blue hover:underline">
-          Compare all features
+          {say("ui.compareAllFeatures")}
           <ArrowDown className="h-5 w-5" aria-hidden="true" />
         </a>
       </div>
@@ -1167,9 +1168,9 @@ export default function ComparePlansPage() {
       {/* Feature Comparison Table Synchronized from /pricing */}
       <section id="compare" className="scroll-mt-6 pt-8">
         <div className="mb-4">
-          <h2 className="text-xl font-extrabold tracking-tight text-slate-900">Feature Comparison</h2>
+          <h2 className="text-xl font-extrabold tracking-tight text-slate-900">{say("ui.featureComparison")}</h2>
           <p className="text-sm text-slate-500">
-            Compare all features and capabilities side-by-side.
+            {say("ui.compareAllFeaturesAndCapabilitiesSideBy")}
           </p>
         </div>
 
@@ -1179,94 +1180,94 @@ export default function ComparePlansPage() {
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80">
                   <th scope="col" className="px-5 py-3.5 text-xs font-bold uppercase tracking-wider text-slate-500">
-                    Feature
+                    {say("ui.feature")}
                   </th>
                   <th scope="col" className="px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Basic
+                    {say("ui.basic")}
                   </th>
                   <th scope="col" className="bg-[#EFF6FF]/70 px-5 py-3.5 text-center text-xs font-bold uppercase tracking-wider text-[#0238E9]">
-                    Growth
+                    {say("ui.growth")}
                   </th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 text-sm">
                 <CompareRow
-                  label="Monthly Pricing"
+                  label={say("ui.monthlyPricing")}
                   basic={pricing.formatPrice(pricing.getPlanPrice("basic", "monthly")) + "/mo"}
                   growth={pricing.formatPrice(pricing.getPlanPrice("growth", "monthly")) + "/mo"}
                 />
                 <CompareRow
-                  label="Songs, Lyrics & Media"
-                  basic="Unlimited (Local)"
-                  growth="Unlimited (Local + Cloud)"
+                  label={say("ui.songsLyricsMedia")}
+                  basic={say("ui.unlimitedLocal")}
+                  growth={say("ui.unlimitedLocalCloud")}
                 />
                 <CompareRow
-                  label="Lower Thirds"
-                  basic="Unlimited"
-                  growth="Unlimited"
+                  label={say("ui.lowerThirds2")}
+                  basic={say("ui.unlimited")}
+                  growth={say("ui.unlimited")}
                 />
                 <CompareRow
-                  label="Cloud Storage"
+                  label={say("ui.cloudStorage2")}
                   basic="5 GB"
                   growth="20 GB"
                 />
                 <CompareRow
-                  label="Multi-View Layouts"
+                  label={say("ui.multiViewLayouts")}
                   basic="5 layouts"
-                  growth="All 19 + your own"
+                  growth={say("ui.all19YourOwn")}
                 />
                 <CompareRow
-                  label="Multi-View Saved Moments & Automatic Verse Layout"
+                  label={say("ui.multiViewSavedMomentsAutomaticVerseLayout")}
                   basic={false}
                   growth={true}
                 />
                 <CompareRow
-                  label="OBS Multistream"
+                  label={say("ui.obsMultistream")}
                   basic="10 Hours/mo"
                   growth="20 Hours/mo"
                 />
                 <CompareRow
-                  label="Bible Versions"
-                  basic="Unlimited All"
-                  growth="Unlimited All"
+                  label={say("ui.bibleVersions2")}
+                  basic={say("ui.unlimitedAll")}
+                  growth={say("ui.unlimitedAll")}
                 />
                 <CompareRow
-                  label="Auto OBS Scene & Source Creation"
+                  label={say("ui.autoObsSceneSourceCreation")}
                   basic={true}
                   growth={true}
                 />
                 <CompareRow
-                  label="Speech-to-Scripture Hours"
+                  label={say("ui.speechToScriptureHours")}
                   basic="4 Hours/mo"
                   growth="10 Hours/mo"
                 />
                 <CompareRow
-                  label="Speech-to-Scripture Top-Ups"
-                  basic="Included"
-                  growth="Included"
+                  label={say("ui.speechToScriptureTopUps")}
+                  basic={say("ui.included")}
+                  growth={say("ui.included")}
                 />
                 <CompareRow
-                  label="Cloud Sync Across Operators"
+                  label={say("ui.cloudSyncAcrossOperators2")}
                   basic={false}
                   growth={true}
                 />
                 <CompareRow
-                  label="Mobile Control App"
+                  label={say("ui.mobileControlApp2")}
                   basic={false}
                   growth={true}
                 />
                 <CompareRow
-                  label="Sermon Notes Export"
+                  label={say("ui.sermonNotesExport2")}
                   basic={false}
                   growth={true}
                 />
                 <CompareRow
-                  label="Support Channel"
-                  basic="Standard Email"
-                  growth="Priority Support"
+                  label={say("ui.supportChannel")}
+                  basic={say("ui.standardEmail")}
+                  growth={say("ui.prioritySupport2")}
                 />
                 <CompareRow
-                  label="Online Remote Laptop Control"
+                  label={say("ui.onlineRemoteLaptopControl")}
                   basic={false}
                   growth={false}
                 />

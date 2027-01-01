@@ -1,3 +1,4 @@
+import { uiLocale } from "../../i18n/uiLocale";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import type { MVLayout } from "../types";
@@ -28,7 +29,7 @@ function formatDuration(sinceTs: number | null, nowTs: number): string {
 
 function formatConnectedAt(sinceTs: number | null): string {
   if (!sinceTs) return "Not connected";
-  return new Date(sinceTs).toLocaleString([], {
+  return new Date(sinceTs).toLocaleString(uiLocale(), {
     month: "short",
     day: "numeric",
     hour: "numeric",

@@ -3,6 +3,7 @@
  * onboarding). The sidebar's Support isn't there yet, so this corner card gives churches a way
  * to reach us while they get set up. Same content as the Support window (Admin → Settings → Controls).
  */
+import { knownText } from "../i18n/knownText";
 import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import SupportDialog, { supportChannelHref, visibleSupportChannels } from "./SupportDialog";
@@ -46,7 +47,7 @@ export default function PreAppSupport({ inline = false }: { inline?: boolean }) 
           <strong>
             {t("setup.needHelpGettingSetUp", "Need help getting set up?")}
           </strong>
-          <span>{support.status.text || t("setup.chatWithOurTeamAnyTime", "Chat with our team any time.")}</span>
+          <span>{knownText(support.status.text) || t("setup.chatWithOurTeamAnyTime", "Chat with our team any time.")}</span>
         </div>
         <div className="pre-app-support__actions">
           {chat && (

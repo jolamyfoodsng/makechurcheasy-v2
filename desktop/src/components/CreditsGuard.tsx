@@ -9,6 +9,7 @@
  * internet comes back.
  */
 
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { ExternalLink, LogOut, WifiOff, Zap } from "./icons/NativeIcons";
 import { fetchCreditsResult, isProUnlocked } from "../services/credits";
@@ -48,6 +49,7 @@ async function isVerseAiListening(): Promise<boolean> {
 }
 
 export default function CreditsGuard({ children, allowWhileListening = false }: CreditsGuardProps) {
+  const { t: tr } = useTranslation();
   const [phase, setPhase] = useState<GuardPhase>("loading");
   const [attempt, setAttempt] = useState(0);
   const fullAccess = isProUnlocked();
@@ -75,40 +77,40 @@ export default function CreditsGuard({ children, allowWhileListening = false }: 
   }, [phase, retry]);
 
   if (fullAccess || phase === "pass") return <>{children}</>;
-  if (phase === "loading") return <LoadingScreen variant="page" label="Checking your credits…" />;
+  if (phase === "loading") return <LoadingScreen variant="page" label={tr("ui.checkingYourCredits")} />;
 
   if (phase === "unauthorized") {
     return (
-      <GuardCard tone="danger" icon={<LogOut size={26} />} title="Please sign in again"
-        actions={<button type="button" className="app-btn app-btn--primary" onClick={() => logout()}><LogOut size={14} /> Sign out</button>}
+      <GuardCard tone="danger" icon={<LogOut size={26} />} title={tr("ui.pleaseSignInAgain")}
+        actions={<button type="button" className="app-btn app-btn--primary" onClick={() => logout()}><LogOut size={14} /> {tr("ui.signOut")}</button>}
       >
-        This computer is no longer signed in to your account. Sign out, then sign in again.
+        {tr("ui.thisComputerIsNoLongerSignedIn")}
       </GuardCard>
     );
   }
 
   if (phase === "unavailable") {
     return (
-      <GuardCard tone="warning" icon={<WifiOff size={26} />} title="We couldn't check your credits"
+      <GuardCard tone="warning" icon={<WifiOff size={26} />} title={tr("ui.weCouldnTCheckYourCredits")}
         actions={<>
-          <button type="button" className="app-btn" onClick={() => logout()}><LogOut size={14} /> Sign out</button>
-          <button type="button" className="app-btn app-btn--primary" onClick={retry}>Try again</button>
+          <button type="button" className="app-btn" onClick={() => logout()}><LogOut size={14} /> {tr("ui.signOut")}</button>
+          <button type="button" className="app-btn app-btn--primary" onClick={retry}>{tr("ui.tryAgain")}</button>
         </>}
       >
-        This page needs the internet to open. It will open by itself when you are back online.
+        {tr("ui.thisPageNeedsTheInternetToOpen")}
       </GuardCard>
     );
   }
 
   return (
-    <GuardCard tone="warning" icon={<Zap size={26} />} title="You have no credits left"
+    <GuardCard tone="warning" icon={<Zap size={26} />} title={tr("ui.youHaveNoCreditsLeft")}
       actions={
         <button type="button" className="app-btn app-btn--primary" onClick={() => void openExternalUrl(getDashboardUrl("/credits"))}>
-          Add credits <ExternalLink size={14} />
+          {tr("ui.addCredits")} <ExternalLink size={14} />
         </button>
       }
     >
-      Add credits to use Verse AI, your transcripts and translation.
+      {tr("ui.addCreditsToUseVerseAiYour")}
     </GuardCard>
   );
 }

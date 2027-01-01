@@ -9,10 +9,11 @@
  * branding fields with the web values.
  */
 
+import i18n from "../i18n";
 import { getSettings, updateSettings } from "../multiview/mvStore";
 import { getSession, initAuthStore } from "./authService";
 import { contactFromProfile } from "./churchProfileMapping";
-import { applyInterfaceLanguagePreference } from "./interfaceLanguage";
+import { applyProfileLanguage } from "./interfaceLanguage";
 
 const API_BASE = import.meta.env.VITE_AUTH_API_URL || "https://api.makechurcheazy.com";
 
@@ -75,7 +76,7 @@ let _syncing = false;
  * the regular userId-based endpoint.
  */
 export async function syncChurchProfile(options: SyncOptions = {}): Promise<SyncResult> {
-  if (_syncing) return { success: false, message: "Sync already in progress", profileFound: false };
+  if (_syncing) return { success: false, message: i18n.t("ui.syncAlreadyInProgress"), profileFound: false };
   _syncing = true;
 
   try {
@@ -85,7 +86,7 @@ export async function syncChurchProfile(options: SyncOptions = {}): Promise<Sync
     const session = getSession();
     if (!session?.user?.id) {
       console.warn("[churchProfileSync] No session — skipping sync");
-      return { success: false, message: "Not signed in. Please sign in first.", profileFound: false };
+      return { success: false, message: i18n.t("ui.notSignedInPleaseSignInFirst"), profileFound: false };
     }
 
     const userId = session.user.id;
@@ -129,7 +130,7 @@ export async function syncChurchProfile(options: SyncOptions = {}): Promise<Sync
 
     if (!profile) {
       console.warn("[churchProfileSync] No profile found from either endpoint");
-      return { success: false, message: "No church profile found. Create one in the web dashboard first.", profileFound: false };
+      return { success: false, message: i18n.t("ui.noChurchProfileFoundCreateOneIn"), profileFound: false };
     }
 
 
@@ -138,7 +139,7 @@ export async function syncChurchProfile(options: SyncOptions = {}): Promise<Sync
       && profile.updatedAt
       && profile.updatedAt === getSettings().churchProfileUpdatedAt
     ) {
-      return { success: true, message: "Profile is already up to date.", profileFound: true };
+      return { success: true, message: i18n.t("ui.profileIsAlreadyUpToDate"), profileFound: true };
     }
 
     const contact = contactFromProfile(profile);
@@ -180,10 +181,7 @@ export async function syncChurchProfile(options: SyncOptions = {}): Promise<Sync
     patch.mainPastorName = syncedSpeakers.find((speaker) => speaker.isMain)?.name || "";
 
     if (profile.presentationDefaults?.language) {
-      await applyInterfaceLanguagePreference(profile.presentationDefaults.language, {
-        country: profile.country,
-        broadcast: true,
-      });
+      await applyProfileLanguage(profile.presentationDefaults.language, profile.country);
     }
 
     // Logo — download URL to disk via existing save_upload_file Tauri command
@@ -193,13 +191,13 @@ export async function syncChurchProfile(options: SyncOptions = {}): Promise<Sync
 
     if (Object.keys(patch).length > 0) {
       updateSettings(patch);
-      return { success: true, message: "Profile synced successfully.", profileFound: true };
+      return { success: true, message: i18n.t("ui.profileSyncedSuccessfully"), profileFound: true };
     } else {
-      return { success: true, message: "Profile is already up to date.", profileFound: true };
+      return { success: true, message: i18n.t("ui.profileIsAlreadyUpToDate"), profileFound: true };
     }
   } catch (err) {
     console.error("[churchProfileSync] Sync failed:", err);
-    return { success: false, message: `Sync failed: ${err instanceof Error ? err.message : "Unknown error"}`, profileFound: false };
+    return { success: false, message: i18n.t("ui.syncFailed", { value: err instanceof Error ? err.message : i18n.t("ui.unknownError") }), profileFound: false };
   } finally {
     _syncing = false;
   }
@@ -231,7 +229,7 @@ export async function saveChurchProfileEdits(edits: ChurchProfileEdits): Promise
     await initAuthStore();
     const session = getSession();
     if (!session?.user?.id || !session.deviceId) {
-      return { success: false, message: "Sign in to save changes to your church profile." };
+      return { success: false, message: i18n.t("ui.signInToSaveChangesToYour") };
     }
     const headers = { "X-User-Id": session.user.id, "X-Device-Id": session.deviceId };
 
@@ -241,7 +239,7 @@ export async function saveChurchProfileEdits(edits: ChurchProfileEdits): Promise
       const res = await fetch(`${API_BASE}/api/device/church-profile`, { headers });
       if (res.ok) remote = await res.json();
     } catch {
-      return { success: false, message: "Could not reach the server. Check your connection and try again." };
+      return { success: false, message: i18n.t("ui.couldNotReachTheServerCheckYour") };
     }
     const remotePhotoByName = new Map<string, string>();
     for (const speaker of Array.isArray(remote?.speakers) ? remote!.speakers : []) {
@@ -276,8 +274,8 @@ export async function saveChurchProfileEdits(edits: ChurchProfileEdits): Promise
     });
     if (!res.ok) {
       return { success: false, message: res.status === 404 || res.status === 405
-        ? "The server does not accept saving from the app yet. Edit it on makechurcheazy.com for now."
-        : "Could not save your changes. Try again in a moment." };
+        ? i18n.t("ui.theServerDoesNotAcceptSavingFrom")
+        : i18n.t("ui.couldNotSaveYourChangesTryAgain") };
     }
     const saved = (await res.json()) as ChurchProfile;
 
@@ -301,10 +299,10 @@ export async function saveChurchProfileEdits(edits: ChurchProfileEdits): Promise
       pastorNames: localSpeakers.map((speaker) => speaker.name).join("\n"),
       mainPastorName: localSpeakers.find((speaker) => speaker.isMain)?.name || "",
     });
-    return { success: true, message: "Saved to your church profile." };
+    return { success: true, message: i18n.t("ui.savedToYourChurchProfile") };
   } catch (err) {
     console.error("[churchProfileSync] Save failed:", err);
-    return { success: false, message: "Could not save your changes. Try again in a moment." };
+    return { success: false, message: i18n.t("ui.couldNotSaveYourChangesTryAgain") };
   }
 }
 

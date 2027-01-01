@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useId, useRef, useState, type KeyboardEvent } from "react";
 import type { OnlineLyricsSearchResult } from "./onlineLyricsService";
 import "./onlineLyricsImportModal.css";
@@ -30,6 +31,7 @@ export function OnlineLyricsImportModal({
   onClose,
   onImport,
 }: OnlineLyricsImportModalProps) {
+  const { t: tr } = useTranslation();
   const titleId = useId();
   const lyricsId = useId();
   const descriptionId = useId();
@@ -103,18 +105,18 @@ export function OnlineLyricsImportModal({
       >
         <div className="online-lyrics-modal__header">
           <div>
-            <p className="online-lyrics-modal__eyebrow">Review lyrics import</p>
-            <h2 id={titleId}>Edit before adding to Worship</h2>
+            <p className="online-lyrics-modal__eyebrow">{tr("ui.reviewLyricsImport")}</p>
+            <h2 id={titleId}>{tr("ui.editBeforeAddingToWorship")}</h2>
             <p id={descriptionId}>
-              Imported from <strong>{result.sourceName}</strong>. Review the lyrics, then save it to the worship list.
+              {tr("ui.importedFrom")} <strong>{result.sourceName}</strong>{tr("ui.reviewTheLyricsThenSaveItTo")}
             </p>
           </div>
           <button
             type="button"
             className="online-lyrics-modal__close"
-            aria-label="Close lyrics import"
+            aria-label={tr("ui.closeLyricsImport")}
             onClick={onClose}
-            title="Close"
+            title={tr("ui.close")}
           >
             x
           </button>
@@ -122,13 +124,13 @@ export function OnlineLyricsImportModal({
 
         <div className="online-lyrics-modal__body">
           <div className="online-lyrics-modal__source-row">
-            <span className="online-lyrics-modal__source">Source: {result.sourceName}</span>
-            <span className="online-lyrics-modal__tag">Imported after save</span>
+            <span className="online-lyrics-modal__source">{tr("ui.source")} {result.sourceName}</span>
+            <span className="online-lyrics-modal__tag">{tr("ui.importedAfterSave")}</span>
           </div>
 
           <div className="online-lyrics-modal__fields">
             <label className="online-lyrics-modal__field">
-              <span>Song title</span>
+              <span>{tr("ui.songTitle2")}</span>
               <input
                 value={title}
                 onChange={(event) => setTitle(event.target.value)}
@@ -137,17 +139,17 @@ export function OnlineLyricsImportModal({
             </label>
 
             <label className="online-lyrics-modal__field">
-              <span>Artist</span>
+              <span>{tr("ui.artist")}</span>
               <input
                 value={artist}
                 onChange={(event) => setArtist(event.target.value)}
-                placeholder="Optional"
+                placeholder={tr("ui.optional2")}
               />
             </label>
           </div>
 
           <label className="online-lyrics-modal__field online-lyrics-modal__field--lyrics" htmlFor={lyricsId}>
-            <span>Lyrics</span>
+            <span>{tr("ui.lyrics")}</span>
             <textarea
               id={lyricsId}
               ref={lyricsRef}
@@ -165,9 +167,9 @@ export function OnlineLyricsImportModal({
             className="online-lyrics-modal__secondary"
             onClick={onClose}
             disabled={saving}
-            title="Cancel"
+            title={tr("ui.cancel")}
           >
-            Cancel
+            {tr("ui.cancel")}
           </button>
           <button
             type="button"
@@ -181,9 +183,9 @@ export function OnlineLyricsImportModal({
                 lyrics: cleanedLyrics,
               });
             }}
-            title="Import"
+            title={tr("ui.import")}
           >
-            {saving ? "Importing..." : "Import to Worship"}
+            {saving ? "Importing..." : tr("ui.importToWorship")}
           </button>
         </div>
       </div>

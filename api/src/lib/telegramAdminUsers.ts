@@ -1,6 +1,7 @@
 import { randomInt } from "node:crypto";
 import { ObjectId, type Db, type Document, type WithId } from "mongodb";
 import { logAuditEvent } from "./auditLog";
+import { getEffectivePlan, type TrialUser } from "./trial";
 import { getTrialForUser, updateTrialRecord } from "./trialRecords";
 import {
   displayCountry,
@@ -9,6 +10,8 @@ import {
   getCountryFlag,
   type NotificationEnv,
 } from "./telegramNotifications";
+import { buildUserSummary, loadActivityRows, PAYMENTS_TO_READ, type SummaryPayment } from "./telegramUserSummary";
+import { loadUserEngagement, scoreUserEngagement } from "./userEngagement";
 
 /**
  * Per-user lookups and edits for the admin Telegram bot.
@@ -53,7 +56,7 @@ const WRITE_COMMANDS = new Set([
 
 export const USER_COMMAND_HELP: Array<[string, string]> = [
   ["/find text", "Search by name, email, church, phone or referral code"],
-  ["/user email|id|name", "Full profile: plan, trial, devices, payments, errors"],
+  ["/user email|id|name", "Short summary: who they are, activity score, what they did, payments"],
   ["/payments user", "Last 10 payments for a user"],
   ["/devices user", "Devices registered to a user"],
   ["/emails user", "Last emails we sent a user"],
@@ -138,43 +141,50 @@ async function cmdUser(db: Db, args: string[]): Promise<string> {
   if ("message" in r) return r.message;
   const u = r.user;
   const id = u._id.toString();
-  const since7 = new Date(Date.now() - 7 * 86400_000);
-  const [trial, payments, deviceCount, errors7, referrals, sub] = await Promise.all([
+  const now = new Date();
+  const since7 = new Date(now.getTime() - 7 * 86400_000);
+  const [trial, payments, activity, engagements, errors7, referrals, sub] = await Promise.all([
     getTrialForUser(id).catch(() => null),
-    db.collection("billing_transactions").find({ userId: id, status: { $in: PAID_STATUSES } })
-      .sort({ createdAt: -1 }).limit(3).toArray(),
-    db.collection("devices").countDocuments({ userId: id, status: { $ne: "deleted" } }).catch(() => 0),
+    db.collection<SummaryPayment & Document>("billing_transactions").find(
+      { userId: id, status: { $in: PAID_STATUSES }, amount: { $gt: 0 } },
+      { projection: { amount: 1, currency: 1, plan: 1, planName: 1, billingCycle: 1, paidAt: 1, createdAt: 1 } },
+    ).sort({ createdAt: -1 }).limit(PAYMENTS_TO_READ).toArray(),
+    // Not caught: "no activity" must never be shown when the activity could not be read.
+    loadActivityRows(db, id, now),
+    loadUserEngagement(db, [id], now),
     db.collection("error_logs").countDocuments({ userId: id, createdAt: { $gte: since7 } }).catch(() => 0),
-    db.collection("users").countDocuments({ referredBy: id }).catch(() => 0),
-    db.collection("subscriptions").findOne({ userId: id }, { sort: { createdAt: -1 } }).catch(() => null),
+    db.collection("referrals").countDocuments({ referrerUserId: id }).catch(() => 0),
+    db.collection("subscriptions").findOne({ userId: id }, { sort: { createdAt: -1 }, projection: { currentPeriodEnd: 1 } }).catch(() => null),
   ]);
-  const field = (v: unknown) => esc(String(v ?? "—").slice(0, 40).replace("T", " "));
-  const lines = [
-    `👤 <b>${esc(label(u))}</b>${u.role === "admin" ? " 🛡 admin" : ""}${u.isActive === false ? " ⛔ suspended" : ""}`,
-    `• Id: <code>${id}</code>`,
-    `• Email: ${esc(String(u.email || "—"))} ${u.emailVerified ? "✅" : "(not verified)"}`,
-    `• Name: ${esc(String(u.name || "—"))}`,
-    `• Church: ${esc(String(u.churchName || "—"))}`,
-    `• Phone: ${esc(String(u.phone || "—"))}`,
-    `• Country: ${esc(displayCountry(u.country))}`,
-    `• Plan: <b>${esc(formatPlanName(String(u.plan || "free")))}</b>`,
-    `• Joined: ${field(u.createdAt || u.signupDate)}`,
-    `• Last login: ${field(u.lastLogin)}`,
-    `• Last active: ${field(u.lastActive)}`,
-    `• Devices: ${deviceCount} · Referrals made: ${referrals} · Errors (7d): ${errors7}`,
-  ];
-  if (u.suspensionReason) lines.push(`• Suspended: ${esc(String(u.suspensionReason))}`);
-  if (trial) lines.push(`• Trial: ${esc(trial.status)} · ends ${field(trial.endsAt)}`);
-  if (sub) lines.push(`• Subscription: ${esc(String(sub.status || "?"))} · ${esc(String(sub.billingCycle || ""))} · until ${field(sub.currentPeriodEnd || sub.endDate || sub.expiresAt)}`);
-  if (payments.length) {
-    lines.push("• Recent payments:");
-    for (const p of payments) {
-      lines.push(`   – ${esc(`${p.currency || ""} ${p.amount}`.trim())} · ${esc(formatPlanName(String(p.plan || "")))} · ${field(p.createdAt).slice(0, 10)}`);
-    }
-  } else {
-    lines.push("• Payments: none");
-  }
-  return lines.join("\n");
+  const engagement = engagements.get(id) ?? null;
+  const planEndsAt = u.adminManagedSubscription?.active && u.adminManagedSubscription.expiresAt
+    ? u.adminManagedSubscription.expiresAt
+    : u.adminTemporaryPlan?.active && u.adminTemporaryPlan.expiresAt
+      ? u.adminTemporaryPlan.expiresAt
+      : u.subscriptionExpiresAt || sub?.currentPeriodEnd;
+
+  return buildUserSummary({
+    name: u.name,
+    churchName: u.churchName,
+    email: u.email,
+    emailVerified: Boolean(u.emailVerified),
+    phone: u.phone,
+    country: u.country,
+    isAdmin: u.role === "admin",
+    suspended: u.isActive === false,
+    suspensionReason: u.suspensionReason,
+    joinedAt: u.createdAt || u.signupDate,
+    activeAt: [u.lastActive, u.lastLogin, engagement?.month.lastUseAt],
+    plan: getEffectivePlan(u as TrialUser),
+    planEndsAt,
+    trial,
+    activity,
+    engagement,
+    score: engagement ? scoreUserEngagement(engagement) : null,
+    payments,
+    referrals,
+    errors7,
+  }, now);
 }
 
 async function cmdPayments(db: Db, args: string[]): Promise<string> {

@@ -1,4 +1,6 @@
 /** VerseAiDialogs.tsx — every dialog of the Verse AI page, on the shared ModalDialog. */
+import { englishOf } from "../../i18n/englishOf";
+import i18n from "../../i18n";
 import { useState, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -20,6 +22,7 @@ export interface AccessDenial {
 }
 
 export function StopDialog({ onCancel, onStop }: { onCancel: () => void; onStop: () => void }) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   return (
     <ModalDialog
@@ -29,11 +32,11 @@ export function StopDialog({ onCancel, onStop }: { onCancel: () => void; onStop:
       title={t("verseAi.stopListeningTitle")}
       onClose={onCancel}
       actions={[
-        { label: "Keep listening", variant: "ghost", autoFocus: true, onClick: onCancel },
+        { label: tr("ui.keepListening"), variant: "ghost", autoFocus: true, onClick: onCancel },
         { label: t("verseAi.stopListening"), variant: "danger", onClick: onStop },
       ]}
     >
-      <p>Your transcript will be saved. The verse on screen stays until you clear it.</p>
+      <p>{tr("ui.yourTranscriptWillBeSavedTheVerse")}</p>
     </ModalDialog>
   );
 }
@@ -101,17 +104,17 @@ export function AccessDialog({ denial, freeAllowance, onClose, onRetry, onSignOu
         };
       case "insufficient_credits":
         return {
-          tone: "warning", icon: <Zap size={26} />, title: "You are out of credits",
-          text: "Verse AI has stopped and your transcript was saved. Add credits to start again.",
-          action: { label: "Add credits", onClick: () => void openExternalUrl(getDashboardUrl("/credits")) },
+          tone: "warning", icon: <Zap size={26} />, title: i18n.t("ui.youAreOutOfCredits"),
+          text: i18n.t("ui.verseAiHasStoppedAndYourTranscript"),
+          action: { label: i18n.t("ui.addCredits"), onClick: () => void openExternalUrl(getDashboardUrl("/credits")) },
           second: { ...plans(t("verseAi.viewPlans")), variant: "ghost" },
         };
       case "daily_speech_limit":
         return denial.paidDailyLimitMinutes != null
-          ? { tone: "warning", icon: <Clock size={26} />, title: "Daily limit reached", text: `You've used today's ${denial.paidDailyLimitMinutes} minutes of Verse AI. It will be available again tomorrow.` }
-          : { tone: "warning", icon: <Clock size={26} />, title: "Daily free allowance used", text: `${freeAllowance} Your allowance will be available again tomorrow.`, action: plans(t("verseAi.viewPlans")) };
+          ? { tone: "warning", icon: <Clock size={26} />, title: i18n.t("ui.dailyLimitReached"), text: i18n.t("ui.youVeUsedTodaySMinutesOf", { paidDailyLimitMinutes: denial.paidDailyLimitMinutes }) }
+          : { tone: "warning", icon: <Clock size={26} />, title: i18n.t("ui.dailyFreeAllowanceUsed"), text: i18n.t("ui.yourAllowanceWillBeAvailableAgainTomorrow", { freeAllowance }), action: plans(t("verseAi.viewPlans")) };
       case "feature_disabled":
-        return { tone: "warning", icon: <Clock size={26} />, title: "Paused for maintenance", text: denial.message || ADMIN_FEATURE_OFF_MESSAGES.speechToScripture };
+        return { tone: "warning", icon: <Clock size={26} />, title: i18n.t("ui.pausedForMaintenance"), text: denial.message || ADMIN_FEATURE_OFF_MESSAGES.speechToScripture };
       case "device_revoked":
         return { tone: "danger", icon: <ShieldAlert size={26} />, title: t("verseAi.deviceRemoved"), text: t("verseAi.deviceRemovedDesc"), action: { label: t("verseAi.signOut"), onClick: onSignOut } };
       case "account_suspended":
@@ -143,7 +146,7 @@ export function AccessDialog({ denial, freeAllowance, onClose, onRetry, onSignOu
 }
 
 export function isMicrophoneProblem(message: string | undefined): boolean {
-  return /microphone|\bmic\b|input device|input config|enumerate devices|audio (stream|capture|input)|permission/i.test(message ?? "");
+  return /microphone|\bmic\b|input device|input config|enumerate devices|audio (stream|capture|input)|permission/i.test(englishOf(message ?? ""));
 }
 
 async function openMicrophoneSettings(): Promise<void> {
@@ -162,31 +165,32 @@ export function StartProblemDialog({ message, onClose, onChooseMic, onRetry }: {
   onChooseMic: () => void;
   onRetry: () => void;
 }) {
+  const { t: tr } = useTranslation();
   const mic = isMicrophoneProblem(message);
   return (
     <ModalDialog
       role="alertdialog"
       tone="danger"
       icon={mic ? <MicOff size={26} /> : <AlertTriangle size={26} />}
-      title={mic ? "Verse AI can't hear your microphone" : "Verse AI couldn't start"}
+      title={mic ? tr("ui.verseAiCanTHearYourMicrophone") : tr("ui.verseAiCouldnTStart")}
       onClose={onClose}
       hint={message}
       actions={mic ? [
-        { label: "Choose another mic", variant: "ghost", onClick: onChooseMic },
-        { label: "Try again", variant: "primary", autoFocus: true, onClick: onRetry },
+        { label: tr("ui.chooseAnotherMic"), variant: "ghost", onClick: onChooseMic },
+        { label: tr("ui.tryAgain"), variant: "primary", autoFocus: true, onClick: onRetry },
       ] : [
-        { label: "Close", variant: "ghost", onClick: onClose },
-        { label: "Try again", variant: "primary", autoFocus: true, onClick: onRetry },
+        { label: tr("ui.close"), variant: "ghost", onClick: onClose },
+        { label: tr("ui.tryAgain"), variant: "primary", autoFocus: true, onClick: onRetry },
       ]}
       extra={mic ? (
         <button type="button" className="app-btn vai-wide" onClick={() => void openMicrophoneSettings()}>
-          Open microphone settings <ExternalLink size={14} />
+          {tr("ui.openMicrophoneSettings")} <ExternalLink size={14} />
         </button>
       ) : undefined}
     >
       <p>{mic
-        ? "Check that it is plugged in and that MakeChurchEazy is allowed to use the microphone."
-        : "Check your internet connection, then try again."}
+        ? tr("ui.checkThatItIsPluggedInAnd")
+        : tr("ui.checkYourInternetConnectionThenTryAgain")}
       </p>
     </ModalDialog>
   );
@@ -202,65 +206,66 @@ export function OutputGuideDialog({ dockUrl, tutorialUrl, showNdi, copied, onCop
   onClose: () => void;
   onOpenVideo: () => void;
 }) {
+  const { t: tr } = useTranslation();
   const [app, setApp] = useState<"obs" | "vmix">(() => (getPreferredWorkspace() === "vmix" ? "vmix" : "obs"));
   const [problem, setProblem] = useState("");
   return (
     <ModalDialog
       width={560}
       icon={<HelpCircle size={26} />}
-      title="Show verses on screen"
+      title={tr("ui.showVersesOnScreen")}
       onClose={onClose}
-      actions={[{ label: "Done", variant: "primary", onClick: onClose }]}
+      actions={[{ label: tr("ui.done"), variant: "primary", onClick: onClose }]}
       extra={(
         <div className="vai-guide">
-          <div className="vao__seg" role="group" aria-label="Which app do you use?">
+          <div className="vao__seg" role="group" aria-label={tr("ui.whichAppDoYouUse")}>
             <button type="button" aria-pressed={app === "obs"} onClick={() => setApp("obs")}>OBS</button>
             <button type="button" aria-pressed={app === "vmix"} onClick={() => setApp("vmix")}>vMix</button>
           </div>
 
           <section>
-            <h3>From the Dock</h3>
-            <p>Best for most churches. Heard verses appear in the Dock, and you click one to show it.</p>
+            <h3>{tr("ui.fromTheDock")}</h3>
+            <p>{tr("ui.bestForMostChurchesHeardVersesAppear")}</p>
             {app === "obs" ? (
               <ol>
-                <li>In OBS, open <strong>Docks &gt; Custom Browser Docks</strong>.</li>
+                <li>{tr("ui.inObsOpen")} <strong>{tr("ui.docksCustomBrowserDocks")}</strong>.</li>
                 <li>
-                  Name it <strong>Live Scripture</strong> and paste this link:
+                  {tr("ui.nameIt")} <strong>{tr("ui.liveScripture")}</strong> {tr("ui.andPasteThisLink")}
                   <span className="vai-guide__link">
                     <code>{dockUrl}</code>
-                    <button type="button" className="app-btn" onClick={onCopy}>{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? "Copied" : "Copy"}</button>
+                    <button type="button" className="app-btn" onClick={onCopy}>{copied ? <Check size={14} /> : <Copy size={14} />} {copied ? tr("ui.copied") : tr("ui.copy2")}</button>
                   </span>
                 </li>
-                <li>Click <strong>Apply</strong>.</li>
+                <li>{tr("ui.click")} <strong>{tr("ui.apply")}</strong>.</li>
               </ol>
             ) : (
               <ol>
                 <li>
-                  Open the Dock beside vMix.{" "}
+                  {tr("ui.openTheDockBesideVmix")}{" "}
                   <button type="button" className="app-btn" onClick={() => {
                     setProblem("");
                     openVmixDockWindow().catch((err) => setProblem(err instanceof Error ? err.message : String(err)));
-                  }}>Open vMix Dock</button>
+                  }}>{tr("ui.openVmixDock")}</button>
                   {problem && <span className="vai-note vai-note--error" role="alert">{problem}</span>}
                 </li>
-                <li>Follow the vMix setup steps in the Dock. You only do this once.</li>
-                <li>In the Dock, open <strong>Verse AI</strong> in the Bible tab.</li>
+                <li>{tr("ui.followTheVmixSetupStepsInThe")}</li>
+                <li>{tr("ui.inTheDockOpen")} <strong>{tr("ui.verseAi")}</strong> {tr("ui.inTheBibleTab")}</li>
               </ol>
             )}
             {app === "obs" && tutorialUrl && (
-              <button type="button" className="app-btn" onClick={onOpenVideo}>Watch the video <ExternalLink size={14} /></button>
+              <button type="button" className="app-btn" onClick={onOpenVideo}>{tr("ui.watchTheVideo")} <ExternalLink size={14} /></button>
             )}
           </section>
 
           {showNdi && (
             <section>
-              <h3>From this page, over NDI</h3>
-              <p>Sends verses straight from here with their own theme.</p>
+              <h3>{tr("ui.fromThisPageOverNdi")}</h3>
+              <p>{tr("ui.sendsVersesStraightFromHereWithTheir")}</p>
               <ol>
-                <li>Install the free NDI Tools from ndi.video{app === "obs" ? ", and the DistroAV plugin in OBS" : ""}.</li>
-                <li>On this page, open <strong>Setup</strong> and click <strong>Connect with NDI</strong>.</li>
-                <li>In {app === "obs" ? "OBS, add an NDI source" : "vMix, add an NDI input"} and choose <strong>MakeChurchEazy – Verse AI</strong>.</li>
-                <li>Pick a verse here and click <strong>Project</strong>.</li>
+                <li>{tr("ui.installTheFreeNdiToolsFromNdi")}{app === "obs" ? tr("ui.andTheDistroavPluginInObs") : ""}.</li>
+                <li>{tr("ui.onThisPageOpen")} <strong>{tr("ui.setup")}</strong> {tr("ui.andClick")} <strong>{tr("ui.connectWithNdi")}</strong>.</li>
+                <li>{tr("ui.in")} {app === "obs" ? tr("ui.obsAddAnNdiSource") : tr("ui.vmixAddAnNdiInput")} {tr("ui.andChoose")} <strong>{tr("ui.makechurcheazyVerseAi")}</strong>.</li>
+                <li>{tr("ui.pickAVerseHereAndClick")} <strong>{tr("ui.project")}</strong>.</li>
               </ol>
             </section>
           )}

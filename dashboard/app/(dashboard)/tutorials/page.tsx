@@ -127,6 +127,7 @@ function thumbnailFor(video: TutorialVideo): string | undefined {
 }
 
 export default function TutorialsPage() {
+  const say = useTranslations();
   const t = useTranslations("tutorials");
   const common = useTranslations("common");
   const [playlists, setPlaylists] = useState<TutorialPlaylist[]>([]);
@@ -142,7 +143,7 @@ export default function TutorialsPage() {
     setError(false);
     try {
       const response = await fetch("/api/tutorials", { cache: "no-store" });
-      if (!response.ok) throw new Error(`Tutorial catalogue request failed: ${response.status}`);
+      if (!response.ok) throw new Error(say("ui.tutorialCatalogueRequestFailed", { status: response.status }));
       setPlaylists(normalizePlaylists(await response.json()));
     } catch (loadError) {
       console.error("Failed to load tutorial playlists:", loadError);
@@ -259,7 +260,7 @@ export default function TutorialsPage() {
                   onClick={() => setSelectedVideo(currentVideos[0] ?? null)}
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-700 px-5 text-sm font-bold text-white shadow-sm transition hover:bg-blue-800 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-500"
                 >
-                  <Play className="h-4 w-4 fill-white" /> Start Playlist
+                  <Play className="h-4 w-4 fill-white" /> {say("ui.startPlaylist")}
                 </button>
               </div>
             </div>
@@ -267,7 +268,7 @@ export default function TutorialsPage() {
 
           {/* Videos in this playlist */}
           <div className="space-y-3">
-            <h3 className="text-lg font-bold text-slate-900">Videos in this Playlist ({currentVideos.length})</h3>
+            <h3 className="text-lg font-bold text-slate-900">{say("ui.videosInThisPlaylist", { count: currentVideos.length })}</h3>
 
             <div className="space-y-3">
               {currentVideos.map((video, index) => {
@@ -314,7 +315,7 @@ export default function TutorialsPage() {
                         }}
                         className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 text-xs font-semibold text-slate-700 transition hover:border-blue-500 hover:bg-blue-600 hover:text-white"
                       >
-                        <Play className="h-3.5 w-3.5 fill-current" /> Play
+                        <Play className="h-3.5 w-3.5 fill-current" /> {say("ui.play")}
                       </button>
                     </div>
                   </article>
@@ -416,7 +417,7 @@ export default function TutorialsPage() {
             <div className="flex items-center justify-between border-b border-slate-800 px-5 py-3.5">
               <div className="min-w-0 flex-1">
                 <p className="text-xs font-bold uppercase tracking-wider text-blue-400">
-                  {selectedPlaylist.title} • Video {currentVideoIndex + 1} of {currentVideos.length}
+                  {say("ui.videoOf", { title: selectedPlaylist.title, value: currentVideoIndex + 1, count: currentVideos.length })}
                 </p>
                 <h3 className="truncate font-bold text-white text-base mt-0.5">{selectedVideo.title}</h3>
               </div>
@@ -424,7 +425,7 @@ export default function TutorialsPage() {
                 type="button"
                 onClick={() => setSelectedVideo(null)}
                 className="grid h-9 w-9 shrink-0 place-items-center rounded-lg border border-slate-700 text-slate-400 transition hover:bg-slate-800 hover:text-white"
-                aria-label="Close"
+                aria-label={say("ui.close")}
               >
                 <X className="h-5 w-5" />
               </button>
@@ -454,7 +455,7 @@ export default function TutorialsPage() {
                   onClick={goToPrevVideo}
                   className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-white transition hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed"
                 >
-                  <ChevronLeft className="h-4 w-4" /> Back
+                  <ChevronLeft className="h-4 w-4" /> {say("ui.back")}
                 </button>
 
                 <a
@@ -463,7 +464,7 @@ export default function TutorialsPage() {
                   rel="noopener noreferrer"
                   className="inline-flex h-10 items-center gap-2 rounded-lg bg-blue-600 px-4 text-sm font-semibold text-white transition hover:bg-blue-500"
                 >
-                  Watch on YouTube <ExternalLink className="h-4 w-4" />
+                  {say("ui.watchOnYoutube")} <ExternalLink className="h-4 w-4" />
                 </a>
 
                 <button
@@ -472,13 +473,13 @@ export default function TutorialsPage() {
                   onClick={goToNextVideo}
                   className="inline-flex h-10 items-center gap-1.5 rounded-lg border border-slate-700 bg-slate-800 px-4 text-sm font-bold text-white transition hover:bg-slate-700 disabled:opacity-30 disabled:cursor-not-allowed"
                 >
-                  Next <ChevronRight className="h-4 w-4" />
+                  {say("ui.next")} <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
 
               {selectedVideo.description && (
                 <div className="space-y-1.5 pt-1">
-                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">About this tutorial</h4>
+                  <h4 className="text-xs font-bold uppercase tracking-wider text-slate-400">{say("ui.aboutThisTutorial")}</h4>
                   <p className="whitespace-pre-line text-sm leading-relaxed text-slate-300 break-words">{selectedVideo.description}</p>
                 </div>
               )}

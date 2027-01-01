@@ -185,10 +185,10 @@ export function AppShell() {
     [navigate],
   );
 
-  // Full-screen routes (no sidebar): editor, new layout, standalone bible, multiview shell, Studio (it has its own Back button)
+  // Full-screen routes (no sidebar): editor, new layout, standalone bible, Multi-View editor, Studio (it has its own Back button)
   const isEditorRoute =
     location.pathname.startsWith("/edit/") ||
-    location.pathname.startsWith("/multiview") ||
+    location.pathname.startsWith("/multiview/") ||
     location.pathname.startsWith("/bible") ||
     location.pathname.startsWith("/hub") ||
     location.pathname.startsWith("/service-hub") ||

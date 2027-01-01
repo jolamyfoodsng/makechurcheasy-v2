@@ -31,6 +31,7 @@ import {
   FileText,
   Radio,
   MonitorPlay,
+  PlayCircle,
   Cast,
   Layers, LayoutTemplate, Lock, Star, Clock, ExternalLink } from "./icons/NativeIcons";
 import type { ConnectionStatus } from "../services/obsService";
@@ -63,6 +64,7 @@ export default function DashboardSidebar({
   onToggleCollapse,
   onNavigate,
 }: DashboardSidebarProps) {
+  const { t: tr } = useTranslation();
   const { user, logout } = useAuth();
   // Free plan: a FREE badge by the logo, a lock on paid areas, and an upgrade card above the account.
   const isFreePlan = Boolean(user) && getEffectivePlan(user) === "free";
@@ -294,7 +296,7 @@ export default function DashboardSidebar({
                 }}
               >
                 <Mic className="sidebar-subnav-icon" />
-                <span>Verse AI</span>
+                <span>{tr("ui.verseAi")}</span>
               </a>
 
               <a
@@ -476,6 +478,7 @@ export default function DashboardSidebar({
 
           {navItem("/broadcast", Radio, t("sidebar.multiStream", { defaultValue: "Multi-Stream" }), !isFreePlan, isFreePlan)}
           {navItem("/studio", MonitorPlay, t("sidebar.studio", { defaultValue: "Studio" }))}
+          {navItem("/tutorials", PlayCircle, t("sidebar.tutorials", { defaultValue: "Tutorials" }))}
         </div>
       </div>
 

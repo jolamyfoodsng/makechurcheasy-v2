@@ -4,6 +4,7 @@
  * Dense operator console for song browsing, lyric cueing, and live transport.
  */
 
+import i18n from "../../i18n";
 import { useReportedProblem } from "../../services/activityTracking";
 import { lazy, Suspense, memo, useState, useEffect, useCallback, useRef, useMemo, useDeferredValue, startTransition, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -775,6 +776,7 @@ function DockLyricsEditorDialog({
   onReset,
   onDraftChange,
 }: DockLyricsEditorDialogProps) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const [songTitle, setSongTitle] = useState(initialDraft.title);
   const [songArtist, setSongArtist] = useState(initialDraft.artist);
@@ -961,7 +963,7 @@ function DockLyricsEditorDialog({
                     onClick={() => formatDraft("lowercase")}
                     title={t("worship.lowercase")}
                     aria-label={t("worship.lowercase")}>
-                    <span>aa</span>
+                    <span>{tr("ui.aa2")}</span>
                   </button>
                   <button
                     type="button"
@@ -969,7 +971,7 @@ function DockLyricsEditorDialog({
                     onClick={() => formatDraft("capitalize")}
                     title={t("common.capitalize")}
                     aria-label={t("common.capitalize")}>
-                    <span>Aa</span>
+                    <span>{tr("ui.aa")}</span>
                   </button>
                 </div>
               </div>
@@ -1038,6 +1040,7 @@ function DockWorshipSlideEditorDialog({
   onCancel,
   onSave,
 }: DockWorshipSlideEditorDialogProps) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const [linesPerSlide, setLinesPerSlide] = useState(initialLinesPerSlide);
   const {
@@ -1138,11 +1141,11 @@ function DockWorshipSlideEditorDialog({
                 </button>
                 <button type="button" className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--case"
                   onClick={() => handleFormat("lowercase")} title={t("worship.lowercase")} aria-label={t("worship.lowercase")}>
-                  <span>aa</span>
+                  <span>{tr("ui.aa2")}</span>
                 </button>
                 <button type="button" className="dock-lyrics-toolbar__btn dock-lyrics-toolbar__btn--case"
                   onClick={() => handleFormat("capitalize")} title={t("common.capitalize")} aria-label={t("common.capitalize")}>
-                  <span>Aa</span>
+                  <span>{tr("ui.aa")}</span>
                 </button>
               </div>
             </div>
@@ -2972,7 +2975,7 @@ function DockWorshipTab({
 
     addWorshipToActiveSchedule({
       songTitle: selectedSongDisplayTitle || selectedSong.title,
-      sectionLabel: section.label.trim() || `Slide ${sectionIdx + 1}`,
+      sectionLabel: section.label.trim() || i18n.t("ui.slide3", { value: sectionIdx + 1 }),
       sectionText: section.text,
       artist: selectedSong.artist,
       songId: selectedSong.id,
@@ -3763,7 +3766,7 @@ function DockWorshipTab({
   useEffect(() => {
     const moved = followState.lastMove;
     if (!moved) return;
-    const label = selectedSongSections[moved.idx]?.label || `Slide ${moved.idx + 1}`;
+    const label = selectedSongSections[moved.idx]?.label || i18n.t("ui.slide3", { value: moved.idx + 1 });
     setFollowBanner(label);
     const timer = window.setTimeout(() => setFollowBanner(null), 4000);
     return () => window.clearTimeout(timer);

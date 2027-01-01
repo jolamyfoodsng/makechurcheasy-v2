@@ -24,6 +24,7 @@ function getPasswordStrength(pw: string, t: ReturnType<typeof useTranslations>):
 }
 
 export default function ChangePassword() {
+  const say = useTranslations();
   const t = useTranslations();
   const { reauthenticate, hasPasswordProvider, updatePassword, sendPasswordResetEmail, mongoUser } = useAuth();
   const [step, setStep] = useState<Step>(1);
@@ -219,7 +220,7 @@ export default function ChangePassword() {
 
       {/* Breadcrumbs */}
       <div className="flex items-center gap-2 text-sm text-slate-500 mb-8 font-medium">
-        <Link href="/settings" className="hover:text-slate-900 transition-colors">Account</Link>
+        <Link href="/settings" className="hover:text-slate-900 transition-colors">{say("ui.account")}</Link>
         <ChevronRight className="w-4 h-4" />
         <Link href="/security" className="hover:text-slate-900 transition-colors">{t("security.title")}</Link>
         <ChevronRight className="w-4 h-4" />
@@ -229,13 +230,13 @@ export default function ChangePassword() {
       {/* Stepper */}
       <div className="w-full max-w-3xl mx-auto mb-12">
         <div className="flex items-center justify-between px-2">
-          <StepIndicator num={1} current={step as number} label="Verify" />
+          <StepIndicator num={1} current={step as number} label={say("ui.verify")} />
           <StepLine active={(step as number) > 1} />
           <StepIndicator num={2} current={step as number} label={t("security.password.newPassword")} />
           <StepLine active={(step as number) > 2} />
           <StepIndicator num={3} current={step as number} label={t("common.confirm")} />
           <StepLine active={(step as number) > 3} />
-          <StepIndicator num={4} current={step as number} label="Success" />
+          <StepIndicator num={4} current={step as number} label={say("ui.success")} />
         </div>
       </div>
 
@@ -298,8 +299,8 @@ export default function ChangePassword() {
                       </svg>
                     </div>
                     <div className="flex-1">
-                      <p className="text-sm font-semibold text-slate-900">Signed in with Google</p>
-                      <p className="text-xs text-slate-500">Click &quot;Continue&quot; to verify with your Google account</p>
+                      <p className="text-sm font-semibold text-slate-900">{say("ui.signedInWithGoogle")}</p>
+                      <p className="text-xs text-slate-500">{say("ui.clickContinueToVerifyWithYourGoogle")}</p>
                     </div>
                   </div>
                 )}
@@ -455,7 +456,7 @@ export default function ChangePassword() {
                     </p>
                   )}
                   <p className="text-xs text-slate-500 mt-2 flex items-center gap-1.5">
-                    <Info className="w-3.5 h-3.5" /> Must match the password entered in the previous step.
+                    <Info className="w-3.5 h-3.5" /> {say("ui.mustMatchThePasswordEnteredInThe")}
                   </p>
                 </div>
 

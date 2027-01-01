@@ -5,6 +5,7 @@
 // Manages completed transcripts: import, search, filter, export, translate.
 // ────────────────────────────────────────────────────────────────────────────
 
+import { uiLocale } from "../i18n/uiLocale";
 import {
   BookOpen,
   Calendar,
@@ -71,6 +72,7 @@ export default function TranscriptLibraryPage({
   onOpenTranscript,
   onNewSession,
 }: TranscriptLibraryPageProps) {
+  const { t: ui } = useTranslation();
   const { t } = useTranslation();
   const { user } = useAuth();
   const effectivePlan = getEffectivePlan(user);
@@ -271,7 +273,7 @@ export default function TranscriptLibraryPage({
               title={canStartSession ? t("transcript.tooltip.newSession") : t("transcript.tooltip.upgradeRequired")}
             >
               {!canStartSession && <Lock size={14} />}
-              <Mic size={16} /> Start Recording
+              <Mic size={16} /> {ui("ui.startRecording")}
             </button>
           </div>
         </header>
@@ -375,8 +377,8 @@ export default function TranscriptLibraryPage({
 
                   {/* Date */}
                   <div className="tl-cell-date">
-                    <div>{new Date(tr.createdAt).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}</div>
-                    <div className="tl-sub-text">{new Date(tr.createdAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}</div>
+                    <div>{new Date(tr.createdAt).toLocaleDateString(uiLocale(), { month: "short", day: "numeric", year: "numeric" })}</div>
+                    <div className="tl-sub-text">{new Date(tr.createdAt).toLocaleTimeString(uiLocale(), { hour: "numeric", minute: "2-digit" })}</div>
                   </div>
 
                   {/* Duration */}
@@ -403,7 +405,7 @@ export default function TranscriptLibraryPage({
                       type="button"
                       className={`tl-action-icon${isFreePlan ? " tl-action-icon--locked" : ""}`}
                       title={isFreePlan ? t("transcript.tooltip.downloadLocked", "Downloading transcripts requires a paid plan. Click to upgrade.") : t("transcript.tooltip.download")}
-                      aria-label={isFreePlan ? "Upgrade to download transcript" : "Download transcript"}
+                      aria-label={isFreePlan ? ui("ui.upgradeToDownloadTranscript") : ui("ui.downloadTranscript")}
                       data-transcript-tutorial="download"
                       onClick={(e) => handleDownload(e, tr)}
                       style={{ color: doneId === tr.id ? "var(--success)" : undefined }}
@@ -428,7 +430,7 @@ export default function TranscriptLibraryPage({
                         type="button"
                         className="tl-action-icon"
                         title={t("transcript.tooltip.moreActions")}
-                        aria-label="More actions"
+                        aria-label={ui("ui.moreActions")}
                         onClick={() => setMenuOpenId(menuOpenId === tr.id ? null : tr.id)}
                       >
                         <MoreVertical size={16} />

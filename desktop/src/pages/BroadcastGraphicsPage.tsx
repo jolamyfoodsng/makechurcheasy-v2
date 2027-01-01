@@ -5,6 +5,8 @@
  * Three tabs: the Template Library (ready-made designs), My Graphics (customised ones) and Tickers.
  * Anything added to the Dock can be sent live from there, with OBS or vMix.
  */
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import ActionMenu, { type ActionMenuItem } from "../components/ActionMenu";
@@ -26,7 +28,7 @@ import { isNewGraphic } from "../lowerthirds/graphicCategory";
 import { KINETIC_LOWER_THIRD_THEMES } from "../lowerthirds/kineticThemes";
 import {
   BROADCAST_GRAPHICS_CATALOG_UPDATED_EVENT, describeGraphicTiers, getBroadcastGraphicsCatalog, getGraphicAvailability,
-  getPackageThemes, getPackageTickers, refreshBroadcastGraphicsCatalog, startBroadcastGraphicsCatalog,
+  getPackageThemes, getPackageTickers, isGraphicInLibrary, refreshBroadcastGraphicsCatalog, startBroadcastGraphicsCatalog,
   type BroadcastGraphicsCatalog, type GraphicAvailability,
 } from "../services/broadcastGraphicsCatalog";
 import {
@@ -58,9 +60,9 @@ import "./BroadcastGraphicsPage.css";
 
 type MainTab = "library" | "my-graphics" | "tickers";
 const TABS: { id: MainTab; label: string }[] = [
-  { id: "library", label: "Template Library" },
-  { id: "my-graphics", label: "My Graphics" },
-  { id: "tickers", label: "Tickers" },
+  { id: "library", get label() { return i18n.t("ui.templateLibrary"); } },
+  { id: "my-graphics", get label() { return i18n.t("ui.myGraphics"); } },
+  { id: "tickers", get label() { return i18n.t("ui.tickers"); } },
 ];
 
 interface DockTickerPreview {
@@ -87,22 +89,23 @@ interface UpgradePrompt {
   benefit?: string;
 }
 
-const SAMPLE_TICKER_LINES = [
-  "Welcome to church! We're glad you're here.",
-  "Sunday service: 10:00 AM",
-  "Follow us online @MakeChurchEazy",
+const SAMPLE_TICKER_LINES = () => [
+  i18n.t("ui.welcomeToChurchWeReGladYou"),
+  i18n.t("ui.sundayService1000Am"),
+  i18n.t("ui.followUsOnlineMakechurcheazy"),
 ];
 
 function tickerHtml(ticker: DockTickerPreview): string {
-  if (ticker.source !== "permanent" && ticker.dockTheme) return buildDockTickerPreviewHtml(ticker.dockTheme, SAMPLE_TICKER_LINES);
+  if (ticker.source !== "permanent" && ticker.dockTheme) return buildDockTickerPreviewHtml(ticker.dockTheme, SAMPLE_TICKER_LINES());
   return ticker.permanentTheme ? buildTickerPreviewHtml(ticker.permanentTheme) : "";
 }
 
 const messageOf = (err: unknown, fallback: string) => (err instanceof Error && err.message ? err.message : fallback);
-const TICKER_KEYS = { feature: "tickerThemes", noun: "tickers" } as const;
-const GRAPHIC_KEYS = { feature: "lowerThirds", noun: "broadcast graphics" } as const;
+const TICKER_KEYS = { feature: "tickerThemes", get noun() { return i18n.t("ui.nounTickers"); } } as const;
+const GRAPHIC_KEYS = { feature: "lowerThirds", get noun() { return i18n.t("ui.nounGraphics"); } } as const;
 
 export default function BroadcastGraphicsPage() {
+  const { t: tr } = useTranslation();
   const [activeTab, setActiveTab] = useState<MainTab>("library");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState<CategoryFilter>("all");
@@ -206,6 +209,8 @@ export default function BroadcastGraphicsPage() {
     );
   }, [remoteProductionThemes, graphicsCatalog]);
   const templateById = useMemo(() => new Map(allTemplates.map((t) => [t.id, t])), [allTemplates]);
+  // What the library offers. Saved graphics still find a design the library no longer lists in templateById.
+  const libraryTemplates = useMemo(() => allTemplates.filter((t) => isGraphicInLibrary(t.id, dockFavorites)), [allTemplates, dockFavorites]);
 
   // Combine tickers
   const allTickers: DockTickerPreview[] = useMemo(() => {
@@ -314,44 +319,45 @@ export default function BroadcastGraphicsPage() {
     const requiredPlan = (excluded && kind === "ticker" && tickersFeature.requiredPlan) || result.requiredPlan || "basic";
     const next = checkEntitlementSync(feature, requiredPlan, 0).limit;
     setUpgradePrompt({
-      title: excluded ? `Upgrade to use ${noun}` : kind === "ticker" ? "Ticker limit reached" : "Broadcast graphics limit reached",
+      title: excluded ? tr("ui.upgradeToUse", { noun }) : kind === "ticker" ? tr("ui.tickerLimitReached") : tr("ui.broadcastGraphicsLimitReached"),
       message: excluded
-        ? `Your plan doesn't include ${noun}. Upgrade to add them to the Dock.`
-        : `Your plan includes ${result.limit} ${noun} and you have ${result.current ?? result.limit}. Remove one, or upgrade to add more.`,
+        ? tr("ui.yourPlanDoesnTIncludeUpgradeTo", { noun })
+        : tr("ui.yourPlanIncludesAndYouHaveRemove", { limit: result.limit, noun, value: result.current ?? result.limit }),
       reason: `${feature}_limit`,
       requiredPlan,
-      benefit: next < 0 || next === Infinity ? `Unlimited ${noun}` : next > 0 ? `${next} ${noun}` : undefined,
+      benefit: next < 0 || next === Infinity ? i18n.t("ui.unlimited2", { noun }) : next > 0 ? `${next} ${noun}` : undefined,
     });
   }, [graphicsLimit, tickersFeature, tickersLimit]);
 
   /** True when the design itself can be used; otherwise says why not. */
-  const ensureUsable = useCallback((themeId: string, noun: "graphic" | "ticker"): boolean => {
+  const ensureUsable = useCallback((themeId: string, kind: "graphic" | "ticker"): boolean => {
+    const noun = kind === "ticker" ? i18n.t("ui.nounTicker") : i18n.t("ui.nounGraphic");
     const availability = catalogAvailabilityOf(themeId);
     if (availability.usable) return true;
     if (availability.reason === "locked" && availability.tiers.paid) {
       setUpgradePrompt({
-        title: `Upgrade to use this ${noun}`,
-        message: `This ${noun} is for ${describeGraphicTiers(availability.tiers).toLowerCase()}. Upgrade to use it.`,
-        reason: `${noun}_tier`,
+        title: tr("ui.upgradeToUseThis", { noun }),
+        message: tr("ui.thisIsForUpgradeToUseIt", { noun, value: describeGraphicTiers(availability.tiers).toLowerCase() }),
+        reason: `${kind}_tier`,
         requiredPlan: "basic",
       });
     } else {
-      showToast(availability.reason === "paused" ? `This ${noun} is paused for now. Please pick another one.` : `This ${noun} isn't available on your account.`, "error");
+      showToast(availability.reason === "paused" ? tr("ui.thisIsPausedForNowPleasePick", { noun }) : tr("ui.thisIsnTAvailableOnYourAccount", { noun }), "error");
     }
     return false;
   }, [catalogAvailabilityOf, showToast]);
 
   const badgeFor = useCallback((templateId: string): { text: string; title: string } | null => {
     const availability = catalogAvailabilityOf(templateId);
-    if (availability.reason === "paused") return { text: "Paused", title: "Paused by MakeChurchEazy for now" };
-    if (!availability.usable) return { text: "Locked", title: `For ${describeGraphicTiers(availability.tiers).toLowerCase()}` };
-    return isClosed(templateId) ? { text: "Locked", title: "Your plan is full. Remove a graphic or upgrade." } : null;
+    if (availability.reason === "paused") return { text: i18n.t("ui.paused"), title: tr("ui.pausedByMakechurcheazyForNow") };
+    if (!availability.usable) return { text: i18n.t("ui.locked"), title: tr("ui.for", { value: describeGraphicTiers(availability.tiers).toLowerCase() }) };
+    return isClosed(templateId) ? { text: i18n.t("ui.locked"), title: tr("ui.yourPlanIsFullRemoveAGraphic") } : null;
   }, [catalogAvailabilityOf, isClosed]);
 
   // ── Lists ──
   const filteredTemplates = useMemo(
-    () => arrangeTemplates(allTemplates, { category: selectedCategory, query: searchQuery, sort: librarySort, seed: mixSeed, closed: isClosed }),
-    [allTemplates, isClosed, librarySort, mixSeed, searchQuery, selectedCategory],
+    () => arrangeTemplates(libraryTemplates, { category: selectedCategory, query: searchQuery, sort: librarySort, seed: mixSeed, closed: isClosed }),
+    [libraryTemplates, isClosed, librarySort, mixSeed, searchQuery, selectedCategory],
   );
 
   const filteredSaved = useMemo(() => {
@@ -374,9 +380,9 @@ export default function BroadcastGraphicsPage() {
 
   // "All" plus only the categories that have something in them on this tab.
   const categories = useMemo(() => {
-    const used = new Set<string>(activeTab === "my-graphics" ? savedGraphics.map((g) => g.category) : allTemplates.map(getTemplateCategory));
+    const used = new Set<string>(activeTab === "my-graphics" ? savedGraphics.map((g) => g.category) : libraryTemplates.map(getTemplateCategory));
     return CATEGORY_TABS.filter((c) => c.key === "all" || used.has(c.key));
-  }, [activeTab, allTemplates, savedGraphics]);
+  }, [activeTab, libraryTemplates, savedGraphics]);
   useEffect(() => {
     if (!categories.some((c) => c.key === selectedCategory)) setSelectedCategory("all");
   }, [categories, selectedCategory]);
@@ -387,15 +393,15 @@ export default function BroadcastGraphicsPage() {
   // ── Dock ──
   /** Tells the person when a change to the list did not reach the disk. */
   const watchWrite = useCallback(() => {
-    whenSavedGraphicsWritten().catch((err) => showToast(messageOf(err, "Couldn't save to this computer."), "error"));
+    whenSavedGraphicsWritten().catch((err) => showToast(messageOf(err, i18n.t("ui.couldnTSaveToThisComputer")), "error"));
   }, [showToast]);
 
   const removedMessage = (name: string, wasLast: boolean, shownInstead: string) =>
-    wasLast ? `"${name}" removed. With nothing added, the Dock shows ${shownInstead}.` : `"${name}" removed from the Dock`;
+    wasLast ? i18n.t("ui.removedWithNothingAddedTheDockShows", { name, shownInstead }) : i18n.t("ui.removedFromTheDock", { name });
 
   /** Each returns whether the change happened, so a preview only closes when it did. */
   const toggleTemplate = useCallback((templateId: string): boolean => {
-    const name = templateById.get(templateId)?.name ?? "Graphic";
+    const name = templateById.get(templateId)?.name ?? i18n.t("ui.graphic");
     if (dockFavorites.includes(templateId)) {
       setObsFavorite(templateId, false);
       if (isWorshipLTFavorite(templateId)) toggleWorshipLTFavorite(templateId);
@@ -412,7 +418,7 @@ export default function BroadcastGraphicsPage() {
     setObsFavorite(templateId, true);
     reloadData();
     trackGraphicUsage("added_to_obs", templateId, name);
-    showToast(`"${name}" added to the Dock`);
+    showToast(tr("ui.addedToTheDock", { name }));
     return true;
   }, [countedFavorites, dockFavorites, ensureUsable, planFull, promptUpgrade, reloadData, savedInDock, showToast, templateById]);
 
@@ -425,7 +431,7 @@ export default function BroadcastGraphicsPage() {
       try {
         toggleGraphicObsAvailability(graphic.id);
       } catch (err) {
-        showToast(messageOf(err, "Couldn't change that graphic."), "error");
+        showToast(messageOf(err, i18n.t("ui.couldnTChangeThatGraphic")), "error");
         return false;
       }
       reloadData();
@@ -436,7 +442,7 @@ export default function BroadcastGraphicsPage() {
       showToast(removedMessage(graphic.name, savedInDock.length + countedFavorites.length === 1, "starter graphics"), "success", () => { if (flip()) setToast(null); });
     } else {
       trackGraphicUsage("added_to_obs", graphic.templateId, graphic.name);
-      showToast(`"${graphic.name}" added to the Dock`);
+      showToast(tr("ui.addedToTheDock", { name: graphic.name }));
     }
     watchWrite();
     return true;
@@ -454,7 +460,7 @@ export default function BroadcastGraphicsPage() {
     if (!ensureUsable(ticker.id, "ticker")) return false;
     if (!tickersFeature.allowed || !tickersLimit.allowed) { promptUpgrade("ticker"); return false; }
     setTickerFavorites(setTickerFavorite(ticker.id, true));
-    showToast(`"${ticker.name}" added to the Dock`);
+    showToast(tr("ui.addedToTheDock", { name: ticker.name }));
     return true;
   }, [countedTickers, ensureUsable, promptUpgrade, showToast, tickerFavorites, tickersFeature, tickersLimit]);
 
@@ -537,7 +543,7 @@ export default function BroadcastGraphicsPage() {
     let savedId = draft.savedId;
     try {
       if (savedId) {
-        if (!updateBroadcastGraphic(savedId, payload)) throw new Error("This graphic was deleted. Close this window and make a new one.");
+        if (!updateBroadcastGraphic(savedId, payload)) throw new Error(i18n.t("ui.thisGraphicWasDeletedCloseThisWindow"));
       } else {
         savedId = saveBroadcastGraphic(payload).id;
       }
@@ -545,7 +551,7 @@ export default function BroadcastGraphicsPage() {
     } catch (err) {
       // It may be in the list already: pressing Save again must update it, not add a second one.
       if (savedId && !draft.savedId) setEditing({ ...draft, savedId });
-      showToast(messageOf(err, "Couldn't save the graphic."), "error");
+      showToast(messageOf(err, i18n.t("ui.couldnTSaveTheGraphic")), "error");
       return;
     } finally {
       setSaving(false);
@@ -554,8 +560,8 @@ export default function BroadcastGraphicsPage() {
     if (payload.isAddedToObs && !wasInDock) trackGraphicUsage("added_to_obs", draft.template.id, draft.template.name);
     setEditing(null);
     reveal(savedId);
-    showToast(!payload.isAddedToObs ? `"${payload.name}" saved to My Graphics`
-      : wasInDock ? `"${payload.name}" saved. The Dock has the new version.` : `"${payload.name}" saved and added to the Dock`);
+    showToast(!payload.isAddedToObs ? tr("ui.savedToMyGraphics", { name: payload.name })
+      : wasInDock ? tr("ui.savedTheDockHasTheNewVersion", { name: payload.name }) : tr("ui.savedAndAddedToTheDock", { name: payload.name }));
   }, [dockHasRoom, planFull, promptUpgrade, reloadData, reveal, savedGraphics, showToast]);
 
   const duplicateSaved = useCallback((graphic: SavedBroadcastGraphic) => {
@@ -565,10 +571,10 @@ export default function BroadcastGraphicsPage() {
       if (!copy) return;
       reloadData();
       reveal(copy.id);
-      showToast(`Copied as "${copy.name}"`);
+      showToast(tr("ui.copiedAs", { name: copy.name }));
       watchWrite();
     } catch (err) {
-      showToast(messageOf(err, "Couldn't copy the graphic."), "error");
+      showToast(messageOf(err, i18n.t("ui.couldnTCopyTheGraphic")), "error");
     }
   }, [planFull, promptUpgrade, reloadData, reveal, showToast, watchWrite]);
 
@@ -576,10 +582,10 @@ export default function BroadcastGraphicsPage() {
     if (!deleteTarget) return;
     try {
       deleteBroadcastGraphic(deleteTarget.id);
-      showToast(`"${deleteTarget.name}" deleted`);
+      showToast(tr("ui.deleted", { name: deleteTarget.name }));
       watchWrite();
     } catch (err) {
-      showToast(messageOf(err, "Couldn't delete the graphic."), "error");
+      showToast(messageOf(err, i18n.t("ui.couldnTDeleteTheGraphic")), "error");
     }
     setDeleteTarget(null);
     reloadData();
@@ -593,7 +599,7 @@ export default function BroadcastGraphicsPage() {
   const dockButton = (state: DockState, toggle: () => boolean, close: () => void) => (
     <button type="button" className={`app-btn${state === "out" ? " app-btn--primary" : ""}`} onClick={() => { if (toggle()) close(); }}>
       {state === "out" ? <Plus size={14} /> : <X size={14} />}
-      {state === "out" ? "Add to Dock" : "Remove from Dock"}
+      {state === "out" ? tr("ui.addToDock") : tr("ui.removeFromDock")}
     </button>
   );
 
@@ -604,7 +610,7 @@ export default function BroadcastGraphicsPage() {
       <GraphicCard
         key={template.id}
         name={template.name}
-        meta={<>{categoryLabel(getTemplateCategory(template))}{isNewGraphic(template) && <span className="bg-new">New</span>}</>}
+        meta={<>{categoryLabel(getTemplateCategory(template))}{isNewGraphic(template) && <span className="bg-new">{tr("ui.new")}</span>}</>}
         badge={badgeFor(template.id)}
         // A paused design can still be taken out of the Dock.
         dock={availability.usable || state !== "out" ? { state: availability.usable ? state : "over", onToggle: () => toggleTemplate(template.id) } : null}
@@ -618,9 +624,9 @@ export default function BroadcastGraphicsPage() {
           />
         }
       >
-        <button type="button" className="app-btn" onClick={() => setPreviewing({ theme: template })} aria-label={`Preview ${template.name}`}><Eye size={14} />Preview</button>
+        <button type="button" className="app-btn" onClick={() => setPreviewing({ theme: template })} aria-label={tr("ui.preview2", { name: template.name })}><Eye size={14} />{tr("ui.preview")}</button>
         {availability.reason !== "paused" && (
-          <button type="button" className="app-btn" onClick={() => openCustomize(template)} aria-label={`Customize ${template.name}`}><Sliders size={14} />Customize</button>
+          <button type="button" className="app-btn" onClick={() => openCustomize(template)} aria-label={tr("ui.customize2", { name: template.name })}><Sliders size={14} />{tr("ui.customize")}</button>
         )}
       </GraphicCard>
     );
@@ -632,17 +638,17 @@ export default function BroadcastGraphicsPage() {
     const usable = Boolean(template) && availability.usable;
     const state = savedDockState(graphic);
     const badge = !template
-      ? { text: "Unavailable", title: "The design this was made from is no longer available." }
+      ? { text: i18n.t("ui.unavailable"), title: tr("ui.theDesignThisWasMadeFromIs") }
       : !availability.usable ? badgeFor(graphic.templateId)
-        : kept.saved.has(graphic.id) ? null : { text: "Locked", title: "Past what your plan includes. Remove another graphic or upgrade." };
-    const remove: ActionMenuItem = { label: "Delete", icon: <Trash2 size={14} />, danger: true, onSelect: () => setDeleteTarget(graphic) };
+        : kept.saved.has(graphic.id) ? null : { text: i18n.t("ui.locked"), title: tr("ui.pastWhatYourPlanIncludesRemoveAnother") };
+    const remove: ActionMenuItem = { label: i18n.t("ui.delete4"), icon: <Trash2 size={14} />, danger: true, onSelect: () => setDeleteTarget(graphic) };
     return (
       <GraphicCard
         key={graphic.id}
         id={`graphic-${graphic.id}`}
         name={graphic.name}
         highlighted={highlightedId === graphic.id}
-        meta={template ? `${categoryLabel(graphic.category)} · ${template.name}` : "Original design no longer available"}
+        meta={template ? `${categoryLabel(graphic.category)} · ${template.name}` : i18n.t("ui.originalDesignNoLongerAvailable")}
         badge={badge}
         dock={usable || graphic.isAddedToObs ? { state: usable ? state : "over", onToggle: () => toggleSaved(graphic) } : null}
         preview={template ? (
@@ -660,13 +666,13 @@ export default function BroadcastGraphicsPage() {
           />
         ) : null}
       >
-        {template && <button type="button" className="app-btn" onClick={() => setPreviewing({ theme: template, saved: graphic })} aria-label={`Preview ${graphic.name}`}><Eye size={14} />Preview</button>}
-        {usable && <button type="button" className="app-btn" onClick={() => openEdit(graphic)} aria-label={`Edit ${graphic.name}`}><Edit2 size={14} />Edit</button>}
+        {template && <button type="button" className="app-btn" onClick={() => setPreviewing({ theme: template, saved: graphic })} aria-label={tr("ui.preview2", { name: graphic.name })}><Eye size={14} />{tr("ui.preview")}</button>}
+        {usable && <button type="button" className="app-btn" onClick={() => openEdit(graphic)} aria-label={tr("ui.edit2", { name: graphic.name })}><Edit2 size={14} />{tr("ui.edit3")}</button>}
         <ActionMenu
           className="app-btn bg-card__more"
-          ariaLabel={`More actions for ${graphic.name}`}
-          title="More actions"
-          items={usable ? [{ label: "Duplicate", icon: <Copy size={14} />, onSelect: () => duplicateSaved(graphic) }, remove] : [remove]}
+          ariaLabel={tr("ui.moreActionsFor", { name: graphic.name })}
+          title={tr("ui.moreActions")}
+          items={usable ? [{ label: tr("ui.duplicate"), icon: <Copy size={14} />, onSelect: () => duplicateSaved(graphic) }, remove] : [remove]}
         >
           <MoreVertical size={16} />
         </ActionMenu>
@@ -682,10 +688,10 @@ export default function BroadcastGraphicsPage() {
       <GraphicCard
         key={ticker.id}
         name={ticker.name}
-        meta={ticker.permanentTheme ? `Ticker · ${ticker.permanentTheme.speed} speed` : "Ticker"}
-        badge={availability.reason === "paused" ? { text: "Paused", title: "Paused by MakeChurchEazy for now" }
-          : !availability.usable ? { text: "Locked", title: `For ${describeGraphicTiers(availability.tiers).toLowerCase()}` }
-            : planLocked ? { text: "Locked", title: tickersFeature.allowed ? "Your plan is full. Remove a ticker or upgrade." : "Upgrade to use tickers" } : null}
+        meta={ticker.permanentTheme ? i18n.t("ui.tickerSpeed", { speed: ticker.permanentTheme.speed }) : i18n.t("ui.ticker")}
+        badge={availability.reason === "paused" ? { text: i18n.t("ui.paused"), title: tr("ui.pausedByMakechurcheazyForNow") }
+          : !availability.usable ? { text: i18n.t("ui.locked"), title: tr("ui.for", { value: describeGraphicTiers(availability.tiers).toLowerCase() }) }
+            : planLocked ? { text: i18n.t("ui.locked"), title: tickersFeature.allowed ? tr("ui.yourPlanIsFullRemoveATicker") : tr("ui.upgradeToUseTickers") } : null}
         dock={availability.usable || state !== "out" ? { state: availability.usable ? state : "over", onToggle: () => toggleTicker(ticker) } : null}
         preview={
           <LazyPreviewFrame
@@ -697,7 +703,7 @@ export default function BroadcastGraphicsPage() {
           />
         }
       >
-        <button type="button" className="app-btn" onClick={() => setPreviewTicker(ticker)} aria-label={`Preview ${ticker.name}`}><Eye size={14} />Preview</button>
+        <button type="button" className="app-btn" onClick={() => setPreviewTicker(ticker)} aria-label={tr("ui.preview2", { name: ticker.name })}><Eye size={14} />{tr("ui.preview")}</button>
       </GraphicCard>
     );
   };
@@ -709,31 +715,31 @@ export default function BroadcastGraphicsPage() {
       {action && <button type="button" className="app-btn" onClick={action.onClick}>{action.icon}{action.label}</button>}
     </div>
   );
-  const clearAction = { label: "Clear filters", onClick: clearFilters };
+  const clearAction = { label: tr("ui.clearFilters"), onClick: clearFilters };
 
   const renderList = () => {
     if (activeTab === "library") {
       return filteredTemplates.length
         ? <div className="bg-grid">{filteredTemplates.map(renderTemplate)}</div>
-        : emptyState("No designs found", "Try another word or category.", clearAction);
+        : emptyState(i18n.t("ui.noDesignsFound"), i18n.t("ui.tryAnotherWordOrCategory"), clearAction);
     }
     if (activeTab === "tickers") {
       return filteredTickers.length
         ? <div className="bg-grid">{filteredTickers.map(renderTicker)}</div>
-        : emptyState("No tickers found", "Try another word.", clearAction);
+        : emptyState(i18n.t("ui.noTickersFound"), i18n.t("ui.tryAnotherWord"), clearAction);
     }
     if (loadState === "failed") {
-      return emptyState("Couldn't open your graphics", "They are still on this computer, but the file couldn't be read. Try again, or restart the app.",
-        { label: "Try again", onClick: loadSaved, icon: <RefreshCw size={14} /> });
+      return emptyState(i18n.t("ui.couldnTOpenYourGraphics"), i18n.t("ui.theyAreStillOnThisComputerBut"),
+        { label: tr("ui.tryAgain"), onClick: loadSaved, icon: <RefreshCw size={14} /> });
     }
-    if (loadState === "loading" && savedGraphics.length === 0) return <div className="bg-empty" role="status"><p>Opening your graphics…</p></div>;
+    if (loadState === "loading" && savedGraphics.length === 0) return <div className="bg-empty" role="status"><p>{tr("ui.openingYourGraphics")}</p></div>;
     if (savedGraphics.length === 0) {
-      return emptyState("No graphics yet", "Customize a design from the library and it is kept here, ready for your next service.",
-        { label: "Browse the Template Library", onClick: () => openTab("library") });
+      return emptyState(i18n.t("ui.noGraphicsYet"), i18n.t("ui.customizeADesignFromTheLibraryAnd"),
+        { label: tr("ui.browseTheTemplateLibrary"), onClick: () => openTab("library") });
     }
     return filteredSaved.length
       ? <div className="bg-grid">{filteredSaved.map(renderSaved)}</div>
-      : emptyState("No graphics found", "Try another word or category.", clearAction);
+      : emptyState(i18n.t("ui.noGraphicsFound"), i18n.t("ui.tryAnotherWordOrCategory"), clearAction);
   };
 
   const onTabKey = (event: KeyboardEvent) => {
@@ -747,18 +753,18 @@ export default function BroadcastGraphicsPage() {
     document.getElementById(`bg-tab-${TABS[next].id}`)?.focus();
   };
 
-  const counts: Record<MainTab, number> = { library: allTemplates.length, "my-graphics": savedGraphics.length, tickers: allTickers.length };
+  const counts: Record<MainTab, number> = { library: libraryTemplates.length, "my-graphics": savedGraphics.length, tickers: allTickers.length };
   const previewSaved = previewing?.saved ? savedGraphics.find((g) => g.id === previewing.saved?.id) : undefined;
   const planLine = (() => {
     const onTickers = activeTab === "tickers";
-    if (onTickers && !tickersFeature.allowed) return { full: true, text: "Your plan doesn't include tickers." };
+    if (onTickers && !tickersFeature.allowed) return { full: true, text: tr("ui.yourPlanDoesnTIncludeTickers") };
     const { limit } = onTickers ? tickersLimit : graphicsLimit;
     if (limit < 0 || limit === Infinity) return null;
     const used = onTickers ? countedTickers.length : graphicsUsed;
-    const noun = onTickers ? "tickers" : "graphics";
-    if (used > limit) return { full: true, text: `Your plan includes ${limit} ${noun} and you have ${used}. The Dock shows the first ${limit}. Remove the ones you don't need, or upgrade.` };
-    if (used === limit) return { full: true, text: `You've used all ${limit} ${noun} on your plan. Remove one, or upgrade to add more.` };
-    return { full: false, text: `${used} of ${limit} ${noun} used. Any ${limit} from the library or your own.` };
+    const noun = onTickers ? tr("ui.nounTickers") : tr("ui.nounGraphics");
+    if (used > limit) return { full: true, text: tr("ui.yourPlanIncludesAndYouHaveThe", { limit, noun, used, limit2: limit }) };
+    if (used === limit) return { full: true, text: tr("ui.youVeUsedAllOnYourPlan", { limit, noun }) };
+    return { full: false, text: tr("ui.ofUsedAnyFromTheLibraryOr", { used, limit, noun, limit2: limit }) };
   })();
   const dockEmpty = activeTab === "tickers"
     ? tickersFeature.allowed && countedTickers.length === 0
@@ -769,23 +775,23 @@ export default function BroadcastGraphicsPage() {
       <div className="app-page__inner app-page__inner--wide">
         <header className="app-page__header bg-header">
           <div className="app-page__header-copy">
-            <h1 className="app-page__title">Broadcast Graphics</h1>
-            <p className="app-page__subtitle">Speaker names, giving details, welcome messages and announcements for your livestream.</p>
+            <h1 className="app-page__title">{tr("ui.broadcastGraphics2")}</h1>
+            <p className="app-page__subtitle">{tr("ui.speakerNamesGivingDetailsWelcomeMessagesAnd")}</p>
           </div>
           <div className="app-page__actions">
-            <button type="button" className="app-btn" onClick={() => setShowHow(true)}><HelpCircle size={16} />How it works</button>
-            <button type="button" className="app-btn app-btn--primary" onClick={() => setShowCreate(true)}><Plus size={16} />Create graphic</button>
+            <button type="button" className="app-btn" onClick={() => setShowHow(true)}><HelpCircle size={16} />{tr("ui.howItWorks")}</button>
+            <button type="button" className="app-btn app-btn--primary" onClick={() => setShowCreate(true)}><Plus size={16} />{tr("ui.createGraphic")}</button>
           </div>
         </header>
 
         {planLine && (
           <div className={`app-banner bg-plan${planLine.full ? " app-banner--warning" : ""}`}>
             <span>{planLine.text}</span>
-            <button type="button" className="app-btn" onClick={() => void openDashboardSubscriptionPlans()}>Upgrade</button>
+            <button type="button" className="app-btn" onClick={() => void openDashboardSubscriptionPlans()}>{tr("ui.upgrade")}</button>
           </div>
         )}
 
-        <div className="bg-tabs" role="tablist" aria-label="Broadcast graphics" onKeyDown={onTabKey}>
+        <div className="bg-tabs" role="tablist" aria-label={tr("ui.broadcastGraphics")} onKeyDown={onTabKey}>
           {TABS.map((tab) => (
             <button
               key={tab.id}
@@ -809,40 +815,40 @@ export default function BroadcastGraphicsPage() {
               <input
                 type="text"
                 className="bg-search__input"
-                aria-label={activeTab === "tickers" ? "Search tickers" : "Search graphics"}
-                placeholder={activeTab === "tickers" ? "Search tickers" : "Search graphics"}
+                aria-label={activeTab === "tickers" ? tr("ui.searchTickers") : tr("ui.searchGraphics")}
+                placeholder={activeTab === "tickers" ? tr("ui.searchTickers") : tr("ui.searchGraphics")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
               />
               {searchQuery && (
-                <button type="button" className="bg-search__clear" onClick={() => setSearchQuery("")} aria-label="Clear search"><X size={14} /></button>
+                <button type="button" className="bg-search__clear" onClick={() => setSearchQuery("")} aria-label={tr("ui.clearSearch")}><X size={14} /></button>
               )}
             </div>
             {activeTab === "library" && (
-              <label className="bg-sort">Sort
+              <label className="bg-sort">{tr("ui.sort")}
                 <select className="bg-select" value={librarySort} onChange={(e) => setLibrarySort(e.target.value as LibrarySort)}>
-                  <option value="mixed">Suggested</option>
-                  <option value="newest">Newest first</option>
-                  <option value="oldest">Oldest first</option>
-                  <option value="name-asc">Name A–Z</option>
-                  <option value="name-desc">Name Z–A</option>
+                  <option value="mixed">{tr("ui.suggested")}</option>
+                  <option value="newest">{tr("ui.newestFirst")}</option>
+                  <option value="oldest">{tr("ui.oldestFirst")}</option>
+                  <option value="name-asc">{tr("ui.nameAZ")}</option>
+                  <option value="name-desc">{tr("ui.nameZA")}</option>
                 </select>
               </label>
             )}
             {activeTab === "my-graphics" && (
-              <label className="bg-sort">Sort
+              <label className="bg-sort">{tr("ui.sort")}
                 <select className="bg-select" value={savedSort} onChange={(e) => setSavedSort(e.target.value as SavedSort)}>
-                  <option value="recent">Recently edited</option>
-                  <option value="stale">Least recently edited</option>
-                  <option value="name-asc">Name A–Z</option>
-                  <option value="name-desc">Name Z–A</option>
+                  <option value="recent">{tr("ui.recentlyEdited")}</option>
+                  <option value="stale">{tr("ui.leastRecentlyEdited")}</option>
+                  <option value="name-asc">{tr("ui.nameAZ")}</option>
+                  <option value="name-desc">{tr("ui.nameZA")}</option>
                 </select>
               </label>
             )}
           </div>
 
           {activeTab !== "tickers" && categories.length > 2 && (
-            <div className="bg-chips" role="group" aria-label="Category">
+            <div className="bg-chips" role="group" aria-label={tr("ui.category")}>
               {categories.map((c) => (
                 <button
                   key={c.key}
@@ -858,7 +864,7 @@ export default function BroadcastGraphicsPage() {
           )}
 
           {dockEmpty && (
-            <p className="bg-note">Nothing is in your Dock yet, so it shows {activeTab === "tickers" ? "the standard tickers" : "a few starter graphics"}. Press Add to Dock to choose your own.</p>
+            <p className="bg-note">{tr("ui.nothingIsInYourDockYetSo")} {activeTab === "tickers" ? tr("ui.theStandardTickers") : tr("ui.aFewStarterGraphics")}{tr("ui.pressAddToDockToChooseYour")}</p>
           )}
 
           {renderList()}
@@ -869,7 +875,7 @@ export default function BroadcastGraphicsPage() {
 
       {showCreate && (
         <CreateGraphicDialog
-          templates={allTemplates}
+          templates={libraryTemplates}
           seed={mixSeed}
           badgeFor={badgeFor}
           closed={isClosed}
@@ -888,7 +894,7 @@ export default function BroadcastGraphicsPage() {
             name={previewSaved?.name ?? theme.name}
             theme={theme}
             values={previewSaved?.variables}
-            editLabel={previewSaved ? "Edit" : "Customize"}
+            editLabel={previewSaved ? i18n.t("ui.edit3") : i18n.t("ui.customize")}
             onEdit={usable ? () => { if (previewSaved ? openEdit(previewSaved) : openCustomize(theme)) close(); } : undefined}
             dockButton={usable || state !== "out" ? dockButton(state, () => (previewSaved ? toggleSaved(previewSaved) : toggleTemplate(theme.id)), close) : null}
             onClose={close}
@@ -921,14 +927,14 @@ export default function BroadcastGraphicsPage() {
         <ModalDialog
           tone="danger"
           icon={<Trash2 size={26} />}
-          title="Delete this graphic?"
+          title={tr("ui.deleteThisGraphic")}
           onClose={() => setDeleteTarget(null)}
           actions={[
-            { label: "Cancel", onClick: () => setDeleteTarget(null), variant: "ghost", autoFocus: true },
-            { label: "Delete graphic", onClick: confirmDelete, variant: "danger" },
+            { label: tr("ui.cancel"), onClick: () => setDeleteTarget(null), variant: "ghost", autoFocus: true },
+            { label: tr("ui.deleteGraphic"), onClick: confirmDelete, variant: "danger" },
           ]}
         >
-          &ldquo;{deleteTarget.name}&rdquo; will be removed from My Graphics{deleteTarget.isAddedToObs ? " and the Dock" : ""}. This can&rsquo;t be undone.
+          &ldquo;{deleteTarget.name}{tr("ui.willBeRemovedFromMyGraphics")}{deleteTarget.isAddedToObs ? ` ${tr("ui.andTheDock")}` : ""}{tr("ui.thisCanTBeUndone2")}
         </ModalDialog>
       )}
 
@@ -943,7 +949,7 @@ export default function BroadcastGraphicsPage() {
                 <div className={`bg-toast bg-toast--${type}`}>
                   {type === "error" ? <AlertTriangle size={16} /> : <Check size={16} />}
                   <span>{toast.message}</span>
-                  {toast.undo && <button type="button" className="app-btn" onClick={toast.undo}>Undo</button>}
+                  {toast.undo && <button type="button" className="app-btn" onClick={toast.undo}>{tr("ui.undo")}</button>}
                 </div>
               )}
             </div>

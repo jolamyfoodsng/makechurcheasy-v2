@@ -1,9 +1,10 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { createLayoutCountdown } from "../../countdowns/countdownDefaults";
+import { COUNTDOWN_PRESETS } from "../../countdowns/layouts/presets";
 import { attachLayoutMode } from "../../countdowns/layoutMode";
 import { createDefaultCountdown } from "../../countdowns/countdownDefaults";
 import {
-  STAGE_TIMER_ID, applyTimerChoices, bottomTextOf, changeTimerChoices, formatTimer, parseTimer, readLiveTimer, timerPhase, writeLiveTimer,
+  STAGE_TIMER_ID, applyTimerChoices, bottomTextOf, changeTimerChoices, formatTimer, parseTimer, readLiveTimer, showsMessage, timerPhase, writeLiveTimer,
 } from "./stageTimer";
 
 const store = new Map<string, string>();
@@ -118,5 +119,17 @@ describe("the timer on screen after a reload", () => {
     writeLiveTimer({ id: "a", remaining: 300, running: false, savedAt: 0 });
     expect(readLiveTimer(20 * HOUR)?.id).toBe("a");
     expect(readLiveTimer(30 * HOUR)).toBeNull();
+  });
+});
+
+describe("the Message section", () => {
+  it("is hidden on every ready-made design, which has no place for the line", () => {
+    expect(COUNTDOWN_PRESETS.filter((p) => showsMessage(createLayoutCountdown(p.id, p.id))).map((p) => p.id)).toEqual([]);
+  });
+  it("stays on classic countdowns and on designs with a message layer", () => {
+    expect(showsMessage(createDefaultCountdown("minimal", "a"))).toBe(true);
+    const cd = createLayoutCountdown("segment-coral", "x");
+    const line = { ...cd.layout!.layers.find((l) => l.type === "text")!, content: "{message}", hidden: false };
+    expect(showsMessage({ ...cd, layout: { ...cd.layout!, layers: [line] } })).toBe(true);
   });
 });

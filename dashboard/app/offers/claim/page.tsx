@@ -1,5 +1,7 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
 import { Suspense, useEffect, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -41,7 +43,7 @@ type ClaimResult = {
 };
 
 const formatDate = (iso: string | null | undefined) =>
-  iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" }) : "";
+  iso ? new Date(iso).toLocaleDateString(dateLocale(), { day: "numeric", month: "long", year: "numeric" }) : "";
 
 export default function OfferClaimPage() {
   return (
@@ -52,14 +54,16 @@ export default function OfferClaimPage() {
 }
 
 function Loading() {
+  const say = useTranslations();
   return (
     <main className="min-h-screen bg-slate-950 text-white flex items-center justify-center">
-      <Loader2 className="h-7 w-7 animate-spin text-indigo-300" aria-label="Loading" />
+      <Loader2 className="h-7 w-7 animate-spin text-indigo-300" aria-label={say("ui.loading2")} />
     </main>
   );
 }
 
 function OfferClaimContent() {
+  const say = useTranslations();
   const { mongoUser, loading: authLoading } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -81,7 +85,7 @@ function OfferClaimContent() {
     }
     if (!ladderId || !rungId) {
       setLoadingOffer(false);
-      setError("This offer link is not valid. Please open the link from your MakeChurchEazy email.");
+      setError(say("ui.thisOfferLinkIsNotValidPlease"));
       return;
     }
 
@@ -89,14 +93,14 @@ function OfferClaimContent() {
     fetch("/api/user/offers/active", { credentials: "include", cache: "no-store" })
       .then(async (response) => {
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || "We could not load your offer.");
+        if (!response.ok) throw new Error(payload.error || say("ui.weCouldNotLoadYourOffer"));
         const match = ((payload.offers || []) as ActiveOffer[]).find(
           (candidate) => candidate.ladderId === ladderId && candidate.rungId === rungId,
         );
         if (!cancelled) setOffer(match || null);
       })
       .catch((loadError) => {
-        if (!cancelled) setError(loadError instanceof Error ? loadError.message : "We could not load your offer.");
+        if (!cancelled) setError(loadError instanceof Error ? loadError.message : say("ui.weCouldNotLoadYourOffer"));
       })
       .finally(() => {
         if (!cancelled) setLoadingOffer(false);
@@ -117,10 +121,10 @@ function OfferClaimContent() {
         body: JSON.stringify({ ladderId, rungId }),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || "We could not activate your offer.");
+      if (!response.ok) throw new Error(payload.error || say("ui.weCouldNotActivateYourOffer"));
       setResult(payload as ClaimResult);
     } catch (claimError) {
-      setError(claimError instanceof Error ? claimError.message : "We could not activate your offer. Please try again.");
+      setError(claimError instanceof Error ? claimError.message : say("ui.weCouldNotActivateYourOfferPlease"));
     } finally {
       setClaiming(false);
     }
@@ -136,43 +140,41 @@ function OfferClaimContent() {
         {busy ? (
           <div className="py-10 text-center">
             <Loader2 className="mx-auto mb-4 h-8 w-8 animate-spin text-indigo-300" />
-            <h1 className="text-xl font-semibold">Finding your offer…</h1>
+            <h1 className="text-xl font-semibold">{say("ui.findingYourOffer")}</h1>
           </div>
         ) : result ? (
           <div className="text-center">
             <CheckCircle2 className="mx-auto mb-4 h-12 w-12 text-emerald-400" />
             <h1 className="text-2xl font-bold sm:text-3xl">
-              {result.alreadyClaimed ? "You already claimed this" : result.kind === "trial_extension" ? "Your trial has been extended" : "Your free Basic plan is ready"}
+              {result.alreadyClaimed ? say("ui.youAlreadyClaimedThis") : result.kind === "trial_extension" ? say("ui.yourTrialHasBeenExtended") : say("ui.yourFreeBasicPlanIsReady")}
             </h1>
             <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-300">
               {result.kind === "trial_extension"
-                ? `You now have full access until ${formatDate(result.freeUntil)}. Open MakeChurchEazy and try it on a real service.`
-                : `You have the Basic plan until ${formatDate(result.freeUntil)}, no card needed. If you don't subscribe, your account simply returns to the Free plan.`}
+                ? say("ui.youNowHaveFullAccessUntilOpen", { value: formatDate(result.freeUntil) })
+                : say("ui.youHaveTheBasicPlanUntilNo", { value: formatDate(result.freeUntil) })}
             </p>
             {result.plansUrl && result.percentOff > 0 && (
               <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-300">
-                Want to keep going afterwards? Subscribe at {result.percentOff}% off for your first {result.discountMonths} month
-                {result.discountMonths === 1 ? "" : "s"}.{" "}
-                <Link href={result.plansUrl} className="font-semibold text-indigo-300 underline">See the plans</Link>
+                {say.rich("ui.wantToKeepGoingAfterwardsSubscribeAt", { percentOff: result.percentOff, discountMonths: result.discountMonths, c1: (chunks) => <Link href={result.plansUrl || "/subscription/plans"} className="font-semibold text-indigo-300 underline">{chunks}</Link> })}
               </p>
             )}
             <div className="mt-8 flex flex-col justify-center gap-3 sm:flex-row">
               <Link href="/dashboard" className="inline-flex items-center justify-center rounded-xl bg-indigo-500 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-400">
-                Open MakeChurchEazy
+                {say("ui.openMakechurcheazy")}
               </Link>
               <a href="https://makechurcheazy.com/download" className="inline-flex items-center justify-center gap-2 rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-slate-100 transition hover:bg-white/5">
-                <Download className="h-4 w-4" /> Download the app
+                <Download className="h-4 w-4" /> {say("ui.downloadTheApp")}
               </a>
             </div>
           </div>
         ) : offer && offer.needsClaim ? (
           <div className="text-center">
             <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-indigo-400/10 px-3 py-1 text-xs font-semibold uppercase tracking-wide text-indigo-200">
-              <Gift className="h-3.5 w-3.5" /> Your offer
+              <Gift className="h-3.5 w-3.5" /> {say("ui.yourOffer")}
             </p>
             <h1 className="text-2xl font-bold sm:text-3xl">{offer.title}</h1>
             <p className="mx-auto mt-4 max-w-md text-sm leading-6 text-slate-300">{offer.message}</p>
-            <p className="mt-3 text-xs text-slate-400">Open until {formatDate(offer.closesAt)}</p>
+            <p className="mt-3 text-xs text-slate-400">{say("ui.openUntil", { value: formatDate(offer.closesAt) })}</p>
             {error && <p className="mx-auto mt-4 max-w-md text-sm text-rose-300">{error}</p>}
             <button
               type="button"
@@ -186,15 +188,15 @@ function OfferClaimContent() {
           </div>
         ) : (
           <div className="py-6 text-center">
-            <h1 className="text-2xl font-bold">This offer isn’t available</h1>
+            <h1 className="text-2xl font-bold">{say("ui.thisOfferIsnTAvailable")}</h1>
             <p className="mt-4 text-sm leading-6 text-slate-300">
               {error ||
                 (offer
-                  ? "This offer is already in use on your account."
-                  : "It may have ended, or it may have been sent to a different account.")}
+                  ? say("ui.thisOfferIsAlreadyInUseOn")
+                  : say("ui.itMayHaveEndedOrItMay"))}
             </p>
-            <p className="mt-3 text-sm text-slate-400">Sign in with the MakeChurchEazy account that received the offer. If you think this is a mistake, reply to the email and we’ll help.</p>
-            <Link href="/dashboard" className="mt-7 inline-flex rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-slate-100 hover:bg-white/5">Go to MakeChurchEazy</Link>
+            <p className="mt-3 text-sm text-slate-400">{say("ui.signInWithTheMakechurcheazyAccountThat")}</p>
+            <Link href="/dashboard" className="mt-7 inline-flex rounded-xl border border-white/15 px-5 py-3 text-sm font-semibold text-slate-100 hover:bg-white/5">{say("ui.goToMakechurcheazy")}</Link>
           </div>
         )}
       </section>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
@@ -65,6 +66,7 @@ function Inline({ nodes }: { nodes: DocInline[] }) {
 }
 
 function Blocks({ blocks, sectionId, copied, onCopy }: { blocks: DocBlock[]; sectionId: string; copied: string | null; onCopy: (code: string, id: string) => void }) {
+  const say = useTranslations();
   return (
     <>
       {blocks.map((b, i) => {
@@ -96,7 +98,7 @@ function Blocks({ blocks, sectionId, copied, onCopy }: { blocks: DocBlock[]; sec
             const Icon = b.kind === "tip" ? CheckCircle2 : b.kind === "warn" ? AlertCircle : Info;
             return (
               <div key={key} className={`${styles.callout} ${b.kind === "tip" ? styles.calloutTip : b.kind === "warn" ? styles.calloutWarn : styles.calloutNote}`}>
-                <div className={styles.calloutTitle}><Icon className="w-4 h-4 shrink-0" />{b.title || (b.kind === "tip" ? "Tip" : b.kind === "warn" ? "Important" : "Note")}</div>
+                <div className={styles.calloutTitle}><Icon className="w-4 h-4 shrink-0" />{b.title || (b.kind === "tip" ? say("ui.tip") : b.kind === "warn" ? say("ui.important2") : say("ui.note"))}</div>
                 {b.c.map((para, j) => <p key={j}><Inline nodes={para} /></p>)}
               </div>
             );
@@ -116,7 +118,7 @@ function Blocks({ blocks, sectionId, copied, onCopy }: { blocks: DocBlock[]; sec
                 <div className={styles.codeHeader}>
                   <span>{(b.lang || "text").toUpperCase()}</span>
                   <button type="button" onClick={() => onCopy(b.code, key)} className="inline-flex items-center gap-1.5 text-xs text-slate-600 hover:text-slate-900 font-sans">
-                    {copied === key ? <><Check className="w-3.5 h-3.5 text-emerald-600" /><span className="text-emerald-700">Copied</span></> : <><Copy className="w-3.5 h-3.5" /><span>Copy</span></>}
+                    {copied === key ? <><Check className="w-3.5 h-3.5 text-emerald-600" /><span className="text-emerald-700">{say("ui.copied")}</span></> : <><Copy className="w-3.5 h-3.5" /><span>{say("ui.copy")}</span></>}
                   </button>
                 </div>
                 <pre className={styles.codePre}>{b.code}</pre>
@@ -131,6 +133,7 @@ function Blocks({ blocks, sectionId, copied, onCopy }: { blocks: DocBlock[]; sec
 }
 
 export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
+  const say = useTranslations();
   const [filterText, setFilterText] = useState("");
   const [activeTocId, setActiveTocId] = useState<string>(page.sections[0]?.id || "");
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
@@ -212,30 +215,30 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
     <div className={styles.docsPage}>
       <header className={styles.header}>
         <div className={styles.brandWrap}>
-          <button className={styles.mobileMenuBtn} onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label="Toggle navigation">
+          <button className={styles.mobileMenuBtn} onClick={() => setMobileMenuOpen(!mobileMenuOpen)} aria-label={say("ui.toggleNavigation")}>
             {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
           </button>
           <Link href="/" className={styles.logoLink}>
-            <img src="/homepage/logo.webp" alt="MakeChurchEazy Logo" width={36} height={36} className={styles.logoIcon} />
+            <img src="/homepage/logo.webp" alt={say("ui.makechurcheazyLogo")} width={36} height={36} className={styles.logoIcon} />
             <span>MakeChurchEazy</span>
             <span className={styles.docsPill}>DOCS</span>
           </Link>
           <nav className={styles.navLinks}>
-            <Link href="/docs" className={styles.navLink}>Start here</Link>
+            <Link href="/docs" className={styles.navLink}>{say("ui.startHere")}</Link>
             <Link href="/docs/bible" className={styles.navLink}>Bible</Link>
-            <Link href="/docs/worship" className={styles.navLink}>Worship</Link>
-            <Link href="/docs/studio-mode" className={styles.navLink}>Studio mode</Link>
+            <Link href="/docs/worship" className={styles.navLink}>{say("ui.worship")}</Link>
+            <Link href="/docs/studio-mode" className={styles.navLink}>{say("ui.studioMode")}</Link>
             <Link href="/docs/obs-setup" className={styles.navLink}>OBS</Link>
-            <Link href="/docs/troubleshooting" className={styles.navLink}>Help</Link>
+            <Link href="/docs/troubleshooting" className={styles.navLink}>{say("ui.help")}</Link>
           </nav>
         </div>
         <div className={styles.headerRight}>
-          <button className={styles.searchBtn} onClick={() => setSearchOpen(true)} title="Search docs (⌘K)">
+          <button className={styles.searchBtn} onClick={() => setSearchOpen(true)} title={say("ui.searchDocsK")}>
             <Search className="w-4 h-4" />
-            <span className="hidden sm:inline">Search docs</span>
+            <span className="hidden sm:inline">{say("ui.searchDocs")}</span>
             <span className={styles.searchKbd}>⌘K</span>
           </button>
-          <Link href="/download" className={styles.dashboardBtn}>Download</Link>
+          <Link href="/download" className={styles.dashboardBtn}>{say("ui.download")}</Link>
         </div>
       </header>
 
@@ -246,7 +249,7 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
             <input
               id="docs-sidebar-filter"
               type="text"
-              placeholder="Filter topics (/)"
+              placeholder={say("ui.filterTopics")}
               value={filterText}
               onChange={(e) => setFilterText(e.target.value)}
               className={styles.filterInput}
@@ -272,16 +275,16 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
             </div>
           ))}
           <div className={styles.sidebarHelp}>
-            <div className={styles.sidebarHelpTitle}><LifeBuoy className="w-3.5 h-3.5" /> Need a hand?</div>
-            <p>Visit <Link href="/support">Support</Link> or email <a href="mailto:support@makechurcheazy.com">support@makechurcheazy.com</a>.</p>
+            <div className={styles.sidebarHelpTitle}><LifeBuoy className="w-3.5 h-3.5" /> {say("ui.needAHand")}</div>
+            <p>{say.rich("ui.visitSupportOrEmailSupportMakechurcheazyCom", { c1: (chunks) => <Link href="/support">{chunks}</Link>, c2: (chunks) => <a href="mailto:support@makechurcheazy.com">{chunks}</a> })}</p>
           </div>
         </aside>
 
         <main className={styles.contentArea}>
-          <nav className={styles.breadcrumbs} aria-label="Breadcrumb">
-            <Link href="/" className={styles.breadcrumbLink}>Home</Link>
+          <nav className={styles.breadcrumbs} aria-label={say("ui.breadcrumb")}>
+            <Link href="/" className={styles.breadcrumbLink}>{say("ui.home")}</Link>
             <span>/</span>
-            <Link href="/docs" className={styles.breadcrumbLink}>Docs</Link>
+            <Link href="/docs" className={styles.breadcrumbLink}>{say("ui.docs")}</Link>
             {page.slug !== "index" && <><span>/</span><span className="text-slate-900 font-medium">{page.title}</span></>}
           </nav>
 
@@ -289,16 +292,16 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
 
           <div className={styles.metaRow}>
             <span>{page.readingTime}</span>
-            {page.updated && <><span>•</span><span>Updated {page.updated}</span></>}
+            {page.updated && <><span>•</span><span>{say("ui.updated", { updated: page.updated })}</span></>}
             <span>•</span>
-            <button className={styles.metaActionBtn} onClick={copyPageMarkdown} title="Copy this page as Markdown">
+            <button className={styles.metaActionBtn} onClick={copyPageMarkdown} title={say("ui.copyThisPageAsMarkdown")}>
               <Copy className="w-3.5 h-3.5" />
-              <span>{pageMarkdownCopied ? "Copied!" : "Copy as Markdown"}</span>
+              <span>{pageMarkdownCopied ? say("ui.copied2") : say("ui.copyAsMarkdown")}</span>
             </button>
             <span>•</span>
-            <button className={styles.metaActionBtn} onClick={() => setShowMarkdownModal(true)} title="View this page's Markdown">
+            <button className={styles.metaActionBtn} onClick={() => setShowMarkdownModal(true)} title={say("ui.viewThisPageSMarkdown")}>
               <Code className="w-3.5 h-3.5" />
-              <span>View Markdown</span>
+              <span>{say("ui.viewMarkdown")}</span>
             </button>
           </div>
 
@@ -316,13 +319,13 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
           <div className="mt-16 pt-8 border-t border-slate-200 flex flex-col sm:flex-row justify-between gap-4">
             {prev ? (
               <Link href={prev.href} className="group flex-1 p-4 rounded-md border border-slate-200 hover:border-blue-400 bg-slate-50/50 transition-colors text-left">
-                <div className="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1"><ArrowLeft className="w-3.5 h-3.5" /><span>Previous</span></div>
+                <div className="flex items-center gap-2 text-xs text-slate-500 font-medium mb-1"><ArrowLeft className="w-3.5 h-3.5" /><span>{say("ui.previous")}</span></div>
                 <div className="text-sm font-bold text-slate-900 group-hover:text-blue-700">{prev.title}</div>
               </Link>
             ) : <div className="flex-1" />}
             {next ? (
               <Link href={next.href} className="group flex-1 p-4 rounded-md border border-slate-200 hover:border-blue-400 bg-slate-50/50 transition-colors text-right">
-                <div className="flex items-center justify-end gap-2 text-xs text-slate-500 font-medium mb-1"><span>Next</span><ArrowRight className="w-3.5 h-3.5" /></div>
+                <div className="flex items-center justify-end gap-2 text-xs text-slate-500 font-medium mb-1"><span>{say("ui.next")}</span><ArrowRight className="w-3.5 h-3.5" /></div>
                 <div className="text-sm font-bold text-slate-900 group-hover:text-blue-700">{next.title}</div>
               </Link>
             ) : <div className="flex-1" />}
@@ -332,7 +335,7 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
         <aside className={styles.tocSidebar}>
           {page.sections.length > 0 && (
             <>
-              <div className={styles.tocTitle}>On this page</div>
+              <div className={styles.tocTitle}>{say("ui.onThisPage")}</div>
               <ul className={styles.tocList}>
                 {page.sections.map((s) => (
                   <li key={s.id} className={styles.tocItem}>
@@ -343,20 +346,20 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
             </>
           )}
           <div className={styles.helpfulBox}>
-            <div className={styles.helpfulTitle}>Was this helpful?</div>
+            <div className={styles.helpfulTitle}>{say("ui.wasThisHelpful")}</div>
             <div className={styles.helpfulBtns}>
               <button className={`${styles.feedbackBtn} ${feedback === "yes" ? "bg-emerald-50 text-emerald-800 border-emerald-300" : ""}`} onClick={() => setFeedback("yes")}>
-                <ThumbsUp className="w-3.5 h-3.5" /><span>Yes</span>
+                <ThumbsUp className="w-3.5 h-3.5" /><span>{say("ui.yes")}</span>
               </button>
               <button className={`${styles.feedbackBtn} ${feedback === "no" ? "bg-rose-50 text-rose-800 border-rose-300" : ""}`} onClick={() => setFeedback("no")}>
-                <ThumbsDown className="w-3.5 h-3.5" /><span>No</span>
+                <ThumbsDown className="w-3.5 h-3.5" /><span>{say("ui.no")}</span>
               </button>
             </div>
-            {feedback && <p className="text-[11px] text-emerald-700 mb-4 font-medium">Thank you for your feedback!</p>}
+            {feedback && <p className="text-[11px] text-emerald-700 mb-4 font-medium">{say("ui.thankYouForYourFeedback")}</p>}
             <div className={styles.helpfulLinks}>
-              <Link href="/download" className={styles.subLink}><Monitor className="w-3.5 h-3.5" /><span>Download the app</span></Link>
-              <Link href="/devices" className={styles.subLink}><Smartphone className="w-3.5 h-3.5" /><span>Your devices</span></Link>
-              <Link href="/support" className={styles.subLink}><LifeBuoy className="w-3.5 h-3.5" /><span>Get support</span></Link>
+              <Link href="/download" className={styles.subLink}><Monitor className="w-3.5 h-3.5" /><span>{say("ui.downloadTheApp")}</span></Link>
+              <Link href="/devices" className={styles.subLink}><Smartphone className="w-3.5 h-3.5" /><span>{say("ui.yourDevices")}</span></Link>
+              <Link href="/support" className={styles.subLink}><LifeBuoy className="w-3.5 h-3.5" /><span>{say("ui.getSupport")}</span></Link>
             </div>
           </div>
         </aside>
@@ -364,17 +367,17 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
 
       {showMarkdownModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/40">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl" role="dialog" aria-label={`Markdown: ${page.title}`}>
+          <div className="bg-white border border-slate-200 rounded-md w-full max-w-3xl max-h-[85vh] flex flex-col shadow-2xl" role="dialog" aria-label={say("ui.markdown", { title: page.title })}>
             <div className="flex items-center justify-between p-4 border-b border-slate-200">
-              <div className="text-sm font-bold text-slate-900 flex items-center gap-2"><FileText className="w-4 h-4 text-blue-700" /><span>Markdown: {page.title}</span></div>
-              <button onClick={() => setShowMarkdownModal(false)} className="text-slate-600 hover:text-slate-900 p-1" aria-label="Close"><X className="w-5 h-5" /></button>
+              <div className="text-sm font-bold text-slate-900 flex items-center gap-2"><FileText className="w-4 h-4 text-blue-700" /><span>{say("ui.markdown", { title: page.title })}</span></div>
+              <button onClick={() => setShowMarkdownModal(false)} className="text-slate-600 hover:text-slate-900 p-1" aria-label={say("ui.close")}><X className="w-5 h-5" /></button>
             </div>
             <div className="p-4 overflow-y-auto flex-1 font-mono text-xs text-slate-700 bg-slate-50">
               <pre className="whitespace-pre-wrap">{pageMarkdown}</pre>
             </div>
             <div className="p-4 border-t border-slate-200 flex justify-end gap-2">
-              <button onClick={copyPageMarkdown} className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded text-xs font-semibold">{pageMarkdownCopied ? "Copied!" : "Copy to clipboard"}</button>
-              <button onClick={() => setShowMarkdownModal(false)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs">Close</button>
+              <button onClick={copyPageMarkdown} className="px-4 py-2 bg-blue-700 hover:bg-blue-800 text-white rounded text-xs font-semibold">{pageMarkdownCopied ? say("ui.copied2") : say("ui.copyToClipboard")}</button>
+              <button onClick={() => setShowMarkdownModal(false)} className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded text-xs">{say("ui.close")}</button>
             </div>
           </div>
         </div>
@@ -382,24 +385,24 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
 
       {searchOpen && (
         <div className="fixed inset-0 z-50 flex items-start justify-center pt-20 p-4 bg-slate-900/40">
-          <div className="bg-white border border-slate-200 rounded-md w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]" role="dialog" aria-label="Search the docs">
+          <div className="bg-white border border-slate-200 rounded-md w-full max-w-xl shadow-2xl overflow-hidden flex flex-col max-h-[75vh]" role="dialog" aria-label={say("ui.searchTheDocs")}>
             <div className="flex items-center px-4 border-b border-slate-200">
               <Search className="w-5 h-5 text-slate-400 mr-2 shrink-0" />
               <input
                 type="text"
-                placeholder="Search the docs: Bible, lyrics, projector, OBS…"
+                placeholder={say("ui.searchTheDocsBibleLyricsProjectorObs")}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 autoFocus
                 className="w-full py-3.5 text-sm outline-none text-slate-900 placeholder-slate-400"
               />
-              <button onClick={() => setSearchOpen(false)} className="text-slate-400 hover:text-slate-700 p-1" aria-label="Close search"><X className="w-5 h-5" /></button>
+              <button onClick={() => setSearchOpen(false)} className="text-slate-400 hover:text-slate-700 p-1" aria-label={say("ui.closeSearch")}><X className="w-5 h-5" /></button>
             </div>
             <div className="overflow-y-auto p-2 flex-1">
               {searchQuery.trim() === "" ? (
-                <div className="p-6 text-center text-xs text-slate-500">Try “lower third”, “projector”, “import songs” or “OBS password”.</div>
+                <div className="p-6 text-center text-xs text-slate-500">{say("ui.tryLowerThirdProjectorImportSongsOr")}</div>
               ) : searchResults.length === 0 ? (
-                <div className="p-8 text-center text-xs text-slate-500">Nothing found for “{searchQuery}”.</div>
+                <div className="p-8 text-center text-xs text-slate-500">{say("ui.nothingFoundFor", { searchQuery })}</div>
               ) : (
                 <div className="space-y-1">
                   {searchResults.map((res, i) => (
@@ -415,8 +418,8 @@ export function DocsShell({ page, nav, search, prev, next }: DocsShellProps) {
               )}
             </div>
             <div className="p-2.5 bg-slate-50 border-t border-slate-200 flex items-center justify-between text-[11px] text-slate-500 px-4">
-              <span>Press <kbd className="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px]">Esc</kbd> to close</span>
-              <span>{searchResults.length} results</span>
+              <span>{say("ui.press")} <kbd className="px-1 py-0.5 bg-white border border-slate-200 rounded text-[10px]">Esc</kbd> {say("ui.toClose")}</span>
+              <span>{say("ui.results", { count: searchResults.length })}</span>
             </div>
           </div>
         </div>

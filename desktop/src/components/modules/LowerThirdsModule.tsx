@@ -7,6 +7,7 @@
  *   Right sidebar -> OBS connection card, send controls, scene list, shortcuts
  */
 
+import { uiLocale } from "../../i18n/uiLocale";
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useLowerThird } from "../../lowerthirds/lowerThirdStore";
 import {
@@ -1551,7 +1552,7 @@ export function LowerThirdsModule({ isActive = true }: LowerThirdsModuleProps) {
                             <span className="lt-version-entry-theme">{snap.themeName}</span>
                             <span className="lt-version-entry-preview">{snap.previewText}</span>
                             <span className="lt-version-entry-time">
-                              {new Date(snap.timestamp).toLocaleTimeString([], { hour: "numeric", minute: "2-digit", second: "2-digit" })}
+                              {new Date(snap.timestamp).toLocaleTimeString(uiLocale(), { hour: "numeric", minute: "2-digit", second: "2-digit" })}
                             </span>
                           </div>
                           <div className="lt-version-entry-actions">

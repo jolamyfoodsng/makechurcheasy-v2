@@ -8,6 +8,9 @@
  *  - A small, easy-to-dismiss notice when the cloud storage is nearly full (80%) or full.
  */
 
+import { uiLocale } from "../i18n/uiLocale";
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState } from "react";
 import { CloudDownload, CheckCircle, AlertTriangle } from "./icons/NativeIcons";
 import ModalDialog from "./ModalDialog";
@@ -34,6 +37,7 @@ function formatSize(bytes: number): string {
 // ── New device offer ────────────────────────────────────────────────────────
 
 function NewDeviceRestorePrompt() {
+  const { t: tr } = useTranslation();
   const { user } = useAuth();
   const [offer, setOffer] = useState<NewDeviceOffer | null>(null);
   const [phase, setPhase] = useState<"ask" | "working" | "done" | "error">("ask");
@@ -70,7 +74,7 @@ function NewDeviceRestorePrompt() {
     setMessage("");
     try {
       const snapshot = await fetchLatestCloudSnapshot();
-      if (!snapshot) throw new Error("The cloud backup could not be found.");
+      if (!snapshot) throw new Error(i18n.t("ui.theCloudBackupCouldNotBeFound"));
       await restoreSnapshot(snapshot, {
         mode: "merge",
         includeMedia: true,
@@ -80,7 +84,7 @@ function NewDeviceRestorePrompt() {
       setBackground(false);
       setPhase("done");
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : "Download failed.");
+      setMessage(err instanceof Error ? err.message : tr("ui.downloadFailed"));
       setBackground(false);
       setPhase("error");
     }
@@ -105,25 +109,25 @@ function NewDeviceRestorePrompt() {
           borderRadius: "var(--radius-lg)",
         }}
       >
-        Downloading your content in the background
+        {tr("ui.downloadingYourContentInTheBackground")}
         {progress && progress.total > 0 ? ` (${progress.done} of ${progress.total})` : "…"}
       </div>
     );
   }
 
   const from = offer.fromDeviceName ? ` from ${offer.fromDeviceName}` : "";
-  const when = offer.updatedAt ? new Date(offer.updatedAt).toLocaleString() : null;
+  const when = offer.updatedAt ? new Date(offer.updatedAt).toLocaleString(uiLocale()) : null;
 
   if (phase === "done") {
     return (
       <ModalDialog
         tone="success"
         icon={<CheckCircle size={26} />}
-        title="All set"
+        title={tr("ui.allSet")}
         onClose={() => setOffer(null)}
-        actions={[{ label: "Reload now", variant: "primary", autoFocus: true, onClick: () => window.location.reload() }]}
+        actions={[{ label: tr("ui.reloadNow"), variant: "primary", autoFocus: true, onClick: () => window.location.reload() }]}
       >
-        Your last saved content is on this computer. Reload to see everything.
+        {tr("ui.yourLastSavedContentIsOnThis")}
       </ModalDialog>
     );
   }
@@ -133,11 +137,11 @@ function NewDeviceRestorePrompt() {
       <ModalDialog
         tone="warning"
         icon={<AlertTriangle size={26} />}
-        title="Could not download"
+        title={tr("ui.couldNotDownload")}
         onClose={() => setPhase("ask")}
         actions={[
-          { label: "Not now", variant: "ghost", onClick: skip },
-          { label: "Try again", variant: "primary", autoFocus: true, onClick: () => void download() },
+          { label: tr("ui.notNow"), variant: "ghost", onClick: skip },
+          { label: tr("ui.tryAgain"), variant: "primary", autoFocus: true, onClick: () => void download() },
         ]}
       >
         {message}
@@ -149,21 +153,21 @@ function NewDeviceRestorePrompt() {
     <ModalDialog
       tone="brand"
       icon={<CloudDownload size={26} />}
-      title="Welcome to this computer"
+      title={tr("ui.welcomeToThisComputer")}
       onClose={phase === "working" ? () => setBackground(true) : skip}
       closeOnBackdrop={false}
       extra={
         phase === "working" && progress && progress.total > 0 ? (
-          <div style={{ fontSize: 13, opacity: 0.8 }}>Downloading files {progress.done} of {progress.total}</div>
+          <div style={{ fontSize: 13, opacity: 0.8 }}>{tr("ui.downloadingFiles")} {progress.done} {tr("ui.of")} {progress.total}</div>
         ) : undefined
       }
-      hint="You can do this later from Settings, under Cloud backup."
+      hint={tr("ui.youCanDoThisLaterFromSettings")}
       actions={[
         phase === "working"
-          ? { label: "Continue in background", variant: "ghost" as const, onClick: () => setBackground(true) }
-          : { label: "Not now", variant: "ghost" as const, onClick: skip },
+          ? { label: tr("ui.continueInBackground"), variant: "ghost" as const, onClick: () => setBackground(true) }
+          : { label: tr("ui.notNow"), variant: "ghost" as const, onClick: skip },
         {
-          label: phase === "working" ? "Downloading…" : "Download my content",
+          label: phase === "working" ? tr("ui.downloading2") : tr("ui.downloadMyContent"),
           variant: "primary",
           autoFocus: true,
           disabled: phase === "working",
@@ -171,8 +175,8 @@ function NewDeviceRestorePrompt() {
         },
       ]}
     >
-      We noticed you signed in on a new device. Would you like to download your last saved content from the cloud{from}
-      {when ? ` (saved ${when})` : ""}? Your songs, notes, graphics, settings and pictures will be added to this computer.
+      {tr("ui.weNoticedYouSignedInOnA")}{from}
+      {when ? tr("ui.saved2", { when }) : ""}{tr("ui.yourSongsNotesGraphicsSettingsAndPictures")}
     </ModalDialog>
   );
 }
@@ -180,6 +184,7 @@ function NewDeviceRestorePrompt() {
 // ── Storage notice ──────────────────────────────────────────────────────────
 
 function CloudStorageNotice() {
+  const { t: tr } = useTranslation();
   const { user } = useAuth();
   const [info, setInfo] = useState<{ percent: number; used: number; limit: number } | null>(null);
   const [dismissedLevel, setDismissedLevel] = useState<string | null>(() => {
@@ -243,19 +248,19 @@ function CloudStorageNotice() {
     >
       <span style={{ flex: 1 }}>
         {full
-          ? `Your cloud storage is full (${formatSize(info.used)} of ${formatSize(info.limit)}). Pictures and videos are not backed up until you free space or upgrade.`
-          : `Your cloud storage is ${info.percent}% full (${formatSize(info.used)} of ${formatSize(info.limit)}).`}
+          ? tr("ui.yourCloudStorageIsFullOfPictures", { value: formatSize(info.used), value2: formatSize(info.limit) })
+          : tr("ui.yourCloudStorageIsFullOf", { percent: info.percent, value: formatSize(info.used), value2: formatSize(info.limit) })}
       </span>
       <button
         type="button"
         onClick={() => void openDashboardSubscriptionPlans({ reason: "cloud_storage" })}
         style={{ background: "none", border: "none", color: "inherit", textDecoration: "underline", cursor: "pointer", fontSize: 12.5 }}
       >
-        See plans
+        {tr("ui.seePlans")}
       </button>
       <button
         type="button"
-        aria-label="Dismiss"
+        aria-label={tr("ui.dismiss")}
         onClick={() => {
           try {
             localStorage.setItem(NOTICE_DISMISS_KEY, level);

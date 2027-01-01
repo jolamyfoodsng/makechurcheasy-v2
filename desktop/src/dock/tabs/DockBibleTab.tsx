@@ -5,6 +5,7 @@
  * Resolves straight into a fast chapter reader with stage / live actions per verse.
  */
 
+import i18n from "../../i18n";
 import { useReportedProblem } from "../../services/activityTracking";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
@@ -623,6 +624,7 @@ function BibleOutputControlsMenu({
   versionShown = true,
   onVersionShownChange,
 }: BibleOutputControlsMenuProps) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   // "Bold" is on for every heavy weight (bold / extra bold / black).
   const verseIsBold = ["bold", "extrabold", "black"].includes(String(settings.fontWeight ?? ""));
@@ -739,7 +741,7 @@ function BibleOutputControlsMenu({
               >
                 <Icon name="remove" size={12} />
               </button>
-              <span className="dock-bible-reader__font-size-value">{currentFontSize}px</span>
+              <span className="dock-bible-reader__font-size-value">{currentFontSize}{tr("ui.px")}</span>
               <button
                 type="button"
                 className="dock-bible-reader__font-size-btn"
@@ -1750,6 +1752,7 @@ function DockBibleTab({
   chapterBarFooter,
   beforeChapterBar,
 }: Props) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const fullscreenOnlyMode = Boolean(fullscreenOnly);
@@ -6321,7 +6324,7 @@ function DockBibleTab({
         book: result.book,
         chapter: result.chapter,
         verse: result.verse,
-        label: `${result.book} ${result.chapter}:${result.verse} — KJV`,
+        label: tr("ui.kjv2", { book: result.book, chapter: result.chapter, verse: result.verse }),
         snippet: result.snippet,
         text: result.text,
         query: currentQuery,
@@ -8048,7 +8051,7 @@ function DockBibleTab({
   const compareDisplayLabel = compareEnabled
     ? isComparePassageMode
       ? t("dock.compare.passagesLabel", "Compare Passages")
-      : `${translationA} vs ${translationB}`
+      : i18n.t("ui.vs", { translationA, translationB })
     : activeTranslation;
   const currentVerseNumber = isComparePassageMode
     ? activeComparePassagePreview?.parsed?.verse ?? selectedVerse ?? null
@@ -8356,7 +8359,7 @@ function DockBibleTab({
           title={`${selectedBook || "Genesis"} ${selectedChapter || 1}`}
         >
           <span className="dock-bible-chapter-trigger__text">
-            <span className="dock-bible-chapter-trigger__book-full">{selectedBook || "Genesis"}</span>
+            <span className="dock-bible-chapter-trigger__book-full">{selectedBook || tr("ui.genesis")}</span>
             <span className="dock-bible-chapter-trigger__book-short">{getBookInitials(selectedBook || "Genesis")}</span>
             {" "}{selectedChapter || 1}
           </span>

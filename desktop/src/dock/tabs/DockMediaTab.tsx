@@ -9,6 +9,8 @@
  * Replaces the former "Ticker" tab.
  */
 
+import { uiLocale } from "../../i18n/uiLocale";
+import i18n from "../../i18n";
 import { useReportedProblem } from "../../services/activityTracking";
 import { memo, useState, useEffect, useCallback, useRef, useMemo, type ReactNode } from "react";
 import {
@@ -675,14 +677,14 @@ function createLibraryEntry(item: MediaItem, overlayBaseUrl: string, originLabel
     key: prefKey,
     prefKey,
     name: isDocumentPage
-      ? `${item.documentSourceName || item.name} · Page ${item.documentPageNumber}${item.documentPageCount ? `/${item.documentPageCount}` : ""}`
+      ? i18n.t("ui.page5", { value: item.documentSourceName || item.name, documentPageNumber: item.documentPageNumber, value2: item.documentPageCount ? `/${item.documentPageCount}` : "" })
       : item.name,
     kind: item.type,
     createdAt: item.createdAt,
     uploadedAt: item.uploadedAt,
-    originLabel: isDocumentPage ? "Document" : originLabel,
+    originLabel: isDocumentPage ? i18n.t("ui.document") : originLabel,
     mimeLabel: isDocumentPage
-      ? `Page ${item.documentPageNumber}${item.documentPageCount ? `/${item.documentPageCount}` : ""}`
+      ? i18n.t("ui.page6", { documentPageNumber: item.documentPageNumber, value: item.documentPageCount ? `/${item.documentPageCount}` : "" })
       : item.mimeType?.split("/")[1]?.toUpperCase(),
     thumbnailUrl: item.thumbnailUrl,
     previewUrl: getMediaPreviewUrl(item, overlayBaseUrl),
@@ -843,6 +845,7 @@ function DockMediaTab({
   onStage: _onStage,
   presentationOutputTarget = "obs",
 }: Props) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const overlayBaseUrl = getOverlayBaseUrlSync();
@@ -1655,7 +1658,7 @@ let _cachedGlobalUploadsDir: string | null = null;
       });
       if (!res.ok) throw new Error(`save-media failed: ${res.status}`);
       const data = await res.json();
-      if (!data.path) throw new Error("No path returned from save-media");
+      if (!data.path) throw new Error(i18n.t("ui.noPathReturnedFromSaveMedia"));
       return data.path;
     }
 
@@ -1669,7 +1672,7 @@ let _cachedGlobalUploadsDir: string | null = null;
       return `${dir}${sep}${decodeURIComponent(fileName)}`;
     }
 
-    throw new Error("Cannot resolve media to a local file path");
+    throw new Error(i18n.t("ui.cannotResolveMediaToALocalFile"));
   }, [uploadsDir]);
 
   const downloadMediaEntry = useCallback(async (entry: DockMediaEntry) => {
@@ -1685,7 +1688,7 @@ let _cachedGlobalUploadsDir: string | null = null;
     setDownloadSuccess(null);
 
     try {
-      if (!sourceUrl && !mediaFileName) throw new Error("No media source is available.");
+      if (!sourceUrl && !mediaFileName) throw new Error(i18n.t("ui.noMediaSourceIsAvailable"));
 
       // 1. If running in native Tauri runtime: prompt native Save As dialog
       if (isTauriRuntime()) {
@@ -1697,7 +1700,7 @@ let _cachedGlobalUploadsDir: string | null = null;
           const ext = fileName.includes(".") ? (fileName.split(".").pop() || "") : "";
           const filePath = await save({
             defaultPath: fileName,
-            filters: ext ? [{ name: `${entry.kind.toUpperCase()} files`, extensions: [ext] }] : undefined,
+            filters: ext ? [{ name: i18n.t("ui.files", { value: entry.kind.toUpperCase() }), extensions: [ext] }] : undefined,
           });
 
           if (!filePath) {
@@ -1724,7 +1727,7 @@ let _cachedGlobalUploadsDir: string | null = null;
               buffer = await res.arrayBuffer();
             } else {
               const res = await fetch(sourceUrl, { cache: "no-store" });
-              if (!res.ok) throw new Error(`Media fetch failed (${res.status}).`);
+              if (!res.ok) throw new Error(i18n.t("ui.mediaFetchFailed", { status: res.status }));
               buffer = await res.arrayBuffer();
             }
             await writeFile(filePath, new Uint8Array(buffer));
@@ -1786,11 +1789,11 @@ let _cachedGlobalUploadsDir: string | null = null;
         blob = await res.blob();
       } else {
         const res = await fetch(sourceUrl, { cache: "no-store" });
-        if (!res.ok) throw new Error(`Media download failed (${res.status}).`);
+        if (!res.ok) throw new Error(i18n.t("ui.mediaDownloadFailed", { status: res.status }));
         blob = await res.blob();
       }
 
-      if (blob.size === 0) throw new Error("The media file was empty.");
+      if (blob.size === 0) throw new Error(i18n.t("ui.theMediaFileWasEmpty"));
 
       // Check for window.showSaveFilePicker
       type WindowWithPicker = Window & {
@@ -2330,7 +2333,7 @@ let _cachedGlobalUploadsDir: string | null = null;
 
       groups.set(documentId, {
         documentId,
-        name: sourceName || "Document",
+        name: sourceName || i18n.t("ui.document"),
         mimeLabel: sourceName.split(".").pop()?.toUpperCase() || "DOC",
         pages: [entry],
         pageCount,
@@ -3143,7 +3146,7 @@ let _cachedGlobalUploadsDir: string | null = null;
           item.documentId = documentPage.documentId;
           item.documentPageNumber = documentPage.pageNumber;
           item.documentPageCount = documentPage.pageCount;
-          item.name = `${documentPage.sourceName} · Page ${documentPage.pageNumber}`;
+          item.name = i18n.t("ui.page7", { sourceName: documentPage.sourceName, pageNumber: documentPage.pageNumber });
         }
         console.log("[UPLOAD] ✓ Upload OK:", file.name, { id: item.id, filePath: item.filePath, uploadMs });
         nextItems.push(item);
@@ -3946,7 +3949,7 @@ let _cachedGlobalUploadsDir: string | null = null;
       const isLocked = isFreePlan && deck.pages.every((page) => lockedKeys.has(page.key));
       const importedDate = deck.createdAt ? new Date(deck.createdAt) : null;
       const importedLabel = importedDate && !Number.isNaN(importedDate.getTime())
-        ? importedDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+        ? importedDate.toLocaleDateString(uiLocale(), { month: "short", day: "numeric", year: "numeric" })
         : t("dock.ui.dateUnavailable", "Date unavailable");
       const coverUrl = deck.coverPage?.thumbnailUrl || deck.coverPage?.previewUrl || "";
 
@@ -3977,7 +3980,7 @@ let _cachedGlobalUploadsDir: string | null = null;
               )}
               <span className="dock-document-card__page-count">
                 <Icon name="description" size={11} />
-                {deck.pageCount} {deck.pageCount === 1 ? "page" : "pages"}
+                {tr("ui.nPages", { count: deck.pageCount })}
               </span>
               {isLocked && (
                 <span className="dock-document-card__lock">
@@ -4927,7 +4930,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                 {documentDeck ? (() => {
                   const importedDate = documentDeck.createdAt ? new Date(documentDeck.createdAt) : null;
                   const importedLabel = importedDate && !Number.isNaN(importedDate.getTime())
-                    ? importedDate.toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })
+                    ? importedDate.toLocaleDateString(uiLocale(), { month: "short", day: "numeric", year: "numeric" })
                     : t("dock.ui.dateUnavailable", "Date unavailable");
                   const documentPreviewPage = documentDeck.pages[documentPageIndex] ?? documentDeck.pages[0];
                   const documentPreviewUrl = documentPreviewPage?.thumbnailUrl || documentPreviewPage?.previewUrl || "";
@@ -4948,7 +4951,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                         <div className="dock-media-document-header__copy">
                           <h2 className="dock-media-document-header__title">{documentDeck.name}</h2>
                           <span className="dock-media-document-header__meta">
-                            {documentDeck.mimeLabel} · {documentDeck.pageCount} {documentDeck.pageCount === 1 ? "page" : "pages"}{" "}{t("dock.ui.imported", "· Imported")}{" "}{importedLabel}
+                            {documentDeck.mimeLabel} · {tr("ui.nPages", { count: documentDeck.pageCount })}{" "}{t("dock.ui.imported", "· Imported")}{" "}{importedLabel}
                           </span>
                         </div>
                         <button
@@ -5030,7 +5033,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                               )}
                               {documentDisplayDraft.showPageLabel && (
                                 <span className={`dock-media-document-modal__page-label dock-media-document-modal__page-label--${documentDisplayDraft.alignment}`}>
-                                  {t("dock.ui.page2", "Page")}{" "}{documentPreviewNumber} of {documentDeck.pageCount}
+                                  {t("dock.ui.page2", "Page")}{" "}{documentPreviewNumber} {tr("ui.of")} {documentDeck.pageCount}
                                 </span>
                               )}
                             </div>
@@ -6131,7 +6134,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                     <div className="dock-overlay-bg-section">
                       <div className="dock-overlay-bg-section__row">
                         <span className="dock-overlay-bg-section__label">{t('common.blur')}</span>
-                        <span className="dock-overlay-bg-section__value">{textOverlay.background.blur}px</span>
+                        <span className="dock-overlay-bg-section__value">{textOverlay.background.blur}{tr("ui.px")}</span>
                       </div>
                       <input
                         type="range"
@@ -6171,7 +6174,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                     <div className="dock-overlay-bg-section">
                       <div className="dock-overlay-bg-section__row">
                         <span className="dock-overlay-bg-section__label">{t('common.cornerRadius')}</span>
-                        <span className="dock-overlay-bg-section__value">{textOverlay.background.radius}px</span>
+                        <span className="dock-overlay-bg-section__value">{textOverlay.background.radius}{tr("ui.px")}</span>
                       </div>
                       <input
                         type="range"
@@ -6191,7 +6194,7 @@ let _cachedGlobalUploadsDir: string | null = null;
                     <div className="dock-overlay-bg-section">
                       <div className="dock-overlay-bg-section__row">
                         <span className="dock-overlay-bg-section__label">{t('common.padding')}</span>
-                        <span className="dock-overlay-bg-section__value">{textOverlay.background.padding}px</span>
+                        <span className="dock-overlay-bg-section__value">{textOverlay.background.padding}{tr("ui.px")}</span>
                       </div>
                       <input
                         type="range"
@@ -6912,12 +6915,10 @@ let _cachedGlobalUploadsDir: string | null = null;
         )
       }
 
-      <style>{`
-        @keyframes spin {
+      <style>{`\n        @keyframes spin {
           from { transform: rotate(0deg); }
           to   { transform: rotate(360deg); }
-        }
-      `}</style>
+        }\n      `}</style>
 
       {/* ── Preview Modal ── */}
       {

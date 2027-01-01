@@ -2,6 +2,8 @@
  * NdiOutSection.tsx — "Connect with NDI" in the Studio settings: send the Alternate output
  * (see-through, e.g. a Lower Third) or Program to vMix, OBS (DistroAV) and other NDI® receivers.
  */
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { Lock, Radio, Square } from "../../components/icons/NativeIcons";
 import { isMacPlatform } from "../shortcuts";
@@ -20,6 +22,7 @@ import {
 } from "../studioNdiOut";
 
 export default function NdiOutSection() {
+  const { t: tr } = useTranslation();
   const { user } = useAuth();
   const canUseAlternateOutput = getEffectivePlan(user) !== "free" || isProUnlocked();
   const [status, setStatus] = useState(getNdiOutStatus);
@@ -60,40 +63,39 @@ export default function NdiOutSection() {
     if (status.running) void connect(next);
   };
 
-  const watching = status.connections === 1 ? "1 receiver is watching" : `${status.connections} receivers are watching`;
+  const watching = status.connections === 1 ? "1 receiver is watching" : i18n.t("ui.receiversAreWatching", { connections: status.connections });
 
   return (
     <section className="st-set">
-      <h3><Radio size={14} /> Connect with NDI®</h3>
-      <select value={feed} onChange={(e) => pickFeed(e.target.value as NdiOutFeed)} aria-label="What to send over NDI" disabled={!mac || busy}>
-        <option value="alt" disabled={!canUseAlternateOutput}>Alternate output · see-through, to lay over a camera</option>
-        <option value="program">Program · exactly what the screen shows</option>
+      <h3><Radio size={14} /> {tr("ui.connectWithNdi2")}</h3>
+      <select value={feed} onChange={(e) => pickFeed(e.target.value as NdiOutFeed)} aria-label={tr("ui.whatToSendOverNdi")} disabled={!mac || busy}>
+        <option value="alt" disabled={!canUseAlternateOutput}>{tr("ui.alternateOutputSeeThroughToLayOver")}</option>
+        <option value="program">{tr("ui.programExactlyWhatTheScreenShows")}</option>
       </select>
       {!canUseAlternateOutput && (
-        <p className="st-set__hint">Alternate output over NDI is a Pro feature. <button type="button" className="st-linkbtn" onClick={() => void openDashboardSubscriptionPlans()}><Lock size={12} /> Unlock Pro</button></p>
+        <p className="st-set__hint">{tr("ui.alternateOutputOverNdiIsAPro")} <button type="button" className="st-linkbtn" onClick={() => void openDashboardSubscriptionPlans()}><Lock size={12} /> {tr("ui.unlockPro")}</button></p>
       )}
       <div className="st-set__buttons">
         <button type="button" className="studio-btn studio-btn--primary" disabled={!mac || busy} onClick={() => void connect(feed)}>
-          <Radio size={14} /> {status.running ? "Reconnect" : "Connect with NDI"}
+          <Radio size={14} /> {status.running ? tr("ui.reconnect") : tr("ui.connectWithNdi")}
         </button>
         {status.running && (
-          <button type="button" className="studio-btn" disabled={busy} onClick={() => void disconnect()}><Square size={14} /> Stop NDI</button>
+          <button type="button" className="studio-btn" disabled={busy} onClick={() => void disconnect()}><Square size={14} /> {tr("ui.stopNdi")}</button>
         )}
       </div>
       {!mac ? (
-        <p className="st-set__hint">Sending over NDI works on Mac for now. Windows support is coming.</p>
+        <p className="st-set__hint">{tr("ui.sendingOverNdiWorksOnMacFor")}</p>
       ) : status.error ? (
         <p className="st-set__hint" role="alert">{status.error}</p>
       ) : status.running ? (
         <p className="st-set__hint">
-          Sending as <strong>{status.sourceName || "MakeChurchEazy"}</strong>. {status.connections > 0 ? `${watching}.` : "No receiver is watching yet."}
+          {tr("ui.sendingAs")} <strong>{status.sourceName || "MakeChurchEazy"}</strong>. {status.connections > 0 ? `${watching}.` : tr("ui.noReceiverIsWatchingYet")}
         </p>
       ) : (
-        <p className="st-set__hint">Not sending. Install the free NDI Tools from ndi.video on this computer first.</p>
+        <p className="st-set__hint">{tr("ui.notSendingInstallTheFreeNdiTools")}</p>
       )}
       <p className="st-set__hint">
-        On the switcher (same network): in vMix, Add Input → NDI. In OBS, install the free DistroAV plugin, then add an NDI Source.
-        Pick the “MakeChurchEazy” source and put it above your camera. The Alternate output uses the look chosen for the Alternate output.
+        {tr("ui.onTheSwitcherSameNetworkInVmix")}
       </p>
     </section>
   );

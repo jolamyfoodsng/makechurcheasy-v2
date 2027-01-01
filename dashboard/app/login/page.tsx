@@ -37,6 +37,7 @@ export default function Login() {
 }
 
 function LoginInner() {
+  const say = useTranslations();
   const {
     mongoUser,
     loading: authLoading,
@@ -100,17 +101,17 @@ function LoginInner() {
     const errorParam = searchParams.get("error");
     if (errorParam) {
       const errorMessages: Record<string, string> = {
-        google_cancelled: "Google sign-in was cancelled",
-        no_code: "Google sign-in failed — no authorization code received",
-        google_not_configured: "Google sign-in is not configured",
-        token_exchange_failed: "Google sign-in failed — could not complete authentication",
-        no_email: "Google account has no email address",
-        google_auth_failed: "Google sign-in failed. Please try again.",
-        registrations_disabled: "New account registration is currently disabled.",
-        disposable_email: "Please sign up with a permanent email address (temporary email providers aren't allowed).",
-        too_many_signups_ip: "Too many accounts have been created from this network today. Please try again tomorrow or contact support.",
+        google_cancelled: say("ui.googleSignInWasCancelled"),
+        no_code: say("ui.googleSignInFailedNoAuthorizationCode"),
+        google_not_configured: say("ui.googleSignInIsNotConfigured"),
+        token_exchange_failed: say("ui.googleSignInFailedCouldNotComplete"),
+        no_email: say("ui.googleAccountHasNoEmailAddress"),
+        google_auth_failed: say("ui.googleSignInFailedPleaseTryAgain"),
+        registrations_disabled: say("ui.newAccountRegistrationIsCurrentlyDisabled"),
+        disposable_email: say("ui.pleaseSignUpWithAPermanentEmail"),
+        too_many_signups_ip: say("ui.tooManyAccountsHaveBeenCreatedFrom"),
       };
-      setError(errorMessages[errorParam] || `Google sign-in error: ${errorParam}`);
+      setError(errorMessages[errorParam] || say("ui.googleSignInError", { errorParam }));
     }
   }, [searchParams, router]);
 
@@ -175,9 +176,9 @@ function LoginInner() {
         setMigrateEmail(email);
         setMode("migrate");
       } else if (err.message?.includes("Invalid") || err.message?.includes("invalid")) {
-        setError(t("auth.login.invalidCredentials") || "Invalid email or password");
+        setError(t("auth.login.invalidCredentials") || say("ui.invalidEmailOrPassword"));
       } else {
-        setError(err.message || t("common.somethingWentWrong") || "Something went wrong. Please try again.");
+        setError(err.message || t("common.somethingWentWrong") || say("ui.somethingWentWrongPleaseTryAgain"));
       }
     }
   }
@@ -191,7 +192,7 @@ function LoginInner() {
     } catch (err: any) {
       setLoading(false);
       console.error("[auth] Google sign-in error:", err);
-      setError(t("auth.google.failed") || "Google sign-in failed. Please try again.");
+      setError(t("auth.google.failed") || say("ui.googleSignInFailedPleaseTryAgain"));
     }
   }
 
@@ -202,7 +203,7 @@ function LoginInner() {
       const result = await signInWithPasskey();
       if (!result.requiresTwoFactor) router.push(safeCallbackUrl);
     } catch (err: any) {
-      setError(err.message || "Passkey sign-in failed. Try email or Google instead.");
+      setError(err.message || say("ui.passkeySignInFailedTryEmailOr"));
     } finally {
       setLoading(false);
     }
@@ -216,7 +217,7 @@ function LoginInner() {
       await apiSendPasswordResetEmail(email);
       setMode("check-email");
     } catch (err: any) {
-      setError(err.message || t("common.somethingWentWrong") || "Failed to send reset email.");
+      setError(err.message || t("common.somethingWentWrong") || say("ui.failedToSendResetEmail"));
     } finally {
       setForgotPasswordLoading(false);
     }
@@ -231,7 +232,7 @@ function LoginInner() {
       router.push(safeCallbackUrl);
     } catch (err: any) {
       setTwoFactorLoading(false);
-      setTwoFactorError(err.message || t("auth.twoFactor.invalidCode") || "Invalid 2FA code");
+      setTwoFactorError(err.message || t("auth.twoFactor.invalidCode") || say("ui.invalid2faCode"));
       setTwoFactorToken("");
     }
   }
@@ -240,7 +241,7 @@ function LoginInner() {
     e.preventDefault();
     setMigrateError("");
     if (migratePassword.length < 6) {
-      setMigrateError(t("auth.passwordReset.passwordMinLength") || "Password must be at least 6 characters");
+      setMigrateError(t("auth.passwordReset.passwordMinLength") || say("ui.passwordMustBeAtLeast6Characters"));
       return;
     }
     setMigrateLoading(true);
@@ -253,14 +254,14 @@ function LoginInner() {
       const data = await res.json();
       if (!res.ok) {
         setMigrateLoading(false);
-        setMigrateError(data.error || t("auth.migration.failed") || "Migration failed");
+        setMigrateError(data.error || t("auth.migration.failed") || say("ui.migrationFailed2"));
         return;
       }
       setMigrateLoading(false);
       setMode("check-email");
     } catch {
       setMigrateLoading(false);
-      setMigrateError(t("common.somethingWentWrong") || "Something went wrong");
+      setMigrateError(t("common.somethingWentWrong") || say("ui.somethingWentWrong2"));
     }
   }
 
@@ -268,7 +269,7 @@ function LoginInner() {
     e.preventDefault();
     const code = verifyEmailCode.trim();
     if (!code || code.length !== 6) {
-      setVerifyEmailError("Please enter the 6-digit code sent to your email.");
+      setVerifyEmailError(say("ui.pleaseEnterThe6DigitCodeSent"));
       return;
     }
     setVerifyEmailError("");
@@ -278,7 +279,7 @@ function LoginInner() {
       router.push(safeCallbackUrl);
     } catch (err: any) {
       setVerifyEmailLoading(false);
-      setVerifyEmailError(err.message || "Invalid or expired verification code.");
+      setVerifyEmailError(err.message || say("ui.invalidOrExpiredVerificationCode"));
       setVerifyEmailCode("");
     }
   }
@@ -291,7 +292,7 @@ function LoginInner() {
       setVerifyEmailResendTimer(60);
       startResendTimer();
     } catch (err: any) {
-      setVerifyEmailError(err.message || "Failed to resend verification email.");
+      setVerifyEmailError(err.message || say("ui.failedToResendVerificationEmail"));
     }
   }
 
@@ -307,13 +308,13 @@ function LoginInner() {
             <div>
               <h2 className="text-base font-bold text-slate-900 tracking-tight">
                 {useRecoveryCode
-                  ? "Enter Backup Recovery Code"
-                  : (t("auth.twoFactor.enterCode") || "Two-Factor Authentication")}
+                  ? say("ui.enterBackupRecoveryCode")
+                  : (t("auth.twoFactor.enterCode") || say("ui.twoFactorAuthentication"))}
               </h2>
               <p className="text-xs text-slate-500 mt-0.5">
                 {useRecoveryCode
-                  ? "Enter one of your 8-character recovery codes"
-                  : (t("auth.twoFactor.description") || "Enter the 6-digit code from your authenticator app")}
+                  ? say("ui.enterOneOfYour8CharacterRecovery")
+                  : (t("auth.twoFactor.description") || say("ui.enterThe6DigitCodeFromYour"))}
               </p>
             </div>
           </div>
@@ -354,7 +355,7 @@ function LoginInner() {
               className="h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
             >
               {twoFactorLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {twoFactorLoading ? (t("common.verifying") || "Verifying…") : (t("auth.twoFactor.verifyButton") || "Verify and Continue")}
+              {twoFactorLoading ? (t("common.verifying") || say("ui.verifying")) : (t("auth.twoFactor.verifyButton") || say("ui.verifyAndContinue"))}
             </button>
           </form>
 
@@ -369,8 +370,8 @@ function LoginInner() {
               className="text-xs text-blue-600 hover:text-blue-700 font-semibold cursor-pointer transition-colors"
             >
               {useRecoveryCode
-                ? "Use 6-digit authenticator code instead"
-                : "Lost access? Use a backup recovery code"}
+                ? say("ui.use6DigitAuthenticatorCodeInstead")
+                : say("ui.lostAccessUseABackupRecoveryCode")}
             </button>
 
             <button
@@ -384,7 +385,7 @@ function LoginInner() {
               className="text-xs text-slate-500 hover:text-slate-900 transition-colors font-semibold flex items-center gap-1.5 justify-center w-full cursor-pointer"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              {t("auth.forgotPassword.backToSignIn") || "Back to sign in"}
+              {t("auth.forgotPassword.backToSignIn") || say("ui.backToSignIn")}
             </button>
           </div>
         </div>
@@ -401,14 +402,14 @@ function LoginInner() {
             <Mail className="w-7 h-7 text-green-600" />
           </div>
           <h2 className="text-xl font-bold text-slate-900 mb-2">
-            {t("auth.checkEmail.title") || "Check your email"}
+            {t("auth.checkEmail.title") || say("ui.checkYourEmail2")}
           </h2>
           <p className="text-sm text-slate-500 mb-6 leading-relaxed">
-            {t("auth.checkEmail.sentTo") || "We sent instructions to"}<br />
+            {t("auth.checkEmail.sentTo") || say("ui.weSentInstructionsTo")}<br />
             <span className="font-semibold text-slate-900">{email}</span>
           </p>
           <p className="text-xs text-slate-400 mb-6 bg-slate-50 border border-slate-100 rounded-xl p-3">
-            {t("auth.checkEmail.instruction") || "Click the link in the email to proceed. If you don't see it, check your spam folder."}
+            {t("auth.checkEmail.instruction") || say("ui.clickTheLinkInTheEmailTo")}
           </p>
           <button
             type="button"
@@ -421,7 +422,7 @@ function LoginInner() {
             className="w-full h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:bg-blue-800 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
           >
             <ArrowLeft className="w-4 h-4" />
-            {t("auth.checkEmail.backToSignIn") || "Back to sign in"}
+            {t("auth.checkEmail.backToSignIn") || say("ui.backToSignIn")}
           </button>
         </div>
       </AuthCentered>
@@ -435,10 +436,10 @@ function LoginInner() {
         <div className="bg-white rounded-lg border border-slate-300 p-6 sm:p-8">
           <div className="mb-6">
             <h1 className="text-xl font-bold text-slate-900 tracking-tight">
-              {t("auth.forgotPassword.title") || "Reset your password"}
+              {t("auth.forgotPassword.title") || say("ui.resetYourPassword")}
             </h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
-              {t("auth.forgotPassword.description") || "Enter your email address and we'll send you a link to reset your password."}
+              {t("auth.forgotPassword.description") || say("ui.enterYourEmailAddressAndWeLl")}
             </p>
           </div>
 
@@ -452,7 +453,7 @@ function LoginInner() {
           <form onSubmit={handleForgotPassword} className="flex flex-col gap-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                {t("common.email") || "Email"}
+                {t("common.email") || say("ui.email")}
               </label>
               <input
                 type="email"
@@ -469,7 +470,7 @@ function LoginInner() {
               className="mt-1 h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
             >
               {forgotPasswordLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {t("auth.forgotPassword.sendButton") || "Send Reset Link"}
+              {t("auth.forgotPassword.sendButton") || say("ui.sendResetLink")}
             </button>
           </form>
 
@@ -482,7 +483,7 @@ function LoginInner() {
             className="mt-6 text-xs text-slate-500 hover:text-slate-900 transition-colors font-semibold flex items-center gap-1.5 justify-center w-full cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            {t("auth.forgotPassword.backToSignIn") || "Back to sign in"}
+            {t("auth.forgotPassword.backToSignIn") || say("ui.backToSignIn")}
           </button>
         </div>
       </AuthCentered>
@@ -499,8 +500,8 @@ function LoginInner() {
               <ShieldCheck className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 tracking-tight">Verify your email</h2>
-              <p className="text-xs text-slate-500 mt-0.5">We sent a 6-digit code to {email}</p>
+              <h2 className="text-base font-bold text-slate-900 tracking-tight">{say("ui.verifyYourEmail")}</h2>
+              <p className="text-xs text-slate-500 mt-0.5">{say("ui.weSentA6DigitCodeTo", { email })}</p>
             </div>
           </div>
 
@@ -534,19 +535,19 @@ function LoginInner() {
               className="h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
             >
               {verifyEmailLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {verifyEmailLoading ? "Verifying…" : "Verify and Continue"}
+              {verifyEmailLoading ? say("ui.verifying") : say("ui.verifyAndContinue")}
             </button>
           </form>
 
           <div className="mt-5 flex items-center justify-between text-xs text-slate-500">
-            <span>Didn&apos;t receive a code?</span>
+            <span>{say("ui.didnTReceiveACode")}</span>
             <button
               type="button"
               onClick={handleResendVerificationEmail}
               disabled={verifyEmailResendTimer > 0}
               className="font-semibold text-blue-600 hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
             >
-              {verifyEmailResendTimer > 0 ? `Resend in ${verifyEmailResendTimer}s` : "Resend code"}
+              {verifyEmailResendTimer > 0 ? say("ui.resendInS", { verifyEmailResendTimer }) : say("ui.resendCode")}
             </button>
           </div>
 
@@ -559,7 +560,7 @@ function LoginInner() {
             className="mt-6 text-xs text-slate-500 hover:text-slate-900 transition-colors font-semibold flex items-center gap-1.5 justify-center w-full cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to sign in
+            {say("ui.backToSignIn")}
           </button>
         </div>
       </AuthCentered>
@@ -572,9 +573,9 @@ function LoginInner() {
       <AuthCentered>
         <div className="bg-white rounded-lg border border-slate-300 p-6 sm:p-8">
           <div className="mb-6">
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">Account Upgrade Required</h1>
+            <h1 className="text-xl font-bold text-slate-900 tracking-tight">{say("ui.accountUpgradeRequired")}</h1>
             <p className="text-xs sm:text-sm text-slate-500 mt-1 leading-relaxed">
-              We&apos;ve upgraded our security system. We&apos;ll send a verification link to your email to securely set up your upgraded login.
+              {say("ui.weVeUpgradedOurSecuritySystemWe")}
             </p>
           </div>
 
@@ -588,7 +589,7 @@ function LoginInner() {
           <form onSubmit={handleMigrate} className="flex flex-col gap-4">
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                {t("common.email") || "Email"}
+                {t("common.email") || say("ui.email")}
               </label>
               <input
                 type="email"
@@ -599,7 +600,7 @@ function LoginInner() {
             </div>
             <div>
               <label className="mb-1.5 block text-xs font-semibold uppercase tracking-wider text-slate-600">
-                New Password
+                {say("ui.newPassword")}
               </label>
               <input
                 type="password"
@@ -608,7 +609,7 @@ function LoginInner() {
                 required
                 minLength={6}
                 className="h-11 w-full rounded-xl border border-slate-200 bg-white px-3.5 text-sm text-slate-900 outline-none transition-all placeholder:text-slate-400 focus:border-blue-600 focus:ring-4 focus:ring-blue-600/10"
-                placeholder="Choose a new password"
+                placeholder={say("ui.chooseANewPassword")}
               />
             </div>
             <button
@@ -617,7 +618,7 @@ function LoginInner() {
               className="mt-1 h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
             >
               {migrateLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              Send Upgrade Link
+              {say("ui.sendUpgradeLink")}
             </button>
           </form>
 
@@ -630,7 +631,7 @@ function LoginInner() {
             className="mt-6 text-xs text-slate-500 hover:text-slate-900 transition-colors font-semibold flex items-center gap-1.5 justify-center w-full cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to sign in
+            {say("ui.backToSignIn")}
           </button>
         </div>
       </AuthCentered>
@@ -641,8 +642,8 @@ function LoginInner() {
   return (
     <AuthCentered>
       <div className="mb-8 text-center">
-        <h1 className="text-4xl font-extrabold tracking-tight text-slate-950 sm:text-5xl">Welcome back</h1>
-        <p className="mt-3 text-base text-slate-600 sm:text-lg">Sign in to your MakeChurchEazy account.</p>
+        <h1 className="text-4xl font-extrabold tracking-tight text-slate-950 sm:text-5xl">{say("ui.welcomeBack2")}</h1>
+        <p className="mt-3 text-base text-slate-600 sm:text-lg">{say("ui.signInToYourMakechurcheazyAccount")}</p>
       </div>
 
       {error && (
@@ -655,7 +656,7 @@ function LoginInner() {
       <form onSubmit={handleLogin} className="flex flex-col gap-5">
         <div>
           <label htmlFor="login-email" className="mb-2 block text-base font-semibold text-slate-950">
-            Email address
+            {say("ui.emailAddress")}
           </label>
           <input
             id="login-email"
@@ -671,7 +672,7 @@ function LoginInner() {
         <div>
           <div className="mb-2 flex items-center justify-between gap-3">
             <label htmlFor="login-password" className="block text-base font-semibold text-slate-950">
-              {t("common.password") || "Password"}
+              {t("common.password") || say("ui.password")}
             </label>
             <button
               type="button"
@@ -681,7 +682,7 @@ function LoginInner() {
               }}
               className="cursor-pointer text-sm font-semibold text-blue-600 hover:underline"
             >
-              {t("auth.login.forgotPassword") || "Forgot password?"}
+              {t("auth.login.forgotPassword") || say("ui.forgotPassword")}
             </button>
           </div>
           <div className="relative">
@@ -698,10 +699,10 @@ function LoginInner() {
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? say("ui.hidePassword") : say("ui.showPassword")}
               className="absolute inset-y-0 right-0 cursor-pointer rounded-r-lg px-4 text-sm font-medium text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
             >
-              {showPassword ? "Hide" : "Show"}
+              {showPassword ? say("ui.hide") : say("ui.show")}
             </button>
           </div>
         </div>
@@ -711,35 +712,32 @@ function LoginInner() {
           className="mt-1 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-blue-600 text-base font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50"
         >
           {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {loading ? (t("auth.login.loading") || "Signing in…") : "Sign in"}
+          {loading ? (t("auth.login.loading") || say("ui.signingIn")) : say("ui.signIn2")}
         </button>
       </form>
 
       <div className="my-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-slate-300" />
-        <span className="text-sm text-slate-600">or</span>
+        <span className="text-sm text-slate-600">{say("ui.or")}</span>
         <div className="h-px flex-1 bg-slate-300" />
       </div>
 
       <div className="flex flex-col gap-3">
         <button type="button" onClick={handleGoogleSignIn} disabled={loading} className="flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white text-base font-semibold text-slate-950 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">
           <GoogleLogo />
-          {t("auth.google.continueWith") || "Continue with Google"}
+          {t("auth.google.continueWith") || say("ui.continueWithGoogle")}
         </button>
         <button type="button" onClick={handlePasskeySignIn} disabled={loading} className="flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white text-base font-semibold text-slate-950 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">
-          Sign in with a passkey
+          {say("ui.signInWithAPasskey")}
         </button>
       </div>
 
       <p className="mt-8 text-center text-base text-slate-600">
-        New to MakeChurchEazy?{" "}
-        <Link href="/signup" className="font-semibold text-blue-600 hover:underline">
-          Create an account
-        </Link>
+        {say.rich("ui.newToMakechurcheazyCreateAnAccount", { c1: (chunks) => <Link href="/signup" className="font-semibold text-blue-600 hover:underline">{chunks}</Link> })}
       </p>
       <p className="mt-5 text-center">
         <Link href="/downloads" className="text-base text-blue-600 underline underline-offset-4 hover:text-blue-700">
-          Download Studio
+          {say("ui.downloadStudio")}
         </Link>
       </p>
     </AuthCentered>

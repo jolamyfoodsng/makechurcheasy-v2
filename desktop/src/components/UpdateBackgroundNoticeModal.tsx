@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   useUpdateDownload,
   updateDownloadManager,
@@ -13,6 +14,7 @@ function formatBytes(bytes: number): string {
 }
 
 export default function UpdateBackgroundNoticeModal() {
+  const { t: tr } = useTranslation();
   const { showBackgroundNotice, progress, version } = useUpdateDownload();
 
   if (!showBackgroundNotice) return null;
@@ -22,31 +24,29 @@ export default function UpdateBackgroundNoticeModal() {
       tone="info"
       zIndex={100000}
       icon={<CloudDownload size={26} />}
-      title="Your update will continue downloading"
+      title={tr("ui.yourUpdateWillContinueDownloading")}
       onClose={() => updateDownloadManager.closeBackgroundNotice()}
       extra={
         <ModalProgress
-          label={`MakeChurchEazy ${version ? `v${version}` : "Update"}`}
+          label={tr("ui.makechurcheazy3", { value: version ? `v${version}` : tr("ui.update") })}
           value={`${progress.percent}%${progress.contentLength > 0 ? ` (${formatBytes(progress.downloaded)} / ${formatBytes(progress.contentLength)})` : ""}`}
           percent={progress.percent}
         />
       }
-      hint="You can check live progress at any time in the banner pinned at the top of your screen, or under Settings > About."
+      hint={tr("ui.youCanCheckLiveProgressAtAny")}
       actions={[
         {
-          label: "View Download",
+          label: tr("ui.viewDownload"),
           variant: "ghost",
           onClick: () => {
             updateDownloadManager.closeBackgroundNotice();
             updateDownloadManager.openModal();
           },
         },
-        { label: "Got It", variant: "primary", onClick: () => updateDownloadManager.closeBackgroundNotice() },
+        { label: tr("ui.gotIt2"), variant: "primary", onClick: () => updateDownloadManager.closeBackgroundNotice() },
       ]}
     >
-      MakeChurchEazy is downloading the update in the background so you can continue
-      working without disruption. MakeChurchEazy will not restart on its own: when the
-      download finishes you can restart, or it will install the next time you close the app.
+      {tr("ui.makechurcheazyIsDownloadingTheUpdateInThe")}
     </ModalDialog>
   );
 }

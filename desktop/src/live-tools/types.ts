@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 export type LiveToolMoment = "pre-service" | "live-service" | "emergency" | "post-service";
 
 export type LiveToolKind =
@@ -56,14 +57,14 @@ export interface LiveToolOverlayPayload {
 
 export const LIVE_TOOL_MOMENT_LABELS: Record<LiveToolMoment, string> = {
   "pre-service": "Pre-Service",
-  "live-service": "Live Service",
+  get "live-service"() { return i18n.t("ui.liveService"); },
   emergency: "Emergency",
   "post-service": "Post-Service",
 };
 
 export const LIVE_TOOL_MOMENT_DESCRIPTIONS: Record<LiveToolMoment, string> = {
-  "pre-service": "Get the room and stream ready before service starts.",
-  "live-service": "Fast overlays and scene helpers while service is active.",
-  emergency: "One-tap safety screens for pressure moments.",
-  "post-service": "Close the stream with giving, thank-you, and outro screens.",
+  get "pre-service"() { return i18n.t("ui.getTheRoomAndStreamReadyBefore"); },
+  get "live-service"() { return i18n.t("ui.fastOverlaysAndSceneHelpersWhileService"); },
+  get emergency() { return i18n.t("ui.oneTapSafetyScreensForPressureMoments"); },
+  get "post-service"() { return i18n.t("ui.closeTheStreamWithGivingThankYou"); },
 };

@@ -1,5 +1,8 @@
 "use client";
 
+import { localizeQuestions } from "@/i18n/content";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import type { LucideIcon } from "lucide-react";
 import { ArrowRight, BookOpen, Cast, Check, ChevronDown, Download, Film, Menu, Mic, Music2, Pause, Play, Timer, X } from "lucide-react";
 import Link from "next/link";
@@ -12,11 +15,12 @@ const DEMO_ID = "xaxjdEGEr0o";
 
 /** One download label, detected once, used by every download button on the page. */
 function useDownloadLabel() {
-  const [label, setLabel] = useState("Download free");
+  const say = useTranslations();
+  const [label, setLabel] = useState(say("ui.downloadFree"));
   useEffect(() => {
     const ua = navigator.userAgent;
-    if (/Windows/i.test(ua)) setLabel("Download for Windows");
-    else if (/Macintosh|Mac OS/i.test(ua)) setLabel("Download for macOS");
+    if (/Windows/i.test(ua)) setLabel(say("ui.downloadForWindows"));
+    else if (/Macintosh|Mac OS/i.test(ua)) setLabel(say("ui.downloadForMacos"));
   }, []);
   return label;
 }
@@ -32,6 +36,7 @@ function DownloadButton({ className }: { className?: string }) {
 
 /** The hero loop. It can be paused, and it stays still when the visitor prefers reduced motion. */
 function HeroVideo() {
+  const say = useTranslations();
   const ref = useRef<HTMLVideoElement>(null);
   const [playing, setPlaying] = useState(true);
 
@@ -51,19 +56,20 @@ function HeroVideo() {
 
   return (
     <div className={styles.heroVideo}>
-      <video ref={ref} autoPlay muted loop playsInline preload="metadata" poster="/homepage/new-landing/hero-poster.jpg" aria-label="MakeChurchEazy sending Bible verses to the stream in OBS">
+      <video ref={ref} autoPlay muted loop playsInline preload="metadata" poster="/homepage/new-landing/hero-poster.jpg" aria-label={say("ui.makechurcheazySendingBibleVersesToTheStream")}>
         <source src="/homepage/new-landing/hero-loop.mp4" type="video/mp4" />
         <source src="/homepage/new-landing/hero-loop.webm" type="video/webm" />
       </video>
       <button type="button" className={styles.videoToggle} onClick={toggle} aria-pressed={!playing}>
         {playing ? <Pause size={16} aria-hidden="true" /> : <Play size={16} aria-hidden="true" />}
-        {playing ? "Pause video" : "Play video"}
+        {playing ? say("ui.pauseVideo") : say("ui.playVideo2")}
       </button>
     </div>
   );
 }
 
 function Header() {
+  const say = useTranslations();
   const [open, setOpen] = useState(false);
   useEffect(() => {
     if (!open) return;
@@ -77,97 +83,98 @@ function Header() {
   const links = (
     <>
       <a href="#verse-ai">Verse AI</a>
-      <Link href="/features">Features</Link>
-      <a href="#how-it-works">Auto scenes</a>
-      <Link href="/pricing">Pricing</Link>
-      <Link href="/docs">Docs</Link>
+      <Link href="/features">{say("ui.features")}</Link>
+      <a href="#how-it-works">{say("ui.autoScenes")}</a>
+      <Link href="/pricing">{say("ui.pricing")}</Link>
+      <Link href="/docs">{say("ui.docs")}</Link>
     </>
   );
 
   return (
     <header className={styles.header}>
       <div className={styles.headerInner}>
-        <Link href="/" className={styles.brand} aria-label="MakeChurchEazy home">
+        <Link href="/" className={styles.brand} aria-label={say("ui.makechurcheazyHome")}>
           <img src="/homepage/logo.webp" alt="" width="36" height="36" />
           <span>MakeChurchEazy</span>
         </Link>
-        <nav className={styles.nav} aria-label="Main navigation">{links}</nav>
+        <nav className={styles.nav} aria-label={say("ui.mainNavigation")}>{links}</nav>
         <div className={styles.headerActions}>
-          <Link className={styles.login} href="/login">Log in</Link>
-          <Link className={`${styles.button} ${styles.buttonPrimary} ${styles.headerDownload}`} href="/download"><Download size={16} aria-hidden="true" /> Download</Link>
-          <button id="nl-menu-toggle" type="button" className={styles.menuToggle} aria-label={open ? "Close navigation" : "Open navigation"} aria-expanded={open} aria-controls="nl-mobile-menu" onClick={() => setOpen(!open)}>
+          <Link className={styles.login} href="/login">{say("ui.logIn")}</Link>
+          <Link className={`${styles.button} ${styles.buttonPrimary} ${styles.headerDownload}`} href="/download"><Download size={16} aria-hidden="true" /> {say("ui.download")}</Link>
+          <button id="nl-menu-toggle" type="button" className={styles.menuToggle} aria-label={open ? say("ui.closeNavigation") : say("ui.openNavigation")} aria-expanded={open} aria-controls="nl-mobile-menu" onClick={() => setOpen(!open)}>
             {open ? <X size={22} aria-hidden="true" /> : <Menu size={22} aria-hidden="true" />}
           </button>
         </div>
       </div>
-      {open && <nav id="nl-mobile-menu" className={styles.mobileNav} aria-label="Mobile navigation" onClick={() => setOpen(false)}>{links}<Link href="/login">Log in</Link></nav>}
+      {open && <nav id="nl-mobile-menu" className={styles.mobileNav} aria-label={say("ui.mobileNavigation")} onClick={() => setOpen(false)}>{links}<Link href="/login">{say("ui.logIn")}</Link></nav>}
     </header>
   );
 }
 
-const features: { icon: LucideIcon; title: string; text: string; featured?: boolean; link?: { href: string; text: string } }[] = [
+const features = (say: Translate): { icon: LucideIcon; title: string; text: string; featured?: boolean; link?: { href: string; text: string } }[] => [
   {
     icon: Mic,
     title: "Verse AI",
-    text: "Listens to the sermon, hears a Bible reference and suggests the verse. Your operator sends it to OBS in one click.",
+    text: say("ui.listensToTheSermonHearsABible"),
     featured: true,
-    link: { href: "/features/voice-bible", text: "See Verse AI in action" },
+    link: { href: "/features/voice-bible", text: say("ui.seeVerseAiInAction") },
   },
   {
     icon: BookOpen,
     title: "Bible",
-    text: "Over 1,000 Bible versions in 250+ languages, including NIV, NKJV, NLT, MSG and TPT. Compare translations and send verses to OBS full screen or as a lower third. Free includes 5 versions, paid plans unlock them all.",
+    text: say("ui.over1000BibleVersionsIn250"),
   },
   {
     icon: Music2,
-    title: "Worship",
-    text: "Keep every song in one library and follow the worship team line by line from your OBS workspace. Import from EasyWorship or ProPresenter.",
+    title: say("ui.worship"),
+    text: say("ui.keepEverySongInOneLibraryAnd2"),
   },
   {
     icon: Film,
-    title: "Media",
-    text: "Put pictures, videos and slides on your livestream from the same OBS workspace, or on your room screen.",
+    title: say("ui.media"),
+    text: say("ui.putPicturesVideosAndSlidesOnYour"),
   },
   {
     icon: Timer,
-    title: "Countdowns",
-    text: "Count down to the start of service, show a clock and run announcements along the bottom of the stream.",
+    title: say("ui.countdowns"),
+    text: say("ui.countDownToTheStartOfService"),
   },
   {
     icon: Cast,
-    title: "Broadcast and multistream",
-    text: "From OBS, go live on YouTube, Facebook and TikTok at the same time, or to any custom streaming address, with no extra plugin. Multistream hours depend on your plan.",
+    title: say("ui.broadcastAndMultistream"),
+    text: say("ui.fromObsGoLiveOnYoutubeFacebook"),
   },
 ];
 
-const steps = [
-  { title: "Choose what to show", text: "Pick a Bible verse, a song, a picture, a countdown or a speaker name." },
-  { title: "MakeChurchEazy builds the scene for you", text: "It creates the scene and the source in OBS. You never add them by hand." },
-  { title: "Everything stays in sync", text: "Change something in MakeChurchEazy and OBS updates straight away." },
+const steps = (say: Translate) => [
+  { title: say("ui.chooseWhatToShow"), text: say("ui.pickABibleVerseASongA") },
+  { title: say("ui.makechurcheazyBuildsTheSceneForYou"), text: say("ui.itCreatesTheSceneAndTheSource") },
+  { title: say("ui.everythingStaysInSync"), text: say("ui.changeSomethingInMakechurcheazyAndObsUpdates") },
 ];
 
 type FaqItem = { q: string; a: string; link?: { href: string; text: string } };
-const fromFaq = (q: string, override?: Partial<FaqItem>): FaqItem | null => {
-  const base = homepageFaq.find((item) => item.q === q);
+const fromFaq = (say: Translate, q: string, override?: Partial<FaqItem>): FaqItem | null => {
+  const index = homepageFaq.findIndex((item) => item.q === q);
+  const base = localizeQuestions(say, "faq", homepageFaq)[index];
   return base ? { q: base.q, a: base.a, ...override } : null;
 };
-const faq: FaqItem[] = [
-  fromFaq("Can our volunteers use it?"),
+const faq = (say: Translate): FaqItem[] => [
+  fromFaq(say, "Can our volunteers use it?"),
   {
-    q: "Does it work with vMix?",
-    a: "Yes. MakeChurchEazy works with vMix as well as OBS Studio, and Studio mode covers churches that use neither.",
+    q: say("ui.doesItWorkWithVmix"),
+    a: say("ui.yesMakechurcheazyWorksWithVmixAsWell"),
   },
-  fromFaq("Do I need to create OBS scenes and sources myself?", {
-    a: "On paid plans, MakeChurchEazy creates and manages the OBS scenes and sources for you. On the Free plan you paste one presentation link into OBS once (OBS calls this a Browser Source).",
+  fromFaq(say, "Do I need to create OBS scenes and sources myself?", {
+    a: say("ui.onPaidPlansMakechurcheazyCreatesAndManages"),
   }),
-  fromFaq("Can I import my songs from EasyWorship or ProPresenter?"),
-  fromFaq("Can I show Bible verses on a projector or TV without OBS?"),
-  fromFaq("Can MakeChurchEazy find Bible verses while the pastor is speaking?"),
-  fromFaq("Do all features require an internet connection?"),
+  fromFaq(say, "Can I import my songs from EasyWorship or ProPresenter?"),
+  fromFaq(say, "Can I show Bible verses on a projector or TV without OBS?"),
+  fromFaq(say, "Can MakeChurchEazy find Bible verses while the pastor is speaking?"),
+  fromFaq(say, "Do all features require an internet connection?"),
   {
-    q: "What do I need to run it?",
-    a: "MakeChurchEazy runs on Mac and Windows. The download page lists the system requirements for each.",
-    link: { href: "/download", text: "See the system requirements" },
+    q: say("ui.whatDoINeedToRunIt"),
+    a: say("ui.makechurcheazyRunsOnMacAndWindowsThe"),
+    link: { href: "/download", text: say("ui.seeTheSystemRequirements") },
   },
 ].filter((item): item is FaqItem => Boolean(item));
 
@@ -187,12 +194,13 @@ function Plans() {
 }
 
 function PlansBody({ initialCountryCode, detecting }: { initialCountryCode: string | null; detecting: boolean }) {
+  const say = useTranslations();
   const { pricing, formatPrice, plans } = usePricingData(initialCountryCode);
   const shown = plans;
   return (
     <section className={styles.plansSection} id="plans" aria-labelledby="plans-heading">
       <div className={styles.container}>
-        <h2 id="plans-heading" className={styles.h2}>Start free. Add more when your team needs it.</h2>
+        <h2 id="plans-heading" className={styles.h2}>{say("ui.startFreeAddMoreWhenYourTeam")}</h2>
         <div className={styles.plans}>
           {shown.map((plan) => {
             const index = plans.findIndex((p) => p.id === plan.id);
@@ -203,21 +211,21 @@ function PlansBody({ initialCountryCode, detecting }: { initialCountryCode: stri
               <article key={plan.id} className={`${styles.plan} ${featured ? styles.planFeatured : ""}`}>
                 <div className={styles.planHead}>
                   <h3>{plan.name}</h3>
-                  {featured && <span className={styles.badge}>For growing teams</span>}
+                  {featured && <span className={styles.badge}>{say("ui.forGrowingTeams")}</span>}
                 </div>
                 <p className={styles.price} aria-live="polite" aria-busy={detecting}>
                   {detecting ? (
-                    <span className={styles.priceWait}>Checking prices for your country…</span>
+                    <span className={styles.priceWait}>{say("ui.checkingPricesForYourCountry")}</span>
                   ) : (
                     <>
                       <strong>{formatPrice(index)}</strong>
-                      <span> {pricing.currency} / month</span>
+                      <span> {say("ui.month4", { currency: pricing.currency })}</span>
                     </>
                   )}
                 </p>
                 <p className={styles.planAudience}>{plan.audience}</p>
                 <Link href={isFree ? "/download" : plan.href} className={`${styles.button} ${featured ? styles.buttonPrimary : styles.buttonOutline}`}>
-                  {isFree ? "Download free" : plan.cta} <ArrowRight size={16} aria-hidden="true" />
+                  {isFree ? say("ui.downloadFree") : plan.cta} <ArrowRight size={16} aria-hidden="true" />
                 </Link>
                 {inherits && <p className={styles.inherits}>{inherits}</p>}
                 <ul className={styles.highlights}>
@@ -230,20 +238,21 @@ function PlansBody({ initialCountryCode, detecting }: { initialCountryCode: stri
           })}
         </div>
         <ul className={styles.planNotes}>
-          <li><Check size={18} aria-hidden="true" /><span>Lower thirds are limited on Free and unlimited from Basic.</span></li>
-          <li><Check size={18} aria-hidden="true" /><span>EasyWorship and ProPresenter import is free on every plan.</span></li>
-          <li><Check size={18} aria-hidden="true" /><span>The mobile control app comes with Growth, so a pastor or roving volunteer can run slides from a phone.</span></li>
+          <li><Check size={18} aria-hidden="true" /><span>{say("ui.lowerThirdsAreLimitedOnFreeAnd")}</span></li>
+          <li><Check size={18} aria-hidden="true" /><span>{say("ui.easyworshipAndPropresenterImportIsFreeOn")}</span></li>
+          <li><Check size={18} aria-hidden="true" /><span>{say("ui.theMobileControlAppComesWithGrowth")}</span></li>
         </ul>
         <p className={styles.planLinks}>
-          <Link href="/pricing" className={styles.textLink}>Compare every feature <ArrowRight size={16} aria-hidden="true" /></Link>
+          <Link href="/pricing" className={styles.textLink}>{say("ui.compareEveryFeature")} <ArrowRight size={16} aria-hidden="true" /></Link>
         </p>
-        <p className={styles.priceNote}>Prices are shown for your country.</p>
+        <p className={styles.priceNote}>{say("ui.pricesAreShownForYourCountry")}</p>
       </div>
     </section>
   );
 }
 
 export default function NewLanding() {
+  const say = useTranslations();
   const [demoOpen, setDemoOpen] = useState(false);
   const [demoLoaded, setDemoLoaded] = useState(false);
   const dialogRef = useRef<HTMLDialogElement>(null);
@@ -259,28 +268,28 @@ export default function NewLanding() {
 
   return (
     <div className={styles.page}>
-      <a className={styles.skip} href="#main">Skip to content</a>
+      <a className={styles.skip} href="#main">{say("ui.skipToContent")}</a>
       <Header />
 
       <main id="main">
         <section className={styles.hero} aria-labelledby="hero-heading">
           <div className={`${styles.container} ${styles.heroGrid}`}>
             <div className={styles.heroCopy}>
-              <h1 id="hero-heading">Bible, lyrics and lower thirds. On your stream and in the room.</h1>
+              <h1 id="hero-heading">{say("ui.bibleLyricsAndLowerThirdsOnYour2")}</h1>
               <p className={styles.lead}>
-                Church presentation software that works with the streaming programs churches use, OBS Studio and vMix, or sends everything straight to a projector or TV. Verse AI listens to the sermon and finds each verse for you. Lower thirds are the name and verse bars across the bottom of the screen.
+                {say("ui.churchPresentationSoftwareThatWorksWithThe")}
               </p>
               <div className={styles.actions}>
                 <DownloadButton />
                 <button type="button" className={`${styles.button} ${styles.buttonOutline}`} onClick={() => { setDemoLoaded(false); setDemoOpen(true); }}>
-                  <Play size={16} fill="currentColor" aria-hidden="true" /> Watch demo
+                  <Play size={16} fill="currentColor" aria-hidden="true" /> {say("ui.watchDemo")}
                 </button>
               </div>
               <ul className={styles.reassure}>
-                <li>Free plan available</li>
-                <li>Works with OBS Studio and vMix</li>
-                <li>Mac and Windows</li>
-                <li>Local Bible and lyrics work offline after setup</li>
+                <li>{say("ui.freePlanAvailable")}</li>
+                <li>{say("ui.worksWithObsStudioAndVmix")}</li>
+                <li>{say("ui.macAndWindows")}</li>
+                <li>{say("ui.localBibleAndLyricsWorkOfflineAfter")}</li>
               </ul>
             </div>
             <HeroVideo />
@@ -290,34 +299,34 @@ export default function NewLanding() {
         <section className={styles.dark} id="verse-ai" aria-labelledby="verse-ai-heading">
           <div className={`${styles.container} ${styles.verseGrid}`}>
             <div className={styles.verseCopy}>
-              <h2 id="verse-ai-heading" className={styles.h2}>Verse AI finds the verse while the pastor is still speaking.</h2>
+              <h2 id="verse-ai-heading" className={styles.h2}>{say("ui.verseAiFindsTheVerseWhileThe")}</h2>
               <p>
-                It listens to the sermon and hears a Bible reference when it is spoken. It suggests the matching verse inside MakeChurchEazy, and your operator checks it and sends it to the screen in one click.
+                {say("ui.itListensToTheSermonAndHears")}
               </p>
-              <p className={styles.fine}>Verse AI needs an internet connection and AI credits from your plan.</p>
-              <Link href="/features/voice-bible" className={`${styles.button} ${styles.buttonLight}`}>See Verse AI in action <ArrowRight size={16} aria-hidden="true" /></Link>
+              <p className={styles.fine}>{say("ui.verseAiNeedsAnInternetConnectionAnd")}</p>
+              <Link href="/features/voice-bible" className={`${styles.button} ${styles.buttonLight}`}>{say("ui.seeVerseAiInAction")} <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
             <figure className={styles.example}>
               <div className={styles.heard}>
-                <p className={styles.exampleLabel}>Heard in the sermon</p>
-                <p className={styles.heardText}>&ldquo;&hellip;and if you turn with me to Hebrews chapter two, verse seven&hellip;&rdquo;</p>
+                <p className={styles.exampleLabel}>{say("ui.heardInTheSermon")}</p>
+                <p className={styles.heardText}>{say("ui.andIfYouTurnWithMeTo")}</p>
               </div>
               <div className={styles.suggested}>
-                <p className={styles.exampleLabel}>Suggested verse</p>
-                <p className={styles.suggestedRef}>Hebrews 2:7 (KJV)</p>
-                <p className={styles.suggestedText}>Thou madest him a little lower than the angels; thou crownedst him with glory and honour, and didst set him over the works of thy hands.</p>
+                <p className={styles.exampleLabel}>{say("ui.suggestedVerse")}</p>
+                <p className={styles.suggestedRef}>{say("ui.hebrews27Kjv")}</p>
+                <p className={styles.suggestedText}>{say("ui.thouMadestHimALittleLowerThan")}</p>
               </div>
-              <figcaption>An example of what Verse AI suggests. Your operator checks it before it goes on the screen.</figcaption>
+              <figcaption>{say("ui.anExampleOfWhatVerseAiSuggests")}</figcaption>
             </figure>
           </div>
         </section>
 
         <section className={styles.section} id="overview" aria-labelledby="outputs-heading">
           <div className={styles.container}>
-            <h2 id="outputs-heading" className={styles.h2}>Everything you need, all inside OBS.</h2>
-            <p className={styles.sectionLead}>MakeChurchEazy docks right into OBS Studio, so your team runs the whole service from one window.</p>
+            <h2 id="outputs-heading" className={styles.h2}>{say("ui.everythingYouNeedAllInsideObs")}</h2>
+            <p className={styles.sectionLead}>{say("ui.makechurcheazyDocksRightIntoObsStudioSo")}</p>
             <ul className={styles.cards}>
-              {features.map(({ icon: Icon, title, text, featured, link }) => (
+              {features(say).map(({ icon: Icon, title, text, featured, link }) => (
                 <li key={title} className={`${styles.card} ${featured ? styles.cardFeatured : ""}`}>
                   <div className={styles.cardHead}>
                     <span className={styles.cardIcon}><Icon size={22} aria-hidden="true" /></span>
@@ -329,9 +338,9 @@ export default function NewLanding() {
               ))}
             </ul>
             <div className={styles.studio} id="studio-mode">
-              <h3>No OBS or vMix? Use MakeChurchEazy Studio mode.</h3>
-              <p>MakeChurchEazy&rsquo;s own Studio mode sends the same scripture, lyrics, pictures and video straight to a projector, TV or second screen in the room, from the same app and song library. Open it in the MakeChurchEazy app. Features vary by plan.</p>
-              <Link href="/features" className={styles.textLink}>See all features <ArrowRight size={16} aria-hidden="true" /></Link>
+              <h3>{say("ui.noObsOrVmixUseMakechurcheazyStudio")}</h3>
+              <p>{say("ui.makechurcheazySOwnStudioModeSendsThe")}</p>
+              <Link href="/features" className={styles.textLink}>{say("ui.seeAllFeatures")} <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
           </div>
         </section>
@@ -339,19 +348,19 @@ export default function NewLanding() {
         <section className={`${styles.section} ${styles.tint}`} id="how-it-works" aria-labelledby="how-heading">
           <div className={`${styles.container} ${styles.howGrid}`}>
             <div>
-              <h2 id="how-heading" className={styles.h2}>Never build a scene or add a source in OBS again.</h2>
-              <p className={styles.sectionLead}>MakeChurchEazy creates and updates your OBS scenes and sources for you, so there is nothing to set up before Sunday.</p>
+              <h2 id="how-heading" className={styles.h2}>{say("ui.neverBuildASceneOrAddA")}</h2>
+              <p className={styles.sectionLead}>{say("ui.makechurcheazyCreatesAndUpdatesYourObsScenes")}</p>
               <ol className={styles.steps}>
-                {steps.map((s, i) => (
+                {steps(say).map((s, i) => (
                   <li key={s.title}>
                     <span className={styles.stepNum} aria-hidden="true">{i + 1}</span>
                     <div><h3>{s.title}</h3><p>{s.text}</p></div>
                   </li>
                 ))}
               </ol>
-              <p className={styles.planNote}>Automatic scenes and sources come with Basic and Growth. On the Free plan you paste one link into OBS once. <Link href="/pricing">Compare plans</Link></p>
+              <p className={styles.planNote}>{say.rich("ui.automaticScenesAndSourcesComeWithBasic", { c1: (chunks) => <Link href="/pricing">{chunks}</Link> })}</p>
             </div>
-            <img className={styles.obsShot} src="/homepage/obs.webp" alt="OBS Studio with the MakeChurchEazy panel built into the same window and a Bible verse on the preview" width="1269" height="768" loading="lazy" />
+            <img className={styles.obsShot} src="/homepage/obs.webp" alt={say("ui.obsStudioWithTheMakechurcheazyPanelBuilt")} width="1269" height="768" loading="lazy" />
           </div>
         </section>
 
@@ -360,11 +369,11 @@ export default function NewLanding() {
         <section className={styles.section} id="faq" aria-labelledby="faq-heading">
           <div className={`${styles.container} ${styles.faqGrid}`}>
             <div>
-              <h2 id="faq-heading" className={styles.h2}>Before you download.</h2>
-              <Link href="/support" className={styles.textLink}>Visit support <ArrowRight size={16} aria-hidden="true" /></Link>
+              <h2 id="faq-heading" className={styles.h2}>{say("ui.beforeYouDownload")}</h2>
+              <Link href="/support" className={styles.textLink}>{say("ui.visitSupport")} <ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
             <div className={styles.faqList}>
-              {faq.map((item) => (
+              {faq(say).map((item) => (
                 <details key={item.q}>
                   <summary>{item.q}<ChevronDown size={20} aria-hidden="true" /></summary>
                   <p>{item.a}{item.link && <> <Link href={item.link.href}>{item.link.text}</Link>.</>}</p>
@@ -376,46 +385,46 @@ export default function NewLanding() {
 
         <section className={styles.final} aria-labelledby="final-heading">
           <div className={styles.container}>
-            <h2 id="final-heading">For the people behind the service.</h2>
-            <p>Volunteers and media teams carry Sunday. MakeChurchEazy gives them one calm place to run the Bible, the songs, Verse AI and the stream.</p>
+            <h2 id="final-heading">{say("ui.forThePeopleBehindTheService3")}</h2>
+            <p>{say("ui.volunteersAndMediaTeamsCarrySundayMakechurcheazy")}</p>
             <DownloadButton className={styles.buttonOnDark} />
-            <p className={styles.finalNote}>Free plan available &middot; Mac and Windows</p>
+            <p className={styles.finalNote}>{say("ui.freePlanAvailableMacAndWindows")}</p>
           </div>
         </section>
       </main>
 
       <footer className={styles.footer}>
         <div className={`${styles.container} ${styles.footerInner}`}>
-          <Link href="/" className={styles.brand} aria-label="MakeChurchEazy home">
+          <Link href="/" className={styles.brand} aria-label={say("ui.makechurcheazyHome")}>
             <img src="/homepage/logo-light.webp" alt="" width="32" height="32" />
             <span>MakeChurchEazy</span>
           </Link>
-          <nav aria-label="Footer navigation">
-            <Link href="/features">Features</Link>
-            <Link href="/pricing">Pricing</Link>
-            <Link href="/download">Download</Link>
-            <Link href="/docs">Docs</Link>
-            <Link href="/blog">Blog</Link>
-            <Link href="/tutorials">Tutorials</Link>
-            <Link href="/support">Support</Link>
-            <Link href="/about">About</Link>
-            <Link href="/contact">Contact</Link>
+          <nav aria-label={say("ui.footerNavigation")}>
+            <Link href="/features">{say("ui.features")}</Link>
+            <Link href="/pricing">{say("ui.pricing")}</Link>
+            <Link href="/download">{say("ui.download")}</Link>
+            <Link href="/docs">{say("ui.docs")}</Link>
+            <Link href="/blog">{say("ui.blog")}</Link>
+            <Link href="/tutorials">{say("ui.tutorials")}</Link>
+            <Link href="/support">{say("ui.support")}</Link>
+            <Link href="/about">{say("ui.about2")}</Link>
+            <Link href="/contact">{say("ui.contact")}</Link>
           </nav>
-          <p>&copy; {new Date().getFullYear()} MakeChurchEazy.</p>
+          <p>{say("ui.makechurcheazy2", { value: new Date().getFullYear() })}</p>
         </div>
       </footer>
 
       {demoOpen && (
         <dialog ref={dialogRef} className={styles.dialog} aria-labelledby="demo-title" onCancel={() => setDemoOpen(false)} onClose={() => setDemoOpen(false)} onClick={(e) => { if (e.target === e.currentTarget) setDemoOpen(false); }}>
           <div className={styles.dialogHeader}>
-            <h2 id="demo-title">MakeChurchEazy in action</h2>
-            <button type="button" aria-label="Close demo" onClick={() => setDemoOpen(false)} autoFocus><X size={22} aria-hidden="true" /></button>
+            <h2 id="demo-title">{say("ui.makechurcheazyInAction")}</h2>
+            <button type="button" aria-label={say("ui.closeDemo")} onClick={() => setDemoOpen(false)} autoFocus><X size={22} aria-hidden="true" /></button>
           </div>
           <div className={styles.dialogVideo}>
-            {!demoLoaded && <p className={styles.dialogLoading}>Loading the walkthrough…</p>}
-            <iframe src={`https://www.youtube-nocookie.com/embed/${DEMO_ID}?autoplay=1&playsinline=1&rel=0`} title="MakeChurchEazy product demo" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen onLoad={() => setDemoLoaded(true)} />
+            {!demoLoaded && <p className={styles.dialogLoading}>{say("ui.loadingTheWalkthrough")}</p>}
+            <iframe src={`https://www.youtube-nocookie.com/embed/${DEMO_ID}?autoplay=1&playsinline=1&rel=0`} title={say("ui.makechurcheazyProductDemo")} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen onLoad={() => setDemoLoaded(true)} />
           </div>
-          <p className={styles.dialogFoot}>Trouble playing? <a href={`https://www.youtube.com/watch?v=${DEMO_ID}`} target="_blank" rel="noreferrer">Open the demo on YouTube</a></p>
+          <p className={styles.dialogFoot}>{say.rich("ui.troublePlayingOpenTheDemoOnYoutube", { c1: (chunks) => <a href={`https://www.youtube.com/watch?v=${DEMO_ID}`} target="_blank" rel="noreferrer">{chunks}</a> })}</p>
         </dialog>
       )}
     </div>

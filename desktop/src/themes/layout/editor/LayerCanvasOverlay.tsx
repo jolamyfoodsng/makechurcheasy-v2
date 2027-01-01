@@ -9,6 +9,7 @@
  * Like a design tool: Shift / Ctrl / Cmd-click adds or removes a layer from the selection, dragging
  * moves every selected layer together (snapping as one group), and right-click opens the layer menu.
  */
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import type { ThemeLayer, ThemeLayout } from "../types";
 import { isBackdropLayer, moveLayersPatches, nudgeLayer, unionRect, type LayerRect } from "./layoutOps";
@@ -42,6 +43,7 @@ interface Props {
 type DragMode = "move" | "resize";
 
 export default function LayerCanvasOverlay({ canvasRef, layout, scale, selectedIds, contentKey, onSelect, onDraft, onCommit, onContextMenu, onRects }: Props) {
+  const { t: tr } = useTranslation();
   const [rects, setRects] = useState<Record<string, Rect>>({});
   const [guides, setGuides] = useState<{ x: number[]; y: number[]; gaps: SnapGap[] }>({ x: [], y: [], gaps: [] });
   const dragRef = useRef<{ ids: string[]; id: string; mode: DragMode; startX: number; startY: number; layout: ThemeLayout; layer: ThemeLayer; start: Rect | null; last: LayerPatches | null } | null>(null);
@@ -187,7 +189,7 @@ export default function LayerCanvasOverlay({ canvasRef, layout, scale, selectedI
               outlineWidth: stroke,
               zIndex: backdrop ? 0 : selected ? 3 : 1,
             }}
-            title={backdrop ? "Background (change it in Theme background)" : layer.name}
+            title={backdrop ? tr("ui.backgroundChangeItInThemeBackground") : layer.name}
             onPointerDown={(e) => startDrag(e, layer, "move")}
             onContextMenu={(e) => {
               if (!onContextMenu) return;

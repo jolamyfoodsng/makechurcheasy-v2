@@ -1362,6 +1362,11 @@ fn overlay_is_allowed_app_document(clean_path: &str) -> bool {
             | "live-tool-overlay.html"
             | "time-overlay.html"
             | "mce-template-overlay.html"
+            | "mce-multiview-screen.html"
+            | "mce-multiview-scripture-arch.html"
+            | "mce-multiview-scripture-circle.html"
+            | "mce-multiview-scripture-gold-circle.html"
+            | "mce-multiview-scripture-gold-frame.html"
             | "presentation.html"
             // Presentation Studio projector window (loads the three overlay pages).
             | "studio-output.html"
@@ -1525,6 +1530,7 @@ fn is_embedded_overlay_path(path: &str) -> bool {
             "mobile/",
             "logos/",
             "templates/",
+            "multiview-templates/",
             "lower_thirds_images/",
             "app_icons/",
         ]
@@ -10199,7 +10205,7 @@ mod smaller_app_tests {
 
     #[test]
     fn only_shared_heavy_files_come_from_inside_the_app() {
-        for path in ["assets/a.js", "fonts/CMG Sans/a.ttf", "mobile/main.dart.js", "logos/a.png", "bible-kjv.json"] {
+        for path in ["assets/a.js", "fonts/CMG Sans/a.ttf", "mobile/main.dart.js", "logos/a.png", "multiview-templates/a.webp", "bible-kjv.json"] {
             assert!(is_embedded_overlay_path(path), "{path}");
         }
         for path in ["index.html", "mobile/index.html", "assets/../secret.js", "tmp-quotes.json", "uploads/a.png"] {

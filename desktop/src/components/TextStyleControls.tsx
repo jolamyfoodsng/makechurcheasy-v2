@@ -6,6 +6,7 @@
  * when the graphic can apply them (HTML templates and graphic packages); Motion straps
  * take the case only. The value is the "<key>__style" string from textStyle.ts.
  */
+import { useTranslation } from "react-i18next";
 import { useState, type CSSProperties } from "react";
 import {
   DEFAULT_TEXT_STYLE,
@@ -32,6 +33,7 @@ interface Props {
 }
 
 export default function TextStyleControls({ value, onChange, capability = "full", compact = false }: Props) {
+  const { t: tr } = useTranslation();
   const style = parseTextStyle(value);
   const hasExtras = style.size !== 100 || style.weight !== "default" || style.italic || style.spacing !== "default";
   const [open, setOpen] = useState(hasExtras);
@@ -68,7 +70,7 @@ export default function TextStyleControls({ value, onChange, capability = "full"
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 4, marginTop: 4, opacity: 0.95 }}>
       <div style={{ display: "flex", alignItems: "center", gap: 4, flexWrap: "wrap" }}>
-        <div role="group" aria-label="Letter case" style={{ display: "flex", gap: 3 }}>
+        <div role="group" aria-label={tr("ui.letterCase")} style={{ display: "flex", gap: 3 }}>
           {TEXT_CASE_OPTIONS.map((o) => (
             <button
               key={o.value}
@@ -86,32 +88,32 @@ export default function TextStyleControls({ value, onChange, capability = "full"
           <button
             type="button"
             style={{ ...chip(open || hasExtras), fontWeight: 600 }}
-            title="Size, weight, italic and spacing"
+            title={tr("ui.sizeWeightItalicAndSpacing")}
             aria-expanded={open}
             onClick={() => setOpen((v) => !v)}
           >
-            {open ? "Less" : "More"}
+            {open ? tr("ui.less") : tr("ui.more")}
           </button>
         )}
         {!isDefaultTextStyle(style) && (
           <button
             type="button"
             style={{ ...chip(false), border: "none", fontWeight: 500, textDecoration: "underline", opacity: 0.8 }}
-            title="Back to the design's own style"
+            title={tr("ui.backToTheDesignSOwnStyle")}
             onClick={() => onChange(serializeTextStyle(DEFAULT_TEXT_STYLE))}
           >
-            Clear style
+            {tr("ui.clearStyle")}
           </button>
         )}
       </div>
 
       {capability === "full" && open && (
         <div style={{ display: "flex", alignItems: "center", gap: 6, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 2 }} title="Text size">
+          <div style={{ display: "flex", alignItems: "center", gap: 2 }} title={tr("ui.textSize")}>
             <button
               type="button"
               style={chip(false)}
-              aria-label="Smaller text"
+              aria-label={tr("ui.smallerText")}
               disabled={style.size <= TEXT_SIZE_MIN}
               onClick={() => set({ size: Math.max(TEXT_SIZE_MIN, style.size - TEXT_SIZE_STEP) })}
             >
@@ -121,7 +123,7 @@ export default function TextStyleControls({ value, onChange, capability = "full"
             <button
               type="button"
               style={chip(false)}
-              aria-label="Bigger text"
+              aria-label={tr("ui.biggerText")}
               disabled={style.size >= TEXT_SIZE_MAX}
               onClick={() => set({ size: Math.min(TEXT_SIZE_MAX, style.size + TEXT_SIZE_STEP) })}
             >
@@ -129,7 +131,7 @@ export default function TextStyleControls({ value, onChange, capability = "full"
             </button>
           </div>
           <select
-            aria-label="Text weight"
+            aria-label={tr("ui.textWeight")}
             style={selectStyle}
             value={style.weight}
             onChange={(e) => set({ weight: e.target.value as TextStyle["weight"] })}
@@ -140,7 +142,7 @@ export default function TextStyleControls({ value, onChange, capability = "full"
           </select>
           <button
             type="button"
-            title="Italic"
+            title={tr("ui.italic")}
             aria-pressed={style.italic}
             style={{ ...chip(style.italic), fontStyle: "italic", fontFamily: "Georgia, serif" }}
             onClick={() => set({ italic: !style.italic })}
@@ -148,7 +150,7 @@ export default function TextStyleControls({ value, onChange, capability = "full"
             I
           </button>
           <select
-            aria-label="Letter spacing"
+            aria-label={tr("ui.letterSpacing2")}
             style={selectStyle}
             value={style.spacing}
             onChange={(e) => set({ spacing: e.target.value as TextStyle["spacing"] })}

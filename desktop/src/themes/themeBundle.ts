@@ -9,6 +9,8 @@
  * theme you already have. A plain .json theme (older exports, or a theme with no media) still imports.
  * Saving the imported theme, and the plan's theme limit, are the caller's job.
  */
+import i18n from "../i18n";
+import { englishOf } from "../i18n/englishOf";
 import JSZip from "jszip";
 import type { BibleTheme } from "../bible/types";
 import {
@@ -78,10 +80,10 @@ export async function exportThemeBundle(theme: BibleTheme): Promise<ThemeExportR
       }
       const blob = await response.blob();
       bytes += blob.size;
-      if (bytes > MAX_BUNDLE_BYTES) throw new Error("The pictures and videos in this theme are over 4 GB.");
+      if (bytes > MAX_BUNDLE_BYTES) throw new Error(i18n.t("ui.thePicturesAndVideosInThisTheme"));
       zip.file(`${BUNDLE_MEDIA_DIR}${rel}`, new Uint8Array(await blob.arrayBuffer()), { binary: true });
     } catch (error) {
-      if (error instanceof Error && /4 GB/.test(error.message)) throw error;
+      if (error instanceof Error && /4 GB/.test(englishOf(error.message))) throw error;
       missing.push(rel);
     }
   }
@@ -119,7 +121,7 @@ export function themeFromJson(raw: unknown): BibleTheme {
   const value = raw as Partial<ThemeEnvelope> & Partial<BibleTheme>;
   const candidate = value && value.kind === BUNDLE_KIND && value.theme ? value.theme : (value as Partial<BibleTheme>);
   if (!candidate || typeof candidate !== "object" || !candidate.settings || typeof candidate.settings !== "object") {
-    throw new Error("This file is not a MakeChurchEazy theme.");
+    throw new Error(i18n.t("ui.thisFileIsNotAMakechurcheazyTheme"));
   }
   return candidate as BibleTheme;
 }
@@ -132,7 +134,7 @@ function asNewCustomTheme(theme: BibleTheme): BibleTheme {
   return {
     ...copy,
     id: newThemeId(),
-    name: (theme.name || "Imported theme").trim() || "Imported theme",
+    name: (theme.name || i18n.t("ui.importedTheme")).trim() || i18n.t("ui.importedTheme"),
     source: "custom",
     hidden: false,
     createdAt: now,
@@ -150,7 +152,7 @@ export async function importThemeFile(file: File): Promise<ThemeImportResult> {
     try {
       raw = JSON.parse(await file.text());
     } catch {
-      throw new Error("This file is not a MakeChurchEazy theme.");
+      throw new Error(i18n.t("ui.thisFileIsNotAMakechurcheazyTheme"));
     }
     return { theme: asNewCustomTheme(themeFromJson(raw)), warnings };
   }
@@ -159,7 +161,7 @@ export async function importThemeFile(file: File): Promise<ThemeImportResult> {
   try {
     zip = await JSZip.loadAsync(await file.arrayBuffer());
   } catch {
-    throw new Error("This zip file could not be opened.");
+    throw new Error(i18n.t("ui.thisZipFileCouldNotBeOpened"));
   }
   const entry = zip.file(THEME_BUNDLE_FILE);
   if (!entry) throw new Error("This zip is not a MakeChurchEazy theme (theme.json is missing).");

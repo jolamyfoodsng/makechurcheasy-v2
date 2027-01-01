@@ -1,18 +1,21 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import Link from "next/link";
 import { ArrowRight, Download, Menu, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import styles from "./homepage.module.css";
 
 export function Brand({ light = false }: { light?: boolean }) {
-  return <Link href="/" className={styles.brand} aria-label="MakeChurchEazy home">
+  const say = useTranslations();
+  return <Link href="/" className={styles.brand} aria-label={say("ui.makechurcheazyHome")}>
     <img src={light ? "/homepage/logo-light.webp" : "/homepage/logo.webp"} alt="" width="40" height="40" />
-    <span>MakeChurchEazy<span className={styles.brandDot}>.</span></span>
+    <span>{say.rich("ui.makechurcheazy", { c1: (chunks) => <span className={styles.brandDot}>{chunks}</span> })}</span>
   </Link>;
 }
 
 export function MarketingHeader({ homepage = false }: { homepage?: boolean }) {
+  const say = useTranslations();
   const [menuOpen, setMenuOpen] = useState(false);
   useEffect(() => {
     if (!menuOpen) return;
@@ -26,30 +29,31 @@ export function MarketingHeader({ homepage = false }: { homepage?: boolean }) {
     return () => document.removeEventListener("keydown", closeOnEscape);
   }, [menuOpen]);
   const home = homepage ? "" : "/";
-  const links = <><Link href="/features">Features</Link><a href={`${home}#how-it-works`}>How it works</a><Link href="/docs">Docs</Link><Link href="/pricing">Pricing</Link><Link href="/blog">Blog</Link><Link href="/tutorials">Resources <ArrowRight size={14} /></Link></>;
+  const links = <><Link href="/features">{say("ui.features")}</Link><a href={`${home}#how-it-works`}>{say("ui.howItWorks")}</a><Link href="/docs">{say("ui.docs")}</Link><Link href="/pricing">{say("ui.pricing")}</Link><Link href="/blog">{say("ui.blog")}</Link><Link href="/tutorials">{say("ui.resources")} <ArrowRight size={14} /></Link></>;
   return <header className={styles.header}>
     <div className={styles.headerInner}>
       <Brand />
-      <nav className={styles.desktopNav} aria-label="Main navigation">{links}</nav>
+      <nav className={styles.desktopNav} aria-label={say("ui.mainNavigation")}>{links}</nav>
       <div className={styles.headerActions}>
-        <Link className={styles.login} href="/login">Log in</Link>
-        <Link className={`${styles.button} ${styles.headerDownload}`} href="/download"><Download size={16} /> Download</Link>
-        <button id="marketing-menu-toggle" className={styles.menuToggle} aria-label={menuOpen ? "Close navigation" : "Open navigation"} aria-expanded={menuOpen} aria-controls="mobile-menu" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
+        <Link className={styles.login} href="/login">{say("ui.logIn")}</Link>
+        <Link className={`${styles.button} ${styles.headerDownload}`} href="/download"><Download size={16} /> {say("ui.download")}</Link>
+        <button id="marketing-menu-toggle" className={styles.menuToggle} aria-label={menuOpen ? say("ui.closeNavigation") : say("ui.openNavigation")} aria-expanded={menuOpen} aria-controls="mobile-menu" onClick={() => setMenuOpen(!menuOpen)}>{menuOpen ? <X /> : <Menu />}</button>
       </div>
     </div>
-    {menuOpen && <nav id="mobile-menu" className={styles.mobileNav} aria-label="Mobile navigation" onClick={() => setMenuOpen(false)}>{links}<Link href="/login">Log in</Link></nav>}
+    {menuOpen && <nav id="mobile-menu" className={styles.mobileNav} aria-label={say("ui.mobileNavigation")} onClick={() => setMenuOpen(false)}>{links}<Link href="/login">{say("ui.logIn")}</Link></nav>}
   </header>;
 }
 
 export function MarketingFooter() {
+  const say = useTranslations();
   return <footer className={styles.footer}>
     <div className={styles.footerTop}>
-      <div><Brand light /><p>For the people behind the service.</p></div>
-      <nav aria-label="Footer navigation">
-        <div><strong>Product</strong><Link href="/features">Features</Link><Link href="/pricing">Pricing</Link><Link href="/download">Download</Link><Link href="/easyworship-alternative">EasyWorship alternative</Link></div>
-        <div><strong>Resources</strong><Link href="/docs">Documentation</Link><Link href="/blog">Blog</Link><Link href="/tutorials">Tutorials</Link><Link href="/support">Support</Link><Link href="/about">About</Link><Link href="/contact">Contact us</Link><Link href="/privacy">Privacy</Link><Link href="/login">Your account</Link></div>
+      <div><Brand light /><p>{say("ui.forThePeopleBehindTheService3")}</p></div>
+      <nav aria-label={say("ui.footerNavigation")}>
+        <div><strong>{say("ui.product")}</strong><Link href="/features">{say("ui.features")}</Link><Link href="/pricing">{say("ui.pricing")}</Link><Link href="/download">{say("ui.download")}</Link><Link href="/easyworship-alternative">{say("ui.easyworshipAlternative")}</Link></div>
+        <div><strong>{say("ui.resources")}</strong><Link href="/docs">{say("ui.documentation")}</Link><Link href="/blog">{say("ui.blog")}</Link><Link href="/tutorials">{say("ui.tutorials")}</Link><Link href="/support">{say("ui.support")}</Link><Link href="/about">{say("ui.about2")}</Link><Link href="/contact">{say("ui.contactUs")}</Link><Link href="/privacy">{say("ui.privacy")}</Link><Link href="/login">{say("ui.yourAccount")}</Link></div>
       </nav>
     </div>
-    <div className={styles.footerBottom}><span>© {new Date().getFullYear()} MakeChurchEazy.</span><span>Made for church media teams. Built around OBS.</span></div>
+    <div className={styles.footerBottom}><span>{say("ui.makechurcheazy2", { value: new Date().getFullYear() })}</span><span>{say("ui.madeForChurchMediaTeamsBuiltAround")}</span></div>
   </footer>;
 }

@@ -138,10 +138,7 @@ export default function ProductionHomePage() {
         onOpenTutorials={() => navigate("/tutorials")}
       />
 
-      {needsConnection && <ConnectSoftwareCard workspace={workspace} onSetUp={handleChooseWorkspace} />}
-
-      {/* Weekly live help on Google Meet: open on every visit. */}
-      <LiveHelpBanner />
+      {needsConnection && <ConnectSoftwareCard onSetUp={handleChooseWorkspace} />}
 
       {/* The main features, all visible without scrolling; Verse AI first and largest. */}
       <DashboardFeatureDeck
@@ -153,6 +150,9 @@ export default function ProductionHomePage() {
         onOpenBroadcast={() => navigate("/broadcast")}
         onHowItWorks={() => setShowHowItWorksModal(true)}
       />
+
+      {/* Support and the weekly live class: one quiet row under the features. */}
+      <LiveHelpBanner />
 
       <TrialPlanBanner />
 

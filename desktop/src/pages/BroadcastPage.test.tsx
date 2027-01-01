@@ -1,3 +1,4 @@
+import "../i18n";
 import { describe, expect, it, vi, beforeEach } from "vitest";
 import { renderToStaticMarkup } from "react-dom/server";
 import BroadcastPage from "./BroadcastPage";

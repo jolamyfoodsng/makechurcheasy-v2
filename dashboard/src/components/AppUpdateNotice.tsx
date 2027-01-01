@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AlertTriangle, Download, LogOut, Timer } from "lucide-react";
 import { useAuth } from "@/contexts/AuthContext";
@@ -65,11 +67,11 @@ function pickDownloadUrl(status: AppUpdateStatus): string {
   );
 }
 
-function formatLeft(msLeft: number): string {
-  if (msLeft <= 0) return "Update required now";
+function formatLeft(say: Translate, msLeft: number): string {
+  if (msLeft <= 0) return say("ui.updateRequiredNow");
   if (msLeft > FINAL_DAY_MS) {
     const days = Math.ceil(msLeft / (24 * 3_600_000));
-    return `${days} day${days === 1 ? "" : "s"} left`;
+    return say("ui.dayLeft", { days });
   }
   const totalMinutes = Math.max(1, Math.ceil(msLeft / 60_000));
   const hours = Math.floor(totalMinutes / 60);
@@ -79,6 +81,7 @@ function formatLeft(msLeft: number): string {
 }
 
 export function AppUpdateNotice() {
+  const say = useTranslations();
   const { mongoUser, logOut } = useAuth();
   const [status, setStatus] = useState<AppUpdateStatus | null>(null);
   // server clock minus browser clock, so a wrong PC clock cannot stretch the deadline
@@ -152,9 +155,9 @@ export function AppUpdateNotice() {
 
   const device = status.devices?.[0];
   const versionLine = device
-    ? `${device.name} is on v${device.version}. Version v${status.minimumVersion} or newer is required.`
-    : `Version v${status.minimumVersion} or newer is required.`;
-  const message = status.message?.trim() || "Please update to get the latest features and fixes.";
+    ? say("ui.isOnVVersionVOrNewer", { name: device.name, version: device.version ?? "", minimumVersion: status.minimumVersion ?? "" })
+    : say("ui.versionVOrNewerIsRequired", { minimumVersion: status.minimumVersion ?? "" });
+  const message = status.message?.trim() || say("ui.pleaseUpdateToGetTheLatestFeatures");
 
   return (
     <>
@@ -170,14 +173,14 @@ export function AppUpdateNotice() {
           <div className="flex min-w-0 items-center gap-2">
             <AlertTriangle className={`h-4 w-4 shrink-0 ${finalDay ? "text-red-600" : "text-amber-600"}`} />
             <span className="truncate">
-              <span className="font-semibold">Update your desktop app.</span>{" "}
+              <span className="font-semibold">{say("ui.updateYourDesktopApp")}</span>{" "}
               <span className="hidden sm:inline">{versionLine}</span>
             </span>
           </div>
           <div className="ml-auto flex shrink-0 items-center gap-3">
             <span className="inline-flex items-center gap-1.5 font-semibold">
               <Timer className="h-4 w-4" />
-              {formatLeft(msLeft)}
+              {formatLeft(say, msLeft)}
             </span>
             <a
               href={downloadUrl}
@@ -188,7 +191,7 @@ export function AppUpdateNotice() {
               }`}
             >
               <Download className="h-3.5 w-3.5" />
-              Update now
+              {say("ui.updateNow")}
             </a>
           </div>
         </div>
@@ -205,15 +208,15 @@ export function AppUpdateNotice() {
             <div className="flex items-center justify-between bg-red-600 px-5 py-2.5 text-xs font-bold uppercase tracking-wide text-white">
               <span className="inline-flex items-center gap-2">
                 <AlertTriangle className="h-4 w-4" />
-                {expired ? "Update required" : locked ? "Locking soon" : "Final day to update"}
+                {expired ? say("ui.updateRequired") : locked ? say("ui.lockingSoon") : say("ui.finalDayToUpdate")}
               </span>
-              {!expired && <span>{formatLeft(msLeft)}</span>}
+              {!expired && <span>{formatLeft(say, msLeft)}</span>}
             </div>
             <div className="px-6 py-5">
               <h2 id="app-update-title" className="text-lg font-semibold">
                 {expired
-                  ? "Your desktop app needs an update"
-                  : "Update your desktop app today"}
+                  ? say("ui.yourDesktopAppNeedsAnUpdate")
+                  : say("ui.updateYourDesktopAppToday")}
               </h2>
               <p className="mt-2 text-sm leading-relaxed text-slate-600">{message}</p>
               <p className="mt-3 rounded-lg bg-slate-100 px-3 py-2 text-[13px] text-slate-600">
@@ -221,8 +224,8 @@ export function AppUpdateNotice() {
               </p>
               <p className="mt-3 text-[13px] text-slate-500">
                 {expired
-                  ? "The old version has been switched off. Download the new version to keep using MakeChurchEazy."
-                  : "After the countdown ends the old version stops working. Download the new version now."}
+                  ? say("ui.theOldVersionHasBeenSwitchedOff")
+                  : say("ui.afterTheCountdownEndsTheOldVersion")}
               </p>
               <div className="mt-5 flex flex-wrap items-center gap-3">
                 <a
@@ -233,7 +236,7 @@ export function AppUpdateNotice() {
                   className="inline-flex flex-1 items-center justify-center gap-2 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-400 focus:ring-offset-2"
                 >
                   <Download className="h-4 w-4" />
-                  Update now
+                  {say("ui.updateNow")}
                 </a>
                 {status.releaseNotesUrl ? (
                   <a
@@ -242,7 +245,7 @@ export function AppUpdateNotice() {
                     rel="noopener noreferrer"
                     className="text-sm font-medium text-slate-600 underline underline-offset-2 hover:text-slate-900"
                   >
-                    What&apos;s new
+                    {say("ui.whatSNew")}
                   </a>
                 ) : null}
               </div>
@@ -253,7 +256,7 @@ export function AppUpdateNotice() {
                   className="inline-flex items-center gap-1.5 text-xs font-medium text-slate-500 hover:text-slate-800"
                 >
                   <LogOut className="h-3.5 w-3.5" />
-                  Sign out
+                  {say("ui.signOut")}
                 </button>
                 {!locked && (
                   <button
@@ -261,7 +264,7 @@ export function AppUpdateNotice() {
                     onClick={() => setClosed(true)}
                     className="text-xs font-semibold text-slate-600 underline underline-offset-2 hover:text-slate-900"
                   >
-                    Close for now
+                    {say("ui.closeForNow")}
                   </button>
                 )}
               </div>

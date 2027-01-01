@@ -8,6 +8,7 @@
  * within the offline verification window.
  */
 
+import i18n from "../i18n";
 import { getDeviceId, getDeviceSecret } from "./authService";
 import { getEffectiveLicensePlan, getLicensePayload, isUnlocked } from "./licenseGuard";
 import { checkEntitlementSync } from "./entitlementClient";
@@ -188,67 +189,67 @@ export function getPremiumAccessDeniedMessage(
   switch (reason) {
     case "subscription_expired":
       return {
-        title: "Subscription Required",
+        title: i18n.t("ui.subscriptionRequired"),
         description:
-          "Your subscription has expired. Renew your plan to continue using premium features.",
+          i18n.t("ui.yourSubscriptionHasExpiredRenewYourPlan"),
         action: "upgrade",
       };
     case "trial_expired":
       return {
-        title: "Free Trial Ended",
+        title: i18n.t("ui.freeTrialEnded"),
         description:
-          "Your free trial has ended. Upgrade to a paid plan to unlock all features.",
+          i18n.t("ui.yourFreeTrialHasEndedUpgradeTo"),
         action: "upgrade",
       };
     case "feature_not_available":
       return {
-        title: "Upgrade Required",
+        title: i18n.t("ui.upgradeRequired"),
         description:
-          "This feature requires a higher plan. Upgrade to access premium capabilities.",
+          i18n.t("ui.thisFeatureRequiresAHigherPlanUpgrade"),
         action: "upgrade",
       };
     case "insufficient_credits":
       return {
-        title: "Not Enough Credits",
+        title: i18n.t("ui.notEnoughCredits"),
         description:
-          "You don't have enough credits for this action. Purchase more credits or upgrade your plan.",
+          i18n.t("ui.youDonTHaveEnoughCreditsFor"),
         action: "upgrade",
       };
     case "account_suspended":
       return {
-        title: "Account Suspended",
+        title: i18n.t("ui.accountSuspended"),
         description:
-          "Your account has been suspended. Please contact support to resolve this.",
+          i18n.t("ui.yourAccountHasBeenSuspendedPleaseContact"),
         action: "contact",
       };
     case "device_revoked":
       return {
-        title: "Device Removed",
+        title: i18n.t("ui.deviceRemoved"),
         description:
-          "This device has been removed from your account. Contact support for assistance.",
+          i18n.t("ui.thisDeviceHasBeenRemovedFromYour"),
         action: "contact",
       };
     case "maintenance":
       return {
-        title: "System Maintenance",
+        title: i18n.t("ui.systemMaintenance"),
         description:
           getLicensePayload()?.maintenanceMessage?.trim() ||
-          "The platform is currently under maintenance. Please try again later.",
+          i18n.t("ui.thePlatformIsCurrentlyUnderMaintenancePlease"),
         action: "reconnect",
       };
     case "internet_required":
     case "device_not_found":
     case "server_error":
       return {
-        title: "Connection Required",
+        title: i18n.t("ui.connectionRequired"),
         description:
-          "An internet connection is needed to verify your access. Please check your connection and try again.",
+          i18n.t("ui.anInternetConnectionIsNeededToVerify"),
         action: "reconnect",
       };
     default:
       return {
-        title: "Access Denied",
-        description: "You don't have permission to perform this action.",
+        title: i18n.t("ui.accessDenied"),
+        description: i18n.t("ui.youDonTHavePermissionToPerform"),
         action: "upgrade",
       };
   }

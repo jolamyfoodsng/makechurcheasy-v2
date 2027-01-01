@@ -4,6 +4,7 @@
  * Opens when the operator clicks something that needs OBS while it is disconnected (see
  * obsConnectPrompt.ts) and closes by itself as soon as OBS connects.
  */
+import { englishOf } from "../../i18n/englishOf";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { FormEvent } from "react";
 import { useTranslation } from "react-i18next";
@@ -17,7 +18,7 @@ import {
 } from "../obsConnectPrompt";
 import "./DockObsConnectModal.css";
 
-const isPasswordError = (message: string) => /auth|password/i.test(message);
+const isPasswordError = (message: string) => /auth|password/i.test(englishOf(message));
 
 export default function DockObsConnectModal() {
   const { t } = useTranslation();

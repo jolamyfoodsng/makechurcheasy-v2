@@ -11,6 +11,8 @@
  *   Shift+Enter    add it to the Schedule
  *   Esc            close
  */
+import { useTranslation } from "react-i18next";
+import i18n from "../../i18n";
 import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import { BookOpen, CalendarPlus, Command as CommandIcon, FileText, Image as ImageIcon, Layers, Music, Search, StickyNote, X } from "../../components/icons/NativeIcons";
@@ -66,13 +68,13 @@ export interface GlobalSearchProps {
 }
 
 const GROUP_LABEL: Record<GlobalResult["kind"], string> = {
-  bible: "Bible",
-  song: "Songs and lyrics",
-  note: "Notes",
-  media: "Media",
-  doc: "Documents",
-  graphic: "Graphics",
-  command: "Commands",
+  get bible() { return i18n.t("ui.bible"); },
+  get song() { return i18n.t("ui.songsAndLyrics"); },
+  get note() { return i18n.t("ui.notes"); },
+  get media() { return i18n.t("ui.media"); },
+  get doc() { return i18n.t("ui.documents"); },
+  get graphic() { return i18n.t("ui.graphics"); },
+  get command() { return i18n.t("ui.commands"); },
 };
 
 const GROUP_ORDER: GlobalResult["kind"][] = ["bible", "command", "song", "note", "media", "doc", "graphic"];
@@ -99,6 +101,7 @@ function snippet(text: string, needle: string): string {
 }
 
 export default function GlobalSearch(props: GlobalSearchProps) {
+  const { t: tr } = useTranslation();
   const { songs, notes, media, mix, commands, mediaBase } = props;
   const thumbFor = (item: MediaItem): string => {
     const t = item.thumbnailUrl || (item.type === "image" ? mediaPath(item) : "");
@@ -175,7 +178,7 @@ export default function GlobalSearch(props: GlobalSearchProps) {
             kind: "bible",
             key: `dir-${sug.abbr}`,
             title: sug.label,
-            sub: sug.isInstalled ? sug.name : `${sug.name}: not installed on this computer`,
+            sub: sug.isInstalled ? sug.name : tr("ui.notInstalledOnThisComputer2", { name: sug.name }),
             book: sug.isInstalled ? (sug.baseReference?.book ?? "") : "",
             chapter: sug.isInstalled ? (sug.baseReference?.chapter ?? 0) : 0,
             verse: sug.baseReference?.verse ?? undefined,
@@ -221,7 +224,7 @@ export default function GlobalSearch(props: GlobalSearchProps) {
           kind: "song",
           key: `song-${song.id}`,
           title: song.metadata.title,
-          sub: byTitle && slideAt < 0 ? [song.metadata.artist, `${song.slides?.length ?? 0} slides`].filter(Boolean).join(" · ") : snippet(slideText, needle),
+          sub: byTitle && slideAt < 0 ? [song.metadata.artist, i18n.t("ui.slides2", { value: song.slides?.length ?? 0 })].filter(Boolean).join(" · ") : snippet(slideText, needle),
           songId: song.id,
           index: Math.max(0, slideAt),
         });
@@ -236,7 +239,7 @@ export default function GlobalSearch(props: GlobalSearchProps) {
         const at = blocks.findIndex((b) => fuzzyMatch(needle, b));
         if (!inTitle && at < 0) continue;
         noteCount += 1;
-        out.push({ kind: "note", key: `note-${note.id}`, title: note.title || "Untitled note", sub: at >= 0 ? snippet(blocks[at], needle) : `${blocks.length} slides`, noteId: note.id, index: Math.max(0, at) });
+        out.push({ kind: "note", key: `note-${note.id}`, title: note.title || tr("ui.untitledNote"), sub: at >= 0 ? snippet(blocks[at], needle) : i18n.t("ui.slides3", { number: blocks.length }), noteId: note.id, index: Math.max(0, at) });
       }
 
       // Media and documents.
@@ -256,10 +259,10 @@ export default function GlobalSearch(props: GlobalSearchProps) {
           const first = media
             .filter((m) => (m.documentId || m.documentSourceName || m.name) === (item.documentId || item.documentSourceName || item.name))
             .sort((a, b) => (a.documentPageNumber ?? 0) - (b.documentPageNumber ?? 0))[0] ?? item;
-          out.push({ kind: "doc", key: `doc-${id}`, title: name, sub: `${item.documentPageCount ?? ""}${item.documentPageCount ? " pages" : "Document"}`, mediaId: first.id, thumb: thumbFor(first) });
+          out.push({ kind: "doc", key: `doc-${id}`, title: name, sub: `${item.documentPageCount ?? ""}${item.documentPageCount ? " pages" : i18n.t("ui.document")}`, mediaId: first.id, thumb: thumbFor(first) });
         } else if (mediaCount < 8) {
           mediaCount += 1;
-          out.push({ kind: "media", key: `media-${item.id}`, title: name, sub: item.type === "video" ? "Video" : item.type === "audio" ? "Sound" : "Picture", mediaId: item.id, thumb: thumbFor(item) });
+          out.push({ kind: "media", key: `media-${item.id}`, title: name, sub: item.type === "video" ? i18n.t("ui.video") : item.type === "audio" ? i18n.t("ui.sound") : i18n.t("ui.picture"), mediaId: item.id, thumb: thumbFor(item) });
         }
       }
 
@@ -290,11 +293,11 @@ export default function GlobalSearch(props: GlobalSearchProps) {
     props.onRun(result, mode);
   };
 
-  const shownFirst = props.previewFirst ? "Preview" : "the screen";
-  const otherWay = props.previewFirst ? "the screen" : "Preview";
+  const shownFirst = props.previewFirst ? i18n.t("ui.preview") : "the screen";
+  const otherWay = props.previewFirst ? "the screen" : i18n.t("ui.preview");
 
   return (
-    <div className="st-gs" role="dialog" aria-label="Search everything" onMouseDown={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
+    <div className="st-gs" role="dialog" aria-label={tr("ui.searchEverything")} onMouseDown={(e) => { if (e.target === e.currentTarget) props.onClose(); }}>
       <div className="st-gs__box">
         <div className="st-gs__input">
           <Search size={17} />
@@ -311,17 +314,17 @@ export default function GlobalSearch(props: GlobalSearchProps) {
                 run(results[active], e.shiftKey ? "schedule" : e.metaKey || e.ctrlKey ? "opposite" : "follow");
               }
             }}
-            placeholder="Search the Bible, songs, notes, media, graphics… or type > for commands"
-            aria-label="Search everything"
+            placeholder={tr("ui.searchTheBibleSongsNotesMediaGraphics")}
+            aria-label={tr("ui.searchEverything")}
             spellCheck={false}
             autoComplete="off"
           />
-          <button type="button" className="st-gs__x" onClick={props.onClose} aria-label="Close search"><X size={15} /></button>
+          <button type="button" className="st-gs__x" onClick={props.onClose} aria-label={tr("ui.closeSearch")}><X size={15} /></button>
         </div>
         <div className="st-gs__list" ref={listRef} role="listbox">
           {results.length === 0 && (
             <div className="st-gs__empty">
-              {text ? "Nothing found. Try a Bible reference (j316), words from a verse or song, or > for commands." : "Start typing. Try j316, God so loved, @kjv, a song name, or > for commands."}
+              {text ? tr("ui.nothingFoundTryABibleReferenceJ316") : tr("ui.startTypingTryJ316GodSoLoved")}
             </div>
           )}
           {results.map((r, i) => {
@@ -355,9 +358,9 @@ export default function GlobalSearch(props: GlobalSearchProps) {
         <div className="st-gs__foot" aria-hidden="true">
           <span><kbd>↵</kbd> {shownFirst}</span>
           <span><kbd>⌘</kbd><kbd>↵</kbd> {otherWay}</span>
-          <span><kbd>⇧</kbd><kbd>↵</kbd> <CalendarPlus size={12} /> Schedule</span>
-          <span><kbd>↑</kbd><kbd>↓</kbd> choose</span>
-          <span><kbd>Esc</kbd> close</span>
+          <span><kbd>⇧</kbd><kbd>↵</kbd> <CalendarPlus size={12} /> {tr("ui.schedule")}</span>
+          <span><kbd>↑</kbd><kbd>↓</kbd> {tr("ui.choose2")}</span>
+          <span><kbd>Esc</kbd> {tr("ui.close2")}</span>
         </div>
       </div>
     </div>

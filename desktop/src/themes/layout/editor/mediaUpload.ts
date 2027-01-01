@@ -3,6 +3,9 @@
  * kind (picture or video), file sizes in words, and the rows of the Uploads list.
  */
 
+import i18n from "../../../i18n";
+
+
 export type UploadKind = "image" | "video";
 
 export type UploadRowStatus = "adding" | "added" | "failed";
@@ -46,8 +49,8 @@ export function formatFileSize(bytes: number | undefined): string {
 
 /** Plain words for a kind, for messages: "picture" / "pictures". */
 export function kindNoun(kind: UploadKind, plural = false): string {
-  if (kind === "video") return plural ? "videos" : "video";
-  return plural ? "pictures" : "picture";
+  if (kind === "video") return plural ? i18n.t("ui.nounVideos") : i18n.t("ui.nounVideo");
+  return plural ? i18n.t("ui.nounPictures") : i18n.t("ui.nounPicture");
 }
 
 /**

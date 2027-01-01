@@ -1,3 +1,4 @@
+import { uiLocale } from "../i18n/uiLocale";
 import {
   Calendar,
   Coins,
@@ -47,6 +48,7 @@ export function AccountSummaryCards({
   className = "",
   hideInTest = false,
 }: AccountSummaryCardsProps) {
+  const { t: tr } = useTranslation();
   if (hideInTest && getEnvConfig().isTest) return null;
 
   const { t } = useTranslation();
@@ -99,12 +101,12 @@ export function AccountSummaryCards({
   const renewalLabel = data.trialActive
     ? t("dashboard.summary.renewalTrial", {
       date: data.renewalDate
-        ? new Date(data.renewalDate).toLocaleDateString()
+        ? new Date(data.renewalDate).toLocaleDateString(uiLocale())
         : `${data.trialDaysLeft}d`,
     })
     : data.renewalDate
       ? t("dashboard.summary.renewalActive", {
-        date: new Date(data.renewalDate).toLocaleDateString(),
+        date: new Date(data.renewalDate).toLocaleDateString(uiLocale()),
       })
       : t("dashboard.summary.renewalNone");
 
@@ -144,7 +146,7 @@ export function AccountSummaryCards({
           <span className="summary-card-value">{creditsLabel}</span>
           <span className="summary-card-sub">
             {data.creditsTotal > 0
-              ? `${data.creditsConsumed ?? 0} of ${data.creditsTotal} used`
+              ? tr("ui.ofUsed", { value: data.creditsConsumed ?? 0, creditsTotal: data.creditsTotal })
               : t("dashboard.summary.creditsSubtitle")}
           </span>
         </div>

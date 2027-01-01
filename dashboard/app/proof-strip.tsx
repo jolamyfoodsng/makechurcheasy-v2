@@ -1,18 +1,20 @@
+import { useTranslations } from "next-intl";
 import { PROOF, hasProof } from "./proof-content";
 import styles from "./homepage.module.css";
 
 /** Churches, a count and short quotes under the hero. Filled from proof-content.ts. */
 export default function ProofStrip() {
+  const say = useTranslations();
   if (!hasProof()) {
     if (process.env.NODE_ENV === "production") return null;
     return (
-      <section className={`${styles.proofStrip} ${styles.proofPlaceholder}`} aria-label="Proof strip placeholder">
-        <p><strong>Proof strip (only shown in development).</strong> Add a church count, church names or logos, and two or three short quotes in <code>app/proof-content.ts</code>.</p>
+      <section className={`${styles.proofStrip} ${styles.proofPlaceholder}`} aria-label={say("ui.proofStripPlaceholder")}>
+        <p>{say.rich("ui.proofStripOnlyShownInDevelopmentAdd", { c1: (chunks) => <strong>{chunks}</strong> })} <code>app/proof-content.ts</code>.</p>
       </section>
     );
   }
   return (
-    <section className={styles.proofStrip} aria-label="Churches using MakeChurchEazy">
+    <section className={styles.proofStrip} aria-label={say("ui.churchesUsingMakechurcheazy")}>
       {(PROOF.churchCount || PROOF.churches.length > 0) && (
         <div className={styles.proofTop}>
           {PROOF.churchCount && <p className={styles.proofCount}><strong>{PROOF.churchCount}</strong> {PROOF.churchCountLabel}</p>}

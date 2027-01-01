@@ -1,5 +1,8 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useEffect, useState, useMemo } from "react";
 import {
   Search,
@@ -55,7 +58,7 @@ type FilterTab = "all" | "billing" | "ai_usage";
 
 function formatDate(iso: string): string {
   try {
-    return new Date(iso).toLocaleDateString("en-US", {
+    return new Date(iso).toLocaleDateString(dateLocale(), {
       month: "short",
       day: "numeric",
       year: "numeric",
@@ -107,68 +110,68 @@ const STATUS_PILL: Record<string, string> = {
 };
 
 /** "+2,000 cr", "−23 cr" (a real minus sign) */
-function formatCredits(amount: number): string {
+function formatCredits(say: Translate, amount: number): string {
   const sign = amount > 0 ? "+" : amount < 0 ? "−" : "";
-  return `${sign}${Math.abs(amount).toLocaleString()} cr`;
+  return say("ui.cr", { sign, value: Math.abs(amount).toLocaleString() });
 }
 
-function statusLabel(status: string): string {
+function statusLabel(say: Translate, status: string): string {
   switch (status) {
     case "success":
-      return "Success";
+      return say("ui.success");
     case "pending":
-      return "Pending";
+      return say("ui.pending");
     case "failed":
-      return "Failed";
+      return say("ui.failed");
     case "refunded":
-      return "Refunded";
+      return say("ui.refunded");
     default:
       return status;
   }
 }
 
 /** Tidies the stored wording of a credit row for display only: "Transcription · 1,324 s", "Upgrade: Basic → Growth". */
-function creditTitle(description: string | undefined): string {
+function creditTitle(say: Translate, description: string | undefined): string {
   const text = (description || "").trim();
-  if (!text) return "Transaction";
+  if (!text) return say("ui.transaction");
   const audio = /^Transcription:\s*(\d+(?:\.\d+)?)\s*s(?:\s+audio)?$/i.exec(text);
-  if (audio) return `Transcription · ${Number(audio[1]).toLocaleString()} s`;
+  if (audio) return say("ui.transcriptionSeconds", { value: Number(audio[1]).toLocaleString() });
   const change = /^Plan (Upgrade|Downgrade):\s*(.+)$/i.exec(text);
-  if (change) return `${change[1]}: ${change[2]}`;
+  if (change) return say(/^up/i.test(change[1]) ? "ui.planUpgradeChange" : "ui.planDowngradeChange", { change: change[2] });
   return text.slice(0, 40);
 }
 
 /** The title of a payment row, e.g. "Growth subscription". */
-function billingTitle(type: string, plan: string): string {
+function billingTitle(say: Translate, type: string, plan: string): string {
   const name = plan ? plan.charAt(0).toUpperCase() + plan.slice(1).toLowerCase() : "";
   switch (type) {
     case "subscription_purchase":
-      return name ? `${name} subscription` : "Subscription";
+      return name ? say("ui.subscription", { name }) : say("ui.subscription2");
     case "subscription_renewal":
-      return name ? `${name} renewal` : "Renewal";
+      return name ? say("ui.renewal", { name }) : say("ui.renewal2");
     case "plan_upgrade":
-      return name ? `Upgrade to ${name}` : "Plan upgrade";
+      return name ? say("ui.upgradeTo", { name }) : say("ui.planUpgrade");
     case "credit_purchase":
-      return "Credit purchase";
+      return say("ui.creditPurchase");
     case "refund":
-      return "Refund";
+      return say("ui.refund");
     default:
-      return billingTypeLabel(type);
+      return billingTypeLabel(say, type);
   }
 }
 
-function billingTypeLabel(type: string): string {
+function billingTypeLabel(say: Translate, type: string): string {
   switch (type) {
     case "subscription_purchase":
-      return "New Subscription";
+      return say("ui.newSubscription");
     case "subscription_renewal":
-      return "Renewal";
+      return say("ui.renewal2");
     case "plan_upgrade":
-      return "Plan Upgrade";
+      return say("ui.planUpgrade2");
     case "credit_purchase":
-      return "Credit Purchase";
+      return say("ui.creditPurchase2");
     case "refund":
-      return "Refund";
+      return say("ui.refund");
     default:
       return type
         .replace(/_/g, " ")
@@ -181,6 +184,7 @@ const ITEMS_PER_PAGE = 10;
 // ─── Main Component ───────────────────────────────────────────────────────────
 
 export default function BillingPage() {
+  const say = useTranslations();
   const { subscription, mongoUser, maxCredits, isUnlimited, isFreePlan, loading: subLoading } =
     useSubscription();
 
@@ -226,8 +230,8 @@ export default function BillingPage() {
           combined.push({
             id: String(txn._id || ""),
             date: txn.paidAt || txn.createdAt,
-            description: billingTitle(txn.type, txn.plan),
-            details: `${txn.plan} plan`,
+            description: billingTitle(say, txn.type, txn.plan),
+            details: say("ui.plan3", { plan: txn.plan }),
             amount: txn.amount,
             currency: txn.currency || "USD",
             category: "billing",
@@ -242,8 +246,8 @@ export default function BillingPage() {
           combined.push({
             id: String(txn._id || ""),
             date: txn.createdAt,
-            description: creditTitle(txn.description),
-            details: `${Math.abs(txn.amount).toLocaleString()} credits ${txn.amount >= 0 ? "added" : "used"}`,
+            description: creditTitle(say, txn.description),
+            details: say(txn.amount >= 0 ? "ui.creditsAddedText" : "ui.creditsUsedCount", { value: Math.abs(txn.amount).toLocaleString() }),
             amount: txn.amount,
             currency,
             category: isAiUsage ? "ai_usage" : "credit",
@@ -259,7 +263,7 @@ export default function BillingPage() {
       })
       .catch((err) => {
         console.error("Failed to load billing data", err);
-        setError("Failed to load billing history. Please try again.");
+        setError(say("ui.failedToLoadBillingHistoryPleaseTry"));
       })
       .finally(() => setLoading(false));
   }, [currency]);
@@ -307,9 +311,9 @@ export default function BillingPage() {
   }, [activeTab, search, dateFrom, dateTo]);
 
   const tabs: { key: FilterTab; label: string; count: number }[] = [
-    { key: "all", label: "All", count: combinedTxns.length },
-    { key: "billing", label: "Billing", count: combinedTxns.filter((t) => t.category === "billing").length },
-    { key: "ai_usage", label: "AI Usage", count: combinedTxns.filter((t) => t.category === "ai_usage").length },
+    { key: "all", label: say("ui.all"), count: combinedTxns.length },
+    { key: "billing", label: say("ui.billing"), count: combinedTxns.filter((t) => t.category === "billing").length },
+    { key: "ai_usage", label: say("ui.aiUsage"), count: combinedTxns.filter((t) => t.category === "ai_usage").length },
   ];
 
   if (subLoading) {
@@ -330,14 +334,14 @@ export default function BillingPage() {
   }
 
   // For the printed list: every transaction that matches the current filters (not only this page).
-  const tabLabel = activeTab === "billing" ? "Billing" : activeTab === "ai_usage" ? "AI usage" : "All transactions";
+  const tabLabel = activeTab === "billing" ? say("ui.billing") : activeTab === "ai_usage" ? say("ui.aiUsage2") : say("ui.allTransactions");
   const paidTotals = filteredTxns
     .filter((t) => t.category === "billing" && t.status === "success" && t.amount > 0)
     .reduce<Record<string, number>>((acc, t) => {
       acc[t.currency] = (acc[t.currency] || 0) + t.amount;
       return acc;
     }, {});
-  const printedAt = new Date().toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+  const printedAt = new Date().toLocaleDateString(dateLocale(), { month: "long", day: "numeric", year: "numeric" });
   const who = [mongoUser?.name, mongoUser?.email].filter(Boolean).join(" · ");
 
   const CARD = "rounded-xl border border-border-subtle bg-surface shadow-xs";
@@ -347,74 +351,74 @@ export default function BillingPage() {
     <div className="mx-auto max-w-6xl px-4 py-6 pb-24 md:px-8 md:py-8">
       <div className="space-y-5 print:hidden">
       <header>
-        <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">Billing &amp; history</h1>
-        <p className="mt-1 text-base text-text-muted">Track payments, plan changes and AI credit usage.</p>
+        <h1 className="text-3xl font-bold tracking-tight text-text-primary sm:text-4xl">{say("ui.billingHistory")}</h1>
+        <p className="mt-1 text-base text-text-muted">{say("ui.trackPaymentsPlanChangesAndAiCredit")}</p>
       </header>
 
       {/* Summary */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-        <section className={`${CARD} flex items-center gap-4 p-5`} aria-label="Credit balance">
+        <section className={`${CARD} flex items-center gap-4 p-5`} aria-label={say("ui.creditBalance")}>
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-brand-blue-tint text-brand-blue" aria-hidden="true">
             <Wallet className="h-7 w-7" />
           </span>
           <div className="min-w-0">
-            <p className="text-lg text-text-secondary">Credit balance</p>
+            <p className="text-lg text-text-secondary">{say("ui.creditBalance")}</p>
             <p className={`text-3xl font-bold tracking-tight ${balanceLow ? "text-amber-600" : "text-text-primary"}`}>
-              {isUnlimited ? "Unlimited" : `${credits.toLocaleString().replace("-", "−")} ${Math.abs(credits) === 1 ? "credit" : "credits"}`}
+              {isUnlimited ? say("ui.unlimited") : say("ui.creditBalanceText", { value: credits.toLocaleString().replace("-", "−"), count: Math.abs(credits) })}
             </p>
             <p className="text-base text-text-muted">
-              {isUnlimited ? "Unlimited credits" : `${maxCredits.toLocaleString()} plan credits`}
+              {isUnlimited ? say("ui.unlimitedCredits") : say("ui.planCredits", { value: maxCredits.toLocaleString() })}
             </p>
           </div>
         </section>
 
-        <section className={`${CARD} flex items-center gap-4 p-5`} aria-label="Next billing">
+        <section className={`${CARD} flex items-center gap-4 p-5`} aria-label={say("ui.nextBilling")}>
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600" aria-hidden="true">
             <Calendar className="h-7 w-7" />
           </span>
           <div className="min-w-0">
-            <p className="text-lg text-text-secondary">Next billing</p>
+            <p className="text-lg text-text-secondary">{say("ui.nextBilling")}</p>
             <p className="text-3xl font-bold tracking-tight text-text-primary">
-              {isOneTimePurchase ? "No renewal" : nextBillingDate ? formatDate(nextBillingDate) : "—"}
+              {isOneTimePurchase ? say("ui.noRenewal") : nextBillingDate ? formatDate(nextBillingDate) : "—"}
             </p>
             <p className="text-base text-text-muted">
               {isOneTimePurchase
-                ? "One-time purchase"
+                ? say("ui.oneTimePurchase")
                 : nextBillingAmount > 0
                   ? `${formatCurrency(nextBillingAmount, currency)} ${subscription?.billingCycle === "yearly" ? "yearly" : "monthly"}`
                   : isFreePlan
-                    ? "Free plan"
-                    : "No upcoming payments"}
+                    ? say("ui.freePlan2")
+                    : say("ui.noUpcomingPayments")}
             </p>
           </div>
         </section>
 
-        <section className={`${CARD} p-5`} aria-label="Quick actions">
+        <section className={`${CARD} p-5`} aria-label={say("ui.quickActions")}>
           <div className="flex items-center gap-4">
             <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600" aria-hidden="true">
               <Zap className="h-7 w-7" />
             </span>
-            <h2 className="text-xl font-bold tracking-tight text-text-primary">Quick actions</h2>
+            <h2 className="text-xl font-bold tracking-tight text-text-primary">{say("ui.quickActions")}</h2>
           </div>
           <div className="mt-3 flex gap-3">
             <Link
               href="/credits"
               className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg bg-brand-blue px-4 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
             >
-              <Wallet className="h-5 w-5" aria-hidden="true" /> Top up
+              <Wallet className="h-5 w-5" aria-hidden="true" /> {say("ui.topUp")}
             </Link>
             <Link
               href="/subscription/plans"
               className="inline-flex min-h-[48px] flex-1 items-center justify-center gap-2 rounded-lg border border-border bg-surface px-4 text-base font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
             >
-              <TrendingUp className="h-5 w-5" aria-hidden="true" /> Upgrade
+              <TrendingUp className="h-5 w-5" aria-hidden="true" /> {say("ui.upgrade")}
             </Link>
           </div>
         </section>
       </div>
 
       {/* History */}
-      <section aria-label="Transaction history" className={`${CARD} p-5 sm:p-6`}>
+      <section aria-label={say("ui.transactionHistory")} className={`${CARD} p-5 sm:p-6`}>
         <div className="mb-4 flex items-end justify-between gap-3 border-b border-border-subtle">
         <div role="tablist" className="flex gap-2">
           {tabs.map((tab) => (
@@ -427,7 +431,7 @@ export default function BillingPage() {
                 activeTab === tab.key ? "border-brand-blue text-brand-blue" : "border-transparent text-text-secondary hover:text-text-primary"
               }`}
             >
-              {tab.label === "AI Usage" ? "AI usage" : tab.label}
+              {tab.key === "ai_usage" ? say("ui.aiUsage2") : tab.label}
               <span className={`ml-1.5 text-base font-normal ${activeTab === tab.key ? "text-brand-blue/70" : "text-text-muted"}`}>({tab.count})</span>
             </button>
           ))}
@@ -436,10 +440,10 @@ export default function BillingPage() {
           type="button"
           onClick={() => window.print()}
           disabled={filteredTxns.length === 0}
-          title="Print the full list, every page, with the filters you have set"
+          title={say("ui.printTheFullListEveryPageWith")}
           className="mb-2 inline-flex min-h-[40px] shrink-0 items-center gap-2 rounded-lg border border-border bg-surface px-4 text-base font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-40"
         >
-          <Printer className="h-5 w-5" aria-hidden="true" /> Print list
+          <Printer className="h-5 w-5" aria-hidden="true" /> {say("ui.printList")}
         </button>
         </div>
 
@@ -448,8 +452,8 @@ export default function BillingPage() {
             <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-text-muted" aria-hidden="true" />
             <input
               type="text"
-              placeholder="Search transactions..."
-              aria-label="Search transactions"
+              placeholder={say("ui.searchTransactions")}
+              aria-label={say("ui.searchTransactions2")}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               className="h-12 w-full rounded-lg border border-border-subtle bg-surface pl-10 pr-3 text-base text-text-primary outline-none transition-colors placeholder:text-text-muted focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
@@ -458,7 +462,7 @@ export default function BillingPage() {
           <div className="flex items-center gap-2">
             <input
               type="date"
-              aria-label="From date"
+              aria-label={say("ui.fromDate")}
               value={dateFrom}
               onChange={(e) => setDateFrom(e.target.value)}
               className="h-12 rounded-lg border border-border-subtle bg-surface px-3 text-base text-text-secondary outline-none transition-colors focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
@@ -466,7 +470,7 @@ export default function BillingPage() {
             <span className="text-text-muted" aria-hidden="true">–</span>
             <input
               type="date"
-              aria-label="To date"
+              aria-label={say("ui.toDate")}
               value={dateTo}
               onChange={(e) => setDateTo(e.target.value)}
               className="h-12 rounded-lg border border-border-subtle bg-surface px-3 text-base text-text-secondary outline-none transition-colors focus:border-brand-blue focus:ring-2 focus:ring-brand-blue/20"
@@ -477,27 +481,27 @@ export default function BillingPage() {
         <div className="overflow-hidden rounded-lg border border-border-subtle">
           {loading ? (
             <div className="flex items-center justify-center p-10">
-              <Loader2 className="h-6 w-6 animate-spin text-text-muted" aria-label="Loading transactions" />
+              <Loader2 className="h-6 w-6 animate-spin text-text-muted" aria-label={say("ui.loadingTransactions")} />
             </div>
           ) : error ? (
             <div className="flex flex-col items-center justify-center p-10 text-center">
               <span className="mb-4 flex h-12 w-12 items-center justify-center rounded-xl bg-red-50 text-red-500" aria-hidden="true">
                 <AlertCircle className="h-6 w-6" />
               </span>
-              <p className="mb-1 text-base font-semibold text-text-primary">Failed to load</p>
+              <p className="mb-1 text-base font-semibold text-text-primary">{say("ui.failedToLoad")}</p>
               <p className="mb-4 text-sm text-text-muted">{error}</p>
               <button
                 onClick={() => window.location.reload()}
                 className="min-h-[44px] rounded-lg bg-brand-blue px-5 text-base font-semibold text-white hover:bg-brand-blue-dark"
               >
-                Try again
+                {say("ui.tryAgain")}
               </button>
             </div>
           ) : filteredTxns.length === 0 ? (
             <EmptyState
               icon={<Receipt className="h-5 w-5" />}
-              title="No transactions found"
-              description={search || dateFrom || dateTo ? "Try adjusting your search or filters." : "Your billing and usage history will appear here."}
+              title={say("ui.noTransactionsFound")}
+              description={search || dateFrom || dateTo ? say("ui.tryAdjustingYourSearchOrFilters") : say("ui.yourBillingAndUsageHistoryWillAppear")}
             />
           ) : (
             <>
@@ -506,11 +510,11 @@ export default function BillingPage() {
                 <table className="w-full text-left">
                   <thead>
                     <tr className="border-b border-border-subtle bg-elevated/60 text-sm font-semibold uppercase tracking-wide text-text-secondary">
-                      <th scope="col" className="px-5 py-3">Transaction</th>
-                      <th scope="col" className="px-5 py-3">Date</th>
-                      <th scope="col" className="px-5 py-3">Status</th>
-                      <th scope="col" className="px-5 py-3 text-right">Amount</th>
-                      <th scope="col" className="w-12 px-2 py-3"><span className="sr-only">Print</span></th>
+                      <th scope="col" className="px-5 py-3">{say("ui.transaction")}</th>
+                      <th scope="col" className="px-5 py-3">{say("ui.date")}</th>
+                      <th scope="col" className="px-5 py-3">{say("ui.status")}</th>
+                      <th scope="col" className="px-5 py-3 text-right">{say("ui.amount")}</th>
+                      <th scope="col" className="w-12 px-2 py-3"><span className="sr-only">{say("ui.print")}</span></th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border-subtle">
@@ -536,12 +540,12 @@ export default function BillingPage() {
                           <td className="px-5 py-3 text-base text-text-secondary">{formatDate(txn.date)}</td>
                           <td className="px-5 py-3">
                             <span className={`rounded-full border px-3 py-0.5 text-sm font-semibold ${STATUS_PILL[txn.status] || "border-border-subtle bg-elevated text-text-secondary"}`}>
-                              {statusLabel(txn.status)}
+                              {statusLabel(say, txn.status)}
                             </span>
                           </td>
                           <td className="px-5 py-3 text-right">
                             <span className={`text-lg font-bold tabular-nums ${isCredits && txn.amount > 0 ? "text-emerald-600" : "text-text-primary"}`}>
-                              {isCredits ? formatCredits(txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
+                              {isCredits ? formatCredits(say, txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
                             </span>
                           </td>
                           <td className="px-2 py-3 text-right">
@@ -549,8 +553,8 @@ export default function BillingPage() {
                               <a
                                 href={`/billing/transactions/${txn.id}?print=1`}
                                 onClick={(e) => e.stopPropagation()}
-                                aria-label={`Print ${txn.description}`}
-                                title="Print this transaction"
+                                aria-label={say("ui.print2", { description: txn.description })}
+                                title={say("ui.printThisTransaction")}
                                 className="inline-flex h-9 w-9 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated hover:text-text-primary focus-visible:outline-2 focus-visible:outline-brand-blue"
                               >
                                 <Printer className="h-5 w-5" aria-hidden="true" />
@@ -585,14 +589,14 @@ export default function BillingPage() {
                           <div className="flex items-start justify-between gap-2">
                             <p className="truncate text-base font-medium text-text-primary">{txn.description}</p>
                             <span className={`shrink-0 text-base font-bold ${isCredits && txn.amount > 0 ? "text-emerald-600" : "text-text-primary"}`}>
-                              {isCredits ? formatCredits(txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
+                              {isCredits ? formatCredits(say, txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
                             </span>
                           </div>
                           <p className="mt-0.5 text-sm text-text-muted">{txn.details}</p>
                           <div className="mt-1.5 flex items-center gap-2">
                             <span className="text-sm text-text-muted">{formatDate(txn.date)}</span>
                             <span className={`rounded-full border px-2.5 py-0.5 text-xs font-semibold ${STATUS_PILL[txn.status] || "border-border-subtle bg-elevated text-text-secondary"}`}>
-                              {statusLabel(txn.status)}
+                              {statusLabel(say, txn.status)}
                             </span>
                           </div>
                         </div>
@@ -609,13 +613,13 @@ export default function BillingPage() {
         {!loading && !error && filteredTxns.length > 0 && (
           <div className="mt-4 flex items-center justify-between">
             <p className="text-base text-text-secondary">
-              {(page - 1) * ITEMS_PER_PAGE + 1}–{Math.min(page * ITEMS_PER_PAGE, filteredTxns.length)} of {filteredTxns.length}
+              {say("ui.of", { value: (page - 1) * ITEMS_PER_PAGE + 1, value2: Math.min(page * ITEMS_PER_PAGE, filteredTxns.length), count: filteredTxns.length })}
             </p>
-            <nav aria-label="Pages" className="flex items-center gap-1.5">
+            <nav aria-label={say("ui.pages")} className="flex items-center gap-1.5">
               <button
                 onClick={() => setPage((p) => Math.max(1, p - 1))}
                 disabled={page === 1}
-                aria-label="Previous page"
+                aria-label={say("ui.previousPage")}
                 className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <ChevronLeft className="h-5 w-5" aria-hidden="true" />
@@ -642,7 +646,7 @@ export default function BillingPage() {
               <button
                 onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
                 disabled={page === totalPages}
-                aria-label="Next page"
+                aria-label={say("ui.nextPage")}
                 className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue disabled:cursor-not-allowed disabled:opacity-30"
               >
                 <ChevronRight className="h-5 w-5" aria-hidden="true" />
@@ -653,20 +657,20 @@ export default function BillingPage() {
       </section>
 
       {/* Support */}
-      <section aria-label="Billing help" className={`${CARD} flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center`}>
+      <section aria-label={say("ui.billingHelp")} className={`${CARD} flex flex-col items-start gap-4 p-5 sm:flex-row sm:items-center`}>
         <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-brand-blue-tint text-brand-blue" aria-hidden="true">
           <LifeBuoy className="h-6 w-6" />
         </span>
         <div className="flex-1">
-          <h2 className="text-xl font-bold tracking-tight text-text-primary">Need help with billing?</h2>
-          <p className="text-base text-text-muted">Our support team is here to help with payments, invoices, and subscription questions.</p>
+          <h2 className="text-xl font-bold tracking-tight text-text-primary">{say("ui.needHelpWithBilling")}</h2>
+          <p className="text-base text-text-muted">{say("ui.ourSupportTeamIsHereToHelp")}</p>
         </div>
         <div className="flex gap-3">
           <a
             href="mailto:support@makechurcheazy.com"
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg border border-border bg-surface px-5 text-base font-semibold text-text-primary transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
           >
-            <Mail className="h-5 w-5" aria-hidden="true" /> Email
+            <Mail className="h-5 w-5" aria-hidden="true" /> {say("ui.email")}
           </a>
           <a
             href="https://chat.whatsapp.com/EQIuXfpCTBOG7YOSf2nKqU?mode=gi_t"
@@ -674,18 +678,18 @@ export default function BillingPage() {
             rel="noopener noreferrer"
             className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-brand-blue px-5 text-base font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue"
           >
-            <MessageCircle className="h-5 w-5" aria-hidden="true" /> Chat
+            <MessageCircle className="h-5 w-5" aria-hidden="true" /> {say("ui.chat")}
           </a>
         </div>
       </section>
       </div>
 
       {/* The printed list: every matching transaction, shown on paper only */}
-      <section aria-label="Printable billing history" className="hidden text-slate-900 print:block">
+      <section aria-label={say("ui.printableBillingHistory")} className="hidden text-slate-900 print:block">
         <div className="mb-4 border-b border-slate-300 pb-3">
           <p className="text-xl font-bold">MakeChurchEazy</p>
-          <p className="text-lg font-semibold">Billing history</p>
-          <p className="mt-1 text-xs text-slate-600">{who}{who ? " · " : ""}Printed {printedAt}</p>
+          <p className="text-lg font-semibold">{say("ui.billingHistory2")}</p>
+          <p className="mt-1 text-xs text-slate-600">{say("ui.printed", { who, value: who ? " · " : "", printedAt })}</p>
           <p className="text-xs text-slate-600">
             {tabLabel}
             {search.trim() ? ` · matching “${search.trim()}”` : ""}
@@ -696,10 +700,10 @@ export default function BillingPage() {
         <table className="w-full border-collapse text-left text-xs">
           <thead>
             <tr className="border-b border-slate-400 font-semibold">
-              <th className="py-1.5 pr-3">Date</th>
-              <th className="py-1.5 pr-3">Transaction</th>
-              <th className="py-1.5 pr-3">Status</th>
-              <th className="py-1.5 text-right">Amount</th>
+              <th className="py-1.5 pr-3">{say("ui.date")}</th>
+              <th className="py-1.5 pr-3">{say("ui.transaction")}</th>
+              <th className="py-1.5 pr-3">{say("ui.status")}</th>
+              <th className="py-1.5 text-right">{say("ui.amount")}</th>
             </tr>
           </thead>
           <tbody>
@@ -709,9 +713,9 @@ export default function BillingPage() {
                 <tr key={txn.id} className="border-b border-slate-200">
                   <td className="py-1.5 pr-3 whitespace-nowrap">{formatDate(txn.date)}</td>
                   <td className="py-1.5 pr-3">{txn.description}</td>
-                  <td className="py-1.5 pr-3">{statusLabel(txn.status)}</td>
+                  <td className="py-1.5 pr-3">{statusLabel(say, txn.status)}</td>
                   <td className="py-1.5 text-right whitespace-nowrap">
-                    {isCredits ? formatCredits(txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
+                    {isCredits ? formatCredits(say, txn.amount) : formatCurrency(Math.abs(txn.amount), txn.currency)}
                   </td>
                 </tr>
               );
@@ -720,7 +724,7 @@ export default function BillingPage() {
         </table>
         {Object.keys(paidTotals).length > 0 && (
           <p className="mt-3 text-xs font-semibold">
-            Total paid (successful payments): {Object.entries(paidTotals).map(([cur, amt]) => formatCurrency(amt, cur)).join(" + ")}
+            {say("ui.totalPaidSuccessfulPayments")} {Object.entries(paidTotals).map(([cur, amt]) => formatCurrency(amt, cur)).join(" + ")}
           </p>
         )}
       </section>

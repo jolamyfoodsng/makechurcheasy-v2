@@ -1,3 +1,5 @@
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import type { ReactNode } from "react";
 import { Check, Plus, X } from "../../components/icons/NativeIcons";
 
@@ -18,9 +20,10 @@ interface GraphicCardProps {
   children?: ReactNode;
 }
 
-const DOCK_LABEL: Record<DockState, string> = { in: "In Dock", over: "Remove from Dock", out: "Add to Dock" };
+const DOCK_LABEL: Record<DockState, string> = { get in() { return i18n.t("ui.inDockLabel"); }, get over() { return i18n.t("ui.removeFromDock"); }, get out() { return i18n.t("ui.addToDock"); } };
 
 export default function GraphicCard({ id, name, meta, preview, badge, dock, highlighted, children }: GraphicCardProps) {
+  const { t: tr } = useTranslation();
   return (
     <article id={id} className={`bg-card${dock?.state === "in" ? " bg-card--added" : ""}${highlighted ? " bg-card--highlighted" : ""}`}>
       <div className="bg-card__stage">
@@ -31,8 +34,8 @@ export default function GraphicCard({ id, name, meta, preview, badge, dock, high
             type="button"
             className={`bg-card__dock${dock.state === "in" ? " bg-card__dock--on" : ""}`}
             onClick={dock.onToggle}
-            title={dock.state === "out" ? "Show this in the Dock" : "Remove from the Dock"}
-            aria-label={dock.state === "in" ? `In Dock: ${name}. Press to remove` : `${DOCK_LABEL[dock.state]}: ${name}`}
+            title={dock.state === "out" ? tr("ui.showThisInTheDock") : tr("ui.removeFromTheDock")}
+            aria-label={dock.state === "in" ? tr("ui.inDockPressToRemove", { name }) : `${DOCK_LABEL[dock.state]}: ${name}`}
           >
             {dock.state === "in" ? <Check size={14} /> : dock.state === "over" ? <X size={14} /> : <Plus size={14} />}
             <span>{DOCK_LABEL[dock.state]}</span>

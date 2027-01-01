@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useTranslations } from "next-intl";
 import { validateReferralCode } from "@/lib/api";
 
 export type ReferralCheckState =
@@ -16,6 +17,7 @@ export type ReferralCheckState =
  * field is optional.
  */
 export function useReferralCodeCheck(code: string, delayMs = 450): ReferralCheckState {
+  const say = useTranslations();
   const [state, setState] = useState<ReferralCheckState>({ status: "idle" });
 
   useEffect(() => {
@@ -31,7 +33,7 @@ export function useReferralCodeCheck(code: string, delayMs = 450): ReferralCheck
           if (cancelled) return;
           setState(result.valid
             ? { status: "valid" }
-            : { status: "invalid", message: result.error || "This referral code isn't valid. Check it and try again." });
+            : { status: "invalid", message: result.error || say("ui.thisReferralCodeIsnTValid") });
         })
         .catch(() => {
           if (!cancelled) setState({ status: "unavailable" });
@@ -41,7 +43,7 @@ export function useReferralCodeCheck(code: string, delayMs = 450): ReferralCheck
       cancelled = true;
       window.clearTimeout(timer);
     };
-  }, [code, delayMs]);
+  }, [code, delayMs, say]);
 
   return state;
 }

@@ -12,6 +12,7 @@
  * based on whether resources exist in OBS.
  */
 
+import i18n from "../i18n";
 import { useState, useEffect, useCallback } from "react";
 import {
   obsSyncService,
@@ -113,51 +114,51 @@ export function useOBSButton(options: UseOBSButtonOptions): {
     if (!obsService.isConnected) {
       return {
         action: "push",
-        label: "Connect To OBS",
+        label: i18n.t("ui.connectToObs2"),
         variant: "primary",
         disabled: false,
         loading: false,
         statusText: "OBS Disconnected",
         statusVariant: "neutral",
-        tooltip: "Connect to OBS first",
+        tooltip: i18n.t("ui.connectToObsFirst"),
       };
     }
 
     if (resourceExists === null) {
       return {
         action: "push",
-        label: "Check OBS",
+        label: i18n.t("ui.checkObs"),
         variant: "secondary",
         disabled: true,
         loading: true,
         statusText: "Checking...",
         statusVariant: "info",
-        tooltip: "Checking OBS state...",
+        tooltip: i18n.t("ui.checkingObsState"),
       };
     }
 
     if (resourceExists) {
       return {
         action: "update",
-        label: "Update In OBS",
+        label: i18n.t("ui.updateInObs"),
         variant: "secondary",
         disabled: false,
         loading: false,
         statusText: isSynced ? "Synced" : "In OBS",
         statusVariant: "success",
-        tooltip: "Update existing resource in OBS",
+        tooltip: i18n.t("ui.updateExistingResourceInObs"),
       };
     }
 
     return {
       action: "push",
-      label: "Push To OBS",
+      label: i18n.t("ui.pushToObs2"),
       variant: "primary",
       disabled: false,
       loading: false,
-      statusText: "Not in OBS",
+      statusText: i18n.t("ui.notInObs"),
       statusVariant: "neutral",
-      tooltip: "Create resource in OBS",
+      tooltip: i18n.t("ui.createResourceInObs"),
     };
   })();
 
@@ -211,38 +212,38 @@ export function useOBSRemoveButton(options: UseOBSButtonOptions): {
     if (!obsService.isConnected) {
       return {
         action: "remove",
-        label: "Remove From OBS",
+        label: i18n.t("ui.removeFromObs"),
         variant: "danger",
         disabled: true,
         loading: false,
         statusText: "OBS Disconnected",
         statusVariant: "neutral",
-        tooltip: "Connect to OBS first",
+        tooltip: i18n.t("ui.connectToObsFirst"),
       };
     }
 
     if (resourceExists) {
       return {
         action: "remove",
-        label: "Remove From OBS",
+        label: i18n.t("ui.removeFromObs"),
         variant: "danger",
         disabled: false,
         loading: false,
         statusText: "In OBS",
         statusVariant: "warning",
-        tooltip: "Remove resource from OBS",
+        tooltip: i18n.t("ui.removeResourceFromObs"),
       };
     }
 
     return {
       action: "remove",
-      label: "Remove From OBS",
+      label: i18n.t("ui.removeFromObs"),
       variant: "danger",
       disabled: true,
       loading: false,
-      statusText: "Not in OBS",
+      statusText: i18n.t("ui.notInObs"),
       statusVariant: "neutral",
-      tooltip: "No resource to remove",
+      tooltip: i18n.t("ui.noResourceToRemove"),
     };
   })();
 

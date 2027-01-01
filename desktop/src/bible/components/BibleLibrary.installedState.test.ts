@@ -6,7 +6,7 @@ describe("BibleLibrary installed browse-row state", () => {
     expect(bibleLibrarySource).toContain(
       "const isInst = isCatalogBibleInstalled(installed, bible.id, abbr, bible);",
     );
-    expect(bibleLibrarySource).toContain("if (/already installed/i.test(message))");
+    expect(bibleLibrarySource).toContain("if (/already installed/i.test(englishOf(message)))");
     expect(bibleLibrarySource).toContain('next.delete(catalogId);');
   });
 });

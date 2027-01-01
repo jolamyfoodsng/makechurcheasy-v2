@@ -1,3 +1,4 @@
+import { knownText } from "../i18n/knownText";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { themeCardLooks } from "./themeCardLooks";
 import { useTranslation } from "react-i18next";
@@ -658,7 +659,7 @@ export default function ProductionThemeSettingsPage() {
             <div className="production-theme-card__copy">
               <strong>{theme.name}</strong>
               <span>
-                {theme.description?.trim() ||
+                {knownText(theme.description?.trim() ?? "") ||
                   t("themes.customProductionTheme", "Bible & Worship Theme")}
               </span>
             </div>

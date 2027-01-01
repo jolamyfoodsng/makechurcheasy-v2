@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { BookOpen, Image as ImageIcon, Monitor, Music, Sparkles } from "../components/icons/NativeIcons";
 import ModalDialog from "../components/ModalDialog";
@@ -5,6 +6,7 @@ import { clearStudioWelcomePending, hasStudioWelcomePending } from "../services/
 import "./StudioWelcomeModal.css";
 
 export default function StudioWelcomeModal() {
+  const { t: tr } = useTranslation();
   const [open, setOpen] = useState(() => hasStudioWelcomePending());
 
   useEffect(() => {
@@ -19,29 +21,29 @@ export default function StudioWelcomeModal() {
     <ModalDialog
       tone="brand"
       icon={<Sparkles size={25} />}
-      title="Welcome to MakeChurchEazy Studio"
+      title={tr("ui.welcomeToMakechurcheazyStudio")}
       width={580}
       onClose={close}
-      hint="Studio works without OBS. You can connect OBS later from the banner or Settings."
-      actions={[{ label: "Start exploring", variant: "primary", autoFocus: true, onClick: close }]}
+      hint={tr("ui.studioWorksWithoutObsYouCanConnect")}
+      actions={[{ label: tr("ui.startExploring"), variant: "primary", autoFocus: true, onClick: close }]}
     >
-      <p>Your presentation workspace is ready. Prepare your service here, then preview before sending anything to your church displays.</p>
+      <p>{tr("ui.yourPresentationWorkspaceIsReadyPrepareYour")}</p>
       <div className="studio-welcome-steps">
         <div className="studio-welcome-step">
           <span className="studio-welcome-step__icon"><BookOpen size={17} /></span>
-          <span><strong>Bible</strong><small>Find a passage and prepare Scripture slides.</small></span>
+          <span><strong>{tr("ui.bible")}</strong><small>{tr("ui.findAPassageAndPrepareScriptureSlides")}</small></span>
         </div>
         <div className="studio-welcome-step">
           <span className="studio-welcome-step__icon"><Music size={17} /></span>
-          <span><strong>Worship &amp; notes</strong><small>Bring song lyrics and service notes into your presentation.</small></span>
+          <span><strong>{tr("ui.worshipNotes")}</strong><small>{tr("ui.bringSongLyricsAndServiceNotesInto")}</small></span>
         </div>
         <div className="studio-welcome-step">
           <span className="studio-welcome-step__icon"><ImageIcon size={17} /></span>
-          <span><strong>Media</strong><small>Prepare images and videos for your service.</small></span>
+          <span><strong>{tr("ui.media")}</strong><small>{tr("ui.prepareImagesAndVideosForYourService")}</small></span>
         </div>
         <div className="studio-welcome-step">
           <span className="studio-welcome-step__icon"><Monitor size={17} /></span>
-          <span><strong>Preview, then project</strong><small>Check your selection before sending it to a display.</small></span>
+          <span><strong>{tr("ui.previewThenProject")}</strong><small>{tr("ui.checkYourSelectionBeforeSendingItTo")}</small></span>
         </div>
       </div>
     </ModalDialog>

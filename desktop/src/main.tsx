@@ -201,6 +201,11 @@ if (isDock) {
     overlayInitPromise,
     import("./services/localDockSettings").then(({ hydrateNativeDockSettings }) => hydrateNativeDockSettings()).catch(() => {}),
   ]).then(async () => {
+    try {
+      const { restoreSavedInterfaceLanguage } = await import("./services/interfaceLanguage");
+      await restoreSavedInterfaceLanguage("app");
+    } catch { /* best-effort */ }
+
     // Synchronously apply appearance & cached theme overrides so first paint is correct
     try {
       const { refreshAppAppearance } = await import("./services/appAppearance");

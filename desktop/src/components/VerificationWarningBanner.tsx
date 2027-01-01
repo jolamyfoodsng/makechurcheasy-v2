@@ -6,6 +6,8 @@
  * Re-appears on next launch if still not verified.
  */
 
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { retryVerification, dismissWarningBanner, isWarningBannerDismissed } from "../services/internetVerificationService";
 import Icon from "./Icon";
@@ -16,6 +18,7 @@ interface Props {
 }
 
 export default function VerificationWarningBanner({ daysOffline, daysUntilNextTier }: Props) {
+  const { t: tr } = useTranslation();
   const [visible, setVisible] = useState(false);
   const [verifying, setVerifying] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -42,10 +45,10 @@ export default function VerificationWarningBanner({ daysOffline, daysUntilNextTi
       if (success) {
         setVisible(false);
       } else {
-        setError("Verification failed. Please check your internet connection.");
+        setError(tr("ui.verificationFailedPleaseCheckYourInternetConnection"));
       }
     } catch {
-      setError("Verification failed. Please try again later.");
+      setError(tr("ui.verificationFailedPleaseTryAgainLater"));
     } finally {
       setVerifying(false);
     }
@@ -54,8 +57,8 @@ export default function VerificationWarningBanner({ daysOffline, daysUntilNextTi
   if (!visible) return null;
 
   const urgencyMessage = daysUntilNextTier !== null && daysUntilNextTier <= 7
-    ? `Access restrictions begin in ${daysUntilNextTier} day${daysUntilNextTier === 1 ? "" : "s"}.`
-    : "Connect to the internet to verify your account.";
+    ? tr("ui.accessRestrictedInDays", { count: daysUntilNextTier })
+    : i18n.t("ui.connectToTheInternetToVerifyYour");
 
   return (
     <div className="verification-banner verification-banner--visible">
@@ -64,20 +67,20 @@ export default function VerificationWarningBanner({ daysOffline, daysUntilNextTi
           type="button"
           className="verification-banner__close"
           onClick={handleDismiss}
-          aria-label="Dismiss verification warning"
-          title="Dismiss"
+          aria-label={tr("ui.dismissVerificationWarning")}
+          title={tr("ui.dismiss")}
         >
           <Icon name="close" size={14} />
         </button>
 
         <div className="verification-banner__header">
           <Icon name="wifi_off" size={16} className="verification-banner__icon" />
-          <span className="verification-banner__title">Internet Verification Needed</span>
+          <span className="verification-banner__title">{tr("ui.internetVerificationNeeded")}</span>
         </div>
 
         <div className="verification-banner__body">
           <p className="verification-banner__message">
-            Your device has been offline for {daysOffline} day{daysOffline === 1 ? "" : "s"}.
+            {tr("ui.deviceOfflineDays", { count: daysOffline })}.
             {" "}{urgencyMessage}
           </p>
 
@@ -94,16 +97,16 @@ export default function VerificationWarningBanner({ daysOffline, daysUntilNextTi
             type="button"
             className="verification-banner__btn verification-banner__btn--dismiss"
             onClick={handleDismiss}
-           title="Dismiss">
-            Dismiss
+           title={tr("ui.dismiss")}>
+            {tr("ui.dismiss")}
           </button>
           <button
             type="button"
             className="verification-banner__btn verification-banner__btn--retry"
             onClick={handleRetry}
             disabled={verifying}
-           title="Verifying...">
-            {verifying ? "Verifying..." : "Verify Now"}
+           title={verifying ? tr("ui.verifying") : tr("ui.verifyNow")}>
+            {verifying ? tr("ui.verifying") : tr("ui.verifyNow")}
           </button>
         </div>
       </div>

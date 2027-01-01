@@ -1,4 +1,5 @@
 /** VerseActions.tsx — send the previewed verse, clear it, and say honestly what is out right now. */
+import { useTranslation } from "react-i18next";
 import { useRef } from "react";
 import { BookOpen, Check, Copy, MonitorUp } from "../icons/NativeIcons";
 import type { VoiceBibleCandidate } from "../../services/voiceBibleTypes";
@@ -16,6 +17,7 @@ export default function VerseActions({ verse, output, locked, copied, onProject,
   onSetUp: () => void;
   onShowGuide: () => void;
 }) {
+  const { t: tr } = useTranslation();
   const { supported, status, screen, error } = output;
   const out = screen.verse;
   const shortcut = supported ? "⌘ Return" : "Ctrl+Enter";
@@ -23,11 +25,11 @@ export default function VerseActions({ verse, output, locked, copied, onProject,
   const pressed = useRef<VoiceBibleCandidate | null>(null);
 
   return (
-    <section className="vai-panel vai-actions" aria-label="Send to the output">
+    <section className="vai-panel vai-actions" aria-label={tr("ui.sendToTheOutput")}>
       {!supported ? (
         <div className="vai-actions__state">
-          <span>To show this verse on screen, use the Dock in OBS or vMix.</span>
-          <button type="button" className="app-btn" onClick={onShowGuide}>Show me how</button>
+          <span>{tr("ui.toShowThisVerseOnScreenUse")}</span>
+          <button type="button" className="app-btn" onClick={onShowGuide}>{tr("ui.showMeHow")}</button>
         </div>
       ) : (
         <>
@@ -35,13 +37,13 @@ export default function VerseActions({ verse, output, locked, copied, onProject,
             {status.running ? (
               <span className={out ? "is-live" : undefined}>
                 <i className="vai-dot" aria-hidden="true" />
-                {out ? <>On the output: <strong>{out.label}</strong></> : "Nothing on the output"}
-                {status.connections === 0 && " (nothing is receiving it yet)"}
+                {out ? <>{tr("ui.onTheOutput")} <strong>{out.label}</strong></> : tr("ui.nothingOnTheOutput")}
+                {status.connections === 0 && ` ${tr("ui.nothingIsReceivingItYet")}`}
               </span>
             ) : (
               <>
-                <span>{out ? <><strong>{out.label}</strong> will show again when the output reconnects.</> : "Connect the output to project verses from here."}</span>
-                <button type="button" className="app-btn" onClick={onSetUp}>Set up output</button>
+                <span>{out ? <><strong>{out.label}</strong> {tr("ui.willShowAgainWhenTheOutputReconnects")}</> : tr("ui.connectTheOutputToProjectVersesFrom")}</span>
+                <button type="button" className="app-btn" onClick={onSetUp}>{tr("ui.setUpOutput")}</button>
               </>
             )}
           </div>
@@ -50,7 +52,7 @@ export default function VerseActions({ verse, output, locked, copied, onProject,
               type="button"
               className="app-btn app-btn--primary vai-project"
               disabled={!verse || !status.running || locked}
-              title={`Send this verse to the output (${shortcut})`}
+              title={tr("ui.sendThisVerseToTheOutput", { shortcut })}
               aria-keyshortcuts="Meta+Enter Control+Enter"
               onPointerDown={() => { pressed.current = verse; }}
               onPointerLeave={() => { pressed.current = null; }}
@@ -60,15 +62,15 @@ export default function VerseActions({ verse, output, locked, copied, onProject,
                 if (target) onProject(target);
               }}
             >
-              <MonitorUp size={16} /> <span>Project {verse ? verse.label : "verse"}</span>
+              <MonitorUp size={16} /> <span>{tr("ui.project")} {verse ? verse.label : "verse"}</span>
             </button>
-            <button type="button" className="app-btn vai-clear" disabled={!out} onClick={() => void output.clear()}>Clear</button>
+            <button type="button" className="app-btn vai-clear" disabled={!out} onClick={() => void output.clear()}>{tr("ui.clear")}</button>
           </div>
           <label className="vai-auto">
             <input type="checkbox" checked={screen.auto} disabled={locked} onChange={(event) => output.setAuto(event.target.checked)} />
             <span>
-              Send verses automatically
-              <small>Only verses the pastor names or quotes clearly, while this page is open.</small>
+              {tr("ui.sendVersesAutomatically")}
+              <small>{tr("ui.onlyVersesThePastorNamesOrQuotes")}</small>
             </span>
           </label>
           {error && <p className="vai-note vai-note--error" role="alert">{error}</p>}
@@ -76,10 +78,10 @@ export default function VerseActions({ verse, output, locked, copied, onProject,
       )}
       <div className="vai-actions__copy">
         <button type="button" className="app-btn" disabled={!verse} onClick={onCopyVerse}>
-          {copied === "verse" ? <Check size={14} /> : <Copy size={14} />} {copied === "verse" ? "Copied" : "Copy verse"}
+          {copied === "verse" ? <Check size={14} /> : <Copy size={14} />} {copied === "verse" ? tr("ui.copied") : tr("ui.copyVerse")}
         </button>
         <button type="button" className="app-btn" disabled={!verse} onClick={onCopyReference}>
-          {copied === "reference" ? <Check size={14} /> : <BookOpen size={14} />} {copied === "reference" ? "Copied" : "Copy reference"}
+          {copied === "reference" ? <Check size={14} /> : <BookOpen size={14} />} {copied === "reference" ? tr("ui.copied") : tr("ui.copyReference")}
         </button>
       </div>
     </section>

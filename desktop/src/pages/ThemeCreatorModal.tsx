@@ -6,6 +6,8 @@
  * Top toolbar with Undo/Redo, variant tabs, sync, and Save/Close.
  */
 
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import {
   useState,
   useCallback,
@@ -125,19 +127,19 @@ interface PreviewOptions {
 /** What the layer editor previews: a verse, a song section or a sermon note. */
 const LAYER_PREVIEW_SAMPLES: Record<"verse" | "song" | "note", { label: string; content: ThemeContent }> = {
   verse: {
-    label: "Verse",
+    get label() { return i18n.t("ui.verse"); },
     content: {
-      text: "[16] For God so loved the world that He gave His only begotten Son, that whoever believes in Him should not perish but have everlasting life.",
+      get text() { return i18n.t("ui.16ForGodSoLovedTheWorld"); },
       reference: "John 3:16 (NKJV)",
     },
   },
   song: {
-    label: "Song",
-    content: { text: "Amazing grace, how sweet the sound\nThat saved a wretch like me", reference: "Amazing Grace · Verse 1", lineCount: 1 },
+    get label() { return i18n.t("ui.song"); },
+    content: { get text() { return i18n.t("ui.amazingGraceHowSweetTheSoundThat"); }, reference: "Amazing Grace · Verse 1", lineCount: 1 },
   },
   note: {
-    label: "Note",
-    content: { text: "Faith grows when we act on what we already know.", reference: "Point 1", lineCount: 1 },
+    get label() { return i18n.t("ui.note"); },
+    content: { get text() { return i18n.t("ui.faithGrowsWhenWeActOnWhat"); }, reference: "Point 1", lineCount: 1 },
   },
 };
 
@@ -156,9 +158,9 @@ function loadCustomLayerSamples(): Partial<Record<LayerSampleKey, { text: string
 }
 
 const CATEGORY_OPTIONS: Array<{ value: BibleThemeCategory; label: string; icon: string }> = [
-  { value: "bible", label: "Bible", icon: "auto_stories" },
-  { value: "worship", label: "Worship", icon: "music_note" },
-  { value: "general", label: "General", icon: "dashboard" },
+  { value: "bible", get label() { return i18n.t("ui.bible"); }, icon: "auto_stories" },
+  { value: "worship", get label() { return i18n.t("ui.worship"); }, icon: "music_note" },
+  { value: "general", get label() { return i18n.t("ui.general"); }, icon: "dashboard" },
 ];
 
 const FONT_FAMILIES = [
@@ -192,11 +194,11 @@ const FONT_FAMILY_LABELS: Record<string, string> = {
 };
 
 const BACKGROUND_PICKER_TABS: Array<{ value: BackgroundPickerTab; label: string }> = [
-  { value: "my-images", label: "Images" },
-  { value: "my-videos", label: "Videos" },
-  { value: "patterns", label: "Patterns" },
-  { value: "color", label: "Color" },
-  { value: "transparent", label: "Transparent" },
+  { value: "my-images", get label() { return i18n.t("ui.images"); } },
+  { value: "my-videos", get label() { return i18n.t("ui.videos"); } },
+  { value: "patterns", get label() { return i18n.t("ui.patterns"); } },
+  { value: "color", get label() { return i18n.t("ui.color"); } },
+  { value: "transparent", get label() { return i18n.t("ui.transparent"); } },
 ];
 
 const BACKGROUND_COLOR_SWATCHES = [
@@ -213,7 +215,7 @@ const BACKGROUND_COLOR_SWATCHES = [
 ];
 
 const LT_WIDTHS: Array<{ value: LowerThirdWidthPreset; label: string; reduction: number }> = [
-  { value: "full", label: "Full", reduction: 0 },
+  { value: "full", get label() { return i18n.t("ui.full"); }, reduction: 0 },
   { value: "sm", label: "SM", reduction: 120 },
   { value: "md", label: "MD", reduction: 240 },
   { value: "lg", label: "LG", reduction: 360 },
@@ -222,15 +224,15 @@ const LT_WIDTHS: Array<{ value: LowerThirdWidthPreset; label: string; reduction:
 ];
 
 const SIMPLE_LT_WIDTHS: Array<{ value: LowerThirdWidthPreset; label: string }> = [
-  { value: "full", label: "Wide" },
-  { value: "md", label: "Medium" },
-  { value: "xl", label: "Compact" },
+  { value: "full", get label() { return i18n.t("ui.wide"); } },
+  { value: "md", get label() { return i18n.t("ui.medium"); } },
+  { value: "xl", get label() { return i18n.t("ui.compact"); } },
 ];
 
 const SIMPLE_LT_SIZES: Array<{ value: LowerThirdSize; label: string }> = [
-  { value: "small", label: "Small" },
-  { value: "medium", label: "Normal" },
-  { value: "big", label: "Large" },
+  { value: "small", get label() { return i18n.t("ui.small"); } },
+  { value: "medium", get label() { return i18n.t("ui.normal"); } },
+  { value: "big", get label() { return i18n.t("ui.large"); } },
 ];
 
 const LT_WIDTH_REDUCTION = LT_WIDTHS.reduce<Record<LowerThirdWidthPreset, number>>(
@@ -245,10 +247,10 @@ const OBS_CANVAS_WIDTH = 1920;
 const LT_MIN_WIDTH = 480;
 
 const INSPECTOR_TABS: Array<{ key: InspectorTab; label: string }> = [
-  { key: "text", label: "Text" },
-  { key: "background", label: "Background" },
-  { key: "position", label: "Position" },
-  { key: "effects", label: "Effects" },
+  { key: "text", get label() { return i18n.t("ui.text"); } },
+  { key: "background", get label() { return i18n.t("ui.background"); } },
+  { key: "position", get label() { return i18n.t("ui.position"); } },
+  { key: "effects", get label() { return i18n.t("ui.effects"); } },
 ];
 
 const SAMPLE_CONTENT: Record<
@@ -583,6 +585,7 @@ interface Props {
 // ---------------------------------------------------------------------------
 
 export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initialCategory }: Props) {
+  const { t: tr } = useTranslation();
   const isEditing = !!editTheme;
   const themeGate = useThemeCreateGate();
   const { user } = useAuth();
@@ -922,18 +925,18 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
       if (result.cancelled) return;
       const lines: string[] = [];
       if (result.missingMedia.length) {
-        lines.push(`${result.missingMedia.length} picture or video couldn't be found on this computer, so it isn't in the file: ${result.missingMedia.slice(0, 3).join(", ")}${result.missingMedia.length > 3 ? "…" : ""}`);
+        lines.push(tr("ui.themeMediaMissing", { number: result.missingMedia.length, names: `${result.missingMedia.slice(0, 3).join(", ")}${result.missingMedia.length > 3 ? "…" : ""}` }));
       }
       setTransferNotice({
         tone: lines.length ? "warning" : "info",
-        title: lines.length ? "Theme exported, with a problem" : "Theme exported",
+        title: lines.length ? tr("ui.themeExportedWithAProblem") : tr("ui.themeExported"),
         text: result.format === "zip"
-          ? `"${theme.name}" and its ${result.mediaCount} picture${result.mediaCount === 1 ? "" : "s"} or video${result.mediaCount === 1 ? "" : "s"} were saved in one zip file.`
-          : `"${theme.name}" was saved as a file.`,
+          ? tr("ui.themeZipSaved", { name: theme.name, number: result.mediaCount })
+          : tr("ui.wasSavedAsAFile", { name: theme.name }),
         lines,
       });
     } catch (err) {
-      setTransferNotice({ tone: "danger", title: "Couldn't export the theme", text: err instanceof Error ? err.message : "Something went wrong while saving the file." });
+      setTransferNotice({ tone: "danger", title: tr("ui.couldnTExportTheTheme"), text: err instanceof Error ? err.message : tr("ui.somethingWentWrongWhileSavingTheFile") });
     }
   }, []);
 
@@ -971,12 +974,12 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
         handleLoadTheme(theme);
         setTransferNotice({
           tone: warnings.length ? "warning" : "info",
-          title: warnings.length ? "Theme imported, with a problem" : "Theme imported",
-          text: `"${theme.name}" is open in the editor. Press Save to add it to your themes.`,
+          title: warnings.length ? tr("ui.themeImportedWithAProblem") : tr("ui.themeImported"),
+          text: tr("ui.isOpenInTheEditorPressSave", { name: theme.name }),
           lines: warnings,
         });
       } catch (err) {
-        setTransferNotice({ tone: "danger", title: "Couldn't import the theme", text: err instanceof Error ? err.message : "This file could not be read." });
+        setTransferNotice({ tone: "danger", title: tr("ui.couldnTImportTheTheme"), text: err instanceof Error ? err.message : tr("ui.thisFileCouldNotBeRead") });
       }
     };
     input.click();
@@ -1119,11 +1122,11 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
   }, [selectedBackgroundImageAsset, selectedBackgroundVideoAsset, selectedBackgroundPattern]);
 
   const backgroundPreviewTypeLabel = useMemo(() => {
-    if (selectedBackgroundPattern) return "Pattern Background";
-    if (selectedBackgroundImageAsset) return "Image Background";
-    if (selectedBackgroundVideoAsset) return "Video Background";
-    if (backgroundColorValue && backgroundColorValue !== "transparent") return "Color Background";
-    return "Transparent";
+    if (selectedBackgroundPattern) return i18n.t("ui.patternBackground");
+    if (selectedBackgroundImageAsset) return i18n.t("ui.imageBackground");
+    if (selectedBackgroundVideoAsset) return i18n.t("ui.videoBackground");
+    if (backgroundColorValue && backgroundColorValue !== "transparent") return i18n.t("ui.colorBackground");
+    return i18n.t("ui.transparent");
   }, [selectedBackgroundPattern, selectedBackgroundImageAsset, selectedBackgroundVideoAsset, backgroundColorValue]);
 
   const backgroundPreviewNameLabel = useMemo(() => {
@@ -1131,7 +1134,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
     if (selectedBackgroundImageAsset) return selectedBackgroundImageAsset.name;
     if (selectedBackgroundVideoAsset) return selectedBackgroundVideoAsset.diskFileName ?? selectedBackgroundVideoAsset.name;
     if (backgroundColorValue && backgroundColorValue !== "transparent") return backgroundColorValue;
-    return "No background";
+    return i18n.t("ui.noBackgroundSet");
   }, [selectedBackgroundPattern, selectedBackgroundImageAsset, selectedBackgroundVideoAsset, backgroundColorValue]);
 
   const hasPreviewBackgroundVideo = backgroundVideoValue !== "" && activeVariant === "fullscreen";
@@ -1351,7 +1354,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
       const paths = rawPaths.filter((path) => {
         const pathKind = mediaKindForPath(path);
         if (pathKind === kind) return true;
-        notAdded.push({ name: fileName(path), reason: `Not a ${kind === "video" ? "video" : "picture"} file` });
+        notAdded.push({ name: fileName(path), reason: i18n.t(kind === "video" ? "ui.notAVideoFile" : "ui.notAPictureFile") });
         return false;
       });
       if (paths.length === 0) return { added: [], notAdded };
@@ -1367,14 +1370,14 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
         console.warn("[ThemeCreator] Import failed:", failure);
         notAdded.push({
           name: fileName(failure.path),
-          reason: failure.error === "unsupported" ? "This file type isn't supported" : "Couldn't add this file",
+          reason: failure.error === "unsupported" ? tr("ui.thisFileTypeIsnTSupported") : tr("ui.couldnTAddThisFile"),
         });
       }
       await refreshBackgroundMediaLibrary();
       return { added: result.saved, notAdded };
     } catch (err) {
       console.error("[ThemeCreator] Import failed:", err);
-      throw err instanceof Error ? err : new Error("Couldn't add the chosen files");
+      throw err instanceof Error ? err : new Error(i18n.t("ui.couldnTAddTheChosenFiles"));
     } finally {
       setBgImporting(false);
     }
@@ -1404,10 +1407,10 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
           const made = (await getAllMedia()).filter((item) => !before.has(item.id) && item.type === kind);
           const item = made[0];
           if (item) result.added.push({ ...item, name: file.name });
-          else result.notAdded.push({ name: file.name, reason: "Couldn't add this file" });
+          else result.notAdded.push({ name: file.name, reason: tr("ui.couldnTAddThisFile") });
         } catch (err) {
           console.error("[ThemeCreator] Import failed:", err);
-          result.notAdded.push({ name: file.name, reason: err instanceof Error && err.message ? err.message : "Couldn't add this file" });
+          result.notAdded.push({ name: file.name, reason: err instanceof Error && err.message ? err.message : tr("ui.couldnTAddThisFile") });
         }
       }
       await refreshBackgroundMediaLibrary();
@@ -1630,16 +1633,16 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
       {/* ── Top Toolbar ── */}
       <div className="tc-toolbar">
         <div className="tc-toolbar-left">
-          <button className="tc-toolbar-btn" onClick={handleUndo} disabled={!canUndo} title={isMacPlatform() ? "Undo (⌘Z)" : "Undo (Ctrl+Z)"}>
+          <button className="tc-toolbar-btn" onClick={handleUndo} disabled={!canUndo} title={isMacPlatform() ? tr("ui.undoZ") : tr("ui.undoCtrlZ")}>
             <Undo2 size={16} />
           </button>
-          <button className="tc-toolbar-btn" onClick={handleRedo} disabled={!canRedo} title={isMacPlatform() ? "Redo (⇧⌘Z)" : "Redo (Ctrl+Y)"}>
+          <button className="tc-toolbar-btn" onClick={handleRedo} disabled={!canRedo} title={isMacPlatform() ? tr("ui.redoZ") : tr("ui.redoCtrlY")}>
             <Redo2 size={16} />
           </button>
           <div className="tc-toolbar-separator" />
-          <label className="tc-theme-name" title="Type a name for this theme, then press Save. The name is how you find it in your theme list.">
-            <span className="tc-theme-name__label">Theme name · type it, then Save</span>
-            <input className="tc-theme-name-input" value={name} onChange={(e) => setName(e.target.value)} placeholder="Name this theme" />
+          <label className="tc-theme-name" title={tr("ui.typeANameForThisThemeThen")}>
+            <span className="tc-theme-name__label">{tr("ui.themeNameTypeItThenSave")}</span>
+            <input className="tc-theme-name-input" value={name} onChange={(e) => setName(e.target.value)} placeholder={tr("ui.nameThisTheme")} />
           </label>
         </div>
 
@@ -1651,10 +1654,10 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                 key={v}
                 className={`tc-variant-tab${activeVariant === v ? " active" : ""}`}
                 onClick={() => handleSwitchVariant(v)}
-                title={`Edit ${v === "fullscreen" ? "Fullscreen" : "Lower Third"}`}
+                title={tr("ui.edit", { value: v === "fullscreen" ? tr("ui.fullscreen") : tr("ui.lowerThird") })}
               >
                 {v === "fullscreen" ? <Monitor size={14} /> : <LayoutGrid size={14} />}
-                {v === "fullscreen" ? "Fullscreen" : "Lower Third"}
+                {v === "fullscreen" ? tr("ui.fullscreen") : tr("ui.lowerThird")}
               </button>
             ))}
           </div>
@@ -1663,27 +1666,27 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
           <button
             className="tc-toolbar-btn tc-sync-btn"
             onClick={handleSyncVariant}
-            title={`Sync style from ${activeVariant === "fullscreen" ? "Fullscreen \u2192 Lower Third" : "Lower Third \u2192 Fullscreen"}`}
+            title={tr("ui.syncStyleFrom", { value: activeVariant === "fullscreen" ? tr("ui.fullscreenLowerThird") : tr("ui.lowerThirdFullscreen") })}
           >
             <ArrowRightLeft size={14} />
             <span className="tc-sync-label">
-              {activeVariant === "fullscreen" ? "FS \u2192 LT" : "LT \u2192 FS"}
+              {activeVariant === "fullscreen" ? tr("ui.fsLt") : tr("ui.ltFs")}
             </span>
           </button>
         </div>
 
         <div className="tc-toolbar-right">
-          <button className="tc-toolbar-btn" onClick={handleDuplicate} title="Duplicate">
+          <button className="tc-toolbar-btn" onClick={handleDuplicate} title={tr("ui.duplicate")}>
             <Copy size={16} />
           </button>
-          <button className="tc-toolbar-btn" onClick={handleDelete} title="Delete" disabled={!isEditing}>
+          <button className="tc-toolbar-btn" onClick={handleDelete} title={i18n.t("ui.delete4")} disabled={!isEditing}>
             <Trash2 size={16} />
           </button>
-          <button className="tc-toolbar-btn tc-toolbar-btn--save" onClick={handleSave} disabled={saving} title="Save">
+          <button className="tc-toolbar-btn tc-toolbar-btn--save" onClick={handleSave} disabled={saving} title={tr("ui.save")}>
             <Save size={16} />
-            {saving ? "Saving\u2026" : "Save"}
+            {saving ? tr("ui.saving") : tr("ui.save")}
           </button>
-          <button className="tc-toolbar-btn tc-close-btn" onClick={requestClose} title="Close">
+          <button className="tc-toolbar-btn tc-close-btn" onClick={requestClose} title={tr("ui.close")}>
             <X size={20} />
           </button>
         </div>
@@ -1694,14 +1697,14 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
         {/* Left Panel: Theme Library */}
         <aside className="tc-library">
           <div className="tc-library-header">
-            <span className="tc-library-title le-title-with-help">THEME LIBRARY <SectionHelp topic="themeLibrary" /></span>
+            <span className="tc-library-title le-title-with-help">{tr("ui.themeLibrary")} <SectionHelp topic="themeLibrary" /></span>
             <span className="tc-library-variant-label">
-              {activeVariant === "fullscreen" ? "Fullscreen" : "Lower Third"} Presets
+              {activeVariant === "fullscreen" ? tr("ui.fullscreen") : tr("ui.lowerThird")} {tr("ui.presets")}
             </span>
           </div>
 
           <div className="tc-library-tabs" role="tablist">
-            {([["mine", "My themes"], ["builtin", "Built-in"]] as const).map(([value, label]) => (
+            {([["mine", i18n.t("ui.myThemes")], ["builtin", i18n.t("ui.builtIn")]] as const).map(([value, label]) => (
               <button
                 key={value}
                 role="tab"
@@ -1719,7 +1722,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
             <input
               value={librarySearch}
               onChange={(e) => setLibrarySearch(e.target.value)}
-              placeholder="Search themes..."
+              placeholder={tr("ui.searchThemes")}
               className="tc-library-search-input"
             />
           </div>
@@ -1728,7 +1731,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
             {filteredThemes.length === 0 && (
               <div className="tc-library-empty">
                 <Monitor size={32} />
-                <span>{libraryTab === "mine" ? "No themes of your own yet. Click New to make one." : "No themes found"}</span>
+                <span>{libraryTab === "mine" ? tr("ui.noThemesOfYourOwnYetClick") : tr("ui.noThemesFound")}</span>
               </div>
             )}
             {filteredThemes.map((theme) => (
@@ -1757,20 +1760,20 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                     </div>
                   )}
                   {theme.source === "builtin" && (
-                    <div className="tc-theme-card-badge">Built-in</div>
+                    <div className="tc-theme-card-badge">{tr("ui.builtIn")}</div>
                   )}
                   {theme.source !== "builtin" && (
                     <div className="tc-theme-card-overlay">
                       <button
                         className="tc-theme-card-action tc-theme-card-action--export"
-                        title="Export theme"
+                        title={tr("ui.exportTheme")}
                         onClick={(e) => { e.stopPropagation(); void exportThemeToFile(theme); }}
                       >
                         <Download size={12} />
                       </button>
                       <button
                         className="tc-theme-card-action"
-                        title="Delete theme"
+                        title={tr("ui.deleteTheme")}
                         onClick={(e) => { e.stopPropagation(); handleDeleteTheme(theme.id); }}
                       >
                         <Trash2 size={12} />
@@ -1783,7 +1786,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                   <div className="tc-theme-card-meta">
                     <span className="tc-theme-card-category">
                       {theme.variants?.fullscreen && theme.variants?.lowerThird
-                        ? (activeVariant === "fullscreen" ? "Fullscreen" : "Lower third")
+                        ? (activeVariant === "fullscreen" ? tr("ui.fullscreen") : tr("ui.lowerThird2"))
                         : theme.templateType}
                     </span>
                   </div>
@@ -1792,7 +1795,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                     className="tc-theme-card-preview"
                     onClick={(e) => { e.stopPropagation(); setPreviewTheme(theme); }}
                   >
-                    <Eye size={12} /> Preview
+                    <Eye size={12} /> {tr("ui.preview")}
                   </button>
                 </div>
               </div>
@@ -1800,17 +1803,17 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
           </div>
 
           <div className="tc-library-footer">
-            <button className="tc-library-action-btn" onClick={handleNewTheme} title="Add">
+            <button className="tc-library-action-btn" onClick={handleNewTheme} title={tr("ui.add")}>
               <Plus size={14} />
-              New
+              {tr("ui.new")}
             </button>
-            <button className="tc-library-action-btn" onClick={handleImportTheme} title="Import">
+            <button className="tc-library-action-btn" onClick={handleImportTheme} title={tr("ui.import")}>
               <Upload size={14} />
-              Import
+              {tr("ui.import")}
             </button>
-            <button className="tc-library-action-btn" onClick={handleExportTheme} title="Export">
+            <button className="tc-library-action-btn" onClick={handleExportTheme} title={tr("ui.export")}>
               <Download size={14} />
-              Export
+              {tr("ui.export")}
             </button>
           </div>
         </aside>
@@ -1828,13 +1831,13 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                 <ThemeLayoutPreview layout={cardLayout(previewTheme)!} animate />
               </div>
             }
-            hint={activeVariant === "fullscreen" ? "Fullscreen look. Switch to Lower Third above to preview that one." : "Lower third look. Switch to Fullscreen above to preview that one."}
+            hint={activeVariant === "fullscreen" ? tr("ui.fullscreenLookSwitchToLowerThirdAbove") : tr("ui.lowerThirdLookSwitchToFullscreenAbove")}
             actions={[
-              { label: "Close", variant: "ghost", onClick: () => setPreviewTheme(null) },
-              { label: "Use this theme", variant: "primary", onClick: () => { handlePickLibraryTheme(previewTheme); setPreviewTheme(null); } },
+              { label: tr("ui.close"), variant: "ghost", onClick: () => setPreviewTheme(null) },
+              { label: tr("ui.useThisTheme"), variant: "primary", onClick: () => { handlePickLibraryTheme(previewTheme); setPreviewTheme(null); } },
             ]}
           >
-            A live preview with sample text. Nothing changes in your theme until you use it.
+            {tr("ui.aLivePreviewWithSampleTextNothing")}
           </ModalDialog>
         )}
 
@@ -1950,7 +1953,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                   srcDoc={previewHtml}
                   sandbox="allow-same-origin"
                   style={{ width: "1920px", height: "1080px", border: "none", pointerEvents: "none", display: "block" }}
-                  title="Theme Preview"
+                  title={tr("ui.themePreview")}
                 />
                 )}
                 {showSafeArea && (
@@ -1985,7 +1988,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
           <div className="tc-output-bar">
             {activeLayout && (
               <>
-                <span className="tc-output-info">Preview with</span>
+                <span className="tc-output-info">{tr("ui.previewWith")}</span>
                 <span className="le-sample-chips">
                   {(Object.keys(LAYER_PREVIEW_SAMPLES) as Array<keyof typeof LAYER_PREVIEW_SAMPLES>).map((key) => (
                     <button
@@ -2003,12 +2006,12 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                   className={`tc-zoom-btn${sampleEditorOpen ? " active" : ""}`}
                   onClick={() => setSampleEditorOpen((open) => !open)}
                   aria-expanded={sampleEditorOpen}
-                  title="Type your own words to preview this theme with"
+                  title={tr("ui.typeYourOwnWordsToPreviewThis")}
                 >
-                  Edit text
+                  {tr("ui.editText")}
                 </button>
-                <button type="button" className="tc-zoom-btn" onClick={playLayerAnimation} title="Play the in-animation">
-                  ▶ Play
+                <button type="button" className="tc-zoom-btn" onClick={playLayerAnimation} title={tr("ui.playTheInAnimation")}>
+                  {tr("ui.play")}
                 </button>
                 <div className="tc-output-separator" />
               </>
@@ -2019,27 +2022,27 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
             <label className="tc-overlay-toggle">
               <input type="checkbox" checked={showSafeArea} onChange={(e) => setShowSafeArea(e.target.checked)} />
               <Eye size={12} />
-              Safe Area
+              {tr("ui.safeArea")}
             </label>
             <label className="tc-overlay-toggle">
               <input type="checkbox" checked={showGrid} onChange={(e) => setShowGrid(e.target.checked)} />
               <Grid3X3 size={12} />
-              Grid
+              {tr("ui.grid")}
             </label>
           </div>
           {activeLayout && sampleEditorOpen && (() => {
             const own = customSamples[layerSample];
             const sample = LAYER_PREVIEW_SAMPLES[layerSample].content;
-            const refLabel = layerSample === "verse" ? "Reference" : layerSample === "song" ? "Song title" : "Heading";
+            const refLabel = layerSample === "verse" ? i18n.t("ui.reference2") : layerSample === "song" ? i18n.t("ui.songTitle2") : i18n.t("ui.heading");
             return (
-              <div className="le-sample-editor" role="group" aria-label="Preview text">
+              <div className="le-sample-editor" role="group" aria-label={tr("ui.previewText")}>
                 <label className="le-sample-editor__field le-sample-editor__field--text">
-                  <span>{LAYER_PREVIEW_SAMPLES[layerSample].label} text</span>
+                  <span>{LAYER_PREVIEW_SAMPLES[layerSample].label} {tr("ui.text2")}</span>
                   <textarea
                     rows={2}
                     value={own?.text ?? sample.text ?? ""}
                     onChange={(e) => updateCustomSample(layerSample, { text: e.target.value })}
-                    placeholder={layerSample === "verse" ? "Type a verse…" : layerSample === "song" ? "Type song lines (one per line)…" : "Type a note…"}
+                    placeholder={layerSample === "verse" ? tr("ui.typeAVerse") : layerSample === "song" ? tr("ui.typeSongLinesOnePerLine") : tr("ui.typeANote")}
                   />
                 </label>
                 <label className="le-sample-editor__field">
@@ -2048,7 +2051,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                     type="text"
                     value={own?.reference ?? sample.reference ?? ""}
                     onChange={(e) => updateCustomSample(layerSample, { reference: e.target.value })}
-                    placeholder={layerSample === "verse" ? "e.g. Psalm 23:1 (KJV)" : ""}
+                    placeholder={layerSample === "verse" ? tr("ui.eGPsalm231Kjv") : ""}
                   />
                 </label>
                 <button
@@ -2056,9 +2059,9 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                   className="tc-zoom-btn"
                   onClick={() => updateCustomSample(layerSample, null)}
                   disabled={!own}
-                  title="Go back to the sample words"
+                  title={tr("ui.goBackToTheSampleWords")}
                 >
-                  Reset
+                  {tr("ui.reset")}
                 </button>
               </div>
             );
@@ -2067,7 +2070,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
           <div className="tc-zoom-controls">
             {(["fit", 50, 75, 100, 125] as const).map((mode) => (
               <button key={mode} className={`tc-zoom-btn${previewZoom === mode ? " active" : ""}`} onClick={() => setPreviewZoom(mode)} title="%`">
-                {mode === "fit" ? "Fit" : `${mode}%`}
+                {mode === "fit" ? tr("ui.fit") : `${mode}%`}
               </button>
             ))}
           </div>
@@ -2076,20 +2079,20 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
         {/* Right Panel: Theme Settings */}
         <aside className="tc-inspector">
           <div className="tc-inspector-header">
-            <span className="tc-inspector-title le-title-with-help">SETTINGS <SectionHelp topic="settings" /></span>
+            <span className="tc-inspector-title le-title-with-help">{tr("ui.settings")} <SectionHelp topic="settings" /></span>
             <div className="tc-inspector-header-actions">
               <span className="tc-inspector-variant-badge">
-                {activeVariant === "fullscreen" ? "Fullscreen" : "Lower Third"}
+                {activeVariant === "fullscreen" ? tr("ui.fullscreen") : tr("ui.lowerThird")}
               </span>
               <button
                 type="button"
                 className="tc-toolbar-btn tc-inspector-reset"
                 onClick={handleResetLook}
                 disabled={!canResetLook}
-                title={`Put the ${activeVariant === "fullscreen" ? "full-screen" : "lower-third"} look back to how it was when you opened it (Undo brings your changes back)`}
+                title={tr("ui.putTheLookBackToHowIt", { value: activeVariant === "fullscreen" ? tr("ui.fullscreen") : tr("ui.lowerThird") })}
               >
                 <RotateCcw size={13} />
-                Reset
+                {tr("ui.reset")}
               </button>
             </div>
           </div>
@@ -2136,10 +2139,10 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
           <div className="tc-inspector-content">
             {inspectorTab === "text" && (
               <div className="tc-inspector-panel">
-                <div className="tc-inspector-section-title le-title-with-help">MAIN TEXT <SectionHelp topic="mainText" /></div>
+                <div className="tc-inspector-section-title le-title-with-help">{tr("ui.mainText")} <SectionHelp topic="mainText" /></div>
                 <div className="typography-row">
                   <div className="select-box" style={{ position: "relative" }} onClick={() => setFontDropdownOpen((v) => !v)}>
-                    <span>{FONT_FAMILY_LABELS[settings.fontFamily] ?? "Select"}</span>
+                    <span>{FONT_FAMILY_LABELS[settings.fontFamily] ?? tr("ui.select")}</span>
                     <ChevronDown size={14} className="panel-header-icon" />
                     {fontDropdownOpen && (
                       <div className="tc-font-dropdown" onClick={(e) => e.stopPropagation()}>
@@ -2152,30 +2155,30 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                     )}
                   </div>
                   <div className="value-box" style={{ display: "flex", gap: 0, padding: 0, overflow: "hidden" }}>
-                    <button onClick={() => patch({ fontSize: Math.max(8, settings.fontSize - 2) })} style={{ background: "none", border: "none", color: "var(--on-surface)", cursor: "pointer", padding: "2px 6px", fontSize: 14, lineHeight: 1 }} title="Decrease font size">-</button>
-                    <span style={{ fontSize: 13, minWidth: 34, textAlign: "center", lineHeight: "26px" }}>{settings.fontSize}px</span>
-                    <button onClick={() => patch({ fontSize: Math.min(200, settings.fontSize + 2) })} style={{ background: "none", border: "none", color: "var(--on-surface)", cursor: "pointer", padding: "2px 6px", fontSize: 14, lineHeight: 1 }} title="Increase font size">+</button>
+                    <button onClick={() => patch({ fontSize: Math.max(8, settings.fontSize - 2) })} style={{ background: "none", border: "none", color: "var(--on-surface)", cursor: "pointer", padding: "2px 6px", fontSize: 14, lineHeight: 1 }} title={tr("ui.decreaseFontSize")}>-</button>
+                    <span style={{ fontSize: 13, minWidth: 34, textAlign: "center", lineHeight: "26px" }}>{settings.fontSize}{tr("ui.px")}</span>
+                    <button onClick={() => patch({ fontSize: Math.min(200, settings.fontSize + 2) })} style={{ background: "none", border: "none", color: "var(--on-surface)", cursor: "pointer", padding: "2px 6px", fontSize: 14, lineHeight: 1 }} title={tr("ui.increaseFontSize")}>+</button>
                   </div>
                 </div>
 
                 <div className="typography-row" style={{ marginTop: 10 }}>
-                  <span className="tc-label-mono">COLOR</span>
+                  <span className="tc-label-mono">{tr("ui.color2")}</span>
                   <label className="color-box" style={{ backgroundColor: settings.fontColor }}>
                     <input type="color" value={settings.fontColor} onChange={(e) => patch({ fontColor: e.target.value })} style={{ position: "absolute", width: 0, height: 0, opacity: 0, pointerEvents: "none" }} />
                   </label>
                 </div>
 
                 <div className="format-group">
-                  <button className={`format-btn${settings.fontWeight === "bold" ? " active" : ""}`} onClick={() => patch({ fontWeight: settings.fontWeight === "bold" ? "normal" : "bold" })} title="Bold"><Bold size={16} /></button>
+                  <button className={`format-btn${settings.fontWeight === "bold" ? " active" : ""}`} onClick={() => patch({ fontWeight: settings.fontWeight === "bold" ? "normal" : "bold" })} title={tr("ui.bold")}><Bold size={16} /></button>
                   <div className="format-divider" />
-                  <button className={`format-btn${settings.fontStyle === "italic" ? " active" : ""}`} onClick={() => patch({ fontStyle: settings.fontStyle === "italic" ? "normal" : "italic" })} title="Italic"><Italic size={16} /></button>
+                  <button className={`format-btn${settings.fontStyle === "italic" ? " active" : ""}`} onClick={() => patch({ fontStyle: settings.fontStyle === "italic" ? "normal" : "italic" })} title={tr("ui.italic")}><Italic size={16} /></button>
                 </div>
 
                 <div className="case-group">
                   {([
-                    { value: "none" as const, label: "Normal" },
-                    { value: "uppercase" as const, label: "Upper" },
-                    { value: "capitalize" as const, label: "Title" },
+                    { value: "none" as const, label: tr("ui.normal") },
+                    { value: "uppercase" as const, label: tr("ui.upper") },
+                    { value: "capitalize" as const, label: tr("ui.title") },
                   ]).map((c) => (
                     <button key={c.value} className={`case-btn${settings.textTransform === c.value ? " active" : ""}`} onClick={() => patch({ textTransform: c.value })}>{c.label}</button>
                   ))}
@@ -2195,25 +2198,25 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
 
                 <div className="slider-row">
                   <div className="slider-wrapper" style={{ flex: 1 }}>
-                    <span>LINE HEIGHT</span>
+                    <span>{tr("ui.lineHeight")}</span>
                     <input type="range" min={1} max={3} step={0.1} value={settings.lineHeight} onChange={(e) => patch({ lineHeight: Number(e.target.value) })} />
                     <div className="slider-val">{settings.lineHeight}</div>
                   </div>
                 </div>
 
                 <div className="tc-inspector-divider">
-                  <div className="tc-inspector-section-title le-title-with-help">REFERENCE <SectionHelp topic="reference" /></div>
+                  <div className="tc-inspector-section-title le-title-with-help">{tr("ui.reference")} <SectionHelp topic="reference" /></div>
                   <div className="case-group">
-                    {([{ value: "top" as const, label: "Above" }, { value: "bottom" as const, label: "Below" }]).map((p) => (
+                    {([{ value: "top" as const, label: tr("ui.above") }, { value: "bottom" as const, label: tr("ui.below") }]).map((p) => (
                       <button key={p.value} className={`case-btn${settings.refPosition === p.value ? " active" : ""}`} onClick={() => patch({ refPosition: p.value })}>{p.label}</button>
                     ))}
                   </div>
 
                   <div className="format-group" style={{ marginTop: "6px" }}>
                     {([
-                      { value: "left" as const, IconComp: AlignLeft, label: "Left" },
-                      { value: "center" as const, IconComp: AlignCenter, label: "Center" },
-                      { value: "right" as const, IconComp: AlignRight, label: "Right" },
+                      { value: "left" as const, IconComp: AlignLeft, label: tr("ui.left") },
+                      { value: "center" as const, IconComp: AlignCenter, label: tr("ui.center") },
+                      { value: "right" as const, IconComp: AlignRight, label: tr("ui.right") },
                     ]).map((a) => (
                       <button key={a.value} className={`format-btn${settings.refTextAlign === a.value ? " active" : ""}`} onClick={() => patch({ refTextAlign: a.value })} title={a.label}>
                         <a.IconComp size={16} />
@@ -2223,9 +2226,9 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
 
                   <div className="case-group" style={{ marginTop: "6px" }}>
                     {([
-                      { value: "uppercase" as const, label: "UPPER" },
-                      { value: "capitalize" as const, label: "Title" },
-                      { value: "none" as const, label: "Normal" },
+                      { value: "uppercase" as const, label: tr("ui.upper2") },
+                      { value: "capitalize" as const, label: tr("ui.title") },
+                      { value: "none" as const, label: tr("ui.normal") },
                     ]).map((c) => (
                       <button key={c.value} className={`case-btn${settings.refTextTransform === c.value ? " active" : ""}`} onClick={() => patch({ refTextTransform: c.value })}>{c.label}</button>
                     ))}
@@ -2235,36 +2238,36 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                     <div className="slider-wrapper" style={{ flex: 1 }}>
                       <span>SIZE</span>
                       <input type="range" min={12} max={72} step={1} value={settings.refFontSize} onChange={(e) => patch({ refFontSize: Number(e.target.value) })} />
-                      <div className="slider-val">{settings.refFontSize}px</div>
+                      <div className="slider-val">{settings.refFontSize}{tr("ui.px")}</div>
                     </div>
                   </div>
 
                   <div className="slider-row">
                     <div className="slider-wrapper" style={{ flex: 1 }}>
-                      <span>LETTER SPACING</span>
+                      <span>{tr("ui.letterSpacing")}</span>
                       <input type="range" min={0} max={6} step={0.5} value={settings.refLetterSpacing || 0} onChange={(e) => patch({ refLetterSpacing: Number(e.target.value) })} />
-                      <div className="slider-val">{settings.refLetterSpacing || 0}px</div>
+                      <div className="slider-val">{settings.refLetterSpacing || 0}{tr("ui.px")}</div>
                     </div>
                   </div>
 
                   <div className="slider-row">
                     <div className="slider-wrapper" style={{ flex: 1 }}>
-                      <span>SPACING</span>
+                      <span>{tr("ui.spacing")}</span>
                       <input type="range" min={4} max={40} step={2} value={settings.refSpacing || 16} onChange={(e) => patch({ refSpacing: Number(e.target.value) })} />
-                      <div className="slider-val">{settings.refSpacing || 16}px</div>
+                      <div className="slider-val">{settings.refSpacing || 16}{tr("ui.px")}</div>
                     </div>
                   </div>
 
                   <div className="typography-row">
-                    <span className="tc-label-mono">COLOR</span>
+                    <span className="tc-label-mono">{tr("ui.color2")}</span>
                     <label className="color-box" style={{ backgroundColor: settings.refFontColor }}>
                       <input type="color" value={settings.refFontColor} onChange={(e) => patch({ refFontColor: e.target.value })} style={{ position: "absolute", width: 0, height: 0, opacity: 0, pointerEvents: "none" }} />
                     </label>
                   </div>
 
                   <div className="tc-inspector-toggle-row" style={{ marginTop: "10px" }}>
-                    <span className="tc-label-mono">BADGE BOX</span>
-                    <button className="tc-toggle-switch" data-active={settings.referenceBackgroundEnabled} onClick={() => patch({ referenceBackgroundEnabled: !settings.referenceBackgroundEnabled })} title="Toggle reference badge">
+                    <span className="tc-label-mono">{tr("ui.badgeBox")}</span>
+                    <button className="tc-toggle-switch" data-active={settings.referenceBackgroundEnabled} onClick={() => patch({ referenceBackgroundEnabled: !settings.referenceBackgroundEnabled })} title={tr("ui.toggleReferenceBadge")}>
                       <span className="tc-toggle-knob" />
                     </button>
                   </div>
@@ -2273,24 +2276,24 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                     <>
                       <div className="case-group" style={{ marginTop: "6px" }}>
                         {([
-                          { value: "solid" as const, label: "Solid" },
-                          { value: "pill" as const, label: "Pill" },
-                          { value: "outline" as const, label: "Outline" },
+                          { value: "solid" as const, label: tr("ui.solid") },
+                          { value: "pill" as const, label: tr("ui.pill") },
+                          { value: "outline" as const, label: tr("ui.outline") },
                         ]).map((st) => (
                           <button key={st.value} className={`case-btn${settings.referenceBackgroundStyle === st.value ? " active" : ""}`} onClick={() => patch({ referenceBackgroundStyle: st.value })}>{st.label}</button>
                         ))}
                       </div>
                       <div className="typography-row" style={{ marginTop: "6px" }}>
-                        <span className="tc-label-mono">BADGE COLOR</span>
+                        <span className="tc-label-mono">{tr("ui.badgeColor")}</span>
                         <label className="color-box" style={{ backgroundColor: settings.referenceBackgroundColor }}>
                           <input type="color" value={settings.referenceBackgroundColor} onChange={(e) => patch({ referenceBackgroundColor: e.target.value })} style={{ position: "absolute", width: 0, height: 0, opacity: 0, pointerEvents: "none" }} />
                         </label>
                       </div>
                       <div className="slider-row">
                         <div className="slider-wrapper" style={{ flex: 1 }}>
-                          <span>BADGE RADIUS</span>
+                          <span>{tr("ui.badgeRadius")}</span>
                           <input type="range" min={0} max={24} step={1} value={settings.referenceBackgroundRadius ?? 4} onChange={(e) => patch({ referenceBackgroundRadius: Number(e.target.value) })} />
-                          <div className="slider-val">{settings.referenceBackgroundRadius ?? 4}px</div>
+                          <div className="slider-val">{settings.referenceBackgroundRadius ?? 4}{tr("ui.px")}</div>
                         </div>
                       </div>
                     </>
@@ -2304,7 +2307,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                 <div className="bg-row" onClick={openBackgroundModal} role="button" tabIndex={0} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); openBackgroundModal(); } }}>
                   <div className="bg-thumb">
                     {activeBackgroundPreviewSrc ? (
-                      <img src={activeBackgroundPreviewSrc} alt="Background" />
+                      <img src={activeBackgroundPreviewSrc} alt={tr("ui.background")} />
                     ) : (
                       <div style={{ width: "100%", height: "100%", background: backgroundColorValue !== "transparent" ? backgroundColorValue : "var(--tc-outline-variant)" }} />
                     )}
@@ -2313,10 +2316,10 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                     <div className="bg-title">{backgroundPreviewTypeLabel}</div>
                     <div className="bg-subtitle">{backgroundPreviewNameLabel}</div>
                   </div>
-                  <button className="bg-change-btn" onClick={(e) => { e.stopPropagation(); openBackgroundModal(); }} title="Change">Change</button>
+                  <button className="bg-change-btn" onClick={(e) => { e.stopPropagation(); openBackgroundModal(); }} title={tr("ui.change")}>{tr("ui.change")}</button>
                 </div>
                 <div className="opacity-row">
-                  <span>OPACITY</span>
+                  <span>{tr("ui.opacity")}</span>
                   <input
                     type="range"
                     min={0}
@@ -2332,15 +2335,15 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                 {activeVariant === "fullscreen" && (
                   <div className="tc-inspector-divider">
                     <div className="tc-inspector-toggle-row">
-                      <span className="tc-label-mono">SHADE</span>
-                      <button className="tc-toggle-switch" data-active={settings.fullscreenShadeEnabled} onClick={() => patch({ fullscreenShadeEnabled: !settings.fullscreenShadeEnabled })} title="Toggle shade">
+                      <span className="tc-label-mono">{tr("ui.shade")}</span>
+                      <button className="tc-toggle-switch" data-active={settings.fullscreenShadeEnabled} onClick={() => patch({ fullscreenShadeEnabled: !settings.fullscreenShadeEnabled })} title={tr("ui.toggleShade")}>
                         <span className="tc-toggle-knob" />
                       </button>
                     </div>
                     {settings.fullscreenShadeEnabled && (
                       <div className="slider-row">
                         <div className="slider-wrapper" style={{ flex: 1 }}>
-                          <span>SHADE OPACITY</span>
+                          <span>{tr("ui.shadeOpacity")}</span>
                           <input type="range" min={0} max={100} step={1} value={Math.round(settings.fullscreenShadeOpacity * 100)} onChange={(e) => patch({ fullscreenShadeOpacity: Number(e.target.value) / 100 })} />
                           <div className="slider-val">{Math.round(settings.fullscreenShadeOpacity * 100)}%</div>
                         </div>
@@ -2353,27 +2356,27 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
 
             {inspectorTab === "position" && (
               <div className="tc-inspector-panel">
-                <div className="tc-inspector-section-title le-title-with-help">SCREEN SPACE <SectionHelp topic="screenSpace" /></div>
+                <div className="tc-inspector-section-title le-title-with-help">{tr("ui.screenSpace")} <SectionHelp topic="screenSpace" /></div>
                 <div className="slider-row">
                   <div className="slider-wrapper" style={{ flex: 1 }}>
-                    <span>PADDING</span>
+                    <span>{tr("ui.padding")}</span>
                     <input type="range" min={0} max={120} value={settings.padding} onChange={(e) => patch({ padding: Number(e.target.value) })} />
-                    <div className="slider-val">{settings.padding}px</div>
+                    <div className="slider-val">{settings.padding}{tr("ui.px")}</div>
                   </div>
                 </div>
                 <div className="slider-row">
                   <div className="slider-wrapper" style={{ flex: 1 }}>
-                    <span>SAFE AREA</span>
+                    <span>{tr("ui.safeArea2")}</span>
                     <input type="range" min={0} max={200} value={settings.safeArea} onChange={(e) => patch({ safeArea: Number(e.target.value) })} />
-                    <div className="slider-val">{settings.safeArea}px</div>
+                    <div className="slider-val">{settings.safeArea}{tr("ui.px")}</div>
                   </div>
                 </div>
 
                 {activeVariant === "lower-third" && (
                   <div className="tc-inspector-divider">
-                    <div className="tc-inspector-section-title le-title-with-help">LOWER THIRD <SectionHelp topic="lowerThird" /></div>
+                    <div className="tc-inspector-section-title le-title-with-help">{tr("ui.lowerThird3")} <SectionHelp topic="lowerThird" /></div>
                     <div className="case-group">
-                      {([{ value: "left" as const, label: "Left" }, { value: "center" as const, label: "Center" }, { value: "right" as const, label: "Right" }]).map((p) => (
+                      {([{ value: "left" as const, label: tr("ui.left") }, { value: "center" as const, label: tr("ui.center") }, { value: "right" as const, label: tr("ui.right") }]).map((p) => (
                         <button key={p.value} className={`case-btn${settings.lowerThirdPosition === p.value ? " active" : ""}`} onClick={() => patch({ lowerThirdPosition: p.value })}>{p.label}</button>
                       ))}
                     </div>
@@ -2389,20 +2392,20 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                     </div>
                     <div className="slider-row">
                       <div className="slider-wrapper" style={{ flex: 1 }}>
-                        <span>HEIGHT</span>
+                        <span>{tr("ui.height")}</span>
                         <input type="range" min={0} max={650} step={10} value={settings.lowerThirdHeight} onChange={(e) => patch({ lowerThirdHeight: Number(e.target.value) })} />
-                        <div className="slider-val">{settings.lowerThirdHeight || "Auto"}</div>
+                        <div className="slider-val">{settings.lowerThirdHeight || tr("ui.auto")}</div>
                       </div>
                     </div>
                     <div className="slider-row">
                       <div className="slider-wrapper" style={{ flex: 1 }}>
-                        <span>CORNERS</span>
+                        <span>{tr("ui.corners")}</span>
                         <input type="range" min={0} max={40} value={settings.borderRadius} onChange={(e) => patch({ borderRadius: Number(e.target.value) })} />
-                        <div className="slider-val">{settings.borderRadius}px</div>
+                        <div className="slider-val">{settings.borderRadius}{tr("ui.px")}</div>
                       </div>
                     </div>
                     <div className="typography-row" style={{ marginTop: "8px" }}>
-                      <span className="tc-label-mono">CARD COLOR</span>
+                      <span className="tc-label-mono">{tr("ui.cardColor")}</span>
                       <label className="color-box" style={{ backgroundColor: settings.boxBackground !== "transparent" ? settings.boxBackground : "var(--surface-raised)" }}>
                         <input type="color" value={settings.boxBackground.startsWith("#") ? settings.boxBackground : "#1e293b"} onChange={(e) => patch({ boxBackground: e.target.value })} style={{ position: "absolute", width: 0, height: 0, opacity: 0, pointerEvents: "none" }} />
                       </label>
@@ -2414,53 +2417,53 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
 
             {inspectorTab === "effects" && (
               <div className="tc-inspector-panel">
-                <div className="tc-inspector-section-title le-title-with-help">ANIMATION <SectionHelp topic="classicAnimation" /></div>
+                <div className="tc-inspector-section-title le-title-with-help">{tr("ui.animation")} <SectionHelp topic="classicAnimation" /></div>
                 <div className="btn-group" style={{ flexWrap: "wrap", gap: "4px" }}>
                   {([
-                    { value: "none" as const, label: "None" },
-                    { value: "fade" as const, label: "Fade" },
-                    { value: "slide-up" as const, label: "Slide Up" },
+                    { value: "none" as const, label: tr("ui.none") },
+                    { value: "fade" as const, label: tr("ui.fade") },
+                    { value: "slide-up" as const, label: tr("ui.slideUp") },
                   ]).map((a) => (
                     <button key={a.value} className={`btn-tab${settings.animation === a.value ? " active" : ""}`} onClick={() => patch({ animation: a.value })}>{a.label}</button>
                   ))}
                 </div>
                 <div className="case-group">
                   {([
-                    { value: 250, label: "Fast" },
-                    { value: 500, label: "Normal" },
-                    { value: 800, label: "Smooth" },
+                    { value: 250, label: tr("ui.fast") },
+                    { value: 500, label: tr("ui.normal") },
+                    { value: 800, label: tr("ui.smooth") },
                   ]).map((d) => (
                     <button key={d.value} className={`case-btn${Math.abs(settings.animationDuration - d.value) <= 75 ? " active" : ""}`} onClick={() => patch({ animationDuration: d.value })}>{d.label}</button>
                   ))}
                 </div>
 
                 <div className="tc-inspector-divider">
-                  <div className="tc-inspector-section-title le-title-with-help">READABILITY <SectionHelp topic="readability" /></div>
+                  <div className="tc-inspector-section-title le-title-with-help">{tr("ui.readability")} <SectionHelp topic="readability" /></div>
                   <div className="slider-row">
                     <div className="slider-wrapper" style={{ flex: 1 }}>
-                      <span>SHADOW</span>
+                      <span>{tr("ui.shadow")}</span>
                       <input type="range" min={0} max={20} step={1} value={settings.textShadow !== "none" ? (Number(settings.textShadow.match(/(\d+)px/)?.[1]) || 0) : 0} onChange={(e) => { const v = Number(e.target.value); patch({ textShadow: v > 0 ? `0 2px ${v}px rgba(0,0,0,0.6)` : "none" }); }} />
                     </div>
                   </div>
                   <div className="tc-inspector-toggle-row">
-                    <span className="tc-label-mono">OUTLINE</span>
-                    <button className="tc-toggle-switch" data-active={settings.textOutline} onClick={() => patch({ textOutline: !settings.textOutline })} title="Toggle outline">
+                    <span className="tc-label-mono">{tr("ui.outline2")}</span>
+                    <button className="tc-toggle-switch" data-active={settings.textOutline} onClick={() => patch({ textOutline: !settings.textOutline })} title={tr("ui.toggleOutline")}>
                       <span className="tc-toggle-knob" />
                     </button>
                   </div>
                   {settings.textOutline && (
                     <>
                       <div className="typography-row" style={{ marginBottom: "8px" }}>
-                        <span className="tc-label-mono">COLOR</span>
+                        <span className="tc-label-mono">{tr("ui.color2")}</span>
                         <label className="color-box" style={{ backgroundColor: settings.textOutlineColor }}>
                           <input type="color" value={settings.textOutlineColor} onChange={(e) => patch({ textOutlineColor: e.target.value })} style={{ position: "absolute", width: 0, height: 0, opacity: 0, pointerEvents: "none" }} />
                         </label>
                       </div>
                       <div className="slider-row">
                         <div className="slider-wrapper" style={{ flex: 1 }}>
-                          <span>WIDTH</span>
+                          <span>{tr("ui.width")}</span>
                           <input type="range" min={1} max={8} step={0.5} value={settings.textOutlineWidth} onChange={(e) => patch({ textOutlineWidth: Number(e.target.value) })} />
-                          <div className="slider-val">{settings.textOutlineWidth}px</div>
+                          <div className="slider-val">{settings.textOutlineWidth}{tr("ui.px")}</div>
                         </div>
                       </div>
                     </>
@@ -2479,17 +2482,17 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
         <div className="tc-modal-overlay" onClick={() => setConfirmClose(false)}>
           <div className="tc-modal-panel tc-confirm-panel" role="alertdialog" aria-labelledby="tc-confirm-title" onClick={(e) => e.stopPropagation()}>
             <div className="tc-modal-header">
-              <span id="tc-confirm-title">Do you want to save?</span>
+              <span id="tc-confirm-title">{tr("ui.doYouWantToSave")}</span>
             </div>
             <div className="tc-modal-body">
-              <p className="tc-confirm-text">You have unsaved changes to this theme. If you close without saving, you might lose them.</p>
+              <p className="tc-confirm-text">{tr("ui.youHaveUnsavedChangesToThisTheme")}</p>
             </div>
             <div className="tc-modal-footer tc-confirm-actions">
-              <button className="tc-toolbar-btn" onClick={() => setConfirmClose(false)}>Keep editing</button>
-              <button className="tc-toolbar-btn" onClick={onClose}>Don't save</button>
+              <button className="tc-toolbar-btn" onClick={() => setConfirmClose(false)}>{tr("ui.keepEditing")}</button>
+              <button className="tc-toolbar-btn" onClick={onClose}>{tr("ui.donTSave")}</button>
               <button className="tc-toolbar-btn tc-toolbar-btn--save" onClick={() => { setConfirmClose(false); handleSave(); }}>
                 <Save size={16} />
-                Save
+                {tr("ui.save")}
               </button>
             </div>
           </div>
@@ -2499,8 +2502,8 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
         <div className="tc-modal-overlay" onClick={() => setShowBackgroundModal(false)}>
           <div className="tc-modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="tc-modal-header">
-              <span>Choose Background</span>
-              <button className="icon-btn" onClick={() => setShowBackgroundModal(false)} title="Close"><X size={16} /></button>
+              <span>{tr("ui.chooseBackground")}</span>
+              <button className="icon-btn" onClick={() => setShowBackgroundModal(false)} title={tr("ui.close")}><X size={16} /></button>
             </div>
             <div className="tc-modal-tabs">
               {BACKGROUND_PICKER_TABS.map((t) => (
@@ -2522,17 +2525,17 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
               )}
               {bgTab === "transparent" && (
                 <div className="tc-transparent-option">
-                  <button className="tc-transparent-btn" onClick={handleBgTransparent} title="Transparent Background">Transparent Background</button>
+                  <button className="tc-transparent-btn" onClick={handleBgTransparent} title={tr("ui.transparentBackground")}>{tr("ui.transparentBackground")}</button>
                 </div>
               )}
               {bgTab === "my-images" && (
                 <div className="tc-media-grid">
-                  <button className="tc-media-thumb tc-media-thumb--import" onClick={() => void handleBgImportClick("image")} disabled={bgImporting} title="Import images">
+                  <button className="tc-media-thumb tc-media-thumb--import" onClick={() => void handleBgImportClick("image")} disabled={bgImporting} title={tr("ui.importImages")}>
                     <Plus size={20} />
-                    <span>{bgImporting ? "Importing…" : "Upload image"}</span>
+                    <span>{bgImporting ? tr("ui.importing") : tr("ui.uploadImage")}</span>
                   </button>
                   {backgroundMediaLibrary.filter((item) => item.type === "image").map((item) => (
-                    <button key={item.id} className={`tc-media-thumb${missingMediaIds.has(item.id) ? " tc-media-thumb--missing" : ""}`} title={missingMediaIds.has(item.id) ? `${item.name}: file not found at its original location` : item.name} onClick={() => handleBgSelectImage(item.url)}>
+                    <button key={item.id} className={`tc-media-thumb${missingMediaIds.has(item.id) ? " tc-media-thumb--missing" : ""}`} title={missingMediaIds.has(item.id) ? tr("ui.fileNotFoundAtItsOriginalLocation", { name: item.name }) : item.name} onClick={() => handleBgSelectImage(item.url)}>
                       <img src={resolveMediaPreviewSrc(item)} alt={item.name} />
                     </button>
                   ))}
@@ -2540,12 +2543,12 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
               )}
               {bgTab === "my-videos" && (
                 <div className="tc-media-grid">
-                  <button className="tc-media-thumb tc-media-thumb--import" onClick={() => void handleBgImportClick("video")} disabled={bgImporting} title="Upload a video from this computer (linked, not copied)">
+                  <button className="tc-media-thumb tc-media-thumb--import" onClick={() => void handleBgImportClick("video")} disabled={bgImporting} title={tr("ui.uploadAVideoFromThisComputerLinked")}>
                     <Plus size={20} />
-                    <span>{bgImporting ? "Importing…" : "Upload video"}</span>
+                    <span>{bgImporting ? tr("ui.importing") : tr("ui.uploadVideo")}</span>
                   </button>
                   {backgroundMediaLibrary.filter((item) => item.type === "video").map((item) => (
-                    <button key={item.id} className={`tc-media-thumb tc-media-thumb--video${missingMediaIds.has(item.id) ? " tc-media-thumb--missing" : ""}`} onClick={() => handleBgSelectVideo(item.url)} title={missingMediaIds.has(item.id) ? `${item.name}: file not found at its original location` : item.name}>
+                    <button key={item.id} className={`tc-media-thumb tc-media-thumb--video${missingMediaIds.has(item.id) ? " tc-media-thumb--missing" : ""}`} onClick={() => handleBgSelectVideo(item.url)} title={missingMediaIds.has(item.id) ? tr("ui.fileNotFoundAtItsOriginalLocation", { name: item.name }) : item.name}>
                       {item.thumbnailUrl ? (
                         <img src={item.thumbnailUrl} alt={item.name} loading="lazy" decoding="async" />
                       ) : (
@@ -2562,7 +2565,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
                       onPointerLeave={() => stopAssetPreview(asset.id)}
                     >
                       <TemplateVideoPreview asset={asset} playing={previewAssetId === asset.id} />
-                      <button className="tc-media-download" onClick={() => handleTemplateVideoDownload(asset)} title="Download">
+                      <button className="tc-media-download" onClick={() => handleTemplateVideoDownload(asset)} title={tr("ui.download")}>
                         <Icon name="download" size={16} />
                       </button>
                     </div>
@@ -2581,7 +2584,7 @@ export default function ThemeCreatorModal({ onClose, onSaved, editTheme, initial
             </div>
             {bgTab === "color" && (
               <div className="tc-modal-footer">
-                <button className="tc-modal-confirm" onClick={handleBgColorPickerConfirm} title="Apply">Apply Color</button>
+                <button className="tc-modal-confirm" onClick={handleBgColorPickerConfirm} title={tr("ui.apply")}>{tr("ui.applyColor")}</button>
               </div>
             )}
           </div>

@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 /**
  * textStyle.ts — per-text "soft" styling for lower thirds and broadcast graphics.
  *
@@ -33,8 +34,8 @@ export const DEFAULT_TEXT_STYLE: TextStyle = { case: "none", size: 100, weight: 
 export const TEXT_CASE_OPTIONS: { value: TextCase; label: string; hint: string }[] = [
   { value: "none", label: "Aa", hint: "As typed" },
   { value: "upper", label: "AA", hint: "ALL CAPS" },
-  { value: "title", label: "Ab", hint: "Title Case (Each Word)" },
-  { value: "sentence", label: "A.", hint: "Sentence case" },
+  { value: "title", label: "Ab", get hint() { return i18n.t("ui.titleCaseEachWord"); } },
+  { value: "sentence", label: "A.", get hint() { return i18n.t("ui.sentenceCase"); } },
   { value: "lower", label: "aa", hint: "lowercase" },
 ];
 
@@ -45,18 +46,18 @@ export const TEXT_CASE_CONVERSIONS = (["upper", "lower", "title", "sentence"] as
 
 export const TEXT_WEIGHT_OPTIONS: { value: TextWeight; label: string; css: string }[] = [
   { value: "default", label: "Weight: design", css: "" },
-  { value: "light", label: "Light", css: "300" },
-  { value: "normal", label: "Regular", css: "400" },
-  { value: "semibold", label: "Semibold", css: "600" },
-  { value: "bold", label: "Bold", css: "700" },
-  { value: "black", label: "Extra bold", css: "900" },
+  { value: "light", get label() { return i18n.t("ui.light"); }, css: "300" },
+  { value: "normal", get label() { return i18n.t("ui.regular"); }, css: "400" },
+  { value: "semibold", get label() { return i18n.t("ui.semibold"); }, css: "600" },
+  { value: "bold", get label() { return i18n.t("ui.bold"); }, css: "700" },
+  { value: "black", get label() { return i18n.t("ui.extraBold"); }, css: "900" },
 ];
 
 export const TEXT_SPACING_OPTIONS: { value: TextSpacing; label: string; css: string }[] = [
   { value: "default", label: "Spacing: design", css: "" },
-  { value: "tight", label: "Tight", css: "-0.02em" },
-  { value: "wide", label: "Wide", css: "0.06em" },
-  { value: "wider", label: "Extra wide", css: "0.16em" },
+  { value: "tight", get label() { return i18n.t("ui.tight"); }, css: "-0.02em" },
+  { value: "wide", get label() { return i18n.t("ui.wide"); }, css: "0.06em" },
+  { value: "wider", get label() { return i18n.t("ui.extraWide"); }, css: "0.16em" },
 ];
 
 export const TEXT_SIZE_MIN = 60;

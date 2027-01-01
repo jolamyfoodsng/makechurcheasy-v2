@@ -8,6 +8,8 @@
  * The modal downloads and installs the update inline.
  */
 
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useMemo } from "react";
 import {
   checkForUpdate,
@@ -32,8 +34,8 @@ type UpdateStatus = "prompt" | "downloading" | "installing" | "relaunching" | "e
 
 function formatCountdown(daysOld: number): string {
   const remaining = Math.max(0, 21 - daysOld);
-  if (remaining === 0) return "App is locked";
-  return `${remaining} day${remaining === 1 ? "" : "s"} until the app locks`;
+  if (remaining === 0) return i18n.t("ui.appIsLocked");
+  return i18n.t("ui.daysUntilLock", { count: remaining });
 }
 
 function formatBytes(bytes: number): string {
@@ -44,6 +46,7 @@ function formatBytes(bytes: number): string {
 }
 
 export default function ForceUpdateModal({ result, daysOld, locked }: ForceUpdateModalProps) {
+  const { t: tr } = useTranslation();
   const [status, setStatus] = useState<UpdateStatus>("prompt");
   const [progress, setProgress] = useState<DownloadProgress>({ contentLength: 0, downloaded: 0 });
   const [errorMsg, setErrorMsg] = useState("");
@@ -72,14 +75,14 @@ export default function ForceUpdateModal({ result, daysOld, locked }: ForceUpdat
           const isOffline = /network|fetch|failed to fetch|internet|ENOTFOUND|ECONNREFUSED/i.test(realResult.error);
           setErrorMsg(
             isOffline
-              ? "No internet connection. Please connect to the internet and try again."
-              : realResult.error || "Could not check for updates."
+              ? i18n.t("ui.noInternetConnectionPleaseConnectToThe")
+              : realResult.error || i18n.t("ui.couldNotCheckForUpdates")
           );
           setStatus("error");
           return;
         } else {
           // No real update available — app is up to date
-          setErrorMsg("Your app is already up to date. No update needed.");
+          setErrorMsg(i18n.t("ui.yourAppIsAlreadyUpToDate"));
           setStatus("error");
           return;
         }
@@ -88,8 +91,8 @@ export default function ForceUpdateModal({ result, daysOld, locked }: ForceUpdat
         const isOffline = /network|fetch|failed to fetch|internet|ENOTFOUND|ECONNREFUSED/i.test(msg);
         setErrorMsg(
           isOffline
-            ? "No internet connection. Please connect to the internet and try again."
-            : msg || "Could not check for updates."
+            ? i18n.t("ui.noInternetConnectionPleaseConnectToThe")
+            : msg || i18n.t("ui.couldNotCheckForUpdates")
         );
         setStatus("error");
         return;
@@ -104,7 +107,7 @@ export default function ForceUpdateModal({ result, daysOld, locked }: ForceUpdat
       );
     } catch (err: any) {
       console.error("[ForceUpdate] Update failed:", err);
-      setErrorMsg(err?.message || "Update failed. Please try again.");
+      setErrorMsg(err?.message || i18n.t("ui.updateFailedPleaseTryAgain"));
       setStatus("error");
     }
   }, [result.update]);
@@ -116,17 +119,19 @@ export default function ForceUpdateModal({ result, daysOld, locked }: ForceUpdat
   }, []);
 
   const isBusy = status === "downloading" || status === "installing" || status === "relaunching";
-  const outOfDate = `Your version is ${daysOld} day${daysOld === 1 ? "" : "s"} out of date.`;
+  const outOfDate = tr("ui.versionOutOfDateDays", { count: daysOld });
   const versionLine = result.version
-    ? `MakeChurchEazy ${result.version} is available${result.currentVersion ? ` (you have ${result.currentVersion})` : ""}.`
-    : "A new version of MakeChurchEazy is available.";
+    ? result.currentVersion
+      ? i18n.t("ui.versionAvailableYouHave", { version: result.version, current: result.currentVersion })
+      : i18n.t("ui.makechurcheazyIsAvailable", { value: result.version })
+    : i18n.t("ui.aNewVersionOfMakechurcheazyIsAvailable");
 
   const title =
-    status === "downloading" ? "Downloading update"
-      : status === "installing" ? "Installing update"
-        : status === "relaunching" ? "Restarting MakeChurchEazy"
-          : status === "error" ? "Update failed"
-            : "Update required";
+    status === "downloading" ? i18n.t("ui.downloadingUpdate3")
+      : status === "installing" ? i18n.t("ui.installingUpdate3")
+        : status === "relaunching" ? i18n.t("ui.restartingMakechurcheazy2")
+          : status === "error" ? i18n.t("ui.updateFailed")
+            : i18n.t("ui.updateRequired2");
 
   const icon =
     status === "error" ? <AlertTriangle size={26} />
@@ -136,15 +141,15 @@ export default function ForceUpdateModal({ result, daysOld, locked }: ForceUpdat
   const body =
     status === "prompt" ? (
       <>
-        <p>{versionLine} Update to keep using the app.</p>
+        <p>{versionLine} {tr("ui.updateToKeepUsingTheApp")}</p>
         <p>{outOfDate}</p>
       </>
     ) : status === "error" ? (
       <p>{errorMsg}</p>
     ) : status === "relaunching" ? (
-      <p>MakeChurchEazy will open again in a moment.</p>
+      <p>{tr("ui.makechurcheazyWillOpenAgainInAMoment")}</p>
     ) : (
-      <p>Keep MakeChurchEazy open until this finishes.</p>
+      <p>{tr("ui.keepMakechurcheazyOpenUntilThisFinishes")}</p>
     );
 
   const extra =
@@ -152,19 +157,19 @@ export default function ForceUpdateModal({ result, daysOld, locked }: ForceUpdat
       <UpdateReleaseNotes version={result.version} notes={result.notes} maxItems={3} maxHeight={180} />
     ) : status === "downloading" ? (
       <ModalProgress
-        label={result.version ? `MakeChurchEazy ${result.version}` : "Update"}
+        label={result.version ? tr("ui.makechurcheazy2", { version: result.version }) : tr("ui.update")}
         value={`${percentComplete}% · ${formatBytes(progress.downloaded)} / ${formatBytes(progress.contentLength)}`}
         percent={percentComplete}
       />
     ) : status === "installing" ? (
-      <ModalProgress label="Installing" value="Almost done" percent={100} />
+      <ModalProgress label={tr("ui.installing2")} value={i18n.t("ui.almostDoneValue")} percent={100} />
     ) : undefined;
 
   const actions: ModalAction[] =
     status === "prompt"
-      ? [{ label: "Update now", variant: "primary", autoFocus: true, icon: <Download size={14} />, onClick: () => void handleUpdate() }]
+      ? [{ label: tr("ui.updateNow"), variant: "primary", autoFocus: true, icon: <Download size={14} />, onClick: () => void handleUpdate() }]
       : status === "error"
-        ? [{ label: "Try again", variant: "primary", autoFocus: true, icon: <RefreshCw size={14} />, onClick: handleRetry }]
+        ? [{ label: tr("ui.tryAgain"), variant: "primary", autoFocus: true, icon: <RefreshCw size={14} />, onClick: handleRetry }]
         : [];
 
   // Blocking: no close button, Esc or backdrop. The countdown says how long the app keeps working.
@@ -174,7 +179,7 @@ export default function ForceUpdateModal({ result, daysOld, locked }: ForceUpdat
       role="alertdialog"
       icon={icon}
       iconBusy={isBusy}
-      eyebrow={locked ? "App is locked" : formatCountdown(daysOld)}
+      eyebrow={locked ? tr("ui.appIsLocked") : formatCountdown(daysOld)}
       title={title}
       extra={extra}
       actions={actions}

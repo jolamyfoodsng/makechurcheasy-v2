@@ -18,8 +18,25 @@ describe("starting layouts", () => {
   it("puts every field on a graphic, so its words can be read over the camera", () => {
     for (const { id } of STARTING_LAYOUTS) {
       const items = startingItems(id);
-      for (const item of items) if (item.kind === "field") expect(graphicBehind(items, item.id)?.kind).toBe("panel");
+      for (const item of items) if (item.kind === "field") expect(graphicBehind(items, item.id)?.kind).toMatch(/panel|image/);
     }
+  });
+});
+
+describe("templates", () => {
+  it("puts the church's own logo in the logo spot, or words to replace", () => {
+    for (const id of ["confession", "speaker-scripture", "testimony"] as const) {
+      expect(startingItems(id).filter((item) => item.kind === "text" && item.logo)).toHaveLength(1);
+      const own = startingItems(id, "/uploads/logo.png");
+      expect(own.some((item) => item.kind === "text" && item.logo)).toBe(false);
+      expect(own.filter((item) => item.kind === "image" && item.url === "/uploads/logo.png")).toHaveLength(1);
+    }
+  });
+
+  it("keeps fixed words and their look when saved", () => {
+    const items = startingItems("testimony");
+    expect(readScreens(JSON.parse(JSON.stringify([{ id: "s", name: "T", items, updatedAt: "" }])))[0].items).toEqual(items);
+    expect(screenPlan(items)).toBe("basic");
   });
 });
 
@@ -61,7 +78,7 @@ describe("plans", () => {
     items = addItem(items, fieldItem("bible-text")).items;
     items = addItem(items, fieldItem("bible-reference")).items;
     expect(livePartCount(items)).toBe(1);
-    expect(screenPlan(items)).toBe("free");
+    expect(screenPlan(items)).toBe("basic");
   });
 
   it("asks for Basic with two live parts and Growth with three", () => {

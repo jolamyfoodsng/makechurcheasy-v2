@@ -1,5 +1,6 @@
 "use client";
 
+import type { Translate } from "@/i18n/translate";
 import { useEffect, useRef, useState, useMemo, useCallback } from "react";
 import { useTranslations } from "next-intl";
 import {
@@ -110,11 +111,11 @@ function normalizeProfile(profile?: Partial<ChurchProfileType> | null): Partial<
   };
 }
 
-const SOCIAL_FIELDS: {
+const SOCIAL_FIELDS = (say: Translate): {
   key: keyof ChurchSocialMedia;
   label: string;
   placeholder: string;
-}[] = [
+}[] => [
     { key: "facebook", label: "Facebook", placeholder: "https://facebook.com/yourchurch" },
     { key: "instagram", label: "Instagram", placeholder: "https://instagram.com/yourchurch" },
     { key: "youtube", label: "YouTube", placeholder: "https://youtube.com/@yourchurch" },
@@ -122,7 +123,7 @@ const SOCIAL_FIELDS: {
     { key: "tiktok", label: "TikTok", placeholder: "https://tiktok.com/@yourchurch" },
     { key: "whatsapp", label: "WhatsApp", placeholder: "https://wa.me/234XXXXXXXXXX" },
     { key: "telegram", label: "Telegram", placeholder: "https://t.me/yourchurch" },
-    { key: "threads", label: "Threads", placeholder: "https://threads.net/@yourchurch" },
+    { key: "threads", label: say("ui.threads"), placeholder: "https://threads.net/@yourchurch" },
   ];
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
@@ -239,6 +240,7 @@ function ProfileCompletionCard({
 }
 
 function BrandingPreview({ branding }: { branding: ChurchProfileType["branding"] }) {
+  const say = useTranslations();
   const t = useTranslations();
   const primary = branding?.primaryColor || "#4F46E5";
   const secondary = branding?.secondaryColor || "#0F172A";
@@ -260,9 +262,9 @@ function BrandingPreview({ branding }: { branding: ChurchProfileType["branding"]
               <div className="w-1 h-8 rounded-full" style={{ background: accent }} />
               <div>
                 <p className="text-white text-xs font-bold leading-tight">
-                  For God so loved the world
+                  {say("ui.forGodSoLovedTheWorld")}
                 </p>
-                <p className="text-white/60 text-[10px]">John 3:16</p>
+                <p className="text-white/60 text-[10px]">{say("ui.john316")}</p>
               </div>
             </div>
           </div>
@@ -270,10 +272,10 @@ function BrandingPreview({ branding }: { branding: ChurchProfileType["branding"]
             {branding?.logoUrl ? (
               <span className="flex items-center gap-1">
                 <img src={branding.logoUrl} alt="" className="w-4 h-4 rounded object-cover" />
-                Church Name
+                {say("ui.churchName2")}
               </span>
             ) : (
-              "Church Name"
+              say("ui.churchName2")
             )}
           </div>
         </div>
@@ -291,8 +293,8 @@ function BrandingPreview({ branding }: { branding: ChurchProfileType["branding"]
               TA
             </div>
             <div>
-              <p className="text-white text-xs font-bold">Your Pastor's Name</p>
-              <p className="text-white/60 text-[10px]">Lead Pastor</p>
+              <p className="text-white text-xs font-bold">{say("ui.yourPastorSName")}</p>
+              <p className="text-white/60 text-[10px]">{say("ui.leadPastor")}</p>
             </div>
           </div>
           <div className="h-1" style={{ background: accent }} />
@@ -303,11 +305,11 @@ function BrandingPreview({ branding }: { branding: ChurchProfileType["branding"]
           className="rounded-xl overflow-hidden border border-slate-200 p-3"
           style={{ background: primary }}
         >
-          <p className="text-white/70 text-[10px] uppercase tracking-wider mb-1">Announcement</p>
-          <p className="text-white text-xs font-bold mb-2">Sunday Service</p>
-          <p className="text-white/60 text-[10px]">Join us every Sunday at 10 AM</p>
+          <p className="text-white/70 text-[10px] uppercase tracking-wider mb-1">{say("ui.announcement")}</p>
+          <p className="text-white text-xs font-bold mb-2">{say("ui.sundayService")}</p>
+          <p className="text-white/60 text-[10px]">{say("ui.joinUsEverySundayAt10Am")}</p>
           <div className="mt-2 inline-block px-2 py-0.5 rounded text-xs font-bold" style={{ background: accent, color: secondary }}>
-            Learn More
+            {say("ui.learnMore")}
           </div>
         </div>
       </div>
@@ -334,6 +336,7 @@ function SpeakerCard({
   onSetMain: (index: number) => void;
   uploading: boolean;
 }) {
+  const say = useTranslations();
   const [editing, setEditing] = useState(false);
   const imageInputRef = useRef<HTMLInputElement>(null);
 
@@ -346,7 +349,7 @@ function SpeakerCard({
               }`}
           >
             {speaker.imageUrl ? (
-              <img src={speaker.imageUrl} alt={speaker.name || "Speaker"} className="w-full h-full object-cover" />
+              <img src={speaker.imageUrl} alt={speaker.name || say("ui.speaker")} className="w-full h-full object-cover" />
             ) : (
               speaker.name ? speaker.name.charAt(0).toUpperCase() : "?"
             )}
@@ -354,16 +357,16 @@ function SpeakerCard({
           <div className="min-w-0">
             <div className="flex items-center gap-2">
               <p className="text-sm font-semibold text-slate-900 truncate">
-                {speaker.name || "Unnamed Speaker"}
+                {speaker.name || say("ui.unnamedSpeaker")}
               </p>
               {speaker.isMain && (
                 <Badge variant="warning" size="sm">
-                  <Star className="w-4 h-4 fill-amber-500 inline mr-0.5" /> Main Pastor
+                  <Star className="w-4 h-4 fill-amber-500 inline mr-0.5" /> {say("ui.mainPastor")}
                 </Badge>
               )}
             </div>
             <p className="text-xs text-slate-500 truncate">
-              {speaker.role || "No role assigned"}
+              {speaker.role || say("ui.noRoleAssigned")}
             </p>
           </div>
         </div>
@@ -372,9 +375,9 @@ function SpeakerCard({
             <button
               onClick={() => onSetMain(index)}
               className="px-2 py-1 text-[10px] font-semibold text-slate-500 hover:text-amber-600 hover:bg-amber-50 rounded-xl transition-colors"
-              title="Set as Main Pastor"
+              title={say("ui.setAsMainPastor")}
             >
-              Set Main
+              {say("ui.setMain")}
             </button>
           )}
           <button
@@ -395,31 +398,31 @@ function SpeakerCard({
       {editing && (
         <div className="mt-3 pt-3 border-t border-slate-100 grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Name</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{say("ui.name")}</label>
             <input
               type="text"
               value={speaker.name}
               onChange={(e) => onUpdate(index, "name", e.target.value)}
-              placeholder="Full Name"
+              placeholder={say("ui.fullName")}
               className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
             />
           </div>
           <div>
-            <label className="block text-sm font-medium text-slate-700 mb-1">Position</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{say("ui.position")}</label>
             <input
               type="text"
               value={speaker.role}
               onChange={(e) => onUpdate(index, "role", e.target.value)}
-              placeholder="e.g. Lead Pastor, Worship Leader"
+              placeholder={say("ui.egLeadPastorWorshipLeader")}
               className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
             />
           </div>
           <div className="col-span-2">
-            <label className="block text-sm font-medium text-slate-700 mb-1">Profile Image</label>
+            <label className="block text-sm font-medium text-slate-700 mb-1">{say("ui.profileImage")}</label>
             <div className="flex items-center gap-3">
               <div className="w-12 h-12 rounded-xl overflow-hidden border border-slate-200 bg-slate-100 flex items-center justify-center text-slate-500 text-sm font-semibold">
                 {speaker.imageUrl ? (
-                  <img src={speaker.imageUrl} alt={speaker.name || "Speaker"} className="w-full h-full object-cover" />
+                  <img src={speaker.imageUrl} alt={speaker.name || say("ui.speaker")} className="w-full h-full object-cover" />
                 ) : (
                   speaker.name ? speaker.name.charAt(0).toUpperCase() : "?"
                 )}
@@ -441,7 +444,7 @@ function SpeakerCard({
                 disabled={uploading}
                 className="h-[38px] px-3 rounded-lg border border-slate-200 text-sm font-medium text-blue-700 hover:bg-slate-50 transition-colors disabled:opacity-60"
               >
-                {uploading ? "Uploading..." : speaker.imageUrl ? "Change Image" : "Upload Image"}
+                {uploading ? say("ui.uploadingDots") : speaker.imageUrl ? say("ui.changeImage") : say("ui.uploadImage")}
               </button>
               {speaker.imageUrl && (
                 <button
@@ -449,7 +452,7 @@ function SpeakerCard({
                   onClick={() => onClearImage(index)}
                   className="h-[38px] px-3 rounded-lg border border-slate-200 text-sm font-medium text-slate-600 hover:bg-slate-50 transition-colors"
                 >
-                  Remove
+                  {say("ui.remove")}
                 </button>
               )}
             </div>
@@ -463,6 +466,7 @@ function SpeakerCard({
 // ─── Main Component ─────────────────────────────────────────────────────────
 
 export default function ChurchProfile() {
+  const say = useTranslations();
   const rawUserId = getUserId();
   const { mongoUser } = useAuth();
   const userId = rawUserId || mongoUser?._id || null;
@@ -643,7 +647,7 @@ export default function ChurchProfile() {
     const res = await fetch("/api/upload", { method: "POST", body: formData, credentials: "include" });
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      throw new Error(data.error || "Upload failed");
+      throw new Error(data.error || say("ui.uploadFailed"));
     }
     const data = await res.json();
     return data.url;
@@ -656,7 +660,7 @@ export default function ChurchProfile() {
       const url = await uploadFile(compressed, "logo");
       if (url) updateBranding("logoUrl", url);
     } catch (err: any) {
-      alert(err.message || "Failed to upload logo");
+      alert(err.message || say("ui.failedToUploadLogo"));
     }
     setUploadingLogo(false);
   };
@@ -683,7 +687,7 @@ export default function ChurchProfile() {
       const url = await uploadFile(compressed, "favicon");
       if (url) updateBranding("faviconUrl", url);
     } catch (err: any) {
-      alert(err.message || "Failed to upload favicon");
+      alert(err.message || say("ui.failedToUploadFavicon"));
     }
     setUploadingFavicon(false);
     e.target.value = "";
@@ -696,7 +700,7 @@ export default function ChurchProfile() {
       const url = await uploadFile(compressed, "avatar");
       if (url) updateSpeaker(index, "imageUrl", url);
     } catch (err: any) {
-      alert(err.message || "Failed to upload speaker image");
+      alert(err.message || say("ui.failedToUploadSpeakerImage"));
     }
     setUploadingSpeakerIndex(null);
   }, [updateSpeaker]);
@@ -711,7 +715,7 @@ export default function ChurchProfile() {
   }, []);
 
   const handleSaveInfo = useCallback(async () => {
-    if (!userId) { alert("Please log in again to save changes."); return; }
+    if (!userId) { alert(say("ui.pleaseLogInAgainToSaveChanges")); return; }
     setSectionSaving((prev) => ({ ...prev, info: true }));
     try {
       const updates = {
@@ -729,13 +733,13 @@ export default function ChurchProfile() {
       setDirty(false);
       showSaved("info");
     } catch (err: any) {
-      alert(err?.message || "Failed to save church information");
+      alert(err?.message || say("ui.failedToSaveChurchInformation"));
     }
     setSectionSaving((prev) => ({ ...prev, info: false }));
   }, [userId, profile, showSaved]);
 
   const handleSaveBranding = useCallback(async () => {
-    if (!userId) { alert("Please log in again to save changes."); return; }
+    if (!userId) { alert(say("ui.pleaseLogInAgainToSaveChanges")); return; }
     setSectionSaving((prev) => ({ ...prev, branding: true }));
     try {
       const updated = await updateChurchProfile(userId, { branding: profile.branding });
@@ -745,17 +749,17 @@ export default function ChurchProfile() {
       setDirty(false);
       showSaved("branding");
     } catch (err: any) {
-      alert(err?.message || "Failed to save branding");
+      alert(err?.message || say("ui.failedToSaveBranding"));
     }
     setSectionSaving((prev) => ({ ...prev, branding: false }));
   }, [userId, profile.branding, showSaved]);
 
   const handleSaveSpeakers = useCallback(async () => {
-    if (!userId) { alert("Please log in again to save changes."); return; }
+    if (!userId) { alert(say("ui.pleaseLogInAgainToSaveChanges")); return; }
     const unnamed = speakers.filter((s) => !s.name.trim());
     if (unnamed.length > 0) {
       const ok = window.confirm(
-        `${unnamed.length} speaker${unnamed.length > 1 ? "s" : ""} ${unnamed.length > 1 ? "have" : "has"} no name and will be removed. Continue?`
+        say("ui.speakersWithoutName", { count: unnamed.length })
       );
       if (!ok) return;
     }
@@ -771,13 +775,13 @@ export default function ChurchProfile() {
       setDirty(false);
       showSaved("speakers");
     } catch (err: any) {
-      alert(err?.message || "Failed to save speakers");
+      alert(err?.message || say("ui.failedToSaveSpeakers"));
     }
     setSectionSaving((prev) => ({ ...prev, speakers: false }));
   }, [userId, speakers, profile, showSaved]);
 
   const handleSaveSocial = useCallback(async () => {
-    if (!userId) { alert("Please log in again to save changes."); return; }
+    if (!userId) { alert(say("ui.pleaseLogInAgainToSaveChanges")); return; }
     setSectionSaving((prev) => ({ ...prev, social: true }));
     try {
       const updated = await updateChurchProfile(userId, { socialMedia });
@@ -789,7 +793,7 @@ export default function ChurchProfile() {
       setDirty(false);
       showSaved("social");
     } catch (err: any) {
-      alert(err?.message || "Failed to save social media");
+      alert(err?.message || say("ui.failedToSaveSocialMedia"));
     }
     setSectionSaving((prev) => ({ ...prev, social: false }));
   }, [userId, socialMedia, profile, showSaved]);
@@ -809,10 +813,9 @@ export default function ChurchProfile() {
       {/* ── Header ── */}
       <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-8 gap-4">
         <div>
-          <h1 className="text-2xl font-bold text-slate-900">Church Profile</h1>
+          <h1 className="text-2xl font-bold text-slate-900">{say("ui.churchProfile")}</h1>
           <p className="text-slate-500 mt-1 text-sm">
-            Manage your church information, branding and team. What you save here fills your lower thirds in
-            MakeChurchEazy (church name, pastor, website, phone, email and social icons), usually within a few minutes.
+            {say("ui.manageYourChurchInformationBrandingAndTeam")}
           </p>
         </div>
       </div>
@@ -830,9 +833,9 @@ export default function ChurchProfile() {
           <Card padding="lg">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Church Information</h2>
+                <h2 className="text-lg font-bold text-slate-900">{say("ui.churchInformation")}</h2>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  Basic details used in reports, exports and generated graphics.
+                  {say("ui.basicDetailsUsedInReportsExportsAnd")}
                 </p>
               </div>
               <SectionSaveButton
@@ -862,11 +865,11 @@ export default function ChurchProfile() {
                     {uploadingLogo ? (
                       <Loader2 className="w-6 h-6 animate-spin text-slate-500" />
                     ) : profile.branding?.logoUrl ? (
-                      <img src={profile.branding.logoUrl} alt="Church Logo" className="w-full h-full object-cover" />
+                      <img src={profile.branding.logoUrl} alt={say("ui.churchLogo")} className="w-full h-full object-cover" />
                     ) : (
                       <div className="flex flex-col items-center gap-1 text-slate-500">
                         <Upload className="w-5 h-5" />
-                        <span className="text-xs font-medium">Upload</span>
+                        <span className="text-xs font-medium">{say("ui.upload")}</span>
                       </div>
                     )}
                   </button>
@@ -877,32 +880,32 @@ export default function ChurchProfile() {
                     disabled={uploadingLogo}
                     className="text-xs font-semibold text-blue-700 hover:text-blue-700 transition-colors"
                   >
-                    {uploadingLogo ? "Uploading..." : "Change Logo"}
+                    {uploadingLogo ? say("ui.uploadingDots") : say("ui.changeLogo")}
                   </button>
                   <p className="text-[10px] text-slate-500 text-center">
-                    PNG, JPG • 512×512+
+                    {say("ui.pngJpg512512")}
                   </p>
                 </div>
 
                 <div className="flex-1 w-full pt-1 space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">Church Name</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.churchName2")}</label>
                     <input
                       type="text"
                       value={profile.churchName ?? ""}
                       onChange={(e) => update("churchName", e.target.value)}
                       className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                     />
-                    <FieldHelper text="Used in reports, exports and generated graphics." />
+                    <FieldHelper text={say("ui.usedInReportsExportsAndGeneratedGraphics")} />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">Tagline (Optional)</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.taglineOptional")}</label>
                     <textarea
                       value={profile.tagline ?? ""}
                       onChange={(e) => update("tagline", e.target.value)}
                       rows={2}
                       className="w-full rounded-xl border border-slate-200 text-sm px-3 py-2.5 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25 resize-none"
-                      placeholder="e.g. A place of hope and transformation"
+                      placeholder={say("ui.egAPlaceOfHope")}
                     />
                   </div>
                 </div>
@@ -910,29 +913,29 @@ export default function ChurchProfile() {
 
               {/* Website */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Website</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.website")}</label>
                 <input
                   type="url"
                   value={profile.website ?? ""}
                   onChange={(e) => { update("website", e.target.value); setWebsiteError(false); }}
                   onBlur={handleWebsiteBlur}
-                  placeholder="savioursassembly.org"
+                  placeholder="yourchurch.org"
                   className={`w-full h-[44px] rounded-lg text-sm px-3 outline-none border ${websiteError ? "border-red-400 focus:border-red-500 focus:ring-2 focus:ring-red-500/20" : "border-slate-200 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                     }`}
                 />
                 {websiteError && (
-                  <p className="text-xs text-red-500 mt-1">Please enter a valid URL (e.g. https://example.com)</p>
+                  <p className="text-xs text-red-500 mt-1">{say("ui.pleaseEnterAValidUrlEG")}</p>
                 )}
-                <FieldHelper text="Displayed on lower-thirds, presentations and church profile exports." />
+                <FieldHelper text={say("ui.displayedOnLowerThirdsPresentationsAndChurch")} />
               </div>
 
               {/* Contact Information */}
               <div className="pt-4 border-t border-slate-100">
-                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">Contact Information</p>
+                <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4">{say("ui.contactInformation")}</p>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      <span className="flex items-center gap-1.5"><Mail className="w-4 h-4 text-slate-500" /> Church Email</span>
+                      <span className="flex items-center gap-1.5"><Mail className="w-4 h-4 text-slate-500" /> {say("ui.churchEmail")}</span>
                     </label>
                     <input
                       type="email"
@@ -941,11 +944,11 @@ export default function ChurchProfile() {
                       placeholder="info@yourchurch.com"
                       className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                     />
-                    <FieldHelper text="Used in contact pages and church profile exports." />
+                    <FieldHelper text={say("ui.usedInContactPagesAndChurchProfile")} />
                   </div>
                   <div>
                     <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                      <span className="flex items-center gap-1.5"><Phone className="w-4 h-4 text-slate-500" /> Church Phone</span>
+                      <span className="flex items-center gap-1.5"><Phone className="w-4 h-4 text-slate-500" /> {say("ui.churchPhone")}</span>
                     </label>
                     <input
                       type="tel"
@@ -954,44 +957,44 @@ export default function ChurchProfile() {
                       placeholder="+234 800 000 0000"
                       className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                     />
-                    <FieldHelper text="Displayed on announcements and information graphics." />
+                    <FieldHelper text={say("ui.displayedOnAnnouncementsAndInformationGraphics")} />
                   </div>
                 </div>
                 <div className="mt-4">
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">
-                    <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-slate-500" /> Church Address</span>
+                    <span className="flex items-center gap-1.5"><MapPin className="w-4 h-4 text-slate-500" /> {say("ui.churchAddress")}</span>
                   </label>
                   <input
                     type="text"
                     value={profile.address ?? ""}
                     onChange={(e) => update("address", e.target.value)}
-                    placeholder="123 Church Street"
+                    placeholder={say("ui.egChurchStreet")}
                     className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                   />
                 </div>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mt-4">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">City</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.city")}</label>
                     <input
                       type="text"
                       value={profile.city ?? ""}
                       onChange={(e) => update("city", e.target.value)}
-                      placeholder="Lagos"
+                      placeholder={say("ui.lagos")}
                       className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">State / Province</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.stateProvince")}</label>
                     <input
                       type="text"
                       value={profile.state ?? ""}
                       onChange={(e) => update("state", e.target.value)}
-                      placeholder="Lagos State"
+                      placeholder={say("ui.lagosState")}
                       className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">Postal Code</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.postalCode")}</label>
                     <input
                       type="text"
                       value={profile.postalCode ?? ""}
@@ -1007,7 +1010,7 @@ export default function ChurchProfile() {
               <div className="pt-4 border-t border-slate-100">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">Country</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.country2")}</label>
                     <div ref={countryDropdownRef} className="relative">
                       <button
                         type="button"
@@ -1015,7 +1018,7 @@ export default function ChurchProfile() {
                         className="w-full h-[44px] rounded-2xl border border-slate-200 text-sm px-3 outline-none bg-white text-left flex items-center justify-between focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                       >
                         <span className={profile.country ? "text-slate-900" : "text-slate-500"}>
-                          {getCountryDisplayName(profile.country, "Select country")}
+                          {getCountryDisplayName(profile.country, say("ui.selectCountry"))}
                         </span>
                         <ChevronDown className="w-4 h-4 text-slate-500 shrink-0" />
                       </button>
@@ -1026,7 +1029,7 @@ export default function ChurchProfile() {
                               type="text"
                               value={countrySearch}
                               onChange={(e) => setCountrySearch(e.target.value)}
-                              placeholder="Search countries..."
+                              placeholder={say("ui.searchCountries")}
                               className="w-full h-[44px] px-2 text-sm rounded-lg border border-slate-200 outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                               autoFocus
                             />
@@ -1046,7 +1049,7 @@ export default function ChurchProfile() {
                                 </button>
                               ))}
                             {countries.filter((c) => !countrySearch || c.name.toLowerCase().includes(countrySearch.toLowerCase())).length === 0 && (
-                              <p className="px-3 py-2 text-sm text-slate-500">No countries found</p>
+                              <p className="px-3 py-2 text-sm text-slate-500">{say("ui.noCountriesFound")}</p>
                             )}
                           </div>
                         </div>
@@ -1054,16 +1057,16 @@ export default function ChurchProfile() {
                     </div>
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-slate-700 mb-1.5">Timezone</label>
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.timezone")}</label>
                     <select
                       value={profile.timezone ?? "(GMT+1) West Africa Time"}
                       onChange={(e) => update("timezone", e.target.value)}
                       className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                     >
-                      <option>(GMT+1) West Africa Time</option>
-                      <option>(GMT+0) Greenwich Mean Time</option>
-                      <option>(GMT-5) Eastern Time</option>
-                      <option>(GMT+8) Singapore Time</option>
+                      <option value="(GMT+1) West Africa Time">{say("ui.gmt1WestAfricaTime")}</option>
+                      <option value="(GMT+0) Greenwich Mean Time">{say("ui.gmt0GreenwichMeanTime")}</option>
+                      <option value="(GMT-5) Eastern Time">{say("ui.gmt5EasternTime")}</option>
+                      <option value="(GMT+8) Singapore Time">{say("ui.gmt8SingaporeTime")}</option>
                     </select>
                   </div>
                 </div>
@@ -1071,19 +1074,19 @@ export default function ChurchProfile() {
 
               {/* Church Size */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Church Size</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.churchSize")}</label>
                 <select
                   value={profile.churchSize ?? "201-500"}
                   onChange={(e) => update("churchSize", e.target.value)}
                   className="w-full h-[44px] rounded-lg border border-slate-200 text-sm px-3 outline-none bg-white focus:border-blue-600 focus:ring-2 focus:ring-blue-600/25"
                 >
-                  <option value="1-50">1 - 50 Members</option>
-                  <option value="51-200">51 - 200 Members</option>
-                  <option value="201-500">201 - 500 Members</option>
-                  <option value="501-1000">501 - 1000 Members</option>
-                  <option value="1000+">1000+ Members</option>
+                  <option value="1-50">{say("ui.150Members")}</option>
+                  <option value="51-200">{say("ui.51200Members")}</option>
+                  <option value="201-500">{say("ui.201500Members")}</option>
+                  <option value="501-1000">{say("ui.5011000Members")}</option>
+                  <option value="1000+">{say("ui.1000Members")}</option>
                 </select>
-                <FieldHelper text="Used for recommendations, onboarding and future analytics." />
+                <FieldHelper text={say("ui.usedForRecommendationsOnboardingAndFutureAnalytics")} />
               </div>
             </div>
           </Card>
@@ -1092,9 +1095,9 @@ export default function ChurchProfile() {
           <Card padding="lg">
             <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6 gap-4">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Speakers</h2>
+                <h2 className="text-lg font-bold text-slate-900">{say("ui.speakers")}</h2>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  Available in speaker overlays, sermon graphics and lower-thirds.
+                  {say("ui.availableInSpeakerOverlaysSermonGraphicsAnd")}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -1105,7 +1108,7 @@ export default function ChurchProfile() {
                   onSave={handleSaveSpeakers}
                 />
                 <Button onClick={addSpeaker} size="sm" icon={<Plus className="w-4 h-4" />}>
-                  Add Speaker
+                  {say("ui.addSpeaker")}
                 </Button>
               </div>
             </div>
@@ -1113,8 +1116,8 @@ export default function ChurchProfile() {
             {speakers.length === 0 ? (
               <EmptyState
                 icon={<Plus className="w-5 h-5" />}
-                title="No speakers added yet"
-                description="Add your first speaker to get started."
+                title={say("ui.noSpeakersAddedYet")}
+                description={say("ui.addYourFirstSpeakerToGetStarted")}
               />
             ) : (
               <div className="space-y-3">
@@ -1143,9 +1146,9 @@ export default function ChurchProfile() {
           <Card padding="lg">
             <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Branding</h2>
+                <h2 className="text-lg font-bold text-slate-900">{say("ui.branding")}</h2>
                 <p className="text-sm text-slate-500 mt-0.5">
-                  Applied to generated themes and overlays.
+                  {say("ui.appliedToGeneratedThemesAndOverlays")}
                 </p>
               </div>
               <SectionSaveButton
@@ -1159,9 +1162,9 @@ export default function ChurchProfile() {
             <div className="space-y-5">
               {/* Colors */}
               {[
-                { field: "primaryColor", label: "Primary Color", default: "#4F46E5" },
-                { field: "secondaryColor", label: "Secondary Color", default: "#0F172A" },
-                { field: "accentColor", label: "Accent Color", default: "#F59E0B" },
+                { field: "primaryColor", label: say("ui.primaryColor"), default: "#4F46E5" },
+                { field: "secondaryColor", label: say("ui.secondaryColor"), default: "#0F172A" },
+                { field: "accentColor", label: say("ui.accentColor"), default: "#F59E0B" },
               ].map(({ field, label, default: def }) => (
                 <div key={field}>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5">{label}</label>
@@ -1190,7 +1193,7 @@ export default function ChurchProfile() {
 
               {/* Font */}
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Font Family</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.fontFamily")}</label>
                 <select
                   value={profile.branding?.fontFamily ?? "Inter"}
                   onChange={(e) => updateBranding("fontFamily", e.target.value)}
@@ -1223,7 +1226,7 @@ export default function ChurchProfile() {
                     className="flex-1 h-[44px] border border-slate-200 rounded-xl text-sm text-blue-700 font-semibold hover:bg-slate-50 transition-colors bg-white flex items-center justify-center gap-2"
                   >
                     {uploadingFavicon ? <Loader2 className="w-4 h-4 animate-spin" /> : null}
-                    {uploadingFavicon ? "Uploading..." : "Change Favicon"}
+                    {uploadingFavicon ? say("ui.uploadingDots") : "Change Favicon"}
                   </button>
                   <input ref={faviconInputRef} type="file" accept="image/*" className="hidden" onChange={handleFaviconUpload} />
                 </div>
@@ -1241,9 +1244,9 @@ export default function ChurchProfile() {
         <Card padding="lg">
           <div className="flex items-center justify-between mb-6">
             <div>
-              <h2 className="text-lg font-bold text-slate-900">Social Media</h2>
+              <h2 className="text-lg font-bold text-slate-900">{say("ui.socialMedia")}</h2>
               <p className="text-sm text-slate-500 mt-0.5">
-                Used in announcements, church information graphics and the social icons in your lower thirds.
+                {say("ui.usedInAnnouncementsChurchInformationGraphicsAnd")}
               </p>
             </div>
             <SectionSaveButton
@@ -1255,7 +1258,7 @@ export default function ChurchProfile() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {SOCIAL_FIELDS.map((item) => (
+            {SOCIAL_FIELDS(say).map((item) => (
               <div key={item.key}>
                 <label className="block text-sm font-medium text-slate-700 mb-1.5">{item.label}</label>
                 <div className="flex items-center gap-2">

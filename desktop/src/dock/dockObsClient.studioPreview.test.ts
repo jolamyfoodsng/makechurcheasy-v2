@@ -108,6 +108,17 @@ describe("Studio Mode preview", () => {
     expect(preview).toBe("MV: Multiview 1");
   });
 
+  it("keeps a Multi-View screen in Preview for the words it shows, and for no others", async () => {
+    preview = "MV: Multiview 1";
+    scenes[preview] = ["Camera 1", "card::Screen (bible, worship)"];
+    await client.bringPresentationToPreview("bible");
+    await client.promotePresentationScene("worship");
+    await client.getTargetScene("worship");
+    expect(preview).toBe("MV: Multiview 1");
+    await client.promotePresentationScene("notes");
+    expect(preview).toBe(PRESENTATION);
+  });
+
   it("still refreshes the live scene behind a song when the scene is already in Preview", async () => {
     preview = PRESENTATION;
     stub("readSceneMode", () => "auto-duplicate");
@@ -174,6 +185,16 @@ describe("Studio Mode preview", () => {
       scenes[program] = ["Camera 1", source];
       await client.pushBible(verse);
       expect(program).toBe("MV: Multiview 1");
+    });
+
+    it("stays on a live Multi-View screen for the words it shows, and leaves it for others", async () => {
+      program = "MV: Multiview 1";
+      scenes[program] = ["Camera 1", "card::Screen (bible, worship)"];
+      await client.pushBible(verse);
+      await client.promotePresentationScene("worship");
+      expect(program).toBe("MV: Multiview 1");
+      await client.promotePresentationScene("notes");
+      expect(program).toBe(PRESENTATION);
     });
 
     it("a clock goes live, and clearing it returns only when nothing else is showing", async () => {

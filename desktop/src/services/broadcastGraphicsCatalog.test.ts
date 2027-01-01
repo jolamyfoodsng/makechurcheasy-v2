@@ -14,12 +14,14 @@ Object.defineProperty(globalThis, "localStorage", {
   configurable: true,
 });
 
+const { savedGraphicsForDock } = await import("./broadcastGraphicsStorage");
 const {
   __resetBroadcastGraphicsCatalogForTests,
   describeGraphicTiers,
   getBlockedGraphicThemeIds,
   getGraphicAvailability,
   getPackageThemes,
+  isGraphicInLibrary,
   getPackageTickers,
 } = await import("./broadcastGraphicsCatalog");
 const { BUNDLED_GRAPHIC_PACKAGES } = await import("../lowerthirds/bundledGraphicPackages");
@@ -87,6 +89,19 @@ describe("broadcastGraphicsCatalog", () => {
     const website = getPackageThemes(replaced).filter((t) => t.id === "lt-pkg-website-bar");
     expect(website).toHaveLength(1);
     expect(website[0].name).toBe("Website Bar v5");
+  });
+
+  it("stops offering unlisted graphics but keeps them working where they were added or saved", async () => {
+    for (const id of ["lt-pkg-numbered-point-bar", "lt-pkg-sermon-scripture-highlight"]) {
+      expect(isGraphicInLibrary(id)).toBe(false);
+      expect(isGraphicInLibrary(id, [id])).toBe(true);
+      expect(getGraphicAvailability(id, null).usable).toBe(true);
+      expect(getPackageThemes(null).some((t) => t.id === id)).toBe(true);
+      const saved = { id: "s1", name: "Ours", templateId: id, category: "service", variables: {}, isAddedToObs: true } as unknown as import("./broadcastGraphicsStorage").SavedBroadcastGraphic;
+      const [kept] = await savedGraphicsForDock([saved]);
+      expect(kept?.theme?.html).toBeTruthy();
+    }
+    expect(isGraphicInLibrary("lt-pkg-prayer-bar")).toBe(true);
   });
 
   it("applies paused, hidden and plan-locked graphics", () => {

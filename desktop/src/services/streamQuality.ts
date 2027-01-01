@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 export type StreamingPlatform = "youtube" | "twitch" | "custom";
 
 export interface StreamingPlatformOption {
@@ -104,22 +105,22 @@ export const STREAMING_PLATFORM_OPTIONS: StreamingPlatformOption[] = [
   {
     value: "youtube",
     label: "YouTube",
-    description: "Choose where you stream so DeckPilot can give the right bitrate and network advice.",
-    helper: "YouTube-focused bitrate guidance",
+    get description() { return i18n.t("ui.chooseWhereYouStreamSoMakechurcheazyCan"); },
+    get helper() { return i18n.t("ui.youtubeFocusedBitrateGuidance"); },
     safeUploadUtilization: 0.78,
   },
   {
     value: "twitch",
     label: "Twitch",
-    description: "Choose where you stream so DeckPilot can give the right bitrate and network advice.",
-    helper: "Safer bitrate recommendations with more upload headroom",
+    get description() { return i18n.t("ui.chooseWhereYouStreamSoMakechurcheazyCan"); },
+    get helper() { return i18n.t("ui.saferBitrateRecommendationsWithMoreUploadHeadroom"); },
     safeUploadUtilization: 0.65,
   },
   {
     value: "custom",
     label: "Custom / Other",
-    description: "Choose where you stream so DeckPilot can give the right bitrate and network advice.",
-    helper: "General safe recommendations",
+    get description() { return i18n.t("ui.chooseWhereYouStreamSoMakechurcheazyCan"); },
+    get helper() { return i18n.t("ui.generalSafeRecommendations"); },
     safeUploadUtilization: 0.72,
   },
 ];
@@ -139,7 +140,7 @@ export function getStreamingPlatformLabel(platform: StreamingPlatform): string {
 }
 
 export function getStreamingPlatformHelper(platform: StreamingPlatform): string {
-  return STREAMING_PLATFORM_OPTIONS.find((option) => option.value === platform)?.helper ?? "General safe recommendations";
+  return STREAMING_PLATFORM_OPTIONS.find((option) => option.value === platform)?.helper ?? i18n.t("ui.generalSafeRecommendations");
 }
 
 function getBitratePreset(platform: StreamingPlatform, width: number, height: number, fps: number): BitratePreset {
@@ -154,12 +155,12 @@ function getBitratePreset(platform: StreamingPlatform, width: number, height: nu
 }
 
 function getFormatLabel(width: number, height: number, fps: number): string {
-  if (!width || !height || !fps) return "Waiting for OBS video settings";
+  if (!width || !height || !fps) return i18n.t("ui.waitingForObsVideoSettings");
   return `${width}×${height} @ ${normalizeFps(fps)} FPS`;
 }
 
 function formatBitrateSuggestion(kbps: number): string {
-  return `${roundToStep(kbps, 250).toLocaleString()} kbps`;
+  return i18n.t("ui.kbps", { value: roundToStep(kbps, 250).toLocaleString() });
 }
 
 export function assessStreamQuality(
@@ -178,15 +179,15 @@ export function assessStreamQuality(
     return {
       assessment: {
         overallRisk: "offline",
-        overallTitle: telemetry.streaming ? "Measuring stream" : "Off Air",
+        overallTitle: telemetry.streaming ? i18n.t("ui.measuringStream") : i18n.t("ui.offAir"),
         probableCause: telemetry.streaming
-          ? "DeckPilot is collecting a few live samples before judging bitrate."
-          : "Start streaming to measure bitrate, upload headroom, and stability.",
+          ? i18n.t("ui.makechurcheazyIsCollectingAFewLiveSamples")
+          : i18n.t("ui.startStreamingToMeasureBitrateUploadHeadroom"),
         videoQualityStatus: "offline",
-        videoQualityTitle: telemetry.streaming ? "Measuring bitrate" : "Waiting for a live stream",
+        videoQualityTitle: telemetry.streaming ? i18n.t("ui.measuringBitrate") : i18n.t("ui.waitingForALiveStream"),
         videoQualityAdvice: telemetry.streaming
-          ? "Give it a few seconds to estimate safe bitrate."
-          : "Stream Check updates lightly while off-air and becomes live once you start streaming.",
+          ? i18n.t("ui.giveItAFewSecondsToEstimate")
+          : i18n.t("ui.streamCheckUpdatesLightlyWhileOffAir"),
         estimatedUploadCapacityMbps: memory.uploadCapacityMbps,
         safeBitrateKbps: null,
         recommendedBitrateKbps: preset.recommendedKbps,
@@ -230,22 +231,22 @@ export function assessStreamQuality(
     overallTitle = "At Risk";
   }
 
-  let probableCause = "Connection looks stable.";
+  let probableCause = i18n.t("ui.connectionLooksStable");
   if (telemetry.reconnecting) {
-    probableCause = "OBS is reconnecting to the stream destination.";
+    probableCause = i18n.t("ui.obsIsReconnectingToTheStreamDestination");
   } else if (tooHighSignal && nextMemory.bitrateCriticalStreak >= 2) {
-    probableCause = "Current bitrate is too close to the safe upload headroom.";
+    probableCause = i18n.t("ui.currentBitrateIsTooCloseToThe");
   } else if (droppedRatio >= 0.015) {
-    probableCause = "Dropped frames are elevated and pointing to network strain.";
+    probableCause = i18n.t("ui.droppedFramesAreElevatedAndPointingTo");
   } else if (congestion >= 0.06) {
-    probableCause = "Network congestion is rising near your safe upload limit.";
+    probableCause = i18n.t("ui.networkCongestionIsRisingNearYourSafe");
   } else if (abovePlatformTypical) {
-    probableCause = `${platformLabel} usually works better a little below this bitrate.`;
+    probableCause = i18n.t("ui.usuallyWorksBetterALittleBelowThis", { platformLabel });
   }
 
   let videoQualityStatus: StreamAssessment["videoQualityStatus"] = "good";
-  let videoQualityTitle = "Good for your connection";
-  let videoQualityAdvice = "Fits your connection.";
+  let videoQualityTitle = i18n.t("ui.goodForYourConnection");
+  let videoQualityAdvice = i18n.t("ui.fitsYourConnection");
 
   const nearLimitTarget = Math.min(preset.recommendedKbps, safeBitrateKbps * 0.96);
   const nearLimitFloor = Math.max(1000, nearLimitTarget * 0.9);
@@ -253,16 +254,16 @@ export function assessStreamQuality(
 
   if (tooHighSignal && nextMemory.bitrateCriticalStreak >= 2) {
     videoQualityStatus = "critical";
-    videoQualityTitle = "Too high for this connection";
-    videoQualityAdvice = `Try ${formatBitrateSuggestion(criticalTarget)}.`;
+    videoQualityTitle = i18n.t("ui.tooHighForThisConnection");
+    videoQualityAdvice = i18n.t("ui.try", { value: formatBitrateSuggestion(criticalTarget) });
   } else if (nearLimitSignal && nextMemory.bitrateWarningStreak >= 2) {
     videoQualityStatus = "warning";
-    videoQualityTitle = "Near your network limit";
-    videoQualityAdvice = `Try ${formatBitrateSuggestion(nearLimitFloor)}-${formatBitrateSuggestion(nearLimitTarget)}.`;
+    videoQualityTitle = i18n.t("ui.nearYourNetworkLimit");
+    videoQualityAdvice = i18n.t("ui.try2", { value: formatBitrateSuggestion(nearLimitFloor), value2: formatBitrateSuggestion(nearLimitTarget) });
   } else if (abovePlatformTypical) {
     videoQualityStatus = "warning";
-    videoQualityTitle = `Above typical for ${platformLabel}`;
-    videoQualityAdvice = `${platformLabel} usually works well around ${formatBitrateSuggestion(preset.recommendedKbps)}.`;
+    videoQualityTitle = i18n.t("ui.aboveTypicalFor", { platformLabel });
+    videoQualityAdvice = i18n.t("ui.usuallyWorksWellAround", { platformLabel, value: formatBitrateSuggestion(preset.recommendedKbps) });
   }
 
   return {

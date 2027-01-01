@@ -5,6 +5,8 @@
  * countdown design) and run them from the OBS Dock (Time → Rundown tab).
  */
 
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ChevronDown, ChevronUp, Copy, Plus, Trash2, Zap, Bold } from "../components/icons/NativeIcons";
 import { getCountdowns, syncCountdownsToDock } from "../countdowns/countdownStore";
@@ -144,6 +146,7 @@ function RundownPreview({
   level: "green" | "yellow" | "red";
   message: RundownMessage | null;
 }) {
+  const { t: tr } = useTranslation();
   // In-app preview: this computer's address (the Wi-Fi one shows a white box in the app).
   const baseUrl = getInAppPreviewBaseUrlSync();
   const urls = useMemo(() => {
@@ -171,12 +174,12 @@ function RundownPreview({
         <>
           <iframe
             key={urls.bg}
-            title="Rundown background preview"
+            title={tr("ui.rundownBackgroundPreview")}
             src={urls.bg}
             style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080, border: "none", transform: `scale(${scale})`, transformOrigin: "0 0", pointerEvents: "none" }}
           />
           <iframe
-            title="Rundown timer preview"
+            title={tr("ui.rundownTimerPreview")}
             src={urls.overlay}
             style={{ position: "absolute", left: 0, top: 0, width: 1920, height: 1080, border: "none", transform: `scale(${scale})`, transformOrigin: "0 0", pointerEvents: "none", background: "transparent" }}
           />
@@ -192,16 +195,17 @@ function RundownPreview({
 const TIMER_COLUMNS = "22px minmax(110px, 1.6fr) 104px 72px 64px 64px minmax(100px, 1.2fr) 82px";
 
 function TimerHeader() {
+  const { t: tr } = useTranslation();
   const head: React.CSSProperties = { ...labelStyle, marginBottom: 0 };
   return (
     <div style={{ display: "grid", gridTemplateColumns: TIMER_COLUMNS, gap: 6, padding: "0 8px 4px" }}>
       <span style={head}>#</span>
-      <span style={head}>Name</span>
-      <span style={head}>Type</span>
-      <span style={head}>Length</span>
-      <span style={head}>Yellow</span>
-      <span style={head}>Red</span>
-      <span style={head}>Design</span>
+      <span style={head}>{tr("ui.name")}</span>
+      <span style={head}>{tr("ui.type")}</span>
+      <span style={head}>{tr("ui.length")}</span>
+      <span style={head}>{tr("ui.yellow")}</span>
+      <span style={head}>{tr("ui.red")}</span>
+      <span style={head}>{tr("ui.design")}</span>
       <span />
     </div>
   );
@@ -228,6 +232,7 @@ function TimerCard({
   onMove: (delta: -1 | 1) => void;
   onDelete: () => void;
 }) {
+  const { t: tr } = useTranslation();
   const isClock = timer.kind === "timeofday";
   const hasDesign = !timer.designId || designs.some((d) => d.id === timer.designId);
   return (
@@ -245,34 +250,34 @@ function TimerCard({
     >
       <div style={{ display: "grid", gridTemplateColumns: TIMER_COLUMNS, gap: 6, alignItems: "center" }}>
         <span style={{ fontSize: 11, fontWeight: 700, color: "var(--text-muted)", textAlign: "center" }}>{index + 1}</span>
-        <input aria-label="Timer name" value={timer.name} onChange={(e) => onChange({ name: e.target.value })} placeholder="Timer name" style={{ ...inputStyle, fontWeight: 600 }} />
-        <select aria-label="Type" value={timer.kind} onChange={(e) => onChange({ kind: e.target.value as RundownTimerKind })} style={inputStyle}>
-          <option value="countdown">Countdown</option>
-          <option value="countup">Count up</option>
-          <option value="timeofday">Time of day</option>
+        <input aria-label={tr("ui.timerName")} value={timer.name} onChange={(e) => onChange({ name: e.target.value })} placeholder={tr("ui.timerName")} style={{ ...inputStyle, fontWeight: 600 }} />
+        <select aria-label={tr("ui.type")} value={timer.kind} onChange={(e) => onChange({ kind: e.target.value as RundownTimerKind })} style={inputStyle}>
+          <option value="countdown">{tr("ui.countdown")}</option>
+          <option value="countup">{tr("ui.countUp")}</option>
+          <option value="timeofday">{tr("ui.timeOfDay")}</option>
         </select>
-        <DurationInput ariaLabel={timer.kind === "countup" ? "Limit (optional)" : "Duration"} value={timer.durationSeconds} disabled={isClock} onCommit={(sec) => onChange({ durationSeconds: sec })} />
-        <DurationInput ariaLabel="Yellow warning" value={timer.warnYellowSeconds} disabled={isClock} onCommit={(sec) => onChange({ warnYellowSeconds: sec })} />
-        <DurationInput ariaLabel="Red warning" value={timer.warnRedSeconds} disabled={isClock} onCommit={(sec) => onChange({ warnRedSeconds: sec })} />
-        <select aria-label="Design" value={hasDesign ? timer.designId ?? "" : ""} onChange={(e) => onChange({ designId: e.target.value || null })} style={inputStyle}>
-          <option value="">Default look</option>
+        <DurationInput ariaLabel={timer.kind === "countup" ? tr("ui.limitOptional") : tr("ui.duration")} value={timer.durationSeconds} disabled={isClock} onCommit={(sec) => onChange({ durationSeconds: sec })} />
+        <DurationInput ariaLabel={tr("ui.yellowWarning")} value={timer.warnYellowSeconds} disabled={isClock} onCommit={(sec) => onChange({ warnYellowSeconds: sec })} />
+        <DurationInput ariaLabel={tr("ui.redWarning")} value={timer.warnRedSeconds} disabled={isClock} onCommit={(sec) => onChange({ warnRedSeconds: sec })} />
+        <select aria-label={tr("ui.design")} value={hasDesign ? timer.designId ?? "" : ""} onChange={(e) => onChange({ designId: e.target.value || null })} style={inputStyle}>
+          <option value="">{tr("ui.defaultLook")}</option>
           {designs.map((d) => (
-            <option key={d.id} value={d.id}>{d.title || "Untitled design"}</option>
+            <option key={d.id} value={d.id}>{d.title || tr("ui.untitledDesign")}</option>
           ))}
         </select>
         <div style={{ display: "flex", gap: 2, justifyContent: "flex-end" }}>
-          <button type="button" title="Move up" aria-label="Move timer up" disabled={index === 0} onClick={(e) => { e.stopPropagation(); onMove(-1); }} style={{ ...iconBtn, border: "none", opacity: index === 0 ? 0.3 : 1 }}><ChevronUp size={14} /></button>
-          <button type="button" title="Move down" aria-label="Move timer down" disabled={index === count - 1} onClick={(e) => { e.stopPropagation(); onMove(1); }} style={{ ...iconBtn, border: "none", opacity: index === count - 1 ? 0.3 : 1 }}><ChevronDown size={14} /></button>
-          <button type="button" title="Delete timer" aria-label="Delete timer" onClick={(e) => { e.stopPropagation(); onDelete(); }} style={{ ...iconBtn, border: "none", color: "var(--error)" }}><Trash2 size={13} /></button>
+          <button type="button" title={tr("ui.moveUp")} aria-label={tr("ui.moveTimerUp")} disabled={index === 0} onClick={(e) => { e.stopPropagation(); onMove(-1); }} style={{ ...iconBtn, border: "none", opacity: index === 0 ? 0.3 : 1 }}><ChevronUp size={14} /></button>
+          <button type="button" title={tr("ui.moveDown")} aria-label={tr("ui.moveTimerDown")} disabled={index === count - 1} onClick={(e) => { e.stopPropagation(); onMove(1); }} style={{ ...iconBtn, border: "none", opacity: index === count - 1 ? 0.3 : 1 }}><ChevronDown size={14} /></button>
+          <button type="button" title={tr("ui.deleteTimer")} aria-label={tr("ui.deleteTimer")} onClick={(e) => { e.stopPropagation(); onDelete(); }} style={{ ...iconBtn, border: "none", color: "var(--error)" }}><Trash2 size={13} /></button>
         </div>
       </div>
 
       {selected && (
         <div style={{ display: "flex", alignItems: "center", gap: 12, paddingLeft: 28 }}>
-          <input aria-label="Speaker" value={timer.speaker} onChange={(e) => onChange({ speaker: e.target.value })} placeholder="Speaker (optional)" style={{ ...inputStyle, maxWidth: 240 }} />
+          <input aria-label={tr("ui.speaker")} value={timer.speaker} onChange={(e) => onChange({ speaker: e.target.value })} placeholder={tr("ui.speakerOptional")} style={{ ...inputStyle, maxWidth: 240 }} />
           <label style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12, color: timer.kind === "countdown" ? "var(--text-primary)" : "var(--text-muted)", whiteSpace: "nowrap" }}>
             <input type="checkbox" checked={timer.autoNext} disabled={timer.kind !== "countdown"} onChange={(e) => onChange({ autoNext: e.target.checked })} />
-            Start the next timer at zero
+            {tr("ui.startTheNextTimerAtZero")}
           </label>
         </div>
       )}
@@ -283,6 +288,7 @@ function TimerCard({
 // ── Presenter link ─────────────────────────────────────────────────────────
 
 function PresenterLink() {
+  const { t: tr } = useTranslation();
   const lanBase = useLanDockBaseUrl();
   const [copied, setCopied] = useState(false);
   const base = lanBase || getOverlayBaseUrlSync();
@@ -307,14 +313,14 @@ function PresenterLink() {
 
   return (
     <div style={{ maxWidth: PREVIEW_W, border: "1px solid var(--border)", background: "var(--surface)", borderRadius: 10, padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
-      <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>Presenter screen</div>
+      <div style={{ fontSize: 13, fontWeight: 700, color: "var(--text-primary)" }}>{tr("ui.presenterScreen")}</div>
       <p style={{ fontSize: 12, color: "var(--text-secondary)", margin: 0, lineHeight: 1.45 }}>
-        Open this link on a monitor, tablet or phone on the same Wi-Fi. The speaker sees the running timer, the next timer and your messages.
+        {tr("ui.openThisLinkOnAMonitorTablet")}
       </p>
-      <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label="Presenter link" style={{ ...inputStyle, fontSize: 12 }} />
+      <input readOnly value={url} onFocus={(e) => e.currentTarget.select()} aria-label={tr("ui.presenterLink")} style={{ ...inputStyle, fontSize: 12 }} />
       <div style={{ display: "flex", gap: 8 }}>
-        <button type="button" onClick={() => void copy()} style={{ ...iconBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: 12.5, color: "var(--text-primary)" }}><Copy size={13} /> {copied ? "Copied" : "Copy link"}</button>
-        <button type="button" onClick={() => void open()} style={{ ...iconBtn, width: "auto", padding: "0 12px", fontSize: 12.5, color: "var(--text-primary)" }}>Open</button>
+        <button type="button" onClick={() => void copy()} style={{ ...iconBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: 12.5, color: "var(--text-primary)" }}><Copy size={13} /> {copied ? tr("ui.copied") : tr("ui.copyLink")}</button>
+        <button type="button" onClick={() => void open()} style={{ ...iconBtn, width: "auto", padding: "0 12px", fontSize: 12.5, color: "var(--text-primary)" }}>{tr("ui.open")}</button>
       </div>
     </div>
   );
@@ -323,6 +329,7 @@ function PresenterLink() {
 // ── Main view ──────────────────────────────────────────────────────────────
 
 export default function RundownsView() {
+  const { t: tr } = useTranslation();
   const [rundowns, setRundowns] = useState<Rundown[]>([]);
   const [activeId, setActiveId] = useState<string | null>(null);
   const [designs, setDesigns] = useState<CountdownConfig[]>([]);
@@ -394,7 +401,7 @@ export default function RundownsView() {
   }, [active, patchActive]);
 
   const handleNewRundown = useCallback(() => {
-    const rd = createRundown("New rundown");
+    const rd = createRundown(i18n.t("ui.newRundown2"));
     rd.timers = [createTimer({ name: "Timer 1" })];
     mutate((list) => [rd, ...list]);
     setActiveId(rd.id);
@@ -417,7 +424,7 @@ export default function RundownsView() {
   }, [mutate]);
 
   const handleDelete = useCallback((rd: Rundown) => {
-    if (!window.confirm(`Delete rundown "${rd.name}"?`)) return;
+    if (!window.confirm(i18n.t("ui.deleteRundown", { name: rd.name }))) return;
     mutate((list) => {
       const next = list.filter((r) => r.id !== rd.id);
       if (activeId === rd.id) setActiveId(next[0]?.id ?? null);
@@ -439,7 +446,7 @@ export default function RundownsView() {
   const previewMessage = active?.messages.find((m) => m.id === previewMessageId) ?? null;
 
   if (!loaded) {
-    return <div style={{ padding: 24, color: "var(--text-muted)" }}>Loading rundowns...</div>;
+    return <div style={{ padding: 24, color: "var(--text-muted)" }}>{tr("ui.loadingRundowns")}</div>;
   }
 
   return (
@@ -447,9 +454,9 @@ export default function RundownsView() {
       {/* ── Sidebar ── */}
       <div style={{ width: 260, flexShrink: 0, borderRight: "1px solid var(--border)", background: "var(--surface)", display: "flex", flexDirection: "column" }}>
         <div style={{ padding: 18, borderBottom: "1px solid var(--border)" }}>
-          <h3 style={{ fontSize: 16, fontWeight: 750, color: "var(--text-primary)", marginBottom: 12 }}>My Rundowns</h3>
+          <h3 style={{ fontSize: 16, fontWeight: 750, color: "var(--text-primary)", marginBottom: 12 }}>{tr("ui.myRundowns")}</h3>
           <button onClick={handleNewRundown} style={{ width: "100%", display: "flex", alignItems: "center", justifyContent: "center", gap: 8, padding: "10px 0", background: "var(--primary)", color: "#fff", borderRadius: 8, fontSize: 14, fontWeight: 600, border: "none", cursor: "pointer" }}>
-            <Plus size={16} /> New Rundown
+            <Plus size={16} /> {tr("ui.newRundown")}
           </button>
         </div>
         <div style={{ flex: 1, overflowY: "auto", padding: 10, display: "flex", flexDirection: "column", gap: 6 }}>
@@ -459,13 +466,13 @@ export default function RundownsView() {
               onClick={() => { setActiveId(rd.id); setSelectedTimerId(null); }}
               style={{ padding: "10px 12px", borderRadius: 8, cursor: "pointer", border: `1px solid ${rd.id === activeId ? "var(--primary)" : "transparent"}`, background: rd.id === activeId ? "var(--primary-soft)" : "transparent" }}
             >
-              <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{rd.name || "Untitled"}</div>
+              <div style={{ fontSize: 13.5, fontWeight: 600, color: "var(--text-primary)", overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{rd.name || tr("ui.untitled")}</div>
               <div style={{ fontSize: 11.5, color: "var(--text-muted)", marginTop: 2 }}>
-                {rd.timers.length} timer{rd.timers.length === 1 ? "" : "s"} · {formatDuration(rd.timers.reduce((sum, t) => sum + (t.kind === "countdown" ? t.durationSeconds : 0), 0))} total
+                {tr("ui.nTimers", { count: rd.timers.length })} · {formatDuration(rd.timers.reduce((sum, t) => sum + (t.kind === "countdown" ? t.durationSeconds : 0), 0))} {tr("ui.total")}
               </div>
               {rd.id === activeId && (
                 <div style={{ display: "flex", gap: 6, marginTop: 8 }}>
-                  <button type="button" onClick={(e) => { e.stopPropagation(); handleDuplicate(rd); }} style={{ ...iconBtn, width: "auto", padding: "0 8px", gap: 5, fontSize: 11.5 }}><Copy size={12} /> Duplicate</button>
+                  <button type="button" onClick={(e) => { e.stopPropagation(); handleDuplicate(rd); }} style={{ ...iconBtn, width: "auto", padding: "0 8px", gap: 5, fontSize: 11.5 }}><Copy size={12} /> {tr("ui.duplicate")}</button>
                   <button type="button" onClick={(e) => { e.stopPropagation(); handleDelete(rd); }} style={{ ...iconBtn, width: "auto", padding: "0 8px", gap: 5, fontSize: 11.5, color: "var(--error)" }}><Trash2 size={12} /> Delete</button>
                 </div>
               )}
@@ -476,34 +483,34 @@ export default function RundownsView() {
 
       {/* ── Editor ── */}
       {!active ? (
-        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>Create a rundown to get started.</div>
+        <div style={{ flex: 1, display: "flex", alignItems: "center", justifyContent: "center", color: "var(--text-muted)" }}>{tr("ui.createARundownToGetStarted")}</div>
       ) : (
         <div style={{ flex: 1, overflowY: "auto", padding: 22 }}>
           <div style={{ display: "flex", gap: 22, flexWrap: "wrap", alignItems: "flex-start" }}>
             <div style={{ flex: "1 1 520px", minWidth: 0, display: "flex", flexDirection: "column", gap: 18 }}>
               <div style={{ display: "flex", gap: 14, alignItems: "flex-end", flexWrap: "wrap" }}>
                 <div style={{ flex: "1 1 240px" }}>
-                  <label style={labelStyle}>Rundown name</label>
+                  <label style={labelStyle}>{tr("ui.rundownName")}</label>
                   <input value={active.name} onChange={(e) => patchActive({ name: e.target.value })} style={{ ...inputStyle, fontSize: 15, fontWeight: 700 }} />
                 </div>
                 <label style={{ display: "flex", alignItems: "center", gap: 8, fontSize: 13, color: "var(--text-primary)", paddingBottom: 8 }}>
                   <input type="checkbox" checked={active.showProgressBar} onChange={(e) => patchActive({ showProgressBar: e.target.checked })} />
-                  Show progress bar
+                  {tr("ui.showProgressBar")}
                 </label>
               </div>
 
               <p style={{ fontSize: 12.5, color: "var(--text-secondary)", lineHeight: 1.5, margin: 0 }}>
-                Build your timers here, then run them from the OBS Dock: <b>Time → Rundown</b>. Colours go green, yellow, then red as time runs out. Designs come from the <b>Designs</b> tab.
+                {tr("ui.buildYourTimersHereThenRunThem")} <b>{tr("ui.timeRundown")}</b>{tr("ui.coloursGoGreenYellowThenRedAs")} <b>{tr("ui.designs")}</b> {tr("ui.tab")}
               </p>
 
               <section>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                  <h4 style={{ margin: 0, fontSize: 14, fontWeight: 750, color: "var(--text-primary)" }}>Timers</h4>
-                  <button type="button" onClick={() => { const t = createTimer({ name: `Timer ${active.timers.length + 1}` }); patchActive({ timers: [...active.timers, t] }); setSelectedTimerId(t.id); }} style={{ ...iconBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: 12.5, color: "var(--text-primary)" }}><Plus size={14} /> Add timer</button>
+                  <h4 style={{ margin: 0, fontSize: 14, fontWeight: 750, color: "var(--text-primary)" }}>{tr("ui.timers")}</h4>
+                  <button type="button" onClick={() => { const t = createTimer({ name: i18n.t("ui.timer3", { value: active.timers.length + 1 }) }); patchActive({ timers: [...active.timers, t] }); setSelectedTimerId(t.id); }} style={{ ...iconBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: 12.5, color: "var(--text-primary)" }}><Plus size={14} /> {tr("ui.addTimer")}</button>
                 </div>
                 {active.timers.length > 0 && <TimerHeader />}
                 <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
-                  {active.timers.length === 0 && <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>No timers yet. Add your first one.</div>}
+                  {active.timers.length === 0 && <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>{tr("ui.noTimersYetAddYourFirstOne")}</div>}
                   {active.timers.map((t, i) => (
                     <TimerCard
                       key={t.id}
@@ -523,36 +530,36 @@ export default function RundownsView() {
 
               <section>
                 <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: 10 }}>
-                  <h4 style={{ margin: 0, fontSize: 14, fontWeight: 750, color: "var(--text-primary)" }}>Messages</h4>
-                  <button type="button" onClick={() => patchActive({ messages: [...active.messages, createMessage()] })} style={{ ...iconBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: 12.5, color: "var(--text-primary)" }}><Plus size={14} /> Add message</button>
+                  <h4 style={{ margin: 0, fontSize: 14, fontWeight: 750, color: "var(--text-primary)" }}>{tr("ui.messages")}</h4>
+                  <button type="button" onClick={() => patchActive({ messages: [...active.messages, createMessage()] })} style={{ ...iconBtn, width: "auto", padding: "0 12px", gap: 6, fontSize: 12.5, color: "var(--text-primary)" }}><Plus size={14} /> {tr("ui.addMessage")}</button>
                 </div>
                 <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
                   {active.messages.map((m) => (
                     <div key={m.id} onClick={() => setPreviewMessageId(previewMessageId === m.id ? null : m.id)} style={{ display: "flex", alignItems: "center", gap: 8, padding: 8, borderRadius: 9, border: `1px solid ${previewMessageId === m.id ? "var(--primary)" : "var(--border)"}`, background: "var(--surface)" }}>
-                      <input aria-label="Message text" value={m.text} onClick={(e) => e.stopPropagation()} onChange={(e) => patchMessage(m.id, { text: e.target.value })} style={{ ...inputStyle, flex: 1, color: MESSAGE_SWATCH[m.color], fontWeight: m.bold ? 800 : 500 }} />
+                      <input aria-label={tr("ui.messageText")} value={m.text} onClick={(e) => e.stopPropagation()} onChange={(e) => patchMessage(m.id, { text: e.target.value })} style={{ ...inputStyle, flex: 1, color: MESSAGE_SWATCH[m.color], fontWeight: m.bold ? 800 : 500 }} />
                       {(Object.keys(MESSAGE_SWATCH) as RundownMessageColor[]).map((c) => (
-                        <button key={c} type="button" title={c} aria-label={`${c} text`} onClick={(e) => { e.stopPropagation(); patchMessage(m.id, { color: c }); }} style={{ width: 22, height: 22, borderRadius: 11, background: MESSAGE_SWATCH[c], border: m.color === c ? "2px solid var(--primary)" : "2px solid transparent", outline: "1px solid var(--border-strong)", cursor: "pointer", padding: 0, flexShrink: 0 }} />
+                        <button key={c} type="button" title={c} aria-label={tr("ui.text3", { c })} onClick={(e) => { e.stopPropagation(); patchMessage(m.id, { color: c }); }} style={{ width: 22, height: 22, borderRadius: 11, background: MESSAGE_SWATCH[c], border: m.color === c ? "2px solid var(--primary)" : "2px solid transparent", outline: "1px solid var(--border-strong)", cursor: "pointer", padding: 0, flexShrink: 0 }} />
                       ))}
-                      <button type="button" title="Bold" aria-label="Bold" onClick={(e) => { e.stopPropagation(); patchMessage(m.id, { bold: !m.bold }); }} style={{ ...iconBtn, background: m.bold ? "var(--primary)" : "transparent", color: m.bold ? "#fff" : "var(--text-primary)" }}><Bold size={14} /></button>
-                      <button type="button" title="Flash" aria-label="Flash" onClick={(e) => { e.stopPropagation(); patchMessage(m.id, { flash: !m.flash }); }} style={{ ...iconBtn, background: m.flash ? "var(--primary)" : "transparent", color: m.flash ? "#fff" : "var(--text-primary)" }}><Zap size={14} /></button>
-                      <button type="button" title="Delete message" aria-label="Delete message" onClick={(e) => { e.stopPropagation(); patchActive({ messages: active.messages.filter((x) => x.id !== m.id) }); }} style={{ ...iconBtn, color: "var(--error)" }}><Trash2 size={14} /></button>
+                      <button type="button" title={tr("ui.bold")} aria-label={tr("ui.bold")} onClick={(e) => { e.stopPropagation(); patchMessage(m.id, { bold: !m.bold }); }} style={{ ...iconBtn, background: m.bold ? "var(--primary)" : "transparent", color: m.bold ? "#fff" : "var(--text-primary)" }}><Bold size={14} /></button>
+                      <button type="button" title={tr("ui.flash")} aria-label={tr("ui.flash")} onClick={(e) => { e.stopPropagation(); patchMessage(m.id, { flash: !m.flash }); }} style={{ ...iconBtn, background: m.flash ? "var(--primary)" : "transparent", color: m.flash ? "#fff" : "var(--text-primary)" }}><Zap size={14} /></button>
+                      <button type="button" title={tr("ui.deleteMessage")} aria-label={tr("ui.deleteMessage")} onClick={(e) => { e.stopPropagation(); patchActive({ messages: active.messages.filter((x) => x.id !== m.id) }); }} style={{ ...iconBtn, color: "var(--error)" }}><Trash2 size={14} /></button>
                     </div>
                   ))}
-                  {active.messages.length === 0 && <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>No messages yet. Messages are quick notes you can show to the speaker from the Dock.</div>}
+                  {active.messages.length === 0 && <div style={{ fontSize: 13, color: "var(--text-secondary)" }}>{tr("ui.noMessagesYetMessagesAreQuickNotes")}</div>}
                 </div>
               </section>
             </div>
 
             {/* ── Preview ── */}
             <div style={{ flex: "0 0 auto", position: "sticky", top: 0, display: "flex", flexDirection: "column", gap: 10 }}>
-              <label style={labelStyle}>Preview{selectedTimer ? ` — ${selectedTimer.name || "Timer"}` : ""}</label>
+              <label style={labelStyle}>{tr("ui.preview")}{selectedTimer ? ` — ${selectedTimer.name || i18n.t("ui.timer")}` : ""}</label>
               <RundownPreview timer={selectedTimer} design={previewDesign} rundown={active} level={previewLevel} message={previewMessage} />
               <div style={{ display: "flex", gap: 6 }}>
                 {(["green", "yellow", "red"] as const).map((lv) => (
                   <button key={lv} type="button" onClick={() => setPreviewLevel(lv)} style={{ ...iconBtn, width: "auto", padding: "0 12px", fontSize: 12, textTransform: "capitalize", color: previewLevel === lv ? "#fff" : "var(--text-primary)", background: previewLevel === lv ? { green: "#15803d", yellow: "#a16207", red: "#b91c1c" }[lv] : "transparent" }}>{lv}</button>
                 ))}
               </div>
-              <p style={{ fontSize: 11.5, color: "var(--text-secondary)", margin: 0, maxWidth: PREVIEW_W }}>Click a timer to preview it. Click a message to preview it on screen.</p>
+              <p style={{ fontSize: 11.5, color: "var(--text-secondary)", margin: 0, maxWidth: PREVIEW_W }}>{tr("ui.clickATimerToPreviewItClick")}</p>
               <PresenterLink />
             </div>
           </div>

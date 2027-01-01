@@ -8,6 +8,7 @@
  *   4. Start the service → navigate to pre-service automation
  */
 
+import { uiLocale } from "../i18n/uiLocale";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { obsService } from "../services/obsService";
 import { serviceStore, type SceneMapping } from "../services/serviceStore";
@@ -27,8 +28,8 @@ interface StartServiceModalProps {
 
 function getDefaultServiceName(): string {
   const now = new Date();
-  const day = now.toLocaleDateString("en-US", { weekday: "long" });
-  const date = now.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  const day = now.toLocaleDateString(uiLocale(), { weekday: "long" });
+  const date = now.toLocaleDateString(uiLocale(), { month: "short", day: "numeric", year: "numeric" });
   return `${day} Morning – ${date}`;
 }
 

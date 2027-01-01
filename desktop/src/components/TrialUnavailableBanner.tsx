@@ -7,6 +7,7 @@
  * Without this notice the user would just see "Free" with no explanation.
  */
 
+import { useTranslation } from "react-i18next";
 import { useState } from "react";
 import { useAuth } from "../contexts/AuthContext";
 
@@ -29,6 +30,7 @@ function writeDismissed(key: string): void {
 }
 
 export function TrialUnavailableBanner() {
+  const { t: tr } = useTranslation();
   const { user } = useAuth();
   const eligibility = user?.trialEligibility;
   const dismissKey = `${DISMISS_KEY_PREFIX}${user?.id || "anon"}:${eligibility?.status || ""}`;
@@ -60,10 +62,10 @@ export function TrialUnavailableBanner() {
         <line x1="12" y1="16" x2="12.01" y2="16" />
       </svg>
       <span style={{ fontSize: 13, fontWeight: 600, color: "var(--text-primary)" }}>
-        Free trial already used
+        {tr("ui.freeTrialAlreadyUsed")}
       </span>
       <span style={{ fontSize: 12, color: "var(--text-muted)", flex: 1 }}>
-        {eligibility.message || "The free trial has already been used on this computer. You're on the Free plan."}
+        {eligibility.message || tr("ui.theFreeTrialHasAlreadyBeenUsed")}
       </span>
       <button
         type="button"
@@ -81,9 +83,9 @@ export function TrialUnavailableBanner() {
           padding: "4px 8px",
           borderRadius: 4,
         }}
-        title="Dismiss"
+        title={tr("ui.dismiss")}
       >
-        Dismiss
+        {tr("ui.dismiss")}
       </button>
     </div>
   );

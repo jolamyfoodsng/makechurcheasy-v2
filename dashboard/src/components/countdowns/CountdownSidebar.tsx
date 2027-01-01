@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import type { Countdown, CountdownTemplate } from "@/lib/countdowns/types";
 import { TEMPLATE_LABELS, TEMPLATE_DESCRIPTIONS } from "@/lib/countdowns/types";
 import { Plus, Clock, Copy, Trash2, Download, Upload, MoreVertical } from "lucide-react";
@@ -36,6 +37,7 @@ export default function CountdownSidebar({
   onExport,
   onImport,
 }: Props) {
+  const say = useTranslations();
   const [showTemplates, setShowTemplates] = useState(false);
   const [menuOpen, setMenuOpen] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
@@ -56,20 +58,20 @@ export default function CountdownSidebar({
     <div className="w-64 flex-shrink-0 border-r border-slate-200 bg-white flex flex-col h-full">
       {/* Header */}
       <div className="p-4 border-b border-slate-200">
-        <h3 className="text-sm font-semibold text-slate-900 mb-3">My Countdowns</h3>
+        <h3 className="text-sm font-semibold text-slate-900 mb-3">{say("ui.myCountdowns")}</h3>
         <button
           onClick={() => setShowTemplates(!showTemplates)}
           className="w-full flex items-center justify-center gap-2 px-3 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg text-sm font-medium transition-colors"
         >
           <Plus className="w-4 h-4" />
-          Create Countdown
+          {say("ui.createCountdown")}
         </button>
       </div>
 
       {/* Template picker */}
       {showTemplates && (
         <div className="p-3 border-b border-slate-200 bg-slate-50">
-          <p className="text-xs font-medium text-slate-500 mb-2">Choose Template</p>
+          <p className="text-xs font-medium text-slate-500 mb-2">{say("ui.chooseTemplate")}</p>
           <div className="space-y-1">
             {TEMPLATE_ORDER.map((t) => (
               <button
@@ -93,8 +95,8 @@ export default function CountdownSidebar({
         {countdowns.length === 0 ? (
           <div className="p-6 text-center">
             <Clock className="w-10 h-10 text-slate-300 mx-auto mb-3" />
-            <p className="text-sm text-slate-500">No countdowns yet</p>
-            <p className="text-xs text-slate-400 mt-1">Create one to get started</p>
+            <p className="text-sm text-slate-500">{say("ui.noCountdownsYet")}</p>
+            <p className="text-xs text-slate-400 mt-1">{say("ui.createOneToGetStarted")}</p>
           </div>
         ) : (
           <div className="p-2 space-y-1">
@@ -112,7 +114,7 @@ export default function CountdownSidebar({
                   <div className="text-sm font-medium text-slate-900 truncate">{cd.title}</div>
                   <div className="text-xs text-slate-400 mt-0.5">
                     {cd.isRunning ? (
-                      <span className="text-green-600 font-medium">● Running</span>
+                      <span className="text-green-600 font-medium">{say("ui.running")}</span>
                     ) : (
                       TEMPLATE_LABELS[cd.template]
                     )}
@@ -138,19 +140,19 @@ export default function CountdownSidebar({
                           onClick={(e) => { e.stopPropagation(); onDuplicate(cd.id); setMenuOpen(null); }}
                           className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
                         >
-                          <Copy className="w-3.5 h-3.5" /> Duplicate
+                          <Copy className="w-3.5 h-3.5" /> {say("ui.duplicate")}
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); onExport(cd.id); setMenuOpen(null); }}
                           className="w-full flex items-center gap-2 px-3 py-2 text-sm text-slate-700 hover:bg-slate-50"
                         >
-                          <Download className="w-3.5 h-3.5" /> Export
+                          <Download className="w-3.5 h-3.5" /> {say("ui.export")}
                         </button>
                         <button
                           onClick={(e) => { e.stopPropagation(); onDelete(cd.id); setMenuOpen(null); }}
                           className="w-full flex items-center gap-2 px-3 py-2 text-sm text-red-600 hover:bg-red-50"
                         >
-                          <Trash2 className="w-3.5 h-3.5" /> Delete
+                          <Trash2 className="w-3.5 h-3.5" /> {say("ui.delete")}
                         </button>
                       </div>
                     </>
@@ -169,7 +171,7 @@ export default function CountdownSidebar({
           className="w-full flex items-center justify-center gap-2 px-3 py-2 border border-dashed border-slate-300 rounded-lg text-sm text-slate-600 hover:border-slate-400 hover:text-slate-800 transition-colors"
         >
           <Upload className="w-4 h-4" />
-          Import Countdown
+          {say("ui.importCountdown")}
         </button>
         <input ref={importRef} type="file" accept=".json" onChange={handleImport} className="hidden" />
       </div>

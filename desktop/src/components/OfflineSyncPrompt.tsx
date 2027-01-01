@@ -8,6 +8,9 @@
  *   - A paid plan whose end date passed while offline shows the same pop-up.
  * The pop-up closes by itself once a sync succeeds.
  */
+import { uiLocale } from "../i18n/uiLocale";
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useState } from "react";
 import { WifiOff, CalendarX, LogIn } from "./icons/NativeIcons";
 import { useAuth } from "@/contexts/AuthContext";
@@ -27,6 +30,7 @@ function readDismissedEnd(): number {
 }
 
 export default function OfflineSyncPrompt() {
+  const { t: tr } = useTranslation();
   const { unlocked, verifying, daysOffline, offlineWarning, paidPausedOffline, entitlementEnded, entitledUntilMs, offlineDaysRemaining, signInRequired } =
     useLicenseGuardState();
   const { logout } = useAuth();
@@ -53,7 +57,7 @@ export default function OfflineSyncPrompt() {
   };
 
   const failedHint = result === "failed" && !signInRequired
-    ? "Still can't reach makechurcheazy.com. Check the Wi-Fi or network cable, then press Sync now again."
+    ? i18n.t("ui.stillCanTReachMakechurcheazyComCheck")
     : undefined;
 
   // 0) Online, but the server keeps refusing this computer's sign-in.
@@ -62,15 +66,15 @@ export default function OfflineSyncPrompt() {
       <ModalDialog
         tone="warning"
         icon={<LogIn size={26} />}
-        title="Sign in again to sync"
+        title={tr("ui.signInAgainToSync")}
         onClose={() => { snoozeSyncPrompt(24); setSnoozed(true); }}
         actions={[
-          { label: "Remind me tomorrow", variant: "ghost", onClick: () => { snoozeSyncPrompt(24); setSnoozed(true); } },
-          { label: verifying ? "Syncing…" : "Try again", variant: "ghost", disabled: verifying, onClick: () => void syncNow() },
-          { label: "Sign in again", variant: "primary", onClick: () => void logout() },
+          { label: tr("ui.remindMeTomorrow"), variant: "ghost", onClick: () => { snoozeSyncPrompt(24); setSnoozed(true); } },
+          { label: verifying ? tr("ui.syncing") : tr("ui.tryAgain"), variant: "ghost", disabled: verifying, onClick: () => void syncNow() },
+          { label: tr("ui.signInAgain"), variant: "primary", onClick: () => void logout() },
         ]}
       >
-        {`This computer is online, but makechurcheazy.com no longer recognises it, so the app hasn't been able to check your plan for ${daysOffline} days. Sign out and sign back in with your church account to fix it. ${paidPausedOffline ? "Paid features are paused until then; everything on the Free plan still works." : `Paid features pause in ${offlineDaysRemaining} day${offlineDaysRemaining === 1 ? "" : "s"} if it can't sync.`}`}
+        {`${tr("ui.computerNotRecognisedDays", { daysOffline })} ${paidPausedOffline ? tr("ui.paidPausedUntilThen") : tr("ui.daysUntilPaidPause", { daysLeft: offlineDaysRemaining })}`}
       </ModalDialog>
     );
   }
@@ -81,24 +85,24 @@ export default function OfflineSyncPrompt() {
       <ModalDialog
         tone="warning"
         icon={<WifiOff size={26} />}
-        title={paidPausedOffline ? "Paid features are paused" : "Time to sync MakeChurchEazy"}
+        title={paidPausedOffline ? tr("ui.paidFeaturesArePaused") : tr("ui.timeToSyncMakechurcheazy")}
         hint={failedHint}
         onClose={() => { snoozeSyncPrompt(24); setSnoozed(true); }}
         actions={[
-          { label: "Remind me tomorrow", variant: "ghost", onClick: () => { snoozeSyncPrompt(24); setSnoozed(true); } },
-          { label: verifying ? "Syncing…" : "Sync now", variant: "primary", disabled: verifying, onClick: () => void syncNow() },
+          { label: tr("ui.remindMeTomorrow"), variant: "ghost", onClick: () => { snoozeSyncPrompt(24); setSnoozed(true); } },
+          { label: verifying ? tr("ui.syncing") : tr("ui.syncNow"), variant: "primary", disabled: verifying, onClick: () => void syncNow() },
         ]}
       >
         {paidPausedOffline
-          ? `This computer hasn't been online for ${daysOffline} days, so your paid features are paused. Everything on the Free plan still works. Connect to the internet and press Sync now to bring your plan back.`
-          : `This computer hasn't been online for ${daysOffline} days. MakeChurchEazy needs to sync once every 2 weeks to check your subscription. Connect to the internet and press Sync now. Paid features pause in ${offlineDaysRemaining} day${offlineDaysRemaining === 1 ? "" : "s"} if it can't sync.`}
+          ? tr("ui.thisComputerHasnTBeenOnlineFor", { daysOffline })
+          : `${tr("ui.offlineNeedsSync", { daysOffline })} ${tr("ui.daysUntilPaidPause", { daysLeft: offlineDaysRemaining })}`}
       </ModalDialog>
     );
   }
 
   // 2) The paid period ended (noticed offline, against this computer's trusted clock).
   if (entitlementEnded && entitledUntilMs && dismissedEnd !== entitledUntilMs) {
-    const endDate = new Date(entitledUntilMs).toLocaleDateString(undefined, { day: "numeric", month: "long", year: "numeric" });
+    const endDate = new Date(entitledUntilMs).toLocaleDateString(uiLocale(), { day: "numeric", month: "long", year: "numeric" });
     const dismiss = () => {
       try { localStorage.setItem(ENDED_DISMISS_KEY, String(entitledUntilMs)); } catch { /* ignore */ }
       setDismissedEnd(entitledUntilMs);
@@ -107,16 +111,16 @@ export default function OfflineSyncPrompt() {
       <ModalDialog
         tone="warning"
         icon={<CalendarX size={26} />}
-        title="Your plan has ended"
+        title={tr("ui.yourPlanHasEnded")}
         hint={failedHint}
         onClose={dismiss}
         actions={[
-          { label: "Not now", variant: "ghost", onClick: dismiss },
-          { label: "Renew", variant: "ghost", onClick: () => void openDashboardSubscriptionPlans({ reason: "plan_ended_offline" }) },
-          { label: verifying ? "Syncing…" : "Sync now", variant: "primary", disabled: verifying, onClick: () => void syncNow() },
+          { label: tr("ui.notNow"), variant: "ghost", onClick: dismiss },
+          { label: tr("ui.renew"), variant: "ghost", onClick: () => void openDashboardSubscriptionPlans({ reason: "plan_ended_offline" }) },
+          { label: verifying ? tr("ui.syncing") : tr("ui.syncNow"), variant: "primary", disabled: verifying, onClick: () => void syncNow() },
         ]}
       >
-        {`Your paid plan ran until ${endDate}, so the app is on the Free plan now. If you've already renewed, connect to the internet and press Sync now to bring your plan back.`}
+        {tr("ui.yourPaidPlanRanUntilSoThe", { endDate })}
       </ModalDialog>
     );
   }

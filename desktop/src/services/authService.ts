@@ -5,6 +5,7 @@
  * The user authorizes the desktop app through the browser.
  */
 
+import i18n from "../i18n";
 import {
   getEffectivePlan as resolveEffectivePlan,
   normalizePlanId,
@@ -836,13 +837,13 @@ export async function createPairingCode(
     if (!res.ok) {
       const body = await res.json().catch(() => ({}));
       if (res.status === 403 && body.error === "VERSION_TOO_OLD") {
-        return { error: body.message || "This version is no longer supported. Please update.", versionBlocked: true };
+        return { error: body.message || i18n.t("ui.thisVersionIsNoLongerSupportedPlease"), versionBlocked: true };
       }
       return {
         error:
           body.message ||
           body.error ||
-          `Failed to create pairing code. Please try again. (${res.status})`,
+          i18n.t("ui.failedToCreatePairingCodePleaseTry", { status: res.status }),
       };
     }
     const data = await res.json();
@@ -850,7 +851,7 @@ export async function createPairingCode(
     _lastPairingCode = normalizedCode;
     return { ...data, code: normalizedCode };
   } catch {
-    return { error: "Connection failed. Is the server running?" };
+    return { error: i18n.t("ui.connectionFailedIsTheServerRunning") };
   }
 }
 
@@ -926,12 +927,12 @@ export async function redeemPairingCode(
     const data = await res.json();
 
     if (!res.ok) {
-      if (res.status === 404) return { success: false, error: "Pairing code not found on the connected server. Generate a new code and try again.", code: "invalid" };
-      if (res.status === 410) return { success: false, error: data.error === "Code already used" ? "This code has already been used. Generate a new one." : "This code has expired. Generate a new one.", code: data.error === "Code already used" ? "already_used" : "expired" };
-      if (res.status === 403 && data.error === "email_not_verified") return { success: false, error: "Please verify your email address before pairing.", code: "email_not_verified" };
-      if (res.status === 403 && data.error === "device_limit_reached") return { success: false, error: data.message || "Device limit reached.", code: "device_limit_reached" };
-      if (res.status === 403 && data.error === "trial_already_claimed") return { success: false, error: data.message || "This device has already used its free trial. Please subscribe to continue.", code: "trial_already_claimed" };
-      return { success: false, error: data.error || "Failed to pair device. Please try again." };
+      if (res.status === 404) return { success: false, error: i18n.t("ui.pairingCodeNotFoundOnTheConnected"), code: "invalid" };
+      if (res.status === 410) return { success: false, error: data.error === "Code already used" ? i18n.t("ui.thisCodeHasAlreadyBeenUsedGenerate") : i18n.t("ui.thisCodeHasExpiredGenerateANew"), code: data.error === "Code already used" ? "already_used" : "expired" };
+      if (res.status === 403 && data.error === "email_not_verified") return { success: false, error: i18n.t("ui.pleaseVerifyYourEmailAddressBeforePairing"), code: "email_not_verified" };
+      if (res.status === 403 && data.error === "device_limit_reached") return { success: false, error: data.message || i18n.t("ui.deviceLimitReached2"), code: "device_limit_reached" };
+      if (res.status === 403 && data.error === "trial_already_claimed") return { success: false, error: data.message || i18n.t("ui.thisDeviceHasAlreadyUsedItsFree"), code: "trial_already_claimed" };
+      return { success: false, error: data.error || i18n.t("ui.failedToPairDevicePleaseTryAgain") };
     }
 
     const authUser = authUserFromServer(data.user);
@@ -949,7 +950,7 @@ export async function redeemPairingCode(
 
     return { success: true, user: authUser, deviceId: data.deviceId };
   } catch {
-    return { success: false, error: "Connection failed. Is the server running?" };
+    return { success: false, error: i18n.t("ui.connectionFailedIsTheServerRunning") };
   }
 }
 
@@ -1060,7 +1061,7 @@ export async function saveAccountSetup(
   details: { name: string; churchName?: string; city?: string },
 ): Promise<{ success: true; user: AuthUser } | { success: false; error: string }> {
   const session = _session;
-  if (!session) return { success: false, error: "Please sign in again." };
+  if (!session) return { success: false, error: i18n.t("ui.pleaseSignInAgain2") };
   try {
     const response = await fetch(`${getSessionApiBase()}/api/device/account-setup`, {
       method: "POST",
@@ -1074,7 +1075,7 @@ export async function saveAccountSetup(
     });
     const data = await response.json().catch(() => ({}));
     if (!response.ok || !data.success) {
-      return { success: false, error: data.message || "We couldn't save that. Please try again." };
+      return { success: false, error: data.message || i18n.t("ui.weCouldnTSaveThatPleaseTry") };
     }
     const latest = _session ?? session;
     const user = { ...latest.user, name: data.name, churchName: data.churchName };
@@ -1186,7 +1187,7 @@ export function watchPairingStatus(
     console.log("[authService] SSE received 'version-blocked' event:", e.data);
     const data = JSON.parse(e.data);
     finish(() => {
-      callbacks.onVersionBlocked?.(data.message || "This version is no longer supported. Please update.");
+      callbacks.onVersionBlocked?.(data.message || i18n.t("ui.thisVersionIsNoLongerSupportedPlease"));
     });
   });
 
@@ -1197,7 +1198,7 @@ export function watchPairingStatus(
       callbacks.onVerificationRequired?.(
         data.email || "",
         data.name || "",
-        data.message || "Please verify your email address before authorizing a device."
+        data.message || i18n.t("ui.pleaseVerifyYourEmailAddressBeforeAuthorizing")
       );
     });
   });
@@ -1206,21 +1207,21 @@ export function watchPairingStatus(
     console.log("[authService] SSE received 'device_limit_reached' event:", e.data);
     const data = JSON.parse(e.data);
     finish(() => {
-      callbacks.onError(data.message || "Device limit reached. Remove an old device or upgrade your plan.");
+      callbacks.onError(data.message || i18n.t("ui.deviceLimitReachedRemoveAnOldDevice"));
     });
   });
 
   es.addEventListener("trial_unavailable", (e: MessageEvent) => {
     console.log("[authService] SSE received 'trial_unavailable' event:", e.data);
     const data = JSON.parse(e.data);
-    finish(() => callbacks.onError(data.message || "This device has already used its free trial. Please subscribe to continue."));
+    finish(() => callbacks.onError(data.message || i18n.t("ui.thisDeviceHasAlreadyUsedItsFree")));
   });
 
   // Use a distinct event name so it cannot be confused with EventSource's
   // built-in `error` event, which signals transient transport failures.
   es.addEventListener("pairing-error", (e: MessageEvent) => {
     if (settled) return;
-    const msg = JSON.parse(e.data).message || "Pairing failed. Please try again.";
+    const msg = JSON.parse(e.data).message || i18n.t("ui.pairingFailedPleaseTryAgain");
     console.log("[authService] SSE pairing error:", msg);
     finish(() => callbacks.onError(msg));
   });
@@ -1230,7 +1231,7 @@ export function watchPairingStatus(
   // native EventSource error events (which have no data and should reconnect).
   es.addEventListener("error", (e: Event) => {
     if (settled || !("data" in e) || typeof e.data !== "string") return;
-    let msg = "Pairing failed. Please try again.";
+    let msg = i18n.t("ui.pairingFailedPleaseTryAgain");
     try {
       msg = JSON.parse(e.data).message || msg;
     } catch {
@@ -1274,10 +1275,10 @@ export async function resendVerificationEmail(
       body: JSON.stringify({ code: code.toUpperCase().replace(/[^A-Z0-9]/g, "") }),
     });
     const data = await res.json();
-    if (!res.ok) return { error: data.error || "Failed to resend" };
+    if (!res.ok) return { error: data.error || i18n.t("ui.failedToResend") };
     return { success: true, alreadyVerified: data.alreadyVerified };
   } catch {
-    return { error: "Connection failed" };
+    return { error: i18n.t("ui.connectionFailed") };
   }
 }
 
@@ -1296,9 +1297,9 @@ export async function checkVerificationStatus(
       body: JSON.stringify({ code: code.toUpperCase().replace(/[^A-Z0-9]/g, "") }),
     });
     const data = await res.json();
-    if (!res.ok) return { verified: false, error: data.error || "Failed to check" };
+    if (!res.ok) return { verified: false, error: data.error || i18n.t("ui.failedToCheck") };
     return { verified: data.verified };
   } catch {
-    return { verified: false, error: "Connection failed" };
+    return { verified: false, error: i18n.t("ui.connectionFailed") };
   }
 }

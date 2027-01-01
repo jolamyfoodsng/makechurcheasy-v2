@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -183,5 +184,14 @@ describe("MVSettings Production, Appearance, and System Tabs", () => {
     expect(mvSettingsSource).toContain("handleResetChurchOnboarding");
     expect(mvSettingsSource).toContain("handleClearWorship");
     expect(mvSettingsSource).toContain("handleClear");
+  });
+
+  it("keeps group names fixed, because their translations are looked up by them", async () => {
+    await i18n.changeLanguage("fr");
+    try {
+      expect(SETTINGS_CATEGORIES.map((c) => c.group)).toEqual(["Application", "Production & Stream", "Account & System", "Coming soon"]);
+    } finally {
+      await i18n.changeLanguage("en-US");
+    }
   });
 });

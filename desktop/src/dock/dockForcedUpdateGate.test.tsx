@@ -4,12 +4,18 @@ import DockAuthGate from "./DockAuthGate";
 import * as forcedUpdateHook from "../hooks/useForcedUpdate";
 import type { ForcedUpdateState } from "../services/forcedUpdateService";
 
-// Mock i18next
-vi.mock("react-i18next", () => ({
-  useTranslation: () => ({
-    t: (key: string) => key,
-  }),
-}));
+// Mock i18next: the real English words, filled in by hand
+vi.mock("react-i18next", async () => {
+  const { default: english } = await import("../locales/app-en-US.json");
+  const words = english as Record<string, string>;
+  return {
+    initReactI18next: { type: "3rdParty", init: () => undefined },
+    useTranslation: () => ({
+      t: (key: string, values: Record<string, unknown> = {}) =>
+        (words[key] ?? key).replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(values[name] ?? "")),
+    }),
+  };
+});
 
 // Mock envConfig
 vi.mock("../services/envConfig", () => ({

@@ -3,7 +3,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import SpeechToScripturePage from "./SpeechToScripturePage";
 
-vi.mock("react-i18next", () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
+vi.mock("react-i18next", () => ({ initReactI18next: { type: "3rdParty", init: () => undefined }, useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock("../contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "test", plan: "unlimited" }, isAdmin: true }) }));
 vi.mock("../components/CreditsDisplay", () => ({ default: () => null }));
 vi.mock("../services/licenseService", () => ({ getEffectivePlan: () => "unlimited" }));

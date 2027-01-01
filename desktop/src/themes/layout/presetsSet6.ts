@@ -1,11 +1,11 @@
 /**
- * Sixth reference set (Oct 2026): "Red Ember Frame" — from Tayo's Revayah / Rivers Camp Meeting scripture slide.
+ * Sixth reference set (Oct 2026): "Red Ember Frame" — from a camp meeting scripture slide.
  * A dark red smoke-and-embers backdrop (public/theme-backgrounds/red-ember-fullscreen.webp, made by
  * scripts/make-red-ember-texture.py), a notched dark panel, a gold-framed plaque with the reference in a
  * bold serif, the verse in white Montserrat with a gold rule under it, the two event logos at the top and
  * a footer with the dates, the event name and the social handle.
  *
- * The logos, dates, event name and handle are plain layers, so a church changes them in the theme editor.
+ * The logos, dates, event name and handle are placeholders on plain layers, so a church changes them in the theme editor.
  * The plaque hugs its words and is the heading, so it hides itself when Worship / Notes send no label.
  * The lower third (RED_EMBER_FRAME_LT) carries the same plaque on an ember band.
  */
@@ -21,9 +21,9 @@ const GOLD = "#d6ae62";
 export const RED_EMBER_FULLSCREEN_TEXTURE = "/theme-backgrounds/red-ember-fullscreen.webp";
 export const RED_EMBER_BAND_TEXTURE = "/theme-backgrounds/red-ember-band.webp";
 export const RED_EMBER_ASSETS = {
-  leftLogo: "/theme-backgrounds/revayah/saviours-assembly.png",
-  rightLogo: "/theme-backgrounds/revayah/rivers-camp-meeting.png",
-  socials: "/theme-backgrounds/revayah/socials.svg",
+  leftLogo: "/theme-backgrounds/placeholders/your-logo.png",
+  rightLogo: "/theme-backgrounds/placeholders/your-logo.png",
+  socials: "/theme-backgrounds/placeholders/socials.svg",
 };
 
 /** Corners cut at 56px, like the reference panel. */
@@ -118,7 +118,7 @@ export const RED_EMBER_FRAME_FS: ThemeLayout = {
       type: "image",
       anchor: "top-right",
       x: 1832,
-      y: 64,
+      y: 69,
       w: 236,
       h: 110,
       style: { src: RED_EMBER_ASSETS.rightLogo, fit: "contain" },
@@ -182,7 +182,7 @@ export const RED_EMBER_FRAME_FS: ThemeLayout = {
       id: "dates",
       name: "Dates",
       type: "text",
-      content: "OCT 30TH – NOV 1ST 2026",
+      content: "YOUR EVENT DATES",
       anchor: "middle-left",
       x: 98,
       y: 990,
@@ -196,7 +196,7 @@ export const RED_EMBER_FRAME_FS: ThemeLayout = {
       id: "event",
       name: "Event name",
       type: "text",
-      content: "Revayah",
+      content: "Your Event",
       anchor: "center",
       x: 960,
       y: 988,
@@ -232,7 +232,7 @@ export const RED_EMBER_FRAME_FS: ThemeLayout = {
       id: "handle",
       name: "Social handle",
       type: "text",
-      content: "@savioursassembly",
+      content: "@yourchurch",
       anchor: "middle-left",
       x: 1504,
       y: 990,

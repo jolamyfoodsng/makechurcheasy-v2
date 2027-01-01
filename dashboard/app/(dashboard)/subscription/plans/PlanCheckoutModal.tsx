@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ArrowRight, ChevronDown, CreditCard, Coins, Loader2, Lock, Tag, Wallet, X, type LucideIcon } from "lucide-react";
 import type { PaymentMethod } from "./PaymentMethodChoice";
@@ -68,6 +69,7 @@ export function PlanCheckoutModal({
   busyLabel?: string;
   disabled?: boolean;
 }) {
+  const say = useTranslations();
   const [showPromo, setShowPromo] = useState(Boolean(promoCode));
   const closeRef = useRef<HTMLButtonElement>(null);
 
@@ -101,7 +103,7 @@ export function PlanCheckoutModal({
             type="button"
             onClick={onClose}
             disabled={busy}
-            aria-label="Close"
+            aria-label={say("ui.close")}
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue disabled:opacity-50"
           >
             <X className="h-6 w-6" aria-hidden="true" />
@@ -114,7 +116,7 @@ export function PlanCheckoutModal({
             <Icon className="h-7 w-7" />
           </span>
           <div className="min-w-0 flex-1">
-            <p className="text-xl font-bold text-text-primary">{planName} plan</p>
+            <p className="text-xl font-bold text-text-primary">{say("ui.plan7", { planName })}</p>
             <p className="text-base text-text-secondary">{cycleLabel}</p>
           </div>
           <p className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">{headlinePrice}</p>
@@ -131,7 +133,7 @@ export function PlanCheckoutModal({
             className="inline-flex items-center gap-2 py-1 text-lg font-semibold text-brand-blue hover:underline focus-visible:outline-2 focus-visible:outline-brand-blue"
           >
             <Tag className="h-6 w-6" aria-hidden="true" />
-            Add discount code
+            {say("ui.addDiscountCode")}
             <ChevronDown className={`h-5 w-5 transition-transform ${showPromo ? "rotate-180" : ""}`} aria-hidden="true" />
           </button>
           {showPromo && (
@@ -140,7 +142,7 @@ export function PlanCheckoutModal({
                 value={promoCode}
                 onChange={(event) => onPromoChange(event.target.value)}
                 placeholder="DISCOUNT"
-                aria-label="Discount code"
+                aria-label={say("ui.discountCode")}
                 className="h-11 w-full rounded-lg border border-border bg-surface px-3 text-base font-semibold uppercase text-text-primary outline-none placeholder:text-text-muted focus-visible:border-brand-blue focus-visible:ring-2 focus-visible:ring-brand-blue/30"
               />
               {discountNote && <p className="mt-1.5 text-sm font-semibold text-emerald-700">{discountNote}</p>}
@@ -151,10 +153,10 @@ export function PlanCheckoutModal({
 
         {/* Provider */}
         <fieldset className="mt-5">
-          <legend className="mb-3 text-xl font-bold tracking-tight text-text-primary">Choose a payment provider</legend>
+          <legend className="mb-3 text-xl font-bold tracking-tight text-text-primary">{say("ui.chooseAPaymentProvider")}</legend>
           {methods.length === 0 ? (
             <p className="flex items-center gap-2 rounded-xl border border-border-subtle p-4 text-base text-text-muted">
-              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> Loading payment options…
+              <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> {say("ui.loadingPaymentOptions")}
             </p>
           ) : (
             <div className="space-y-3">
@@ -190,7 +192,7 @@ export function PlanCheckoutModal({
 
         {/* Total and pay */}
         <div className="mt-6 flex items-center justify-between gap-4 border-t border-border-subtle pt-5">
-          <span className="text-xl font-bold text-text-primary">Total due today</span>
+          <span className="text-xl font-bold text-text-primary">{say("ui.totalDueToday")}</span>
           <span className="text-2xl font-bold tracking-tight text-text-primary sm:text-3xl">{quoteLoading ? "…" : totalDue}</span>
         </div>
 
@@ -207,7 +209,7 @@ export function PlanCheckoutModal({
             </>
           ) : (
             <>
-              {selected ? `Continue to ${providerName(selected)}` : "Choose a payment provider"}
+              {selected ? say("ui.continueTo", { selected: providerName(selected) }) : say("ui.chooseAPaymentProvider")}
               {selected && <ArrowRight className="h-5 w-5" aria-hidden="true" />}
             </>
           )}
@@ -215,7 +217,7 @@ export function PlanCheckoutModal({
 
         <p className="mt-3 flex items-center justify-center gap-2 text-base text-text-secondary">
           <Lock className="h-5 w-5" aria-hidden="true" />
-          {selected ? `Complete payment on ${providerName(selected)}.` : "Secure checkout."}
+          {selected ? say("ui.completePaymentOn", { selected: providerName(selected) }) : say("ui.secureCheckout")}
         </p>
       </div>
     </div>

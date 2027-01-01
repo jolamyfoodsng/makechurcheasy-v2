@@ -14,6 +14,9 @@
  * Project / Go Live. Everything goes through one controller (studio/studioEngine.ts) to one
  * output page; only what reached the output is written to History.
  */
+import { uiLocale } from "../i18n/uiLocale";
+import { useTranslation } from "react-i18next";
+import i18n from "../i18n";
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type ReactNode, startTransition, useSyncExternalStore } from "react";
 import {
   ArrowLeft,
@@ -224,7 +227,7 @@ function shrinkLogo(file: File): Promise<string> {
       URL.revokeObjectURL(url);
       resolve(canvas.toDataURL("image/png"));
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file is not a picture.")); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(i18n.t("ui.thatFileIsNotAPicture"))); };
     img.src = url;
   });
 }
@@ -262,7 +265,7 @@ function shrinkBackground(file: File): Promise<string> {
       URL.revokeObjectURL(url);
       resolve(canvas.toDataURL("image/jpeg", 0.82));
     };
-    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error("That file is not a picture.")); };
+    img.onerror = () => { URL.revokeObjectURL(url); reject(new Error(i18n.t("ui.thatFileIsNotAPicture"))); };
     img.src = url;
   });
 }
@@ -374,7 +377,7 @@ async function buildPassageColumn(reference: string, translation: string): Promi
     const verses = await loadChapterVerses(parsed.book, parsed.chapter, translation);
     const last = parsed.endVerse && parsed.endVerse > parsed.verse ? parsed.endVerse : parsed.verse;
     const picked = verses.filter((v) => v.verse >= parsed.verse && v.verse <= last);
-    if (picked.length === 0) return { error: `${translation} has no ${formatBiblePassageReference(parsed)} on this computer` };
+    if (picked.length === 0) return { error: i18n.t("ui.hasNoOnThisComputer", { translation, value: formatBiblePassageReference(parsed) }) };
     const multi = last > parsed.verse;
     const range = multi ? `${parsed.verse}-${last}` : `${parsed.verse}`;
     return {
@@ -390,7 +393,7 @@ async function buildPassageColumn(reference: string, translation: string): Promi
       },
     };
   } catch {
-    return { error: `${translation} could not be read` };
+    return { error: i18n.t("ui.couldNotBeRead", { translation }) };
   }
 }
 
@@ -400,7 +403,7 @@ function passagesSlide(columns: StudioCompareColumn[]): StudioSlide {
   return {
     key: `bible-passages:${columns.map((c) => `${c.book}:${c.chapter}:${c.verseRange}:${c.translation}`).join("|")}`,
     module: "bible",
-    label: "Passages",
+    label: i18n.t("ui.passages"),
     text: a.text,
     reference: `${a.reference} (${a.translation})`,
     itemTitle: "Two passages",
@@ -457,6 +460,7 @@ const WorshipSongModal = lazy(() => import("../worship/WorshipSongModal"));
 const DocumentSongImport = lazy(() => import("../../others/SongImportFullprocess"));
 
 export default function StudioPage() {
+  const { t: tr } = useTranslation();
   // Before anything is published: read back what is already on the screen (after a reload).
   const [restored] = useState(restoreProgram);
   const navigate = useNavigate();
@@ -694,11 +698,11 @@ export default function StudioPage() {
   const savePassages = useCallback(async (drafts: PassageDraft[]): Promise<string[]> => {
     const slow = new Promise<{ column?: StudioCompareColumn; error?: string }>((resolve) => window.setTimeout(() => resolve({ error: "the Bible took too long to answer" }), 8000));
     const results = await Promise.all(drafts.slice(0, 2).map((d) => Promise.race([buildPassageColumn(d.reference, d.translation), slow])));
-    const errors = results.map((r, i) => (r.error ? `Passage ${i + 1}: ${r.error}.` : "")).filter(Boolean);
+    const errors = results.map((r, i) => (r.error ? i18n.t("ui.passage2", { value: i + 1, error: r.error }) : "")).filter(Boolean);
     patchBibleOpts({ passages: [drafts[0], drafts[1]], passagesOn: true, compareWith: "" });
     if (errors.length === 0) {
       setPreviewSlide(passagesSlide(results.map((r) => r.column as StudioCompareColumn)));
-      say("Both passages are in Preview. Press Go Live to show them on the screen.");
+      say(i18n.t("ui.bothPassagesAreInPreviewPressGo"));
     }
     return errors;
   }, [patchBibleOpts, say]);
@@ -806,7 +810,7 @@ export default function StudioPage() {
       }
       if (state.audio) {
         const name = decodeURIComponent(state.audio.url.split("/").pop() ?? "") || "Sound";
-        setAudioSlide({ key: `restored:${state.audio.url}`, module: "media", label: "Sound", text: "", reference: "", itemTitle: name, media: state.audio });
+        setAudioSlide({ key: `restored:${state.audio.url}`, module: "media", label: tr("ui.sound"), text: "", reference: "", itemTitle: name, media: state.audio });
         if (state.audioControl) setAudioCtl(state.audioControl);
       }
       if (state.camera?.enabled) setLiveCamera(state.camera);
@@ -875,7 +879,7 @@ export default function StudioPage() {
       // Keep the technical reason for the console only; the operator just needs to know.
       const why = takeSurpriseCloseNote();
       if (why) console.info("[Studio] Output closed:", why);
-      say("The output screen was closed.", "info");
+      say(i18n.t("ui.theOutputScreenWasClosed"), "info");
     }
     if (!outputOpen) closingOutputRef.current = false;
     hadOutputRef.current = outputOpen;
@@ -1032,7 +1036,7 @@ export default function StudioPage() {
         let preparationNoticeShown = false;
         const preparationNotice = window.setTimeout(() => {
           preparationNoticeShown = true;
-          say(`Preparing “${slideName(slide)}” for Program playback…`);
+          say(i18n.t("ui.preparingForProgramPlayback", { value: slideName(slide) }));
         }, 700);
         try {
           const prepared = await invoke<{ fileName: string; converted: boolean }>("prepare_studio_video_for_program", { fileName });
@@ -1040,10 +1044,10 @@ export default function StudioPage() {
             ...slide,
             media: { ...slide.media, url: `/uploads/${encodeURIComponent(prepared.fileName)}` },
           };
-          if (preparationNoticeShown) say(`“${slideName(slide)}” is ready for Program playback.`);
+          if (preparationNoticeShown) say(i18n.t("ui.isReadyForProgramPlayback", { value: slideName(slide) }));
         } catch (error) {
           console.warn("[Studio] Could not prepare video for Program playback:", error);
-          say("This video could not be prepared for Program playback. Try an MP4 with H.264 video and AAC audio, then import it again.", "error");
+          say(i18n.t("ui.thisVideoCouldNotBePreparedFor"), "error");
           return false;
         } finally {
           window.clearTimeout(preparationNotice);
@@ -1063,10 +1067,10 @@ export default function StudioPage() {
         lastCameraKey.current = `${cam.enabled}|${stagedLayout}|${cam.deviceId}`;
         cam.setLayout(stagedLayout);
       }
-      say(`The words were hidden, so “${slideName(slide)}” turned them back on.`);
+      say(i18n.t("ui.theWordsWereHiddenSoTurnedThem", { value: slideName(slide) }));
     }
     if (slide.module !== "media" && !slide.text.trim()) {
-      say(`“${slideName(slide)}” has no words to show.`, "error");
+      say(i18n.t("ui.hasNoWordsToShow", { value: slideName(slide) }), "error");
       return false;
     }
     // Everything passes through Preview: what goes on the screen is shown in Preview first.
@@ -1092,7 +1096,7 @@ export default function StudioPage() {
     const ok = await goLive(outgoing, themes, displayMode, transition);
     if (ok && slide.module !== "media") liveModeRef.current = displayMode;
     if (!ok) {
-      say(`Couldn't show “${slideName(slide)}” on the screen: ${getLastOutputError() || "the output did not answer"}.`, "error");
+      say(i18n.t("ui.couldnTShowOnTheScreen", { value: slideName(slide), value2: getLastOutputError() || i18n.t("ui.theOutputDidNotAnswer") }), "error");
       return false;
     }
     trackStudioShown(slide.module, displayMode, slide.media?.kind, shownDetails(outgoing, themes, displayMode));
@@ -1155,7 +1159,7 @@ export default function StudioPage() {
       return;
     }
     if (!(await guardTheme())) return;
-    setThemeEdit({ theme: { ...theme, id: `custom-${theme.id}-${Date.now().toString(36)}`, name: `${theme.name} (my copy)`, source: "custom" } });
+    setThemeEdit({ theme: { ...theme, id: `custom-${theme.id}-${Date.now().toString(36)}`, name: i18n.t("ui.myCopy", { name: theme.name }), source: "custom" } });
   }, [guardTheme]);
 
   // Full Screen <-> Lower Third: the old look animates out, then the new one animates in.
@@ -1178,7 +1182,7 @@ export default function StudioPage() {
       patchLayout({ displayMode: mode });
       const ok = await goLive(live, themes, mode, "fade");
       if (ok) liveModeRef.current = mode;
-      if (!ok) say(`Couldn't change the look: ${getLastOutputError() || "the output did not answer"}.`, "error");
+      if (!ok) say(i18n.t("ui.couldnTChangeTheLook", { value: getLastOutputError() || i18n.t("ui.theOutputDidNotAnswer") }), "error");
     } finally {
       window.setTimeout(() => { switchingRef.current = false; }, 400);
     }
@@ -1283,7 +1287,7 @@ export default function StudioPage() {
       logoBg: logoBgPayload(readLogoBg()),
       camera: { enabled: false, deviceId: cameraNow.deviceId, layout: "hidden", wordsOff: false, native: cameraNow.native },
     });
-    if (!ok) say(`Couldn't clear the screen: ${getLastOutputError() || "the output did not answer"}.`, "error");
+    if (!ok) say(i18n.t("ui.couldnTClearTheScreen", { value: getLastOutputError() || i18n.t("ui.theOutputDidNotAnswer") }), "error");
     liveModeRef.current = null;
     setLiveSlide(null);
     setLiveCamera(null);
@@ -1300,7 +1304,7 @@ export default function StudioPage() {
     try {
       if (value) localStorage.setItem(LOGO_KEY, value); else localStorage.removeItem(LOGO_KEY);
     } catch {
-      say("The logo could not be saved on this computer.", "error");
+      say(i18n.t("ui.theLogoCouldNotBeSavedOn"), "error");
     }
     setLogoOverride(value);
     // The logo is on the screen right now: it changes there too.
@@ -1324,7 +1328,7 @@ export default function StudioPage() {
     try {
       localStorage.setItem(LOGO_BG_KEY, JSON.stringify(next));
     } catch {
-      say("The background could not be saved on this computer.", "error");
+      say(i18n.t("ui.theBackgroundCouldNotBeSavedOn"), "error");
     }
     setLogoBg(next);
     // The logo is on the screen right now: the background changes there too.
@@ -1335,9 +1339,9 @@ export default function StudioPage() {
   const pickLogoBg = useCallback(async (file: File) => {
     try {
       applyLogoBg({ ...logoBgRef.current, kind: "image", image: await shrinkBackground(file) });
-      say("Logo background changed.");
+      say(i18n.t("ui.logoBackgroundChanged"));
     } catch (err) {
-      say(err instanceof Error ? err.message : "That picture could not be read.", "error");
+      say(err instanceof Error ? err.message : i18n.t("ui.thatPictureCouldNotBeRead"), "error");
     }
   }, [applyLogoBg, say]);
   const pickLogo = useCallback(async (file: File) => {
@@ -1348,12 +1352,12 @@ export default function StudioPage() {
       if (saved) applyLogo(saved);
       else {
         applyLogo(data);
-        say("The logo is in use, but it could not be saved as a file.", "error");
+        say(i18n.t("ui.theLogoIsInUseButIt"), "error");
         return;
       }
-      say("Logo changed.");
+      say(i18n.t("ui.logoChanged"));
     } catch (err) {
-      say(err instanceof Error ? err.message : "That logo could not be read.", "error");
+      say(err instanceof Error ? err.message : i18n.t("ui.thatLogoCouldNotBeRead"), "error");
     }
   }, [applyLogo, say]);
 
@@ -1485,7 +1489,7 @@ export default function StudioPage() {
     setPending(null);
     const exists = bible.verses.some((v) => v.verse === job.verse);
     if (!exists) {
-      if (bible.verses.length) say(`${job.book} ${job.chapter}:${job.verse} isn't in ${bible.translation}.`, "error");
+      if (bible.verses.length) say(i18n.t("ui.isnTIn", { book: job.book, chapter: job.chapter, verse: job.verse, translation: bible.translation }), "error");
       return;
     }
     const last = job.endVerse && job.endVerse > job.verse ? Math.min(job.endVerse, job.verse + 40) : job.verse;
@@ -1544,7 +1548,7 @@ export default function StudioPage() {
     if (!slide) return;
     const draft = planDraftForSlide(slide, displayMode);
     if (!draft) {
-      say("This item can't be added to the schedule.", "error");
+      say(i18n.t("ui.thisItemCanTBeAddedTo"), "error");
       return;
     }
     if (extra?.whole === "song" && song) {
@@ -1556,8 +1560,8 @@ export default function StudioPage() {
       draft.payloadSnapshot = { ...draft.payloadSnapshot, isWholeNote: true, slideIndex: 0 };
     }
     const added = appendToSchedule(draft);
-    if (added) say(`Added “${added.label}” to the schedule.`);
-    else say("Couldn't add it to the schedule.", "error");
+    if (added) say(i18n.t("ui.addedToTheSchedule", { label: added.label }));
+    else say(i18n.t("ui.couldnTAddItToTheSchedule"), "error");
   }, [displayMode, song, say]);
 
   /** Change a verse's highlight or split, and keep Preview (and, straight to screen, the screen) up to date. */
@@ -1640,7 +1644,7 @@ export default function StudioPage() {
       setLiveSlide(deck[onAir]);
     }
     void saveSong(next).catch((err) => {
-      say(err instanceof Error ? `Couldn't save the new order: ${err.message}` : "Couldn't save the new order.", "error");
+      say(err instanceof Error ? i18n.t("ui.couldnTSaveTheNewOrder", { message: err.message }) : i18n.t("ui.couldnTSaveTheNewOrder2"), "error");
       void getAllSongs().then(setSongs).catch(() => undefined);
     });
   }, [worshipDeck, song, songLinesNow, worshipTranslation, songIdx, previewSlide, say]);
@@ -1666,7 +1670,7 @@ export default function StudioPage() {
   const projectCandidate = useCallback(async (c: { book: string; chapter: number; verse: number; endVerse?: number; label: string }) => {
     const slide = await slideForReference(c);
     if (!slide) {
-      say(`Couldn't read ${c.label} in ${bible.translation}, so nothing was shown.`, "error");
+      say(i18n.t("ui.couldnTReadInSoNothingWas", { label: c.label, translation: bible.translation }), "error");
       return false;
     }
     return project(slide);
@@ -1675,7 +1679,7 @@ export default function StudioPage() {
   const scheduleCandidate = useCallback(async (c: VoiceBibleCandidate) => {
     const slide = await slideForReference(c);
     if (!slide) {
-      say(`Couldn't read ${c.label} in ${bible.translation}.`, "error");
+      say(i18n.t("ui.couldnTReadIn", { label: c.label, translation: bible.translation }), "error");
       return;
     }
     schedule(slide);
@@ -1684,7 +1688,7 @@ export default function StudioPage() {
   const setAutoMode = useCallback((on: boolean) => {
     autoRef.current = { since: Date.now(), lastAt: 0, handled: new Set() };
     setAutoModeState(on);
-    setAutoMessage(on ? "On: references said from now on go on the screen" : "");
+    setAutoMessage(on ? tr("ui.onReferencesSaidFromNowOnGo") : "");
   }, []);
 
   // Auto mode: put certain, newly said references on the screen (never suggestions).
@@ -1693,13 +1697,13 @@ export default function StudioPage() {
     if (previewFirst) {
       const slide = await slideForReference(target);
       if (slide) setPreviewSlide(slide);
-      setAutoMessage(slide ? `${target.label} is ready in Preview (Send to Screen to show it)` : `Couldn't read ${target.label}`);
+      setAutoMessage(slide ? tr("ui.isReadyInPreviewSendToScreen", { label: target.label }) : tr("ui.couldnTRead", { label: target.label }));
       return;
     }
     const ok = await projectCandidate(target);
     setAutoMessage(ok
-      ? `Showed ${target.label} at ${new Date().toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })}`
-      : `Couldn't show ${target.label}`);
+      ? tr("ui.showedAt", { label: target.label, value: new Date().toLocaleTimeString(uiLocale(), { hour: "numeric", minute: "2-digit" }) })
+      : tr("ui.couldnTShow", { label: target.label }));
   }, [projectCandidate, previewFirst, slideForReference]);
 
   useEffect(() => {
@@ -1773,21 +1777,21 @@ export default function StudioPage() {
 
   const reportImport = useCallback((result: ImportResult, what: "media" | "document") => {
     const parts: string[] = [];
-    if (result.imported) parts.push(`${result.imported} ${what === "document" ? "page" : "file"}${result.imported === 1 ? "" : "s"} added`);
-    if (result.overLimit) parts.push(`${result.overLimit} skipped (your plan's limit is reached)`);
-    if (result.unsupported.length) parts.push(`not supported: ${result.unsupported.join(", ")}`);
+    if (result.imported) parts.push(what === "document" ? tr("ui.nPagesAdded", { count: result.imported }) : tr("ui.nFilesAdded", { count: result.imported }));
+    if (result.overLimit) parts.push(tr("ui.skippedOverLimit", { number: result.overLimit }));
+    if (result.unsupported.length) parts.push(tr("ui.notSupportedFiles", { names: result.unsupported.join(", ") }));
     if (result.rejected.length) parts.push(result.rejected.join(" "));
-    say(parts.join(" · ") || "Nothing was imported.", result.imported ? "info" : "error");
+    say(parts.join(" · ") || tr("ui.nothingWasImported"), result.imported ? "info" : "error");
   }, [say]);
 
   const runImport = useCallback(async (files: FileList, what: "media" | "document") => {
-    setImporting(what === "document" ? "Reading the document…" : "Importing…");
+    setImporting(what === "document" ? i18n.t("ui.readingTheDocument") : i18n.t("ui.importing"));
     try {
       const result = await importToLibrary(files, getEffectivePlan(user), (status) => setImporting(status));
       loadMedia();
       reportImport(result, what);
     } catch (err) {
-      say(err instanceof Error ? `Import failed: ${err.message}` : "Import failed.", "error");
+      say(err instanceof Error ? i18n.t("ui.importFailed", { message: err.message }) : i18n.t("ui.importFailed2"), "error");
     } finally {
       setImporting("");
     }
@@ -1806,7 +1810,7 @@ export default function StudioPage() {
       loadMedia();
       reportImport(result, "media");
     } catch (err) {
-      say(err instanceof Error ? `Import failed: ${err.message}` : "Import failed.", "error");
+      say(err instanceof Error ? i18n.t("ui.importFailed", { message: err.message }) : i18n.t("ui.importFailed2"), "error");
     } finally {
       setImporting("");
     }
@@ -1817,7 +1821,7 @@ export default function StudioPage() {
       const paths = await pickMediaPaths({ extensions: [...REFERENCE_MEDIA_EXTENSIONS, ...COMMON_DOCUMENT_EXTENSIONS] });
       await runPathImport(paths);
     } catch (err) {
-      say(err instanceof Error ? `Import failed: ${err.message}` : "Import failed.", "error");
+      say(err instanceof Error ? i18n.t("ui.importFailed", { message: err.message }) : i18n.t("ui.importFailed2"), "error");
     }
   }, [runPathImport, say]);
 
@@ -1833,7 +1837,7 @@ export default function StudioPage() {
         next.delete(id);
         return next;
       });
-      say(`“${updated.name}” found again.`);
+      say(i18n.t("ui.foundAgain", { name: updated.name }));
     } catch (err) {
       say(err instanceof Error ? err.message : String(err), "error");
     }
@@ -1842,11 +1846,11 @@ export default function StudioPage() {
   const copyMediaIntoLibrary = useCallback(async (id: string) => {
     const item = media.find((candidate) => candidate.id === id);
     if (!item) return;
-    say(`Copying “${item.name}” into your library…`);
+    say(i18n.t("ui.copyingIntoYourLibrary", { name: item.name }));
     try {
       const updated = await copyReferenceIntoLibrary(item);
       if (updated) replaceMediaItem(updated);
-      say(`“${item.name}” is now kept in your library.`);
+      say(i18n.t("ui.isNowKeptInYourLibrary", { name: item.name }));
     } catch (err) {
       say(err instanceof Error ? err.message : String(err), "error");
     }
@@ -1928,7 +1932,7 @@ export default function StudioPage() {
   const openPlanItem = useCallback(async (item: ServicePlanItem) => {
     const resolved = await resolvePlanItem(item, planContext);
     if (!resolved.slide) {
-      say(`Couldn't find “${item.label}” any more (it may have been deleted).`, "error");
+      say(i18n.t("ui.couldnTFindAnyMoreItMay", { label: item.label }), "error");
       return;
     }
     openTarget(resolved.target, resolved.section);
@@ -1938,7 +1942,7 @@ export default function StudioPage() {
   const projectPlanItem = useCallback(async (item: ServicePlanItem) => {
     const resolved = await resolvePlanItem(item, planContext);
     if (!resolved.slide) {
-      say(`Couldn't find “${item.label}” any more (it may have been deleted).`, "error");
+      say(i18n.t("ui.couldnTFindAnyMoreItMay", { label: item.label }), "error");
       return;
     }
     openTarget(resolved.target, resolved.section);
@@ -2033,7 +2037,7 @@ export default function StudioPage() {
       : { ...current, camera: { deviceId: camera.deviceId, layout: camera.layout } }));
   }, [camera.deviceId, camera.layout]);
   const cameraHint = camera.enabled && camera.layout === "behind-content" && displayMode === "fullscreen" && liveSlide && liveSlide.module !== "media"
-    ? "A full-screen theme can cover the camera. Use Lower Third to see the camera behind the words."
+    ? i18n.t("ui.aFullScreenThemeCanCoverThe")
     : "";
 
   // Layers work like OBS sources: nothing turns on, off or moves by itself. Choosing something in
@@ -2276,28 +2280,28 @@ export default function StudioPage() {
   }, [previewFirst, schedule, project, toggleMixLayer, chooseSection, bible, slideForReference, goToReference, songs, notes, mediaDeck, documents, docFit, setTextTab, songLines, translations]);
 
   const globalCommands = useMemo<GlobalCommand[]>(() => [
-    { id: "auto", title: autoMode ? "Turn Auto mode off" : "Turn Auto mode on", hint: "Detected Bible references go on the screen by themselves", keywords: "auto mode automatic verse ai detect", run: () => setAutoMode(!autoMode) },
-    { id: "listen", title: ai.listening ? "Stop listening" : "Start listening", hint: "Verse AI", keywords: "verse ai microphone listen sermon speech", run: () => { if (ai.listening) ai.stop(); else void ai.start(); } },
-    { id: "clear", title: "Clear the screen", hint: "Take everything off", keywords: "clear remove take off empty", run: () => void handleClear() },
-    { id: "black", title: screen === "black" ? "Lift the black screen" : "Black screen", hint: "Alt+B", keywords: "black blank dark", run: () => toggleScreen("black") },
-    { id: "logo", title: screen === "logo" ? "Hide the logo" : "Show the logo", keywords: "logo church", run: () => toggleScreen("logo") },
-    { id: "prevfirst", title: "Preview first", hint: previewFirst ? "On now" : "Things wait in Preview until Send to Screen", keywords: "preview first wait", run: () => patchLayout({ previewFirst: true }) },
-    { id: "straight", title: "Straight to screen", hint: !previewFirst ? "On now" : "Clicks and search go on the screen at once", keywords: "straight to screen live direct", run: () => patchLayout({ previewFirst: false }) },
-    { id: "scene-fullscreen", title: "Full screen (words, no camera)", hint: "Alt+1", keywords: "full screen fullscreen words bible song notes", run: () => void chooseScene("fullscreen") },
-    { id: "scene-lowerthird", title: "Lower third (words, no camera)", hint: "Alt+2", keywords: "lower third bar words", run: () => void chooseScene("lower-third") },
-    { id: "scene-camera", title: "Camera only", hint: "Alt+3", keywords: "camera video webcam", run: () => void chooseScene("camera") },
-    { id: "scene-camera-lt", title: "Camera + lower third", hint: "Alt+4", keywords: "camera lower third words video", run: () => void chooseScene("camera-lt") },
-    { id: "next", title: "Next in schedule", hint: "Alt+N", keywords: "next schedule item", run: () => projectNextItem() },
-    { id: "sec-bible", title: "Go to Bible", keywords: "open bible section", run: () => chooseSection("bible") },
-    { id: "sec-text", title: "Go to Text (songs and notes)", keywords: "open text songs lyrics worship section", run: () => chooseSection("worship") },
-    { id: "sec-media", title: "Go to Media", keywords: "open media pictures videos section", run: () => chooseSection("media") },
-    { id: "sec-docs", title: "Go to Docs", keywords: "open docs documents section", run: () => chooseSection("docs") },
-    { id: "sec-ministry", title: "Go to Ministry (ticker, countdown, clock)", keywords: "open ministry ticker announcements countdown timer clock time section", run: () => chooseSection("ministry") },
-    { id: "graphics", title: "Open Broadcast graphics", hint: "The Graphics tab", keywords: "broadcast graphics lower third banner templates drawer", run: () => openGraphics() },
-    ...(graphicLive ? [{ id: "graphic-close", title: `Close the graphic (${graphicLive.name})`, keywords: "close graphic out animation hide", run: () => closeGraphic() }] : []),
-    { id: "shortcuts", title: "Keyboard shortcuts", hint: "See and change the keys", keywords: "keyboard shortcuts keys hotkeys", run: () => { setSettingsTab("shortcuts"); setSettingsPanel(true); } },
-    { id: "import-songs", title: "Import songs from a document", hint: "PDF, Word, PowerPoint, text and more", keywords: "import songs document pdf word docx powerpoint pptx odt rtf txt lyrics hymn file", run: () => { chooseSection("worship"); setTextTab("worship"); setSongImport(true); } },
-    { id: "settings", title: "Open Settings and Output", keywords: "settings output options preferences projector monitor", run: () => setSettingsPanel(true) },
+    { id: "auto", title: autoMode ? tr("ui.turnAutoModeOff") : tr("ui.turnAutoModeOn"), hint: tr("ui.detectedBibleReferencesGoOnTheScreen"), keywords: "auto mode automatic verse ai detect", run: () => setAutoMode(!autoMode) },
+    { id: "listen", title: ai.listening ? tr("ui.stopListening") : tr("ui.startListening"), hint: tr("ui.verseAi"), keywords: "verse ai microphone listen sermon speech", run: () => { if (ai.listening) ai.stop(); else void ai.start(); } },
+    { id: "clear", title: tr("ui.clearTheScreen"), hint: tr("ui.takeEverythingOff"), keywords: "clear remove take off empty", run: () => void handleClear() },
+    { id: "black", title: screen === "black" ? tr("ui.liftTheBlackScreen") : tr("ui.blackScreen"), hint: tr("ui.altB"), keywords: "black blank dark", run: () => toggleScreen("black") },
+    { id: "logo", title: screen === "logo" ? tr("ui.hideTheLogo") : tr("ui.showTheLogo"), keywords: "logo church", run: () => toggleScreen("logo") },
+    { id: "prevfirst", title: tr("ui.previewFirst"), hint: previewFirst ? tr("ui.onNow") : tr("ui.thingsWaitInPreviewUntilSendTo"), keywords: "preview first wait", run: () => patchLayout({ previewFirst: true }) },
+    { id: "straight", title: tr("ui.straightToScreen"), hint: !previewFirst ? tr("ui.onNow") : tr("ui.clicksAndSearchGoOnTheScreen"), keywords: "straight to screen live direct", run: () => patchLayout({ previewFirst: false }) },
+    { id: "scene-fullscreen", title: tr("ui.fullScreenWordsNoCamera"), hint: tr("ui.alt1"), keywords: "full screen fullscreen words bible song notes", run: () => void chooseScene("fullscreen") },
+    { id: "scene-lowerthird", title: tr("ui.lowerThirdWordsNoCamera"), hint: tr("ui.alt2"), keywords: "lower third bar words", run: () => void chooseScene("lower-third") },
+    { id: "scene-camera", title: tr("ui.cameraOnly"), hint: tr("ui.alt3"), keywords: "camera video webcam", run: () => void chooseScene("camera") },
+    { id: "scene-camera-lt", title: tr("ui.cameraLowerThird"), hint: tr("ui.alt4"), keywords: "camera lower third words video", run: () => void chooseScene("camera-lt") },
+    { id: "next", title: tr("ui.nextInSchedule"), hint: tr("ui.altN"), keywords: "next schedule item", run: () => projectNextItem() },
+    { id: "sec-bible", title: tr("ui.goToBible"), keywords: "open bible section", run: () => chooseSection("bible") },
+    { id: "sec-text", title: tr("ui.goToTextSongsAndNotes"), keywords: "open text songs lyrics worship section", run: () => chooseSection("worship") },
+    { id: "sec-media", title: tr("ui.goToMedia"), keywords: "open media pictures videos section", run: () => chooseSection("media") },
+    { id: "sec-docs", title: tr("ui.goToDocs"), keywords: "open docs documents section", run: () => chooseSection("docs") },
+    { id: "sec-ministry", title: tr("ui.goToMinistryTickerCountdownClock"), keywords: "open ministry ticker announcements countdown timer clock time section", run: () => chooseSection("ministry") },
+    { id: "graphics", title: tr("ui.openBroadcastGraphics"), hint: tr("ui.theGraphicsTab"), keywords: "broadcast graphics lower third banner templates drawer", run: () => openGraphics() },
+    ...(graphicLive ? [{ id: "graphic-close", title: tr("ui.closeTheGraphic", { name: graphicLive.name }), keywords: "close graphic out animation hide", run: () => closeGraphic() }] : []),
+    { id: "shortcuts", title: tr("ui.keyboardShortcuts"), hint: tr("ui.seeAndChangeTheKeys"), keywords: "keyboard shortcuts keys hotkeys", run: () => { setSettingsTab("shortcuts"); setSettingsPanel(true); } },
+    { id: "import-songs", title: tr("ui.importSongsFromADocument"), hint: tr("ui.pdfWordPowerpointTextAndMore"), keywords: "import songs document pdf word docx powerpoint pptx odt rtf txt lyrics hymn file", run: () => { chooseSection("worship"); setTextTab("worship"); setSongImport(true); } },
+    { id: "settings", title: tr("ui.openSettingsAndOutput"), keywords: "settings output options preferences projector monitor", run: () => setSettingsPanel(true) },
   ], [autoMode, setAutoMode, ai, handleClear, screen, toggleScreen, previewFirst, patchLayout, chooseScene, projectNextItem, chooseSection, graphicLive, closeGraphic, setTextTab]);
 
 
@@ -2322,11 +2326,11 @@ export default function StudioPage() {
       }
       const opened = await openProjector(feed, target);
       if (!opened.reused) trackStudioOutputOpened(feed, opened.monitorKey ? "screen" : "window");
-      const what = feed === "program" ? "Output" : feed === "alt" ? "Alternate output" : "Preview";
-      if (opened.reused) say(`${what} is already open${opened.monitorKey ? ` on ${opened.where}` : " in a window"}.`);
-      else say(opened.monitorKey ? `${what} is on ${opened.where}. Press Esc on it to close it.` : `${what} opened in a window.`);
+      const what = feed === "program" ? i18n.t("ui.output2") : feed === "alt" ? i18n.t("ui.alternateOutput") : i18n.t("ui.preview");
+      if (opened.reused) say(opened.monitorKey ? i18n.t("ui.isAlreadyOpenOn", { what, where: opened.where }) : i18n.t("ui.isAlreadyOpenInAWindow", { what }));
+      else say(opened.monitorKey ? i18n.t("ui.isOnPressEscOnItTo", { what, where: opened.where }) : i18n.t("ui.openedInAWindow", { what }));
     } catch (error) {
-      say(error instanceof Error ? error.message : "Couldn't open the output.", "error");
+      say(error instanceof Error ? error.message : i18n.t("ui.couldnTOpenTheOutput"), "error");
     } finally {
       setBusy(false);
     }
@@ -2364,7 +2368,7 @@ export default function StudioPage() {
       void pushCameraLive({ enabled: false, deviceId: cam.deviceId, layout: "hidden" }).then(() => handleClear());
     } else if (cam.enabled && cam.layout === "camera-only") {
       void pushCameraLive({ enabled: true, deviceId: cam.deviceId, layout: "camera-only" }).then((ok) => {
-        if (ok) say("The camera is on the screen.");
+        if (ok) say(i18n.t("ui.theCameraIsOnTheScreen"));
       });
     } else if (target) {
       void project(target);
@@ -2388,7 +2392,7 @@ export default function StudioPage() {
       case "graphics": openGraphics(); break;
       case "themes":
         if (lookModule) setThemeModal(true);
-        else say("Open the Bible or Text first, then choose a theme.");
+        else say(i18n.t("ui.openTheBibleOrTextFirstThen"));
         break;
       case "edit-theme": if (lookModule && currentTheme) void startEditTheme(currentTheme); break;
       case "new-song": chooseSection("worship"); setTextTab("worship"); setSongEdit("new"); break;
@@ -2414,7 +2418,7 @@ export default function StudioPage() {
       case "scene-camera-lt": void chooseScene("camera-lt"); break;
       case "queue-project":
         if (ai.queue[0]) void projectCandidate(ai.queue[0]);
-        else say("The Queue is empty.");
+        else say(i18n.t("ui.theQueueIsEmpty"));
         break;
       case "monitor-toggle": setPreviewTab((t) => (altOpen && t === "preview" ? "alternate" : "preview")); break;
       case "panel-verseai": setQuickOpen(false); setGraphicsOpen(false); break;
@@ -2600,7 +2604,7 @@ export default function StudioPage() {
           const c = candidateFromVerses(verses);
           if (c) {
             ai.addToQueue(c);
-            say(`${c.label} added to the Queue.`);
+            say(i18n.t("ui.addedToTheQueue", { label: c.label }));
           }
         }}
         onSchedule={(verses) => schedule(rangeSlideFor(verses))}
@@ -2812,20 +2816,20 @@ export default function StudioPage() {
 
 
   const tabs: Array<{ key: string; label: string; icon: typeof BookOpen; on: boolean; go: () => void }> = [
-    { key: "bible", label: "Bible", icon: BookOpen, on: view === "bible", go: () => chooseSection("bible") },
-    { key: "worship", label: "Worship", icon: Music, on: view === "worship", go: () => { chooseSection("worship"); setTextTab("worship"); } },
-    { key: "notes", label: "Notes", icon: FileText, on: view === "notes", go: () => { chooseSection("worship"); setTextTab("notes"); } },
-    { key: "media", label: "Media", icon: ImageIcon, on: view === "media", go: () => chooseSection("media") },
-    { key: "docs", label: "Docs", icon: FileText, on: view === "docs", go: () => chooseSection("docs") },
-    { key: "graphics", label: "Graphics", icon: Layers, on: false, go: () => setGraphicsOpen(true) },
-    { key: "ministry", label: "Ministry", icon: Megaphone, on: view === "ministry", go: () => chooseSection("ministry") },
+    { key: "bible", label: tr("ui.bible"), icon: BookOpen, on: view === "bible", go: () => chooseSection("bible") },
+    { key: "worship", label: tr("ui.worship"), icon: Music, on: view === "worship", go: () => { chooseSection("worship"); setTextTab("worship"); } },
+    { key: "notes", label: tr("ui.notes"), icon: FileText, on: view === "notes", go: () => { chooseSection("worship"); setTextTab("notes"); } },
+    { key: "media", label: tr("ui.media"), icon: ImageIcon, on: view === "media", go: () => chooseSection("media") },
+    { key: "docs", label: tr("ui.docs"), icon: FileText, on: view === "docs", go: () => chooseSection("docs") },
+    { key: "graphics", label: tr("ui.graphics"), icon: Layers, on: false, go: () => setGraphicsOpen(true) },
+    { key: "ministry", label: tr("ui.ministry"), icon: Megaphone, on: view === "ministry", go: () => chooseSection("ministry") },
   ];
 
   return (
     <div className={`studio st st2${immersive ? " studio--immersive" : ""}${screen !== "live" ? " is-screen-covered" : ""}`}>
       <header className="st-head">
         <div className="st-head__left">
-          <button type="button" className="st-back" onClick={goBack} title="Back to the app" aria-label="Back to the app">
+          <button type="button" className="st-back" onClick={goBack} title={tr("ui.backToTheApp")} aria-label={tr("ui.backToTheApp")}>
             <ArrowLeft size={16} />
           </button>
           <div className="st-brand">
@@ -2834,7 +2838,7 @@ export default function StudioPage() {
           </div>
         </div>
 
-        <nav className="st-nav" role="tablist" aria-label="Studio sections">
+        <nav className="st-nav" role="tablist" aria-label={tr("ui.studioSections")}>
           {tabs.map(({ key, label, icon: Icon, on, go }) => {
             const selected = graphicsOpen ? key === "graphics" : on;
             return (
@@ -2856,9 +2860,9 @@ export default function StudioPage() {
                 const r = e.currentTarget.getBoundingClientRect();
                 setOutputPop((cur) => (cur ? null : { x: Math.max(8, Math.min(window.innerWidth - 348, r.right - 340)), y: r.bottom + 6 }));
               }}
-              title={outputOpen ? `Output is on ${outputMonitorName || "a screen"}${altProjector ? `, alternate output on ${altProjector.where}` : ""}. Click for options.` : monitors.some((m) => !m.isControlScreen) ? "Send the Studio to the projector or TV" : "Open the output in a window you can drag to a projector"}
+              title={outputOpen ? (altProjector ? tr("ui.outputOnWithAlternate", { screen: outputMonitorName || tr("ui.aScreen"), alternate: altProjector.where }) : tr("ui.outputOnScreen", { screen: outputMonitorName || tr("ui.aScreen") })) : monitors.some((m) => !m.isControlScreen) ? tr("ui.sendTheStudioToTheProjectorOr") : tr("ui.openTheOutputInAWindowYou")}
             >
-              <span className={`st2-led${outputOpen ? " is-on" : ""}`} aria-hidden="true" /> <span className="st-headbtn__label">Projector</span>
+              <span className={`st2-led${outputOpen ? " is-on" : ""}`} aria-hidden="true" /> <span className="st-headbtn__label">{tr("ui.projector")}</span>
             </button>
             <button
               type="button"
@@ -2869,23 +2873,23 @@ export default function StudioPage() {
               }}
               aria-haspopup="menu"
               aria-expanded={Boolean(outputPop)}
-              aria-label="Choose the screen for the output"
-              title="Choose the screen"
+              aria-label={tr("ui.chooseTheScreenForTheOutput")}
+              title={tr("ui.chooseTheScreen")}
             >
               <ChevronDown size={14} />
             </button>
             {!outputHintSeen && !outputOpen && (
               <div className="st-outhint" role="note">
                 <span className="st-outhint__arrow" aria-hidden="true" />
-                <span className="st-outhint__text"><strong>Click to project</strong> Show the Studio on your projector or TV</span>
-                <button type="button" className="st-outhint__close" onClick={markOutputHintSeen} aria-label="Got it"><X size={13} /></button>
+                <span className="st-outhint__text"><strong>{tr("ui.clickToProject")}</strong> {tr("ui.showTheStudioOnYourProjectorOr")}</span>
+                <button type="button" className="st-outhint__close" onClick={markOutputHintSeen} aria-label={tr("ui.gotIt")}><X size={13} /></button>
               </div>
             )}
           </div>
-          <button type="button" className={`st-headbtn st-headbtn--icon st-headbtn--gear${outputOpen ? " has-output" : ""}`} onClick={() => setSettingsPanel(true)} title={outputOpen ? `Settings and Output (on ${outputMonitorName || "a screen"})` : "Settings and Output"} aria-label="Settings and Output">
+          <button type="button" className={`st-headbtn st-headbtn--icon st-headbtn--gear${outputOpen ? " has-output" : ""}`} onClick={() => setSettingsPanel(true)} title={outputOpen ? tr("ui.settingsAndOutputOn", { value: outputMonitorName || tr("ui.aScreen") }) : tr("ui.settingsAndOutput")} aria-label={tr("ui.settingsAndOutput")}>
             <SettingsIcon size={16} />
           </button>
-          <button type="button" className="st-headbtn st-headbtn--icon" onClick={() => void toggleImmersive()} title={immersive ? "Exit full screen (F11)" : "Full screen (F11)"} aria-label="Full screen">
+          <button type="button" className="st-headbtn st-headbtn--icon" onClick={() => void toggleImmersive()} title={immersive ? tr("ui.exitFullScreenF11") : tr("ui.fullScreenF11")} aria-label={tr("ui.fullScreen")}>
             {immersive ? <Minimize2 size={16} /> : <Maximize2 size={16} />}
           </button>
         </div>
@@ -2894,20 +2898,20 @@ export default function StudioPage() {
       {message && (
         <div className={`studio-message st-message${message.tone === "error" ? " is-error" : ""}`} role={message.tone === "error" ? "alert" : "status"}>
           {message.text}
-          <button type="button" className="studio-message__close" onClick={() => setMessage(null)} aria-label="Dismiss"><X size={13} /></button>
+          <button type="button" className="studio-message__close" onClick={() => setMessage(null)} aria-label={tr("ui.dismiss")}><X size={13} /></button>
         </div>
       )}
 
       {foundCard && graphicsOpen && (
         <div className="st-found" role="status">
           <div className="st-found__txt">
-            <strong>Verse found: {foundCard.label}</strong>
+            <strong>{tr("ui.verseFound")} {foundCard.label}</strong>
             {foundCard.snippet ? <span>{foundCard.snippet}</span> : null}
           </div>
           <div className="st-found__btns">
-            <button type="button" className="st-found__go" onClick={() => { const c = foundCard; setFoundCard(null); void projectCandidate(c); }}>Project</button>
-            <button type="button" onClick={() => { const c = foundCard; setFoundCard(null); void slideForReference(c).then((sl) => { if (sl) setPreviewSlide(sl); }); }}>Preview</button>
-            <button type="button" className="st-found__x" onClick={() => setFoundCard(null)} aria-label="Dismiss"><X size={13} /></button>
+            <button type="button" className="st-found__go" onClick={() => { const c = foundCard; setFoundCard(null); void projectCandidate(c); }}>{tr("ui.project")}</button>
+            <button type="button" onClick={() => { const c = foundCard; setFoundCard(null); void slideForReference(c).then((sl) => { if (sl) setPreviewSlide(sl); }); }}>{tr("ui.preview")}</button>
+            <button type="button" className="st-found__x" onClick={() => setFoundCard(null)} aria-label={tr("ui.dismiss")}><X size={13} /></button>
           </div>
         </div>
       )}
@@ -2916,14 +2920,14 @@ export default function StudioPage() {
         <div className="st2-lib" style={{ width: layout.libraryWidth }}>
           {graphicsOpen ? (
             <>
-              <div className="st2-panel__head"><strong>Broadcast graphics</strong></div>
+              <div className="st2-panel__head"><strong>{tr("ui.broadcastGraphics")}</strong></div>
               <BroadcastGraphicsDrawer live={graphicLive} onProject={projectGraphic} onClose={closeGraphic} editorHost={graphicEditor} onDraft={setGraphicDraft} showRef={showGraphicRef} />
             </>
           ) : workspace}
           <Splitter
             axis="x"
             edge="right"
-            label="Resize the library"
+            label={tr("ui.resizeTheLibrary")}
             onStart={() => { dragStart.current = layout.libraryWidth; }}
             onDrag={(d) => patchLayout({ libraryWidth: clamp(dragStart.current + d, 300, 620) })}
             onReset={() => patchLayout({ libraryWidth: DEFAULT_LAYOUT.libraryWidth })}
@@ -2975,11 +2979,11 @@ export default function StudioPage() {
                 pageScroll={pageScrollable ? { value: screenScroll, onChange: changeScreenScroll } : null}
                 canSchedule={Boolean(previewSlide ?? selectedSlide)}
                 onSchedule={() => schedule(previewSlide ?? selectedSlide)}
-                notice={liveCamera?.enabled && liveCamera.layout === "camera-only" ? "Camera only: the screen shows just the camera, no words." : ""}
+                notice={liveCamera?.enabled && liveCamera.layout === "camera-only" ? i18n.t("ui.cameraOnlyTheScreenShowsJustThe") : ""}
                 previewCam={{ enabled: camera.enabled, layout: camera.layout, stream: camera.stream }}
                 cameraCard={<SharedControls camera={camera} cameraHint={cameraHint} wordsOn={wordsOn} onCamera={setCameraOn} showToggle={false} />}
                 scenePicker={view === "media" || view === "docs"
-                  ? <ScenePicker fillLabel={view === "media" ? "Media" : "Document"} active={cameraShown ? (wordsOn ? null : "camera") : "fullscreen"} onChoose={(scene) => void chooseScene(scene)} />
+                  ? <ScenePicker fillLabel={view === "media" ? i18n.t("ui.media") : i18n.t("ui.document")} active={cameraShown ? (wordsOn ? null : "camera") : "fullscreen"} onChoose={(scene) => void chooseScene(scene)} />
                   : <ScenePicker active={activeScene} onChoose={(scene) => void chooseScene(scene)} />}
                 graphicLive={graphicLive}
                 onCloseGraphic={closeGraphic}
@@ -2993,10 +2997,10 @@ export default function StudioPage() {
 
           <div className={`st2-bottom${graphicsOpen || quickOpen ? " is-single" : vaiWide ? " is-single" : ""}`}>
             {graphicsOpen ? (
-              <section className="st2-panel st2-editor" aria-label="Graphic editor">
-                <header className="st2-panel__head"><strong>Graphic editor</strong></header>
+              <section className="st2-panel st2-editor" aria-label={tr("ui.graphicEditor")}>
+                <header className="st2-panel__head"><strong>{tr("ui.graphicEditor")}</strong></header>
                 <div className="st2-editor__host" ref={setGraphicEditor} />
-                {!graphicDraft && <div className="st-empty">Pick a graphic on the left to edit it here.</div>}
+                {!graphicDraft && <div className="st-empty">{tr("ui.pickAGraphicOnTheLeftTo")}</div>}
               </section>
             ) : quickOpen ? (
               <QuickEdits
@@ -3028,7 +3032,7 @@ export default function StudioPage() {
                     themes={lookThemes}
                     currentId={currentTheme?.id ?? ""}
                     mode={displayMode}
-                    forLabel={lookModule === "bible" ? "Bible" : lookModule === "worship" ? "Worship" : "Notes"}
+                    forLabel={lookModule === "bible" ? i18n.t("ui.bible") : lookModule === "worship" ? i18n.t("ui.worship") : i18n.t("ui.notes")}
                     sample={previewSlide && previewSlide.module === lookModule ? { text: previewSlide.text, reference: previewSlide.reference } : null}
                     onMore={() => setThemeModal(true)}
                     onEdit={(theme) => void startEditTheme(theme)}
@@ -3119,7 +3123,7 @@ export default function StudioPage() {
             onSave={() => {
               setSongEdit(null);
               void getAllSongs().then(setSongs).catch(() => undefined);
-              say("Song saved.");
+              say(i18n.t("ui.songSaved"));
             }}
           />
         </Suspense>
@@ -3130,7 +3134,7 @@ export default function StudioPage() {
             onClose={() => setSongImport(false)}
             onImported={() => {
               void getAllSongs().then(setSongs).catch(() => undefined);
-              say("Songs imported.");
+              say(i18n.t("ui.songsImported"));
             }}
           />
         </Suspense>
@@ -3143,7 +3147,7 @@ export default function StudioPage() {
             onSaved={(saved) => {
               setThemeEdit(null);
               // The saved theme is used right away (in Preview; the screen follows on Send to Screen).
-              if (lookModule) void themesApi.choose(lookModule, displayMode, saved.id).then(() => { themesApi.reload(); say("Theme saved and applied."); });
+              if (lookModule) void themesApi.choose(lookModule, displayMode, saved.id).then(() => { themesApi.reload(); say(i18n.t("ui.themeSavedAndApplied")); });
               else themesApi.reload();
             }}
           />
@@ -3155,7 +3159,7 @@ export default function StudioPage() {
           themes={lookThemes}
           currentId={currentTheme?.id ?? ""}
           mode={displayMode}
-          forLabel={lookModule === "bible" ? "Bible" : lookModule === "worship" ? "Worship" : "Notes"}
+          forLabel={lookModule === "bible" ? i18n.t("ui.bible") : lookModule === "worship" ? i18n.t("ui.worship") : i18n.t("ui.notes")}
           sample={previewSlide && previewSlide.module === lookModule ? { text: previewSlide.text, reference: previewSlide.reference } : null}
           onPick={(id) => void themesApi.choose(lookModule, displayMode, id)}
           onEdit={() => { setThemeModal(false); void startEditTheme(currentTheme); }}
@@ -3222,7 +3226,7 @@ export default function StudioPage() {
             ref={outputMenuRef}
             style={{ left: outputPop.x, top: outputPop.y }}
             role="dialog"
-            aria-label="Output settings"
+            aria-label={tr("ui.outputSettings")}
             onClick={(event) => {
               const target = event.target as HTMLElement;
               if (outputHelp && !target.closest(".st-outpop__help, .st-outpop__info")) setOutputHelp(null);
@@ -3237,53 +3241,53 @@ export default function StudioPage() {
             }}
           >
             <div className="st-outpop__heading">
-              <div className="st-outpop__title"><Monitor size={14} /> Output · projector or TV</div>
+              <div className="st-outpop__title"><Monitor size={14} /> {tr("ui.outputProjectorOrTv")}</div>
               <button
                 type="button"
                 className="st-outpop__info"
-                aria-label="About the output screen"
+                aria-label={tr("ui.aboutTheOutputScreen")}
                 aria-expanded={outputHelp === "output"}
                 aria-controls={outputHelp === "output" ? "st-output-help" : undefined}
-                title="About the output screen"
+                title={tr("ui.aboutTheOutputScreen")}
                 onClick={() => setOutputHelp((current) => current === "output" ? null : "output")}
               >
                 <Info size={14} />
               </button>
               {outputHelp === "output" && (
                 <div id="st-output-help" className="st-outpop__help" role="note">
-                  <p>{outputOpen ? `The output is on ${outputMonitorName || "a screen"}. Choose another screen, then move the output there.` : "Choose the screen that should show the presentation, then start the output."}</p>
-                  {monitors.length < 2 && <p>Only this screen was found. Connect a projector or TV with HDMI to see it here.</p>}
-                  <p>Press Esc on the output to close it, or D to check what it is receiving.</p>
+                  <p>{outputOpen ? tr("ui.theOutputIsOnChooseAnotherScreen", { value: outputMonitorName || tr("ui.aScreen") }) : tr("ui.chooseTheScreenThatShouldShowThe")}</p>
+                  {monitors.length < 2 && <p>{tr("ui.onlyThisScreenWasFoundConnectA")}</p>}
+                  <p>{tr("ui.pressEscOnTheOutputToClose")}</p>
                 </div>
               )}
             </div>
             <label className="st-outpop__field">
-              <span>Screen</span>
-              <select value={outPick} onChange={(e) => setOutPick(e.target.value)} disabled={busy} aria-label="Screen for the output">
+              <span>{tr("ui.screen")}</span>
+              <select value={outPick} onChange={(e) => setOutPick(e.target.value)} disabled={busy} aria-label={tr("ui.screenForTheOutput")}>
                 {monitors.map((m) => (
-                  <option key={m.key} value={m.key}>{monitorLabel(m)}{m.isControlScreen ? " (this screen)" : ""}</option>
+                  <option key={m.key} value={m.key}>{monitorLabel(m)}{m.isControlScreen ? ` ${tr("ui.thisScreen")}` : ""}</option>
                 ))}
-                <option value="window">New window (drag it to any screen)</option>
+                <option value="window">{tr("ui.newWindowDragItToAnyScreen")}</option>
               </select>
             </label>
             <div className="st-outpop__btns">
               <button type="button" className="st-outpop__go" disabled={busy || !outPick} onClick={() => { setOutputPop(null); void openProjectorOn("program", outPick); }}>
-                <Monitor size={14} /> <span>{outputOpen ? "Move output" : "Start output"}</span>
+                <Monitor size={14} /> <span>{outputOpen ? tr("ui.moveOutput") : tr("ui.startOutput")}</span>
               </button>
-              <button type="button" className="st-outpop__stopbtn" disabled={!outputOpen || busy} onClick={() => { setOutputPop(null); void handleCloseOutput("program"); }} title={outputOpen ? "Close the output screen" : "No output is open"}>
-                <X size={14} /> <span>Stop output</span>
+              <button type="button" className="st-outpop__stopbtn" disabled={!outputOpen || busy} onClick={() => { setOutputPop(null); void handleCloseOutput("program"); }} title={outputOpen ? tr("ui.closeTheOutputScreen") : tr("ui.noOutputIsOpen")}>
+                <X size={14} /> <span>{tr("ui.stopOutput")}</span>
               </button>
             </div>
             <div className="studio-menu__divider" />
             <div className="st-outpop__heading">
-              <div className="st-outpop__title"><MonitorPlay size={14} /> Alternate output {!canUseAlternateOutput && <span className="st-outpop__pro">PRO</span>}</div>
+              <div className="st-outpop__title"><MonitorPlay size={14} /> {tr("ui.alternateOutput")} {!canUseAlternateOutput && <span className="st-outpop__pro">PRO</span>}</div>
               <button
                 type="button"
                 className="st-outpop__info"
-                aria-label="About the alternate output"
+                aria-label={tr("ui.aboutTheAlternateOutput")}
                 aria-expanded={outputHelp === "alternate"}
                 aria-controls={outputHelp === "alternate" ? "st-alternate-help" : undefined}
-                title="About the alternate output"
+                title={tr("ui.aboutTheAlternateOutput")}
                 onClick={() => setOutputHelp((current) => current === "alternate" ? null : "alternate")}
               >
                 <Info size={14} />
@@ -3291,32 +3295,32 @@ export default function StudioPage() {
               {outputHelp === "alternate" && (
                 <div id="st-alternate-help" className="st-outpop__help" role="note">
                   <p>{altProjector
-                    ? `On ${altProjector.where}: the same item, with the words as ${altLook === "lower-third" ? "a lower third" : "full screen"}.`
-                    : "A second screen shows the same item in its own look. For example, use a lower third for the live stream while the main screen shows full screen."}</p>
-                  {!canUseAlternateOutput && <p>Alternate outputs are included with Pro and trial access.</p>}
+                    ? tr("ui.onTheSameItemWithTheWords", { where: altProjector.where, value: altLook === "lower-third" ? tr("ui.aLowerThird") : tr("ui.fullScreen3") })
+                    : tr("ui.aSecondScreenShowsTheSameItem")}</p>
+                  {!canUseAlternateOutput && <p>{tr("ui.alternateOutputsAreIncludedWithProAnd")}</p>}
                   <p className={liveCamera?.enabled && !cameraRelayStatus.ok ? "is-warning" : ""}>
                     {liveCamera?.enabled
-                      ? `Camera to the screen: ${cameraRelayStatus.ok ? "sending" : cameraRelayStatus.text}.`
-                      : "Camera is not live. Turn it on and press Go Live to show it on the output."}
+                      ? tr("ui.cameraToTheScreen", { value: cameraRelayStatus.ok ? tr("ui.sendingState") : cameraRelayStatus.text })
+                      : tr("ui.cameraIsNotLiveTurnItOn")}
                   </p>
                 </div>
               )}
             </div>
             <div className="st-outpop__row">
               <label className="st-outpop__field">
-                <span>Words</span>
-                <select value={altLook} disabled={!canUseAlternateOutput} onChange={(e) => setAltLook(e.target.value === "fullscreen" ? "fullscreen" : "lower-third")} aria-label="Look of the words on the alternate output">
-                  <option value="lower-third">Lower third</option>
-                  <option value="fullscreen">Full screen</option>
+                <span>{tr("ui.words")}</span>
+                <select value={altLook} disabled={!canUseAlternateOutput} onChange={(e) => setAltLook(e.target.value === "fullscreen" ? "fullscreen" : "lower-third")} aria-label={tr("ui.lookOfTheWordsOnTheAlternate")}>
+                  <option value="lower-third">{tr("ui.lowerThird2")}</option>
+                  <option value="fullscreen">{tr("ui.fullScreen")}</option>
                 </select>
               </label>
               <label className="st-outpop__field">
-                <span>Screen</span>
-                <select value={altPick} onChange={(e) => setAltPick(e.target.value)} disabled={!canUseAlternateOutput || busy} aria-label="Screen for the alternate output">
+                <span>{tr("ui.screen")}</span>
+                <select value={altPick} onChange={(e) => setAltPick(e.target.value)} disabled={!canUseAlternateOutput || busy} aria-label={tr("ui.screenForTheAlternateOutput")}>
                   {monitors.map((m) => (
-                    <option key={m.key} value={m.key}>{monitorLabel(m)}{m.isControlScreen ? " (this screen)" : ""}{projectorList.some((p) => p.feed === "program" && p.monitorKey === m.key) ? " (Output)" : ""}</option>
+                    <option key={m.key} value={m.key}>{monitorLabel(m)}{m.isControlScreen ? ` ${tr("ui.thisScreen")}` : ""}{projectorList.some((p) => p.feed === "program" && p.monitorKey === m.key) ? ` ${tr("ui.output")}` : ""}</option>
                   ))}
-                  <option value="window">New window</option>
+                  <option value="window">{tr("ui.newWindow")}</option>
                 </select>
               </label>
             </div>
@@ -3326,22 +3330,22 @@ export default function StudioPage() {
                 setOutputPop(null);
                 void openProjectorOn("alt", altPick);
               }}>
-                {canUseAlternateOutput ? <MonitorPlay size={14} /> : <Lock size={14} />} <span>{canUseAlternateOutput ? (altOpen ? "Move here" : "Start alternate") : "Unlock Pro"}</span>
+                {canUseAlternateOutput ? <MonitorPlay size={14} /> : <Lock size={14} />} <span>{canUseAlternateOutput ? (altOpen ? tr("ui.moveHere") : tr("ui.startAlternate")) : tr("ui.unlockPro")}</span>
               </button>
-              <button type="button" className="st-outpop__stopbtn" disabled={!altOpen || busy} onClick={() => { setOutputPop(null); void handleCloseOutput("alt"); }} title={altOpen ? "Close the alternate output" : "No alternate output is open"}>
-                <X size={14} /> <span>Stop</span>
+              <button type="button" className="st-outpop__stopbtn" disabled={!altOpen || busy} onClick={() => { setOutputPop(null); void handleCloseOutput("alt"); }} title={altOpen ? tr("ui.closeTheAlternateOutput") : tr("ui.noAlternateOutputIsOpen")}>
+                <X size={14} /> <span>{tr("ui.stop")}</span>
               </button>
             </div>
             <div className="studio-menu__divider" />
             <button type="button" className="st-outpop__share" onClick={() => { setOutputPop(null); setSettingsTab("general"); setSettingsFocus(undefined); setSettingsPanel(true); }}>
-              <Wifi size={14} /> <span>Share over Wi-Fi…</span>
+              <Wifi size={14} /> <span>{tr("ui.shareOverWiFi")}</span>
             </button>
           </div>
         </>
       )}
 
       {menu && (() => {
-        const feedName = menu.feed === "program" ? "Main output" : menu.feed === "alt" ? "Alternate output" : "Preview";
+        const feedName = menu.feed === "program" ? i18n.t("ui.mainOutput") : menu.feed === "alt" ? i18n.t("ui.alternateOutput") : i18n.t("ui.preview");
         const open = projectorList.filter((p) => p.feed === menu.feed);
         return (
           <>
@@ -3349,22 +3353,22 @@ export default function StudioPage() {
             <div className="studio-menu" style={{ left: menu.x, top: menu.y }} role="menu">
               <div className="studio-menu__item studio-menu__item--sub" role="menuitem" aria-haspopup="menu" tabIndex={0}>
                 {menu.feed === "program" ? <Monitor size={14} /> : menu.feed === "alt" ? <MonitorPlay size={14} /> : <Eye size={14} />}
-                <span>Open {feedName} on a screen</span>
+                <span>{tr("ui.open")} {feedName} {tr("ui.onAScreen")}</span>
                 <ChevronRight size={14} />
                 <div className="studio-menu studio-menu--flyout" role="menu">
                   {monitors.map((m) => {
                     const here = open.some((p) => p.monitorKey === m.key);
                     return (
                       <button key={m.key} type="button" role="menuitem" disabled={busy} onClick={() => void openProjectorOn(menu.feed, m.key)}>
-                        <span>{monitorLabel(m)}{m.isControlScreen ? " (this screen)" : ""}</span>
+                        <span>{monitorLabel(m)}{m.isControlScreen ? ` ${tr("ui.thisScreen")}` : ""}</span>
                         {here && <Check size={14} />}
                       </button>
                     );
                   })}
-                  {monitors.length === 0 && <div className="studio-menu__empty">No screens found</div>}
+                  {monitors.length === 0 && <div className="studio-menu__empty">{tr("ui.noScreensFound")}</div>}
                   <div className="studio-menu__divider" />
                   <button type="button" role="menuitem" disabled={busy} onClick={() => void openProjectorOn(menu.feed, "window")}>
-                    <span>New window</span>
+                    <span>{tr("ui.newWindow")}</span>
                   </button>
                 </div>
               </div>
@@ -3373,7 +3377,7 @@ export default function StudioPage() {
                   <div className="studio-menu__divider" />
                   {open.map((p) => (
                     <button key={p.label} type="button" role="menuitem" onClick={() => { setMenu(null); if (p.feed === "program") closingOutputRef.current = true; void closeProjector(p.label); }}>
-                      <X size={14} /> <span>Close {feedName} ({p.where})</span>
+                      <X size={14} /> <span>{tr("ui.close")} {feedName} ({p.where})</span>
                     </button>
                   ))}
                 </>
@@ -3381,21 +3385,21 @@ export default function StudioPage() {
               <div className="studio-menu__divider" />
               {menu.feed === "preview" && (
                 <button type="button" role="menuitem" disabled={!previewSlide} onClick={() => { setMenu(null); void project(previewSlide); }}>
-                  <Play size={14} /> <span>Go Live</span>
+                  <Play size={14} /> <span>{tr("ui.goLive")}</span>
                 </button>
               )}
               <button type="button" role="menuitem" onClick={() => { setMenu(null); toggleScreen("black"); }}>
-                <Square size={14} /> <span>{screen === "black" ? "Show content again" : "Black screen"}</span>
+                <Square size={14} /> <span>{screen === "black" ? tr("ui.showContentAgain") : tr("ui.blackScreen")}</span>
               </button>
               <button type="button" role="menuitem" onClick={() => { setMenu(null); toggleScreen("logo"); }}>
-                <Sun size={14} /> <span>{screen === "logo" ? "Hide logo" : "Show logo"}</span>
+                <Sun size={14} /> <span>{screen === "logo" ? tr("ui.hideLogo") : tr("ui.showLogo")}</span>
               </button>
               <button type="button" role="menuitem" onClick={() => { setMenu(null); void handleClear(); }}>
-                <MonitorOff size={14} /> <span>Clear screen</span>
+                <MonitorOff size={14} /> <span>{tr("ui.clearScreen")}</span>
               </button>
               <div className="studio-menu__divider" />
               <button type="button" role="menuitem" onClick={() => { setMenu(null); setSettingsPanel(true); }}>
-                <Wifi size={14} /> <span>Share over Wi-Fi…</span>
+                <Wifi size={14} /> <span>{tr("ui.shareOverWiFi")}</span>
               </button>
             </div>
           </>

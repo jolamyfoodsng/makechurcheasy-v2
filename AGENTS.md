@@ -27,6 +27,7 @@ When referring to in-person spaces, church venues, or physical displays:
 > [!IMPORTANT]
 > **Read [`desktop/docs/DESIGN_SYSTEM.md`](desktop/docs/DESIGN_SYSTEM.md) before building or changing any UI** — app screens, dialogs, banners, the dock, the dashboard, web pages, docs pages or emails. It is the single source of truth and overrides `docs/DESIGN.md` and `docs/COMPONENT_LIBRARY.md`.
 
+- **Always get design inspiration from Open UI first.** Before designing, building or restyling any UI, follow [`.claude/skills/openui-inspiration/SKILL.md`](.claude/skills/openui-inspiration/SKILL.md): search the library, open two or three real examples, and tell the user which ones you used. Take ideas only; the design system decides colours, fonts and components.
 - Use the app's CSS tokens (`var(--surface)`, `var(--text-secondary)`, `var(--border)`, `var(--primary)` …) — never hard-coded colours, fonts or Tailwind classes. Users change dark/light mode, the accent colour and the interface font in Settings → Appearance, and new UI must follow those choices.
 - Reuse the shared components (`ModalDialog` for every dialog, `.app-btn`, `.app-banner`, `.app-surface`, `NativeIcons`) instead of inventing new styles.
 - The dashboard and website (`dashboard/`) use two fonts only: Open Sans for text (`var(--font-sans)`) and Sora for headings (`var(--font-heading)`). Never add another; `npm run check:fonts` in `dashboard/` blocks it, including in builds.

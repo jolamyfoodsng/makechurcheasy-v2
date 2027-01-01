@@ -1,3 +1,7 @@
+/* Montserrat Black and Anton, used by the templates. */
+@import url("/fonts/google/google-fonts.css");
+@import url("/fonts/countdown-fonts.css");
+
 /* The church screen itself. Its colours are the church's own content, not the app's look. */
 .mvs-frame {
   position: relative;
@@ -10,6 +14,7 @@
 .mvs-stage {
   position: absolute;
   inset: 0 auto auto 0;
+  overflow: hidden;
   transform-origin: 0 0;
 }
 
@@ -30,6 +35,10 @@
   touch-action: none;
 }
 
+.mvs-item--locked { cursor: default; }
+.mvs-item__inner { width: 100%; height: 100%; pointer-events: none; }
+.mvs-picture { width: 100%; height: 100%; overflow: hidden; pointer-events: none; }
+.mvs-cut { position: absolute; inset: 0; pointer-events: none; }
 .mvs-item--live:hover { outline: 4px dashed var(--primary-soft-border); }
 .mvs-item--live:focus-visible { outline: 6px solid var(--primary); }
 
@@ -49,12 +58,19 @@
   width: 100%;
   height: 100%;
   overflow: hidden;
-  line-height: 1.25;
   white-space: pre-line;
   overflow-wrap: anywhere;
   pointer-events: none;
 }
 
+.mvs-words p { min-height: 0.45em; margin: 0; }
+.mvs-words--center p { text-wrap: balance; }
+.mvs-words em { font-style: normal; }
+.mvs-words--top { align-items: flex-start; }
+.mvs-camera { position: relative; overflow: hidden; }
+.mvs-camera img { width: 100%; height: 100%; object-fit: cover; }
+.mvs-camera__border { position: absolute; inset: 0; }
+.mvs-camera span { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; gap: 16px; color: #ffffff; font-size: 40px; font-weight: 600; opacity: 0.85; }
 .mvs-words--left { justify-content: flex-start; text-align: left; }
 .mvs-words--center { justify-content: center; text-align: center; }
 .mvs-words--right { justify-content: flex-end; text-align: right; }

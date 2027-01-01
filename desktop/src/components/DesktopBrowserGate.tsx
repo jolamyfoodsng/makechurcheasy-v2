@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import LoadingScreen from "./LoadingScreen";
 
@@ -86,6 +88,7 @@ function FullscreenMessage({
 }
 
 export default function DesktopBrowserGate({ children }: { children: ReactNode }) {
+  const { t: tr } = useTranslation();
   const [status, setStatus] = useState<GateStatus>(() => (isTauriWindow() ? "allowed" : "checking"));
 
   const refreshStatus = useCallback(async () => {
@@ -122,18 +125,18 @@ export default function DesktopBrowserGate({ children }: { children: ReactNode }
     return (
       <LoadingScreen
         variant="fullscreen"
-        label="Connecting to MakeChurchEazy…"
-        sublabel="Waiting for the local desktop session…"
+        label={tr("ui.connectingToMakechurcheazy")}
+        sublabel={i18n.t("ui.waitingForTheLocalDesktopSession")}
       />
     );
   }
 
   return (
     <FullscreenMessage
-      title="Authentication Required"
-      description="Please open the MakeChurchEazy desktop app and log in first."
-      actionLabel="Refresh"
-      hint="This page will start working again after the desktop app restores the local session."
+      title={tr("ui.authenticationRequired")}
+      description={tr("ui.pleaseOpenTheMakechurcheazyDesktopAppAnd")}
+      actionLabel={i18n.t("ui.refresh")}
+      hint={tr("ui.thisPageWillStartWorkingAgainAfter")}
     />
   );
 }

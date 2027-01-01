@@ -9,6 +9,8 @@
  * forcedUpdateStartedAt timestamp stored in localStorage.
  */
 
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useState, useCallback, useEffect } from "react";
 import type { DownloadProgress } from "../services/updateService";
 import { exit } from "@tauri-apps/plugin-process";
@@ -36,17 +38,17 @@ type UpdateStatus = "prompt" | "downloading" | "installing" | "relaunching" | "e
 // ── Formatting helpers ─────────────────────────────────────────────────────
 
 function formatCountdownPrecise(hours: number): string {
-  if (hours <= 0) return "Update required now";
+  if (hours <= 0) return i18n.t("ui.updateRequiredNow");
   if (hours >= 24) {
     // floor, not round: rounding turned 11 days 23.6h into "11 days 24h".
     const d = Math.floor(hours / 24);
     const h = Math.floor(hours % 24);
-    return `${d} day${d === 1 ? "" : "s"}${h > 0 ? ` ${h}h` : ""} remaining`;
+    return `${i18n.t("ui.nDaysLeft", { count: d })}${h > 0 ? ` · ${h}h` : ""}`;
   }
   if (hours >= 1) {
     const h = Math.floor(hours);
     const m = Math.floor((hours - h) * 60);
-    return `${h}h${m > 0 ? ` ${m}m` : ""} remaining`;
+    return i18n.t("ui.hRemaining", { h, value: m > 0 ? ` ${m}m` : "" });
   }
   const m = Math.max(1, Math.ceil(hours * 60));
   return `${m}m remaining`;
@@ -61,13 +63,14 @@ function formatBytes(bytes: number): string {
 }
 
 function lockTypeLabel(lockType: LockType | null): string {
-  if (lockType === "emergency-lock") return "Emergency Maintenance";
-  return "Update Required";
+  if (lockType === "emergency-lock") return i18n.t("ui.emergencyMaintenance");
+  return i18n.t("ui.updateRequired");
 }
 
 // ── Component ──────────────────────────────────────────────────────────────
 
 export default function ForcedUpdateOverlay({ state, onDismiss, onRefresh, isDock, finalDay = false }: ForcedUpdateOverlayProps) {
+  const { t: tr } = useTranslation();
   const [status, setStatus] = useState<UpdateStatus>("prompt");
   const [progress, setProgress] = useState<DownloadProgress>({
     contentLength: 0,
@@ -139,7 +142,7 @@ export default function ForcedUpdateOverlay({ state, onDismiss, onRefresh, isDoc
     } catch (err: any) {
       console.error("[ForcedUpdate] Update failed:", err);
       // Stay in the app and say what went wrong; the user can try again.
-      setErrorMsg(err?.message || "The update could not be installed. Please try again.");
+      setErrorMsg(err?.message || i18n.t("ui.theUpdateCouldNotBeInstalledPlease"));
       setStatus("error");
     }
   }, [state.downloadUrl]);
@@ -175,25 +178,25 @@ export default function ForcedUpdateOverlay({ state, onDismiss, onRefresh, isDoc
   const isBusy = status === "downloading" || status === "installing" || status === "relaunching";
 
   const statusLabel: Record<UpdateStatus, string> = {
-    prompt: "Update Required",
+    prompt: i18n.t("ui.updateRequired"),
     downloading: "Downloading...",
     installing: "Installing...",
     relaunching: "Relaunching...",
-    error: "Update Failed",
+    error: i18n.t("ui.updateFailed2"),
   };
 
   const eyebrow = isDock
-    ? (isBlocked ? "Dock Blocked" : lockTypeLabel(state.lockType))
+    ? (isBlocked ? i18n.t("ui.dockBlocked") : lockTypeLabel(state.lockType))
     : finalDay && !isBlocked && !isEmergency
-      ? "Final day to update"
+      ? i18n.t("ui.finalDayToUpdate")
       : lockTypeLabel(state.lockType);
 
   const title = isDock
-    ? (isBlocked ? "Dock Blocked" : statusLabel[status])
+    ? (isBlocked ? i18n.t("ui.dockBlocked") : statusLabel[status])
     : isBlocked
-      ? isEmergency ? "Emergency Lock Active" : "App Locked"
+      ? isEmergency ? i18n.t("ui.emergencyLockActive") : i18n.t("ui.appLocked")
       : isEmergency
-        ? "Emergency Maintenance Scheduled"
+        ? i18n.t("ui.emergencyMaintenanceScheduled")
         : statusLabel[status];
 
   const icon = isBlocked
@@ -206,43 +209,43 @@ export default function ForcedUpdateOverlay({ state, onDismiss, onRefresh, isDoc
 
   const message = isDock
     ? isBlocked
-      ? "This has been blocked because you need to update the app. Please open MakeChurchEazy on this computer to update."
-      : "A new version of MakeChurchEazy is required. Please open MakeChurchEazy on this computer to update before the deadline."
+      ? i18n.t("ui.thisHasBeenBlockedBecauseYouNeed")
+      : i18n.t("ui.aNewVersionOfMakechurcheazyIsRequired")
     : isEmergency
       ? state.updateMessage
       : state.updateMessage ||
-        `A new version of MakeChurchEazy is required. Your version is v${state.currentVersion}. Update to v${state.requiredVersion} or later to continue.`;
+        i18n.t("ui.aNewVersionOfMakechurcheazyIsRequired2", { currentVersion: state.currentVersion, requiredVersion: state.requiredVersion });
 
   const extra = (
     <>
       {status === "prompt" && !isEmergency && state.requiredVersion ? (
         <ModalFacts
           rows={[
-            { label: "Your version", value: `v${state.currentVersion}` },
-            { label: "Required version", value: `v${state.requiredVersion}` },
+            { label: tr("ui.yourVersion"), value: `v${state.currentVersion}` },
+            { label: tr("ui.requiredVersion"), value: `v${state.requiredVersion}` },
           ]}
         />
       ) : null}
       {status === "prompt" && !isDock && finalDay && !isBlocked && !isEmergency ? (
         <ModalNotice tone="danger" icon={<AlertCircle size={14} />}>
-          This is the last day. Update MakeChurchEazy now so you are not locked out.
+          {tr("ui.thisIsTheLastDayUpdateMakechurcheazy")}
         </ModalNotice>
       ) : null}
       {status === "prompt" && !isDock && isBlocked ? (
         <ModalNotice tone="danger" icon={<AlertCircle size={14} />}>
           {isEmergency
-            ? "Emergency lock is active. Access will remain restricted until your administrator disables it."
-            : "Grace period has expired. You must update to continue using the app."}
+            ? tr("ui.emergencyLockIsActiveAccessWillRemain")
+            : tr("ui.gracePeriodHasExpiredYouMustUpdate")}
         </ModalNotice>
       ) : null}
       {status === "downloading" ? (
         <ModalProgress
-          label={state.requiredVersion ? `MakeChurchEazy v${state.requiredVersion}` : "Update"}
+          label={state.requiredVersion ? tr("ui.makechurcheazyV", { requiredVersion: state.requiredVersion }) : tr("ui.update")}
           value={`${percentComplete}% · ${formatBytes(progress.downloaded)} / ${formatBytes(progress.contentLength)}`}
           percent={percentComplete}
         />
       ) : null}
-      {status === "installing" ? <ModalProgress label="Installing update..." value="" percent={100} /> : null}
+      {status === "installing" ? <ModalProgress label={tr("ui.installingUpdate2")} value="" percent={100} /> : null}
       {status === "error" ? (
         <ModalNotice tone="danger" icon={<AlertCircle size={14} />}>{errorMsg}</ModalNotice>
       ) : null}
@@ -253,27 +256,27 @@ export default function ForcedUpdateOverlay({ state, onDismiss, onRefresh, isDoc
   if (isDock) {
     if (onDismiss && !isBlocked) {
       // Until the last 30 minutes the dock can be used; the reminder returns later.
-      actions.push({ label: "Close for now", variant: "ghost", onClick: onDismiss });
+      actions.push({ label: tr("ui.closeForNow"), variant: "ghost", onClick: onDismiss });
     }
     actions.push({
-      label: dockRefreshing ? "Refreshing…" : "I Updated, Refresh",
+      label: dockRefreshing ? tr("ui.refreshing") : tr("ui.iUpdatedRefresh"),
       variant: "primary",
       icon: <RefreshCw size={14} />,
       disabled: dockRefreshing,
       onClick: () => void handleDockRefresh(),
     });
   } else if (status === "prompt") {
-    if (isBlocked) actions.push({ label: "Quit App", variant: "ghost", onClick: () => void handleQuit() });
+    if (isBlocked) actions.push({ label: tr("ui.quitApp"), variant: "ghost", onClick: () => void handleQuit() });
     if (showCountdown && onDismiss) {
-      actions.push({ label: isEmergency ? "Learn More Later" : "Remind Me Later", variant: "ghost", onClick: onDismiss });
+      actions.push({ label: isEmergency ? tr("ui.learnMoreLater") : tr("ui.remindMeLater2"), variant: "ghost", onClick: onDismiss });
     }
     actions.push(
       isEmergency
-        ? { label: "Support", variant: "primary", onClick: handleSupport }
-        : { label: "Update Now", variant: "primary", autoFocus: true, icon: <Download size={14} />, onClick: () => void handleUpdate() },
+        ? { label: tr("ui.support"), variant: "primary", onClick: handleSupport }
+        : { label: tr("ui.updateNow2"), variant: "primary", autoFocus: true, icon: <Download size={14} />, onClick: () => void handleUpdate() },
     );
   } else if (status === "error") {
-    actions.push({ label: "Try Again", variant: "primary", autoFocus: true, icon: <RefreshCw size={14} />, onClick: handleRetry });
+    actions.push({ label: tr("ui.tryAgain2"), variant: "primary", autoFocus: true, icon: <RefreshCw size={14} />, onClick: handleRetry });
   }
 
   return (
@@ -287,16 +290,16 @@ export default function ForcedUpdateOverlay({ state, onDismiss, onRefresh, isDoc
       extra={extra}
       hint={
         status === "prompt" && showCountdown
-          ? `The app will be locked in ${formatCountdownPrecise(hoursRemaining!)}. Update before then to avoid disruption.`
+          ? tr("ui.theAppWillBeLockedInUpdate", { value: formatCountdownPrecise(hoursRemaining!) })
           : status === "relaunching"
-            ? "Restarting MakeChurchEazy..."
+            ? tr("ui.restartingMakechurcheazy")
             : undefined
       }
       actions={actions}
       width={460}
       zIndex={99999}
     >
-      {state.requiredVersion ? <p className="mce-modal__subtle">v{state.requiredVersion} is required</p> : null}
+      {state.requiredVersion ? <p className="mce-modal__subtle">v{state.requiredVersion} {tr("ui.isRequired")}</p> : null}
       {status === "prompt" && message ? <p>{message}</p> : null}
     </ModalDialog>
   );

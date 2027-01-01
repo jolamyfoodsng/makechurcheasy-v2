@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   useUpdateDownload,
   updateDownloadManager,
@@ -13,6 +14,7 @@ function formatBytes(bytes: number): string {
 }
 
 export default function UpdateDownloadingBanner() {
+  const { t: tr } = useTranslation();
   const { status, progress, version, isModalVisible, readyBannerDismissed } = useUpdateDownload();
 
   if (status === "ready" && !isModalVisible && !readyBannerDismissed) {
@@ -21,15 +23,15 @@ export default function UpdateDownloadingBanner() {
         className="update-downloading-banner update-downloading-banner--ready"
         role="status"
         aria-live="polite"
-        aria-label="Software update ready to install"
+        aria-label={tr("ui.softwareUpdateReadyToInstall")}
       >
         <div className="update-downloading-banner__row">
           <div className="update-downloading-banner__info">
             <CheckCircle2 size={16} className="update-downloading-banner__ready-icon" />
             <div className="update-downloading-banner__text">
-              <span>Update {version ? `v${version}` : ""} is ready.</span>
+              <span>{tr("ui.update")} {version ? `v${version}` : ""} {tr("ui.isReady")}</span>
               <span className="update-downloading-banner__bytes">
-                · Restart when convenient — it also installs when you close the app.
+                {tr("ui.restartWhenConvenientItAlsoInstallsWhen")}
               </span>
             </div>
           </div>
@@ -39,18 +41,18 @@ export default function UpdateDownloadingBanner() {
               type="button"
               className="update-downloading-banner__btn update-downloading-banner__btn--primary"
               onClick={() => void updateDownloadManager.installNow()}
-              title="Install the update and restart MakeChurchEazy"
+              title={tr("ui.installTheUpdateAndRestartMakechurcheazy")}
             >
               <RotateCw size={14} />
-              <span>Restart Now</span>
+              <span>{tr("ui.restartNow2")}</span>
             </button>
             <button
               type="button"
               className="update-downloading-banner__btn"
               onClick={() => updateDownloadManager.dismissReadyBanner()}
-              title="Install when I close MakeChurchEazy"
+              title={tr("ui.installWhenICloseMakechurcheazy")}
             >
-              <span>Later</span>
+              <span>{tr("ui.later")}</span>
             </button>
           </div>
         </div>
@@ -77,7 +79,7 @@ export default function UpdateDownloadingBanner() {
       className="update-downloading-banner"
       role="status"
       aria-live="polite"
-      aria-label="Software update download in progress"
+      aria-label={tr("ui.softwareUpdateDownloadInProgress")}
     >
       <div className="update-downloading-banner__row">
         <div className="update-downloading-banner__info">
@@ -86,16 +88,16 @@ export default function UpdateDownloadingBanner() {
             <span>
               {isDownloading && (
                 <>
-                  Downloading update {version ? `v${version}` : ""}...
+                  {tr("ui.downloadingUpdate3")} {version ? `v${version}` : ""}...
                   {progress.percent > 0 ? ` (${progress.percent}%)` : ""}
                 </>
               )}
-              {isInstalling && <>Installing update...</>}
-              {isRelaunching && <>Restarting MakeChurchEazy...</>}
+              {isInstalling && <>{tr("ui.installingUpdate2")}</>}
+              {isRelaunching && <>{tr("ui.restartingMakechurcheazy")}</>}
             </span>
             {isDownloading && progress.contentLength > 0 && (
               <span className="update-downloading-banner__bytes">
-                · {formatBytes(progress.downloaded)} of {formatBytes(progress.contentLength)}
+                · {formatBytes(progress.downloaded)} {tr("ui.of")} {formatBytes(progress.contentLength)}
               </span>
             )}
           </div>
@@ -106,9 +108,9 @@ export default function UpdateDownloadingBanner() {
             type="button"
             className="update-downloading-banner__btn"
             onClick={() => updateDownloadManager.openModal()}
-            title="Open update details"
+            title={tr("ui.openUpdateDetails")}
           >
-            <span>View Details</span>
+            <span>{tr("ui.viewDetails")}</span>
             <ArrowUpRight size={14} />
           </button>
         </div>

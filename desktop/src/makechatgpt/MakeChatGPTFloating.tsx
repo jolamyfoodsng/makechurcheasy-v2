@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import {
   useEffect,
   useRef,
@@ -21,6 +22,7 @@ import { updateSettings } from "../multiview/mvStore";
 import "./makeChatGPT.css";
 
 export default function MakeChatGPTFloating() {
+  const { t: tr } = useTranslation();
   const [isTranscribing, setIsTranscribing] = useState(false);
   const [contextMenuOpen, setContextMenuOpen] = useState(false);
   const dragStateRef = useRef<{
@@ -161,8 +163,8 @@ export default function MakeChatGPTFloating() {
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        aria-label={isTranscribing ? "Open MakeChurchEazy — transcription active" : "Open MakeChurchEazy"}
-        title={isTranscribing ? "MakeChurchEazy — transcription active" : "Open MakeChurchEazy"}
+        aria-label={isTranscribing ? tr("ui.openMakechurcheazyTranscriptionActive") : tr("ui.openMakechurcheazy")}
+        title={isTranscribing ? tr("ui.makechurcheazyTranscriptionActive") : tr("ui.openMakechurcheazy")}
       >
         <img
           className="makechatgpt-pet__icon"
@@ -175,11 +177,11 @@ export default function MakeChatGPTFloating() {
         <div
           className="makechatgpt-context-menu"
           role="menu"
-          aria-label="MakeChurchEazy floating icon menu"
+          aria-label={tr("ui.makechurcheazyFloatingIconMenu")}
           onPointerDown={(event) => event.stopPropagation()}
         >
-          <button type="button" role="menuitem" onClick={handleOpen}>Open MakeChurchEazy</button>
-          <button type="button" role="menuitem" onClick={handleHide}>Hide icon</button>
+          <button type="button" role="menuitem" onClick={handleOpen}>{tr("ui.openMakechurcheazy")}</button>
+          <button type="button" role="menuitem" onClick={handleHide}>{tr("ui.hideIcon")}</button>
         </div>
       )}
     </div>

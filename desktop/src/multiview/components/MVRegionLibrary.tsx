@@ -6,6 +6,7 @@
  *     Fetches real OBS scenes and lets users place them on the canvas.
  */
 
+import { uiLocale } from "../../i18n/uiLocale";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { useEffect, useState, useCallback, useRef } from "react";
 import { useEditor } from "../editorStore";
@@ -953,7 +954,7 @@ export function MVRegionLibrary() {
 
           const fmtDate = (ts: string) => {
             const d = new Date(ts);
-            return d.toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+            return d.toLocaleDateString(uiLocale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
           };
 
           /** Region type → fill color for SVG preview */
@@ -1211,7 +1212,7 @@ export function MVRegionLibrary() {
 
           const fmtDate = (ts: string) => {
             const d = new Date(ts);
-            return d.toLocaleDateString(undefined, { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+            return d.toLocaleDateString(uiLocale(), { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
           };
 
           return (

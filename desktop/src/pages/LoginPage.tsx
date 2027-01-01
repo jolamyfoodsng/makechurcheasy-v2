@@ -4,6 +4,7 @@
  * A new email address gets an account; AuthGate then shows ProfileSetupDialog.
  */
 import { AppLogo } from "@/components/AppLogo";
+import { InterfaceLanguagePrompt } from "@/components/InterfaceLanguagePrompt";
 import ModalDialog from "@/components/ModalDialog";
 import { ExternalLink, Mail, Settings, Wifi, WifiOff } from "@/components/icons/NativeIcons";
 import { useAuth } from "@/contexts/AuthContext";
@@ -75,6 +76,7 @@ async function focusAppWindow(): Promise<void> {
 }
 
 export default function LoginPage() {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const { setUser } = useAuth();
   const [view, setView] = useState<View>("email");
@@ -308,6 +310,7 @@ export default function LoginPage() {
 
   return (
     <main className="login">
+      <InterfaceLanguagePrompt />
       {config.security.maintenanceMode && (
         <div className="login__maintenance">
           <Settings size={48} />
@@ -511,7 +514,7 @@ export default function LoginPage() {
                 id="login-pairing"
                 className="login-input login-input--code"
                 autoFocus
-                placeholder="ABCD-1234"
+                placeholder={tr("ui.abcd1234")}
                 value={formatPairingCodeForDisplay(manualCode)}
                 disabled={busy}
                 onChange={(e) => { setManualCode(normalizePairingCode(e.target.value).slice(0, 8)); setError(""); }}

@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Home, Download } from "lucide-react";
@@ -10,6 +11,7 @@ export const metadata: Metadata = {
 };
 
 export default function NotFound() {
+  const say = useTranslations();
   return (
     <div
       className={styles.home}
@@ -58,7 +60,7 @@ export default function NotFound() {
               marginBottom: "16px",
             }}
           >
-            404 Error
+            {say("ui.404Error")}
           </div>
 
           {/* Clean, restrained heading */}
@@ -72,7 +74,7 @@ export default function NotFound() {
               marginBottom: "10px",
             }}
           >
-            Page not found
+            {say("ui.pageNotFound")}
           </div>
 
           {/* Subtitle */}
@@ -85,7 +87,7 @@ export default function NotFound() {
               maxWidth: "380px",
             }}
           >
-            The page you requested doesn't exist, was moved, or the link has a typo.
+            {say("ui.thePageYouRequestedDoesnTExist")}
           </p>
 
           {/* Actions */}
@@ -115,7 +117,7 @@ export default function NotFound() {
               }}
             >
               <Home size={16} />
-              Back to Home
+              {say("ui.backToHome")}
             </Link>
 
             <Link
@@ -135,7 +137,7 @@ export default function NotFound() {
               }}
             >
               <Download size={16} color="#1D4ED8" />
-              Download App
+              {say("ui.downloadApp")}
             </Link>
           </div>
 
@@ -148,22 +150,7 @@ export default function NotFound() {
               color: "#64748B",
             }}
           >
-            Looking for:{" "}
-            <Link href="/features" style={{ color: "#1D4ED8", fontWeight: 500, textDecoration: "underline" }}>
-              Features
-            </Link>
-            {" · "}
-            <Link href="/#plans" style={{ color: "#1D4ED8", fontWeight: 500, textDecoration: "underline" }}>
-              Pricing
-            </Link>
-            {" · "}
-            <Link href="/docs" style={{ color: "#1D4ED8", fontWeight: 500, textDecoration: "underline" }}>
-              Docs
-            </Link>
-            {" · "}
-            <Link href="/tutorials" style={{ color: "#1D4ED8", fontWeight: 500, textDecoration: "underline" }}>
-              Tutorials
-            </Link>
+            {say.rich("ui.lookingForFeaturesPricingDocsTutorials", { c1: (chunks) => <Link href="/features" style={{ color: "#1D4ED8", fontWeight: 500, textDecoration: "underline" }}>{chunks}</Link>, c2: (chunks) => <Link href="/#plans" style={{ color: "#1D4ED8", fontWeight: 500, textDecoration: "underline" }}>{chunks}</Link>, c3: (chunks) => <Link href="/docs" style={{ color: "#1D4ED8", fontWeight: 500, textDecoration: "underline" }}>{chunks}</Link>, c4: (chunks) => <Link href="/tutorials" style={{ color: "#1D4ED8", fontWeight: 500, textDecoration: "underline" }}>{chunks}</Link> })}
           </div>
         </div>
       </main>

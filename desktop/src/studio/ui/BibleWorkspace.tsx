@@ -7,6 +7,8 @@
  *          Shift-click = several verses on one screen, right-click = more.
  *          Blue = selected / in Preview. Red LIVE = on the screen (they are independent).
  */
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent } from "react";
 import { Bookmark, CalendarPlus, ChevronDown, ChevronLeft, ChevronRight, Columns2, Copy, Eye, ListPlus, MoreHorizontal, Monitor, Play, Search, Star, X } from "../../components/icons/NativeIcons";
 import { BIBLE_BOOKS, type BiblePassage } from "../../bible/types";
@@ -71,11 +73,11 @@ export interface BibleWorkspaceProps {
   onVersesPerSlide: (count: number) => void;
 }
 
-const SPLIT_CHOICES: Array<[string, string]> = [
-  ["off", "Whole verse"],
-  ["parts-2", "2 parts"],
-  ["parts-3", "3 parts"],
-  ["parts-4", "4 parts"],
+const SPLIT_CHOICES = (): Array<[string, string]> => [
+  ["off", i18n.t("ui.wholeVerse")],
+  ["parts-2", i18n.t("ui.2Parts")],
+  ["parts-3", i18n.t("ui.3Parts")],
+  ["parts-4", i18n.t("ui.4Parts")],
   ["lines-3", "3 lines each"],
   ["lines-4", "4 lines each"],
 ];
@@ -104,31 +106,34 @@ interface ChapterPickProps {
 // The pieces below redraw on their own: a verse click changes a row or two, not the whole chapter.
 
 const BookSelect = memoHandlers(function BookSelect({ book, onGoTo }: Pick<ChapterPickProps, "book" | "onGoTo">) {
+  const { t: tr } = useTranslation();
   return (
-    <select className="st-sel st-bsel" value={book} onChange={(e) => { onGoTo(e.target.value, 1); e.currentTarget.blur(); }} aria-label="Book">
+    <select className="st-sel st-bsel" value={book} onChange={(e) => { onGoTo(e.target.value, 1); e.currentTarget.blur(); }} aria-label={tr("ui.book")}>
       {(BIBLE_BOOKS as readonly string[]).map((b) => <option key={b} value={b}>{b}</option>)}
     </select>
   );
 });
 
 const ChapterSelect = memoHandlers(function ChapterSelect({ book, chapter, count, onGoTo }: ChapterPickProps) {
+  const { t: tr } = useTranslation();
   return (
-    <select className="st-sel st-bsel st-bsel--ch" value={chapter} onChange={(e) => { onGoTo(book, Number(e.target.value)); e.currentTarget.blur(); }} aria-label="Chapter">
-      {Array.from({ length: count }, (_, i) => i + 1).map((n) => <option key={n} value={n}>Chapter {n}</option>)}
+    <select className="st-sel st-bsel st-bsel--ch" value={chapter} onChange={(e) => { onGoTo(book, Number(e.target.value)); e.currentTarget.blur(); }} aria-label={tr("ui.chapter")}>
+      {Array.from({ length: count }, (_, i) => i + 1).map((n) => <option key={n} value={n}>{tr("ui.chapter")} {n}</option>)}
     </select>
   );
 });
 
 const ChapterGrid = memoHandlers(function ChapterGrid({ book, chapter, count, onGoTo }: ChapterPickProps) {
+  const { t: tr } = useTranslation();
   return (
-    <div className="st-chaps" role="group" aria-label="Chapters">
+    <div className="st-chaps" role="group" aria-label={tr("ui.chapters")}>
       {Array.from({ length: count }, (_, i) => i + 1).map((n) => (
         <button
           key={n}
           type="button"
           className={n === chapter ? "is-on" : ""}
           onClick={() => onGoTo(book, n)}
-          aria-label={`Chapter ${n}`}
+          aria-label={tr("ui.chapter2", { n })}
           aria-current={n === chapter ? "true" : undefined}
         >{n}</button>
       ))}
@@ -171,6 +176,7 @@ function selectedWordsIn(row: Element | null): string {
 }
 
 const VerseRow = memoHandlers(function VerseRow(props: VerseRowProps) {
+  const { t: tr } = useTranslation();
   const { verse, text, isSelected, isPreview, isLive, compact } = props;
   const parts = splitVerseText(text, parseVerseSplitMode(props.split)).length;
   const openMenu = (e: ReactMouseEvent<HTMLButtonElement>) => {
@@ -194,7 +200,7 @@ const VerseRow = memoHandlers(function VerseRow(props: VerseRowProps) {
       }}
     >
       <span className="st-verse__num">{verse}</span>
-      {props.isStarred && <Star size={12} className="st-verse__star" aria-label="Starred" />}
+      {props.isStarred && <Star size={12} className="st-verse__star" aria-label={tr("ui.starred")} />}
       {props.compareWith ? (
         <div className={`st-verse__cmp ${props.sideBySide ? "is-side" : "is-stack"}${compact ? " is-compact" : ""}`}>
           <div className="st-verse__blk">
@@ -203,34 +209,34 @@ const VerseRow = memoHandlers(function VerseRow(props: VerseRowProps) {
           </div>
           <div className="st-verse__blk">
             <span className="st-verse__tr">{props.compareWith}</span>
-            <span className="st-verse__text">{props.compareText || <em>Not in this translation.</em>}</span>
+            <span className="st-verse__text">{props.compareText || <em>{tr("ui.notInThisTranslation")}</em>}</span>
           </div>
         </div>
       ) : (
         <span className="st-verse__text"><HighlightedVerseText text={text} highlights={props.highlights} /></span>
       )}
       {parts > 1 && (
-        <span className="st-verse__parts" role="group" aria-label="Parts of this verse" onDoubleClick={(e) => e.stopPropagation()}>
+        <span className="st-verse__parts" role="group" aria-label={tr("ui.partsOfThisVerse")} onDoubleClick={(e) => e.stopPropagation()}>
           {Array.from({ length: parts }, (_, i) => (
-            <button key={i} type="button" onClick={(e) => { e.stopPropagation(); props.onPick(verse, false, i); }} title={`Part ${i + 1} of ${parts}`}>{i + 1}</button>
+            <button key={i} type="button" onClick={(e) => { e.stopPropagation(); props.onPick(verse, false, i); }} title={tr("ui.partOf", { value: i + 1, parts })}>{i + 1}</button>
           ))}
         </span>
       )}
       {isLive && <span className="st-tag st-tag--live">LIVE</span>}
       {isSelected && props.isFirstSelected && (
-        <button type="button" className="st-verse__quick" onClick={(e) => { e.stopPropagation(); openMenu(e); }} onDoubleClick={(e) => e.stopPropagation()} aria-haspopup="menu" title="Quick actions: queue, star, highlight, split, compare, copy" onMouseDown={(e) => e.preventDefault()}>Quick</button>
+        <button type="button" className="st-verse__quick" onClick={(e) => { e.stopPropagation(); openMenu(e); }} onDoubleClick={(e) => e.stopPropagation()} aria-haspopup="menu" title={tr("ui.quickActionsQueueStarHighlightSplitCompare")} onMouseDown={(e) => e.preventDefault()}>{tr("ui.quick")}</button>
       )}
       <div className={`st-verse__acts${compact ? " is-compact" : ""}`} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
         {!compact && (
-          <button type="button" className={`st-verse__send${isSelected || isPreview ? " is-primary" : ""}`} onClick={() => props.onProject(verse)} title="Show this on the screen (double-click)">
-            <Monitor size={13} /> Send
+          <button type="button" className={`st-verse__send${isSelected || isPreview ? " is-primary" : ""}`} onClick={() => props.onProject(verse)} title={tr("ui.showThisOnTheScreenDoubleClick")}>
+            <Monitor size={13} /> {tr("ui.send")}
           </button>
         )}
         <span className="st-verse__icons">
-          {compact && <button type="button" onClick={() => props.onProject(verse)} aria-label="Send to screen" title="Send to screen"><Monitor size={14} /></button>}
-          <button type="button" onClick={() => props.onCopy(verse, text)} aria-label="Copy the verse" title="Copy the verse"><Copy size={14} /></button>
-          {!compact && <button type="button" onClick={() => props.onQueue(verse)} aria-label="Add to Queue" title="Add to Queue"><Bookmark size={14} /></button>}
-          {!compact && <button type="button" onClick={openMenu} aria-label="More" title="More"><MoreHorizontal size={14} /></button>}
+          {compact && <button type="button" onClick={() => props.onProject(verse)} aria-label={tr("ui.sendToScreen")} title={tr("ui.sendToScreen")}><Monitor size={14} /></button>}
+          <button type="button" onClick={() => props.onCopy(verse, text)} aria-label={tr("ui.copyTheVerse")} title={tr("ui.copyTheVerse")}><Copy size={14} /></button>
+          {!compact && <button type="button" onClick={() => props.onQueue(verse)} aria-label={tr("ui.addToQueue")} title={tr("ui.addToQueue")}><Bookmark size={14} /></button>}
+          {!compact && <button type="button" onClick={openMenu} aria-label={tr("ui.more")} title={tr("ui.more")}><MoreHorizontal size={14} /></button>}
         </span>
       </div>
     </div>
@@ -238,6 +244,7 @@ const VerseRow = memoHandlers(function VerseRow(props: VerseRowProps) {
 });
 
 export default function BibleWorkspace(props: BibleWorkspaceProps) {
+  const { t: tr } = useTranslation();
   const { bible, selected, previewVerses, liveVerses } = props;
   const [query, setQuery] = useState("");
   const [phraseHits, setPhraseHits] = useState<Hit[]>([]);
@@ -386,7 +393,7 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
         label: sug.label,
         sub: sug.isInstalled
           ? `${sug.name}${sug.trigger === "//" || sug.trigger === "||" ? " (compare)" : ""}`
-          : `${sug.name} — not installed on this computer`,
+          : tr("ui.notInstalledOnThisComputer", { name: sug.name }),
         book: sug.baseReference?.book ?? "",
         chapter: sug.baseReference?.chapter ?? 0,
         verse: sug.baseReference?.verse ?? undefined,
@@ -474,10 +481,10 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
     inputRef.current?.blur();
   };
   const tips: Array<{ label: string; hint: string; fill: string }> = [
-    { label: "John 3:16", hint: "a verse (j316 works too)", fill: "John 3:16" },
-    { label: "God so loved", hint: "words from the verse", fill: "God so loved" },
-    { label: "@KJV", hint: "pick a translation", fill: "@" },
-    { label: "John 3:16 //", hint: "compare two translations", fill: "John 3:16 //" },
+    { label: tr("ui.john316"), hint: tr("ui.aVerseJ316WorksToo"), fill: "John 3:16" },
+    { label: tr("ui.godSoLoved"), hint: tr("ui.wordsFromTheVerse"), fill: "God so loved" },
+    { label: tr("ui.kjv"), hint: tr("ui.pickATranslation"), fill: "@" },
+    { label: tr("ui.john3162"), hint: tr("ui.compareTwoTranslations"), fill: "John 3:16 //" },
   ];
 
   // "Live: John 3:16 ↑" when the verse on the screen is out of view (or in another chapter).
@@ -518,17 +525,17 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
   const versesFor = (verse: number) => (selectedSet.has(verse) && selected.length > 1 ? selected : [verse]);
 
   const versesCount = (
-    <label className="st-minisel" title="How many verses one click puts on the screen. The arrow keys follow it too.">
-      <span>Verses per slide</span>
-      <select value={props.versesPerSlide} onChange={(e) => props.onVersesPerSlide(Number(e.target.value))} aria-label="Verses per slide">
-        {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n === 1 ? "1 verse" : `${n} verses`}</option>)}
+    <label className="st-minisel" title={tr("ui.howManyVersesOneClickPutsOn")}>
+      <span>{tr("ui.versesPerSlide")}</span>
+      <select value={props.versesPerSlide} onChange={(e) => props.onVersesPerSlide(Number(e.target.value))} aria-label={tr("ui.versesPerSlide")}>
+        {[1, 2, 3, 4].map((n) => <option key={n} value={n}>{n === 1 ? tr("ui.1Verse") : tr("ui.verses", { n })}</option>)}
       </select>
     </label>
   );
   const stepper = (
     <div className="st-stepper">
-      <button type="button" className="st-iconbtn" onClick={() => props.onStep(-1)} aria-label="Previous chapter" title="Previous chapter"><ChevronLeft size={16} /></button>
-      <button type="button" className="st-iconbtn" onClick={() => props.onStep(1)} aria-label="Next chapter" title="Next chapter"><ChevronRight size={16} /></button>
+      <button type="button" className="st-iconbtn" onClick={() => props.onStep(-1)} aria-label={tr("ui.previousChapter")} title={tr("ui.previousChapter")}><ChevronLeft size={16} /></button>
+      <button type="button" className="st-iconbtn" onClick={() => props.onStep(1)} aria-label={tr("ui.nextChapter")} title={tr("ui.nextChapter")}><ChevronRight size={16} /></button>
     </div>
   );
 
@@ -587,22 +594,22 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
         onSelect: () => { props.onMarkVerse(verse, { highlights: addHighlight(highlights, words, c.id) }); window.getSelection()?.removeAllRanges(); },
       })),
     ]));
-    const splits = () => setMenu(menuAt(at, SPLIT_CHOICES.map(([id, label]) => ({
+    const splits = () => setMenu(menuAt(at, SPLIT_CHOICES().map(([id, label]) => ({
       label,
       hint: split === id ? "✓" : undefined,
       onSelect: () => props.onMarkVerse(verse, { split: id }),
     }))));
     return [
-      { label: "Preview", icon: <Eye size={14} />, onSelect: () => props.onPick(verse, false) },
-      { label: "Project", icon: <Play size={14} />, onSelect: () => props.onProject(verses) },
-      { label: "Compare…", icon: <Columns2 size={14} />, hint: "Two translations", onSelect: () => { setCmpVerses(verses); seedDrafts(verses); setCmpTab("translations"); setCmpModal(true); } },
-      { label: starred ? "Remove star" : "Star", icon: <Star size={14} />, divider: true, onSelect: () => void toggleStar(verse) },
-      { label: words ? "Highlight words…" : "Highlight: select words first", icon: <span className="st-swatch" style={{ background: "#facc15" }} />, disabled: !words, onSelect: colours },
-      ...(highlights.length ? [{ label: "Clear highlights", onSelect: () => props.onMarkVerse(verse, { highlights: [] }) }] : []),
-      { label: "Split verse…", icon: <Columns2 size={14} />, onSelect: splits },
-      { label: "Add to Verse AI queue", icon: <ListPlus size={14} />, divider: true, onSelect: () => props.onQueue(verses) },
-      { label: "Add to Service queue", icon: <CalendarPlus size={14} />, onSelect: () => props.onSchedule(verses) },
-      { label: `Copy ${ref}`, icon: <Copy size={14} />, divider: true, onSelect: () => void navigator.clipboard?.writeText(`${ref} (${bible.translation})`).catch(() => undefined) },
+      { label: tr("ui.preview"), icon: <Eye size={14} />, onSelect: () => props.onPick(verse, false) },
+      { label: tr("ui.project"), icon: <Play size={14} />, onSelect: () => props.onProject(verses) },
+      { label: tr("ui.compare"), icon: <Columns2 size={14} />, hint: tr("ui.twoTranslations"), onSelect: () => { setCmpVerses(verses); seedDrafts(verses); setCmpTab("translations"); setCmpModal(true); } },
+      { label: starred ? tr("ui.removeStar") : tr("ui.star"), icon: <Star size={14} />, divider: true, onSelect: () => void toggleStar(verse) },
+      { label: words ? tr("ui.highlightWords") : tr("ui.highlightSelectWordsFirst"), icon: <span className="st-swatch" style={{ background: "#facc15" }} />, disabled: !words, onSelect: colours },
+      ...(highlights.length ? [{ label: tr("ui.clearHighlights"), onSelect: () => props.onMarkVerse(verse, { highlights: [] }) }] : []),
+      { label: tr("ui.splitVerse"), icon: <Columns2 size={14} />, onSelect: splits },
+      { label: tr("ui.addToVerseAiQueue"), icon: <ListPlus size={14} />, divider: true, onSelect: () => props.onQueue(verses) },
+      { label: tr("ui.addToServiceQueue"), icon: <CalendarPlus size={14} />, onSelect: () => props.onSchedule(verses) },
+      { label: tr("ui.copy", { ref }), icon: <Copy size={14} />, divider: true, onSelect: () => void navigator.clipboard?.writeText(`${ref} (${bible.translation})`).catch(() => undefined) },
     ];
   };
   const copyVerse = (verse: number, text: string) => {
@@ -613,7 +620,7 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
   const chapterSelect = <ChapterSelect book={bible.book} chapter={bible.chapter} count={chapters} onGoTo={props.onGoTo} />;
 
   return (
-    <section className="st-bible" aria-label="Bible" ref={sectionRef}>
+    <section className="st-bible" aria-label={tr("ui.bible")} ref={sectionRef}>
       <div className={`st-bible__bar${compact ? " is-compact" : ""}`}>
         <div className={`st-searchbox${compact ? "" : " st-searchbox--big"}`}>
           <Search size={15} />
@@ -629,10 +636,10 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
               else if (e.key === "ArrowDown") { e.preventDefault(); setActive((v) => Math.min(hits.length - 1, v + 1)); }
               else if (e.key === "ArrowUp") { e.preventDefault(); setActive((v) => Math.max(0, v - 1)); }
             }}
-            placeholder='John 3:16  ·  "God so loved"  ·  @KJV'
-            aria-label="Search the Bible"
+            placeholder={tr("ui.john316GodSoLovedKjv")}
+            aria-label={tr("ui.searchTheBible")}
           />
-          {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={13} /></button>}
+          {query && <button type="button" onClick={() => setQuery("")} aria-label={tr("ui.clearSearch")}><X size={13} /></button>}
           {hits.length > 0 && (
             <ul className="st-hits" role="listbox">
               {hits.map((h, i) => (
@@ -643,12 +650,12 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
                   </button>
                 </li>
               ))}
-              <li className="st-hits__foot" aria-hidden="true">↵ Enter shows it on the screen · Shift+↵ Preview only · ↑↓ choose · Esc close</li>
+              <li className="st-hits__foot" aria-hidden="true">{tr("ui.enterShowsItOnTheScreenShift")}</li>
             </ul>
           )}
           {hits.length === 0 && !query && focused && (
             <ul className="st-hits st-hits--tips" role="presentation">
-              <li className="st-hits__head">Try typing</li>
+              <li className="st-hits__head">{tr("ui.tryTyping")}</li>
               {tips.map((t) => (
                 <li key={t.label}>
                   <button type="button" onMouseDown={(e) => e.preventDefault()} onClick={() => { setQuery(t.fill); inputRef.current?.focus(); }}>
@@ -656,11 +663,11 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
                   </button>
                 </li>
               ))}
-              <li className="st-hits__foot" aria-hidden="true">Press Enter on any result to show it on the screen</li>
+              <li className="st-hits__foot" aria-hidden="true">{tr("ui.pressEnterOnAnyResultToShow")}</li>
             </ul>
           )}
         </div>
-        <select value={bible.translation} onChange={(e) => bible.setTranslation(e.target.value)} aria-label="Translation" className="st-sel st-sel--trans">
+        <select value={bible.translation} onChange={(e) => bible.setTranslation(e.target.value)} aria-label={tr("ui.translation")} className="st-sel st-sel--trans">
           {bible.translations.map((t) => <option key={t} value={t}>{t}</option>)}
         </select>
         <button
@@ -669,16 +676,16 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
           className={`st-comparebtn${props.compareWith ? " is-on" : ""}`}
           onClick={openCompare}
           aria-expanded={cmpOpen}
-          title="Compare two translations, or two different passages, on the screen"
+          title={tr("ui.compareTwoTranslationsOrTwoDifferentPassages")}
         >
-          <Columns2 size={14} /> <span>{props.compareWith ? `Compare · ${props.compareWith}` : "Compare"}</span> <ChevronDown size={13} />
+          <Columns2 size={14} /> <span>{props.compareWith ? tr("ui.compare2", { compareWith: props.compareWith }) : tr("ui.compare3")}</span> <ChevronDown size={13} />
         </button>
-        <button type="button" className="st-iconbtn" onClick={openStarred} disabled={favorites.length === 0} aria-label="Starred verses" aria-haspopup="menu" title={favorites.length ? "Starred verses" : "No starred verses yet"}><Star size={15} /></button>
+        <button type="button" className="st-iconbtn" onClick={openStarred} disabled={favorites.length === 0} aria-label={tr("ui.starredVerses")} aria-haspopup="menu" title={favorites.length ? tr("ui.starredVerses") : tr("ui.noStarredVersesYet")}><Star size={15} /></button>
         {stepper}
       </div>
       <div className="st-bible__main">
         {!compact && (
-          <nav className="st-bnav st-bnav--grid" aria-label="Book and chapter">
+          <nav className="st-bnav st-bnav--grid" aria-label={tr("ui.bookAndChapter")}>
             {bookSelect}
             {chapterSelect}
             <ChapterGrid book={bible.book} chapter={bible.chapter} count={chapters} onGoTo={props.onGoTo} />
@@ -703,18 +710,18 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
               if (liveHere) listRef.current?.querySelector<HTMLElement>(`[data-verse='${props.live?.verse}']`)?.scrollIntoView({ block: "center", behavior: "smooth" });
               else props.onShowLive();
             }}
-            title="Go to the verse on the screen"
+            title={tr("ui.goToTheVerseOnTheScreen")}
           >
             <span className="st-tag st-tag--live">LIVE</span>
             <span className="st-livebar__ref">{props.live.label}</span>
-            <span className="st-livebar__go">{liveHere ? (liveAbove ? "↑ Show" : "↓ Show") : "Open"}</span>
+            <span className="st-livebar__go">{liveHere ? (liveAbove ? tr("ui.show2") : tr("ui.show3")) : tr("ui.open")}</span>
           </button>
         )}
 
         <div className="st-verses" ref={listRef}>
-          {bible.loading && bible.verses.length === 0 && <div className="st-empty">Loading…</div>}
+          {bible.loading && bible.verses.length === 0 && <div className="st-empty">{tr("ui.loading")}</div>}
           {!bible.loading && bible.verses.length === 0 && (
-            <div className="st-empty">This chapter isn't in {bible.translation}. Pick another translation.</div>
+            <div className="st-empty">{tr("ui.thisChapterIsnTIn")} {bible.translation}{tr("ui.pickAnotherTranslation")}</div>
           )}
           {bible.verses.map((v) => (
             <VerseRow
@@ -757,9 +764,9 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
         const textB = textOf(props.compareVerses);
         const on = Boolean(props.compareWith);
         let bodyB = textB;
-        if (!on) bodyB = "Switch on to see it here.";
+        if (!on) bodyB = i18n.t("ui.switchOnToSeeItHere");
         else if (props.compareStatus === "loading") bodyB = "Loading…";
-        else if (!textB) bodyB = `${cmpSecond} has no ${ref} on this computer. Pick another translation, or download it in the Bible settings.`;
+        else if (!textB) bodyB = i18n.t("ui.hasNoOnThisComputerPickAnother", { cmpSecond, ref });
         const setDraft = (i: number, patch: Partial<{ reference: string; translation: string }>) => {
           setPassErrors([]);
           setDrafts((list) => list.map((d, n) => (n === i ? { ...d, ...patch } : d)));
@@ -772,22 +779,22 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
             // Saved: close the box so it is clear something happened (Preview now holds both passages).
             if (errors.length === 0) closeCmp();
           } catch (err) {
-            setPassErrors([err instanceof Error ? `Could not save the passages: ${err.message}` : "Could not save the passages."]);
+            setPassErrors([err instanceof Error ? i18n.t("ui.couldNotSaveThePassages", { message: err.message }) : i18n.t("ui.couldNotSaveThePassages2")]);
           } finally {
             setPassSaving(false);
           }
         };
         const hintOf = (reference: string) => {
-          if (!reference.trim()) return { text: "Type a reference, like John 3:16 or Psalm 23:1-3.", warn: false };
+          if (!reference.trim()) return { text: i18n.t("ui.typeAReferenceLikeJohn316"), warn: false };
           const parsed = parseBiblePassageReference(reference);
-          return parsed ? { text: formatBiblePassageReference(parsed), warn: false } : { text: "That is not a Bible reference yet.", warn: true };
+          return parsed ? { text: formatBiblePassageReference(parsed), warn: false } : { text: i18n.t("ui.thatIsNotABibleReferenceYet"), warn: true };
         };
         const body = (
           <>
             {cmpTab === "translations" ? (
               <>
                 <div className={`st-cmp__banner${on ? " is-on" : ""}`}>
-                  <span>Translation compare is <strong>{on ? "ON" : "OFF"}</strong></span>
+                  <span>{tr("ui.translationCompareIs")} <strong>{on ? tr("ui.onState") : tr("ui.offState")}</strong></span>
                   <button
                     type="button"
                     role="switch"
@@ -795,64 +802,64 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
                     className={`st-switch${on ? " is-on" : ""}`}
                     onClick={() => (on ? props.onCompareWith("") : pickSecond(cmpSecond))}
                     disabled={!on && !cmpSecond}
-                    title={on ? "Turn translation compare off" : "Turn translation compare on"}
+                    title={on ? tr("ui.turnTranslationCompareOff") : tr("ui.turnTranslationCompareOn")}
                   ><span /></button>
                 </div>
                 <div className="st-cmp__layout">
-                  <span>Layout</span>
-                  <select className="st-cmp__sel st-cmp__sel--auto" value={props.compareLayout} onChange={(e) => props.onCompareLayout(e.target.value as "line-by-line" | "side-by-side")} aria-label="Layout">
-                    <option value="line-by-line">Line By Line</option>
-                    <option value="side-by-side">Side By Side</option>
+                  <span>{tr("ui.layout")}</span>
+                  <select className="st-cmp__sel st-cmp__sel--auto" value={props.compareLayout} onChange={(e) => props.onCompareLayout(e.target.value as "line-by-line" | "side-by-side")} aria-label={tr("ui.layout")}>
+                    <option value="line-by-line">{tr("ui.lineByLine")}</option>
+                    <option value="side-by-side">{tr("ui.sideBySide")}</option>
                   </select>
                 </div>
                 <div className="st-cmp__cards">
                   <div className="st-cmp__card">
-                    <span className="st-cmp__lab">Translation A</span>
-                    <select className="st-cmp__sel" value={bible.translation} onChange={(e) => bible.setTranslation(e.target.value)} aria-label="Translation A">
+                    <span className="st-cmp__lab">{tr("ui.translationA")}</span>
+                    <select className="st-cmp__sel" value={bible.translation} onChange={(e) => bible.setTranslation(e.target.value)} aria-label={tr("ui.translationA")}>
                       {bible.translations.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                     <div className="st-cmp__ref">{ref}</div>
-                    <p>{textA || "Pick a verse."}</p>
+                    <p>{textA || tr("ui.pickAVerse")}</p>
                   </div>
                   <div className={`st-cmp__card${on ? "" : " is-off"}`}>
-                    <span className="st-cmp__lab">Translation B</span>
-                    <select className="st-cmp__sel" value={cmpSecond} onChange={(e) => pickSecond(e.target.value)} aria-label="Translation B">
+                    <span className="st-cmp__lab">{tr("ui.translationB")}</span>
+                    <select className="st-cmp__sel" value={cmpSecond} onChange={(e) => pickSecond(e.target.value)} aria-label={tr("ui.translationB")}>
                       {otherTranslations.map((t) => <option key={t} value={t}>{t}</option>)}
                     </select>
                     <div className="st-cmp__ref">{ref}</div>
                     <p className={on && !textB && props.compareStatus !== "loading" ? "st-cmp__warn" : undefined}>{bodyB}</p>
                   </div>
                 </div>
-                <p className="st-cmp__hint">Every verse you pick shows in both translations. Press Go Live to send them to the screen.</p>
+                <p className="st-cmp__hint">{tr("ui.everyVerseYouPickShowsInBoth")}</p>
                 {cmpModal && (
                   <div className="st-cmp__all">
-                    <span className="st-cmp__lab">Every translation · {ref}</span>
+                    <span className="st-cmp__lab">{tr("ui.everyTranslation")} {ref}</span>
                     {bible.translations.map((t) => (
                       <div key={t} className={`st-cmp__row${t === bible.translation ? " is-a" : ""}`}>
                         <div className="st-cmp__rowhead">
                           <strong>{t}</strong>
-                          {t === bible.translation ? <em>Translation A</em> : (
-                            <button type="button" className="st-chip" onClick={() => pickSecond(t)} title={`Show ${t} next to ${bible.translation} on the screen`}>{props.compareWith === t ? "Comparing" : "Compare with this"}</button>
+                          {t === bible.translation ? <em>{tr("ui.translationA")}</em> : (
+                            <button type="button" className="st-chip" onClick={() => pickSecond(t)} title={tr("ui.showNextToOnTheScreen", { t, translation: bible.translation })}>{props.compareWith === t ? tr("ui.comparing") : tr("ui.compareWithThis")}</button>
                           )}
                         </div>
-                        <p>{allTexts[t] === undefined ? "Loading…" : allTexts[t] || <em>Not in this translation.</em>}</p>
+                        <p>{allTexts[t] === undefined ? tr("ui.loading") : allTexts[t] || <em>{tr("ui.notInThisTranslation")}</em>}</p>
                       </div>
                     ))}
                   </div>
                 )}
-                <button type="button" className="st-cmp__save" onClick={closeCmp}>Done</button>
+                <button type="button" className="st-cmp__save" onClick={closeCmp}>{tr("ui.done")}</button>
               </>
             ) : (
               <>
                 <div className={`st-cmp__banner${props.passagesOn ? " is-on" : ""}`}>
-                  <span>Passage compare is <strong>{props.passagesOn ? "ON" : "OFF"}</strong><em> · show different Bible references together</em></span>
+                  <span>{tr("ui.passageCompareIs")} <strong>{props.passagesOn ? tr("ui.onState") : tr("ui.offState")}</strong><em> {tr("ui.showDifferentBibleReferencesTogether")}</em></span>
                   <button
                     type="button"
                     role="switch"
                     aria-checked={props.passagesOn}
                     className={`st-switch${props.passagesOn ? " is-on" : ""}`}
                     onClick={() => props.onPassagesOn(!props.passagesOn)}
-                    title={props.passagesOn ? "Turn passage compare off" : "Turn passage compare on"}
+                    title={props.passagesOn ? tr("ui.turnPassageCompareOff") : tr("ui.turnPassageCompareOn")}
                   ><span /></button>
                 </div>
                 <div className="st-cmp__cards">
@@ -860,17 +867,17 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
                     const hint = hintOf(d.reference);
                     return (
                       <div className="st-cmp__card" key={i}>
-                        <span className="st-cmp__lab">Passage {i + 1}</span>
+                        <span className="st-cmp__lab">{tr("ui.passage")} {i + 1}</span>
                         <input
                           className="st-cmp__in"
                           value={d.reference}
                           onChange={(e) => setDraft(i, { reference: e.target.value })}
                           onKeyDown={(e) => { if (e.key === "Enter") void savePassages(); }}
-                          placeholder={i === 0 ? "John 3:16" : "Psalm 23:1-3"}
-                          aria-label={`Passage ${i + 1} reference`}
+                          placeholder={i === 0 ? tr("ui.john316") : tr("ui.psalm2313")}
+                          aria-label={tr("ui.passageReference", { value: i + 1 })}
                           spellCheck={false}
                         />
-                        <select className="st-cmp__sel" value={d.translation} onChange={(e) => setDraft(i, { translation: e.target.value })} aria-label={`Passage ${i + 1} translation`}>
+                        <select className="st-cmp__sel" value={d.translation} onChange={(e) => setDraft(i, { translation: e.target.value })} aria-label={tr("ui.passageTranslation", { value: i + 1 })}>
                           {bible.translations.map((t) => <option key={t} value={t}>{t}</option>)}
                         </select>
                         <div className={`st-cmp__ref${hint.warn ? " st-cmp__warn" : ""}`}>{hint.text}</div>
@@ -879,22 +886,22 @@ export default function BibleWorkspace(props: BibleWorkspaceProps) {
                   })}
                 </div>
                 {passErrors.length > 0 && <p className="st-cmp__warn st-cmp__errs">{passErrors.join(" ")}</p>}
-                <p className="st-cmp__hint">The two passages always show in columns. Save puts them in Preview; press Go Live to send them to the screen.</p>
-                <button type="button" className="st-cmp__save" onClick={() => void savePassages()} disabled={passSaving}>{passSaving ? "Reading…" : "Save"}</button>
+                <p className="st-cmp__hint">{tr("ui.theTwoPassagesAlwaysShowInColumns")}</p>
+                <button type="button" className="st-cmp__save" onClick={() => void savePassages()} disabled={passSaving}>{passSaving ? tr("ui.reading") : tr("ui.save")}</button>
               </>
             )}
           </>
         );
         if (cmpModal) {
           return (
-            <StudioModal wide title={`Compare · ${ref}`} onClose={closeCmp}>
+            <StudioModal wide title={tr("ui.compare4", { ref })} onClose={closeCmp}>
               <div className="st-cmp__modal">{body}</div>
             </StudioModal>
           );
         }
         if (!cmpPos) return null;
         return (
-          <div className="st-cmp__pop" ref={cmpPopRef} role="dialog" aria-label="Compare" style={{ top: cmpPos.top, left: cmpPos.left, width: cmpPos.width, maxHeight: `calc(100vh - ${cmpPos.top + 12}px)`, overflowY: "auto" }}>
+          <div className="st-cmp__pop" ref={cmpPopRef} role="dialog" aria-label={tr("ui.compare3")} style={{ top: cmpPos.top, left: cmpPos.left, width: cmpPos.width, maxHeight: `calc(100vh - ${cmpPos.top + 12}px)`, overflowY: "auto" }}>
             {body}
           </div>
         );

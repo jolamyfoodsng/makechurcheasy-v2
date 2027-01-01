@@ -57,7 +57,7 @@ export default function DeckAiUsage() {
   const share = usage.minutesTotal > 0 ? Math.min(1, usage.minutesLeft / usage.minutesTotal) : 0;
 
   return (
-    <div className="deck-usage">
+    <div className={`deck-usage${usage.unlimited ? " deck-usage--unlimited" : ""}`}>
       <Clock size={26} className="deck-usage__icon" aria-hidden="true" />
       <div className="deck-usage__time">
         <div className="deck-usage__row">

@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 /**
  * studioMix.ts — Screen Mix: extra layers on the projector screen (a looping video or camera
  * behind the words; a "Subscribe" banner or the church logo on top). The layers are plain
@@ -54,11 +55,11 @@ export function isBackdrop(layer: StudioMixLayer): boolean {
 }
 
 export const CORNER_LABELS: Record<MixCorner, string> = {
-  "bottom-left": "Bottom left",
-  "bottom-center": "Bottom centre",
-  "bottom-right": "Bottom right",
-  "top-left": "Top left",
-  "top-right": "Top right",
+  get "bottom-left"() { return i18n.t("ui.bottomLeft"); },
+  get "bottom-center"() { return i18n.t("ui.bottomCentre"); },
+  get "bottom-right"() { return i18n.t("ui.bottomRight"); },
+  get "top-left"() { return i18n.t("ui.topLeft"); },
+  get "top-right"() { return i18n.t("ui.topRight"); },
 };
 
 export const BANNER_PRESETS: Array<{ name: string; text: string; subtext: string; seconds: number }> = [

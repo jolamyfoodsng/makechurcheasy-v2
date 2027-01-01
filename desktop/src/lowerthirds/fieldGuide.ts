@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 /**
  * fieldGuide.ts
  *
@@ -40,73 +41,73 @@ export function describeField(variable: FieldGuideInput): FieldGuide {
   if (item) {
     const n = item[1];
     const part = item[2].toLowerCase();
-    if (part === "label") return guide(`Item ${n} name`, "A short name for this item, such as Bank transfer or Cash App.");
-    if (part === "detail") return guide(`Item ${n} detail`, "The detail that goes with it, such as an account number, handle or link.");
-    if (part === "line 1") return guide(`Item ${n}, first line`, "The first line of text for this item.");
-    if (part === "line 2") return guide(`Item ${n}, second line`, "The second line, shown under the first.");
-    return guide(`Item ${n} icon`, "The icon shown next to this item.");
+    if (part === "label") return guide(i18n.t("ui.itemName", { n }), i18n.t("ui.aShortNameForThisItemSuch"));
+    if (part === "detail") return guide(i18n.t("ui.itemDetail", { n }), i18n.t("ui.theDetailThatGoesWithItSuch"));
+    if (part === "line 1") return guide(i18n.t("ui.itemFirstLine", { n }), i18n.t("ui.theFirstLineOfTextForThis"));
+    if (part === "line 2") return guide(i18n.t("ui.itemSecondLine", { n }), i18n.t("ui.theSecondLineShownUnderTheFirst"));
+    return guide(i18n.t("ui.itemIcon", { n }), i18n.t("ui.theIconShownNextToThisItem"));
   }
 
   // Boxes that are only numbered or vaguely named
   if (/^label (1|line 1)$/i.test(label)) {
-    return guide("Small line 1", "A short line of small text beside the name, such as SENIOR PASTOR.");
+    return guide(i18n.t("ui.smallLine1"), i18n.t("ui.aShortLineOfSmallTextBeside"));
   }
   if (/^label (2|line 2)$/i.test(label)) {
-    return guide("Small line 2", "A second short line of small text, such as your church name or city.");
+    return guide(i18n.t("ui.smallLine2"), i18n.t("ui.aSecondShortLineOfSmallText"));
   }
   if (labelL === "label") {
-    return guide("Small label", "A short label shown with the name, such as your church name or city.");
+    return guide(i18n.t("ui.smallLabel"), i18n.t("ui.aShortLabelShownWithTheName"));
   }
   if (labelL === "small name") {
-    return guide("Small name (first name)", "The smaller part of the name, usually the first name. The rest goes in Big name.");
+    return guide(i18n.t("ui.smallNameFirstName"), i18n.t("ui.theSmallerPartOfTheNameUsually"));
   }
   if (labelL === "big name") {
-    return guide("Big name (last name)", "The larger part of the name, usually the last name.");
+    return guide(i18n.t("ui.bigNameLastName"), i18n.t("ui.theLargerPartOfTheNameUsually"));
   }
 
   // By what the box is for
   if (keyL === "firstname") {
-    if (/full name/i.test(label)) return guide(label, "The speaker's full name, such as Pastor Grace Okafor.");
-    return guide(label, "The first or smaller part of the name. The rest of the name goes in the next box.");
+    if (/full name/i.test(label)) return guide(label, i18n.t("ui.theSpeakerSFullNameSuchAs"));
+    return guide(label, i18n.t("ui.theFirstOrSmallerPartOfThe"));
   }
   if (keyL === "lastname") {
-    return guide(label, "The last or larger part of the name.");
+    return guide(label, i18n.t("ui.theLastOrLargerPartOfThe"));
   }
   if (["name", "fullname", "speakername", "pastorname", "ministername"].includes(keyL)) {
-    return guide(label, "The speaker's name, such as Pastor Grace Okafor.");
+    return guide(label, i18n.t("ui.theSpeakerSNameSuchAsPastor"));
   }
   if (keyL === "organization" || keyL === "church" || keyL === "churchname") {
-    return guide(/^church/i.test(label) ? label : "Church name", "Your church's name.");
+    return guide(/^church/i.test(label) ? label : i18n.t("ui.churchName"), i18n.t("ui.yourChurchSName"));
   }
   if (keyL === "title" || keyL === "role" || keyL === "position") {
-    if (/main text/i.test(label)) return guide("Main text", "The main line of text on the graphic.");
-    if (/button/i.test(label)) return guide("Button text", "The words on the button, such as SUBSCRIBE.");
-    if (/^tag$/i.test(label)) return guide("Tag", "A short tag, such as LIVE or NEW.");
-    if (/top line|bottom line/i.test(label)) return guide(label, "A line of text on the graphic.");
-    return guide("Title or role", "The speaker's role, such as Senior Pastor or Guest Speaker.");
+    if (/main text/i.test(label)) return guide(i18n.t("ui.mainText2"), i18n.t("ui.theMainLineOfTextOnThe"));
+    if (/button/i.test(label)) return guide(i18n.t("ui.buttonText"), i18n.t("ui.theWordsOnTheButtonSuchAs"));
+    if (/^tag$/i.test(label)) return guide("Tag", i18n.t("ui.aShortTagSuchAsLiveOr"));
+    if (/top line|bottom line/i.test(label)) return guide(label, i18n.t("ui.aLineOfTextOnTheGraphic"));
+    return guide(i18n.t("ui.titleOrRole"), i18n.t("ui.theSpeakerSRoleSuchAsSenior"));
   }
-  if (keyL === "heading") return guide("Heading", "The headline, such as WAYS TO GIVE.");
+  if (keyL === "heading") return guide("Heading", i18n.t("ui.theHeadlineSuchAsWaysToGive"));
   if (keyL === "subtitle" || keyL === "sub") {
-    if (/button/i.test(label)) return guide("Button text", "The words on the button, such as SUBSCRIBE.");
-    return guide(label, "A smaller line of text under the heading.");
+    if (/button/i.test(label)) return guide(i18n.t("ui.buttonText"), i18n.t("ui.theWordsOnTheButtonSuchAs"));
+    return guide(label, i18n.t("ui.aSmallerLineOfTextUnderThe"));
   }
-  if (keyL === "info") return guide(label, "A line of details, such as service times.");
-  if (keyL === "web") return guide(label, "Your website, such as www.yourchurch.com.");
-  if (keyL === "pre") return guide(label, "The words before the website, such as Visit us at.");
-  if (keyL === "phone") return guide(label, "A phone number people can call.");
-  if (keyL === "media") return guide(label, "Your social media handle, such as @yourchurch.");
-  if (keyL === "socials") return guide(label, "Tap the icons to show. They appear in the order you pick them.");
+  if (keyL === "info") return guide(label, i18n.t("ui.aLineOfDetailsSuchAsService"));
+  if (keyL === "web") return guide(label, i18n.t("ui.yourWebsiteSuchAsWwwYourchurchCom"));
+  if (keyL === "pre") return guide(label, i18n.t("ui.theWordsBeforeTheWebsiteSuchAs"));
+  if (keyL === "phone") return guide(label, i18n.t("ui.aPhoneNumberPeopleCanCall"));
+  if (keyL === "media") return guide(label, i18n.t("ui.yourSocialMediaHandleSuchAsYourchurch"));
+  if (keyL === "socials") return guide(label, i18n.t("ui.tapTheIconsToShowTheyAppear"));
 
   // Stream graphics (Day Badge, Partnership + QR, News Ticker Bar, Live Bug)
-  if (keyL === "daytext") return guide("Day tag", "The short tag on the left, such as DAY 1 or NIGHT 3.");
-  if (keyL === "datetext") return guide("Date", "The date shown beside the tag, such as 12TH MAR. 2026. Leave empty to show only the tag.");
-  if (keyL === "ptlabel") return guide("Heading", "The heading above the link, such as Partnership or Give.");
-  if (keyL === "link" && /scan code/i.test(label)) return guide("Link", "Type your website address. It is shown on screen and the scan code opens exactly this link.");
-  if (keyL === "note") return guide("Small line", "A small line under the link, such as Scan the code or visit the link. Leave empty to hide it.");
-  if (keyL === "tickerlabel") return guide("Label", "The tab on the left of the bar, such as LATEST or NEWS.");
-  if (keyL === "tickeritems") return guide("Messages", "One message per line. They scroll across the bar in a loop.");
-  if (keyL === "livetext") return guide("Live pill text", "The words in the coloured pill, usually LIVE.");
-  if (keyL === "hashtag") return guide("Hashtag", "Your hashtag, such as #SundayService. Leave empty to show only the LIVE pill.");
+  if (keyL === "daytext") return guide(i18n.t("ui.dayTag"), i18n.t("ui.theShortTagOnTheLeftSuch"));
+  if (keyL === "datetext") return guide("Date", i18n.t("ui.theDateShownBesideTheTagSuch"));
+  if (keyL === "ptlabel") return guide("Heading", i18n.t("ui.theHeadingAboveTheLinkSuchAs"));
+  if (keyL === "link" && /scan code/i.test(label)) return guide("Link", i18n.t("ui.typeYourWebsiteAddressItIsShown"));
+  if (keyL === "note") return guide(i18n.t("ui.smallLine"), i18n.t("ui.aSmallLineUnderTheLinkSuch"));
+  if (keyL === "tickerlabel") return guide("Label", i18n.t("ui.theTabOnTheLeftOfThe"));
+  if (keyL === "tickeritems") return guide("Messages", i18n.t("ui.oneMessagePerLineTheyScrollAcross"));
+  if (keyL === "livetext") return guide(i18n.t("ui.livePillText"), i18n.t("ui.theWordsInTheColouredPillUsually"));
+  if (keyL === "hashtag") return guide("Hashtag", i18n.t("ui.yourHashtagSuchAsSundayserviceLeaveEmpty"));
 
   return guide(label, "");
 }

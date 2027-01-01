@@ -11,6 +11,7 @@
  *   5. Main app is always accessible — updates never block workflow
  */
 
+import i18n from "./i18n";
 import { Suspense, useState, useEffect, useCallback, useRef, type ReactNode } from "react";
 import { useAdminControls } from "./hooks/useAdminControls";
 import { DOCK_ADMIN_CONTROLS_FILE } from "./dock/dockAdminControls";
@@ -154,6 +155,7 @@ const TutorialsPage = safeLazy(() => import("./pages/TutorialsPage"));
 const TemplatesPage = safeLazy(() => import("./pages/TemplatesPage"));
 const DesignStudioPage = safeLazy(() => import("./pages/DesignStudioPage"));
 const BroadcastPage = safeLazy(() => import("./pages/BroadcastPage"));
+const MultiviewHomePage = safeLazy(() => import("./pages/MultiviewHomePage"));
 const MultiviewBuilderPage = safeLazy(() => import("./pages/MultiviewBuilderPage"));
 const StudioPage = safeLazy(() => import("./pages/StudioPage"));
 const StudioWelcomeModal = safeLazy(() => import("./pages/StudioWelcomeModal"));
@@ -189,10 +191,11 @@ function SettingsOverlayRoutes({ children }: { children: ReactNode }) {
 }
 
 function AppRouteFallback() {
+  const { t: tr } = useTranslation();
   return (
     <LoadingScreen
       variant="page"
-      label="Loading MakeChurchEazy…"
+      label={tr("ui.loadingMakechurcheazy")}
       className="app-route-loading"
     />
   );
@@ -231,7 +234,7 @@ async function saveWorshipSongFromDockPayload(payload: WorshipDockSongSavePayloa
   const title = payload.title?.trim();
   const lyrics = payload.lyrics?.trim();
   if (!id || !title || !lyrics) {
-    throw new Error("Song title and lyrics are required.");
+    throw new Error(i18n.t("ui.songTitleAndLyricsAreRequired"));
   }
 
   const existing = await getSong(id);
@@ -292,6 +295,7 @@ function TranscriptDetailPageWrapper() {
 }
 
 function PublicPresentationRoute() {
+  const { t: tr } = useTranslation();
   const { sessionId = "" } = useParams<{ sessionId: string }>();
   const [error, setError] = useState("");
 
@@ -301,7 +305,7 @@ function PublicPresentationRoute() {
     async function openPresentationViewer() {
       const cleanSessionId = sessionId.trim();
       if (!cleanSessionId) {
-        setError("Presentation link is missing a session id.");
+        setError(tr("ui.presentationLinkIsMissingASessionId"));
         return;
       }
 
@@ -329,7 +333,7 @@ function PublicPresentationRoute() {
         window.location.replace(`/presentation.html?${params.toString()}`);
       } catch (routeError) {
         if (!cancelled) {
-          setError(routeError instanceof Error ? routeError.message : "Could not open the presentation screen.");
+          setError(routeError instanceof Error ? routeError.message : tr("ui.couldNotOpenThePresentationScreen"));
         }
       }
     }
@@ -344,7 +348,7 @@ function PublicPresentationRoute() {
     <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "#000", color: "var(--text-primary)" }}>
       <div style={{ display: "grid", gap: 10, justifyItems: "center", fontFamily: "var(--font-body)" }}>
         <Icon name={error ? "warning" : "present_to_all"} size={28} />
-        <span>{error || "Opening presentation screen..."}</span>
+        <span>{error || tr("ui.openingPresentationScreen")}</span>
       </div>
     </div>
   );
@@ -410,6 +414,7 @@ function DesktopReceiverNotification() {
 }
 
 function App() {
+  const { t: tr } = useTranslation();
   // Re-read the workspace and onboarding flags after route changes. Onboarding
   // writes these values immediately before navigating into the selected app.
   const { pathname } = useLocation();
@@ -456,7 +461,7 @@ function App() {
         ? undefined
         : !mobileRemoteSwitchOn
           ? ADMIN_FEATURE_OFF_MESSAGES.mobileRemote
-          : `${entitlement.reason ?? "Mobile control is not available on this plan."} Open MakeChurchEazy on your desktop to upgrade.`,
+          : tr("ui.openMakechurcheazyOnYourDesktopToUpgrade", { value: entitlement.reason ?? tr("ui.mobileControlIsNotAvailableOnThis") }),
     }).catch((error) => {
       console.warn("[MobileRemote] Could not sync access policy:", error);
     });
@@ -482,17 +487,17 @@ function App() {
         try {
           const { ask } = await import("@tauri-apps/plugin-dialog");
           confirmed = await ask(
-            "Verse AI is currently listening and transcribing. Are you sure you want to close MakeChurchEazy?",
+            i18n.t("ui.verseAiIsCurrentlyListeningAndTranscribing"),
             {
-              title: "Verse AI is Active",
+              title: tr("ui.verseAiIsActive"),
               kind: "warning",
-              okLabel: "Close App",
-              cancelLabel: "Cancel",
+              okLabel: i18n.t("ui.closeApp"),
+              cancelLabel: tr("ui.cancel"),
             }
           );
         } catch {
           confirmed = window.confirm(
-            "Verse AI is currently listening and transcribing. Are you sure you want to close MakeChurchEazy?"
+            i18n.t("ui.verseAiIsCurrentlyListeningAndTranscribing")
           );
         }
 
@@ -1749,7 +1754,8 @@ function App() {
                                       <Route path="worship" element={<Navigate to="/resources?tab=worship" replace />} />
                                       <Route path="lower-thirds" element={<Navigate to="/broadcast-graphics" replace />} />
                                       <Route path="scenes" element={<Navigate to="/settings" replace />} />
-                                      <Route path="multiview" element={<MultiviewBuilderPage />} />
+                                      <Route path="multiview" element={<MultiviewHomePage />} />
+                                      <Route path="multiview/edit" element={<MultiviewBuilderPage />} />
                                       <Route path="multiview/*" element={<Navigate to="/multiview" replace />} />
                                       <Route path="new" element={<Navigate to="/" replace />} />
 

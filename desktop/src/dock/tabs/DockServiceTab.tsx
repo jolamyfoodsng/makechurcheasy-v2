@@ -6,6 +6,7 @@
  * during a live service.
  */
 
+import { uiLocale } from "../../i18n/uiLocale";
 import { uiText } from "../../i18n/uiText";
 import { useState, useEffect, useCallback } from "react";
 import { useTranslation } from "react-i18next";
@@ -129,7 +130,7 @@ export default function DockServiceTab() {
                 <div className="dock-service-plan-info">
                   <span className="dock-service-plan-name">{plan.name}</span>
                   <span className="dock-service-plan-meta">
-                    {uiText("dock.ui.itemCount", "Items: {{total}}", { total: plan.items.length })} · {new Date(plan.updatedAt).toLocaleDateString()}
+                    {uiText("dock.ui.itemCount", "Items: {{total}}", { total: plan.items.length })} · {new Date(plan.updatedAt).toLocaleDateString(uiLocale())}
                   </span>
                 </div>
                 <Icon name="chevron_right" size={14} style={{ opacity: 0.4 }} />

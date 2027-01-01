@@ -4,6 +4,8 @@
  * Order (bring to front / forward, send backward / to back), Auto-centre what is inside a box,
  * duplicate, hide, lock, heading on/off and delete. Works on every selected layer.
  */
+import i18n from "../../../i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import type { ThemeLayout } from "../types";
@@ -27,6 +29,7 @@ const isMac = typeof navigator !== "undefined" && /mac/i.test(navigator.platform
 const MOD = isMac ? "⌘" : "Ctrl+";
 
 export default function LayerContextMenu({ layout, ids, x, y, onChange, onSelect, onAutoCentre, onClose }: Props) {
+  const { t: tr } = useTranslation();
   const ref = useRef<HTMLDivElement>(null);
   const [pos, setPos] = useState({ left: x, top: y });
   const layers = ids.map((id) => getLayer(layout, id)).filter((l): l is NonNullable<typeof l> => Boolean(l));
@@ -115,23 +118,23 @@ export default function LayerContextMenu({ layout, ids, x, y, onChange, onSelect
       ref={ref}
       className="le-ctx"
       role="menu"
-      aria-label={layers.length > 1 ? `${layers.length} layers` : layers[0]?.name ?? "Layer"}
+      aria-label={layers.length > 1 ? tr("ui.layers3", { number: layers.length }) : layers[0]?.name ?? tr("ui.layer")}
       style={{ left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >
-      <div className="le-ctx__title">{layers.length > 1 ? `${layers.length} layers selected` : layers[0]?.name ?? "Layer"}</div>
-      {item("Bring to front", () => reorder("front"), { disabled: none, hint: `${MOD}]` })}
-      {item("Bring forward", () => reorder("forward"), { disabled: none, hint: "]" })}
-      {item("Send backward", () => reorder("backward"), { disabled: none, hint: "[" })}
-      {item("Send to back", () => reorder("back"), { disabled: none, hint: `${MOD}[` })}
+      <div className="le-ctx__title">{layers.length > 1 ? tr("ui.layersSelected", { number: layers.length }) : layers[0]?.name ?? tr("ui.layer")}</div>
+      {item(i18n.t("ui.bringToFront2"), () => reorder("front"), { disabled: none, hint: `${MOD}]` })}
+      {item(i18n.t("ui.bringForward"), () => reorder("forward"), { disabled: none, hint: "]" })}
+      {item(i18n.t("ui.sendBackward"), () => reorder("backward"), { disabled: none, hint: "[" })}
+      {item(i18n.t("ui.sendToBack2"), () => reorder("back"), { disabled: none, hint: `${MOD}[` })}
       <div className="le-ctx__sep" role="separator" />
-      {onAutoCentre && item(layers.length > 1 ? "Auto-centre inside" : "Auto-centre what's inside", onAutoCentre)}
+      {onAutoCentre && item(layers.length > 1 ? i18n.t("ui.autoCentreInside") : i18n.t("ui.autoCentreWhatSInside"), onAutoCentre)}
       {item("Duplicate", duplicate, { disabled: none, hint: `${MOD}D` })}
-      {item(allHidden ? "Show" : "Hide", () => setAll({ hidden: !allHidden }), { disabled: none, hint: isMac ? "⇧⌘H" : "Ctrl+Shift+H" })}
-      {item(allLocked ? "Unlock" : "Lock", () => setAll({ locked: !allLocked }), { disabled: none, hint: isMac ? "⇧⌘L" : "Ctrl+Shift+L" })}
-      {touchesHeading && item(isHeadingShown(layout) ? "Hide the heading" : "Show the heading", () => onChange({ ...layout, showHeading: isHeadingShown(layout) ? false : undefined }))}
+      {item(allHidden ? i18n.t("ui.show") : i18n.t("ui.hide"), () => setAll({ hidden: !allHidden }), { disabled: none, hint: isMac ? "⇧⌘H" : tr("ui.ctrlShiftH") })}
+      {item(allLocked ? i18n.t("ui.unlock") : i18n.t("ui.lock"), () => setAll({ locked: !allLocked }), { disabled: none, hint: isMac ? "⇧⌘L" : tr("ui.ctrlShiftL") })}
+      {touchesHeading && item(isHeadingShown(layout) ? i18n.t("ui.hideTheHeading") : i18n.t("ui.showTheHeading"), () => onChange({ ...layout, showHeading: isHeadingShown(layout) ? false : undefined }))}
       <div className="le-ctx__sep" role="separator" />
-      {item("Delete", remove, { disabled: none, danger: true, hint: isMac ? "⌫" : "Del" })}
+      {item("Delete", remove, { disabled: none, danger: true, hint: isMac ? "⌫" : tr("ui.del") })}
     </div>,
     document.body,
   );

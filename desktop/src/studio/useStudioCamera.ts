@@ -6,6 +6,7 @@
  * as system cameras, so they are all listed here. Choosing "Not on the screen" switches the
  * camera off (closes it); any other choice switches it on.
  */
+import i18n from "../i18n";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { setPreviewCamera, type StudioCameraLayout } from "./studioEngine";
 import { isNativeId, isNdiId, listNativeCameras, nativeCameraAvailable, nativeOption, nativeTarget, openNativeStream, startNativeCamera, stopNativeCamera, waitNativePictures } from "./nativeCamera";
@@ -47,10 +48,10 @@ const isDeniedError = (err: unknown): boolean => {
 /** What went wrong, in plain words. */
 function explainCameraError(err: unknown): string {
   const name = (err as { name?: string } | null)?.name;
-  if (isDeniedError(err)) return "Camera access is off for MakeChurchEazy. Press Allow camera, or turn it on in your system settings.";
-  if (name === "NotReadableError" || name === "AbortError") return "The camera is busy in another app. Close it there (FaceTime, Zoom, OBS) and try again.";
-  if (name === "NotFoundError" || name === "OverconstrainedError") return "That camera isn't available. Plug it in, or pick another one.";
-  return "Couldn't open the camera. Check the cable and that camera access is on.";
+  if (isDeniedError(err)) return i18n.t("ui.cameraAccessIsOffForMakechurcheazyPress");
+  if (name === "NotReadableError" || name === "AbortError") return i18n.t("ui.theCameraIsBusyInAnotherApp");
+  if (name === "NotFoundError" || name === "OverconstrainedError") return i18n.t("ui.thatCameraIsnTAvailablePlugIt");
+  return i18n.t("ui.couldnTOpenTheCameraCheckThe");
 }
 
 /** Open a camera. A saved camera that has gone (ids change) falls back to the default one. */
@@ -67,7 +68,7 @@ async function openCamera(deviceId: string): Promise<MediaStream> {
 }
 
 async function listCameras(askPermission: boolean): Promise<{ devices: StudioCameraDevice[]; error: string }> {
-  if (!navigator.mediaDevices?.enumerateDevices) return { devices: [], error: "This screen can't use a camera." };
+  if (!navigator.mediaDevices?.enumerateDevices) return { devices: [], error: i18n.t("ui.thisScreenCanTUseACamera") };
   try {
     let list = await navigator.mediaDevices.enumerateDevices();
     const unnamed = list.some((d) => d.kind === "videoinput" && !d.label);
@@ -79,10 +80,10 @@ async function listCameras(askPermission: boolean): Promise<{ devices: StudioCam
     }
     const devices = list
       .filter((d) => d.kind === "videoinput")
-      .map((d, i) => ({ id: d.deviceId, label: d.label || `Camera ${i + 1}` }));
-    return { devices, error: devices.length ? "" : "No camera found. Plug in a webcam or capture card." };
+      .map((d, i) => ({ id: d.deviceId, label: d.label || i18n.t("ui.camera2", { value: i + 1 }) }));
+    return { devices, error: devices.length ? "" : i18n.t("ui.noCameraFoundPlugInAWebcam") };
   } catch {
-    return { devices: [], error: "Camera not allowed. Turn on camera access for MakeChurchEazy in your system settings." };
+    return { devices: [], error: i18n.t("ui.cameraNotAllowedTurnOnCameraAccess") };
   }
 }
 
@@ -156,7 +157,7 @@ export function useStudioCamera(initial: { deviceId: string; layout: StudioCamer
         setDevices(result.devices);
         setDeviceIdState((current) => {
           if (current && !result.devices.some((d) => d.id === current)) {
-            setError("The camera was disconnected. Pick another one, or plug it back in.");
+            setError(i18n.t("ui.theCameraWasDisconnectedPickAnotherOne"));
           }
           return current;
         });
@@ -189,7 +190,7 @@ export function useStudioCamera(initial: { deviceId: string; layout: StudioCamer
         // determines the final state; this stale effect must not stop that newer selection.
         if (cancelled) return;
         if (!started.ok && ndi) {
-          setError(started.error || "The NDI source could not be opened.");
+          setError(started.error || i18n.t("ui.theNdiSourceCouldNotBeOpened"));
           return;
         }
         if (!started.ok) {
@@ -252,7 +253,7 @@ export function useStudioCamera(initial: { deviceId: string; layout: StudioCamer
           track.addEventListener("ended", () => {
             if (streamRef.current === next) {
               setStream(null);
-              setError("The camera stopped. Check the cable, then switch it off and on.");
+              setError(i18n.t("ui.theCameraStoppedCheckTheCableThen"));
             }
           });
         });
@@ -287,7 +288,7 @@ export function useStudioCamera(initial: { deviceId: string; layout: StudioCamer
   // Asks the system for camera access (the system shows its own question the first time).
   const requestAccess = useCallback(async () => {
     if (!navigator.mediaDevices?.getUserMedia) {
-      setError("This screen can't use a camera.");
+      setError(i18n.t("ui.thisScreenCanTUseACamera"));
       return;
     }
     try {

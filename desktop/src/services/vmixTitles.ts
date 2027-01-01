@@ -11,6 +11,7 @@
  * set with `SetText`; long text shrinks to fit.
  */
 
+import i18n from "../i18n";
 import type { PresentationRemoteItem } from "../presentation/types";
 import type { PresentationRemoteState } from "./presentationState";
 import type { VmixTitleJob } from "./vmixClient";
@@ -188,7 +189,7 @@ function solidPngBase64(width: number, height: number, rgba: string): string {
   canvas.width = width;
   canvas.height = height;
   const ctx = canvas.getContext("2d");
-  if (!ctx) throw new Error("Could not draw the vMix title images.");
+  if (!ctx) throw new Error(i18n.t("ui.couldNotDrawTheVmixTitleImages"));
   const hex = rgba.replace("#", "");
   const [r, g, b, a] = [0, 2, 4, 6].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
   ctx.fillStyle = `rgba(${r}, ${g}, ${b}, ${a / 255})`;

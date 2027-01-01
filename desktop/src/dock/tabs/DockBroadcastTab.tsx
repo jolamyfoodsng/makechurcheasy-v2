@@ -7,6 +7,7 @@
  * are in dockBroadcastStatus.ts; the forms are in DockBroadcastDialogs.tsx.
  */
 
+import { uiLocale } from "../../i18n/uiLocale";
 import { useTranslation } from "react-i18next";
 import { uiText } from "../../i18n/uiText";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
@@ -151,7 +152,7 @@ export function HoursHelp({ state, usage, open, onToggle }: {
   const label = state === "unused" ? t("dock.ui.notUsingHours", "Not using hours") : state === "out" ? t("dock.ui.noHoursLeft", "No hours left") : `${usage.formattedRemaining} left`;
   const periodEnd = getLastServerMultistreamQuota()?.periodEnd;
   const renews = periodEnd
-    ? new Date(periodEnd).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" })
+    ? new Date(periodEnd).toLocaleDateString(uiLocale(), { day: "numeric", month: "long", timeZone: "UTC" })
     : null;
   return (
     <div className="dock-ms__menu-anchor" data-ms-menu>

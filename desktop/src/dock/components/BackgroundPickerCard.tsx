@@ -1,3 +1,4 @@
+import i18n from "../../i18n";
 import { uiText } from "../../i18n/uiText";
 import { useCallback, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from "react";
 import { HexColorPicker } from "react-colorful";
@@ -386,10 +387,10 @@ function validateSavedLocalStyles(parsed: unknown): SavedLocalStyle[] {
 }
 
 function getScopeLabel(scope: BackgroundPickerStorageScope): string {
-  if (scope === "bible") return "Bible";
-  if (scope === "worship") return "Worship";
-  if (scope === "notes") return "Notes";
-  return "Local";
+  if (scope === "bible") return i18n.t("ui.bible");
+  if (scope === "worship") return i18n.t("ui.worship");
+  if (scope === "notes") return i18n.t("ui.notes");
+  return i18n.t("ui.local");
 }
 
 function getModeLabel(mode: NonNullable<Props["overlayMode"]>): string {
@@ -420,6 +421,7 @@ export default function BackgroundPickerCard({
   hideBackgroundOnCompare = false,
   onSaveFeedback,
 }: Props) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const imageLimit = getDockEntitlementLimit("images");
   const videoLimit = getDockEntitlementLimit("videos");
@@ -1101,7 +1103,7 @@ export default function BackgroundPickerCard({
                                 onBackgroundPresetChange?.("theme");
                               }}
                               aria-label={t("bgPicker.fitTextPadding", "Padding around the text")}
-                              aria-valuetext={`${padding} percent`}
+                              aria-valuetext={i18n.t("ui.percent", { padding })}
                             />
                           </div>
                         );
@@ -1277,7 +1279,7 @@ export default function BackgroundPickerCard({
                             aria-expanded={fontStyleOpen}
                             onClick={() => setFontStyleOpen((open) => !open)}
                           >
-                            <span className="dtb-control-section__icon qs-text-icon">Aa</span>
+                            <span className="dtb-control-section__icon qs-text-icon">{tr("ui.aa")}</span>
                             <span className="dtb-control-section__title">{t('bgPicker.fontAndStyle', 'Font & Style')}</span>
                             {!fontStyleOpen && (
                               <span className="dtb-collapsible__summary">
@@ -1512,7 +1514,7 @@ export default function BackgroundPickerCard({
                                 <div className="dtb-slider-field">
                                   <div className="dtb-slider-field__head">
                                     <span>{t('bgPicker.textPadding', 'Text padding')}</span>
-                                    <span className="dtb-slider-field__value">{lowerThirdLinkedPadding}px</span>
+                                    <span className="dtb-slider-field__value">{lowerThirdLinkedPadding}{tr("ui.px")}</span>
                                   </div>
                                   <input
                                     type="range"
@@ -1537,7 +1539,7 @@ export default function BackgroundPickerCard({
                                   <div className="dtb-slider-field">
                                     <div className="dtb-slider-field__head">
                                       <span>{t('bgPicker.verticalTextPadding', 'Vertical text padding')}</span>
-                                      <span className="dtb-slider-field__value">{Math.round(lowerThirdPadding.vertical)}px</span>
+                                      <span className="dtb-slider-field__value">{Math.round(lowerThirdPadding.vertical)}{tr("ui.px")}</span>
                                     </div>
                                     <input
                                       type="range"
@@ -1564,7 +1566,7 @@ export default function BackgroundPickerCard({
                                   <div className="dtb-slider-field">
                                     <div className="dtb-slider-field__head">
                                       <span>{t('bgPicker.horizontalTextPadding', 'Horizontal text padding')}</span>
-                                      <span className="dtb-slider-field__value">{Math.round(lowerThirdPadding.horizontal)}px</span>
+                                      <span className="dtb-slider-field__value">{Math.round(lowerThirdPadding.horizontal)}{tr("ui.px")}</span>
                                     </div>
                                     <input
                                       type="range"
@@ -1594,7 +1596,7 @@ export default function BackgroundPickerCard({
                                 <div className="dtb-slider-field">
                                   <div className="dtb-slider-field__head">
                                     <span>{t('bgPicker.cornerRadius', 'Corner radius')}</span>
-                                    <span className="dtb-slider-field__value">{Math.round(lowerThirdCardRadius)}px</span>
+                                    <span className="dtb-slider-field__value">{Math.round(lowerThirdCardRadius)}{tr("ui.px")}</span>
                                   </div>
                                   <input
                                     type="range"
@@ -2267,6 +2269,7 @@ function MotionSection({
   quickSettings: DockFullscreenQuickThemeSettings;
   onQuickSettingsChange: (updater: (prev: DockFullscreenQuickThemeSettings) => DockFullscreenQuickThemeSettings) => void;
 }) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const animation = quickSettings.animation ?? "fade";
   const animationEnabled = animation !== "none";
@@ -2319,7 +2322,7 @@ function MotionSection({
             <div className="dtb-bg-picker__motion-duration">
               <div className="dtb-slider-field__head">
                 <span>{t("bgPicker.duration", "Duration")}</span>
-                <span className="dtb-slider-field__value">{duration} ms</span>
+                <span className="dtb-slider-field__value">{duration} {tr("ui.ms")}</span>
               </div>
               <input
                 type="range"
@@ -2334,7 +2337,7 @@ function MotionSection({
                   animationDuration: Number(event.target.value),
                 }))}
                 aria-label={t("bgPicker.duration", "Duration")}
-                aria-valuetext={`${duration} milliseconds`}
+                aria-valuetext={i18n.t("ui.milliseconds", { duration })}
               />
             </div>
           )}
@@ -2575,7 +2578,7 @@ function ColorSection({
                 }))
               }
               aria-label={t('bgPicker.darkness')}
-              aria-valuetext={`${Math.round(quickSettings.fullscreenShadeOpacity * 100)} percent`}
+              aria-valuetext={i18n.t("ui.percent2", { value: Math.round(quickSettings.fullscreenShadeOpacity * 100) })}
             />
           </div>
         )}
@@ -2605,7 +2608,7 @@ function ColorSection({
               }))
             }
             aria-label={t('bgPicker.opacity')}
-            aria-valuetext={`${Math.round(quickSettings.backgroundOpacity * 100)} percent`}
+            aria-valuetext={i18n.t("ui.percent2", { value: Math.round(quickSettings.backgroundOpacity * 100) })}
           />
         </div>
       </div>
@@ -2667,7 +2670,7 @@ function LayerBackdropControls({
                 onBackgroundPresetChange?.("theme");
               }}
               aria-label={t("bgPicker.darkness")}
-              aria-valuetext={`${darkness} percent`}
+              aria-valuetext={i18n.t("ui.percent3", { darkness })}
             />
           </div>
           <p className="dtb-compare-section__description">
@@ -2719,7 +2722,7 @@ function BackgroundAppearanceControls({
               }))
             }
             aria-label={t('bgPicker.darkness')}
-            aria-valuetext={`${Math.round(quickSettings.fullscreenShadeOpacity * 100)} percent`}
+            aria-valuetext={i18n.t("ui.percent2", { value: Math.round(quickSettings.fullscreenShadeOpacity * 100) })}
           />
         </div>
       </div>
@@ -2747,7 +2750,7 @@ function BackgroundAppearanceControls({
               }))
             }
             aria-label={t('bgPicker.opacity')}
-            aria-valuetext={`${Math.round(quickSettings.backgroundOpacity * 100)} percent`}
+            aria-valuetext={i18n.t("ui.percent2", { value: Math.round(quickSettings.backgroundOpacity * 100) })}
           />
         </div>
       </div>
@@ -3030,6 +3033,7 @@ function ReferenceLayoutSection({
   quickSettings: DockFullscreenQuickThemeSettings;
   onQuickSettingsChange: (updater: (prev: DockFullscreenQuickThemeSettings) => DockFullscreenQuickThemeSettings) => void;
 }) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const refPosition = quickSettings.refPosition ?? "bottom";
   const refTextAlign = quickSettings.refTextAlign ?? "match";
@@ -3091,7 +3095,7 @@ function ReferenceLayoutSection({
           <div className="dtb-slider-field">
             <div className="dtb-slider-field__head">
               <span>{t('bgPicker.spacing', 'Reference Spacing')}</span>
-              <span className="dtb-slider-field__value">{refSpacing}px</span>
+              <span className="dtb-slider-field__value">{refSpacing}{tr("ui.px")}</span>
             </div>
             <input
               type="range"
@@ -3141,8 +3145,7 @@ function ReferenceBackgroundSection({
             }
             role="switch"
             aria-checked={refBgEnabled}
-            aria-label={t('bgPicker.enableReferenceBackground')}
-            title="dtb-toggle__knob">
+            aria-label={t('bgPicker.enableReferenceBackground')}>
             <span className="dtb-toggle__knob" />
           </button>
         </div>
@@ -3237,6 +3240,7 @@ function ThemeSection({
   /** Which Dock tab this picker belongs to; the user's own themes can be switched off per tab. */
   area: DockThemeArea | null;
 }) {
+  const { t: tr } = useTranslation();
   const [themes, setThemes] = useState<BibleTheme[]>([]);
   const [loading, setLoading] = useState(true);
   const [reloading, setReloading] = useState(false);
@@ -3399,7 +3403,7 @@ function ThemeSection({
                       : undefined,
                   }}
                 >
-                  Aa
+                  {tr("ui.aa")}
                 </span>
                 )}
                 <div className="dtb-theme-section__variants">
@@ -3422,12 +3426,12 @@ const FONT_FAMILY_OPTIONS = [
   { value: "", get label() { return uiText("dock.ui.useThemeFont", "Use Theme Font"); } },
   { value: '"CMG Sans Black", "CMG Sans", "Charis SIL", "Noto Sans", Arial, sans-serif', get label() { return uiText("dock.ui.cmgSansBlackRecommended", "CMG Sans Black (recommended)"); } },
   { value: '"Charis SIL", "Noto Sans", sans-serif', get label() { return uiText("dock.ui.charisSilAfricanLanguages", "Charis SIL (African languages)"); } },
-  { value: '"CMG Sans", sans-serif', label: "CMG Sans" },
-  { value: '"Inter", system-ui, sans-serif', label: "Inter" },
-  { value: '"Charis SIL", serif', label: "Charis SIL" },
-  { value: 'Georgia, serif', label: "Georgia" },
-  { value: 'Arial, sans-serif', label: "Arial" },
-  { value: 'Impact, sans-serif', label: "Impact" },
+  { value: '"CMG Sans", sans-serif', get label() { return i18n.t("ui.cmgSans"); } },
+  { value: '"Inter", system-ui, sans-serif', get label() { return i18n.t("ui.inter"); } },
+  { value: '"Charis SIL", serif', get label() { return i18n.t("ui.charisSil"); } },
+  { value: 'Georgia, serif', get label() { return i18n.t("ui.georgia"); } },
+  { value: 'Arial, sans-serif', get label() { return i18n.t("ui.arial"); } },
+  { value: 'Impact, sans-serif', get label() { return i18n.t("ui.impact"); } },
 ] as const;
 
 const COMPARE_WEIGHT_OPTIONS: Array<{ value: CompareFontWeight; label: string }> = [
@@ -4377,7 +4381,7 @@ function InlineColorPicker({
         className={`dtb-color-inline__trigger${variant === "card" ? " dtb-color-inline__trigger--card" : ""}`}
         ref={triggerRef}
         onClick={openPopover}
-        aria-label={`${label || "Color"}: ${normalizedValue}`}
+        aria-label={`${label || i18n.t("ui.color")}: ${normalizedValue}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         title={variant === "card" ? t("dock.ui.choose", "Choose {{color}}", { color: label || "color" }) : undefined}

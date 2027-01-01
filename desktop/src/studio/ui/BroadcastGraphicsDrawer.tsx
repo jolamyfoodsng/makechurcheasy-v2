@@ -12,6 +12,9 @@
  * The graphic is drawn by the same runtime that OBS and the Dock use (public/kinetic/*), inside an iframe on
  * the output page, so In / Out animations are the real ones.
  */
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
+import { getObsFavorites, getWorshipLTFavorites } from "../../services/favoriteThemes";
 import { fuzzyFilter } from "../../services/fuzzySearch";
 import { memo, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -24,6 +27,7 @@ import {
   BROADCAST_GRAPHICS_CATALOG_UPDATED_EVENT,
   getGraphicAvailability,
   getPackageThemes,
+  isGraphicInLibrary,
 } from "../../services/broadcastGraphicsCatalog";
 import {
   BROADCAST_GRAPHICS_UPDATED_EVENT,
@@ -125,9 +129,10 @@ function loadEntries(): Entry[] {
   } catch {
     // The catalog has not loaded.
   }
+  const inDock = [...getWorshipLTFavorites(), ...getObsFavorites()];
   // Graphics added recently are listed first, in "All" and in each category.
   const { fresh, rest } = splitNewGraphics(
-    [...map.values()].filter((t) => !HIDDEN_THEME_IDS.has(t.id) && getGraphicAvailability(t.id).visible),
+    [...map.values()].filter((t) => !HIDDEN_THEME_IDS.has(t.id) && isGraphicInLibrary(t.id, inDock) && getGraphicAvailability(t.id).visible),
     (t) => t,
   );
   const themes = [...fresh, ...rest];
@@ -144,14 +149,14 @@ function loadEntries(): Entry[] {
   return entries;
 }
 
-const POSITIONS: Array<[string, string]> = [
-  ["bottom-left", "Bottom left"], ["bottom-center", "Bottom centre"], ["bottom-right", "Bottom right"],
-  ["middle-left", "Middle left"], ["center", "Centre"], ["middle-right", "Middle right"],
-  ["top-left", "Top left"], ["top-center", "Top centre"], ["top-right", "Top right"],
+const POSITIONS = (): Array<[string, string]> => [
+  ["bottom-left", i18n.t("ui.bottomLeft")], ["bottom-center", i18n.t("ui.bottomCentre")], ["bottom-right", i18n.t("ui.bottomRight")],
+  ["middle-left", i18n.t("ui.middleLeft")], ["center", i18n.t("ui.centre")], ["middle-right", i18n.t("ui.middleRight")],
+  ["top-left", i18n.t("ui.topLeft")], ["top-center", i18n.t("ui.topCentre")], ["top-right", i18n.t("ui.topRight")],
 ];
-const DURATIONS: Array<[string, string]> = [
-  ["auto", "As designed"], ["0", "Until I close it"], ["3", "3 seconds"], ["5", "5 seconds"], ["8", "8 seconds"],
-  ["10", "10 seconds"], ["15", "15 seconds"], ["20", "20 seconds"], ["30", "30 seconds"], ["60", "1 minute"],
+const DURATIONS = (): Array<[string, string]> => [
+  ["auto", i18n.t("ui.asDesignedOption")], ["0", i18n.t("ui.untilICloseIt")], ["3", i18n.t("ui.3Seconds")], ["5", i18n.t("ui.5Seconds")], ["8", i18n.t("ui.8Seconds")],
+  ["10", i18n.t("ui.10Seconds")], ["15", i18n.t("ui.15Seconds")], ["20", i18n.t("ui.20Seconds")], ["30", i18n.t("ui.30Seconds")], ["60", i18n.t("ui.1Minute")],
 ];
 const SHOW_KEY = "mce-studio-graphic-show";
 interface ShowOpts { position: string; size: number; duration: string }
@@ -169,6 +174,7 @@ function loadShow(): ShowOpts {
 const asBroadcast = (theme: LowerThirdTheme) => theme as unknown as BroadcastTheme;
 
 function BroadcastGraphicsDrawer(props: Props) {
+  const { t: tr } = useTranslation();
   const { mode: initialMode = "all", live, onProject, onClose } = props;
   const [mode, setMode] = useState<"all" | "mine">(initialMode);
   const [version, setVersion] = useState(0);
@@ -277,7 +283,7 @@ function BroadcastGraphicsDrawer(props: Props) {
         return true;
       }
     } catch (err) {
-      say(err instanceof Error ? err.message : "Could not save the graphic.");
+      say(err instanceof Error ? err.message : i18n.t("ui.couldNotSaveTheGraphic"));
       return false;
     }
     if (isFreeStudio() && loadSavedBroadcastGraphics().length >= FREE_LIMITS.saved) {
@@ -294,10 +300,10 @@ function BroadcastGraphicsDrawer(props: Props) {
         isAddedToObs: false,
       });
     } catch (err) {
-      say(err instanceof Error ? err.message : "Could not save the graphic.");
+      say(err instanceof Error ? err.message : i18n.t("ui.couldNotSaveTheGraphic"));
       return false;
     }
-    say("Saved to My graphics.");
+    say(i18n.t("ui.savedToMyGraphics2"));
     return true;
   };
 
@@ -375,7 +381,7 @@ function BroadcastGraphicsDrawer(props: Props) {
       return (
         <div className="st-bg__color">
           <input id={id} type="color" value={hexOr(value)} onChange={(e) => setValue(entry, v.key, e.target.value)} />
-          <input type="text" value={value} onChange={(e) => setValue(entry, v.key, e.target.value)} aria-label={`${v.label} (colour code)`} />
+          <input type="text" value={value} onChange={(e) => setValue(entry, v.key, e.target.value)} aria-label={tr("ui.colourCode", { label: v.label })} />
         </div>
       );
     }
@@ -391,7 +397,7 @@ function BroadcastGraphicsDrawer(props: Props) {
       return (
         <label className="st-bg__toggle">
           <input id={id} type="checkbox" checked={on} onChange={(e) => setValue(entry, v.key, e.target.checked ? "1" : "0")} />
-          <span>{on ? "On" : "Off"}</span>
+          <span>{on ? tr("ui.on2") : tr("ui.off")}</span>
         </label>
       );
     }
@@ -403,10 +409,10 @@ function BroadcastGraphicsDrawer(props: Props) {
         <div className="st-bg__image">
           {value && <img src={value} alt="" />}
           <label className="studio-btn">
-            Choose picture
+            {tr("ui.choosePicture")}
             <input type="file" accept="image/*" hidden onChange={(e) => { pickImage(entry, v.key, e.target.files?.[0]); e.target.value = ""; }} />
           </label>
-          {value && <button type="button" className="studio-btn" onClick={() => setValue(entry, v.key, "")}>Remove</button>}
+          {value && <button type="button" className="studio-btn" onClick={() => setValue(entry, v.key, "")}>{tr("ui.remove")}</button>}
         </div>
       );
     }
@@ -420,7 +426,7 @@ function BroadcastGraphicsDrawer(props: Props) {
     if (!editing) return [] as Array<[string, LTVariable[]]>;
     const map = new Map<string, LTVariable[]>();
     for (const v of editable(editing.theme)) {
-      const g = v.group || "Content";
+      const g = v.group || i18n.t("ui.content");
       map.set(g, [...(map.get(g) ?? []), v]);
     }
     return [...map.entries()];
@@ -449,25 +455,25 @@ function BroadcastGraphicsDrawer(props: Props) {
       <div className="st-bg__bar">
         <div className="st-searchbox st-bg__search">
           <Search size={13} />
-          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Search graphics" aria-label="Search graphics" />
-          {query && <button type="button" onClick={() => setQuery("")} aria-label="Clear search"><X size={12} /></button>}
+          <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder={tr("ui.searchGraphics")} aria-label={tr("ui.searchGraphics")} />
+          {query && <button type="button" onClick={() => setQuery("")} aria-label={tr("ui.clearSearch")}><X size={12} /></button>}
         </div>
-        <div className="st-bg__scope" role="tablist" aria-label="Which graphics">
-          <button type="button" role="tab" aria-selected={mode === "all"} className={mode === "all" ? "is-on" : ""} onClick={() => setMode("all")}>All</button>
+        <div className="st-bg__scope" role="tablist" aria-label={tr("ui.whichGraphics")}>
+          <button type="button" role="tab" aria-selected={mode === "all"} className={mode === "all" ? "is-on" : ""} onClick={() => setMode("all")}>{tr("ui.all")}</button>
           <button type="button" role="tab" aria-selected={mode === "mine"} className={mode === "mine" ? "is-on" : ""} onClick={() => setMode("mine")}>
-            My graphics <span className="st-count">{entries.filter((e) => e.category === "mine").length}</span>
+            {tr("ui.myGraphics2")} <span className="st-count">{entries.filter((e) => e.category === "mine").length}</span>
           </button>
         </div>
-        {mode === "all" && <select className="st-sel st-bg__cat" value={category} onChange={(e) => setCategory(e.target.value)} aria-label="Kind of graphic">
+        {mode === "all" && <select className="st-sel st-bg__cat" value={category} onChange={(e) => setCategory(e.target.value)} aria-label={tr("ui.kindOfGraphic")}>
           {tabs.map((c) => <option key={c.key} value={c.key}>{c.label}</option>)}
         </select>}
         {note && <span className="st-bg__note" role="status">{note}</span>}
         {live && (
           <div className="st-bg__live" role="status">
             <span className="st-bg__dot" />
-            <span className="st-bg__livename">On screen: <strong>{live.name}</strong></span>
-            <button type="button" className="st-bg__closebtn" onClick={onClose} title="Play the out animation and take it off the screen">
-              <Square size={12} /> Close
+            <span className="st-bg__livename">{tr("ui.onScreen2")} <strong>{live.name}</strong></span>
+            <button type="button" className="st-bg__closebtn" onClick={onClose} title={tr("ui.playTheOutAnimationAndTakeIt")}>
+              <Square size={12} /> {tr("ui.close")}
             </button>
           </div>
         )}
@@ -475,13 +481,13 @@ function BroadcastGraphicsDrawer(props: Props) {
 
       <div className={`st-bg__body${editing ? " is-split" : ""}`}>
         <div className="st-bg__grid">
-          {visible.length === 0 && <div className="st-empty">{mode === "mine" ? "Nothing saved yet. Open any graphic, edit it, then press Save to My graphics." : entries.length === 0 ? "No graphics loaded yet." : "No graphic matches."}</div>}
+          {visible.length === 0 && <div className="st-empty">{mode === "mine" ? tr("ui.nothingSavedYetOpenAnyGraphicEdit") : entries.length === 0 ? tr("ui.noGraphicsLoadedYet") : tr("ui.noGraphicMatches")}</div>}
           {visible.map((entry) => {
             const a = getGraphicAvailability(entry.theme.id);
             const isLive = live?.id === entry.key;
             return (
               <div key={entry.key} className={`st-bg__card${isLive ? " is-live" : ""}${editKey === entry.key ? " is-editing" : ""}${a.usable ? "" : " is-locked"}`}>
-                <button type="button" className="st-bg__thumb" onClick={() => (props.onDraft ? setEditKey(entry.key) : openPreview(entry.key))} disabled={!a.usable} aria-label={`Preview ${entry.name}`}>
+                <button type="button" className="st-bg__thumb" onClick={() => (props.onDraft ? setEditKey(entry.key) : openPreview(entry.key))} disabled={!a.usable} aria-label={tr("ui.preview2", { name: entry.name })}>
                   <LazyPreviewFrame
                     title={entry.name}
                     cacheKey={JSON.stringify([entry.key, version, entry.preset])}
@@ -491,19 +497,19 @@ function BroadcastGraphicsDrawer(props: Props) {
                 </button>
                 <div className="st-bg__meta">
                   <strong title={entry.name}>{entry.name}</strong>
-                  <span>{a.usable ? (GRAPHIC_CATEGORY_TABS.find((c) => c.key === entry.category)?.label ?? "Others") : a.reason === "paused" ? "Paused" : "Locked"}</span>
+                  <span>{a.usable ? (GRAPHIC_CATEGORY_TABS.find((c) => c.key === entry.category)?.label ?? tr("ui.others")) : a.reason === "paused" ? tr("ui.paused") : tr("ui.locked")}</span>
                 </div>
                 <div className="st-bg__acts">
-                  <button type="button" className="st-project" disabled={!a.usable} onClick={() => project(entry)} title="Project: show it on the screen now" aria-label={`Project ${entry.name}`}><Send size={13} /> <span className="st-qrow__lbl">Project</span></button>
-                  <button type="button" className={`st-chip${editKey === entry.key ? " is-on" : ""}`} disabled={!a.usable} onClick={() => setEditKey(editKey === entry.key ? null : entry.key)} title="Edit the words, colours, position and time" aria-label={`Edit ${entry.name}`}><Pencil size={13} /> <span className="st-qrow__lbl">Edit</span></button>
-                  <button type="button" className="st-chip st-bg__more" aria-label="More" title="More" aria-expanded={menuKey === entry.key} onClick={() => setMenuKey(menuKey === entry.key ? null : entry.key)}><MoreHorizontal size={15} /></button>
+                  <button type="button" className="st-project" disabled={!a.usable} onClick={() => project(entry)} title={tr("ui.projectShowItOnTheScreenNow")} aria-label={tr("ui.project2", { name: entry.name })}><Send size={13} /> <span className="st-qrow__lbl">{tr("ui.project")}</span></button>
+                  <button type="button" className={`st-chip${editKey === entry.key ? " is-on" : ""}`} disabled={!a.usable} onClick={() => setEditKey(editKey === entry.key ? null : entry.key)} title={tr("ui.editTheWordsColoursPositionAndTime")} aria-label={tr("ui.edit2", { name: entry.name })}><Pencil size={13} /> <span className="st-qrow__lbl">{tr("ui.edit3")}</span></button>
+                  <button type="button" className="st-chip st-bg__more" aria-label={tr("ui.more")} title={tr("ui.more")} aria-expanded={menuKey === entry.key} onClick={() => setMenuKey(menuKey === entry.key ? null : entry.key)}><MoreHorizontal size={15} /></button>
                   {menuKey === entry.key && (
                     <div className="st-bg__menu" role="menu">
-                      <button type="button" role="menuitem" disabled={!a.usable} onClick={() => { setMenuKey(null); openPreview(entry.key); }}><Eye size={13} /> Preview</button>
-                      <button type="button" role="menuitem" disabled={!a.usable} onClick={() => { setMenuKey(null); setEditKey(entry.key); }}><Pencil size={13} /> Position and time…</button>
+                      <button type="button" role="menuitem" disabled={!a.usable} onClick={() => { setMenuKey(null); openPreview(entry.key); }}><Eye size={13} /> {tr("ui.preview")}</button>
+                      <button type="button" role="menuitem" disabled={!a.usable} onClick={() => { setMenuKey(null); setEditKey(entry.key); }}><Pencil size={13} /> {tr("ui.positionAndTime")}</button>
                       {isSaved(entry) && (
                         <button type="button" role="menuitem" className="is-danger" onClick={() => remove(entry)}>
-                          <Trash2 size={13} /> {confirmDelete === entry.key ? "Click again to delete" : "Delete"}
+                          <Trash2 size={13} /> {confirmDelete === entry.key ? tr("ui.clickAgainToDelete") : i18n.t("ui.delete4")}
                         </button>
                       )}
                     </div>
@@ -515,16 +521,16 @@ function BroadcastGraphicsDrawer(props: Props) {
         </div>
 
         {editing && placeEditor(
-          <aside className="st-bg__edit" aria-label={`Edit ${editing.name}`}>
+          <aside className="st-bg__edit" aria-label={tr("ui.edit2", { name: editing.name })}>
             <header className="st-bg__edithead">
               <input
                 className="st-bg__name"
                 value={nameFor(editing)}
                 onChange={(e) => setNames((all) => ({ ...all, [editing.key]: e.target.value }))}
-                aria-label="Name of this graphic"
-                title="The name it is saved under in My graphics"
+                aria-label={tr("ui.nameOfThisGraphic")}
+                title={tr("ui.theNameItIsSavedUnderIn")}
               />
-              <button type="button" className="st-iconbtn" onClick={() => requestClose(editing)} aria-label="Close the editor" title="Close the editor"><X size={16} /></button>
+              <button type="button" className="st-iconbtn" onClick={() => requestClose(editing)} aria-label={tr("ui.closeTheEditor")} title={tr("ui.closeTheEditor")}><X size={16} /></button>
             </header>
             <div className="st-bg__form">
               {groups.map(([name, vars]) => (
@@ -539,27 +545,27 @@ function BroadcastGraphicsDrawer(props: Props) {
                 </fieldset>
               ))}
               <fieldset className="st-bg__group">
-                <legend>On screen</legend>
+                <legend>{tr("ui.onScreen")}</legend>
                 {isFullScreenGraphic(editing.theme) ? (
-                  <p className="st-bg__fullnote">This graphic fills the whole screen, so it has no position or size.</p>
+                  <p className="st-bg__fullnote">{tr("ui.thisGraphicFillsTheWholeScreenSo")}</p>
                 ) : (
                   <>
                     <label className="st-bg__field">
-                      <span>Position</span>
-                      <select className="st-sel" value={show.position} onChange={(e) => setShowOpt({ position: e.target.value })} aria-label="Position on the screen">
-                        {POSITIONS.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
+                      <span>{tr("ui.position")}</span>
+                      <select className="st-sel" value={show.position} onChange={(e) => setShowOpt({ position: e.target.value })} aria-label={tr("ui.positionOnTheScreen")}>
+                        {POSITIONS().map(([key, label]) => <option key={key} value={key}>{label}</option>)}
                       </select>
                     </label>
                     <label className="st-bg__field">
-                      <span>Size · {show.size}%</span>
+                      <span>{tr("ui.size2")} {show.size}%</span>
                       <input type="range" min={40} max={160} step={5} value={show.size} onChange={(e) => setShowOpt({ size: Number(e.target.value) })} />
                     </label>
                   </>
                 )}
                 <label className="st-bg__field">
-                  <span>Stays for</span>
+                  <span>{tr("ui.staysFor")}</span>
                   <select className="st-sel" value={show.duration} onChange={(e) => setShowOpt({ duration: e.target.value })}>
-                    {DURATIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}
+                    {DURATIONS().map(([v, l]) => <option key={v} value={v}>{l}</option>)}
                   </select>
                 </label>
               </fieldset>
@@ -569,8 +575,8 @@ function BroadcastGraphicsDrawer(props: Props) {
                 <button
                   type="button"
                   className="studio-btn st-bg__more"
-                  aria-label="More: save to My graphics, reset"
-                  title="More"
+                  aria-label={tr("ui.moreSaveToMyGraphicsReset")}
+                  title={tr("ui.more")}
                   aria-expanded={menuKey === `edit:${editing.key}`}
                   onClick={() => setMenuKey(menuKey === `edit:${editing.key}` ? null : `edit:${editing.key}`)}
                 >
@@ -579,48 +585,48 @@ function BroadcastGraphicsDrawer(props: Props) {
                 {menuKey === `edit:${editing.key}` && (
                   <div className="st-bg__menu" role="menu">
                     <button type="button" role="menuitem" onClick={() => { setMenuKey(null); openPreview(editing.key); }}>
-                      <Eye size={13} /> Preview
+                      <Eye size={13} /> {tr("ui.preview")}
                     </button>
                     <button type="button" role="menuitem" onClick={() => { setMenuKey(null); save(editing); }}>
-                      <Bookmark size={13} /> {isSaved(editing) ? "Save changes" : "Save to My graphics"}
+                      <Bookmark size={13} /> {isSaved(editing) ? tr("ui.saveChanges") : tr("ui.saveToMyGraphics")}
                     </button>
                     <button type="button" role="menuitem" disabled={!isDirty(editing)} onClick={() => { setMenuKey(null); forget(editing); }}>
-                      <RotateCcw size={13} /> Reset to original
+                      <RotateCcw size={13} /> {tr("ui.resetToOriginal")}
                     </button>
                     {isSaved(editing) && (
                       <button type="button" role="menuitem" className="is-danger" onClick={() => remove(editing)}>
-                        <Trash2 size={13} /> {confirmDelete === editing.key ? "Click again to delete" : "Delete"}
+                        <Trash2 size={13} /> {confirmDelete === editing.key ? tr("ui.clickAgainToDelete") : i18n.t("ui.delete4")}
                       </button>
                     )}
                   </div>
                 )}
               </div>
               {live?.id === editing.key && (
-                <button type="button" className="studio-btn st-bg__out" onClick={onClose} title="Play the out animation and take it off the screen" aria-label="Close the graphic on the screen">
-                  <Square size={12} /> <span className="st-bg__lbl">Close</span>
+                <button type="button" className="studio-btn st-bg__out" onClick={onClose} title={tr("ui.playTheOutAnimationAndTakeIt")} aria-label={tr("ui.closeTheGraphicOnTheScreen")}>
+                  <Square size={12} /> <span className="st-bg__lbl">{tr("ui.close")}</span>
                 </button>
               )}
               <button
                 type="button"
                 className="studio-btn studio-btn--primary st-bg__go"
                 onClick={() => project(editing)}
-                title={live?.id === editing.key ? "Project again" : "Project: show it on the screen now"}
-                aria-label={live?.id === editing.key ? "Project again" : "Project"}
+                title={live?.id === editing.key ? tr("ui.projectAgain") : tr("ui.projectShowItOnTheScreenNow")}
+                aria-label={live?.id === editing.key ? tr("ui.projectAgain") : tr("ui.project")}
               >
-                <Send size={14} /> <span className="st-bg__lbl">{live?.id === editing.key ? "Project again" : "Project"}</span>
+                <Send size={14} /> <span className="st-bg__lbl">{live?.id === editing.key ? tr("ui.projectAgain") : tr("ui.project")}</span>
               </button>
             </footer>
             {confirmClose && (
-              <div className="st-bg__confirm" role="alertdialog" aria-label="Close the editor?">
+              <div className="st-bg__confirm" role="alertdialog" aria-label={tr("ui.closeTheEditor2")}>
                 <div className="st-bg__confirmbox">
-                  <strong>Close the editor?</strong>
-                  <p>You changed this graphic and have not saved it.</p>
+                  <strong>{tr("ui.closeTheEditor2")}</strong>
+                  <p>{tr("ui.youChangedThisGraphicAndHaveNot")}</p>
                   <div className="st-bg__confirmbtns">
                     <button type="button" className="studio-btn studio-btn--primary" onClick={() => saveAndClose(editing)}>
-                      <Bookmark size={14} /> {isSaved(editing) ? "Save changes and close" : "Save to My graphics and close"}
+                      <Bookmark size={14} /> {isSaved(editing) ? tr("ui.saveChangesAndClose") : tr("ui.saveToMyGraphicsAndClose")}
                     </button>
-                    <button type="button" className="studio-btn" onClick={() => discardAndClose(editing)}>Close without saving</button>
-                    <button type="button" className="studio-btn" onClick={() => setConfirmClose(false)}>Keep editing</button>
+                    <button type="button" className="studio-btn" onClick={() => discardAndClose(editing)}>{tr("ui.closeWithoutSaving")}</button>
+                    <button type="button" className="studio-btn" onClick={() => setConfirmClose(false)}>{tr("ui.keepEditing")}</button>
                   </div>
                 </div>
               </div>
@@ -639,24 +645,24 @@ function BroadcastGraphicsDrawer(props: Props) {
                 <iframe
                   key={`${previewing.key}-${playKey}-${loop ? 1 : 0}`}
                   ref={frameRef}
-                  title={`${previewing.name} preview`}
+                  title={tr("ui.preview3", { name: previewing.name })}
                   sandbox={obsPreviewSandbox(asBroadcast(previewing.theme))}
                   srcDoc={previewHtml}
                 />
               ) : (
-                <div className="st-empty"><Loader2 size={16} className="st-spin" /> Preparing the preview…</div>
+                <div className="st-empty"><Loader2 size={16} className="st-spin" /> {tr("ui.preparingThePreview")}</div>
               )}
             </div>
             <div className="st-bg__ctrl">
-              <button type="button" className="studio-btn" onClick={() => post("mce-kx-in")}><Play size={14} /> Play In</button>
-              <button type="button" className="studio-btn" onClick={() => post("mce-kx-out")}><Pause size={14} /> Play Out</button>
-              <button type="button" className="studio-btn" onClick={() => setPlayKey((k) => k + 1)}><RotateCcw size={14} /> Replay</button>
-              <label className="st-bg__loop"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} /> <Repeat size={13} /> Loop</label>
+              <button type="button" className="studio-btn" onClick={() => post("mce-kx-in")}><Play size={14} /> {tr("ui.playIn")}</button>
+              <button type="button" className="studio-btn" onClick={() => post("mce-kx-out")}><Pause size={14} /> {tr("ui.playOut")}</button>
+              <button type="button" className="studio-btn" onClick={() => setPlayKey((k) => k + 1)}><RotateCcw size={14} /> {tr("ui.replay")}</button>
+              <label className="st-bg__loop"><input type="checkbox" checked={loop} onChange={(e) => setLoop(e.target.checked)} /> <Repeat size={13} /> {tr("ui.loop")}</label>
             </div>
             <div className="st-bg__foot">
-              <button type="button" className="studio-btn" onClick={() => { setEditKey(previewing.key); setPreviewKey(null); }}><Pencil size={14} /> Edit</button>
+              <button type="button" className="studio-btn" onClick={() => { setEditKey(previewing.key); setPreviewKey(null); }}><Pencil size={14} /> {tr("ui.edit3")}</button>
               <button type="button" className="studio-btn studio-btn--primary" onClick={() => { project(previewing); setPreviewKey(null); }}>
-                <Send size={14} /> Project to the screen
+                <Send size={14} /> {tr("ui.projectToTheScreen")}
               </button>
             </div>
           </div>

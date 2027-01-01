@@ -5,6 +5,7 @@
  * Shares ModalDialog's backdrop, tokens and keyboard behaviour (Escape closes the one on top, Tab
  * stays inside, focus goes back afterwards), so a ModalDialog opened later always sits above it.
  */
+import { useTranslation } from "react-i18next";
 import { useId, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { X } from "./icons/NativeIcons";
@@ -28,6 +29,7 @@ interface LargeDialogProps {
 }
 
 export default function LargeDialog({ title, subtitle, onClose, closeOnBackdrop = true, width = 640, tall, footer, bodyClassName, children }: LargeDialogProps) {
+  const { t: tr } = useTranslation();
   const titleId = useId();
   const { backdropRef, cardRef, keepFocusInside } = useDialogFocus({ open: true, blocking: true, onEscape: onClose });
   return createPortal(
@@ -52,7 +54,7 @@ export default function LargeDialog({ title, subtitle, onClose, closeOnBackdrop 
             <h2 id={titleId} className="large-dialog__title">{title}</h2>
             {subtitle ? <p className="large-dialog__subtitle">{subtitle}</p> : null}
           </div>
-          <button type="button" className="large-dialog__close" onClick={onClose} aria-label="Close">
+          <button type="button" className="large-dialog__close" onClick={onClose} aria-label={tr("ui.close")}>
             <X size={16} />
           </button>
         </header>

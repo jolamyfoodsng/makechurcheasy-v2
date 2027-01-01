@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { Mail, Send, Loader2, CheckCircle2, Clock, AlertTriangle, ShieldCheck } from "lucide-react";
 import Link from "next/link";
@@ -37,7 +38,7 @@ export default function ChangeEmail() {
 
   const isInCooldown = cooldown?.inCooldown ?? false;
   const nextChangeDate = cooldown?.nextEmailChangeAt
-    ? new Date(cooldown.nextEmailChangeAt).toLocaleDateString("en-US", {
+    ? new Date(cooldown.nextEmailChangeAt).toLocaleDateString(dateLocale(), {
       year: "numeric",
       month: "long",
       day: "numeric",

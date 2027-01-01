@@ -1,4 +1,5 @@
 "use client";
+import { dateLocale } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import {
   CheckCircle2,
@@ -19,6 +20,7 @@ import { useTranslations } from "next-intl";
 import { countries } from "../../lib/countries";
 
 export default function ProfileSettings() {
+  const say = useTranslations();
   const t = useTranslations();
   const userId = getUserId();
   const [user, setUser] = useState<User | null>(null);
@@ -70,7 +72,7 @@ export default function ProfileSettings() {
   }
 
   const memberSince = user?.createdAt
-    ? new Date(user.createdAt).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })
+    ? new Date(user.createdAt).toLocaleDateString(dateLocale(), { month: "long", day: "numeric", year: "numeric" })
     : "";
 
   return (
@@ -101,7 +103,7 @@ export default function ProfileSettings() {
 
             <div className="space-y-6">
               <div>
-                <label className="block text-sm font-medium text-slate-700 mb-1.5">Full Name</label>
+                <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.fullName")}</label>
                 <input
                   type="text"
                   value={name}
@@ -133,7 +135,7 @@ export default function ProfileSettings() {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-5 pt-2">
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5 flex items-center gap-1">
-                    Phone Number <span className="text-slate-400 text-xs font-normal">(Optional)</span>
+                    {say.rich("ui.phoneNumberOptional", { c1: (chunks) => <span className="text-slate-400 text-xs font-normal">{chunks}</span> })}
                   </label>
                   <div className="flex shadow-sm rounded-lg border border-slate-200 focus-within:border-blue-500 focus-within:ring-1 focus-within:ring-blue-500">
                     <select className="border-none bg-slate-50 text-sm py-2.5 px-3 rounded-l-lg outline-none w-24 border-r border-slate-200 text-slate-700">
@@ -148,7 +150,7 @@ export default function ProfileSettings() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-slate-700 mb-1.5 flex items-center gap-1">
-                    Position in Church <span className="text-slate-400 text-xs font-normal">(Optional)</span>
+                    {say.rich("ui.positionInChurchOptional", { c1: (chunks) => <span className="text-slate-400 text-xs font-normal">{chunks}</span> })}
                   </label>
                   <input
                     type="text"
@@ -161,44 +163,44 @@ export default function ProfileSettings() {
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-1">
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Country</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.country2")}</label>
                   <select
                     value={country}
                     onChange={(e) => setCountry(e.target.value)}
                     className="w-full border border-slate-200 shadow-sm rounded-lg focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm py-2.5 px-3 outline-none bg-white text-slate-800"
                   >
-                    <option value="">Select country</option>
+                    <option value="">{say("ui.selectCountry")}</option>
                     {countries.map((c) => (
                       <option key={c.code} value={c.code}>{c.name}</option>
                     ))}
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Language</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.language")}</label>
                   <select
                     value={language}
                     onChange={(e) => setLanguage(e.target.value)}
                     className="w-full border border-slate-200 shadow-sm rounded-lg focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm py-2.5 px-3 outline-none bg-white"
                   >
-                    <option>English</option>
-                    <option>French</option>
-                    <option>Spanish</option>
-                    <option>Yoruba</option>
-                    <option>Igbo</option>
-                    <option>Hausa</option>
+                    <option value="English">{say("ui.english")}</option>
+                    <option value="French">{say("ui.french")}</option>
+                    <option value="Spanish">{say("ui.spanish")}</option>
+                    <option value="Yoruba">{say("ui.yoruba")}</option>
+                    <option value="Igbo">{say("ui.igbo")}</option>
+                    <option value="Hausa">{say("ui.hausa")}</option>
                   </select>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-slate-700 mb-1.5">Time Zone</label>
+                  <label className="block text-sm font-medium text-slate-700 mb-1.5">{say("ui.timeZone")}</label>
                   <select
                     value={timezone}
                     onChange={(e) => setTimezone(e.target.value)}
                     className="w-full border border-slate-200 shadow-sm rounded-lg focus:border-blue-500 focus:ring-1 focus:ring-blue-500 text-sm py-2.5 px-3 outline-none bg-white text-slate-800"
                   >
-                    <option>(GMT+1) West Africa Time</option>
-                    <option>(GMT+0) Greenwich Mean Time</option>
-                    <option>(GMT-5) Eastern Time</option>
-                    <option>(GMT+8) Singapore Time</option>
+                    <option value="(GMT+1) West Africa Time">{say("ui.gmt1WestAfricaTime")}</option>
+                    <option value="(GMT+0) Greenwich Mean Time">{say("ui.gmt0GreenwichMeanTime")}</option>
+                    <option value="(GMT-5) Eastern Time">{say("ui.gmt5EasternTime")}</option>
+                    <option value="(GMT+8) Singapore Time">{say("ui.gmt8SingaporeTime")}</option>
                   </select>
                 </div>
               </div>
@@ -209,10 +211,10 @@ export default function ProfileSettings() {
                   disabled={saving}
                   className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 rounded-lg text-sm font-bold transition-colors shadow-sm disabled:opacity-50"
                 >
-                  {saving ? "Saving..." : saved ? "Saved!" : "Save Changes"}
+                  {saving ? say("ui.savingDots") : saved ? say("ui.saved") : say("ui.saveChanges")}
                 </button>
                 <button className="px-6 py-2.5 border border-slate-200 text-slate-700 rounded-lg text-sm font-bold hover:bg-slate-50 transition-colors bg-white shadow-sm">
-                  Cancel
+                  {say("ui.cancel")}
                 </button>
               </div>
             </div>
@@ -234,8 +236,8 @@ export default function ProfileSettings() {
         <div className="lg:col-span-4 space-y-6 md:space-y-8">
           {/* Church Membership */}
           <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">Church Membership</h2>
-            <p className="text-sm text-slate-500 mt-1 mb-6">View your current church and role.</p>
+            <h2 className="text-lg font-bold text-slate-900">{say("ui.churchMembership")}</h2>
+            <p className="text-sm text-slate-500 mt-1 mb-6">{say("ui.viewYourCurrentChurchAndRole")}</p>
 
             <div className="flex items-start gap-4 mb-6">
               <div className="relative shrink-0">
@@ -248,18 +250,18 @@ export default function ProfileSettings() {
               </div>
               <div className="flex-1 space-y-3 pt-1">
                 <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Current Church</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">{say("ui.currentChurch")}</p>
                   <p className="text-sm font-semibold text-slate-900">{user?.churchName || "—"}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">Your Role</p>
+                  <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-1">{say("ui.yourRole")}</p>
                   <span className="inline-flex items-center px-2 py-0.5 bg-blue-50 text-blue-700 rounded text-[10px] font-semibold">
-                    {user?.role || "Member"}
+                    {user?.role || say("ui.member")}
                   </span>
                 </div>
                 {memberSince && (
                   <div>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">Joined</p>
+                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-wider mb-0.5">{say("ui.joined")}</p>
                     <p className="text-sm font-medium text-slate-800">{memberSince}</p>
                   </div>
                 )}
@@ -269,8 +271,8 @@ export default function ProfileSettings() {
 
           {/* Login Methods */}
           <section className="bg-white rounded-xl border border-slate-200 p-6 shadow-sm">
-            <h2 className="text-lg font-bold text-slate-900">Login Methods</h2>
-            <p className="text-sm text-slate-500 mt-1 mb-6">Manage the ways you can sign in to your account.</p>
+            <h2 className="text-lg font-bold text-slate-900">{say("ui.loginMethods")}</h2>
+            <p className="text-sm text-slate-500 mt-1 mb-6">{say("ui.manageTheWaysYouCanSignIn")}</p>
 
             <div className="space-y-4">
               <div className="flex items-center justify-between group cursor-pointer hover:bg-slate-50 p-2 -mx-2 rounded-lg transition-colors">
@@ -279,12 +281,12 @@ export default function ProfileSettings() {
                     <Mail className="w-5 h-5" />
                   </div>
                   <div>
-                    <p className="text-sm font-bold text-slate-900">Email & Password</p>
-                    <p className="text-xs text-slate-500">Sign in with your email and password</p>
+                    <p className="text-sm font-bold text-slate-900">{say("ui.emailPassword")}</p>
+                    <p className="text-xs text-slate-500">{say("ui.signInWithYourEmailAndPassword")}</p>
                   </div>
                 </div>
                 <div className="flex items-center justify-end gap-2 shrink-0 w-24">
-                  <span className="px-2 py-1 bg-green-50 text-green-700 rounded-md text-[10px] sm:text-xs font-bold">Connected</span>
+                  <span className="px-2 py-1 bg-green-50 text-green-700 rounded-md text-[10px] sm:text-xs font-bold">{say("ui.connected")}</span>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 shrink-0" />
                 </div>
               </div>
@@ -296,11 +298,11 @@ export default function ProfileSettings() {
                   </div>
                   <div>
                     <p className="text-sm font-bold text-slate-900">Google</p>
-                    <p className="text-xs text-slate-500 line-clamp-1">Sign in with your Google account</p>
+                    <p className="text-xs text-slate-500 line-clamp-1">{say("ui.signInWithYourGoogleAccount")}</p>
                   </div>
                 </div>
                 <div className="flex items-center justify-end gap-2 shrink-0 w-24">
-                  <span className="text-[10px] sm:text-xs text-slate-400 font-bold text-left leading-tight pr-1">Not<br />Connected</span>
+                  <span className="text-[10px] sm:text-xs text-slate-400 font-bold text-left leading-tight pr-1">{say.rich("ui.notConnected", { br: () => <br /> })}</span>
                   <ChevronRight className="w-4 h-4 text-slate-400 group-hover:text-slate-600 shrink-0" />
                 </div>
               </div>

@@ -5,6 +5,7 @@
  * with options to start a new service or return to dashboard.
  */
 
+import { useTranslation } from "react-i18next";
 import { useCallback } from "react";
 import Icon from "./Icon";
 
@@ -27,6 +28,7 @@ export function ServiceCompletedModal({
   onStartNew,
   onDashboard,
 }: ServiceCompletedModalProps) {
+  const { t: tr } = useTranslation();
   const handleBackdrop = useCallback(
     (e: React.MouseEvent) => {
       if (e.target === e.currentTarget) onDashboard();
@@ -44,9 +46,9 @@ export function ServiceCompletedModal({
           <div className="sc-check-wrap">
             <Icon name="check_circle" size={20} />
           </div>
-          <h1 className="sc-title">Service Completed</h1>
+          <h1 className="sc-title">{tr("ui.serviceCompleted")}</h1>
           <p className="sc-subtitle">
-            Great job! Here is a summary of today's service.
+            {tr("ui.greatJobHereIsASummaryOf")}
           </p>
         </div>
 
@@ -58,7 +60,7 @@ export function ServiceCompletedModal({
                 <div className="sc-stat-icon">
                   <Icon name="schedule" size={20} />
                 </div>
-                <span className="sc-stat-label">Total Duration</span>
+                <span className="sc-stat-label">{tr("ui.totalDuration")}</span>
               </div>
               <span className="sc-stat-value">{duration}</span>
             </div>
@@ -68,7 +70,7 @@ export function ServiceCompletedModal({
                 <div className="sc-stat-icon">
                   <Icon name="menu_book" size={20} />
                 </div>
-                <span className="sc-stat-label">Bible Verses Displayed</span>
+                <span className="sc-stat-label">{tr("ui.bibleVersesDisplayed")}</span>
               </div>
               <span className="sc-stat-value">{bibleVerses}</span>
             </div>
@@ -78,7 +80,7 @@ export function ServiceCompletedModal({
                 <div className="sc-stat-icon">
                   <Icon name="library_music" size={20} />
                 </div>
-                <span className="sc-stat-label">Songs Used</span>
+                <span className="sc-stat-label">{tr("ui.songsUsed")}</span>
               </div>
               <span className="sc-stat-value">{songsPlayed}</span>
             </div>
@@ -89,7 +91,7 @@ export function ServiceCompletedModal({
                   <div className="sc-stat-icon">
                     <Icon name="subtitles" size={20} />
                   </div>
-                  <span className="sc-stat-label">Lower Thirds Shown</span>
+                  <span className="sc-stat-label">{tr("ui.lowerThirdsShown")}</span>
                 </div>
                 <span className="sc-stat-value">{lowerThirds}</span>
               </div>
@@ -99,12 +101,12 @@ export function ServiceCompletedModal({
 
         {/* Actions */}
         <div className="sc-actions">
-          <button className="sc-btn-new" onClick={onStartNew} title="Start">
+          <button className="sc-btn-new" onClick={onStartNew} title={tr("ui.start")}>
             <Icon name="add_circle" size={20} />
-            Start New Service
+            {tr("ui.startNewService")}
           </button>
-          <button className="sc-btn-dashboard" onClick={onDashboard} title="Return to Dashboard">
-            Return to Dashboard
+          <button className="sc-btn-dashboard" onClick={onDashboard} title={tr("ui.returnToDashboard")}>
+            {tr("ui.returnToDashboard")}
           </button>
         </div>
       </div>

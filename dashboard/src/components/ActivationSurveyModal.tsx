@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { CheckCircle2, MessageCircle, X } from "lucide-react";
 
@@ -13,18 +15,19 @@ type SurveyReason =
   | "still_testing"
   | "other";
 
-const OPTIONS: Array<{ value: SurveyReason; label: string }> = [
-  { value: "could_not_connect", label: "I couldn't connect OBS" },
-  { value: "did_not_understand", label: "I didn't understand how to use it" },
-  { value: "did_not_need_it_yet", label: "I don't need it yet" },
-  { value: "missing_feature", label: "It is missing something I need" },
-  { value: "technical_problem", label: "I had a technical problem" },
-  { value: "already_use_something_else", label: "I already use something else" },
-  { value: "still_testing", label: "I'm still testing it" },
-  { value: "other", label: "Something else" },
+const OPTIONS = (say: Translate): Array<{ value: SurveyReason; label: string }> => [
+  { value: "could_not_connect", label: say("ui.iCouldnTConnectObs") },
+  { value: "did_not_understand", label: say("ui.iDidnTUnderstandHowToUse") },
+  { value: "did_not_need_it_yet", label: say("ui.iDonTNeedItYet") },
+  { value: "missing_feature", label: say("ui.itIsMissingSomethingINeed") },
+  { value: "technical_problem", label: say("ui.iHadATechnicalProblem") },
+  { value: "already_use_something_else", label: say("ui.iAlreadyUseSomethingElse") },
+  { value: "still_testing", label: say("ui.iMStillTestingIt") },
+  { value: "other", label: say("ui.somethingElse") },
 ];
 
 export function ActivationSurveyModal() {
+  const say = useTranslations();
   const [open, setOpen] = useState(false);
   const [reason, setReason] = useState<SurveyReason | "">("");
   const [detail, setDetail] = useState("");
@@ -83,15 +86,15 @@ export function ActivationSurveyModal() {
             </div>
             <div>
               <h2 id="activation-survey-title" className="text-lg font-semibold text-slate-900">
-                {submitted ? "Thank you" : "Can we improve your first experience?"}
+                {submitted ? say("ui.thankYou") : say("ui.canWeImproveYourFirstExperience")}
               </h2>
               <p className="mt-1 text-sm leading-5 text-slate-500">
-                {submitted ? "Your answer helps us make setup easier for every church." : "You signed up, but we noticed you may not have reached your first useful result."}
+                {submitted ? say("ui.yourAnswerHelpsUsMakeSetupEasier") : say("ui.youSignedUpButWeNoticedYou")}
               </p>
             </div>
           </div>
           {!submitted && (
-            <button type="button" onClick={closeSurvey} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label="Close survey">
+            <button type="button" onClick={closeSurvey} className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700" aria-label={say("ui.closeSurvey")}>
               <X className="h-5 w-5" />
             </button>
           )}
@@ -101,9 +104,9 @@ export function ActivationSurveyModal() {
           <>
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto px-6 py-4">
             <fieldset>
-              <legend className="mb-2 text-sm font-semibold text-slate-800">What stopped you?</legend>
+              <legend className="mb-2 text-sm font-semibold text-slate-800">{say("ui.whatStoppedYou")}</legend>
               <div className="grid gap-2 sm:grid-cols-2">
-                {OPTIONS.map((option) => (
+                {OPTIONS(say).map((option) => (
                   <label key={option.value} className={`flex cursor-pointer items-start gap-3 rounded-lg border px-3 py-2 text-sm transition-colors ${reason === option.value ? "border-blue-500 bg-blue-50 text-blue-900" : "border-slate-200 text-slate-700 hover:border-slate-300"}`}>
                     <input
                       type="radio"
@@ -120,20 +123,20 @@ export function ActivationSurveyModal() {
             </fieldset>
 
             <label className="block">
-              <span className="mb-1.5 block text-sm font-semibold text-slate-800">Anything else? <span className="font-normal text-slate-400">(Optional)</span></span>
+              <span className="mb-1.5 block text-sm font-semibold text-slate-800">{say.rich("ui.anythingElseOptional", { c1: (chunks) => <span className="font-normal text-slate-400">{chunks}</span> })}</span>
               <textarea
                 value={detail}
                 onChange={(event) => setDetail(event.target.value.slice(0, 600))}
-                placeholder="Tell us what happened..."
+                placeholder={say("ui.tellUsWhatHappened")}
                 className="min-h-[72px] w-full resize-y rounded-lg border border-slate-300 px-3 py-2.5 text-sm text-slate-900 outline-none ring-blue-500 placeholder:text-slate-400 focus:ring-2"
               />
             </label>
           </div>
 
           <div className="flex shrink-0 items-center justify-end gap-3 border-t border-slate-100 px-6 py-3">
-              <button type="button" onClick={closeSurvey} className="h-11 rounded-lg px-4 text-sm font-medium text-slate-500 hover:bg-slate-100">Not now</button>
+              <button type="button" onClick={closeSurvey} className="h-11 rounded-lg px-4 text-sm font-medium text-slate-500 hover:bg-slate-100">{say("ui.notNow")}</button>
               <button type="button" onClick={submit} disabled={!reason || saving} className="h-11 rounded-lg bg-blue-700 px-5 text-sm font-semibold text-white transition-colors hover:bg-blue-800 disabled:cursor-not-allowed disabled:opacity-50">
-                {saving ? "Saving..." : "Send feedback"}
+                {saving ? "Saving..." : say("ui.sendFeedback")}
               </button>
           </div>
           </>

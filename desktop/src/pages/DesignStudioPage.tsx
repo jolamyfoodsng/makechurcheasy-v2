@@ -1,3 +1,5 @@
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { fabric } from "fabric";
@@ -68,7 +70,7 @@ function clampFontSize(value: number): number {
 }
 
 function fileName(value: string): string {
-  return (value.trim() || "Untitled design")
+  return (value.trim() || i18n.t("ui.untitledDesign"))
     .replace(/[^a-z0-9]+/gi, "-")
     .replace(/^-+|-+$/g, "")
     .toLowerCase() || "untitled-design";
@@ -81,6 +83,7 @@ export default function DesignStudioPage() {
 }
 
 function DesignStudioEditor({ templateId }: { templateId: string | null }) {
+  const { t: tr } = useTranslation();
   const navigate = useNavigate();
   const sourceTemplate = useMemo<EditableTemplate | null>(() => {
     if (!templateId) return null;
@@ -95,7 +98,7 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
   const sourceTemplateRef = useRef<EditableTemplate | null>(sourceTemplate);
   const canvasSizeRef = useRef(sourceTemplate?.canvas ?? { width: STUDIO_WIDTH, height: STUDIO_HEIGHT });
   const documentIdRef = useRef(savedDocumentRef.current?.id || sourceTemplate?.id || `design-studio-${nanoid(10)}`);
-  const documentNameRef = useRef(savedDocumentRef.current?.name || sourceTemplate?.name || "Untitled design");
+  const documentNameRef = useRef(savedDocumentRef.current?.name || sourceTemplate?.name || i18n.t("ui.untitledDesign"));
   const historyRef = useRef<string[]>([]);
   const historyIndexRef = useRef(0);
   const suppressHistoryRef = useRef(true);
@@ -126,7 +129,7 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
     if (!canvas || !workspaceRef.current || sourceTemplateRef.current) return;
     saveDesignStudioDocument({
       id: documentIdRef.current,
-      name: documentNameRef.current.trim() || "Untitled design",
+      name: documentNameRef.current.trim() || i18n.t("ui.untitledDesign"),
       json: canvasSnapshot(canvas),
       width: canvasSizeRef.current.width,
       height: canvasSizeRef.current.height,
@@ -299,7 +302,7 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
   const addText = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const text = new fabric.Textbox("Edit this text", {
+    const text = new fabric.Textbox(i18n.t("ui.editThisText"), {
       left: 480,
       top: 360,
       width: 620,
@@ -487,7 +490,7 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
           persistCurrentDesign();
           return saveDesignStudioDockImage({
             id: documentIdRef.current,
-            name: documentNameRef.current.trim() || "Untitled design",
+            name: documentNameRef.current.trim() || i18n.t("ui.untitledDesign"),
             category: "Announcements",
             accentColor: STUDIO_ACCENT,
             imageUrl: png,
@@ -495,7 +498,7 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
             height: canvasSizeRef.current.height,
           });
         })();
-      setNotice(result.dockSynced ? "Saved to Dock Templates" : "Saved locally — Dock image unavailable");
+      setNotice(result.dockSynced ? tr("ui.savedToDockTemplates") : tr("ui.savedLocallyDockImageUnavailable"));
     } finally {
       setIsSaving(false);
     }
@@ -511,8 +514,8 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
     suppressHistoryRef.current = true;
     canvas.getObjects().filter((object) => !isWorkspace(object)).forEach((object) => canvas.remove(object));
     documentIdRef.current = `design-studio-${nanoid(10)}`;
-    documentNameRef.current = "Untitled design";
-    setDesignName("Untitled design");
+    documentNameRef.current = i18n.t("ui.untitledDesign");
+    setDesignName(i18n.t("ui.untitledDesign"));
     setNotice(null);
     canvas.discardActiveObject();
     canvas.requestRenderAll();
@@ -553,8 +556,8 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
               type="button"
               className="design-studio-icon-button"
               onClick={() => navigate("/templates")}
-              aria-label="Back to templates"
-              title="Back to templates"
+              aria-label={tr("ui.backToTemplates")}
+              title={tr("ui.backToTemplates")}
             >
               <ArrowLeft size={17} />
             </button>
@@ -562,8 +565,8 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
           <div className="design-studio-header__identity">
             <div className="design-studio-header__mark"><Layers3 size={18} /></div>
             <div>
-              <p>{sourceTemplate ? `${sourceTemplate.category.toUpperCase()} TEMPLATE` : "MAKECHURCHEAZY"}</p>
-              <h1>Design Studio</h1>
+              <p>{sourceTemplate ? tr("ui.template", { value: sourceTemplate.category.toUpperCase() }) : tr("ui.makechurcheazy")}</p>
+              <h1>{tr("ui.designStudio")}</h1>
             </div>
           </div>
           <input
@@ -572,68 +575,68 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
             onChange={(event) => setDesignName(event.target.value)}
             onBlur={persistCurrentDesign}
             readOnly={Boolean(sourceTemplate)}
-            aria-label={sourceTemplate ? "Template name" : "Design name"}
+            aria-label={sourceTemplate ? tr("ui.templateName") : tr("ui.designName")}
           />
           <div className="design-studio-header__actions">
             {notice && <span className="design-studio-save-notice" role="status">{notice}</span>}
-            <button type="button" className="design-studio-icon-button" onClick={undo} disabled={!canUndo} aria-label="Undo" title="Undo (Ctrl or Command + Z)"><Undo2 size={17} /></button>
-            <button type="button" className="design-studio-icon-button" onClick={redo} disabled={!canRedo} aria-label="Redo" title="Redo (Ctrl or Command + Shift + Z)"><Redo2 size={17} /></button>
-            <button type="button" className="design-studio-button design-studio-button--secondary" onClick={downloadPng} disabled={!isReady}><Download size={16} />Download PNG</button>
-            <button type="button" className="design-studio-button design-studio-button--primary" onClick={() => void saveToDock()} disabled={!isReady || isSaving}><Save size={16} />{isSaving ? "Saving…" : sourceTemplate ? "Save template" : "Save to Dock"}</button>
+            <button type="button" className="design-studio-icon-button" onClick={undo} disabled={!canUndo} aria-label={tr("ui.undo")} title={tr("ui.undoCtrlOrCommandZ")}><Undo2 size={17} /></button>
+            <button type="button" className="design-studio-icon-button" onClick={redo} disabled={!canRedo} aria-label={tr("ui.redo")} title={tr("ui.redoCtrlOrCommandShiftZ")}><Redo2 size={17} /></button>
+            <button type="button" className="design-studio-button design-studio-button--secondary" onClick={downloadPng} disabled={!isReady}><Download size={16} />{tr("ui.downloadPng")}</button>
+            <button type="button" className="design-studio-button design-studio-button--primary" onClick={() => void saveToDock()} disabled={!isReady || isSaving}><Save size={16} />{isSaving ? tr("ui.saving") : sourceTemplate ? tr("ui.saveTemplate") : tr("ui.saveToDock")}</button>
           </div>
         </header>
 
         <div className="design-studio-layout">
-          <aside className="design-studio-rail" aria-label="Design tools">
-            <button type="button" onClick={addText} title="Add text" aria-label="Add text"><Type size={20} /><span>Text</span></button>
-            <button type="button" onClick={() => fileInputRef.current?.click()} title="Upload image" aria-label="Upload image"><ImagePlus size={20} /><span>Image</span></button>
-            <button type="button" onClick={addRectangle} title="Add rectangle" aria-label="Add rectangle"><Square size={20} /><span>Shape</span></button>
-            <button type="button" onClick={addCircle} title="Add circle" aria-label="Add circle"><Circle size={20} /><span>Circle</span></button>
-            <button type="button" onClick={startNewDesign} title="New blank design" aria-label="New blank design"><Plus size={20} /><span>New</span></button>
+          <aside className="design-studio-rail" aria-label={tr("ui.designTools")}>
+            <button type="button" onClick={addText} title={tr("ui.addText")} aria-label={tr("ui.addText")}><Type size={20} /><span>{tr("ui.text")}</span></button>
+            <button type="button" onClick={() => fileInputRef.current?.click()} title={tr("ui.uploadImage")} aria-label={tr("ui.uploadImage")}><ImagePlus size={20} /><span>{tr("ui.image")}</span></button>
+            <button type="button" onClick={addRectangle} title={tr("ui.addRectangle")} aria-label={tr("ui.addRectangle")}><Square size={20} /><span>{tr("ui.shape")}</span></button>
+            <button type="button" onClick={addCircle} title={tr("ui.addCircle")} aria-label={tr("ui.addCircle")}><Circle size={20} /><span>{tr("ui.circle")}</span></button>
+            <button type="button" onClick={startNewDesign} title={tr("ui.newBlankDesign")} aria-label={tr("ui.newBlankDesign")}><Plus size={20} /><span>{tr("ui.new")}</span></button>
           </aside>
 
           <main className="design-studio-workspace">
-            <div className="design-studio-toolbar" aria-label="Selected object options">
+            <div className="design-studio-toolbar" aria-label={tr("ui.selectedObjectOptions")}>
               {selectedText ? (
                 <>
                   <label className="design-studio-font-field">
-                    <span className="sr-only">Font family</span>
-                    <input list="design-studio-fonts" value={selectedFontFamily} onChange={(event) => changeFont(event.target.value)} aria-label="Font family" />
+                    <span className="sr-only">{tr("ui.fontFamily")}</span>
+                    <input list="design-studio-fonts" value={selectedFontFamily} onChange={(event) => changeFont(event.target.value)} aria-label={tr("ui.fontFamily")} />
                     <datalist id="design-studio-fonts">{fontOptions.map((font) => <option value={font} key={font} />)}</datalist>
                   </label>
-                  <div className="design-studio-size-field" aria-label="Font size">
-                    <button type="button" onClick={() => updateSelectedText({ fontSize: clampFontSize(selectedFontSize - 1) })} aria-label="Decrease font size"><Minus size={15} /></button>
-                    <input type="number" min={12} max={420} value={selectedFontSize} onChange={(event) => updateSelectedText({ fontSize: clampFontSize(Number(event.target.value) || 12) })} aria-label="Font size" />
-                    <button type="button" onClick={() => updateSelectedText({ fontSize: clampFontSize(selectedFontSize + 1) })} aria-label="Increase font size"><Plus size={15} /></button>
+                  <div className="design-studio-size-field" aria-label={tr("ui.fontSize")}>
+                    <button type="button" onClick={() => updateSelectedText({ fontSize: clampFontSize(selectedFontSize - 1) })} aria-label={tr("ui.decreaseFontSize")}><Minus size={15} /></button>
+                    <input type="number" min={12} max={420} value={selectedFontSize} onChange={(event) => updateSelectedText({ fontSize: clampFontSize(Number(event.target.value) || 12) })} aria-label={tr("ui.fontSize")} />
+                    <button type="button" onClick={() => updateSelectedText({ fontSize: clampFontSize(selectedFontSize + 1) })} aria-label={tr("ui.increaseFontSize")}><Plus size={15} /></button>
                   </div>
-                  <label className="design-studio-color-field" title="Text color">
+                  <label className="design-studio-color-field" title={tr("ui.textColor")}>
                     <Palette size={18} />
-                    <input type="color" value={selectedFill} onChange={(event) => updateSelectedText({ fill: event.target.value })} aria-label="Text color" />
+                    <input type="color" value={selectedFill} onChange={(event) => updateSelectedText({ fill: event.target.value })} aria-label={tr("ui.textColor")} />
                   </label>
                   <span className="design-studio-toolbar__divider" />
-                  <button type="button" className={selectedText.fontWeight === "700" || Number(selectedText.fontWeight) >= 600 ? "is-active" : ""} onClick={() => updateSelectedText({ fontWeight: selectedText.fontWeight === "700" || Number(selectedText.fontWeight) >= 600 ? "400" : "700" })} aria-label="Bold"><Bold size={17} /></button>
-                  <button type="button" className={selectedText.fontStyle === "italic" ? "is-active" : ""} onClick={() => updateSelectedText({ fontStyle: selectedText.fontStyle === "italic" ? "normal" : "italic" })} aria-label="Italic"><Italic size={17} /></button>
+                  <button type="button" className={selectedText.fontWeight === "700" || Number(selectedText.fontWeight) >= 600 ? "is-active" : ""} onClick={() => updateSelectedText({ fontWeight: selectedText.fontWeight === "700" || Number(selectedText.fontWeight) >= 600 ? "400" : "700" })} aria-label={tr("ui.bold")}><Bold size={17} /></button>
+                  <button type="button" className={selectedText.fontStyle === "italic" ? "is-active" : ""} onClick={() => updateSelectedText({ fontStyle: selectedText.fontStyle === "italic" ? "normal" : "italic" })} aria-label={tr("ui.italic")}><Italic size={17} /></button>
                   <span className="design-studio-toolbar__divider" />
-                  <button type="button" className={selectedText.textAlign === "left" ? "is-active" : ""} onClick={() => updateSelectedText({ textAlign: "left" })} aria-label="Align left"><AlignLeft size={17} /></button>
-                  <button type="button" className={selectedText.textAlign === "center" ? "is-active" : ""} onClick={() => updateSelectedText({ textAlign: "center" })} aria-label="Align center"><AlignCenter size={17} /></button>
-                  <button type="button" className={selectedText.textAlign === "right" ? "is-active" : ""} onClick={() => updateSelectedText({ textAlign: "right" })} aria-label="Align right"><AlignRight size={17} /></button>
+                  <button type="button" className={selectedText.textAlign === "left" ? "is-active" : ""} onClick={() => updateSelectedText({ textAlign: "left" })} aria-label={tr("ui.alignLeft")}><AlignLeft size={17} /></button>
+                  <button type="button" className={selectedText.textAlign === "center" ? "is-active" : ""} onClick={() => updateSelectedText({ textAlign: "center" })} aria-label={tr("ui.alignCenter")}><AlignCenter size={17} /></button>
+                  <button type="button" className={selectedText.textAlign === "right" ? "is-active" : ""} onClick={() => updateSelectedText({ textAlign: "right" })} aria-label={tr("ui.alignRight")}><AlignRight size={17} /></button>
                 </>
               ) : activeObject ? (
-                <span className="design-studio-toolbar__hint">Drag to move · use the white handles to resize · double-click text to edit</span>
+                <span className="design-studio-toolbar__hint">{tr("ui.dragToMoveUseTheWhiteHandles")}</span>
               ) : (
-                <span className="design-studio-toolbar__hint"><MousePointer2 size={16} />Choose an object to edit it. Side handles change text width; corner handles scale it.</span>
+                <span className="design-studio-toolbar__hint"><MousePointer2 size={16} />{tr("ui.chooseAnObjectToEditItSide")}</span>
               )}
               {activeObject && !isWorkspace(activeObject) && (
                 <div className="design-studio-toolbar__object-actions">
-                  <button type="button" onClick={duplicateSelected} aria-label="Duplicate selected object" title="Duplicate"><Copy size={16} /></button>
-                  <button type="button" onClick={() => moveSelected("forward")} aria-label="Bring forward" title="Bring forward"><Layers3 size={16} /></button>
-                  <button type="button" onClick={() => moveSelected("back")} aria-label="Send backward" title="Send backward"><SendToBack size={16} /></button>
-                  <button type="button" className="is-danger" onClick={deleteSelected} aria-label="Delete selected object" title="Delete"><Trash2 size={16} /></button>
+                  <button type="button" onClick={duplicateSelected} aria-label={tr("ui.duplicateSelectedObject")} title={tr("ui.duplicate")}><Copy size={16} /></button>
+                  <button type="button" onClick={() => moveSelected("forward")} aria-label={tr("ui.bringForward")} title={tr("ui.bringForward")}><Layers3 size={16} /></button>
+                  <button type="button" onClick={() => moveSelected("back")} aria-label={tr("ui.sendBackward")} title={tr("ui.sendBackward")}><SendToBack size={16} /></button>
+                  <button type="button" className="is-danger" onClick={deleteSelected} aria-label={tr("ui.deleteSelectedObject")} title={i18n.t("ui.delete4")}><Trash2 size={16} /></button>
                 </div>
               )}
             </div>
             <div className="design-studio-canvas-stage" ref={canvasContainerRef}>
-              <canvas ref={canvasElementRef} aria-label="Editable design canvas" />
+              <canvas ref={canvasElementRef} aria-label={tr("ui.editableDesignCanvas")} />
             </div>
           </main>
         </div>

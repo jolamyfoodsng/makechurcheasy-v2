@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { useState, useEffect, useCallback, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -156,7 +157,7 @@ function getPlatformSubtitle(t: (key: string) => string, platform: BroadcastPlat
     case "tiktok":
       return "TikTok Live";
     case "kick":
-      return "Kick Stream";
+      return i18n.t("ui.kickStream");
     case "twitch":
       if (!serverUrl || serverUrl === "auto") return `Twitch • ${t("broadcastSettings.autoIngest")}`;
       return `Twitch • ${serverUrl}`;
@@ -187,6 +188,7 @@ export function BroadcastSettingsPanel({
 }: {
   onToast?: (message: string, tone?: "success" | "accent" | "error" | "info") => void;
 }) {
+  const { t: tr } = useTranslation();
   const { t, i18n } = useTranslation();
   const [store, setStore] = useState<BroadcastStoreState>(loadBroadcastStore);
   const [obsConnected, setObsConnected] = useState(dockObsClient.isConnected);
@@ -413,7 +415,7 @@ export function BroadcastSettingsPanel({
     setChannelKeyInput(ch.streamKey);
     const serverVal =
       ch.platform === "youtube" && (!ch.serverUrl || ch.serverUrl === "auto")
-        ? "Primary YouTube ingest server"
+        ? i18n.t("ui.primaryYoutubeIngestServer")
         : ch.serverUrl;
     setChannelServerInput(serverVal);
     setShowKeyInModal(focusKey);
@@ -979,11 +981,11 @@ export function BroadcastSettingsPanel({
                   outline: "none",
                 }}
               >
-                <option value="youtube">YouTube Live</option>
-                <option value="facebook">Facebook Live</option>
-                <option value="instagram">Instagram Live</option>
-                <option value="tiktok">TikTok Live</option>
-                <option value="kick">Kick Stream</option>
+                <option value="youtube">{tr("ui.youtubeLive")}</option>
+                <option value="facebook">{tr("ui.facebookLive")}</option>
+                <option value="instagram">{tr("ui.instagramLive")}</option>
+                <option value="tiktok">{tr("ui.tiktokLive")}</option>
+                <option value="kick">{tr("ui.kickStream")}</option>
                 <option value="twitch">Twitch</option>
                 <option value="custom">{t("broadcastSettings.customServer")}</option>
               </select>
@@ -1088,10 +1090,10 @@ export function BroadcastSettingsPanel({
                     outline: "none",
                   }}
                 >
-                  <option value="Primary YouTube ingest server">Primary YouTube ingest server (RTMPS - Default)</option>
-                  <option value="Primary YouTube ingest server (legacy RTMP)">Primary YouTube ingest server (Standard RTMP - Matches YouTube Studio)</option>
-                  <option value="Backup YouTube ingest server">Backup YouTube ingest server</option>
-                  <option value="Backup YouTube ingest server (legacy RTMP)">Backup YouTube ingest server (legacy RTMP)</option>
+                  <option value="Primary YouTube ingest server">{tr("ui.primaryYoutubeIngestServerRtmpsDefault")}</option>
+                  <option value="Primary YouTube ingest server (legacy RTMP)">{tr("ui.primaryYoutubeIngestServerStandardRtmpMatches")}</option>
+                  <option value="Backup YouTube ingest server">{tr("ui.backupYoutubeIngestServer")}</option>
+                  <option value="Backup YouTube ingest server (legacy RTMP)">{tr("ui.backupYoutubeIngestServerLegacyRtmp")}</option>
                 </select>
                 <span style={{ fontSize: "13px", color: "var(--text-muted)" }}>{t("broadcastSettings.serverHint")}</span>
               </div>

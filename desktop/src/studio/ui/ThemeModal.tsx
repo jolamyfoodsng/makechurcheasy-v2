@@ -3,6 +3,7 @@
  * instead of a strip that scrolls sideways. Each theme is a small picture of itself; click
  * to use it, or open the Themes page to edit it.
  */
+import { useTranslation } from "react-i18next";
 import { useMemo } from "react";
 import { Check, Pencil, Palette } from "../../components/icons/NativeIcons";
 import type { BibleTheme } from "../../bible/types";
@@ -54,6 +55,7 @@ interface ThemeModalProps {
 }
 
 export default function ThemeModal({ themes, currentId, mode, forLabel, sample, onPick, onEdit, onCreate, onClose }: ThemeModalProps) {
+  const { t: tr } = useTranslation();
   const sampleText = sample?.text ?? "";
   const sampleRef = sample?.reference ?? "";
   const content = useMemo<ThemeContent>(
@@ -63,15 +65,15 @@ export default function ThemeModal({ themes, currentId, mode, forLabel, sample, 
   const plainSample = content.text.replace(/\[\d+\]\s*/g, "").replace(/\s+/g, " ").trim();
   return (
     <StudioModal
-      title={`${forLabel} theme · ${mode === "lower-third" ? "Lower Third" : "Full Screen"}`}
+      title={tr("ui.theme2", { forLabel, value: mode === "lower-third" ? tr("ui.lowerThird") : tr("ui.fullScreen2") })}
       onClose={onClose}
       wide
-      actions={<button type="button" className="st-chip" onClick={onEdit}><Pencil size={12} /> Edit themes</button>}
+      actions={<button type="button" className="st-chip" onClick={onEdit}><Pencil size={12} /> {tr("ui.editThemes")}</button>}
     >
       {themes.length === 0 ? (
-        <div className="st-empty">No themes for this look yet. Open the Themes page to make one.</div>
+        <div className="st-empty">{tr("ui.noThemesForThisLookYetOpen")}</div>
       ) : (
-        <div className="st-themegrid" role="listbox" aria-label="Theme">
+        <div className="st-themegrid" role="listbox" aria-label={tr("ui.theme")}>
           {themes.map((t) => {
             const look = themeSwatch(t, mode);
             const layout = layoutOf(t, mode);
@@ -99,7 +101,7 @@ export default function ThemeModal({ themes, currentId, mode, forLabel, sample, 
           })}
           <button type="button" className="st-themecard st-themecard--add" onClick={onCreate ?? onEdit}>
             <span className="st-themecard__pic"><Palette size={20} /></span>
-            <span className="st-themecard__name">Make a theme…</span>
+            <span className="st-themecard__name">{tr("ui.makeATheme")}</span>
           </button>
         </div>
       )}

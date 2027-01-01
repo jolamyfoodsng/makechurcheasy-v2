@@ -1,4 +1,6 @@
 "use client";
+import { dateLocale } from "@/i18n/translate";
+import type { Translate } from "@/i18n/translate";
 import {
   BrainCircuit,
   CheckCircle2,
@@ -18,8 +20,8 @@ import { useSubscription } from "@/lib/useSubscription";
 import { useTranslations } from "next-intl";
 import { Card, CardHeader, Badge, Button, EmptyState } from "@/components/ui";
 
-function formatCurrency(amount: number, currency: string): string {
-  if (!amount) return "Free";
+function formatCurrency(say: Translate, amount: number, currency: string): string {
+  if (!amount) return say("ui.free");
   try {
     return new Intl.NumberFormat("en-US", {
       style: "currency",
@@ -34,6 +36,7 @@ function formatCurrency(amount: number, currency: string): string {
 }
 
 export default function Subscription() {
+  const say = useTranslations();
   const t = useTranslations();
   const {
     plan,
@@ -75,7 +78,7 @@ export default function Subscription() {
 
   const formatDate = (iso: string) => {
     try {
-      return new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+      return new Date(iso).toLocaleDateString(dateLocale(), { month: "short", day: "numeric", year: "numeric" });
     } catch { return iso; }
   };
 
@@ -156,7 +159,7 @@ export default function Subscription() {
               <CheckCircle2 className={`w-5 h-5 ${subscription?.status === "active" ? "text-green-400" : "text-slate-500"}`} />
             </div>
             <h3 className="text-xl font-bold mb-1">{planTier?.label || t("subscriptionExtended.free")} {t("subscriptionExtended.plan")}</h3>
-            <p className="text-sm text-slate-400 font-medium">{formatCurrency(subscription?.price ?? 0, currency)} {t("subscriptionExtended.perMonth", { cycle: subscription?.billingCycle || "month" })}</p>
+            <p className="text-sm text-slate-400 font-medium">{formatCurrency(say, subscription?.price ?? 0, currency)} {t("subscriptionExtended.perMonth", { cycle: subscription?.billingCycle || "month" })}</p>
           </div>
 
           <div className="mt-6 pt-5 border-t border-slate-700">
@@ -218,28 +221,28 @@ export default function Subscription() {
       {/* Plan Details */}
       {planTier && (
         <div>
-          <h2 className="text-base font-bold text-slate-900 mb-3">Plan Details</h2>
+          <h2 className="text-base font-bold text-slate-900 mb-3">{say("ui.planDetails")}</h2>
           <Card padding="md">
             <div className="flex items-center gap-3 mb-2">
               <BrainCircuit className="w-4 h-4 text-blue-700" />
-              <span className="font-semibold text-sm text-slate-700">{planTier.label} Plan</span>
+              <span className="font-semibold text-sm text-slate-700">{say("ui.plan2", { label: planTier.label })}</span>
             </div>
             <p className="text-2xl font-bold text-slate-900">
-              {isUnlimited ? "Unlimited" : totalAvailable.toLocaleString()} <span className="text-slate-400 text-sm font-normal">credits</span>
+              {isUnlimited ? say("ui.unlimited") : totalAvailable.toLocaleString()} <span className="text-slate-400 text-sm font-normal">{say("ui.credits")}</span>
             </p>
             {planTier.entitlements && (
               <div className="flex gap-4 mt-3">
                 {planTier.entitlements.songs !== undefined && (
-                  <span className="text-xs text-slate-500">🎵 {planTier.entitlements.songs === -1 ? "∞" : planTier.entitlements.songs} songs</span>
+                  <span className="text-xs text-slate-500">{say("ui.songs", { value: planTier.entitlements.songs === -1 ? "∞" : planTier.entitlements.songs })}</span>
                 )}
                 {planTier.entitlements.images !== undefined && (
-                  <span className="text-xs text-slate-500">🖼️ {planTier.entitlements.images === -1 ? "∞" : planTier.entitlements.images} images</span>
+                  <span className="text-xs text-slate-500">{say("ui.images", { value: planTier.entitlements.images === -1 ? "∞" : planTier.entitlements.images })}</span>
                 )}
                 {planTier.entitlements.videos !== undefined && (
-                  <span className="text-xs text-slate-500">🎬 {planTier.entitlements.videos === -1 ? "∞" : planTier.entitlements.videos} videos</span>
+                  <span className="text-xs text-slate-500">{say("ui.videos", { value: planTier.entitlements.videos === -1 ? "∞" : planTier.entitlements.videos })}</span>
                 )}
                 {planTier.entitlements.themes !== undefined && (
-                  <span className="text-xs text-slate-500">🎨 {planTier.entitlements.themes === -1 ? "∞" : planTier.entitlements.themes} themes</span>
+                  <span className="text-xs text-slate-500">{say("ui.themes", { value: planTier.entitlements.themes === -1 ? "∞" : planTier.entitlements.themes })}</span>
                 )}
               </div>
             )}

@@ -33,6 +33,7 @@ function isGroupActive(pathname: string, routes: string[]): boolean {
 }
 
 export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; setIsOpen?: (v: boolean) => void; collapsed?: boolean }) {
+  const say = useTranslations();
   const t = useTranslations();
   const pathname = usePathname();
   const {
@@ -45,7 +46,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
     mongoUser,
   } = useSubscription();
 
-  const ambassadorInfo = getAmbassadorInfo(mongoUser?.ambassador, mongoUser?.role);
+  const ambassadorInfo = getAmbassadorInfo(say, mongoUser?.ambassador, mongoUser?.role);
 
   const [settingsOpen, setSettingsOpen] = useState(false);
 
@@ -127,7 +128,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             className={navLinkClass(pathname.startsWith("/devices"))}
           >
             <Monitor className="w-6 h-6 shrink-0" />
-            <span>{t("navigation.devices") || "Devices"}</span>
+            <span>{t("navigation.devices") || say("ui.devices")}</span>
           </Link>
 
           {/* Downloads */}
@@ -179,7 +180,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             className={navLinkClass(pathname.startsWith("/referrals"))}
           >
             <Users className="w-6 h-6 shrink-0" />
-            <span>{t("navigation.referrals") || "Referrals"}</span>
+            <span>{t("navigation.referrals") || say("ui.referrals")}</span>
           </Link>
 
           {separator}
@@ -205,7 +206,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
                   onClick={() => setIsOpen?.(false)}
                   className={subLinkClass(pathname === "/settings" || pathname.startsWith("/settings/"))}
                 >
-                  <span>Profile settings</span>
+                  <span>{say("ui.profileSettings")}</span>
                 </Link>
                 <Link
                   href="/church-profile"
@@ -232,7 +233,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
             className={navLinkClass(helpActive)}
           >
             <HelpCircle className="w-6 h-6 shrink-0" />
-            <span>{t("navigation.helpAndResources") || "Help & Resources"}</span>
+            <span>{t("navigation.helpAndResources") || say("ui.helpResources")}</span>
           </Link>
         </nav>
 
@@ -271,7 +272,7 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
                 </span>
               </div>
               <p className="text-xs text-blue-600/70 mb-3 leading-relaxed">
-                Unlock more credits, devices, and AI features.
+                {say("ui.unlockMoreCreditsDevicesAndAiFeatures")}
               </p>
               <span className="w-full bg-blue-600 text-white font-semibold py-2 rounded-xl text-xs hover:bg-blue-700 transition-colors flex items-center justify-center">
                 {t("subscription.plans.managePlan")}
@@ -283,20 +284,20 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
                 <div className="flex items-center gap-1.5 text-purple-700">
                   <Sparkles className="w-4 h-4 text-purple-600" />
                   <span className="text-[11px] font-bold uppercase tracking-wider">
-                    Ambassador
+                    {say("ui.ambassador")}
                   </span>
                 </div>
                 <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-100 text-purple-700">
                   {ambassadorInfo.tenureLabel}
                 </span>
               </div>
-              <p className="text-sm font-bold text-slate-900">Growth Plan Unlocked</p>
+              <p className="text-sm font-bold text-slate-900">{say("ui.growthPlanUnlocked")}</p>
               <p className="text-xs text-purple-700 font-medium mt-0.5">
                 {ambassadorInfo.remainingLabel}
               </p>
               {mongoUser?.credits != null ? (
                 <p className="text-[11px] text-slate-500 mt-1.5">
-                  {Math.max(0, mongoUser.credits).toLocaleString()} AI credits available
+                  {say("ui.aiCreditsAvailable", { value: Math.max(0, mongoUser.credits).toLocaleString() })}
                 </p>
               ) : null}
             </div>
@@ -308,19 +309,19 @@ export function Sidebar({ isOpen, setIsOpen, collapsed }: { isOpen?: boolean; se
                   {t("common.currentPlan")}
                 </span>
               </div>
-              <p className="text-sm font-bold text-slate-900">{planLabel} Plan</p>
+              <p className="text-sm font-bold text-slate-900">{say("ui.plan", { planLabel })}</p>
               {isUnlimited ? (
-                <p className="text-xs text-slate-500 mt-0.5">Unlimited AI credits</p>
+                <p className="text-xs text-slate-500 mt-0.5">{say("ui.unlimitedAiCredits")}</p>
               ) : mongoUser?.credits != null ? (
                 <p className="text-xs text-slate-500 mt-0.5">
-                  {Math.max(0, mongoUser.credits).toLocaleString()} credits remaining
+                  {say("ui.creditsRemaining", { value: Math.max(0, mongoUser.credits).toLocaleString() })}
                 </p>
               ) : null}
               <Link
                 href="/subscription/plans"
                 className="mt-2 block text-center text-xs font-semibold text-blue-600 hover:underline"
               >
-                Manage Plan →
+                {say("ui.managePlan")}
               </Link>
             </div>
           )}

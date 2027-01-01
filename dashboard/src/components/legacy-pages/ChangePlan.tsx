@@ -1,4 +1,5 @@
 "use client";
+import { dateLocale } from "@/i18n/translate";
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -130,7 +131,7 @@ export default function ChangePlan() {
   let formattedBilling = "N/A";
   if (nextBilling) {
     try {
-      formattedBilling = new Date(nextBilling).toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" });
+      formattedBilling = new Date(nextBilling).toLocaleDateString(dateLocale(), { month: "long", day: "numeric", year: "numeric" });
     } catch {
       formattedBilling = nextBilling;
     }

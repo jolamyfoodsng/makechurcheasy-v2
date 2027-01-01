@@ -1275,6 +1275,9 @@
   "toolbar.untitledLayout": "Untitled Layout",
   "multiview.browserSource": "Browser Source",
   "multiview.camera": "Camera",
+  "multiview.myScreens": "My screens",
+  "multiview.noScreens": "Screens you build on the app's Multi-View page show here.",
+  "multiview.screenNeedsPlan": "This screen needs the {{plan}} plan. Upgrade to use it.",
   "multiview.cleared": "Cleared",
   "multiview.clearing": "Clearing…",
   "multiview.click": "Click",
@@ -3437,5 +3440,12 @@
   "dock.ui.unableToReadFile": "Unable to read file.",
   "dock.ui.theme": "Theme",
   "dock.ui.gradient": "Gradient",
-  "dock.ui.themeArt": "Theme Art"
+  "dock.ui.themeArt": "Theme Art",
+  "multiview.fieldRequired": "Fill in {{name}} first.",
+  "multiview.fieldsFailed": "The words were not updated. Please try again.",
+  "multiview.lyricPart": "Lyrics: part {{part}} of {{parts}}",
+  "multiview.previousPart": "Previous part",
+  "multiview.nextPart": "Next part",
+  "multiview.fields": "Words on this screen",
+  "multiview.updateFields": "Update on screen"
 }

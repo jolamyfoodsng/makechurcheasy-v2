@@ -6,6 +6,7 @@
  *
  */
 
+import { knownText } from "../i18n/knownText";
 import { Lock, ExternalLink } from "./icons/NativeIcons";
 import { useTranslation } from "react-i18next";
 import { checkEntitlementSync, type FeatureKey } from "../services/entitlementClient";
@@ -36,6 +37,7 @@ interface FeatureGuardProps {
 }
 
 export default function FeatureGuard({ feature, children }: FeatureGuardProps) {
+  const { t: tr } = useTranslation();
   const { user } = useAuth();
   const { t } = useTranslation();
 
@@ -70,12 +72,12 @@ export default function FeatureGuard({ feature, children }: FeatureGuardProps) {
         <div style={styles.iconWrap}>
           <Lock size={28} />
         </div>
-        <h2 style={styles.title}>{feature}</h2>
+        <h2 style={styles.title}>{knownText(feature.charAt(0).toUpperCase() + feature.slice(1))}</h2>
         <p style={styles.desc}>
           {info.reason}
         </p>
         <p style={styles.currentPlan}>
-          Your plan: <strong>{PLAN_LABELS[currentPlan] || currentPlan}</strong>
+          {tr("ui.yourPlan")} <strong>{PLAN_LABELS[currentPlan] || currentPlan}</strong>
         </p>
         <p style={styles.promo}>{promoText}</p>
         <a
@@ -84,7 +86,7 @@ export default function FeatureGuard({ feature, children }: FeatureGuardProps) {
           rel="noopener noreferrer"
           style={styles.cta}
         >
-          Upgrade to {upgradeLabel}
+          {tr("ui.upgradeTo2")} {upgradeLabel}
           <ExternalLink size={12} />
         </a>
       </div>

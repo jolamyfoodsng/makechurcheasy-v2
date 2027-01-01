@@ -1,3 +1,5 @@
+import { dateLocale, type Translate } from "@/i18n/translate";
+
 export interface AmbassadorInfo {
   isAmbassador: boolean;
   isAdmin: boolean;
@@ -16,6 +18,7 @@ export interface AmbassadorInfo {
 }
 
 export function getAmbassadorInfo(
+  say: Translate,
   ambassador?: {
     active?: boolean;
     grantedBy?: string;
@@ -47,7 +50,7 @@ export function getAmbassadorInfo(
   let formattedExpiry = "";
 
   if (expiresAt) {
-    formattedExpiry = expiresAt.toLocaleDateString(undefined, {
+    formattedExpiry = expiresAt.toLocaleDateString(dateLocale(), {
       year: "numeric",
       month: "short",
       day: "numeric",
@@ -64,13 +67,13 @@ export function getAmbassadorInfo(
     monthsLeft = Math.ceil(daysLeft / 30);
   }
 
-  const tenureLabel = `${totalMonths} Month${totalMonths === 1 ? "" : "s"}`;
+  const tenureLabel = say("ui.tenureMonths", { count: totalMonths });
   const remainingLabel =
     monthsLeft > 1
-      ? `${monthsLeft} months left`
+      ? say("ui.monthsLeftCount", { count: monthsLeft })
       : daysLeft > 0
-      ? `${daysLeft} day${daysLeft === 1 ? "" : "s"} left`
-      : "Expiring soon";
+      ? say("ui.daysLeftCount", { count: daysLeft })
+      : say("ui.expiringSoon");
 
   return {
     isAmbassador,

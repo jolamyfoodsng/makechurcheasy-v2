@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { ArrowUpRight, ChevronDown, CircleHelp, CirclePlay, Download, Loader2, Monitor, Plus } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -26,16 +28,16 @@ interface GitHubRelease {
 
 const REPO_URL = "https://github.com/jolamyfoodsng/makechurcheasy/releases";
 
-const PLATFORMS: { key: PlatformKey; name: string; detail: string; button: string }[] = [
-  { key: "macos-silicon", name: "Mac · Apple Silicon", detail: "M-series chips", button: "Download for Mac" },
-  { key: "windows", name: "Windows", detail: "Windows 10 or 11 · 64-bit", button: "Download for Windows" },
-  { key: "macos-intel", name: "Mac · Intel", detail: "Intel-based Macs", button: "Download for Mac" },
+const PLATFORMS = (say: Translate): { key: PlatformKey; name: string; detail: string; button: string }[] => [
+  { key: "macos-silicon", name: say("ui.macAppleSilicon"), detail: say("ui.mSeriesChips"), button: say("ui.downloadForMac") },
+  { key: "windows", name: "Windows", detail: "Windows 10 or 11 · 64-bit", button: say("ui.downloadForWindows") },
+  { key: "macos-intel", name: "Mac · Intel", detail: say("ui.intelBasedMacs"), button: say("ui.downloadForMac") },
 ];
 
-const STEPS = {
-  mac: ["Open the downloaded .dmg file", "Drag MakeChurchEazy to Applications", "Launch MakeChurchEazy"],
-  windows: ["Open the downloaded .exe file", "Follow the setup steps", "Launch MakeChurchEazy"],
-};
+const STEPS = (say: Translate) => ({
+  mac: [say("ui.openTheDownloadedDmgFile"), say("ui.dragMakechurcheazyToApplications"), say("ui.launchMakechurcheazy")],
+  windows: [say("ui.openTheDownloadedExeFile"), say("ui.followTheSetupSteps"), say("ui.launchMakechurcheazy")],
+});
 
 function getPlatformKey(filename: string): PlatformKey | null {
   const lower = filename.toLowerCase();
@@ -76,6 +78,7 @@ function WindowsIcon({ size, className }: { size: number; className?: string }) 
 }
 
 export default function DownloadPage() {
+  const say = useTranslations();
   const [release, setRelease] = useState<GitHubRelease | null>(null);
   const [error, setError] = useState(false);
   const [platform, setPlatform] = useState<PlatformKey>("macos-silicon");
@@ -99,7 +102,7 @@ export default function DownloadPage() {
 
     fetch("/api/releases/latest", { headers: { Accept: "application/json" } })
       .then((response) => {
-        if (!response.ok) throw new Error(`Failed to load release info (${response.status})`);
+        if (!response.ok) throw new Error(say("ui.failedToLoadReleaseInfo", { status: response.status }));
         return response.json();
       })
       .then(setRelease)
@@ -128,7 +131,7 @@ export default function DownloadPage() {
 
   const version = release?.tag_name?.replace(/^v/, "") ?? "";
   const installers = useMemo(() => pickInstallers(release?.assets ?? []), [release]);
-  const selected = PLATFORMS.find((item) => item.key === platform)!;
+  const selected = PLATFORMS(say).find((item) => item.key === platform)!;
   const installer = installers[platform];
 
   /** Picks a platform and opens the download form for it. */
@@ -176,14 +179,14 @@ export default function DownloadPage() {
 
         <section className={styles.hero}>
           <div className={`${styles.wrap} ${styles.heroInner}`}>
-            <p className={styles.release}>Latest stable release</p>
-            <h1>Download <span>MakeChurchEazy</span></h1>
-            <p className={styles.lead}>Present Bible verses, lyrics and media with OBS, vMix or on their own.</p>
+            <p className={styles.release}>{say("ui.latestStableRelease")}</p>
+            <h1>{say.rich("ui.downloadMakechurcheazy2", { c1: (chunks) => <span>{chunks}</span> })}</h1>
+            <p className={styles.lead}>{say("ui.presentBibleVersesLyricsAndMediaWith")}</p>
 
             {error ? (
               <p className={styles.note} role="alert">
-                We couldn’t load the download.{" "}
-                <button type="button" className={styles.link} onClick={() => window.location.reload()}>Try again</button>
+                {say("ui.weCouldnTLoadTheDownload")}
+                <button type="button" className={styles.link} onClick={() => window.location.reload()}>{say("ui.tryAgain")}</button>
               </p>
             ) : (
               <div className={styles.split} ref={split}>
@@ -191,13 +194,13 @@ export default function DownloadPage() {
                   {release ? platformIcon(platform, 24) : <Loader2 size={22} className="animate-spin" aria-hidden />}
                   {selected.button}
                 </button>
-                <button type="button" ref={moreButton} className={styles.more} disabled={!release} aria-label="Other downloads"
+                <button type="button" ref={moreButton} className={styles.more} disabled={!release} aria-label={say("ui.otherDownloads")}
                   aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
                   <ChevronDown size={24} aria-hidden />
                 </button>
                 {menuOpen && (
                   <ul className={styles.menu}>
-                    {PLATFORMS.filter((item) => installers[item.key]).map((item) => (
+                    {PLATFORMS(say).filter((item) => installers[item.key]).map((item) => (
                       <li key={item.key}>
                         <button type="button" onClick={() => choose(item.key)}>{platformIcon(item.key, 20, styles.windows)} {item.name}</button>
                       </li>
@@ -210,9 +213,9 @@ export default function DownloadPage() {
         </section>
 
         <section className={`${styles.wrap} ${styles.platforms}`}>
-          <h2 className={styles.title}>Choose your platform</h2>
+          <h2 className={styles.title}>{say("ui.chooseYourPlatform")}</h2>
           <div className={styles.cards}>
-            {PLATFORMS.map((item) => (
+            {PLATFORMS(say).map((item) => (
               <button key={item.key} type="button" className={styles.card} aria-pressed={platform === item.key}
                 disabled={!installers[item.key]} onClick={() => choose(item.key)}>
                 {platformIcon(item.key, 38, styles.windows)}
@@ -226,50 +229,50 @@ export default function DownloadPage() {
         <section className={`${styles.wrap} ${styles.columns}`}>
           <div>
             <div className={styles.guideHead}>
-              <h2 className={styles.title}>Installation guide</h2>
-              <div className={styles.tabs} role="group" aria-label="Show steps for">
+              <h2 className={styles.title}>{say("ui.installationGuide")}</h2>
+              <div className={styles.tabs} role="group" aria-label={say("ui.showStepsFor")}>
                 <button type="button" aria-pressed={guide === "mac"} onClick={() => setGuide("mac")}><AppleIcon size={18} /> macOS</button>
                 <button type="button" aria-pressed={guide === "windows"} onClick={() => setGuide("windows")}><WindowsIcon size={17} /> Windows</button>
               </div>
             </div>
-            <ol className={styles.steps}>{STEPS[guide].map((step) => <li key={step}>{step}</li>)}</ol>
+            <ol className={styles.steps}>{STEPS(say)[guide].map((step) => <li key={step}>{step}</li>)}</ol>
           </div>
 
           <div>
-            <h2 className={styles.title}>Help &amp; requirements</h2>
+            <h2 className={styles.title}>{say("ui.helpRequirements")}</h2>
             <div className={styles.help}>
               <details name="help">
-                <summary><Monitor size={26} aria-hidden /> System requirements <Plus size={22} aria-hidden /></summary>
+                <summary><Monitor size={26} aria-hidden /> {say("ui.systemRequirements")} <Plus size={22} aria-hidden /></summary>
                 <div>
                   <dl>
-                    <dt>Computer</dt><dd>Windows 10 or 11 (64-bit), or macOS 13 or later</dd>
-                    <dt>Memory</dt><dd>4 GB. 8 GB is better for video.</dd>
-                    <dt>Free space</dt><dd>500 MB for Bibles and themes</dd>
-                    <dt>Streaming software (optional)</dt><dd>OBS Studio 30 or later, or vMix on Windows</dd>
-                    <dt>Internet</dt><dd>Needed to sign in, sync and use AI features</dd>
-                    {version && <><dt>Current version</dt><dd>{version}</dd></>}
+                    <dt>{say("ui.computer")}</dt><dd>{say("ui.windows10Or1164BitOr")}</dd>
+                    <dt>{say("ui.memory")}</dt><dd>{say("ui.4Gb8GbIsBetterFor")}</dd>
+                    <dt>{say("ui.freeSpace")}</dt><dd>{say("ui.500MbForBiblesAndThemes")}</dd>
+                    <dt>{say("ui.streamingSoftwareOptional")}</dt><dd>{say("ui.obsStudio30OrLaterOrVmix")}</dd>
+                    <dt>{say("ui.internet")}</dt><dd>{say("ui.neededToSignInSyncAndUse")}</dd>
+                    {version && <><dt>{say("ui.currentVersion")}</dt><dd>{version}</dd></>}
                   </dl>
                 </div>
               </details>
               <details name="help">
-                <summary><CircleHelp size={26} aria-hidden /> Troubleshooting <Plus size={22} aria-hidden /></summary>
+                <summary><CircleHelp size={26} aria-hidden /> {say("ui.troubleshooting")} <Plus size={22} aria-hidden /></summary>
                 <div>
-                  <p><strong>Mac won’t open the app?</strong> Go to System Settings, then Privacy &amp; Security, and click Open Anyway.</p>
-                  <p><strong>Windows shows a warning?</strong> Click More info, then Run anyway.</p>
-                  <p><strong>Your browser blocked the download?</strong> Choose Keep, or get it from <a href={REPO_URL} target="_blank" rel="noopener noreferrer">our releases page</a>.</p>
-                  <p><strong>Still stuck?</strong> Watch our <Link href="/tutorials">video tutorials</Link>.</p>
+                  <p>{say.rich("ui.macWonTOpenTheAppGo", { c1: (chunks) => <strong>{chunks}</strong> })}</p>
+                  <p>{say.rich("ui.windowsShowsAWarningClickMoreInfo", { c1: (chunks) => <strong>{chunks}</strong> })}</p>
+                  <p>{say.rich("ui.yourBrowserBlockedTheDownloadChooseKeep", { c1: (chunks) => <strong>{chunks}</strong>, c2: (chunks) => <a href={REPO_URL} target="_blank" rel="noopener noreferrer">{chunks}</a> })}</p>
+                  <p>{say.rich("ui.stillStuckWatchOurVideoTutorials", { c1: (chunks) => <strong>{chunks}</strong>, c2: (chunks) => <Link href="/tutorials">{chunks}</Link> })}</p>
                 </div>
               </details>
               <details name="help">
-                <summary><CirclePlay size={26} aria-hidden /> Using OBS or vMix <Plus size={22} aria-hidden /></summary>
+                <summary><CirclePlay size={26} aria-hidden /> {say("ui.usingObsOrVmix")} <Plus size={22} aria-hidden /></summary>
                 <div>
-                  <p><strong>OBS:</strong> in OBS, open Tools, then WebSocket Server Settings, and turn the server on. No OBS yet? <a href="https://obsproject.com" target="_blank" rel="noopener noreferrer">Get it free</a>.</p>
-                  <p><strong>vMix (Windows):</strong> in vMix, open Settings, then Web Controller, and tick Enable.</p>
-                  <p><strong>Neither?</strong> Use MakeChurchEazy Studio. It’s built in.</p>
+                  <p>{say.rich("ui.obsInObsOpenToolsThenWebsocket", { c1: (chunks) => <strong>{chunks}</strong>, c2: (chunks) => <a href="https://obsproject.com" target="_blank" rel="noopener noreferrer">{chunks}</a> })}</p>
+                  <p>{say.rich("ui.vmixWindowsInVmixOpenSettingsThen", { c1: (chunks) => <strong>{chunks}</strong> })}</p>
+                  <p>{say.rich("ui.neitherUseMakechurcheazyStudioItSBuilt", { c1: (chunks) => <strong>{chunks}</strong> })}</p>
                 </div>
               </details>
             </div>
-            <Link className={styles.link} href="/contact">Contact support <ArrowUpRight size={18} aria-hidden /></Link>
+            <Link className={styles.link} href="/contact">{say("ui.contactSupport")} <ArrowUpRight size={18} aria-hidden /></Link>
           </div>
         </section>
       </main>

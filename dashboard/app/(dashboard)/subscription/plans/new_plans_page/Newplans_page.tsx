@@ -1,5 +1,8 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
+import { listText } from "@/i18n/translate";
+import type { Translate } from "@/i18n/translate";
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useTranslations } from 'next-intl';
 import {
@@ -91,9 +94,10 @@ interface EarlyAccessOffer {
 // ─── Helpers ─────────────────────────────────────────────────────────────────
 
 function Breadcrumb() {
+  const say = useTranslations();
     const t = useTranslations();
     return (
-        <nav aria-label="Breadcrumb" className="max-w-7xl mx-auto mb-8 text-sm font-medium text-slate-500 pl-4 pr-4 lg:pl-0 lg:pr-0">
+        <nav aria-label={say("ui.breadcrumb")} className="max-w-7xl mx-auto mb-8 text-sm font-medium text-slate-500 pl-4 pr-4 lg:pl-0 lg:pr-0">
             <ol className="inline-flex items-center space-x-1 md:space-x-2">
                 <li><a className="hover:text-slate-900 transition-colors" href="/dashboard">{t('subscription.plans.account')}</a></li>
                 <li><div className="flex items-center"><ChevronRight className="w-3 h-3 mx-2" /><a className="hover:text-slate-900 transition-colors" href="/subscription">{t('subscription.plans.subscription')}</a></div></li>
@@ -126,6 +130,7 @@ function CurrentSubscriptionSection({
     trialDaysLeft?: number;
     trialEndsAt?: Date | null;
 }) {
+  const say = useTranslations();
     const t = useTranslations();
     const planName = isOnTrial ? t('trial.growthTrialActive') : (currentPlan?.name || t('subscription.data.plans.free.name'));
     const PlanIcon = currentPlan ? (IconMap[currentPlan.iconName] || Shield) : Shield;
@@ -141,7 +146,7 @@ function CurrentSubscriptionSection({
         try {
             const d = new Date(dateStr);
             if (isNaN(d.getTime())) return null;
-            return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+            return d.toLocaleDateString(dateLocale(), { month: 'short', day: 'numeric', year: 'numeric' });
         } catch { return null; }
     }, [subscription]);
 
@@ -227,11 +232,11 @@ function CurrentSubscriptionSection({
                     <div className="space-y-3 mb-6">
                         <div className="bg-gray-50 rounded-xl p-4">
                             <p className="text-xs font-medium text-slate-500 mb-2">{t('subscription.plans.monthlyBilling')}</p>
-                            <p className="text-lg font-bold text-slate-900">{displayMonthlyPrice}{!isOnTrial ? <span className="text-sm font-normal text-slate-500">/mo</span> : null}</p>
+                            <p className="text-lg font-bold text-slate-900">{displayMonthlyPrice}{!isOnTrial ? <span className="text-sm font-normal text-slate-500">{say("ui.mo")}</span> : null}</p>
                         </div>
                         <div className="bg-gray-50 rounded-xl p-4">
                             <p className="text-xs font-medium text-slate-500 mb-2">{t('subscription.plans.yearlyBilling')}</p>
-                            <p className="text-lg font-bold text-slate-900">{displayYearlyPrice}{!isOnTrial ? <span className="text-sm font-normal text-slate-500">/yr</span> : null}</p>
+                            <p className="text-lg font-bold text-slate-900">{displayYearlyPrice}{!isOnTrial ? <span className="text-sm font-normal text-slate-500">{say("ui.yr")}</span> : null}</p>
                             {billingCycle === 'monthly' && !isOnTrial && (
                                 <p className="text-xs text-emerald-600 font-medium mt-1">{t('subscription.plans.saveYearly')}</p>
                             )}
@@ -284,6 +289,7 @@ function PricingCard({
     subscriptionBillingCycle?: string;
     currentPlanCredits?: number;
 }) {
+  const say = useTranslations();
     const t = useTranslations();
     const Icon = IconMap[plan.iconName] || Shield;
     const isCurrent = planRelationship === 'current';
@@ -344,7 +350,7 @@ function PricingCard({
                 <p className="text-slate-500 text-sm mt-1 mb-4">{plan.target}</p>
 
                 <div className="flex flex-col items-center justify-center mb-2 min-h-[60px]">
-                    <span className="text-sm invisible">Spacer</span>
+                    <span className="text-sm invisible">{say("ui.spacer")}</span>
                     <div className="flex items-end justify-center gap-1 mt-1">
                         <span className="text-3xl font-bold leading-none">{priceDisplay}</span>
                         <span className="text-slate-500 text-sm">{billingCycle === 'yearly' ? t('subscription.plans.perYear') : t('subscription.plans.perMonth')}</span>
@@ -417,6 +423,7 @@ function BillingCycleModal({
     yearlyPrice: string;
     currencySymbol: string;
 }) {
+  const say = useTranslations();
     const t = useTranslations();
     if (!open) return null;
 
@@ -440,7 +447,7 @@ function BillingCycleModal({
                     <div className="bg-gray-50 rounded-xl p-4">
                         <p className="text-xs font-medium text-slate-500 mb-1">{t('subscription.plans.current')}</p>
                         <p className="text-sm font-bold text-slate-900">{planName} {t('subscription.plans.monthlyBilling')}</p>
-                        <p className="text-sm text-slate-500">{monthlyPrice}/month</p>
+                        <p className="text-sm text-slate-500">{say("ui.month2", { monthlyPrice })}</p>
                     </div>
 
                     <div className="flex justify-center">
@@ -450,13 +457,13 @@ function BillingCycleModal({
                     <div className="bg-blue-50 rounded-xl p-4 border border-blue-200">
                         <p className="text-xs font-medium text-blue-700 mb-1">{t('subscription.plans.new')}</p>
                         <p className="text-sm font-bold text-slate-900">{planName} {t('subscription.plans.yearlyBilling')}</p>
-                        <p className="text-sm text-slate-500">{yearlyPrice}/year</p>
+                        <p className="text-sm text-slate-500">{say("ui.year", { yearlyPrice })}</p>
                     </div>
 
                     {savings > 0 && (
                         <div className="bg-emerald-50 rounded-xl p-4 border border-emerald-200">
                             <p className="text-xs font-medium text-emerald-700 mb-1">{t('subscription.plans.savings')}</p>
-                            <p className="text-lg font-bold text-emerald-700">{currencySymbol}{savings.toLocaleString()}/year</p>
+                            <p className="text-lg font-bold text-emerald-700">{say("ui.year2", { currencySymbol, value: savings.toLocaleString() })}</p>
                         </div>
                     )}
 
@@ -511,44 +518,45 @@ function FeaturesBanner({ banners }: { banners: PricingFeatureBanner[] }) {
 
 // ─── Why Churches Upgrade ────────────────────────────────────────────────────
 
-const WHY_UPGRADE_REASONS = [
+const WHY_UPGRADE_REASONS = (say: Translate) => [
     {
         icon: Clock,
-        headline: 'You\'re spending 4+ hours a week on sermon prep',
-        before: 'Manually typing scriptures, formatting lower thirds, importing media one by one.',
-        after: 'Speech-to-Scripture auto-detects every verse. Media imports in bulk. Lower thirds update live.',
+        headline: say("ui.youReSpending4HoursAWeek"),
+        before: say("ui.manuallyTypingScripturesFormattingLowerThirdsImporting"),
+        after: say("ui.speechToScriptureAutoDetectsEveryVerse"),
     },
     {
         icon: Users,
-        headline: 'Your congregation speaks multiple languages',
-        before: 'Running a separate service or providing printed translations for non-English speakers.',
-        after: 'Live Translation lets everyone hear the sermon in their own language — in real time.',
+        headline: say("ui.yourCongregationSpeaksMultipleLanguages"),
+        before: say("ui.runningASeparateServiceOrProvidingPrinted"),
+        after: say("ui.liveTranslationLetsEveryoneHearTheSermon"),
     },
     {
         icon: Smartphone,
-        headline: 'Your media team is stuck behind a desk',
-        before: 'Only one person can control the media, and they have to stay at the computer.',
-        after: 'Any team member can control slides, songs, and countdowns from their phone — from anywhere in the building.',
+        headline: say("ui.yourMediaTeamIsStuckBehindA"),
+        before: say("ui.onlyOnePersonCanControlTheMedia"),
+        after: say("ui.anyTeamMemberCanControlSlidesSongs"),
     },
     {
         icon: Layout,
-        headline: 'Your broadcast looks like a slideshow',
-        before: 'Basic text overlays with no camera switching, no tickers, no professional polish.',
-        after: 'Multi-view layouts, animated tickers, countdown timers — broadcast-quality production without a production degree.',
+        headline: say("ui.yourBroadcastLooksLikeASlideshow"),
+        before: say("ui.basicTextOverlaysWithNoCameraSwitching"),
+        after: say("ui.multiViewLayoutsAnimatedTickersCountdownTimers"),
     },
 ];
 
 function WhyChurchesUpgrade() {
+  const say = useTranslations();
     return (
         <div className="mt-4 md:mt-8 mb-6">
             <div className="text-center mb-8">
-                <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3">Why Churches Upgrade</h2>
+                <h2 className="text-2xl md:text-3xl font-bold text-slate-900 mb-3">{say("ui.whyChurchesUpgrade")}</h2>
                 <p className="text-slate-500 text-base max-w-lg mx-auto">
-                    Most churches hit a ceiling with their current setup. Here's what changes when you level up.
+                    {say("ui.mostChurchesHitACeilingWithTheir")}
                 </p>
             </div>
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-6">
-                {WHY_UPGRADE_REASONS.map((reason, idx) => {
+                {WHY_UPGRADE_REASONS(say).map((reason, idx) => {
                     const Icon = reason.icon;
                     return (
                         <div key={idx} className="bg-white rounded-2xl border border-slate-200 p-6 shadow-sm hover:shadow-md transition-shadow">
@@ -560,11 +568,11 @@ function WhyChurchesUpgrade() {
                             </div>
                             <div className="space-y-3">
                                 <div className="flex items-start gap-2">
-                                    <span className="text-red-400 text-xs font-bold mt-0.5">BEFORE</span>
+                                    <span className="text-red-400 text-xs font-bold mt-0.5">{say("ui.before")}</span>
                                     <p className="text-xs text-slate-500 leading-relaxed">{reason.before}</p>
                                 </div>
                                 <div className="flex items-start gap-2">
-                                    <span className="text-emerald-500 text-xs font-bold mt-0.5">AFTER</span>
+                                    <span className="text-emerald-500 text-xs font-bold mt-0.5">{say("ui.after")}</span>
                                     <p className="text-xs text-slate-700 font-medium leading-relaxed">{reason.after}</p>
                                 </div>
                             </div>
@@ -579,6 +587,7 @@ function WhyChurchesUpgrade() {
 // ─── Main Page ───────────────────────────────────────────────────────────────
 
 export default function NewPlansPage() {
+  const say = useTranslations();
     const t = useTranslations();
     const { plan: authPlan, planLabel, planConfig, user, mongoUser, subscription, isOnTrial, trialDaysLeft, trialEndsAt, loading: subLoading } = useSubscription();
     const [billingCycle, setBillingCycle] = useState<BillingCycle>('yearly');
@@ -886,21 +895,21 @@ export default function NewPlansPage() {
                         value={countryPricing.region || 'global'}
                         onChange={(e) => setRegion(e.target.value)}
                         className="h-11 px-4 rounded-full bg-white border border-slate-200 shadow-sm text-sm font-medium text-slate-700 cursor-pointer focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500"
-                        aria-label="Pricing region"
+                        aria-label={say("ui.pricingRegion")}
                       >
-                        <option value="nigeria">Nigeria · ₦</option>
-                        <option value="africa">Africa · $</option>
-                        <option value="global">Global · $</option>
+                        <option value="nigeria">{say("ui.nigeria")}</option>
+                        <option value="africa">{say("ui.africa")}</option>
+                        <option value="global">{say("ui.global")}</option>
                       </select>
                       {countryPricing.detectedCountry && !manualRegion && (
                         <span className="text-[11px] text-slate-400 font-medium">
-                          Detected: {countryPricing.detectedCountry}
+                          {say("ui.detected", { detectedCountry: countryPricing.detectedCountry })}
                         </span>
                       )}
                     </div>
 
                     <label className="inline-flex h-11 items-center rounded-full border border-slate-200 bg-white px-4 text-sm text-slate-600 shadow-sm">
-                        <span className="mr-2 text-[11px] font-semibold uppercase text-slate-400">Code</span>
+                        <span className="mr-2 text-[11px] font-semibold uppercase text-slate-400">{say("ui.code2")}</span>
                         <input
                             value={promoCode}
                             onChange={(event) => setPromoCode(event.target.value.toUpperCase().replace(/[^A-Z0-9_-]/g, ''))}
@@ -925,10 +934,10 @@ export default function NewPlansPage() {
                                 <h2 className="text-base font-bold text-slate-900">{liveOffer.title}</h2>
                                 <p className="text-sm text-slate-600 mt-1">
                                     {liveOffer.needsClaim
-                                        ? `This offer is open until ${new Date(liveOffer.closesAt).toLocaleDateString()}.`
+                                        ? say("ui.thisOfferIsOpenUntil", { value: new Date(liveOffer.closesAt).toLocaleDateString(dateLocale()) })
                                         : liveOffer.getMonths
-                                        ? `Pay for ${liveOffer.payMonths} month${liveOffer.payMonths === 1 ? '' : 's'} once and get ${liveOffer.getMonths} months of ${liveOffer.plans.map((id) => id.charAt(0).toUpperCase() + id.slice(1)).join(' or ')}. Applied when you check out with monthly pricing. Open until ${new Date(liveOffer.closesAt).toLocaleDateString()}.`
-                                        : `${liveOffer.percentOff}% off for ${liveOffer.discountMonths} month${liveOffer.discountMonths === 1 ? '' : 's'}, applied automatically when you check out with ${liveOffer.plans.map((id) => id.charAt(0).toUpperCase() + id.slice(1)).join(' or ')} (${liveOffer.billingCycle}). Open until ${new Date(liveOffer.closesAt).toLocaleDateString()}.`}
+                                        ? say("ui.payForMonthOnceAndGetMonths", { payMonths: liveOffer.payMonths, getMonths: liveOffer.getMonths, value: listText(liveOffer.plans.map((id) => id.charAt(0).toUpperCase() + id.slice(1)), "or"), value2: new Date(liveOffer.closesAt).toLocaleDateString(dateLocale()) })
+                                        : say("ui.offForMonthAppliedAutomaticallyWhenYou", { percentOff: liveOffer.percentOff, discountMonths: liveOffer.discountMonths, value: listText(liveOffer.plans.map((id) => id.charAt(0).toUpperCase() + id.slice(1)), "or"), billingCycle: say(liveOffer.billingCycle === "yearly" ? "ui.billingWordYearly" : "ui.billingWordMonthly"), value2: new Date(liveOffer.closesAt).toLocaleDateString(dateLocale()) })}
                                 </p>
                             </div>
                         </div>
@@ -959,13 +968,13 @@ export default function NewPlansPage() {
                                 <p className="text-2xl font-bold text-slate-900">
                                     {formatCountryPrice(earlyAccessOffer.price, earlyAccessOffer.currencySymbol)}
                                 </p>
-                                <p className="text-xs text-slate-500">one-time payment</p>
+                                <p className="text-xs text-slate-500">{say("ui.oneTimePayment2")}</p>
                             </div>
                             <button
                                 onClick={handleEarlyAccessPayment}
                                 className="h-11 px-5 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-sm font-semibold transition-colors"
                             >
-                                Get Lifetime
+                                {say("ui.getLifetime")}
                             </button>
                         </div>
                     </div>
@@ -1142,16 +1151,16 @@ export default function NewPlansPage() {
                         <div className="w-16 h-16 rounded-full bg-red-50 flex items-center justify-center mx-auto mb-6">
                             <Shield className="w-8 h-8 text-red-500" />
                         </div>
-                        <h2 className="text-2xl font-bold text-slate-900 mb-2">Payment verification failed</h2>
+                        <h2 className="text-2xl font-bold text-slate-900 mb-2">{say("ui.paymentVerificationFailed")}</h2>
                         <p className="text-slate-500 text-sm mb-8">
-                            {paymentError || 'Something went wrong while verifying your payment. Your card was not charged.'}
+                            {paymentError || say("ui.somethingWentWrongWhileVerifyingYourPayment")}
                         </p>
                         <div className="flex gap-3 justify-center">
                             <button
                                 onClick={() => { setPaymentStatus('idle'); setPaymentError(''); setPurchasedPlan(null); }}
                                 className="px-6 h-11 py-2.5 rounded-xl font-semibold border border-slate-200 text-slate-500 hover:bg-gray-50 transition-colors text-sm"
                             >
-                                Go Back
+                                {say("ui.goBack")}
                             </button>
                             <button
                                 onClick={() => {
@@ -1161,7 +1170,7 @@ export default function NewPlansPage() {
                                 }}
                                 className="px-6 h-11 py-2.5 rounded-xl font-semibold bg-blue-700 text-white hover:bg-blue-800 transition-colors text-sm"
                             >
-                                Try Again
+                                {say("ui.tryAgain2")}
                             </button>
                         </div>
                     </div>

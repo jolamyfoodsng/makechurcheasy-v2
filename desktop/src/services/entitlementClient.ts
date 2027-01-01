@@ -12,6 +12,8 @@
  * FEATURE_REQUIRED_PLAN is derived at runtime from entitlements — never hardcoded.
  */
 
+import { knownText } from "../i18n/knownText";
+import i18n from "../i18n";
 import {
   FEATURE_LABELS,
   type PlanTier,
@@ -100,7 +102,7 @@ export function checkEntitlementSync(
   const planKey = normalizePlanId(plan || "free");
   const entitlements = getLegacyCompatibleEntitlementsForPlan(planKey);
   const limit = entitlements[feature];
-  const label = FEATURE_LABELS[feature] || feature;
+  const label = knownText(FEATURE_LABELS[feature] || feature);
   const requiredPlan = findRequiredPlanForLegacyFeature(feature, currentCount);
 
   // Boolean feature
@@ -108,7 +110,7 @@ export function checkEntitlementSync(
     return {
       allowed: limit,
       limit: limit ? -1 : 0,
-      reason: limit ? undefined : `${label} requires ${capitalize(requiredPlan)} plan or higher.`,
+      reason: limit ? undefined : i18n.t("ui.requiresPlanOrHigher", { label, value: capitalize(requiredPlan) }),
       requiredPlan: limit ? undefined : requiredPlan,
     };
   }
@@ -123,7 +125,7 @@ export function checkEntitlementSync(
       limit,
       current: currentCount,
       remaining,
-      reason: allowed ? undefined : `${label} limit reached (${currentCount}/${limit}). Upgrade to ${capitalize(requiredPlan)} for more.`,
+      reason: allowed ? undefined : i18n.t("ui.limitReachedUpgradeToForMore", { label, currentCount, limit, value: capitalize(requiredPlan) }),
       requiredPlan: allowed ? undefined : requiredPlan,
     };
   }
@@ -132,7 +134,7 @@ export function checkEntitlementSync(
   return {
     allowed: false,
     limit: 0,
-    reason: `Unknown feature: ${feature}`,
+    reason: i18n.t("ui.unknownFeature", { feature }),
   };
 }
 

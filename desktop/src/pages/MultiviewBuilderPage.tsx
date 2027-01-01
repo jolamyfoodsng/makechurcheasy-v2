@@ -1,57 +1,68 @@
 /**
- * MultiviewBuilderPage.tsx — build a Multi-View screen: own graphics, a camera and dynamic fields.
+ * MultiviewBuilderPage.tsx — the Multi-View editor: graphics, cameras, text, shapes and dynamic fields.
  *
  * Everything heavy (importing, placing, sizing) happens here in the main app; the Dock only uses
- * the finished screens.
+ * the finished screens. It opens from MultiviewHomePage with ?screen=<id> or ?template=<id>.
+ * Its panels are in src/multiview/editor, and what a screen is made of in src/multiview/screens.
  */
 
-import { useCallback, useEffect, useMemo, useRef, useState, type ChangeEvent, type PointerEvent as ReactPointerEvent } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
-import ModalDialog, { type ModalAction } from "../components/ModalDialog";
-import {
-  AlertTriangle, ArrowDown, ArrowLeft, ArrowUp, BookOpen, Camera, FileText, Image as ImageIcon, Images, Layers, Lock, Music,
-  Plus, Save, Trash2, Type, Undo2, Video,
-} from "../components/icons/NativeIcons";
+import { uploadFileToDock } from "../dock/dockUploadService";
 import { useAuth } from "../contexts/AuthContext";
-import { getAllMedia } from "../library/libraryDb";
 import type { MediaItem } from "../library/libraryTypes";
-import { importMediaPaths, isTauriRuntime, mediaKindForPath, pickMediaPaths, REFERENCE_MEDIA_EXTENSIONS } from "../library/mediaReferences";
-import { registerDockMediaItem, uploadFileToDock } from "../dock/dockUploadService";
-import { getEffectivePlan, getUserPlanLimits } from "../services/licenseService";
-import { getMediaKind } from "../services/mediaValidation";
-import { obsService } from "../services/obsService";
-import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
-import ScreenStage, { mediaBoxUrl } from "../multiview/screens/ScreenStage";
+import AnimationPanel from "../multiview/editor/AnimationPanel";
+import { PartsBar, TimelineBar, VideoBar } from "../multiview/editor/Bars";
+import Canvas from "../multiview/editor/Canvas";
+import ContextMenu from "../multiview/editor/ContextMenu";
+import { Segmented } from "../multiview/editor/controls";
+import Dialogs, { type Dialog } from "../multiview/editor/Dialogs";
+import FieldForm from "../multiview/editor/FieldForm";
+import HistoryPanel, { versionTime } from "../multiview/editor/HistoryPanel";
+import { ArrowLeft, CheckCircle, ChevronRight, History, Info, Layers, Lock, Pencil, Play, Redo2, Save, Undo2 } from "../multiview/editor/icons";
+import LayersPanel from "../multiview/editor/LayersPanel";
+import { PreviewStage, startWords, TestContent } from "../multiview/editor/LivePreview";
+import PropertiesPanel from "../multiview/editor/PropertiesPanel";
+import { isLive, sceneFor, sendToObs } from "../multiview/editor/sendToObs";
+import SidePanel, { type AddPanel } from "../multiview/editor/SidePanel";
+import Toolbar from "../multiview/editor/Toolbar";
+import type { EditorTools } from "../multiview/editor/tools";
+import { useDesign } from "../multiview/editor/useDesign";
+import { chooseFile, useMediaImport } from "../multiview/editor/useMediaImport";
+import { useObsSources } from "../multiview/editor/useObsSources";
+import { useTimeline, useVideo } from "../multiview/editor/usePlayback";
+import { churchLogoUrl } from "../multiview/screens/churchLogo";
+import type { LiveWords } from "../multiview/screens/livePacket";
+import { mediaBoxUrl } from "../multiview/screens/mediaUrl";
+import { customFieldId, loadCustomFields, saveCustomFields, type CustomField } from "../multiview/screens/screenFields";
+import { addVersion, loadHistory, saveHistory, type ScreenVersion, type VersionKind } from "../multiview/screens/screenHistory";
 import {
-  addItem, fieldItem, FIELD_IDS, FIELDS, itemLabel, keepOnScreen, loadScreens, moveBox, newId, placeBox, planHasScreen,
-  resizeBox, saveScreens, screenPlan, shiftLayer, startingItems, STARTING_LAYOUTS, upsertScreen,
-  type Box, type Corner, type FieldSource, type LineSide, type MultiviewScreen, type NewItem, type ScreenItem, type Spot,
-  type StartingLayoutId, type TextAlign,
+  arrangeLayers, canPasteStyle, copyStyle, duplicateLayers, groupLayers, groupOf, pasteStyle, removeLayers, ungroup, type CopiedStyle,
+} from "../multiview/screens/screenLayers";
+import { readMaskPicture } from "../multiview/screens/screenMask";
+import {
+  addItem, fieldInfo, fieldItem, keepOnScreen, loadScreens, moveBox, newId, planHasScreen, saveScreens, screenPlan, startingItems, STARTING_LAYOUTS, textItem, upsertScreen,
+  type FieldId, type MultiviewScreen, type NewItem, type PanelShape, type ScreenDesign, type ScreenGroup, type ScreenItem,
 } from "../multiview/screens/screenModel";
+import { boundsOf } from "../multiview/screens/screenShapes";
+import { DEFAULT_SNAP, type SnapSettings } from "../multiview/screens/screenSnap";
+import { lyricParts, splitsLyrics } from "../multiview/screens/screenWords";
+import { getEffectivePlan } from "../services/licenseService";
 import "./MultiviewBuilderPage.css";
 
-const SOURCES: Array<{ id: FieldSource; label: string; Icon: typeof Music }> = [
-  { id: "worship", label: "Worship", Icon: Music },
-  { id: "bible", label: "Bible", Icon: BookOpen },
-  { id: "notes", label: "Notes & prayer", Icon: FileText },
-];
-const SOURCE_TAB: Record<FieldSource, string> = { worship: "Worship", bible: "Bible", notes: "Notes" };
-const SPOTS: Array<{ id: Spot; label: string }> = [
-  { id: "left", label: "Left" }, { id: "right", label: "Right" }, { id: "top", label: "Top" }, { id: "bottom", label: "Bottom" }, { id: "fill", label: "Fill" },
-];
-const ALIGNS: Array<{ id: TextAlign; label: string }> = [{ id: "left", label: "Left" }, { id: "center", label: "Centre" }, { id: "right", label: "Right" }];
-const CORNERS: Corner[] = ["nw", "ne", "sw", "se"];
-const LINE_SIDES: Array<{ id: LineSide; label: string }> = [
-  { id: "none", label: "No line" }, { id: "left", label: "Left" }, { id: "right", label: "Right" }, { id: "top", label: "Top" }, { id: "bottom", label: "Bottom" },
-];
 const PLAN_LABEL = { free: "Free", basic: "Basic", growth: "Growth" };
-const IMPORT_EXTENSIONS = REFERENCE_MEDIA_EXTENSIONS.filter((ext) => mediaKindForPath(`a.${ext}`) !== "audio");
-const UNDO_STEPS = 50;
-/** The app's own scenes: showing one of these inside itself would loop or repeat what is on screen. */
-const OWN_SCENE = /^(MV: |MCE )/;
+const HOME = "/multiview";
+const AUTOSAVE_MS = 2000;
+const SNAP_KEY = "mce-multiview-snap-v1";
+type Tab = "properties" | "animation" | "layers" | "history";
 
-const layoutPictures = STARTING_LAYOUTS.map((layout) => ({ ...layout, items: startingItems(layout.id) }));
+/** Esther 8:9, the longest verse in the Bible. */
+const LONG_VERSE = "Then were the king's scribes called at that time in the third month, that is, the month Sivan, on the three and twentieth day thereof; and it was written according to all that Mordecai commanded unto the Jews, and to the lieutenants, and the deputies and rulers of the provinces which are from India unto Ethiopia, an hundred twenty and seven provinces, unto every province according to the writing thereof, and unto every people after their language, and to the Jews according to their writing, and according to their language.";
+
+function readSnap(): SnapSettings {
+  try { return { ...DEFAULT_SNAP, ...JSON.parse(localStorage.getItem(SNAP_KEY) ?? "{}") as Partial<SnapSettings> }; } catch { return DEFAULT_SNAP; }
+}
 
 /** Width divided by height, so the picture can be placed without cutting it. */
 function readRatio(url: string, kind: "image" | "video"): Promise<number | undefined> {
@@ -72,660 +83,513 @@ function readRatio(url: string, kind: "image" | "video"): Promise<number | undef
   });
 }
 
-function layerIcon(item: ScreenItem) {
-  if (item.kind === "field") return <Type size={16} />;
-  if (item.kind === "camera") return <Camera size={16} />;
-  return item.kind === "video" ? <Video size={16} /> : <ImageIcon size={16} />;
-}
-
-type Dialog =
-  | { kind: "unsaved"; go: () => void }
-  | { kind: "delete" }
-  | { kind: "plan" }
-  | { kind: "media" }
-  | { kind: "limit"; what: "images" | "videos" }
-  | { kind: "error"; text: string };
-
-interface Draft { id: string; name: string; items: ScreenItem[] }
-
-const newDraft = (layout: StartingLayoutId = "bible-worship", name = "Sunday worship"): Draft => ({ id: newId(), name, items: startingItems(layout) });
+const stored = (media: MediaItem) => ({ mediaId: media.id, url: media.url, diskFileName: media.diskFileName, filePath: media.filePath });
 
 export default function MultiviewBuilderPage() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const navigate = useNavigate();
+  const [params] = useSearchParams();
+  // Only what the page was opened with counts.
+  const [opened] = useState(() => ({ screen: params.get("screen"), template: params.get("template") }));
   const { user } = useAuth();
   const plan = getEffectivePlan(user);
 
-  const [screens, setScreens] = useState<MultiviewScreen[] | null>(null);
-  const [draft, setDraft] = useState<Draft>(newDraft);
-  const [past, setPast] = useState<ScreenItem[][]>([]);
-  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [screen, setScreen] = useState<{ id: string; name: string; obsScene?: string } | null>(null);
+  const [edits, setEdits] = useState(0);
+  const [savedEdits, setSavedEdits] = useState(0);
+  const [isSaved, setIsSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [fresh, setFresh] = useState(false);
+  const [saveFailed, setSaveFailed] = useState(false);
+  const [versions, setVersions] = useState<ScreenVersion[]>([]);
+  const [viewing, setViewing] = useState<ScreenVersion | null>(null);
+
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [inGroup, setInGroup] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>("properties");
+  const [side, setSide] = useState<AddPanel | null>(null);
   const [names, setNames] = useState(false);
-  const [dirty, setDirty] = useState(false);
-  const [busy, setBusy] = useState<"" | "saving" | "importing">("");
+  const [wide, setWide] = useState(false);
+  const [renaming, setRenaming] = useState(false);
+  const [cropping, setCropping] = useState(false);
+  const [longVerse, setLongVerse] = useState(false);
+  const [lyricPart, setLyricPart] = useState(0);
+  const [snap, setSnapState] = useState(readSnap);
+  const [style, setStyle] = useState<CopiedStyle | null>(null);
+  const [menu, setMenu] = useState<{ x: number; y: number } | null>(null);
   const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [scenes, setScenes] = useState<string[]>([]);
-  const [library, setLibrary] = useState<MediaItem[]>([]);
-  const [scale, setScale] = useState(0);
-  const fileRef = useRef<HTMLInputElement>(null);
-  const stopDrag = useRef<(() => void) | null>(null);
-  const lastChange = useRef({ same: "", at: 0 });
-  const itemsRef = useRef(draft.items);
-  itemsRef.current = draft.items;
+  const [custom, setCustom] = useState<CustomField[]>([]);
+  const [fieldForm, setFieldForm] = useState<{ field?: CustomField } | null>(null);
+  const [words, setWords] = useState<LiveWords | null>(null);
+  const [sending, setSending] = useState(false);
+  const [sent, setSent] = useState("");
+  const [templates] = useState(() => STARTING_LAYOUTS.filter((layout) => layout.id !== "empty").map((layout) => ({ ...layout, items: startingItems(layout.id, churchLogoUrl()) })));
+  const rootRef = useRef<HTMLDivElement>(null);
 
-  const { items } = draft;
-  const selected = items.find((item) => item.id === selectedId);
-  const isSaved = Boolean(screens?.some((screen) => screen.id === draft.id));
+  const onEdit = useCallback(() => setEdits((count) => count + 1), []);
+  const editor = useDesign(onEdit);
+  const { design, change, patch: patchItems } = editor;
+  const { items } = design;
+  const dirty = edits !== savedEdits;
+  const planOk = planHasScreen(plan, items);
+  const neededPlan = screenPlan(items);
+  const sources = useObsSources(items);
 
-  const open = useCallback((next: Draft, unsaved = false) => {
-    setDraft(next);
-    setPast([]);
-    setSelectedId(null);
-    setDirty(unsaved);
-  }, []);
+  const fail = useCallback((text: string) => setDialog({ kind: "error", text }), []);
+  const mediaProblem = useCallback((problem: "failed" | "images" | "videos") => {
+    setDialog(problem === "failed" ? { kind: "error", text: t("multiviewBuilder.importFailed", "This file could not be imported. Try another picture or video.") } : { kind: "limit", what: problem });
+  }, [t]);
+  const { library, importing, bring } = useMediaImport(mediaProblem);
+
+  // ── Opening ──
 
   useEffect(() => {
     let gone = false;
-    void loadScreens().then((saved) => {
+    void (async () => {
+      const [saved, fields] = await Promise.all([loadScreens(), loadCustomFields().catch(() => [])]);
       if (gone) return;
-      setScreens(saved);
-      if (saved[0]) open(saved[0]);
-    });
+      setCustom(fields);
+      const found = saved.find((entry) => entry.id === opened.screen);
+      const layout = STARTING_LAYOUTS.find((entry) => entry.id === opened.template);
+      if (found) {
+        editor.open({ items: found.items, groups: found.groups ?? [] });
+        setScreen({ id: found.id, name: found.name, obsScene: found.obsScene });
+        setIsSaved(true);
+        const history = await loadHistory(found.id);
+        // A screen made before versions were kept starts its history as it is now.
+        if (!gone) setVersions(history.length ? history : [{ at: found.updatedAt || new Date().toISOString(), kind: "saved", name: found.name, items: found.items, groups: found.groups }]);
+      } else if (layout) {
+        editor.open({ items: startingItems(layout.id, churchLogoUrl()), groups: [] });
+        setScreen({ id: newId(), name: layout.id === "empty" ? t("multiviewBuilder.newName", "New screen") : t(`multiviewBuilder.layout.${layout.id}`, layout.label) });
+      } else navigate(HOME, { replace: true });
+    })();
     return () => { gone = true; };
-  }, [open]);
-
-  useEffect(() => {
-    const read = () => {
-      if (obsService.status !== "connected") { setScenes([]); return; }
-      obsService.getSceneList()
-        .then((list) => setScenes(list.map((scene) => scene.sceneName).filter((name) => !OWN_SCENE.test(name))))
-        .catch(() => setScenes([]));
-    };
-    read();
-    return obsService.onStatusChange(read);
+    // Runs once: a later language change must not replace what is being edited.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  useEffect(() => () => stopDrag.current?.(), []);
+  // ── Saving ──
 
-  // ── Changing the screen ──
-
-  const show = useCallback((next: ScreenItem[]) => {
-    setDraft((current) => ({ ...current, items: next }));
-    setDirty(true);
+  const versionsRef = useRef(versions);
+  versionsRef.current = versions;
+  const note = useCallback((id: string, name: string, kind: VersionKind, from: ScreenDesign) => {
+    const next = addVersion(versionsRef.current, { at: new Date().toISOString(), kind, name, items: from.items, groups: from.groups });
+    if (next === versionsRef.current) return;
+    versionsRef.current = next;
+    setVersions(next);
+    void saveHistory(id, next).catch((error) => console.warn("[MultiviewEditor] history was not kept:", error));
   }, []);
 
-  /** `same` names a run of small changes, such as one slide of a slider, that undo takes back together. */
-  const change = useCallback((next: ScreenItem[], same = "") => {
-    const before = itemsRef.current;
-    if (next === before) return;
-    const last = lastChange.current;
-    const now = Date.now();
-    lastChange.current = { same, at: now };
-    if (!same || last.same !== same || now - last.at > 800) setPast((steps) => [...steps.slice(1 - UNDO_STEPS), before]);
-    show(next);
-  }, [show]);
+  const latest = useRef({ screen, edits, dirty, planOk });
+  latest.current = { screen, edits, dirty, planOk };
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
 
-  const patch = useCallback((id: string, values: Partial<ScreenItem>) => {
-    change(itemsRef.current.map((item) => (item.id === id ? { ...item, ...values } as ScreenItem : item)), `${id}:${Object.keys(values).join()}`);
-  }, [change]);
-
-  const undo = useCallback(() => {
-    lastChange.current = { same: "", at: 0 };
-    const before = past[past.length - 1];
-    if (!before) return;
-    setPast(past.slice(0, -1));
-    show(before);
-  }, [past, show]);
-
-  const add = useCallback((item: NewItem) => {
-    const next = addItem(itemsRef.current, item);
-    change(next.items);
-    setSelectedId(next.id);
-  }, [change]);
-
-  const remove = useCallback((id: string) => {
-    change(itemsRef.current.filter((item) => item.id !== id));
-    setSelectedId(null);
-  }, [change]);
-
-  /** Follows the pointer until it is let go; the whole drag is one undo step. */
-  const drag = useCallback((event: ReactPointerEvent, id: string, reshape: (box: Box, dx: number, dy: number) => Box) => {
-    const start = itemsRef.current;
-    const item = start.find((entry) => entry.id === id);
-    if (event.button !== 0 || !item || !scale) return;
-    stopDrag.current?.();
-    const { clientX, clientY } = event;
-    let moved = false;
-    const move = (ev: PointerEvent) => {
-      const box = reshape(item, (ev.clientX - clientX) / scale, (ev.clientY - clientY) / scale);
-      if (!moved) {
-        if (Math.hypot(ev.clientX - clientX, ev.clientY - clientY) < 3) return;
-        moved = true;
-        setPast((steps) => [...steps.slice(1 - UNDO_STEPS), start]);
+  const save = useCallback((kind: "saved" | "auto"): Promise<boolean> => {
+    const run = async () => {
+      const { screen: now, edits: count } = latest.current;
+      if (!now) return false;
+      const from = editor.ref.current;
+      const name = now.name.trim() || t("multiviewBuilder.untitled", "My screen");
+      setSaving(true);
+      try {
+        // The list is read again each time: another window may have changed a different screen.
+        const next: MultiviewScreen = { id: now.id, name, items: from.items, ...(from.groups?.length ? { groups: from.groups } : {}), ...(now.obsScene ? { obsScene: now.obsScene } : {}), updatedAt: new Date().toISOString() };
+        await saveScreens(upsertScreen(await loadScreens(), next));
+        setSavedEdits(count);
+        setIsSaved(true);
+        setSaveFailed(false);
+        setFresh(true);
+        note(now.id, name, kind, from);
+        return true;
+      } catch (error) {
+        console.warn("[MultiviewEditor] save failed:", error);
+        setSaveFailed(true);
+        if (kind === "saved") fail(t("multiviewBuilder.saveFailed", "Your screen was not saved. Please try again."));
+        return false;
+      } finally {
+        setSaving(false);
       }
-      show(start.map((entry) => (entry.id === id ? { ...entry, ...box } : entry)));
     };
-    const stop = () => {
-      window.removeEventListener("pointermove", move);
-      window.removeEventListener("pointerup", stop);
-      window.removeEventListener("pointercancel", stop);
-      stopDrag.current = null;
-    };
-    stopDrag.current = stop;
-    window.addEventListener("pointermove", move);
-    window.addEventListener("pointerup", stop);
-    window.addEventListener("pointercancel", stop);
-  }, [scale, show]);
+    const result = queue.current.then(run, run);
+    queue.current = result;
+    return result;
+  }, [editor.ref, fail, note, t]);
 
-  const grab = useCallback((event: ReactPointerEvent, id: string) => {
-    setSelectedId(id);
-    drag(event, id, moveBox);
-  }, [drag]);
+  const saveNow = useCallback(async () => {
+    if (!latest.current.planOk) { setDialog({ kind: "plan" }); return false; }
+    return save("saved");
+  }, [save]);
 
   useEffect(() => {
-    const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
-      if (dialog || target?.closest("input, select, textarea")) return;
-      if ((event.ctrlKey || event.metaKey) && !event.shiftKey && event.key.toLowerCase() === "z") {
-        event.preventDefault();
-        undo();
-        return;
-      }
-      if (!selectedId) return;
-      const step = event.shiftKey ? 50 : 10;
-      const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
-      const item = itemsRef.current.find((entry) => entry.id === selectedId);
-      if (by && item) {
-        event.preventDefault();
-        patch(item.id, moveBox(item, by[0], by[1]));
-      } else if (event.key === "Delete" || event.key === "Backspace") {
-        event.preventDefault();
-        remove(selectedId);
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [dialog, patch, remove, selectedId, undo]);
+    if (!dirty || !planOk || !screen) return;
+    const timer = setTimeout(() => void save("auto"), AUTOSAVE_MS);
+    return () => clearTimeout(timer);
+  }, [dirty, edits, planOk, save, screen]);
 
-  // ── Graphics ──
+  useEffect(() => {
+    if (!fresh) return;
+    const timer = setTimeout(() => setFresh(false), 60_000);
+    return () => clearTimeout(timer);
+  }, [fresh, savedEdits]);
+
+  // Leaving any other way, such as from a menu, keeps the last changes too.
+  const saveRef = useRef(save);
+  saveRef.current = save;
+  useEffect(() => () => { if (latest.current.dirty && latest.current.planOk) void saveRef.current("auto"); }, []);
+
+  const leave = useCallback(async () => {
+    const go = () => navigate(HOME);
+    if (!dirty) { go(); return; }
+    if (planOk && await save("auto")) { go(); return; }
+    setDialog({ kind: "unsaved", go: () => { latest.current.dirty = false; setSavedEdits(latest.current.edits); setTimeout(go); } });
+  }, [dirty, navigate, planOk, save]);
+
+  // ── What is selected ──
+
+  const ids = useMemo(() => selectedIds.filter((id) => items.some((item) => item.id === id)), [items, selectedIds]);
+  const selected = useMemo(() => items.filter((item) => ids.includes(item.id)), [ids, items]);
+  const item = selected.length === 1 ? selected[0] : undefined;
+  const group = groupOf(design, ids);
+  const select = useCallback((next: string[]) => {
+    setSelectedIds(next);
+    setCropping(false);
+    setFieldForm(null);
+  }, []);
+  const groupLocked = Boolean(item?.groupId && design.groups?.find((entry) => entry.id === item.groupId)?.locked);
+  const locked = selected.length > 0 && (group ? Boolean(group.locked) || selected.every((entry) => entry.locked) : groupLocked || selected.every((entry) => entry.locked));
+  const hidden = selected.length > 0 && (group ? Boolean(group.hidden) : selected.every((entry) => entry.hidden));
+
+  const patchGroup = useCallback((values: Partial<ScreenGroup>) => {
+    if (group) change({ ...editor.ref.current, groups: (editor.ref.current.groups ?? []).map((entry) => (entry.id === group.id ? { ...entry, ...values } : entry)) }, `group:${Object.keys(values).join()}`);
+  }, [change, editor.ref, group]);
+
+  const add = useCallback((next: NewItem) => {
+    const added = addItem(editor.ref.current.items, next);
+    change({ ...editor.ref.current, items: added.items });
+    select([added.id]);
+    setInGroup(null);
+    setTab((current) => (current === "history" ? "properties" : current));
+  }, [change, editor.ref, select]);
 
   const placeMedia = useCallback(async (media: MediaItem) => {
     if (media.type === "audio") return;
-    const url = mediaBoxUrl({ url: media.url, diskFileName: media.diskFileName });
+    const url = mediaBoxUrl(media);
     const ratio = media.width && media.height ? media.width / media.height : await readRatio(url, media.type);
-    const width = Math.min(1920, Math.round(700 * (ratio ?? 16 / 9)));
-    const height = Math.round(width / (ratio ?? 16 / 9));
-    add({
-      kind: media.type, label: media.name, mediaId: media.id, url: media.url, diskFileName: media.diskFileName, filePath: media.filePath,
-      ratio, fit: "cover", ...keepOnScreen({ x: (1920 - width) / 2, y: (1080 - height) / 2, width, height }),
-    });
+    const shape = ratio ?? 16 / 9;
+    const width = Math.min(1920, Math.round(700 * shape)), height = Math.round(width / shape);
+    add({ kind: media.type, label: media.name, ...stored(media), ratio, fit: "cover", ...keepOnScreen({ x: (1920 - width) / 2, y: (1080 - height) / 2, width, height }) });
   }, [add]);
 
-  /** The plan's room for one more picture or video. If it cannot be counted, nothing is added. */
-  const hasRoom = useCallback(async (kind: "image" | "video"): Promise<boolean> => {
-    const limits = getUserPlanLimits(user);
-    const limit = kind === "image" ? limits.images : limits.videos;
-    if (limit === Infinity || limit === -1) return true;
-    const count = (await getAllMedia()).filter((media) => media.type === kind).length;
-    if (count < limit) return true;
-    setDialog({ kind: "limit", what: kind === "image" ? "images" : "videos" });
-    return false;
-  }, [user]);
+  const swapMedia = useCallback(async (id: string, media: MediaItem) => {
+    if (media.type === "audio") return;
+    const ratio = media.width && media.height ? media.width / media.height : await readRatio(mediaBoxUrl(media), media.type);
+    patchItems([id], { kind: media.type, label: media.name, ...stored(media), ratio, zoom: 1, focalX: 0.5, focalY: 0.5 } as Partial<ScreenItem>);
+  }, [patchItems]);
 
-  const importFailed = useCallback(() => {
-    setDialog({ kind: "error", text: t("multiviewBuilder.importFailed", "This file could not be imported. Try another picture or video.") });
-  }, [t]);
-
-  const importGraphic = useCallback(async () => {
-    if (!isTauriRuntime()) { fileRef.current?.click(); return; }
-    setBusy("importing");
-    try {
-      const [path] = await pickMediaPaths({ multiple: false, extensions: IMPORT_EXTENSIONS });
-      const kind = path ? mediaKindForPath(path) : null;
-      if (!path) return;
-      if (kind !== "image" && kind !== "video") { importFailed(); return; }
-      if (!(await hasRoom(kind))) return;
-      const { saved } = await importMediaPaths([path]);
-      if (saved[0]) await placeMedia(saved[0]);
-      else importFailed();
-    } catch (error) {
-      console.warn("[MultiviewBuilder] import failed:", error);
-      importFailed();
-    } finally {
-      setBusy("");
-    }
-  }, [hasRoom, importFailed, placeMedia]);
-
-  /** Only used outside the desktop app, where there is no native file picker. */
-  const importFile = useCallback(async (event: ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = "";
+  const uploadMask = useCallback(async (id: string) => {
+    const file = await chooseFile("image/*");
     if (!file) return;
-    const kind = getMediaKind(file);
-    if (kind !== "image" && kind !== "video") { importFailed(); return; }
-    setBusy("importing");
     try {
-      if (!(await hasRoom(kind))) return;
-      const { item, error } = await uploadFileToDock(file);
-      if (error || !item) { importFailed(); return; }
-      await registerDockMediaItem(item);
-      await placeMedia(item);
+      const { item: media, error } = await uploadFileToDock(await readMaskPicture(file));
+      if (error || !media) throw new Error(error || "upload");
+      patchItems([id], { maskImage: stored(media) } as Partial<ScreenItem>);
     } catch (error) {
-      console.warn("[MultiviewBuilder] import failed:", error);
-      importFailed();
-    } finally {
-      setBusy("");
+      console.warn("[MultiviewEditor] mask failed:", error);
+      fail(t("multiviewBuilder.maskFailed", "This picture could not be used as a mask. Try a PNG with a see-through background."));
     }
-  }, [hasRoom, importFailed, placeMedia]);
+  }, [fail, patchItems, t]);
 
-  const openLibrary = useCallback(async () => {
-    const media = await getAllMedia().catch(() => []);
-    setLibrary(media.filter((item) => item.type !== "audio"));
-    setDialog({ kind: "media" });
-  }, []);
+  // ── Playing ──
 
-  // ── Saving and switching ──
+  const isVideo = item?.kind === "video" ? item : undefined;
+  const video = useVideo(rootRef, isVideo?.id, isVideo?.volume ?? 100, isVideo?.url ?? "");
+  const timeline = useTimeline(rootRef, design);
 
-  const save = useCallback(async (): Promise<boolean> => {
-    if (!screens) return false;
-    if (!planHasScreen(plan, items)) { setDialog({ kind: "plan" }); return false; }
-    setBusy("saving");
+  const tools: EditorTools = {
+    editor, ids, selected, item, group, locked, hidden, select,
+    patch: (values) => patchItems(ids, values),
+    patchGroup,
+    arrange: (to) => change(arrangeLayers(editor.ref.current, ids, to)),
+    duplicate: () => {
+      const copied = duplicateLayers(editor.ref.current, ids, (name) => t("multiviewHome.copyName", { defaultValue: "{{name}} copy", name, interpolation: { escapeValue: false } }));
+      change(copied.design);
+      select(copied.ids);
+    },
+    remove: () => { change(removeLayers(editor.ref.current, ids)); select([]); },
+    toggleLock: () => {
+      const owner = group ?? (groupLocked ? design.groups?.find((entry) => entry.id === item?.groupId) : undefined);
+      if (!owner) { patchItems(ids, { locked: !locked }); return; }
+      const { items: all, groups = [] } = editor.ref.current;
+      change({
+        items: locked ? all.map((entry) => (ids.includes(entry.id) ? { ...entry, locked: undefined } as ScreenItem : entry)) : all,
+        groups: groups.map((entry) => (entry.id === owner.id ? { ...entry, locked: !locked } : entry)),
+      });
+    },
+    toggleHide: () => (group ? patchGroup({ hidden: !hidden }) : patchItems(ids, { hidden: !hidden })),
+    makeGroup: () => {
+      const made = groupLayers(editor.ref.current, ids, t("multiviewBuilder.groupName", { defaultValue: "Group {{number}}", number: (design.groups?.length ?? 0) + 1 }));
+      if (made) { change(made.design); setInGroup(null); }
+    },
+    breakGroup: () => { if (group) change(ungroup(editor.ref.current, group.id)); },
+    copyStyle: () => { if (item) setStyle(copyStyle(item)); },
+    pasteStyle: () => { if (style) change({ ...editor.ref.current, items: editor.ref.current.items.map((entry) => (ids.includes(entry.id) ? pasteStyle(style, entry) : entry)) }); },
+    canPaste: selected.some((entry) => canPasteStyle(style, entry)),
+    cropping, setCropping,
+    replaceMedia: () => { if (item) setDialog({ kind: "pick", pick: (media) => void swapMedia(item.id, media) }); },
+    chooseFallback: () => { if (item) setDialog({ kind: "pick", only: "image", pick: (media) => patchItems([item.id], { fallback: stored(media) } as Partial<ScreenItem>) }); },
+    uploadMask: () => { if (item) void uploadMask(item.id); },
+    media: item && (item.kind === "image" || item.kind === "video") ? library.find((media) => media.id === item.mediaId) : undefined,
+    custom, scenes: sources.scenes, inputs: sources.inputs, connected: sources.connected,
+    snap,
+    setSnap: (next) => { setSnapState(next); try { localStorage.setItem(SNAP_KEY, JSON.stringify(next)); } catch { /* Only for next time. */ } },
+    longVerse, setLongVerse,
+    animate: (which) => timeline.show(which),
+  };
+  const toolsRef = useRef(tools);
+  toolsRef.current = tools;
+
+  // ── Keyboard ──
+
+  const editing = !words && !viewing && !dialog && !menu;
+  useEffect(() => {
+    if (!editing) return;
+    const onKey = (event: KeyboardEvent) => {
+      const target = event.target as HTMLElement | null;
+      const now = toolsRef.current;
+      const command = event.ctrlKey || event.metaKey;
+      const key = event.key.toLowerCase();
+      if (command && key === "s") { event.preventDefault(); void saveNow(); return; }
+      if (target?.closest("input:not([type='range']):not([type='checkbox']), select, textarea, [contenteditable]")) return;
+      const run = (action: () => void) => { event.preventDefault(); action(); };
+      if (command && key === "z") { run(event.shiftKey ? editor.redo : editor.undo); return; }
+      if (command && key === "y") { run(editor.redo); return; }
+      if (command && key === "a") { run(() => select(editor.ref.current.items.filter((entry) => !entry.hidden).map((entry) => entry.id))); return; }
+      if (!now.ids.length) return;
+      if (event.key === "Escape") { if (now.cropping) setCropping(false); else { select([]); setInGroup(null); } return; }
+      if (command) {
+        const close = event.code === "BracketRight", back = event.code === "BracketLeft";
+        if (close || back) run(() => now.arrange(close ? (event.shiftKey ? "front" : "forward") : event.shiftKey ? "back" : "backward"));
+        else if (key === "d") run(now.duplicate);
+        else if (key === "l") run(now.toggleLock);
+        else if (key === "h") run(now.toggleHide);
+        else if (key === "g") run(event.shiftKey ? now.breakGroup : now.makeGroup);
+        else if (key === "c" && event.shiftKey) run(now.copyStyle);
+        else if (key === "v" && event.shiftKey) run(now.pasteStyle);
+        return;
+      }
+      if (target?.closest("input[type='range']")) return;
+      const step = event.shiftKey ? 50 : 10;
+      const by = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[event.key];
+      if (by && !now.locked) {
+        run(() => {
+          // Everything moves together, and stops together at the edge of the screen.
+          const from = boundsOf(now.selected), to = moveBox(from, by[0], by[1]);
+          const [dx, dy] = [to.x - from.x, to.y - from.y];
+          const chosen = new Set(now.ids);
+          change({ ...editor.ref.current, items: editor.ref.current.items.map((entry) => (chosen.has(entry.id) ? { ...entry, x: entry.x + dx, y: entry.y + dy } : entry)) }, "nudge");
+        });
+      } else if (event.key === "Delete" || event.key === "Backspace") run(now.remove);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [change, editing, editor.redo, editor.ref, editor.undo, saveNow, select]);
+
+  // ── Custom fields ──
+
+  const storeFields = async (next: CustomField[]) => {
     try {
-      const name = draft.name.trim() || t("multiviewBuilder.untitled", "My screen");
-      const next = upsertScreen(screens, { id: draft.id, name, items, updatedAt: new Date().toISOString() });
-      await saveScreens(next);
-      setScreens(next);
-      setDraft((current) => ({ ...current, name }));
-      setDirty(false);
+      await saveCustomFields(next);
+      setCustom(next);
       return true;
-    } catch (error) {
-      console.warn("[MultiviewBuilder] save failed:", error);
-      setDialog({ kind: "error", text: t("multiviewBuilder.saveFailed", "Your screen was not saved. Please try again.") });
-      return false;
-    } finally {
-      setBusy("");
-    }
-  }, [draft.id, draft.name, items, plan, screens, t]);
-
-  const leaveTo = useCallback((go: () => void) => {
-    if (dirty) setDialog({ kind: "unsaved", go });
-    else go();
-  }, [dirty]);
-
-  const pickScreen = (id: string) => {
-    if (id === draft.id) return;
-    const screen = screens?.find((entry) => entry.id === id);
-    leaveTo(() => open(screen ?? newDraft("empty", t("multiviewBuilder.newName", "New screen")), !screen));
-  };
-
-  const deleteScreen = async () => {
-    setDialog(null);
-    const next = (screens ?? []).filter((screen) => screen.id !== draft.id);
-    try {
-      await saveScreens(next);
-      setScreens(next);
-      open(next[0] ?? newDraft());
     } catch {
-      setDialog({ kind: "error", text: t("multiviewBuilder.deleteFailed", "The screen was not deleted. Please try again.") });
+      fail(t("multiviewBuilder.fieldFailed", "The field was not saved. Please try again."));
+      return false;
+    }
+  };
+  const addField = (field: FieldId) => {
+    const own = custom.find((entry) => customFieldId(entry) === field);
+    add(own ? fieldItem(field, undefined, { name: own.name, sample: own.sample || own.name, align: "center" }) : fieldItem(field));
+  };
+  const saveField = async (field: CustomField) => {
+    const isNew = !custom.some((entry) => entry.id === field.id);
+    if (!(await storeFields(isNew ? [...custom, field] : custom.map((entry) => (entry.id === field.id ? field : entry))))) return;
+    setFieldForm(null);
+    const id = customFieldId(field);
+    if (isNew) { add(fieldItem(id, undefined, { name: field.name, sample: field.sample || field.name, align: "center" })); return; }
+    const using = editor.ref.current.items.filter((entry) => entry.kind === "field" && entry.field === id).map((entry) => entry.id);
+    if (using.length) patchItems(using, { name: field.name, sample: field.sample || field.name } as Partial<ScreenItem>);
+  };
+
+  // ── Live preview ──
+
+  const send = async (sure = false) => {
+    const now = latest.current.screen;
+    if (!now || !words) return;
+    if (!planOk) { setDialog({ kind: "plan" }); return; }
+    setSending(true);
+    setSent("");
+    try {
+      const sceneName = await sceneFor(now);
+      if (!sure && await isLive(sceneName)) { setDialog({ kind: "live" }); return; }
+      const next: MultiviewScreen = { ...now, items, groups: design.groups, obsScene: sceneName, updatedAt: "" };
+      const { inPreview } = await sendToObs(next, sceneName, words);
+      latest.current.screen = { ...now, obsScene: sceneName };
+      setScreen(latest.current.screen);
+      await save("auto");
+      setSent(sure ? t("multiviewBuilder.sentLive", "Your live screen is updated.")
+        : inPreview ? t("multiviewBuilder.sentPreview", { defaultValue: "“{{scene}}” is in OBS Preview. Your live output has not changed.", scene: sceneName, interpolation: { escapeValue: false } })
+          : t("multiviewBuilder.sentScene", { defaultValue: "“{{scene}}” is ready in OBS. Choose it there when you want it live.", scene: sceneName, interpolation: { escapeValue: false } }));
+    } catch (error) {
+      console.warn("[MultiviewEditor] send failed:", error);
+      fail(t("multiviewBuilder.sendFailed", "The screen did not reach OBS. Check that OBS is open, then try again."));
+    } finally {
+      setSending(false);
     }
   };
 
-  const applyLayout = (layout: StartingLayoutId) => {
-    change(startingItems(layout));
-    setSelectedId(null);
-  };
+  // ── Drawing ──
 
-  const neededPlan = screenPlan(items);
-  const planOk = planHasScreen(plan, items);
-  const layers = useMemo(() => [...items].reverse(), [items]);
-  const status = busy === "saving" ? t("multiviewBuilder.saving", "Saving…")
-    : dirty ? t("multiviewBuilder.unsaved", "Not saved")
-      : isSaved ? t("multiviewBuilder.saved", "Saved") : "";
+  const view: ScreenDesign = viewing ?? design;
+  const shown = useMemo(() => (longVerse && !viewing
+    ? { ...view, items: view.items.map((entry) => (entry.kind === "field" && entry.field === "bible-text" ? { ...entry, sample: LONG_VERSE } : entry)) } : view), [longVerse, view, viewing]);
+  const lyrics = [item, ...items].find((entry) => entry?.kind === "field" && splitsLyrics(entry));
+  const parts = lyrics?.kind === "field" ? lyricParts(lyrics.sample ?? fieldInfo(lyrics).sample, lyrics.maxLines).length : 1;
+  const used = useMemo(() => new Set(items.flatMap((entry) => (entry.kind === "field" ? [entry.field as string] : []))), [items]);
+  const status = saving ? t("multiviewBuilder.saving", "Saving…")
+    : dirty || !isSaved ? t("multiviewBuilder.save", "Save screen")
+      : fresh ? t("multiviewBuilder.savedNow", "Saved just now") : t("multiviewBuilder.saved", "Saved");
+  const tabs: Array<{ id: Tab; label: string }> = [
+    { id: "properties", label: t("multiviewBuilder.properties", "Properties") }, { id: "animation", label: t("multiviewBuilder.animation", "Animation") },
+    { id: "layers", label: t("multiviewBuilder.layers", "Layers") }, { id: "history", label: t("multiviewBuilder.history", "History") },
+  ];
+  const openTab = (next: Tab) => { setTab(next); setFieldForm(null); if (next !== "history") setViewing(null); if (next !== "animation") timeline.stop(); };
 
-  const number = (label: string, key: keyof Box) => selected && (
-    <label className="mvb-field">
-      <span>{label}</span>
-      <input
-        key={`${selected.id}-${key}-${selected[key]}`}
-        type="number"
-        defaultValue={selected[key]}
-        onBlur={(event) => {
-          const value = Number(event.currentTarget.value);
-          if (event.currentTarget.value !== "" && Number.isFinite(value) && value !== selected[key]) patch(selected.id, keepOnScreen({ ...selected, [key]: value }));
-          else event.currentTarget.value = String(selected[key]);
-        }}
-        onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); }}
-      />
-    </label>
+  const above = viewing ? (
+    <p className="mve-viewing"><Lock size={16} />{t("multiviewBuilder.viewing", { defaultValue: "Viewing {{time}} • Read only", time: versionTime(viewing.at, i18n.language) })}</p>
+  ) : (
+    <div className="mve-names">
+      <Segmented label={t("multiviewBuilder.preview", "Preview")} value={names ? "names" : "sample"} onChange={(next) => setNames(next === "names")} options={[
+        { id: "sample", label: t("multiviewBuilder.sample", "Sample text") }, { id: "names", label: t("multiviewBuilder.names", "Field names") },
+      ]} />
+    </div>
   );
-
-  const colour = (label: string, value: string, set: (value: string) => void) => (
-    <label className="mvb-field mvb-field--colour">
-      <span>{label}</span>
-      <input type="color" value={value} onChange={(event) => set(event.target.value)} />
-    </label>
-  );
+  const below = viewing ? (
+    <div className="mve-restore">
+      <button type="button" className="app-btn" onClick={() => setViewing(null)}><Undo2 size={16} />{t("multiviewBuilder.backToCurrent", "Back to current")}</button>
+      <button type="button" className="app-btn app-btn--primary" onClick={() => {
+        if (screen) note(screen.id, screen.name, "before", design);
+        change({ items: viewing.items, groups: viewing.groups ?? [] });
+        setViewing(null);
+        select([]);
+      }}><History size={16} />{t("multiviewBuilder.restoreVersion", "Restore this version")}</button>
+      <p><Info size={16} />{t("multiviewBuilder.restoreHelp", "Your current design will be kept in history.")}</p>
+    </div>
+  ) : tab === "animation" && timeline.any ? <TimelineBar timeline={timeline} />
+    : isVideo ? <VideoBar video={video} />
+      : parts > 1 ? <PartsBar part={Math.min(lyricPart, parts - 1)} parts={parts} onPart={setLyricPart} /> : null;
 
   return (
-    <div className="mvb">
-      <header className="mvb-top">
-        <button type="button" className="app-btn" onClick={() => leaveTo(() => navigate("/"))}><ArrowLeft size={16} />{t("common.back", "Back")}</button>
-        <Layers size={20} className="mvb-top__icon" />
-        <h1 className="mvb-top__title">{t("multiviewBuilder.title", "Multi-View")}</h1>
-        <select
-          aria-label={t("multiviewBuilder.myScreens", "My screens")}
-          value={isSaved ? draft.id : "draft"}
-          onChange={(event) => pickScreen(event.target.value)}
-        >
-          {!isSaved && <option value="draft">{t("multiviewBuilder.unsavedScreen", "New, not saved yet")}</option>}
-          {screens?.map((screen) => <option key={screen.id} value={screen.id}>{screen.name}</option>)}
-          <option value="new">{t("multiviewBuilder.newScreen", "+ New screen")}</option>
-        </select>
-        <input
-          className="mvb-top__name"
-          type="text"
-          aria-label={t("multiviewBuilder.name", "Screen name")}
-          value={draft.name}
-          maxLength={60}
-          onChange={(event) => { setDraft({ ...draft, name: event.target.value }); setDirty(true); }}
-        />
-        <span className="mvb-top__space" />
-        {!planOk && (
-          <button type="button" className="mvb-plan" onClick={() => setDialog({ kind: "plan" })}>
-            <Lock size={14} />{t("multiviewBuilder.needsPlan", { defaultValue: "Needs {{plan}}", plan: PLAN_LABEL[neededPlan] })}
-          </button>
+    <div className="mve" data-wide={(wide && !words) || undefined}>
+      <header className="mve-top">
+        <strong className="mve-top__brand">MakeChurchEazy</strong>
+        <button type="button" className="mve-icon mve-icon--text" onClick={() => void leave()}><ArrowLeft size={18} /><span>{t("common.back", "Back")}</span></button>
+        <span className="mve-top__crumb">
+          <Layers size={24} /><b>{t("multiviewBuilder.title", "Multi-View")}</b><ChevronRight size={16} />
+          {renaming ? (
+            <input
+              autoFocus type="text" maxLength={60} aria-label={t("multiviewBuilder.name", "Screen name")} defaultValue={screen?.name}
+              onFocus={(event) => event.target.select()}
+              onBlur={(event) => { const name = event.target.value.trim(); setRenaming(false); if (screen && name && name !== screen.name) { setScreen({ ...screen, name }); onEdit(); } }}
+              onKeyDown={(event) => { if (event.key === "Enter") event.currentTarget.blur(); if (event.key === "Escape") setRenaming(false); }}
+            />
+          ) : <button type="button" onClick={() => setRenaming(true)} title={t("multiviewBuilder.rename", "Rename")}><span>{screen?.name}</span><Pencil size={16} /></button>}
+        </span>
+        {!words && (
+          <span className="mve-top__end">
+            {!planOk && <button type="button" className="mve-plan" onClick={() => setDialog({ kind: "plan" })}><Lock size={14} />{t("multiviewBuilder.needsPlan", { defaultValue: "Needs {{plan}}", plan: PLAN_LABEL[neededPlan] })}</button>}
+            {saveFailed && dirty && <span className="mve-error" role="alert">{t("multiviewBuilder.notSaved", "Not saved")}</span>}
+            <button type="button" className="mve-icon" disabled={!editor.canUndo || Boolean(viewing)} onClick={editor.undo} aria-label={t("multiviewBuilder.undo", "Undo")} title={t("multiviewBuilder.undo", "Undo")}><Undo2 size={20} /></button>
+            <button type="button" className="mve-icon" disabled={!editor.canRedo || Boolean(viewing)} onClick={editor.redo} aria-label={t("multiviewBuilder.redo", "Redo")} title={t("multiviewBuilder.redo", "Redo")}><Redo2 size={20} /></button>
+            <button type="button" className="app-btn" disabled={Boolean(viewing)} onClick={() => { timeline.stop(); setWords(startWords(design)); setSent(""); }}><Play size={16} />{t("multiviewBuilder.preview", "Preview")}</button>
+            <button type="button" className="app-btn app-btn--primary" disabled={!screen || saving || Boolean(viewing)} onClick={() => void saveNow()}>{!dirty && isSaved ? <CheckCircle size={16} /> : <Save size={16} />}<span role="status">{status}</span></button>
+          </span>
         )}
-        <span className="mvb-top__status" role="status">{status}</span>
-        {isSaved && (
-          <button type="button" className="app-btn" onClick={() => setDialog({ kind: "delete" })} aria-label={t("multiviewBuilder.deleteScreen", "Delete screen")} title={t("multiviewBuilder.deleteScreen", "Delete screen")}>
-            <Trash2 size={16} />
-          </button>
-        )}
-        <button type="button" className="app-btn app-btn--primary" disabled={!screens || Boolean(busy) || (!dirty && isSaved)} onClick={() => void save()}>
-          <Save size={16} />{t("multiviewBuilder.save", "Save screen")}
-        </button>
       </header>
 
-      <div className="mvb-body">
-        <aside className="mvb-side" aria-label={t("multiviewBuilder.add", "Add to screen")}>
-          <h2 className="mvb-heading">{t("multiviewBuilder.add", "Add to screen")}</h2>
-          <button type="button" className="app-btn mvb-wide" disabled={busy === "importing"} onClick={() => void importGraphic()}>
-            <ImageIcon size={16} />{busy === "importing" ? t("multiviewBuilder.importing", "Importing…") : t("multiviewBuilder.import", "Import image or video")}
-          </button>
-          <button type="button" className="app-btn mvb-wide" onClick={() => void openLibrary()}><Images size={16} />{t("multiviewBuilder.fromMedia", "Choose from Media")}</button>
-          <button type="button" className="app-btn mvb-wide" onClick={() => add({ kind: "camera", scene: "", x: 480, y: 270, width: 960, height: 540 })}>
-            <Camera size={16} />{t("multiviewBuilder.addCamera", "Add camera")}
-          </button>
-          <input ref={fileRef} type="file" accept="image/*,video/*" hidden onChange={(event) => void importFile(event)} />
+      <div className="mve-body">
+        <SidePanel
+          open={side} onOpen={setSide} disabled={Boolean(viewing || words)} importing={importing} library={library} used={used} custom={custom} editingField={fieldForm?.field?.id}
+          templates={templates.map((template) => ({ ...template, label: t(`multiviewBuilder.layout.${template.id}`, template.label) }))}
+          onImport={() => void bring().then((media) => { if (media) void placeMedia(media); })}
+          onMedia={(media) => void placeMedia(media)}
+          onCamera={() => add({ kind: "camera", scene: "", x: 480, y: 270, width: 960, height: 540 })}
+          onText={(kind) => add(kind === "heading"
+            ? textItem(t("multiviewBuilder.newHeading", "Your heading"), { x: 460, y: 460, width: 1000, height: 160 }, { size: 96, font: "montserrat", weight: 800 })
+            : textItem(t("multiviewBuilder.newText", "Your text"), { x: 560, y: 480, width: 800, height: 120 }, { size: 44, font: "montserrat", weight: 500 }))}
+          onShape={(shape: PanelShape) => add({
+            kind: "panel", shape, label: t(`multiviewBuilder.shape.${shape}`, { rect: "Rectangle", circle: "Circle", line: "Line", triangle: "Triangle" }[shape]), fill: shape === "line" ? "#F3C969" : "#0E2238", line: "#E8B657", lineSide: "none",
+            ...(shape === "line" ? { x: 560, y: 536, width: 800, height: 8 } : shape === "rect" ? { x: 560, y: 415, width: 800, height: 250 } : { x: 760, y: 340, width: 400, height: 400 }),
+          })}
+          onField={addField}
+          onNewField={() => { setFieldForm({}); setTab("properties"); setViewing(null); }}
+          onEditField={(field) => { setFieldForm({ field }); setTab("properties"); setViewing(null); }}
+          onTemplate={(id) => {
+            const layout = templates.find((template) => template.id === id);
+            if (!layout || !screen) return;
+            if (items.length) note(screen.id, screen.name, "before", design);
+            change({ items: startingItems(layout.id, churchLogoUrl()), groups: [] });
+            select([]);
+          }}
+        />
 
-          <div className="mvb-rule" />
-          <h2 className="mvb-heading">{t("multiviewBuilder.fields", "Dynamic fields")}</h2>
-          <p className="mvb-help">{t("multiviewBuilder.fieldsHelp", "They fill themselves with what you put on screen.")}</p>
-          {SOURCES.map(({ id, label, Icon }) => (
-            <section key={id} className="mvb-group">
-              <h3><Icon size={16} />{t(`multiviewBuilder.source.${id}`, label)}</h3>
-              {FIELD_IDS.filter((field) => FIELDS[field].source === id).map((field) => (
-                <button key={field} type="button" className="app-btn mvb-wide mvb-add" onClick={() => add(fieldItem(field))}>
-                  <span>{t(`multiviewBuilder.field.${field}`, FIELDS[field].label)}</span><Plus size={14} />
-                </button>
-              ))}
-            </section>
-          ))}
-        </aside>
-
-        <main className="mvb-main">
-          <div className="mvb-main__bar">
-            <h2 className="mvb-heading">{t("multiviewBuilder.preview", "Preview")}</h2>
-            <span className="mvb-top__space" />
-            <button type="button" className="app-btn" disabled={!past.length} onClick={undo}><Undo2 size={16} />{t("multiviewBuilder.undo", "Undo")}</button>
-            <div className="mvb-switch" role="group" aria-label={t("multiviewBuilder.preview", "Preview")}>
-              <button type="button" className="app-btn" aria-pressed={!names} onClick={() => setNames(false)}>{t("multiviewBuilder.sample", "Sample words")}</button>
-              <button type="button" className="app-btn" aria-pressed={names} onClick={() => setNames(true)}>{t("multiviewBuilder.names", "Field names")}</button>
-            </div>
-          </div>
-
-          <div className="mvb-stage">
-            <ScreenStage items={items} names={names} onGrab={grab} onSelect={setSelectedId} onScale={setScale}>
-              {!items.length && <p className="mvb-empty">{t("multiviewBuilder.empty", "Add a graphic, a camera or a dynamic field to begin.")}</p>}
-              {selected && (
-                <div className="mvb-frame" style={{ left: selected.x * scale, top: selected.y * scale, width: selected.width * scale, height: selected.height * scale }}>
-                  {CORNERS.map((corner) => (
-                    <span
-                      key={corner}
-                      className={`mvb-corner mvb-corner--${corner}`}
-                      onPointerDown={(event) => { event.preventDefault(); drag(event, selected.id, (box, dx, dy) => resizeBox(box, corner, dx, dy)); }}
-                    />
-                  ))}
-                </div>
-              )}
-            </ScreenStage>
-          </div>
-          <p className="mvb-help mvb-hint">
-            <span>{t("multiviewBuilder.hint", "Drag to move. Pull a corner to resize. Arrow keys move the selected item.")}</span>
-            <span>16:9 · 1920 × 1080</span>
-          </p>
-
-          <div className="mvb-rule" />
-          <h2 className="mvb-heading">{t("multiviewBuilder.layouts", "Starting layouts")}</h2>
-          <div className="mvb-layouts">
-            {layoutPictures.map((layout) => (
-              <button key={layout.id} type="button" className="mvb-layout" onClick={() => applyLayout(layout.id)}>
-                <span className="mvb-layout__picture" aria-hidden="true">
-                  {layout.items.length ? <ScreenStage items={layout.items} /> : <Plus size={24} />}
-                </span>
-                {t(`multiviewBuilder.layout.${layout.id}`, layout.label)}
-              </button>
-            ))}
-          </div>
-        </main>
-
-        <aside className="mvb-side mvb-side--right" aria-label={t("multiviewBuilder.settings", "Settings")}>
-          {selected ? (
-            <section className="mvb-settings" key={selected.id}>
-              <div className="mvb-settings__head">
-                <h2 className="mvb-heading" title={itemLabel(selected)}>{itemLabel(selected)}</h2>
-                <button type="button" className="app-btn" onClick={() => remove(selected.id)} aria-label={t("multiviewBuilder.remove", "Remove from screen")} title={t("multiviewBuilder.remove", "Remove from screen")}>
-                  <Trash2 size={16} />
-                </button>
+        {words ? (
+          <>
+            <PreviewStage design={design} words={words} shots={sources.shots} connected={sources.connected} sending={sending} sent={sent} onBack={() => setWords(null)} onSend={() => void send()} />
+            <TestContent design={design} words={words} setWords={(next) => setWords((current) => (current ? next(current) : current))} scenes={sources.scenes} inputs={sources.inputs} onCamera={(id, scene) => patchItems([id], { scene } as Partial<ScreenItem>)} />
+          </>
+        ) : (
+          <>
+            <main className="mve-main">
+              {viewing ? <div className="mve-tools" /> : <Toolbar tools={tools} video={video} onMore={setMenu} onAnimation={() => openTab("animation")} />}
+              <Canvas
+                tools={tools} shown={shown} shots={sources.shots} names={names && !viewing} readOnly={Boolean(viewing)} lyricPart={lyricPart} rootRef={rootRef} inGroup={inGroup} setInGroup={setInGroup}
+                onMenu={setMenu} above={above} below={below} wide={wide} onWide={() => setWide(!wide)}
+                onOpen={(target) => {
+                  openTab("properties");
+                  if (target.kind === "camera" || target.kind === "image" || target.kind === "video") setCropping(true);
+                  else setTimeout(() => document.querySelector<HTMLTextAreaElement>(".mve-panel textarea")?.select());
+                }}
+              />
+            </main>
+            <aside className="mve-side mve-side--right" aria-label={t("multiviewBuilder.settings", "Settings")}>
+              <div className="mve-tabs" role="tablist">
+                {tabs.map((entry) => <button key={entry.id} type="button" role="tab" aria-selected={tab === entry.id} onClick={() => openTab(entry.id)}>{entry.label}</button>)}
               </div>
-
-              {selected.kind === "field" ? (
-                <>
-                  <p className="mvb-help">{t("multiviewBuilder.fillsFrom", { defaultValue: "Fills itself from the {{tab}} tab. Long words shrink to fit the box.", tab: SOURCE_TAB[FIELDS[selected.field].source] })}</p>
-                  <label className="mvb-field">
-                    <span>{t("multiviewBuilder.size", "Largest text size")}: {selected.size}</span>
-                    <input type="range" min={20} max={160} step={2} value={selected.size} onChange={(event) => patch(selected.id, { size: Number(event.target.value) })} />
-                  </label>
-                  <div className="mvb-field">
-                    <span>{t("multiviewBuilder.align", "Align")}</span>
-                    <div className="mvb-three">
-                      {ALIGNS.map((align) => (
-                        <button key={align.id} type="button" className="app-btn" aria-pressed={selected.align === align.id} onClick={() => patch(selected.id, { align: align.id })}>
-                          {t(`multiviewBuilder.alignTo.${align.id}`, align.label)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {colour(t("multiviewBuilder.colour", "Text colour"), selected.color, (color) => patch(selected.id, { color }))}
-                  <label className="mvb-field">
-                    <span>{t("multiviewBuilder.whenEmpty", "When there are no words")}</span>
-                    <select value={selected.whenEmpty} onChange={(event) => patch(selected.id, { whenEmpty: event.target.value === "hide" ? "hide" : "keep" })}>
-                      <option value="keep">{t("multiviewBuilder.keepGraphic", "Keep the graphic behind it")}</option>
-                      <option value="hide">{t("multiviewBuilder.hideGraphic", "Hide the graphic too")}</option>
-                    </select>
-                  </label>
-                </>
-              ) : (
-                <>
-                  <div className="mvb-field">
-                    <span>{t("multiviewBuilder.position", "Position")}</span>
-                    <div className="mvb-two">
-                      {SPOTS.map((spot) => (
-                        <button key={spot.id} type="button" className="app-btn" onClick={() => patch(selected.id, placeBox(selected, spot.id))}>
-                          {t(`multiviewBuilder.spot.${spot.id}`, spot.label)}
-                        </button>
-                      ))}
-                    </div>
-                  </div>
-                  {selected.kind === "camera" && (
-                    <label className="mvb-field">
-                      <span>{t("multiviewBuilder.cameraScene", "Camera scene")}</span>
-                      <select value={selected.scene} onChange={(event) => patch(selected.id, { scene: event.target.value })}>
-                        <option value="">{t("multiviewBuilder.chooseInDock", "Choose in the Dock")}</option>
-                        {selected.scene && !scenes.includes(selected.scene) && <option value={selected.scene}>{selected.scene}</option>}
-                        {scenes.map((scene) => <option key={scene} value={scene}>{scene}</option>)}
-                      </select>
-                    </label>
-                  )}
-                  {selected.kind === "panel" && (
-                    <>
-                      <div className="mvb-two">
-                        {colour(t("multiviewBuilder.fill", "Colour"), selected.fill, (fill) => patch(selected.id, { fill }))}
-                        {colour(t("multiviewBuilder.line", "Line colour"), selected.line, (line) => patch(selected.id, { line }))}
-                      </div>
-                      <label className="mvb-field">
-                        <span>{t("multiviewBuilder.lineSide", "Line")}</span>
-                        <select value={selected.lineSide} onChange={(event) => patch(selected.id, { lineSide: event.target.value as LineSide })}>
-                          {LINE_SIDES.map((side) => <option key={side.id} value={side.id}>{t(`multiviewBuilder.lineOn.${side.id}`, side.label)}</option>)}
-                        </select>
-                      </label>
-                    </>
-                  )}
-                  {(selected.kind === "image" || selected.kind === "video") && (
-                    <label className="mvb-field">
-                      <span>{t("multiviewBuilder.fit", "Fit in the box")}</span>
-                      <select value={selected.fit} onChange={(event) => patch(selected.id, { fit: event.target.value === "contain" ? "contain" : "cover" })}>
-                        <option value="cover">{t("multiviewBuilder.cover", "Fill the box")}</option>
-                        <option value="contain">{t("multiviewBuilder.contain", "Show all of it")}</option>
-                      </select>
-                    </label>
-                  )}
-                </>
-              )}
-
-              <details className="mvb-more">
-                <summary>{t("multiviewBuilder.exact", "Exact position and size")}</summary>
-                <div className="mvb-two">
-                  {number(t("multiviewBuilder.fromLeft", "From left"), "x")}
-                  {number(t("multiviewBuilder.fromTop", "From top"), "y")}
-                  {number(t("multiviewBuilder.width", "Width"), "width")}
-                  {number(t("multiviewBuilder.height", "Height"), "height")}
-                </div>
-              </details>
-            </section>
-          ) : (
-            <p className="mvb-help">{t("multiviewBuilder.nothing", "Click something on the screen to change it.")}</p>
-          )}
-
-          <div className="mvb-rule" />
-          <div className="mvb-settings__head">
-            <h2 className="mvb-heading">{t("multiviewBuilder.layers", "Layers")}</h2>
-            <button type="button" className="app-btn" disabled={!selected || items[items.length - 1] === selected} onClick={() => selected && change(shiftLayer(items, selected.id, 1))} aria-label={t("multiviewBuilder.forward", "Bring forward")} title={t("multiviewBuilder.forward", "Bring forward")}><ArrowUp size={16} /></button>
-            <button type="button" className="app-btn" disabled={!selected || items[0] === selected} onClick={() => selected && change(shiftLayer(items, selected.id, -1))} aria-label={t("multiviewBuilder.backward", "Send back")} title={t("multiviewBuilder.backward", "Send back")}><ArrowDown size={16} /></button>
-          </div>
-          <div className="mvb-layers">
-            {layers.map((item) => (
-              <button key={item.id} type="button" className="mvb-layer" aria-pressed={item.id === selectedId} onClick={() => setSelectedId(item.id)}>
-                {layerIcon(item)}<span>{itemLabel(item)}</span>
-              </button>
-            ))}
-          </div>
-        </aside>
+              <div className="mve-panel" role="tabpanel">
+                {fieldForm ? (
+                  <FieldForm
+                    key={fieldForm.field?.id ?? "new"} field={fieldForm.field} names={custom.filter((field) => field.id !== fieldForm.field?.id).map((field) => field.name)}
+                    onSave={(field) => void saveField(field)} onClose={() => setFieldForm(null)}
+                    onDelete={() => { const { field } = fieldForm; if (field) setDialog({ kind: "deleteField", name: field.name, go: () => void storeFields(custom.filter((entry) => entry.id !== field.id)).then((ok) => { if (ok) setFieldForm(null); }) }); }}
+                  />
+                ) : tab === "properties" ? <PropertiesPanel tools={tools} />
+                  : tab === "animation" ? <AnimationPanel tools={tools} />
+                    : tab === "layers" ? <LayersPanel tools={tools} />
+                      : <HistoryPanel versions={versions} viewing={viewing} onView={(version) => { setViewing(version); select([]); }} />}
+              </div>
+            </aside>
+          </>
+        )}
       </div>
 
-      {dialog && <BuilderDialog
-        dialog={dialog}
-        name={draft.name}
-        plan={PLAN_LABEL[neededPlan]}
-        library={library}
+      {menu && ids.length > 0 && <ContextMenu at={menu} tools={tools} onClose={() => setMenu(null)} />}
+      {dialog && <Dialogs
+        dialog={dialog} name={screen?.name ?? ""} plan={PLAN_LABEL[neededPlan]} library={library} importing={importing}
         onClose={() => setDialog(null)}
-        onDelete={() => void deleteScreen()}
-        onSave={() => {
-          const go = dialog.kind === "unsaved" ? dialog.go : null;
-          setDialog(null);
-          void save().then((ok) => { if (ok) go?.(); });
-        }}
-        onPick={(media) => { setDialog(null); void placeMedia(media); }}
+        onSave={(go) => void saveNow().then((ok) => { if (ok) go(); })}
+        onSend={() => void send(true)}
+        onImport={() => { if (dialog.kind === "pick") void bring(dialog.only).then((media) => { if (media) { setDialog(null); dialog.pick(media); } }); }}
       />}
     </div>
   );
-}
-
-function BuilderDialog({ dialog, name, plan, library, onClose, onDelete, onSave, onPick }: {
-  dialog: Dialog;
-  name: string;
-  plan: string;
-  library: MediaItem[];
-  onClose: () => void;
-  onDelete: () => void;
-  onSave: () => void;
-  onPick: (media: MediaItem) => void;
-}) {
-  const { t } = useTranslation();
-  const cancel: ModalAction = { label: t("common.cancel", "Cancel"), onClick: onClose };
-  const upgrade: ModalAction = {
-    label: t("multiviewBuilder.seePlans", "See plans"), variant: "primary",
-    onClick: () => { onClose(); void openDashboardSubscriptionPlans({ source: "multiview-builder" }); },
-  };
-
-  switch (dialog.kind) {
-    case "unsaved":
-      return (
-        <ModalDialog
-          tone="warning" icon={<AlertTriangle size={26} />} onClose={onClose}
-          title={t("multiviewBuilder.unsavedTitle", "Save your changes?")}
-          actions={[
-            { label: t("multiviewBuilder.dontSave", "Don't save"), onClick: () => { onClose(); dialog.go(); } },
-            { label: t("multiviewBuilder.save", "Save screen"), variant: "primary", onClick: onSave },
-          ]}
-        >{t("multiviewBuilder.unsavedText", { defaultValue: "\"{{name}}\" has changes that are not saved.", name, interpolation: { escapeValue: false } })}</ModalDialog>
-      );
-    case "delete":
-      return (
-        <ModalDialog
-          tone="danger" icon={<Trash2 size={26} />} onClose={onClose}
-          title={t("multiviewBuilder.deleteTitle", "Delete this screen?")}
-          actions={[cancel, { label: t("multiviewBuilder.delete", "Delete"), variant: "danger", onClick: onDelete }]}
-        >{t("multiviewBuilder.deleteText", { defaultValue: "\"{{name}}\" will be removed. Your pictures and videos stay in Media.", name, interpolation: { escapeValue: false } })}</ModalDialog>
-      );
-    case "plan":
-      return (
-        <ModalDialog
-          icon={<Lock size={26} />} onClose={onClose}
-          title={t("multiviewBuilder.planTitle", { defaultValue: "This screen needs the {{plan}} plan", plan })}
-          actions={[cancel, upgrade]}
-        >{t("multiviewBuilder.planText", "Free shows one live part, Basic shows two, and Growth shows three or more. Bible, worship, notes and each camera count as one part each.")}</ModalDialog>
-      );
-    case "limit":
-      return (
-        <ModalDialog
-          icon={<Lock size={26} />} onClose={onClose}
-          title={dialog.what === "images" ? t("multiviewBuilder.imagesFull", "Your plan's pictures are full") : t("multiviewBuilder.videosFull", "Your plan's videos are full")}
-          actions={[cancel, upgrade]}
-        >{t("multiviewBuilder.limitText", "Graphics you import are kept in Media and count towards your plan. Choose one you already have, remove some, or upgrade.")}</ModalDialog>
-      );
-    case "media":
-      return (
-        <ModalDialog icon={null} width={640} onClose={onClose} title={t("multiviewBuilder.fromMedia", "Choose from Media")} actions={[cancel]}
-          extra={library.length ? (
-            <div className="mvb-media">
-              {library.map((media) => (
-                <button key={media.id} type="button" onClick={() => onPick(media)}>
-                  <span className="mvb-media__picture">
-                    {media.thumbnailUrl ? <img src={media.thumbnailUrl} alt="" loading="lazy" /> : media.type === "video" ? <Video size={24} /> : <img src={mediaBoxUrl(media)} alt="" loading="lazy" />}
-                  </span>
-                  <span className="mvb-media__name">{media.name}</span>
-                </button>
-              ))}
-            </div>
-          ) : undefined}
-        >{library.length ? null : t("multiviewBuilder.noMedia", "Media is empty. Import a picture or video first.")}</ModalDialog>
-      );
-    case "error":
-      return (
-        <ModalDialog tone="danger" icon={<AlertTriangle size={26} />} onClose={onClose} title={t("multiviewBuilder.errorTitle", "Something went wrong")}
-          actions={[{ label: t("common.ok", "OK"), variant: "primary", onClick: onClose }]}
-        >{dialog.text}</ModalDialog>
-      );
-  }
 }

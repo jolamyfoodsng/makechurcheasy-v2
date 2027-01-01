@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { obsService } from "./obsService";
 import {
   appendAutomationLog,
@@ -43,21 +44,21 @@ class AutomationRunner {
 
   private async runMacroInternal(macroId: string, stack: string[]): Promise<void> {
     if (stack.includes(macroId) || this.activeMacros.has(macroId)) {
-      throw new Error("This macro contains a circular macro reference.");
+      throw new Error(i18n.t("ui.thisMacroContainsACircularMacroReference"));
     }
     const macro = getMacros().find((candidate) => candidate.id === macroId);
-    if (!macro) throw new Error("The selected macro is no longer available.");
+    if (!macro) throw new Error(i18n.t("ui.theSelectedMacroIsNoLongerAvailable"));
 
     this.activeMacros.add(macroId);
     try {
       for (const step of macro.steps) {
         await this.runStep(step, [...stack, macroId]);
       }
-      appendAutomationLog({ level: "info", message: `Ran macro: ${macro.name}`, macroId });
+      appendAutomationLog({ level: "info", message: i18n.t("ui.ranMacro", { name: macro.name }), macroId });
     } catch (error) {
       appendAutomationLog({
         level: "error",
-        message: `Macro failed: ${macro.name} — ${error instanceof Error ? error.message : String(error)}`,
+        message: i18n.t("ui.macroFailed", { name: macro.name, value: error instanceof Error ? error.message : String(error) }),
         macroId,
       });
       throw error;
@@ -69,11 +70,11 @@ class AutomationRunner {
   private async runStep(step: AutomationStep, stack: string[]): Promise<void> {
     switch (step.type) {
       case "switch_scene":
-        if (!step.scene_name?.trim()) throw new Error("Choose a scene for this step.");
+        if (!step.scene_name?.trim()) throw new Error(i18n.t("ui.chooseASceneForThisStep"));
         await obsService.setCurrentProgramScene(step.scene_name);
         return;
       case "set_preview_scene":
-        if (!step.scene_name?.trim()) throw new Error("Choose a preview scene for this step.");
+        if (!step.scene_name?.trim()) throw new Error(i18n.t("ui.chooseAPreviewSceneForThisStep"));
         await obsService.setCurrentPreviewScene(step.scene_name);
         return;
       case "start_stream":
@@ -98,7 +99,7 @@ class AutomationRunner {
         await sleep(Math.min(Math.max(step.delay_ms ?? 0, 0), 60_000));
         return;
       case "run_macro":
-        if (!step.macro_id) throw new Error("Choose a macro for this step.");
+        if (!step.macro_id) throw new Error(i18n.t("ui.chooseAMacroForThisStep"));
         await this.runMacroInternal(step.macro_id, stack);
         return;
       case "toggle_mic":
@@ -106,7 +107,7 @@ class AutomationRunner {
       case "unmute_mic": {
         const inputs = await obsService.getInputList();
         const mic = inputs.find((input) => /mic|microphone/i.test(input.inputName));
-        if (!mic) throw new Error("No OBS microphone input was found.");
+        if (!mic) throw new Error(i18n.t("ui.noObsMicrophoneInputWasFound"));
         const current = await obsService.call("GetInputMute", { inputName: mic.inputName });
         const muted = Boolean(current.inputMuted);
         const next = step.type === "toggle_mic" ? !muted : step.type === "mute_mic";
@@ -166,11 +167,11 @@ class AutomationRunner {
     try {
       for (const action of rule.actions) await this.runStep(action, []);
       markAutomationRuleExecuted(rule.id);
-      appendAutomationLog({ level: "info", message: `Ran automation: ${rule.name}`, ruleId: rule.id });
+      appendAutomationLog({ level: "info", message: i18n.t("ui.ranAutomation", { name: rule.name }), ruleId: rule.id });
     } catch (error) {
       appendAutomationLog({
         level: "error",
-        message: `Automation failed: ${rule.name} — ${error instanceof Error ? error.message : String(error)}`,
+        message: i18n.t("ui.automationFailed", { name: rule.name, value: error instanceof Error ? error.message : String(error) }),
         ruleId: rule.id,
       });
     } finally {

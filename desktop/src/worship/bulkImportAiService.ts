@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { parseNumberedSongDrafts } from "./numberedSongImport";
 import { parseCccHymnDrafts } from "./cccHymnImport";
 import { parseGenericSongDrafts, parseSlideDeckDrafts } from "./genericSongImport";
@@ -152,7 +153,7 @@ async function processChunksWithLimit(
       onProgress?.({
         completed,
         total: chunks.length,
-        label: `Structuring songs locally (${completed + 1} of ${chunks.length})...`,
+        label: i18n.t("ui.structuringSongsLocallyOf", { value: completed + 1, number: chunks.length }),
       });
       await yieldToUi();
       results[currentIndex] = await processChunk(chunk, provider, fileName);
@@ -160,7 +161,7 @@ async function processChunksWithLimit(
       onProgress?.({
         completed,
         total: chunks.length,
-        label: `Structured ${completed} of ${chunks.length} section${chunks.length === 1 ? "" : "s"}...`,
+        label: i18n.t("ui.structuredSections", { completed, count: chunks.length }),
       });
       await yieldToUi();
     }
@@ -229,7 +230,7 @@ async function processChunk(
           text: chunk.text,
         }),
         CHUNK_STRUCTURE_TIMEOUT_MS,
-        `Local song structuring timed out after ${Math.round(CHUNK_STRUCTURE_TIMEOUT_MS / 1000)} seconds.`,
+        i18n.t("ui.localSongStructuringTimedOutAfterSeconds", { value: Math.round(CHUNK_STRUCTURE_TIMEOUT_MS / 1000) }),
         (message) => new NonRetryableChunkError(message),
       );
       return { songs: response.songs, fallback: false };
@@ -276,7 +277,7 @@ export async function processDocumentWithAi(
   if (!text) {
     return {
       songs: [],
-      warnings: ["No text content to process."],
+      warnings: [i18n.t("ui.noTextContentToProcess")],
       aiUsed: false,
       needsReview: false,
       stats: { totalChunks: 0, aiChunks: 0, fallbackChunks: 0, provider: provider.name, durationMs: 0 },
@@ -288,8 +289,8 @@ export async function processDocumentWithAi(
     completed: 0,
     total: chunks.length,
     label: chunks.length > 1
-      ? `Split document into ${chunks.length} batches.`
-      : "Preparing document batch.",
+      ? i18n.t("ui.splitDocumentIntoBatches", { number: chunks.length })
+      : i18n.t("ui.preparingDocumentBatch"),
   });
   await yieldToUi();
 
@@ -316,17 +317,17 @@ export async function processDocumentWithAi(
 
     if (rateLimitedChunks > 0) {
       warnings.push(
-        `${rateLimitedChunks} section${rateLimitedChunks === 1 ? "" : "s"} fell back because the AI provider rate limit was exceeded. Retry later.`,
+        i18n.t("ui.sectionsRateLimited", { count: rateLimitedChunks }),
       );
     }
     if (manualReviewChunks > 0) {
       warnings.push(
-        `${manualReviewChunks} section${manualReviewChunks === 1 ? "" : "s"} require${manualReviewChunks === 1 ? "s" : ""} manual review`,
+        i18n.t("ui.sectionsNeedReview", { count: manualReviewChunks }),
       );
     }
     for (const result of results) {
       if (result.fallback && result.error) {
-        warnings.push(`Chunk ${results.indexOf(result) + 1}: ${result.error}`);
+        warnings.push(i18n.t("ui.chunk", { value: results.indexOf(result) + 1, error: result.error }));
       }
     }
   }
@@ -352,7 +353,7 @@ class NoopProvider implements DocumentStructureProvider {
   readonly name = "noop";
 
   async structureChunk(_request: BulkImportChunkRequest): Promise<{ songs: SmartImportSongDraft[] }> {
-    throw new Error("No AI provider configured");
+    throw new Error(i18n.t("ui.noAiProviderConfigured"));
   }
 }
 
@@ -802,8 +803,8 @@ function recoverIndexedHymnByNumber(
 
     const candidateText = normalizeForLooseMatch(candidateLines.slice(0, 6).join(" "));
     const reviewNote = candidateText.includes(titleMatch)
-      ? "Recovered this hymn body from the local PDF text using its hymn number and title."
-      : "Recovered this hymn body from the local PDF text using its hymn number. Review the opening lines.";
+      ? i18n.t("ui.recoveredThisHymnBodyFromTheLocal")
+      : i18n.t("ui.recoveredThisHymnBodyFromTheLocal2");
 
     return {
       hymnNumber,
@@ -840,7 +841,7 @@ function recoverIndexedHymnByTitle(
       hymnNumber,
       lines: candidateLines,
       recovery: "recovered",
-      recoveryNote: "Recovered this hymn body from the local PDF text using the printed index title.",
+      recoveryNote: i18n.t("ui.recoveredThisHymnBodyFromTheLocal3"),
     };
   }
 
@@ -932,7 +933,7 @@ function recoverMissingIndexedHymns(
       hymnNumber,
       lines: [title],
       recovery: "placeholder",
-      recoveryNote: "Lyrics were not fully recovered from the PDF text. Review this hymn manually before importing.",
+      recoveryNote: i18n.t("ui.lyricsWereNotFullyRecoveredFromThe"),
     });
   }
 
@@ -965,7 +966,7 @@ function inferMissingSequenceHymns(
       hymnNumber: key,
       lines: [block.indexTitles.get(key) ?? `Hymn ${key}`],
       recovery: "placeholder",
-      recoveryNote: "This hymn number was inferred from the surrounding hymn sequence. Review this hymn manually before importing.",
+      recoveryNote: i18n.t("ui.thisHymnNumberWasInferredFromThe"),
     });
   }
 
@@ -983,11 +984,11 @@ function buildIndexedHymnDraft(
     ?? `Hymn ${entry.hymnNumber}`;
   const warnings: string[] = [];
   const reviewNotes = block.indexTitles.has(entry.hymnNumber)
-    ? ["Fast hymn-book mode used the printed index to recover titles and keep wrapped first lines stable."]
-    : ["Fast hymn-book mode recovered this hymn from numbered body pages because its printed index entry was not extracted reliably."];
+    ? [i18n.t("ui.fastHymnBookModeUsedThePrinted")]
+    : [i18n.t("ui.fastHymnBookModeRecoveredThisHymn")];
 
   if (!block.indexTitles.has(entry.hymnNumber)) {
-    warnings.push("This hymn was recovered without a printed index title. Review the title and first lines before importing.");
+    warnings.push(i18n.t("ui.thisHymnWasRecoveredWithoutAPrinted"));
   }
 
   if (entry.recovery === "recovered" && entry.recoveryNote) {
@@ -995,8 +996,8 @@ function buildIndexedHymnDraft(
   }
 
   if (entry.recovery === "placeholder") {
-    reviewNotes.push(entry.recoveryNote ?? "Lyrics were not fully recovered from the PDF text. Review this hymn manually before importing.");
-    warnings.push("Lyrics were not fully recovered from the PDF text.");
+    reviewNotes.push(entry.recoveryNote ?? i18n.t("ui.lyricsWereNotFullyRecoveredFromThe"));
+    warnings.push(i18n.t("ui.lyricsWereNotFullyRecoveredFromThe2"));
   }
 
   return {
@@ -1064,7 +1065,7 @@ export function parseLargeNumberedHymnalDrafts(text: string): SmartImportSongDra
     sections: buildFastLocalSections(song.lyrics),
     warnings: [],
     reviewNotes: [
-      "Fast hymn-book mode was used to keep this import under a few minutes. Review section breaks before importing.",
+      i18n.t("ui.fastHymnBookModeWasUsedTo"),
     ],
     rawExcerpt: song.lyrics.slice(0, 2400),
   })).filter((song) => song.sections.length > 0);
@@ -1088,7 +1089,7 @@ function buildPowerPointDraft(text: string, fileName: string): SmartImportSongDr
     .filter(Boolean);
   if (slideTexts.length === 0) return null;
 
-  const title = fileName.replace(/\.[^.]+$/, "").trim() || "Imported Presentation";
+  const title = fileName.replace(/\.[^.]+$/, "").trim() || i18n.t("ui.importedPresentation");
   return {
     id: generateId(),
     title,
@@ -1096,13 +1097,13 @@ function buildPowerPointDraft(text: string, fileName: string): SmartImportSongDr
     sections: slideTexts.map((content, index) => ({
       id: generateId(),
       type: "other" as const,
-      label: `Slide ${index + 1}`,
+      label: i18n.t("ui.slide3", { value: index + 1 }),
       content,
       warnings: [],
     })),
     method: "fallback",
     warnings: [],
-    reviewNotes: ["PowerPoint slides were kept as separate sections. Review the slide text before importing."],
+    reviewNotes: [i18n.t("ui.powerpointSlidesWereKeptAsSeparateSections")],
     rawExcerpt: text.slice(0, 2400),
   };
 }
@@ -1128,11 +1129,11 @@ export async function processDocumentLocally(
       onProgress?.({
         completed: slideCount,
         total: slideCount,
-        label: `Prepared ${presentationDrafts.length} song${presentationDrafts.length === 1 ? "" : "s"} from ${slideCount} slide${slideCount === 1 ? "" : "s"}.`,
+        label: i18n.t("ui.preparedSongs", { count: presentationDrafts.length, slideCount }),
       });
       return {
         songs: presentationDrafts,
-        warnings: ["PowerPoint slide boundaries were preserved for review."],
+        warnings: [i18n.t("ui.powerpointSlideBoundariesWerePreservedForReview")],
         aiUsed: false,
         needsReview: true,
         stats: {
@@ -1150,7 +1151,7 @@ export async function processDocumentLocally(
     onProgress?.({
       completed: knownHymnalDrafts.length,
       total: knownHymnalDrafts.length,
-      label: `Detected ${knownHymnalDrafts.length} hymn${knownHymnalDrafts.length === 1 ? "" : "s"} locally.`,
+      label: i18n.t("ui.detectedHymns", { count: knownHymnalDrafts.length }),
     });
     return {
       songs: knownHymnalDrafts,
@@ -1172,12 +1173,12 @@ export async function processDocumentLocally(
     onProgress?.({
       completed: numberedHymnalDrafts.length,
       total: numberedHymnalDrafts.length,
-      label: `Fast-parsed ${numberedHymnalDrafts.length} hymn${numberedHymnalDrafts.length === 1 ? "" : "s"} locally.`,
+      label: i18n.t("ui.fastParsedHymns", { count: numberedHymnalDrafts.length }),
     });
     return {
       songs: numberedHymnalDrafts,
       warnings: [
-        `Large numbered hymn book detected. Used fast local parsing for ${numberedHymnalDrafts.length} hymns to avoid slow AI imports.`,
+        i18n.t("ui.largeNumberedHymnBookDetectedUsedFast", { number: numberedHymnalDrafts.length }),
       ],
       aiUsed: false,
       needsReview: true,
@@ -1205,14 +1206,14 @@ export async function processDocumentLocally(
     stats: { totalChunks: 0, aiChunks: 0, fallbackChunks: 0, provider: "layout-local", durationMs: Date.now() - startedAt },
   });
   if (generic.confident) {
-    onProgress?.({ completed: generic.songs.length, total: generic.songs.length, label: `Found ${generic.songs.length} song${generic.songs.length === 1 ? "" : "s"}.` });
+    onProgress?.({ completed: generic.songs.length, total: generic.songs.length, label: i18n.t("ui.foundSongs", { count: generic.songs.length }) });
     return localResult([]);
   }
   if (generic.songs.length > 0) {
-    return localResult(["The songs were split by their layout. Check them before importing."]);
+    return localResult([i18n.t("ui.theSongsWereSplitByTheirLayout")]);
   }
   return {
-    ...localResult(["No clear song layout was found. The document was opened as editable text for review."]),
+    ...localResult([i18n.t("ui.noClearSongLayoutWasFoundThe")]),
     songs: buildFallbackDraft(trimmed, fileName),
   };
 }
@@ -1315,7 +1316,7 @@ async function getDeviceAuth(): Promise<{ deviceId: string; deviceSecret: string
   const { getDeviceId, getDeviceSecret } = await import("../services/authService");
   const deviceId = getDeviceId();
   if (!deviceId) {
-    throw new Error("Device not paired. Please pair your device first.");
+    throw new Error(i18n.t("ui.deviceNotPairedPleasePairYourDevice"));
   }
   return { deviceId, deviceSecret: getDeviceSecret() || "" };
 }
@@ -1374,7 +1375,7 @@ async function pollImportSession(
     });
 
     if (!res.ok) {
-      throw new Error(`Failed to poll import session: ${res.status}`);
+      throw new Error(i18n.t("ui.failedToPollImportSession", { status: res.status }));
     }
 
     const session = (await res.json()) as {
@@ -1424,11 +1425,11 @@ async function pollImportSession(
     }
 
     if (session.status === "failed") {
-      throw new Error(session.error ?? "Import failed");
+      throw new Error(session.error ?? i18n.t("ui.importFailed3"));
     }
 
     if (session.status === "cancelled") {
-      throw new Error("Import was cancelled");
+      throw new Error(i18n.t("ui.importWasCancelled"));
     }
 
     // Wait 3 seconds before polling again
@@ -1445,7 +1446,7 @@ export async function processDocumentViaApi(
   if (!raw) {
     return {
       songs: [],
-      warnings: ["No text content to process."],
+      warnings: [i18n.t("ui.noTextContentToProcess")],
       aiUsed: false,
       needsReview: false,
       stats: { totalChunks: 0, aiChunks: 0, fallbackChunks: 0, provider: "api", durationMs: 0 },

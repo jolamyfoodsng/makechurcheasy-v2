@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
 import {
   getCreditTransactions,
   getDevices,
@@ -142,6 +143,7 @@ function Stat({
 }
 
 export default function Overview() {
+  const say = useTranslations();
   const t = useTranslations();
   const {
     planLabel,
@@ -210,7 +212,7 @@ export default function Overview() {
     : null;
   const firstName = user?.name?.split(" ")[0] || "there";
   const churchName = account?.churchName || user?.churchName || "";
-  const ambassadorInfo = getAmbassadorInfo(mongoUser?.ambassador || (user as any)?.ambassador, mongoUser?.role || user?.role);
+  const ambassadorInfo = getAmbassadorInfo(say, mongoUser?.ambassador || (user as any)?.ambassador, mongoUser?.role || user?.role);
   const now = Date.now();
   const onlineDevicesCount = devices.filter((d) => now - new Date(d.lastSeen).getTime() < 5 * 60 * 1000).length;
 
@@ -222,44 +224,42 @@ export default function Overview() {
     ? {
         tone: "info" as const,
         icon: Sparkles,
-        title: "Welcome as a MakeChurchEazy Ambassador!",
-        text: `Thank you for championing MakeChurchEazy in your community. You have full Growth Plan capabilities unlocked with ${
-          ambassadorInfo.creditsGranted > 0 ? `${ambassadorInfo.creditsGranted.toLocaleString()} monthly AI credits` : "monthly AI credits"
-        }.`,
+        title: say("ui.welcomeAsAMakechurcheazyAmbassador"),
+        text: say("ui.thankYouForChampioningMakechurcheazyInYour", { value: ambassadorInfo.creditsGranted > 0 ? say("ui.monthlyAiCredits", { value: ambassadorInfo.creditsGranted.toLocaleString() }) : say("ui.monthlyAiCreditsPlain") }),
         href: "/credits",
-        label: "Check AI credits",
+        label: say("ui.checkAiCredits"),
       }
     : isFreePlan && trialEligibility
       ? trialEligibility.status === "used_on_device"
-        ? { tone: "warning" as const, icon: AlertTriangle, title: "Free trial already used on this computer", text: trialEligibility.message, href: "/subscription/plans", label: "See plans" }
-        : { tone: "info" as const, icon: Sparkles, title: "Start your free trial on the desktop app", text: trialEligibility.message, href: "/downloads", label: "Download the app" }
+        ? { tone: "warning" as const, icon: AlertTriangle, title: say("ui.freeTrialAlreadyUsedOnThisComputer"), text: trialEligibility.message, href: "/subscription/plans", label: say("ui.seePlans") }
+        : { tone: "info" as const, icon: Sparkles, title: say("ui.startYourFreeTrialOnTheDesktop"), text: trialEligibility.message, href: "/downloads", label: say("ui.downloadTheApp") }
       : isFreePlan && !isOnTrial
         ? {
             tone: "info" as const,
             icon: Sparkles,
-            title: "Unlock full church presentation features",
-            text: "Subscribe now to unlock automated OBS lower-thirds, unlimited offline Bibles, full sermon transcript exports, and multi-device church sync.",
+            title: say("ui.unlockFullChurchPresentationFeatures"),
+            text: say("ui.subscribeNowToUnlockAutomatedObsLower"),
             href: "/subscription/plans",
-            label: "Compare plans",
+            label: say("ui.comparePlans"),
           }
         : null;
 
   // Subscription card wording
-  const planValue = ambassadorInfo.isAmbassador ? "Growth plan" : isOnTrial ? `${planLabel} trial` : `${planLabel} plan`;
+  const planValue = ambassadorInfo.isAmbassador ? say("ui.growthPlan") : isOnTrial ? say("ui.trial", { planLabel }) : say("ui.plan5", { planLabel });
   const planPill: { text: string; tone: PillTone } = ambassadorInfo.isAmbassador
     ? { text: ambassadorInfo.remainingLabel, tone: "neutral" }
     : isOnTrial && trialEndsAt
-      ? { text: `Ends ${new Date(trialEndsAt).toLocaleDateString("en-US", { month: "short", day: "numeric" })}`, tone: "warning" }
+      ? { text: say("ui.ends", { value: new Date(trialEndsAt).toLocaleDateString(dateLocale(), { month: "short", day: "numeric" }) }), tone: "warning" }
       : isPastDue
-        ? { text: "Past due", tone: "error" }
+        ? { text: say("ui.pastDue"), tone: "error" }
         : isCancelling
-          ? { text: "Cancelling", tone: "warning" }
+          ? { text: say("ui.cancelling"), tone: "warning" }
           : subscription?.status === "active"
-            ? { text: "Active", tone: "success" }
-            : { text: "Free", tone: "neutral" };
+            ? { text: say("ui.active"), tone: "success" }
+            : { text: say("ui.free"), tone: "neutral" };
 
   // Devices card: "1 of 10 paired" and how full the slots are.
-  const deviceValue = isDeviceUnlimited ? `${totalDevices} paired` : `${totalDevices} of ${deviceLimit} paired`;
+  const deviceValue = isDeviceUnlimited ? say("ui.paired", { totalDevices }) : say("ui.ofPaired", { totalDevices, deviceLimit });
   const deviceProgress = isDeviceUnlimited || deviceLimit <= 0 ? undefined : (totalDevices / deviceLimit) * 100;
 
   // Activity: only what is recent, so months-old lines do not take up the page.
@@ -272,20 +272,19 @@ export default function Overview() {
       {/* Columns follow the room the cards have (@), not the window: the sidebar takes 280px of it. */}
       <header className="pb-1">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-text-primary">Welcome back, {firstName}</h1>
+          <h1 className="text-3xl sm:text-4xl font-bold tracking-tight text-text-primary">{say("ui.welcomeBack", { firstName })}</h1>
           {ambassadorInfo.isAmbassador ? (
-            <Badge variant="purple" size="md" dot>Ambassador</Badge>
+            <Badge variant="purple" size="md" dot>{say("ui.ambassador")}</Badge>
           ) : ambassadorInfo.isAdmin ? (
-            <Badge variant="default" size="md">System Admin</Badge>
+            <Badge variant="default" size="md">{say("ui.systemAdmin")}</Badge>
           ) : isOnTrial ? (
-            <Badge variant="warning" size="md">Free Trial</Badge>
+            <Badge variant="warning" size="md">{say("ui.freeTrial")}</Badge>
           ) : null}
         </div>
         <p className="mt-1 text-base text-text-muted">
-          {churchName && churchName !== "Your Church" ? `${churchName} · ` : ""}
-          Presentation & Media Hub ·{" "}
+          {say("ui.presentationMediaHub", { value: churchName && churchName !== "Your Church" ? `${churchName} · ` : "" })}
           <Link href="/church-profile" className="inline-flex items-center gap-1 font-semibold text-brand-blue hover:underline">
-            Church profile
+            {say("ui.churchProfile2")}
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </Link>
         </p>
@@ -299,29 +298,29 @@ export default function Overview() {
           <HeroLaptop />
           <div className="relative max-w-lg lg:max-w-[54%]">
             <h2 id="next-step-heading" className="text-2xl sm:text-3xl font-bold tracking-tight text-text-primary">
-              {nextStep === "download" ? "Download MakeChurchEazy Studio" : "Pair your computer"}
+              {nextStep === "download" ? say("ui.downloadMakechurcheazyStudio") : say("ui.pairYourComputer")}
             </h2>
             <p className="mt-2 text-base sm:text-lg text-text-secondary">
               {nextStep === "download"
-                ? "Project Scripture and lyrics with Verse AI on Mac or Windows."
-                : "Open MakeChurchEazy Studio on your AV desktop and enter a 6-digit code to pair."}
+                ? say("ui.projectScriptureAndLyricsWithVerseAi")
+                : say("ui.openMakechurcheazyStudioOnYourAvDesktop")}
             </p>
             <div className="mt-6 flex flex-wrap gap-3">
               {nextStep === "download" ? (
                 <>
                   <Link href="/downloads" className={BTN_PRIMARY}>
                     <Download className="h-5 w-5" aria-hidden="true" />
-                    Download Studio
+                    {say("ui.downloadStudio")}
                   </Link>
                   <a href="https://www.youtube.com/watch?v=xaxjdEGEr0o" target="_blank" rel="noopener noreferrer" className={BTN_SECONDARY}>
                     <CirclePlay className="h-5 w-5" aria-hidden="true" />
-                    Watch 2-min demo
+                    {say("ui.watch2MinDemo")}
                   </a>
                 </>
               ) : (
                 <Link href="/devices" className={BTN_PRIMARY}>
                   <Monitor className="h-5 w-5" aria-hidden="true" />
-                  Pair computer
+                  {say("ui.pairComputer")}
                 </Link>
               )}
             </div>
@@ -355,34 +354,34 @@ export default function Overview() {
       )}
 
       <section aria-labelledby="account-heading">
-        <h2 id="account-heading" className="sr-only">Account summary</h2>
+        <h2 id="account-heading" className="sr-only">{say("ui.accountSummary")}</h2>
         <dl className="grid gap-4 @3xl:grid-cols-3">
           <Stat
             icon={Layers}
             tint="blue"
-            label="Subscription"
+            label={say("ui.subscription2")}
             value={planValue}
             pill={planPill}
             href={ambassadorInfo.isAmbassador ? "/credits" : "/subscription"}
-            linkLabel={ambassadorInfo.isAmbassador ? "Ambassador credits" : "Manage subscription"}
+            linkLabel={ambassadorInfo.isAmbassador ? say("ui.ambassadorCredits") : say("ui.manageSubscription")}
           />
           <Stat
             icon={AudioLines}
             tint="purple"
-            label="AI sermon credits"
-            value={isCreditUnlimited ? "Unlimited" : credits.toLocaleString()}
-            note={isCreditUnlimited ? undefined : `of ${creditLimit.toLocaleString()} monthly AI credits`}
+            label={say("ui.aiSermonCredits")}
+            value={isCreditUnlimited ? say("ui.unlimited") : credits.toLocaleString()}
+            note={isCreditUnlimited ? undefined : say("ui.ofMonthlyAiCredits", { value: creditLimit.toLocaleString() })}
             href="/credits"
-            linkLabel="View usage"
+            linkLabel={say("ui.viewUsage")}
           />
           <Stat
             icon={Monitor}
             tint="green"
-            label="Devices"
+            label={say("ui.devices")}
             value={deviceValue}
             progress={deviceProgress}
             href="/devices"
-            linkLabel="Manage devices"
+            linkLabel={say("ui.manageDevices")}
           />
         </dl>
       </section>
@@ -395,16 +394,16 @@ export default function Overview() {
           <div className="mb-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <IconTile icon={Laptop} tint="blue" size="sm" />
-              <h2 id="devices-heading" className="text-lg font-semibold text-text-primary">Connected devices</h2>
+              <h2 id="devices-heading" className="text-lg font-semibold text-text-primary">{say("ui.connectedDevices")}</h2>
             </div>
             <Link href="/devices" className={`${LINK} shrink-0`}>
-              Manage all
+              {say("ui.manageAll")}
               <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
           {devices.length === 0 ? (
-            <p className="rounded-lg border border-border-subtle px-4 py-3 text-sm text-text-muted">No computer linked yet.</p>
+            <p className="rounded-lg border border-border-subtle px-4 py-3 text-sm text-text-muted">{say("ui.noComputerLinkedYet")}</p>
           ) : (
             <ul className="space-y-2">
               {devices.slice(0, 3).map((dev) => {
@@ -413,10 +412,10 @@ export default function Overview() {
                 return (
                   <li key={dev.id} className="flex items-center gap-3 rounded-lg border border-border-subtle px-4 py-3">
                     <DevIcon className="h-5 w-5 shrink-0 text-text-secondary" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate text-base font-medium text-text-primary">{dev.deviceName || "Device"}</span>
+                    <span className="min-w-0 flex-1 truncate text-base font-medium text-text-primary">{dev.deviceName || say("ui.device")}</span>
                     <span className={`inline-flex shrink-0 items-center gap-2 text-sm font-medium ${isOnline ? "text-emerald-700" : "text-text-muted"}`}>
                       <span className={`h-2 w-2 rounded-full ${isOnline ? "bg-emerald-500" : "bg-slate-400"}`} aria-hidden="true" />
-                      {isOnline ? "Online" : `Active ${timeAgo(dev.lastSeen)}`}
+                      {isOnline ? say("ui.online") : say("ui.active2", { value: timeAgo(dev.lastSeen) })}
                     </span>
                   </li>
                 );
@@ -429,26 +428,26 @@ export default function Overview() {
           <div className="mb-3 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
               <IconTile icon={Clock} tint="blue" size="sm" />
-              <h2 id="activity-heading" className="text-lg font-semibold text-text-primary">Recent activity</h2>
+              <h2 id="activity-heading" className="text-lg font-semibold text-text-primary">{say("ui.recentActivity")}</h2>
             </div>
             <Link href="/credits/history" className={`${LINK} shrink-0`}>
-              View history
+              {say("ui.viewHistory")}
               <ArrowRight className="h-4 w-4" aria-hidden="true" />
             </Link>
           </div>
 
           {recentActivity.length === 0 ? (
-            <p className="rounded-lg border border-border-subtle px-4 py-3 text-sm text-text-muted">No credit activity in the last 45 days.</p>
+            <p className="rounded-lg border border-border-subtle px-4 py-3 text-sm text-text-muted">{say("ui.noCreditActivityInTheLast45")}</p>
           ) : (
             <ul className="space-y-2">
               {recentActivity.map((tx, i) => (
                 <li key={tx._id || i} className="flex items-center justify-between gap-4 rounded-lg border border-border-subtle px-4 py-3">
                   <div className="min-w-0">
-                    <p className="truncate text-sm font-medium text-text-primary">{tx.description || "Service Presentation Session"}</p>
+                    <p className="truncate text-sm font-medium text-text-primary">{tx.description || say("ui.servicePresentationSession")}</p>
                     <p className="text-sm text-text-muted">{timeAgo(tx.createdAt)}</p>
                   </div>
                   <span className={`shrink-0 text-sm font-medium tabular-nums ${tx.amount > 0 ? "text-emerald-700" : "text-text-secondary"}`}>
-                    {tx.amount > 0 ? "+" : ""}{tx.amount.toLocaleString()} credits
+                    {say("ui.credits8", { value: tx.amount > 0 ? "+" : "", value2: tx.amount.toLocaleString() })}
                   </span>
                 </li>
               ))}

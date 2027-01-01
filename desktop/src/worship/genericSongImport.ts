@@ -11,6 +11,7 @@
  * - chord lines and credit lines (CCLI, ©, "Words and Music by …") are kept off the slides;
  *   the writer becomes the song's artist.
  */
+import i18n from "../i18n";
 import { removeChords } from "./lyricTools";
 import { parseWorshipSectionLabelLine } from "./slideEngine";
 import type { SmartImportSectionDraft, SmartImportSongDraft } from "./smartImportTypes";
@@ -186,7 +187,7 @@ function songDraft(title: string, lines: string[], marked: boolean): { draft: Sm
       sections,
       method: "fallback",
       warnings: [],
-      reviewNotes: marked ? [] : ["Songs were split by their layout. Check titles and sections before importing."],
+      reviewNotes: marked ? [] : [i18n.t("ui.songsWereSplitByTheirLayoutCheck")],
       rawExcerpt: lines.join("\n").slice(0, 2400),
     },
   };
@@ -194,7 +195,7 @@ function songDraft(title: string, lines: string[], marked: boolean): { draft: Sm
 
 /** Any song document (Word, PDF, text, HTML, OpenDocument) as songs and sections. */
 export function parseGenericSongDrafts(text: string, fileName: string): GenericImportResult {
-  const fallbackTitle = fileName.replace(/\.[^.]+$/, "").trim() || "Imported Song";
+  const fallbackTitle = fileName.replace(/\.[^.]+$/, "").trim() || i18n.t("ui.importedSong");
   const raw = splitSongs(text, fallbackTitle);
   let labelled = false;
   const songs: SmartImportSongDraft[] = [];
@@ -213,7 +214,7 @@ export function parseGenericSongDrafts(text: string, fileName: string): GenericI
  * back word for word is the chorus.
  */
 export function parseSlideDeckDrafts(text: string, fileName: string): SmartImportSongDraft[] {
-  const fallbackTitle = fileName.replace(/\.[^.]+$/, "").trim() || "Imported Presentation";
+  const fallbackTitle = fileName.replace(/\.[^.]+$/, "").trim() || i18n.t("ui.importedPresentation");
   const slides = text.split(/\f+/).map((slide) => slide.split("\n").map((line) => line.trim()).filter(Boolean));
   type Deck = { title: string; slides: string[][] };
   const decks: Deck[] = [];
@@ -248,7 +249,7 @@ export function parseSlideDeckDrafts(text: string, fileName: string): SmartImpor
       sections.push({
         id: uid("import-section"),
         type: label ? label.type : repeated ? "chorus" : "other",
-        label: label ? label.label : repeated ? "Chorus" : `Slide ${index + 1}`,
+        label: label ? label.label : repeated ? "Chorus" : i18n.t("ui.slide3", { value: index + 1 }),
         content,
         warnings: [],
       });
@@ -260,7 +261,7 @@ export function parseSlideDeckDrafts(text: string, fileName: string): SmartImpor
       sections,
       method: "fallback" as const,
       warnings: [],
-      reviewNotes: ["PowerPoint slide boundaries were kept. A slide with only a title starts a new song."],
+      reviewNotes: [i18n.t("ui.powerpointSlideBoundariesWereKeptASlide")],
       rawExcerpt: deck.slides.map((slide) => slide.join("\n")).join("\n\n").slice(0, 2400),
     };
   }).filter((draft) => draft.sections.length > 0);

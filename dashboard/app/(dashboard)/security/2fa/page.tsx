@@ -20,6 +20,7 @@ import { useTranslations } from "next-intl";
 type Step = "loading" | "idle" | "scanning" | "verifying" | "enabled" | "recovery" | "disable";
 
 export default function TwoFactorPage() {
+  const say = useTranslations();
   const router = useRouter();
   const t = useTranslations();
   const [status, setStatus] = useState<"loading" | "enabled" | "disabled">("loading");
@@ -211,7 +212,7 @@ export default function TwoFactorPage() {
           <div className="flex flex-col items-center gap-4">
             <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm">
               {qrCodeUrl && (
-                <img src={qrCodeUrl} alt="2FA QR Code" className="w-[200px] h-[200px]" />
+                <img src={qrCodeUrl} alt={say("ui.twoFactorQrCode")} className="w-[200px] h-[200px]" />
               )}
             </div>
 
@@ -283,7 +284,7 @@ export default function TwoFactorPage() {
           <div className="bg-amber-50 border border-amber-200 rounded-xl p-4 flex items-start gap-3">
             <AlertTriangle className="w-5 h-5 text-amber-500 shrink-0 mt-0.5" />
             <p className="text-sm text-amber-800">
-              <strong>Important:</strong> {t("security.twoFA.recoveryWarning")}
+              <strong>{say("ui.important")}</strong> {t("security.twoFA.recoveryWarning")}
             </p>
           </div>
 

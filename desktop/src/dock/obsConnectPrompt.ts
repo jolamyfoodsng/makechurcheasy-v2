@@ -7,6 +7,7 @@
  * twice for the same one: closing the dialog keeps it closed until the next click.
  */
 
+import { englishOf } from "../i18n/englishOf";
 import { dockObsClient } from "./dockObsClient";
 
 /** Long enough for a reconnect that is already under way, short enough to feel like a reply to the click. */
@@ -49,5 +50,5 @@ export function promptIfObsDisconnected(): void {
 
 /** "OBS isn't connected" errors: the dialog explains these, so tabs don't repeat them in an error bar. */
 export function isObsDisconnectedError(message: string | null | undefined): boolean {
-  return /not connected to obs|obs is not connected|obs connection (failed|timed out)/i.test(message ?? "");
+  return /not connected to obs|obs is not connected|obs connection (failed|timed out)/i.test(englishOf(message ?? ""));
 }

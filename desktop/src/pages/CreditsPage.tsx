@@ -11,6 +11,10 @@
  *   usagePct = (totalConsumed / totalAvailable) * 100
  */
 
+import { uiLocale } from "../i18n/uiLocale";
+import { knownText } from "../i18n/knownText";
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import {
   Zap,
@@ -91,12 +95,12 @@ function getFeatureIcon(name: string): typeof Zap {
 const FEATURE_LABELS: Record<string, string> = {
   transcription: "Verse AI",
   speech_to_scripture: "Verse AI",
-  translation: "Live Translation",
-  ai_generation: "AI Generation",
-  ai_summary: "AI Sermon Summary",
-  ai_sermon_notes: "AI Sermon Notes",
-  ai_sermon_points: "AI Sermon Points",
-  worship_import_ai: "Worship Import",
+  get translation() { return i18n.t("ui.liveTranslation"); },
+  get ai_generation() { return i18n.t("ui.aiGenerationLabel"); },
+  get ai_summary() { return i18n.t("ui.aiSermonSummary"); },
+  get ai_sermon_notes() { return i18n.t("ui.aiSermonNotes"); },
+  get ai_sermon_points() { return i18n.t("ui.aiSermonPoints"); },
+  get worship_import_ai() { return i18n.t("ui.worshipImport"); },
 };
 
 function getFeatureUsageLabel(tx: CreditTransaction): string {
@@ -153,11 +157,11 @@ function formatRelativeDate(iso: string): string {
   const diffHours = Math.floor(diffMins / 60);
   const diffDays = Math.floor(diffHours / 24);
 
-  if (diffMins < 1) return "Just now";
+  if (diffMins < 1) return i18n.t("ui.justNow");
   if (diffMins < 60) return `${diffMins}m ago`;
   if (diffHours < 24) return `${diffHours}h ago`;
   if (diffDays < 7) return `${diffDays}d ago`;
-  return date.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return date.toLocaleDateString(uiLocale(), { month: "short", day: "numeric" });
 }
 
 function formatChartDate(dateStr: string): string {
@@ -168,7 +172,7 @@ function formatChartDate(dateStr: string): string {
   }
   const d = new Date(dateStr);
   if (isNaN(d.getTime())) return dateStr;
-  return d.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+  return d.toLocaleDateString(uiLocale(), { month: "short", day: "numeric" });
 }
 
 // ── Transaction type display ─────────────────────────────────────────────
@@ -176,12 +180,12 @@ function formatChartDate(dateStr: string): string {
 function getTransactionLabel(tx: CreditTransaction): string {
   if (tx.description) return tx.description;
   switch (tx.type) {
-    case "usage": return "AI Usage";
-    case "admin_grant": return "Admin credit grant";
-    case "allocation": return "Monthly credit allocation";
-    case "credit_pack_purchase": return "Credit pack purchase";
-    case "refund": return "Credit refund";
-    case "subscription_renewal": return "Subscription renewal";
+    case "usage": return i18n.t("ui.aiUsageLabel");
+    case "admin_grant": return i18n.t("ui.adminCreditGrant");
+    case "allocation": return i18n.t("ui.monthlyCreditAllocation");
+    case "credit_pack_purchase": return i18n.t("ui.creditPackPurchase");
+    case "refund": return i18n.t("ui.creditRefund");
+    case "subscription_renewal": return i18n.t("ui.subscriptionRenewal");
     default: return tx.type.replace(/_/g, " ");
   }
 }
@@ -201,6 +205,7 @@ function getTransactionIcon(tx: CreditTransaction): typeof Zap {
 // ── Main component ───────────────────────────────────────────────────────
 
 export default function CreditsPage() {
+  const { t: tr } = useTranslation();
   const { user: authUser } = useAuth();
   const cachedSub = getCachedSubscription();
 
@@ -257,28 +262,28 @@ export default function CreditsPage() {
 
   // Formatted Plan Label
   const planLabel = useMemo(() => {
-    if (isAdmin) return "Admin (Full Access)";
-    if (trialActive) return "Growth Trial";
+    if (isAdmin) return i18n.t("ui.adminFullAccess");
+    if (trialActive) return i18n.t("ui.growthTrial");
     if (planConfig) return getPlanLabel(planConfig, actualPlan);
     return effectivePlanTier.charAt(0).toUpperCase() + effectivePlanTier.slice(1);
   }, [isAdmin, trialActive, planConfig, actualPlan, effectivePlanTier]);
 
   // Accurate renewal/reset label
   const renewalOrResetLabel = useMemo(() => {
-    if (isUnlimited) return "Unlimited active";
+    if (isUnlimited) return i18n.t("ui.unlimitedActive");
     if (trialActive && trialDaysLeft > 0) {
-      return `Trial ends in ${trialDaysLeft} day${trialDaysLeft === 1 ? "" : "s"}`;
+      return tr("ui.trialEndsInDays", { count: trialDaysLeft });
     }
     const expiresAt = cachedSub?.payload?.expiresAt || (authUser as any)?.subscription?.current_period_end;
     if (expiresAt) {
       const d = new Date(expiresAt);
       if (!isNaN(d.getTime())) {
-        return `Renews ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+        return i18n.t("ui.renews", { value: d.toLocaleDateString(uiLocale(), { month: "short", day: "numeric" }) });
       }
     }
     const d = new Date();
     d.setMonth(d.getMonth() + 1, 1);
-    return `Resets ${d.toLocaleDateString("en-US", { month: "short", day: "numeric" })}`;
+    return i18n.t("ui.resets", { value: d.toLocaleDateString(uiLocale(), { month: "short", day: "numeric" }) });
   }, [isUnlimited, trialActive, trialDaysLeft, cachedSub, authUser]);
 
   // Low credit threshold: < 20% remaining
@@ -330,13 +335,13 @@ export default function CreditsPage() {
     const totalPerService = audioCreditsPerService + translationCreditsPerService + notesCreditsPerService;
     const monthlyTotal = totalPerService * servicesPerMonth;
 
-    let recommendedPlan = "Free (25 credits)";
+    let recommendedPlan = i18n.t("ui.free25Credits");
     if (monthlyTotal > 500) {
-      recommendedPlan = "Growth + Credit Top-up";
+      recommendedPlan = i18n.t("ui.growthCreditTopUp");
     } else if (monthlyTotal > 100) {
-      recommendedPlan = "Growth Plan (500 credits)";
+      recommendedPlan = i18n.t("ui.growthPlan500Credits");
     } else if (monthlyTotal > 25) {
-      recommendedPlan = "Basic Plan (100 credits)";
+      recommendedPlan = i18n.t("ui.basicPlan100Credits");
     }
 
     return {
@@ -374,7 +379,7 @@ export default function CreditsPage() {
       setUsageTimeline(timeline);
       setPendingSyncCount(getPendingCount());
     } catch {
-      setError("Unable to load credit telemetry. Check your connection.");
+      setError(tr("ui.unableToLoadCreditTelemetryCheckYour"));
     } finally {
       setLoading(false);
     }
@@ -432,18 +437,18 @@ export default function CreditsPage() {
       <div className="credits-page">
         <header className="credits-header">
           <div>
-            <h1 className="credits-title">AI Credits & Usage</h1>
-            <p className="credits-subtitle">Real-time balance, consumption telemetry, and plan limits.</p>
+            <h1 className="credits-title">{tr("ui.aiCreditsUsage")}</h1>
+            <p className="credits-subtitle">{tr("ui.realTimeBalanceConsumptionTelemetryAndPlan")}</p>
           </div>
         </header>
         <div className="credits-error-card">
           <AlertTriangle size={24} className="credits-error-icon" />
           <div className="credits-error-content">
-            <h4>Failed to load credits</h4>
+            <h4>{tr("ui.failedToLoadCredits")}</h4>
             <p>{error}</p>
           </div>
           <button className="credits-btn credits-btn--primary" onClick={loadData}>
-            <RefreshCw size={14} /> Retry Sync
+            <RefreshCw size={14} /> {tr("ui.retrySync")}
           </button>
         </div>
       </div>
@@ -456,19 +461,19 @@ export default function CreditsPage() {
       <header className="credits-header">
         <div className="credits-header-left">
           <div className="credits-title-row">
-            <h1 className="credits-title">AI Credits & Telemetry</h1>
+            <h1 className="credits-title">{tr("ui.aiCreditsTelemetry")}</h1>
             <span className={`credits-plan-badge ${trialActive ? "credits-plan-badge--trial" : ""}`}>
               <Crown size={12} />
               {planLabel}
             </span>
             {pendingSyncCount > 0 && (
-              <span className="credits-pending-badge" title={`${pendingSyncCount} transactions stored locally pending server sync`}>
-                <CloudOff size={11} /> {pendingSyncCount} offline queued
+              <span className="credits-pending-badge" title={tr("ui.transactionsStoredLocallyPendingServerSync", { pendingSyncCount })}>
+                <CloudOff size={11} /> {pendingSyncCount} {tr("ui.offlineQueued")}
               </span>
             )}
           </div>
           <p className="credits-subtitle">
-            Monitors real-time credit consumption for Verse AI, live translation, and sermon generation.
+            {tr("ui.monitorsRealTimeCreditConsumptionForVerse")}
           </p>
         </div>
 
@@ -477,56 +482,56 @@ export default function CreditsPage() {
             className="credits-btn credits-btn--ghost"
             onClick={loadData}
             disabled={loading}
-            title="Refresh balance and logs from server"
+            title={tr("ui.refreshBalanceAndLogsFromServer")}
           >
             <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-            <span>Sync</span>
+            <span>{tr("ui.sync")}</span>
           </button>
           <button
             className="credits-btn credits-btn--secondary"
             onClick={handleComparePlans}
-            title="View plan tiers and allocations"
+            title={tr("ui.viewPlanTiersAndAllocations")}
           >
             <Layers size={13} />
-            <span>Compare Plans</span>
+            <span>{tr("ui.comparePlans")}</span>
           </button>
           <button
             className="credits-btn credits-btn--primary"
             onClick={handleTopUp}
-            title="Purchase additional credit pack"
+            title={tr("ui.purchaseAdditionalCreditPack")}
           >
             <Zap size={13} />
-            <span>Top Up Credits</span>
+            <span>{tr("ui.topUpCredits")}</span>
           </button>
         </div>
       </header>
 
       {/* ── Top Metrics Grid ── */}
-      <section className="credits-metrics-grid" aria-label="Key credit metrics">
+      <section className="credits-metrics-grid" aria-label={tr("ui.keyCreditMetrics")}>
         {/* Metric 1: Current Balance */}
         <div className={`credits-metric-card ${isLow ? "credits-metric-card--warning" : ""} ${isZero ? "credits-metric-card--danger" : ""}`}>
           <div className="credits-metric-header">
-            <span className="credits-metric-label">Remaining Balance</span>
+            <span className="credits-metric-label">{tr("ui.remainingBalance")}</span>
             <div className="credits-metric-icon-wrap credits-metric-icon-wrap--accent">
               <Coins size={16} />
             </div>
           </div>
           <div className="credits-metric-value-row">
             <span className="credits-metric-number">
-              {loading ? "..." : (isUnlimited ? "Unlimited" : formatCredits(currentBalance))}
+              {loading ? "..." : (isUnlimited ? tr("ui.unlimited") : formatCredits(currentBalance))}
             </span>
-            {!isUnlimited && <span className="credits-metric-unit">credits</span>}
+            {!isUnlimited && <span className="credits-metric-unit">{tr("ui.credits")}</span>}
           </div>
           <div className="credits-metric-footer">
             {isUnlimited ? (
               <span className="credits-metric-subtext credits-metric-subtext--highlight">
-                <CheckCircle2 size={12} /> Unlimited AI speech & translation
+                <CheckCircle2 size={12} /> {tr("ui.unlimitedAiSpeechTranslation")}
               </span>
             ) : (
               <span className="credits-metric-subtext">
                 {adminGranted > 0
-                  ? `${formatCredits(planAllocation)} plan + ${formatCredits(adminGranted)} top-up (${formatCredits(totalAvailable)} total)`
-                  : `of ${formatCredits(totalAvailable)} total allocated this cycle`}
+                  ? tr("ui.planTopUpTotal", { value: formatCredits(planAllocation), value2: formatCredits(adminGranted), value3: formatCredits(totalAvailable) })
+                  : tr("ui.ofTotalAllocatedThisCycle", { value: formatCredits(totalAvailable) })}
               </span>
             )}
           </div>
@@ -535,7 +540,7 @@ export default function CreditsPage() {
         {/* Metric 2: Cycle Usage */}
         <div className="credits-metric-card">
           <div className="credits-metric-header">
-            <span className="credits-metric-label">Used This Billing Cycle</span>
+            <span className="credits-metric-label">{tr("ui.usedThisBillingCycle")}</span>
             <div className="credits-metric-icon-wrap">
               <TrendingUp size={16} />
             </div>
@@ -544,7 +549,7 @@ export default function CreditsPage() {
             <span className="credits-metric-number">
               {loading ? "..." : (isUnlimited ? "—" : formatCredits(cycleUsed))}
             </span>
-            {!isUnlimited && <span className="credits-metric-unit">credits consumed</span>}
+            {!isUnlimited && <span className="credits-metric-unit">{tr("ui.creditsConsumed")}</span>}
           </div>
           <div className="credits-metric-footer">
             {!isUnlimited && totalAvailable > 0 ? (
@@ -553,7 +558,7 @@ export default function CreditsPage() {
                   <div className="credits-progress-bar" style={{ width: `${usagePct}%` }} />
                 </div>
                 <div className="credits-progress-meta">
-                  <span>{usagePct}% consumed</span>
+                  <span>{usagePct}{tr("ui.consumed")}</span>
                   <span>{renewalOrResetLabel}</span>
                 </div>
               </div>
@@ -566,7 +571,7 @@ export default function CreditsPage() {
         {/* Metric 3: Active Tier Status */}
         <div className="credits-metric-card">
           <div className="credits-metric-header">
-            <span className="credits-metric-label">Production Tier</span>
+            <span className="credits-metric-label">{tr("ui.productionTier")}</span>
             <div className="credits-metric-icon-wrap credits-metric-icon-wrap--gold">
               <Crown size={16} />
             </div>
@@ -577,15 +582,15 @@ export default function CreditsPage() {
           <div className="credits-metric-footer credits-metric-footer--tier">
             {trialActive ? (
               <span className="credits-tier-trial-text">
-                {trialDaysLeft > 0 ? `${trialDaysLeft} days remaining in trial` : "Trial expired"}
+                {trialDaysLeft > 0 ? tr("ui.daysRemainingInTrial", { trialDaysLeft }) : tr("ui.trialExpired")}
               </span>
             ) : (
               <span className="credits-metric-subtext">
-                {actualPlan === "free" ? "25 monthly credits included" : "High-priority transcription pipeline"}
+                {actualPlan === "free" ? tr("ui.25MonthlyCreditsIncluded") : tr("ui.highPriorityTranscriptionPipeline")}
               </span>
             )}
             <button className="credits-inline-link" onClick={handleComparePlans}>
-              Manage Tier <ArrowUpRight size={11} />
+              {tr("ui.manageTier")} <ArrowUpRight size={11} />
             </button>
           </div>
         </div>
@@ -600,16 +605,16 @@ export default function CreditsPage() {
             <div className="credits-card-header">
               <div className="credits-card-title-group">
                 <BarChart3 size={15} className="credits-card-title-icon" />
-                <h3 className="credits-card-title">Consumption by AI Tool</h3>
+                <h3 className="credits-card-title">{tr("ui.consumptionByAiTool")}</h3>
               </div>
-              <span className="credits-card-tag">{featureUsage.length} features tracked</span>
+              <span className="credits-card-tag">{featureUsage.length} {tr("ui.featuresTracked")}</span>
             </div>
 
             {featureUsage.length === 0 ? (
               <div className="credits-empty-state">
-                <p>No feature deductions recorded yet.</p>
+                <p>{tr("ui.noFeatureDeductionsRecordedYet")}</p>
                 <span className="credits-empty-sub">
-                  Credits are automatically tracked whenever speech transcription, live translation, or sermon AI notes are generated.
+                  {tr("ui.creditsAreAutomaticallyTrackedWheneverSpeechTranscription")}
                 </span>
               </div>
             ) : (
@@ -623,13 +628,13 @@ export default function CreditsPage() {
                           <Icon size={14} />
                         </div>
                         <div className="credits-feature-meta">
-                          <span className="credits-feature-name">{feat.label}</span>
-                          <span className="credits-feature-count">{feat.count} execution{feat.count === 1 ? "" : "s"}</span>
+                          <span className="credits-feature-name">{knownText(feat.label)}</span>
+                          <span className="credits-feature-count">{tr("ui.nRuns", { count: feat.count })}</span>
                         </div>
                       </div>
 
                       <div className="credits-feature-right">
-                        <div className="credits-feature-bar-container" title={`${feat.sharePct}% of all AI deductions`}>
+                        <div className="credits-feature-bar-container" title={tr("ui.ofAllAiDeductions", { sharePct: feat.sharePct })}>
                           <div className="credits-feature-bar-fill" style={{ width: `${feat.sharePct}%` }} />
                         </div>
                         <span className="credits-feature-value">-{feat.credits}</span>
@@ -646,20 +651,20 @@ export default function CreditsPage() {
             <div className="credits-card-header">
               <div className="credits-card-title-group">
                 <Calculator size={15} className="credits-card-title-icon" />
-                <h3 className="credits-card-title">Church Service Credit Estimator</h3>
+                <h3 className="credits-card-title">{tr("ui.churchServiceCreditEstimator")}</h3>
               </div>
-              <span className="credits-card-tag credits-card-tag--estimator">Interactive</span>
+              <span className="credits-card-tag credits-card-tag--estimator">{tr("ui.interactive")}</span>
             </div>
             <p className="credits-card-desc">
-              Calculate the exact credits needed for your church's weekly sermon audio and live translation schedule.
+              {tr("ui.calculateTheExactCreditsNeededForYour")}
             </p>
 
             <div className="credits-estimator-controls">
               {/* Slider 1: Services per month */}
               <div className="credits-estimator-row">
                 <div className="credits-estimator-label-group">
-                  <label className="credits-estimator-label">Sunday Services / Month</label>
-                  <span className="credits-estimator-sublabel">Services recorded or transcribed</span>
+                  <label className="credits-estimator-label">{tr("ui.sundayServicesMonth")}</label>
+                  <span className="credits-estimator-sublabel">{tr("ui.servicesRecordedOrTranscribed")}</span>
                 </div>
                 <div className="credits-estimator-stepper">
                   <button
@@ -683,8 +688,8 @@ export default function CreditsPage() {
               {/* Slider 2: Average Sermon Length */}
               <div className="credits-estimator-row">
                 <div className="credits-estimator-label-group">
-                  <label className="credits-estimator-label">Average Sermon Duration</label>
-                  <span className="credits-estimator-sublabel">1 credit per audio minute</span>
+                  <label className="credits-estimator-label">{tr("ui.averageSermonDuration")}</label>
+                  <span className="credits-estimator-sublabel">{tr("ui.1CreditPerAudioMinute")}</span>
                 </div>
                 <div className="credits-estimator-slider-wrap">
                   <input
@@ -696,15 +701,15 @@ export default function CreditsPage() {
                     onChange={(e) => setSermonMinutes(Number(e.target.value))}
                     className="credits-range-slider"
                   />
-                  <span className="credits-slider-val">{sermonMinutes} min</span>
+                  <span className="credits-slider-val">{sermonMinutes} {tr("ui.min")}</span>
                 </div>
               </div>
 
               {/* Toggle 1: Live Translation */}
               <div className="credits-estimator-toggle-row">
                 <div className="credits-estimator-label-group">
-                  <label className="credits-estimator-label">Live Multi-Language Translation</label>
-                  <span className="credits-estimator-sublabel">~2,000 words per sermon (~14 credits)</span>
+                  <label className="credits-estimator-label">{tr("ui.liveMultiLanguageTranslation")}</label>
+                  <span className="credits-estimator-sublabel">{tr("ui.2000WordsPerSermon14Credits")}</span>
                 </div>
                 <label className="credits-switch">
                   <input
@@ -719,8 +724,8 @@ export default function CreditsPage() {
               {/* Toggle 2: AI Notes & Summary */}
               <div className="credits-estimator-toggle-row">
                 <div className="credits-estimator-label-group">
-                  <label className="credits-estimator-label">AI Notes, Points & Summary</label>
-                  <span className="credits-estimator-sublabel">Instant bulletin & study notes (~8 credits)</span>
+                  <label className="credits-estimator-label">{tr("ui.aiNotesPointsSummary")}</label>
+                  <span className="credits-estimator-sublabel">{tr("ui.instantBulletinStudyNotes8Credits")}</span>
                 </div>
                 <label className="credits-switch">
                   <input
@@ -736,8 +741,8 @@ export default function CreditsPage() {
             {/* Estimator Result Box */}
             <div className="credits-estimator-summary">
               <div className="credits-estimator-summary-left">
-                <span className="credits-estimator-summary-title">Estimated Monthly Demand</span>
-                <span className="credits-estimator-summary-val">{estimatedCredits.monthlyTotal} Credits</span>
+                <span className="credits-estimator-summary-title">{tr("ui.estimatedMonthlyDemand")}</span>
+                <span className="credits-estimator-summary-val">{estimatedCredits.monthlyTotal} {tr("ui.credits2")}</span>
               </div>
               <div className="credits-estimator-summary-right">
                 <span className="credits-estimator-plan-badge">
@@ -755,7 +760,7 @@ export default function CreditsPage() {
             <div className="credits-card-header">
               <div className="credits-card-title-group">
                 <TrendingUp size={15} className="credits-card-title-icon" />
-                <h3 className="credits-card-title">Daily Consumption History</h3>
+                <h3 className="credits-card-title">{tr("ui.dailyConsumptionHistory")}</h3>
               </div>
               <div className="credits-chart-range-pills">
                 <button
@@ -763,14 +768,14 @@ export default function CreditsPage() {
                   className={`credits-chart-pill ${chartRange === 7 ? "active" : ""}`}
                   onClick={() => setChartRange(7)}
                 >
-                  7 Days
+                  {tr("ui.7Days")}
                 </button>
                 <button
                   type="button"
                   className={`credits-chart-pill ${chartRange === 30 ? "active" : ""}`}
                   onClick={() => setChartRange(30)}
                 >
-                  30 Days
+                  {tr("ui.30Days")}
                 </button>
               </div>
             </div>
@@ -778,8 +783,8 @@ export default function CreditsPage() {
             {chartData.length === 0 || chartData.every((d) => d.credits === 0) ? (
               <div className="credits-empty-chart">
                 <BarChart3 size={32} className="credits-empty-icon" />
-                <p>No credit deductions in this window.</p>
-                <span className="credits-empty-sub">Daily usage will populate as live services stream and transcribe.</span>
+                <p>{tr("ui.noCreditDeductionsInThisWindow")}</p>
+                <span className="credits-empty-sub">{tr("ui.dailyUsageWillPopulateAsLiveServices")}</span>
               </div>
             ) : (
               <div className="credits-chart-container">
@@ -807,7 +812,7 @@ export default function CreditsPage() {
                         boxShadow: "0 10px 25px rgba(0, 0, 0, 0.5)",
                         color: "var(--text-primary)",
                       }}
-                      formatter={((value: any) => [`${value} credits`, "Used"]) as any}
+                      formatter={((value: any) => [tr("ui.nCredits", { count: value }), tr("ui.usedLabel")]) as any}
                     />
                     <Bar
                       dataKey="credits"
@@ -825,24 +830,24 @@ export default function CreditsPage() {
             <div className="credits-card-header">
               <div className="credits-card-title-group">
                 <Zap size={15} className="credits-card-title-icon" />
-                <h3 className="credits-card-title">Official AI Consumption Rates</h3>
+                <h3 className="credits-card-title">{tr("ui.officialAiConsumptionRates")}</h3>
               </div>
             </div>
             <div className="credits-rate-table">
               {(creditCosts.length > 0 ? creditCosts : [
                 { name: "Speech-to-Scripture", cost: 1, unit: "1 min audio" },
-                { name: "Live Translation", cost: 1, unit: "150 words" },
-                { name: "AI Sermon Summary", cost: 5, unit: "full sermon" },
-                { name: "AI Sermon Notes", cost: 5, unit: "bulletin export" },
-                { name: "AI Sermon Points", cost: 3, unit: "key takeaways" },
+                { name: i18n.t("ui.liveTranslation"), cost: 1, unit: i18n.t("ui.150Words") },
+                { name: i18n.t("ui.aiSermonSummary"), cost: 5, unit: "full sermon" },
+                { name: i18n.t("ui.aiSermonNotes"), cost: 5, unit: "bulletin export" },
+                { name: i18n.t("ui.aiSermonPoints"), cost: 3, unit: "key takeaways" },
               ]).map((cost) => (
                 <div key={cost.name} className="credits-rate-row">
                   <div className="credits-rate-info">
-                    <span className="credits-rate-name">{cost.name === "Speech-to-Scripture" ? "Verse AI" : cost.name}</span>
-                    <span className="credits-rate-unit">per {cost.unit}</span>
+                    <span className="credits-rate-name">{cost.name === "Speech-to-Scripture" ? tr("ui.verseAi") : knownText(cost.name)}</span>
+                    <span className="credits-rate-unit">{knownText(cost.unit)}</span>
                   </div>
                   <span className="credits-rate-pill">
-                    {cost.cost} credit{cost.cost !== 1 ? "s" : ""}
+                    {tr("ui.nCredits", { count: cost.cost })}
                   </span>
                 </div>
               ))}
@@ -850,7 +855,7 @@ export default function CreditsPage() {
             <div className="credits-free-notice">
               <CheckCircle2 size={13} className="credits-free-icon" />
               <span>
-                OBS scene projection, Scripture searching, offline worship lyrics, and lower-thirds are 100% free and never consume credits.
+                {tr("ui.obsSceneProjectionScriptureSearchingOfflineWorship")}
               </span>
             </div>
           </div>
@@ -862,11 +867,11 @@ export default function CreditsPage() {
         <div className="credits-card-header">
           <div className="credits-card-title-group">
             <Clock size={15} className="credits-card-title-icon" />
-            <h3 className="credits-card-title">Audit Ledger & Transaction History</h3>
+            <h3 className="credits-card-title">{tr("ui.auditLedgerTransactionHistory")}</h3>
           </div>
           {recentTransactions.length > 0 && (
             <button className="credits-view-all-btn" onClick={handleViewAll}>
-              Full Billing History <ArrowUpRight size={12} />
+              {tr("ui.fullBillingHistory")} <ArrowUpRight size={12} />
             </button>
           )}
         </div>
@@ -874,9 +879,9 @@ export default function CreditsPage() {
         {recentTransactions.length === 0 ? (
           <div className="credits-empty-state">
             <Clock size={28} className="credits-empty-icon" />
-            <p>No transactions found in this account.</p>
+            <p>{tr("ui.noTransactionsFoundInThisAccount")}</p>
             <span className="credits-empty-sub">
-              Deductions, plan allocations, and admin credit grants will appear here chronologically.
+              {tr("ui.deductionsPlanAllocationsAndAdminCreditGrants")}
             </span>
           </div>
         ) : (
@@ -884,10 +889,10 @@ export default function CreditsPage() {
             <table className="credits-ledger-table">
               <thead>
                 <tr>
-                  <th>Activity / Feature</th>
-                  <th>Transaction Type</th>
-                  <th>Timestamp</th>
-                  <th style={{ textAlign: "right" }}>Amount</th>
+                  <th>{tr("ui.activityFeature")}</th>
+                  <th>{tr("ui.transactionType")}</th>
+                  <th>{tr("ui.timestamp")}</th>
+                  <th style={{ textAlign: "right" }}>{tr("ui.amount")}</th>
                 </tr>
               </thead>
               <tbody>

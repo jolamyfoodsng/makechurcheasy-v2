@@ -10,6 +10,8 @@
  * - Shows download progress inline when updating
  */
 
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useCallback, useEffect } from "react";
 import {
   type UpdateCheckResult,
@@ -74,6 +76,7 @@ export default function UpdateNotification({
   releaseNotesUrl,
   message,
 }: UpdateNotificationProps) {
+  const { t: tr } = useTranslation();
   const downloadState = useUpdateDownload();
 
   // Register available update with central manager
@@ -162,12 +165,12 @@ export default function UpdateNotification({
 
   const readyVersion = downloadState.version || result.version;
   const title =
-    status === "ready" ? `MakeChurchEazy ${readyVersion} is ready`
-      : status === "downloading" ? "Downloading update"
-        : status === "installing" ? "Installing update"
-          : status === "relaunching" ? "Restarting MakeChurchEazy"
-            : status === "error" ? "Update failed"
-              : `MakeChurchEazy ${result.version || "update"} is available`;
+    status === "ready" ? i18n.t("ui.makechurcheazyIsReady", { readyVersion })
+      : status === "downloading" ? i18n.t("ui.downloadingUpdate3")
+        : status === "installing" ? i18n.t("ui.installingUpdate3")
+          : status === "relaunching" ? i18n.t("ui.restartingMakechurcheazy2")
+            : status === "error" ? i18n.t("ui.updateFailed")
+              : i18n.t("ui.makechurcheazyIsAvailable", { value: result.version || i18n.t("ui.update") });
 
   const icon =
     status === "ready" ? <CheckCircle2 size={26} />
@@ -178,17 +181,17 @@ export default function UpdateNotification({
   const body =
     status === "prompt" ? (
       <p>
-        {message || "A new version is ready to install."}
-        {result.currentVersion ? ` You have ${result.currentVersion}.` : ""}
+        {message || tr("ui.aNewVersionIsReadyToInstall")}
+        {result.currentVersion ? tr("ui.youHave", { currentVersion: result.currentVersion }) : ""}
       </p>
     ) : status === "ready" ? (
-      <p>Restart now to finish updating, or keep working: it installs automatically when you close MakeChurchEazy.</p>
+      <p>{tr("ui.restartNowToFinishUpdatingOrKeep")}</p>
     ) : status === "error" ? (
       <p>{errorMsg}</p>
     ) : status === "relaunching" ? (
-      <p>MakeChurchEazy will open again in a moment.</p>
+      <p>{tr("ui.makechurcheazyWillOpenAgainInAMoment")}</p>
     ) : (
-      <p>You can keep working while it downloads.</p>
+      <p>{tr("ui.youCanKeepWorkingWhileItDownloads")}</p>
     );
 
   const extra =
@@ -202,39 +205,39 @@ export default function UpdateNotification({
             className="mce-modal__link"
             onClick={() => window.open(releaseNotesUrl, "_blank", "noopener,noreferrer")}
           >
-            Open full release notes
+            {tr("ui.openFullReleaseNotes")}
             <ExternalLink size={12} />
           </button>
         ) : null}
       />
     ) : status === "downloading" ? (
       <ModalProgress
-        label={`MakeChurchEazy ${result.version ?? ""}`.trim()}
+        label={i18n.t("ui.makechurcheazy3", { value: result.version ?? "" }).trim()}
         value={`${percentComplete}% · ${formatBytes(progress.downloaded)} / ${formatBytes(progress.contentLength)}`}
         percent={percentComplete}
       />
     ) : status === "installing" ? (
-      <ModalProgress label="Installing" value="Almost done" percent={100} />
+      <ModalProgress label={tr("ui.installing2")} value={i18n.t("ui.almostDoneValue")} percent={100} />
     ) : undefined;
 
   const actions: ModalAction[] =
     status === "prompt"
       ? [
-          { label: "Remind me later", variant: "ghost", onClick: handleRemindLater },
-          { label: "Update in background", variant: "ghost", title: "Download quietly; restart when you are ready", onClick: () => void handleUpdateInBackground() },
-          { label: "Update now", variant: "primary", autoFocus: true, title: "Download, install and restart now", onClick: () => void handleUpdate() },
+          { label: tr("ui.remindMeLater"), variant: "ghost", onClick: handleRemindLater },
+          { label: tr("ui.updateInBackground"), variant: "ghost", title: tr("ui.downloadQuietlyRestartWhenYouAreReady"), onClick: () => void handleUpdateInBackground() },
+          { label: tr("ui.updateNow"), variant: "primary", autoFocus: true, title: tr("ui.downloadInstallAndRestartNow"), onClick: () => void handleUpdate() },
         ]
       : status === "downloading"
-        ? [{ label: "Continue in background", variant: "ghost", onClick: handleContinueInBackground }]
+        ? [{ label: tr("ui.continueInBackground"), variant: "ghost", onClick: handleContinueInBackground }]
         : status === "ready"
           ? [
-              { label: "Later", variant: "ghost", title: "Install when I close MakeChurchEazy", onClick: () => updateDownloadManager.dismissModal() },
-              { label: "Restart now", variant: "primary", autoFocus: true, onClick: handleRestartNow },
+              { label: tr("ui.later"), variant: "ghost", title: tr("ui.installWhenICloseMakechurcheazy"), onClick: () => updateDownloadManager.dismissModal() },
+              { label: tr("ui.restartNow"), variant: "primary", autoFocus: true, onClick: handleRestartNow },
             ]
           : status === "error"
             ? [
-                { label: "Remind me later", variant: "ghost", onClick: handleRemindLater },
-                { label: "Try again", variant: "primary", autoFocus: true, onClick: handleRetry },
+                { label: tr("ui.remindMeLater"), variant: "ghost", onClick: handleRemindLater },
+                { label: tr("ui.tryAgain"), variant: "primary", autoFocus: true, onClick: handleRetry },
               ]
             : [];
 
@@ -243,7 +246,7 @@ export default function UpdateNotification({
       tone={status === "error" ? "danger" : status === "ready" ? "success" : "brand"}
       icon={icon}
       iconBusy={isBusy}
-      eyebrow="Update available"
+      eyebrow={tr("ui.updateAvailable")}
       title={title}
       extra={extra}
       actions={actions}

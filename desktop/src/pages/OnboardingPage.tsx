@@ -7,6 +7,7 @@
  * Persisted in localStorage so future launches skip straight to dashboard.
  */
 
+import i18n from "../i18n";
 import { useTranslation } from "react-i18next";
 import { useState, useCallback, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
@@ -52,9 +53,9 @@ const API_BASE =
   import.meta.env.VITE_AUTH_API_URL ||
   "https://api.makechurcheazy.com";
 
-const STEP_NAMES = [
+const STEP_NAMES = () => [
   "Workspace",
-  "Set up OBS",
+  i18n.t("ui.setUpObs"),
 ];
 
 /* ── Helpers ── */
@@ -300,7 +301,7 @@ export default function OnboardingPage() {
         {step === 1 ? (
           <div className="ob-workspace-progress">{t("setup.step1Of2", "Step 1 of 2")}{" "}<span>·</span>{" "}{t("setup.workspaceSetup", "Workspace setup")}</div>
         ) : <nav className="ob-step-nav" aria-label={t("setup.setupSteps", "Setup steps")}>
-          {STEP_NAMES.map((name, i) => {
+          {STEP_NAMES().map((name, i) => {
             const s = i + 1;
             const isDone = s < step;
             const isActive = s === step;
@@ -313,7 +314,7 @@ export default function OnboardingPage() {
                   {isDone ? <Check size={11} strokeWidth={3} /> : s}
                 </span>
                 <span className="ob-nav-label">{name}</span>
-                {i < STEP_NAMES.length - 1 && <span className="ob-nav-divider" />}
+                {i < STEP_NAMES().length - 1 && <span className="ob-nav-divider" />}
               </div>
             );
           })}

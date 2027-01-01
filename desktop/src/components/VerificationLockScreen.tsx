@@ -5,6 +5,8 @@
  * No dismiss — user MUST verify to continue.
  */
 
+import i18n from "../i18n";
+import { useTranslation } from "react-i18next";
 import { useState, useCallback } from "react";
 import { retryVerification } from "../services/internetVerificationService";
 import Icon from "./Icon";
@@ -16,6 +18,7 @@ interface Props {
 type VerifyStatus = "idle" | "verifying" | "error";
 
 export default function VerificationLockScreen({ daysOffline }: Props) {
+  const { t: tr } = useTranslation();
   const [status, setStatus] = useState<VerifyStatus>("idle");
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
@@ -29,11 +32,11 @@ export default function VerificationLockScreen({ daysOffline }: Props) {
         setStatus("idle");
       } else {
         setStatus("error");
-        setErrorMsg("Verification failed. Please check your internet connection.");
+        setErrorMsg(i18n.t("ui.verificationFailedPleaseCheckYourInternetConnection"));
       }
     } catch {
       setStatus("error");
-      setErrorMsg("Verification failed. Please try again later.");
+      setErrorMsg(i18n.t("ui.verificationFailedPleaseTryAgainLater"));
     }
   }, []);
 
@@ -46,16 +49,14 @@ export default function VerificationLockScreen({ daysOffline }: Props) {
         </div>
 
         {/* Title */}
-        <h1 className="verification-lock__title">Account Verification Required</h1>
+        <h1 className="verification-lock__title">{tr("ui.accountVerificationRequired")}</h1>
         <p className="verification-lock__subtitle">
-          Your device has been offline for {daysOffline} day{daysOffline === 1 ? "" : "s"}.
+          {tr("ui.deviceOfflineDays", { count: daysOffline })}.
         </p>
 
         {/* Message */}
         <p className="verification-lock__message">
-          MakeChurchEazy requires periodic internet verification to ensure your account
-          is in good standing. Please connect to the internet and verify your account
-          to continue using the app.
+          {tr("ui.makechurcheazyRequiresPeriodicInternetVerificationToEnsure")}
         </p>
 
         {/* Error */}
@@ -72,22 +73,22 @@ export default function VerificationLockScreen({ daysOffline }: Props) {
           className="verification-lock__btn"
           onClick={handleVerify}
           disabled={status === "verifying"}
-         title="Sync">
+         title={tr("ui.sync")}>
           {status === "verifying" ? (
             <>
               <Icon name="sync" size={16} className="verification-lock__icon--spin" />
-              Verifying...
+              {tr("ui.verifying")}
             </>
           ) : (
             <>
               <Icon name="wifi" size={16} />
-              Verify Account
+              {tr("ui.verifyAccount")}
             </>
           )}
         </button>
 
         <p className="verification-lock__help">
-          Connect to the internet, then click "Verify Account" above.
+          {tr("ui.connectToTheInternetThenClickVerify")}
         </p>
       </div>
     </div>

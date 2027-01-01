@@ -1,5 +1,6 @@
 "use client";
 
+import { dateLocale } from "@/i18n/translate";
 import { useEffect, useState } from "react";
 import { ArrowRight, Chrome, Lock, Mail, Monitor as Desktop, MoreVertical, Shield, Smartphone, Trash2, Loader2, type LucideIcon } from "lucide-react";
 import Link from "next/link";
@@ -16,10 +17,11 @@ function formatTimeAgo(dateStr: string, t: ReturnType<typeof useTranslations>): 
   if (diff < 3600) return t("common.minutesAgo", { n: Math.floor(diff / 60) });
   if (diff < 86400) return t("common.hoursAgo", { n: Math.floor(diff / 3600) });
   if (diff < 2592000) return t("common.daysAgo", { n: Math.floor(diff / 86400) });
-  return new Date(dateStr).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+  return new Date(dateStr).toLocaleDateString(dateLocale(), { month: "short", day: "numeric", year: "numeric" });
 }
 
 export default function Security() {
+  const say = useTranslations();
   const t = useTranslations();
   const userId = getUserId();
   const [user, setUser] = useState<User | null>(null);
@@ -71,7 +73,7 @@ export default function Security() {
         <dl className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4">
           {[
             { icon: Lock, tint: "green" as Tint, title: t("common.password"), stat: t("security.strong"), pill: "green" as Pill },
-            { icon: Smartphone, tint: "amber" as Tint, title: t("security.twoFactorAuth"), stat: twoFactorEnabled ? t("common.enabled") : "Off", pill: (twoFactorEnabled ? "green" : "amber") as Pill },
+            { icon: Smartphone, tint: "amber" as Tint, title: t("security.twoFactorAuth"), stat: twoFactorEnabled ? t("common.enabled") : say("ui.off4"), pill: (twoFactorEnabled ? "green" : "amber") as Pill },
             { icon: Desktop, tint: "blue" as Tint, title: t("security.activeSessions"), stat: loading ? "…" : String(sessionCount), pill: "blue" as Pill },
             { icon: Mail, tint: "green" as Tint, title: t("security.recoveryEmail"), stat: t("common.verified"), pill: "green" as Pill },
           ].map((item) => (
@@ -93,12 +95,12 @@ export default function Security() {
             <IconTile icon={Shield} tint="blue" size="lg" />
             <span className="hidden h-12 w-px bg-border sm:block" aria-hidden="true" />
             <div>
-              <h2 id="twofa-heading" className="text-2xl font-bold tracking-tight text-text-primary">Set up two-factor authentication</h2>
-              <p className="text-lg text-text-secondary">Use an authenticator app to generate sign-in codes.</p>
+              <h2 id="twofa-heading" className="text-2xl font-bold tracking-tight text-text-primary">{say("ui.setUpTwoFactorAuthentication")}</h2>
+              <p className="text-lg text-text-secondary">{say("ui.useAnAuthenticatorAppToGenerateSign")}</p>
             </div>
           </div>
           <Link href="/security/2fa" className="inline-flex min-h-[52px] shrink-0 items-center justify-center rounded-lg bg-brand-blue px-7 text-lg font-semibold text-white transition-colors hover:bg-brand-blue-dark focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-blue">
-            Set up 2FA
+            {say("ui.setUp2fa")}
           </Link>
         </section>
       ) : twoFactorEnabled ? (
@@ -170,7 +172,7 @@ export default function Security() {
                           )}
                         </p>
                         <p className="text-base text-text-muted">
-                          {session.ipAddress || "IP unavailable"} · {session.location || "Location unavailable"}
+                          {session.ipAddress || say("ui.ipUnavailable")} · {session.location || say("ui.locationUnavailable")}
                         </p>
                       </div>
                     </div>
@@ -178,7 +180,7 @@ export default function Security() {
                       <div className="relative shrink-0">
                         <button
                           onClick={() => setOpenDropdown(openDropdown === i ? null : i)}
-                          aria-label="Session options"
+                          aria-label={say("ui.sessionOptions")}
                           aria-expanded={openDropdown === i}
                           className="flex h-10 w-10 items-center justify-center rounded-lg text-text-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-brand-blue"
                         >
@@ -205,7 +207,7 @@ export default function Security() {
 
         {!loading && sessions.length > 0 && (
           <Link href="/security/sessions" className="mt-4 inline-flex items-center gap-2 py-2 text-lg font-semibold text-brand-blue hover:underline focus-visible:outline-2 focus-visible:outline-brand-blue">
-            View all {sessionCount} {sessionCount === 1 ? "session" : "sessions"}
+            {say("ui.viewAllSession", { sessionCount })}
             <ArrowRight className="h-5 w-5" aria-hidden="true" />
           </Link>
         )}

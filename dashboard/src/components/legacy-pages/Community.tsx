@@ -17,6 +17,7 @@ import { Link } from "react-router-dom";
 import { useTranslations } from "next-intl";
 
 export default function Community() {
+  const say = useTranslations();
   const t = useTranslations();
   return (
     <div className="p-4 md:p-8 max-w-7xl mx-auto w-full flex-1 flex flex-col gap-6 pb-16">
@@ -83,7 +84,7 @@ export default function Community() {
               <tr className="text-left border-b border-slate-200 bg-slate-50/80">
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{t("communityExtended.feature")}</th>
                 <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider text-right">{t("communityExtended.votes")}</th>
-                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">Status</th>
+                <th className="px-6 py-4 text-xs font-bold text-slate-500 uppercase tracking-wider">{say("ui.status")}</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-100">
@@ -202,16 +203,16 @@ export default function Community() {
           <div className="bg-white p-5 rounded-sm border border-slate-200 shadow-sm flex flex-col h-full hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-slate-200 shrink-0 overflow-hidden">
-                <img src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt="User Avatar" className="w-full h-full object-cover" />
+                <img src="https://i.pravatar.cc/150?u=a042581f4e29026704d" alt={say("ui.userAvatar")} className="w-full h-full object-cover" />
               </div>
               <div>
-                <p className="text-sm font-bold text-slate-900 leading-tight mb-0.5">John Okafor</p>
-                <p className="text-xs text-slate-500">2h ago in <span className="text-blue-600">Tips</span></p>
+                <p className="text-sm font-bold text-slate-900 leading-tight mb-0.5">{say("ui.johnOkafor")}</p>
+                <p className="text-xs text-slate-500">{say.rich("ui.2hAgoInTips", { c1: (chunks) => <span className="text-blue-600">{chunks}</span> })}</p>
               </div>
             </div>
             <p className="text-sm text-slate-700 mb-4 flex-1 line-clamp-3">{t("communityExtended.setupMultiView")}</p>
             <div className="relative rounded-lg overflow-hidden mb-4 aspect-video bg-slate-100 border border-slate-200">
-              <img src="https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?q=80&w=600&auto=format&fit=crop" alt="Setup" className="w-full h-full object-cover opacity-90" />
+              <img src="https://images.unsplash.com/photo-1598488035139-bdbb2231ce04?q=80&w=600&auto=format&fit=crop" alt={say("ui.setup")} className="w-full h-full object-cover opacity-90" />
             </div>
             <div className="flex items-center gap-4 text-slate-500 pt-3 border-t border-slate-100">
               <button className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">
@@ -229,11 +230,11 @@ export default function Community() {
           <div className="bg-white p-5 rounded-sm border border-slate-200 shadow-sm flex flex-col h-full hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-slate-200 shrink-0 overflow-hidden">
-                <img src="https://i.pravatar.cc/150?u=a042581f4e29026704b" alt="User Avatar" className="w-full h-full object-cover" />
+                <img src="https://i.pravatar.cc/150?u=a042581f4e29026704b" alt={say("ui.userAvatar")} className="w-full h-full object-cover" />
               </div>
               <div>
-                <p className="text-sm font-bold text-slate-900 leading-tight mb-0.5">Grace Emmanuel</p>
-                <p className="text-xs text-slate-500">5h ago in <span className="text-blue-600">Discussion</span></p>
+                <p className="text-sm font-bold text-slate-900 leading-tight mb-0.5">{say("ui.graceEmmanuel")}</p>
+                <p className="text-xs text-slate-500">{say.rich("ui.5hAgoInDiscussion", { c1: (chunks) => <span className="text-blue-600">{chunks}</span> })}</p>
               </div>
             </div>
             <p className="text-sm text-slate-700 mb-6 flex-1">{t("communityExtended.organizeMediaLibrary")}</p>
@@ -253,11 +254,11 @@ export default function Community() {
           <div className="bg-white p-5 rounded-sm border border-slate-200 shadow-sm flex flex-col h-full hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-slate-200 shrink-0 overflow-hidden">
-                <img src="https://i.pravatar.cc/150?u=a042581f4e29026704c" alt="User Avatar" className="w-full h-full object-cover" />
+                <img src="https://i.pravatar.cc/150?u=a042581f4e29026704c" alt={say("ui.userAvatar")} className="w-full h-full object-cover" />
               </div>
               <div>
-                <p className="text-sm font-bold text-slate-900 leading-tight mb-0.5">David Joshua</p>
-                <p className="text-xs text-slate-500">1d ago in <span className="text-blue-600">Tips</span></p>
+                <p className="text-sm font-bold text-slate-900 leading-tight mb-0.5">{say("ui.davidJoshua")}</p>
+                <p className="text-xs text-slate-500">{say.rich("ui.1dAgoInTips", { c1: (chunks) => <span className="text-blue-600">{chunks}</span> })}</p>
               </div>
             </div>
             <p className="text-sm text-slate-700 mb-6 flex-1">{t("communityExtended.newTranslationFeature")}</p>
@@ -277,16 +278,16 @@ export default function Community() {
           <div className="bg-white p-5 rounded-sm border border-slate-200 shadow-sm flex flex-col h-full hover:shadow-md transition-all duration-300">
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-slate-200 shrink-0 overflow-hidden">
-                <img src="https://i.pravatar.cc/150?u=a042581f4e29026704e" alt="User Avatar" className="w-full h-full object-cover" />
+                <img src="https://i.pravatar.cc/150?u=a042581f4e29026704e" alt={say("ui.userAvatar")} className="w-full h-full object-cover" />
               </div>
               <div>
-                <p className="text-sm font-bold text-slate-900 leading-tight mb-0.5">Mercy A.</p>
-                <p className="text-xs text-slate-500">1d ago in <span className="text-blue-600">Showcase</span></p>
+                <p className="text-sm font-bold text-slate-900 leading-tight mb-0.5">{say("ui.mercyA")}</p>
+                <p className="text-xs text-slate-500">{say.rich("ui.1dAgoInShowcase", { c1: (chunks) => <span className="text-blue-600">{chunks}</span> })}</p>
               </div>
             </div>
             <p className="text-sm text-slate-700 mb-4 flex-1 line-clamp-3">{t("communityExtended.newLowerThirdsSetup")}</p>
             <div className="relative rounded-lg overflow-hidden mb-4 aspect-video bg-slate-100 border border-slate-200">
-              <img src="https://images.unsplash.com/photo-1438283173091-5dbf5c5a3206?q=80&w=600&auto=format&fit=crop" alt="Setup" className="w-full h-full object-cover opacity-90" />
+              <img src="https://images.unsplash.com/photo-1438283173091-5dbf5c5a3206?q=80&w=600&auto=format&fit=crop" alt={say("ui.setup")} className="w-full h-full object-cover opacity-90" />
             </div>
             <div className="flex items-center gap-4 text-slate-500 pt-3 border-t border-slate-100">
               <button className="flex items-center gap-1.5 hover:text-blue-600 transition-colors">

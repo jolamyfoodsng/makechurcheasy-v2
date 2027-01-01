@@ -39,6 +39,7 @@ export default function DockBibleComparePassageControls({
   onRemovePassage,
   onSendToObs,
 }: Props) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const canSendToObs = compareEnabled
     && drafts.length >= 2
@@ -153,7 +154,7 @@ export default function DockBibleComparePassageControls({
                 value={draft.reference}
                 onChange={(event) => onDraftReferenceChange(draft.id, event.target.value)}
                 onFocus={() => onActiveIndexChange(index)}
-                placeholder={index === 0 ? "John 3:16" : "Hebrews 4:15"}
+                placeholder={index === 0 ? tr("ui.john316") : tr("ui.hebrews415")}
                 aria-label={t("dock.compare.referenceInput", "Passage {{number}} reference", { number: index + 1 })}
                 disabled={!compareEnabled}
               />

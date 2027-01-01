@@ -1,5 +1,7 @@
 "use client";
 
+import { useTranslations } from "next-intl";
+import type { Translate } from "@/i18n/translate";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AlertTriangle,
@@ -49,12 +51,12 @@ interface Announcement {
   expiresAt?: string | null;
 }
 
-const PREMIUM_FEATURES = [
-  "Premium OBS overlays",
-  "Worship and Bible presentation tools",
-  "Cloud media storage",
-  "More AI credits",
-  "Priority app updates",
+const PREMIUM_FEATURES = (say: Translate) => [
+  say("ui.premiumObsOverlays"),
+  say("ui.worshipAndBiblePresentationTools"),
+  say("ui.cloudMediaStorage"),
+  say("ui.moreAiCredits"),
+  say("ui.priorityAppUpdates"),
 ];
 
 // How many announcements one request may return; they are shown as pages.
@@ -133,10 +135,10 @@ function resolveLayout(announcement: Announcement): AnnouncementLayout {
 }
 
 /** The buttons to show. Announcements without a `buttons` list use the classic call to action. */
-function getButtons(announcement: Announcement): AnnouncementButton[] {
+function getButtons(say: Translate, announcement: Announcement): AnnouncementButton[] {
   if (announcement.buttons?.length) return announcement.buttons;
   if (announcement.ctaUrl) {
-    return [{ id: "cta", label: announcement.ctaLabel || "Open", url: announcement.ctaUrl, style: "primary" }];
+    return [{ id: "cta", label: announcement.ctaLabel || say("ui.open"), url: announcement.ctaUrl, style: "primary" }];
   }
   return [];
 }
@@ -152,10 +154,10 @@ function clampDiscount(value?: number | null): number | null {
   return Math.min(95, Math.max(1, Math.round(value)));
 }
 
-function offerDurationLabel(months?: number | null): string {
+function offerDurationLabel(say: Translate, months?: number | null): string {
   if (!months || months <= 0) return "limited time";
   if (months === 1) return "1 month";
-  return `${months} months`;
+  return say("ui.months", { months });
 }
 
 function formatCountdown(expiresAt?: string | null, now = Date.now()): string | null {
@@ -187,30 +189,30 @@ function useAnnouncementCountdown(expiresAt?: string | null): string | null {
   return formatCountdown(expiresAt, now);
 }
 
-function getOfferCards(announcement: Announcement, discountPercent: number) {
+function getOfferCards(say: Translate, announcement: Announcement, discountPercent: number) {
   const cycles = announcement.offerApplicableBillingCycles?.length
     ? announcement.offerApplicableBillingCycles
     : (["monthly", "yearly"] as DiscountBillingCycle[]);
-  const duration = offerDurationLabel(announcement.offerDurationMonths);
+  const duration = offerDurationLabel(say, announcement.offerDurationMonths);
 
   return [
     {
       cycle: "monthly" as DiscountBillingCycle,
-      title: "Monthly Billing",
-      meta: `Save ${discountPercent}%`,
-      body: `Discount applies for ${duration}.`,
+      title: say("ui.monthlyBilling"),
+      meta: say("ui.save", { discountPercent }),
+      body: say("ui.discountAppliesFor", { duration }),
     },
     {
       cycle: "yearly" as DiscountBillingCycle,
-      title: "Yearly Billing",
-      meta: `Save ${discountPercent}%`,
-      body: "Applies to annual plan checkout.",
+      title: say("ui.yearlyBilling"),
+      meta: say("ui.save", { discountPercent }),
+      body: say("ui.appliesToAnnualPlanCheckout"),
     },
     {
       cycle: "lifetime" as DiscountBillingCycle,
-      title: "Lifetime Access",
-      meta: `Save ${discountPercent}%`,
-      body: "One-time premium access.",
+      title: say("ui.lifetimeAccess"),
+      meta: say("ui.save", { discountPercent }),
+      body: say("ui.oneTimePremiumAccess"),
     },
   ].filter((card) => cycles.includes(card.cycle));
 }
@@ -260,17 +262,18 @@ function AnnouncementPager({
   index: number;
   onChange: (next: number) => void;
 }) {
+  const say = useTranslations();
   return (
     <div
       className="relative z-10 flex flex-none items-center gap-2.5 rounded-full border border-white/20 bg-slate-900/90 px-2.5 py-1.5 text-white shadow-xl backdrop-blur"
       role="group"
-      aria-label="Announcements"
+      aria-label={say("ui.announcements")}
     >
       <button
         type="button"
         onClick={() => onChange(index - 1)}
         disabled={index === 0}
-        aria-label="Previous announcement"
+        aria-label={say("ui.previousAnnouncement")}
         className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 disabled:opacity-35 disabled:hover:bg-transparent"
       >
         <ChevronLeft className="h-4 w-4" />
@@ -281,7 +284,7 @@ function AnnouncementPager({
             type="button"
             key={dotIndex}
             onClick={() => onChange(dotIndex)}
-            aria-label={`Announcement ${dotIndex + 1} of ${count}`}
+            aria-label={say("ui.announcementOf", { value: dotIndex + 1, count })}
             aria-current={dotIndex === index ? "true" : undefined}
             className={`h-2 rounded-full transition-all ${
               dotIndex === index ? "w-5 bg-white" : "w-2 bg-white/40 hover:bg-white/70"
@@ -296,7 +299,7 @@ function AnnouncementPager({
         type="button"
         onClick={() => onChange(index + 1)}
         disabled={index >= count - 1}
-        aria-label="Next announcement"
+        aria-label={say("ui.nextAnnouncement")}
         className="flex h-7 w-7 items-center justify-center rounded-full transition hover:bg-white/15 disabled:opacity-35 disabled:hover:bg-transparent"
       >
         <ChevronRight className="h-4 w-4" />
@@ -306,6 +309,7 @@ function AnnouncementPager({
 }
 
 export function AnnouncementModalHost() {
+  const say = useTranslations();
   const router = useRouter();
   const [{ items, index }, setPaging] = useState<{ items: Announcement[]; index: number }>({
     items: [],
@@ -449,7 +453,7 @@ export function AnnouncementModalHost() {
   }
 
   const layout: AnnouncementLayout = announcement ? resolveLayout(announcement) : "standard";
-  const buttons: AnnouncementButton[] = announcement ? getButtons(announcement) : [];
+  const buttons: AnnouncementButton[] = announcement ? getButtons(say, announcement) : [];
 
   /** Close the announcement as clicked (recording which button) and go to the destination. */
   function launchUrl(url: string, buttonId?: string) {
@@ -500,7 +504,7 @@ export function AnnouncementModalHost() {
               closeAll();
             }}
             className="absolute -top-3 -right-3 sm:top-2 sm:right-2 z-20 rounded-full bg-slate-900/90 border border-white/20 p-2 text-white shadow-xl backdrop-blur transition hover:bg-slate-800 hover:scale-110"
-            aria-label="Dismiss announcement"
+            aria-label={say("ui.dismissAnnouncement")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -517,11 +521,11 @@ export function AnnouncementModalHost() {
               }
             }}
             className="cursor-pointer overflow-hidden rounded-2xl border border-white/10 shadow-2xl transition hover:opacity-95 active:scale-[0.99] focus:outline-none"
-            title={announcement.ctaUrl ? `Open ${announcement.ctaUrl}` : "Announcement"}
+            title={announcement.ctaUrl ? say("ui.open2", { ctaUrl: announcement.ctaUrl }) : say("ui.announcement")}
           >
             <img
               src={announcement.imageUrl}
-              alt={announcement.title || "Announcement"}
+              alt={announcement.title || say("ui.announcement")}
               className={`block ${
                 paged ? "max-h-[calc(100vh-10rem)]" : "max-h-[82vh]"
               } w-auto max-w-full object-contain mx-auto rounded-2xl`}
@@ -550,7 +554,7 @@ export function AnnouncementModalHost() {
             type="button"
             onClick={() => closeAll()}
             className="absolute right-3 top-3 z-10 rounded-full border border-slate-200 bg-white p-1.5 text-slate-500 shadow-sm transition hover:bg-slate-100 hover:text-slate-800"
-            aria-label="Dismiss announcement"
+            aria-label={say("ui.dismissAnnouncement")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -565,7 +569,7 @@ export function AnnouncementModalHost() {
   }
 
   if (layout === "promo" && discountPercent) {
-    const offerCards = getOfferCards(announcement, discountPercent);
+    const offerCards = getOfferCards(say, announcement, discountPercent);
     const activeCycle =
       selectedCycle && offerCards.some((c) => c.cycle === selectedCycle)
         ? selectedCycle
@@ -573,7 +577,7 @@ export function AnnouncementModalHost() {
     const actionLabel =
       buttons[0]?.label ||
       announcement.ctaLabel ||
-      (discountPercent ? `Claim ${discountPercent}% Discount` : "Upgrade Now");
+      (discountPercent ? say("ui.claimDiscount", { discountPercent }) : say("ui.upgradeNow"));
 
     return (
       <div className={`fixed inset-0 z-[55] flex items-center justify-center p-4${overlayLayout}`}>
@@ -590,7 +594,7 @@ export function AnnouncementModalHost() {
             type="button"
             onClick={() => closeAll()}
             className="absolute right-3.5 top-3.5 z-10 rounded-full border border-slate-200 bg-white p-1.5 text-slate-400 shadow-sm transition hover:bg-slate-100 hover:text-slate-700"
-            aria-label="Dismiss announcement"
+            aria-label={say("ui.dismissAnnouncement")}
           >
             <X className="h-4 w-4" />
           </button>
@@ -609,12 +613,12 @@ export function AnnouncementModalHost() {
             <div className="flex flex-wrap items-center justify-between gap-2 pr-8">
               <span className="inline-flex items-center gap-1.5 rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-bold uppercase tracking-wider text-blue-700">
                 <Tag className="h-3 w-3" />
-                <span>{discountPercent}% OFF</span>
+                <span>{say("ui.off", { discountPercent })}</span>
               </span>
               {countdown ? (
                 <span className="inline-flex items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-2.5 py-1 text-xs font-semibold tabular-nums text-slate-600">
                   <Clock3 className="h-3.5 w-3.5 text-orange-500" />
-                  <span>Ends in {countdown}</span>
+                  <span>{say("ui.endsIn", { countdown })}</span>
                 </span>
               ) : null}
             </div>
@@ -634,14 +638,14 @@ export function AnnouncementModalHost() {
               <div className="flex items-center justify-between gap-3 rounded-xl border border-dashed border-slate-300 bg-slate-50/80 px-3.5 py-2.5">
                 <div className="flex items-center gap-2">
                   <span className="text-[11px] font-bold uppercase tracking-wider text-slate-500">
-                    Promo Code
+                    {say("ui.promoCode")}
                   </span>
                   <code className="rounded border border-slate-200 bg-white px-2 py-0.5 font-mono text-xs font-bold text-slate-900">
                     {announcement.offerCode}
                   </code>
                 </div>
                 <span className="text-xs font-medium text-emerald-600">
-                  ✓ Auto-applied at checkout
+                  {say("ui.autoAppliedAtCheckout")}
                 </span>
               </div>
             ) : null}
@@ -649,7 +653,7 @@ export function AnnouncementModalHost() {
             {offerCards.length > 0 ? (
               <div className="space-y-2">
                 <span className="text-xs font-bold uppercase tracking-wider text-slate-500">
-                  Choose billing cycle
+                  {say("ui.chooseBillingCycle")}
                 </span>
                 <div className="space-y-2">
                   {offerCards.map((card) => {
@@ -697,11 +701,11 @@ export function AnnouncementModalHost() {
             <div className="space-y-1.5 py-1">
               <div className="flex items-center gap-2 text-xs text-slate-600">
                 <CheckCircle2 className="h-3.5 w-3.5 flex-none text-emerald-600" />
-                <span>Instant unlock of all premium features</span>
+                <span>{say("ui.instantUnlockOfAllPremiumFeatures")}</span>
               </div>
               <div className="flex items-center gap-2 text-xs text-slate-600">
                 <CheckCircle2 className="h-3.5 w-3.5 flex-none text-emerald-600" />
-                <span>Cancel or switch plans anytime</span>
+                <span>{say("ui.cancelOrSwitchPlansAnytime")}</span>
               </div>
             </div>
 
@@ -719,7 +723,7 @@ export function AnnouncementModalHost() {
                 onClick={() => dismissCurrent()}
                 className="w-full text-center text-xs font-medium text-slate-500 transition hover:text-slate-800 py-1"
               >
-                Maybe later
+                {say("ui.maybeLater")}
               </button>
             </div>
           </div>
@@ -737,7 +741,7 @@ export function AnnouncementModalHost() {
           type="button"
           onClick={() => closeAll()}
           className="absolute right-4 top-4 rounded-full p-2 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-          aria-label="Dismiss announcement"
+          aria-label={say("ui.dismissAnnouncement")}
         >
           <X className="h-4 w-4" />
         </button>
@@ -747,7 +751,7 @@ export function AnnouncementModalHost() {
         <div className="px-6 pt-6">
           <div className={`inline-flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm font-medium ${accent}`}>
             <Icon className="h-4 w-4" />
-            <span>{announcement.tone === "upgrade" ? "Upgrade" : announcement.tone === "offer" ? "Offer" : "Announcement"}</span>
+            <span>{announcement.tone === "upgrade" ? say("ui.upgrade") : announcement.tone === "offer" ? say("ui.offer") : say("ui.announcement")}</span>
           </div>
           <h2 className="mt-4 text-xl font-semibold text-slate-900">{announcement.title}</h2>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-6 text-slate-600">{announcement.message}</p>
@@ -755,12 +759,11 @@ export function AnnouncementModalHost() {
 
         {announcement.offerCode ? (
           <div className="mx-6 mt-5 rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-4 py-3">
-            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">Offer code</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">{say("ui.offerCode")}</p>
             <p className="mt-1 text-sm font-semibold text-slate-900">{announcement.offerCode}</p>
             {announcement.offerDiscountPercent ? (
               <p className="mt-1 text-xs font-medium text-slate-500">
-                {announcement.offerDiscountPercent}% off
-                {announcement.offerDurationMonths ? ` for ${announcement.offerDurationMonths} month${announcement.offerDurationMonths === 1 ? "" : "s"}` : ""}
+                {say("ui.offForMonths", { percentOff: announcement.offerDiscountPercent ?? 0, months: announcement.offerDurationMonths ?? 0 }).trim()}
               </p>
             ) : null}
           </div>
@@ -772,7 +775,7 @@ export function AnnouncementModalHost() {
             onClick={() => dismissCurrent()}
             className="rounded-xl px-4 py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-100"
           >
-            Later
+            {say("ui.later")}
           </button>
           {buttons.length > 0 ? (
             buttons.map((button) => (

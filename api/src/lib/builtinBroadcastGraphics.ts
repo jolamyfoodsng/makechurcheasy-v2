@@ -918,5 +918,13 @@ export const BUILTIN_BROADCAST_GRAPHICS: BuiltinBroadcastGraphic[] = [
     "accentColor": "#4d0b80",
     "description": "Who is ministering: a textured purple bar with the title and name, a yellow label tab, the minister's cut-out photo standing on the left and your logo on the right. The bar sweeps in, the tab rises and the photo and name follow",
     "sortOrder": 112
+  },
+  {
+    "graphicId": "lt-pkg-crossover-now-ministering",
+    "name": "Crossover Now Ministering",
+    "category": "speaker",
+    "accentColor": "#ff0a50",
+    "description": "Speaker lower third in the crossover flyer style: event title block with a year dial, a cream label, and a bright bar with a handwritten title, a large name and the church logo. All text, colours and pictures can be changed.",
+    "sortOrder": 113
   }
 ];

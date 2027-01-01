@@ -10,6 +10,8 @@
  * pages the Dock sends to OBS. Ticker and clock settings are the Dock's own saved settings, so
  * a change made here is there too.
  */
+import { useTranslation } from "react-i18next";
+import i18n from "../../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Clock, Hourglass, Lock, Megaphone, Minus, Pause, Play, Plus, Square, Trash2 } from "../../components/icons/NativeIcons";
 import { HARDCODED_COUNTDOWNS } from "../../dock/tabs/DockCountdownsTab";
@@ -170,6 +172,7 @@ function isShown(mix: StudioMixLayer[], id: string): boolean {
 }
 
 export default function MinistryWorkspace({ mix, onPut, onHide, canTicker, canTime, designLimit, onUpgrade }: Props) {
+  const { t: tr } = useTranslation();
   const [tool, setToolState] = useState<Tool>(readTool);
   const setTool = (next: Tool) => {
     setToolState(next);
@@ -180,42 +183,43 @@ export default function MinistryWorkspace({ mix, onPut, onHide, canTicker, canTi
   const clockOn = isShown(mix, MINISTRY_LAYER_IDS.clock);
 
   const tabs: Array<{ id: Tool; label: string; icon: typeof Clock; on: boolean }> = [
-    { id: "ticker", label: "Ticker", icon: Megaphone, on: tickerOn },
-    { id: "countdown", label: "Countdown", icon: Hourglass, on: countdownOn },
-    { id: "clock", label: "Clock", icon: Clock, on: clockOn },
+    { id: "ticker", label: tr("ui.ticker"), icon: Megaphone, on: tickerOn },
+    { id: "countdown", label: tr("ui.countdown"), icon: Hourglass, on: countdownOn },
+    { id: "clock", label: tr("ui.clock"), icon: Clock, on: clockOn },
   ];
 
   return (
     <div className="st-min">
-      <div className="st-min__tabs" role="tablist" aria-label="Ministry tools">
+      <div className="st-min__tabs" role="tablist" aria-label={tr("ui.ministryTools")}>
         {tabs.map(({ id, label, icon: Icon, on }) => (
           <button key={id} type="button" role="tab" aria-selected={tool === id} className={tool === id ? "is-on" : ""} onClick={() => setTool(id)}>
             <Icon size={13} /> {label}
-            {on && <span className="st-min__dot" title="On the screen now" aria-label="On the screen now" />}
+            {on && <span className="st-min__dot" title={tr("ui.onTheScreenNow")} aria-label={tr("ui.onTheScreenNow")} />}
           </button>
         ))}
       </div>
       <div className="st-min__body">
         {tool === "ticker" && (canTicker
           ? <TickerTool on={tickerOn} onPut={onPut} onHide={onHide} />
-          : <Locked what="Ticker requires the Basic plan or higher" onUpgrade={onUpgrade} />)}
+          : <Locked what={i18n.t("ui.tickerRequiresTheBasicPlanOrHigher")} onUpgrade={onUpgrade} />)}
         {tool === "countdown" && (canTime
           ? <CountdownTool on={countdownOn} designLimit={designLimit} onPut={onPut} onHide={onHide} />
-          : <Locked what="Countdowns require the Basic plan or higher" onUpgrade={onUpgrade} />)}
+          : <Locked what={i18n.t("ui.countdownsRequireTheBasicPlanOrHigher")} onUpgrade={onUpgrade} />)}
         {tool === "clock" && (canTime
           ? <ClockTool on={clockOn} designLimit={designLimit} onPut={onPut} onHide={onHide} />
-          : <Locked what="The clock requires the Basic plan or higher" onUpgrade={onUpgrade} />)}
+          : <Locked what={i18n.t("ui.theClockRequiresTheBasicPlanOr")} onUpgrade={onUpgrade} />)}
       </div>
     </div>
   );
 }
 
 function Locked({ what, onUpgrade }: { what: string; onUpgrade: () => void }) {
+  const { t: tr } = useTranslation();
   return (
     <div className="st-min__locked">
       <Lock size={16} />
       <p>{what}.</p>
-      <button type="button" className="st-min__btn st-min__btn--go" onClick={onUpgrade}>See plans</button>
+      <button type="button" className="st-min__btn st-min__btn--go" onClick={onUpgrade}>{tr("ui.seePlans")}</button>
     </div>
   );
 }
@@ -229,6 +233,7 @@ interface ToolProps {
 // ── Ticker ──
 
 function TickerTool({ on, onPut, onHide }: ToolProps) {
+  const { t: tr } = useTranslation();
   const [messages, setMessages] = useState<TickerMessage[]>(loadMessages);
   const [settings, setSettings] = useState<TickerSettings>(loadTickerSettings);
   const [draft, setDraft] = useState("");
@@ -282,9 +287,9 @@ function TickerTool({ on, onPut, onHide }: ToolProps) {
   }, [option, settings, active]);
 
   const show = useCallback((pause: boolean) => {
-    if (active.length === 0) { setError("Add a message, or tick one, first."); return; }
+    if (active.length === 0) { setError(tr("ui.addAMessageOrTickOneFirst")); return; }
     const html = buildHtml(pause);
-    if (!html) { setError("No ticker theme is available."); return; }
+    if (!html) { setError(tr("ui.noTickerThemeIsAvailable")); return; }
     setError("");
     setPaused(pause);
     onPut([tickerLayer(html, settings.position, newId())]);
@@ -312,7 +317,7 @@ function TickerTool({ on, onPut, onHide }: ToolProps) {
     <div className="st-min__tool">
       <div className="st-min__grid">
         <label className="st-min__field">
-          <span>Theme</span>
+          <span>{tr("ui.theme")}</span>
           <select
             value={option?.id ?? ""}
             onChange={(e) => {
@@ -324,56 +329,56 @@ function TickerTool({ on, onPut, onHide }: ToolProps) {
           </select>
         </label>
         <label className="st-min__field">
-          <span>Heading</span>
+          <span>{tr("ui.heading")}</span>
           <input type="text" maxLength={20} value={settings.heading} onChange={(e) => changeSettings({ heading: e.target.value })} placeholder="LIVE" />
         </label>
         <label className="st-min__field">
-          <span>Speed <em>{settings.speed < 34 ? "Slow" : settings.speed < 67 ? "Medium" : "Fast"}</em></span>
+          <span>{tr("ui.speed")} <em>{settings.speed < 34 ? tr("ui.slow") : settings.speed < 67 ? tr("ui.medium") : tr("ui.fast")}</em></span>
           <input type="range" min={1} max={100} value={settings.speed} onChange={(e) => changeSettings({ speed: Number(e.target.value) })} />
         </label>
         <div className="st-min__field">
-          <span>Position</span>
-          <div className="st-min__seg" role="group" aria-label="Ticker position">
-            <button type="button" className={settings.position === "top" ? "is-on" : ""} onClick={() => changeSettings({ position: "top" })}>Top</button>
-            <button type="button" className={settings.position === "bottom" ? "is-on" : ""} onClick={() => changeSettings({ position: "bottom" })}>Bottom</button>
+          <span>{tr("ui.position")}</span>
+          <div className="st-min__seg" role="group" aria-label={tr("ui.tickerPosition")}>
+            <button type="button" className={settings.position === "top" ? "is-on" : ""} onClick={() => changeSettings({ position: "top" })}>{tr("ui.top")}</button>
+            <button type="button" className={settings.position === "bottom" ? "is-on" : ""} onClick={() => changeSettings({ position: "bottom" })}>{tr("ui.bottom")}</button>
           </div>
         </div>
         <div className="st-min__field">
-          <span>Play</span>
-          <div className="st-min__seg" role="group" aria-label="Ticker repeat">
-            <button type="button" className={!settings.loop ? "is-on" : ""} onClick={() => changeSettings({ loop: false })}>Once</button>
-            <button type="button" className={settings.loop ? "is-on" : ""} onClick={() => changeSettings({ loop: true })}>Looping</button>
+          <span>{tr("ui.play2")}</span>
+          <div className="st-min__seg" role="group" aria-label={tr("ui.tickerRepeat")}>
+            <button type="button" className={!settings.loop ? "is-on" : ""} onClick={() => changeSettings({ loop: false })}>{tr("ui.once")}</button>
+            <button type="button" className={settings.loop ? "is-on" : ""} onClick={() => changeSettings({ loop: true })}>{tr("ui.looping")}</button>
           </div>
         </div>
       </div>
 
       <div className="st-min__section">
-        <div className="st-min__label">Messages <em>{active.length} of {messages.length} on</em></div>
+        <div className="st-min__label">{tr("ui.messages")} <em>{active.length} {tr("ui.of")} {messages.length} {tr("ui.on")}</em></div>
         <textarea
           className="st-min__textarea"
           rows={2}
           maxLength={MAX_MESSAGE}
           value={draft}
-          placeholder="Type an announcement…"
+          placeholder={tr("ui.typeAnAnnouncement")}
           onChange={(e) => setDraft(e.target.value)}
           onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); addDraft(); } }}
         />
         <div className="st-min__row">
-          <div className="st-min__seg st-min__seg--case" role="group" aria-label="Change the case of the text">
+          <div className="st-min__seg st-min__seg--case" role="group" aria-label={tr("ui.changeTheCaseOfTheText")}>
             {TEXT_CASE_CONVERSIONS.map((c) => (
               <button key={c.value} type="button" title={c.hint} disabled={!draft} onClick={() => setDraft((d) => applyTextCase(d, c.value))}>{c.label}</button>
             ))}
           </div>
           <span className="st-min__count">{draft.length}/{MAX_MESSAGE}</span>
-          <button type="button" className="st-min__btn" disabled={!draft.trim()} onClick={addDraft}><Plus size={12} /> Add message</button>
+          <button type="button" className="st-min__btn" disabled={!draft.trim()} onClick={addDraft}><Plus size={12} /> {tr("ui.addMessage")}</button>
         </div>
         {messages.length === 0 ? (
-          <p className="st-min__empty">No messages yet. Add one above.</p>
+          <p className="st-min__empty">{tr("ui.noMessagesYetAddOneAbove")}</p>
         ) : (
           <ul className="st-min__list">
             {messages.map((m) => (
               <li key={m.id} className={m.active ? "" : "is-off"}>
-                <input type="checkbox" checked={m.active} aria-label="Show this message" onChange={() => changeMessages(messages.map((x) => (x.id === m.id ? { ...x, active: !x.active } : x)))} />
+                <input type="checkbox" checked={m.active} aria-label={tr("ui.showThisMessage")} onChange={() => changeMessages(messages.map((x) => (x.id === m.id ? { ...x, active: !x.active } : x)))} />
                 {editing === m.id ? (
                   <input
                     className="st-min__edit"
@@ -391,9 +396,9 @@ function TickerTool({ on, onPut, onHide }: ToolProps) {
                     }}
                   />
                 ) : (
-                  <button type="button" className="st-min__msg" title="Edit" onClick={() => setEditing(m.id)}>{m.text}</button>
+                  <button type="button" className="st-min__msg" title={tr("ui.edit3")} onClick={() => setEditing(m.id)}>{m.text}</button>
                 )}
-                <button type="button" className="st-min__icon" aria-label="Delete message" title="Delete" onClick={() => changeMessages(messages.filter((x) => x.id !== m.id))}><Trash2 size={12} /></button>
+                <button type="button" className="st-min__icon" aria-label={tr("ui.deleteMessage")} title={i18n.t("ui.delete4")} onClick={() => changeMessages(messages.filter((x) => x.id !== m.id))}><Trash2 size={12} /></button>
               </li>
             ))}
           </ul>
@@ -403,12 +408,12 @@ function TickerTool({ on, onPut, onHide }: ToolProps) {
       {error && <p className="st-min__error">{error}</p>}
       <div className="st-min__actions">
         {!on ? (
-          <button type="button" className="st-min__btn st-min__btn--go" onClick={() => show(false)} disabled={active.length === 0}><Play size={13} /> Start ticker</button>
+          <button type="button" className="st-min__btn st-min__btn--go" onClick={() => show(false)} disabled={active.length === 0}><Play size={13} /> {tr("ui.startTicker")}</button>
         ) : (
           <>
-            <button type="button" className="st-min__btn" onClick={() => show(!paused)}>{paused ? <><Play size={13} /> Resume</> : <><Pause size={13} /> Pause</>}</button>
-            <button type="button" className="st-min__btn st-min__btn--stop" onClick={() => { setPaused(false); onHide([MINISTRY_LAYER_IDS.ticker]); }}><Square size={12} /> Stop</button>
-            <span className="st-min__live">On the screen</span>
+            <button type="button" className="st-min__btn" onClick={() => show(!paused)}>{paused ? <><Play size={13} /> {tr("ui.resume")}</> : <><Pause size={13} /> {tr("ui.pause")}</>}</button>
+            <button type="button" className="st-min__btn st-min__btn--stop" onClick={() => { setPaused(false); onHide([MINISTRY_LAYER_IDS.ticker]); }}><Square size={12} /> {tr("ui.stop")}</button>
+            <span className="st-min__live">{tr("ui.onTheScreen")}</span>
           </>
         )}
       </div>
@@ -419,6 +424,7 @@ function TickerTool({ on, onPut, onHide }: ToolProps) {
 // ── Countdown ──
 
 function CountdownTool({ on, onPut, onHide, designLimit }: ToolProps & { designLimit: number }) {
+  const { t: tr } = useTranslation();
   const [saved, setSaved] = useState<CountdownConfig[]>([]);
   const designs = useMemo(() => openFirst([...saved, ...HARDCODED_COUNTDOWNS], (d) => isCountdownLocked(d, designLimit)), [saved, designLimit]);
   const [live, setLive] = useState<CountdownLive | null>(() => (on ? readCountdownLive() : null));
@@ -462,7 +468,7 @@ function CountdownTool({ on, onPut, onHide, designLimit }: ToolProps & { designL
   const start = () => {
     if (!design) return;
     const seconds = parseDuration(length);
-    if (seconds === null || seconds <= 0) { setError("Type the length as minutes, or mm:ss (for example 5 or 4:30)."); return; }
+    if (seconds === null || seconds <= 0) { setError(tr("ui.typeTheLengthAsMinutesOrMm")); return; }
     setError("");
     send(startCountdown(design.id, seconds), true, design);
   };
@@ -481,8 +487,8 @@ function CountdownTool({ on, onPut, onHide, designLimit }: ToolProps & { designL
   return (
     <div className="st-min__tool">
       <div className="st-min__section">
-        <div className="st-min__label">Design</div>
-        <div className="st-min__designs" role="listbox" aria-label="Countdown designs">
+        <div className="st-min__label">{tr("ui.design")}</div>
+        <div className="st-min__designs" role="listbox" aria-label={tr("ui.countdownDesigns")}>
           {designs.map((d) => (
             <DesignCard
               key={d.id}
@@ -495,25 +501,25 @@ function CountdownTool({ on, onPut, onHide, designLimit }: ToolProps & { designL
             />
           ))}
         </div>
-        <p className="st-min__hint">Make and edit designs in Countdowns &amp; Timers in the app; they appear here.</p>
+        <p className="st-min__hint">{tr("ui.makeAndEditDesignsInCountdownsTimers")}</p>
         <PlanLimitModal
           open={askUpgrade}
           onClose={() => setAskUpgrade(false)}
-          title="This design is locked"
+          title={tr("ui.thisDesignIsLocked")}
           message={lockedTimeDesignMessage("countdown", designLimit)}
           requiredPlan="growth"
-          benefit="Every countdown and clock design"
+          benefit={i18n.t("ui.everyCountdownAndClockDesign")}
           reason="countdown_design_locked"
         />
       </div>
 
       <div className="st-min__grid">
         <label className="st-min__field">
-          <span>Title</span>
-          <input type="text" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Service starts in" />
+          <span>{tr("ui.title")}</span>
+          <input type="text" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} placeholder={tr("ui.serviceStartsIn")} />
         </label>
         <label className="st-min__field">
-          <span>Length</span>
+          <span>{tr("ui.length")}</span>
           <input type="text" inputMode="numeric" value={length} onChange={(e) => setLength(e.target.value)} placeholder="5:00" onKeyDown={(e) => { if (e.key === "Enter") start(); }} />
         </label>
       </div>
@@ -521,28 +527,28 @@ function CountdownTool({ on, onPut, onHide, designLimit }: ToolProps & { designL
       {live && remaining !== null && (
         <div className={`st-min__readout${live.running ? "" : " is-paused"}`}>
           <strong>{formatDuration(Math.ceil(remaining))}</strong>
-          <span>{remaining <= 0 ? "Finished" : live.running ? "Running" : "Paused"} · {liveDesign?.title || "Countdown"}</span>
+          <span>{remaining <= 0 ? tr("ui.finished") : live.running ? tr("ui.running") : tr("ui.paused")} · {liveDesign?.title || tr("ui.countdown")}</span>
         </div>
       )}
 
       {error && <p className="st-min__error">{error}</p>}
       <div className="st-min__actions">
-        <button type="button" className="st-min__btn st-min__btn--go" onClick={start} disabled={!design}><Play size={13} /> {live ? "Restart" : "Start countdown"}</button>
+        <button type="button" className="st-min__btn st-min__btn--go" onClick={start} disabled={!design}><Play size={13} /> {live ? tr("ui.restart") : tr("ui.startCountdown")}</button>
         {live && (
           <>
             <button type="button" className="st-min__btn" onClick={() => change((l) => (l.running ? pauseCountdown(l) : resumeCountdown(l)))}>
-              {live.running ? <><Pause size={13} /> Pause</> : <><Play size={13} /> Resume</>}
+              {live.running ? <><Pause size={13} /> {tr("ui.pause")}</> : <><Play size={13} /> {tr("ui.resume")}</>}
             </button>
-            <button type="button" className="st-min__btn st-min__btn--stop" onClick={stop}><Square size={12} /> Stop</button>
+            <button type="button" className="st-min__btn st-min__btn--stop" onClick={stop}><Square size={12} /> {tr("ui.stop")}</button>
           </>
         )}
       </div>
       {live && (
-        <div className="st-min__row st-min__row--adjust" role="group" aria-label="Change the time left">
-          <button type="button" className="st-min__btn" onClick={() => change((l) => adjustCountdown(l, -60))}><Minus size={12} /> 1 min</button>
+        <div className="st-min__row st-min__row--adjust" role="group" aria-label={tr("ui.changeTheTimeLeft")}>
+          <button type="button" className="st-min__btn" onClick={() => change((l) => adjustCountdown(l, -60))}><Minus size={12} /> {tr("ui.1Min")}</button>
           <button type="button" className="st-min__btn" onClick={() => change((l) => adjustCountdown(l, -10))}><Minus size={12} /> 10 s</button>
           <button type="button" className="st-min__btn" onClick={() => change((l) => adjustCountdown(l, 10))}><Plus size={12} /> 10 s</button>
-          <button type="button" className="st-min__btn" onClick={() => change((l) => adjustCountdown(l, 60))}><Plus size={12} /> 1 min</button>
+          <button type="button" className="st-min__btn" onClick={() => change((l) => adjustCountdown(l, 60))}><Plus size={12} /> {tr("ui.1Min")}</button>
         </div>
       )}
     </div>
@@ -562,17 +568,18 @@ function DesignCard({ design, picked, live, now, locked, onPick }: {
   now: number;
   onPick: () => void;
 }) {
+  const { t: tr } = useTranslation();
   const seconds = live ? Math.max(0, Math.ceil(countdownRemaining(live, now))) : design.timer.durationSeconds || 0;
-  const name = design.title || design.text?.title || "Countdown";
+  const name = design.title || design.text?.title || i18n.t("ui.countdown");
   return (
-    <button type="button" role="option" aria-selected={picked} className={`st-min__card${picked ? " is-on" : ""}${live ? " is-live" : ""}`} onClick={onPick} title={locked ? `${name} (Growth plan)` : name}>
+    <button type="button" role="option" aria-selected={picked} className={`st-min__card${picked ? " is-on" : ""}${live ? " is-live" : ""}`} onClick={onPick} title={locked ? tr("ui.growthPlan", { name }) : name}>
       <span className="st-min__thumb">
         {isLayoutDesign(design) ? <LayerThumb design={design} seconds={seconds} /> : <PageThumb design={design} live={live} />}
-        {live && <span className="st-min__badge">On screen</span>}
+        {live && <span className="st-min__badge">{tr("ui.onScreen")}</span>}
       </span>
       <span className="st-min__cardfoot">
         <span>{name}</span>
-        {locked && <Lock size={12} aria-label="Locked" />}
+        {locked && <Lock size={12} aria-label={tr("ui.locked")} />}
         <em>{formatDuration(design.timer.durationSeconds || 0)}</em>
       </span>
     </button>
@@ -624,21 +631,22 @@ function PageThumb({ design, live }: { design: CountdownConfig; live: CountdownL
 // ── Clock ──
 
 const CLOCK_THEMES: Array<{ id: NonNullable<ClockSettings["theme"]>; name: string }> = [
-  { id: "digital-modern", name: "Modern digital" },
-  { id: "analog-wall", name: "Wall clock" },
-  { id: "broadcast-pill", name: "Stream pill" },
-  { id: "neon", name: "Neon" },
-  { id: "elegant", name: "Elegant gold" },
+  { id: "digital-modern", get name() { return i18n.t("ui.modernDigital"); } },
+  { id: "analog-wall", get name() { return i18n.t("ui.wallClock"); } },
+  { id: "broadcast-pill", get name() { return i18n.t("ui.streamPill"); } },
+  { id: "neon", get name() { return i18n.t("ui.neon"); } },
+  { id: "elegant", get name() { return i18n.t("ui.elegantGold"); } },
   ...CLOCK_TEMPLATES.map((template) => ({ id: template.id, name: template.name })),
 ];
 const PLACES: Array<{ id: DockTimePlacement; label: string }> = [
-  { id: "top-left", label: "Top left" },
-  { id: "top-right", label: "Top right" },
-  { id: "bottom-left", label: "Bottom left" },
-  { id: "bottom-right", label: "Bottom right" },
+  { id: "top-left", get label() { return i18n.t("ui.topLeft"); } },
+  { id: "top-right", get label() { return i18n.t("ui.topRight"); } },
+  { id: "bottom-left", get label() { return i18n.t("ui.bottomLeft"); } },
+  { id: "bottom-right", get label() { return i18n.t("ui.bottomRight"); } },
 ];
 
 function ClockTool({ on, onPut, onHide, designLimit }: ToolProps & { designLimit: number }) {
+  const { t: tr } = useTranslation();
   const [clock, setClock] = useState<ClockSettings>(() => readClockSettings(readNativeDockSetting(TIME_SETTINGS_KEY)));
   const [now, setNow] = useState(() => new Date());
 
@@ -667,58 +675,58 @@ function ClockTool({ on, onPut, onHide, designLimit }: ToolProps & { designLimit
       </div>
       <div className="st-min__grid">
         <label className="st-min__field">
-          <span>Style</span>
+          <span>{tr("ui.style")}</span>
           <select value={clock.theme} onChange={(e) => change({ theme: e.target.value as ClockSettings["theme"] })}>
             {/* The style already chosen stays usable. */}
             {CLOCK_THEMES.map((t) => {
               const locked = t.id !== clock.theme && isClockDesignLocked(t.id, designLimit);
-              return <option key={t.id} value={t.id} disabled={locked}>{locked ? `${t.name} (Growth plan)` : t.name}</option>;
+              return <option key={t.id} value={t.id} disabled={locked}>{locked ? tr("ui.growthPlan", { name: t.name }) : t.name}</option>;
             })}
           </select>
         </label>
         <div className="st-min__field">
-          <span>Size</span>
-          <div className="st-min__seg" role="group" aria-label="Clock size">
-            <button type="button" className={clock.mode === "lower-third" ? "is-on" : ""} onClick={() => change({ mode: "lower-third" })}>Corner</button>
-            <button type="button" className={clock.mode === "fullscreen" ? "is-on" : ""} onClick={() => change({ mode: "fullscreen" })}>Full screen</button>
+          <span>{tr("ui.size")}</span>
+          <div className="st-min__seg" role="group" aria-label={tr("ui.clockSize")}>
+            <button type="button" className={clock.mode === "lower-third" ? "is-on" : ""} onClick={() => change({ mode: "lower-third" })}>{tr("ui.corner")}</button>
+            <button type="button" className={clock.mode === "fullscreen" ? "is-on" : ""} onClick={() => change({ mode: "fullscreen" })}>{tr("ui.fullScreen")}</button>
           </div>
         </div>
         {clock.mode === "lower-third" && (
           <label className="st-min__field">
-            <span>Corner</span>
+            <span>{tr("ui.corner")}</span>
             <select value={clock.placement === "left" ? "bottom-left" : clock.placement === "right" ? "bottom-right" : clock.placement} onChange={(e) => change({ placement: e.target.value as DockTimePlacement })}>
               {PLACES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
             </select>
           </label>
         )}
         <label className="st-min__field">
-          <span>Colour</span>
+          <span>{tr("ui.colour")}</span>
           <input type="color" value={/^#[0-9a-f]{6}$/i.test(clock.color ?? "") ? clock.color : "#ffffff"} onChange={(e) => change({ color: e.target.value })} />
         </label>
         <label className="st-min__field">
-          <span>Label <em>optional</em></span>
-          <input type="text" maxLength={80} value={clock.label} onChange={(e) => change({ label: e.target.value })} placeholder="Service time" />
+          <span>{tr("ui.label")} <em>{tr("ui.optional")}</em></span>
+          <input type="text" maxLength={80} value={clock.label} onChange={(e) => change({ label: e.target.value })} placeholder={tr("ui.serviceTime")} />
         </label>
         <div className="st-min__field">
-          <span>Format</span>
-          <div className="st-min__seg" role="group" aria-label="Clock format">
-            <button type="button" className={clock.hour12 ? "is-on" : ""} onClick={() => change({ hour12: true })}>12-hour</button>
-            <button type="button" className={!clock.hour12 ? "is-on" : ""} onClick={() => change({ hour12: false })}>24-hour</button>
+          <span>{tr("ui.format")}</span>
+          <div className="st-min__seg" role="group" aria-label={tr("ui.clockFormat")}>
+            <button type="button" className={clock.hour12 ? "is-on" : ""} onClick={() => change({ hour12: true })}>{tr("ui.12Hour")}</button>
+            <button type="button" className={!clock.hour12 ? "is-on" : ""} onClick={() => change({ hour12: false })}>{tr("ui.24Hour")}</button>
           </div>
         </div>
       </div>
       <div className="st-min__checks">
-        <label><input type="checkbox" checked={clock.showSeconds} onChange={(e) => change({ showSeconds: e.target.checked })} /> Seconds</label>
-        <label><input type="checkbox" checked={clock.showDate} onChange={(e) => change({ showDate: e.target.checked })} /> Date</label>
-        <label><input type="checkbox" checked={clock.transparentBg === false} onChange={(e) => change({ transparentBg: !e.target.checked })} /> Card behind</label>
+        <label><input type="checkbox" checked={clock.showSeconds} onChange={(e) => change({ showSeconds: e.target.checked })} /> {tr("ui.seconds")}</label>
+        <label><input type="checkbox" checked={clock.showDate} onChange={(e) => change({ showDate: e.target.checked })} /> {tr("ui.date")}</label>
+        <label><input type="checkbox" checked={clock.transparentBg === false} onChange={(e) => change({ transparentBg: !e.target.checked })} /> {tr("ui.cardBehind")}</label>
       </div>
       <div className="st-min__actions">
         {!on ? (
-          <button type="button" className="st-min__btn st-min__btn--go" onClick={() => onPut([clockLayer(clock)])}><Play size={13} /> Show clock</button>
+          <button type="button" className="st-min__btn st-min__btn--go" onClick={() => onPut([clockLayer(clock)])}><Play size={13} /> {tr("ui.showClock")}</button>
         ) : (
           <>
-            <button type="button" className="st-min__btn st-min__btn--stop" onClick={() => onHide([MINISTRY_LAYER_IDS.clock])}><Square size={12} /> Hide clock</button>
-            <span className="st-min__live">On the screen</span>
+            <button type="button" className="st-min__btn st-min__btn--stop" onClick={() => onHide([MINISTRY_LAYER_IDS.clock])}><Square size={12} /> {tr("ui.hideClock")}</button>
+            <span className="st-min__live">{tr("ui.onTheScreen")}</span>
           </>
         )}
       </div>

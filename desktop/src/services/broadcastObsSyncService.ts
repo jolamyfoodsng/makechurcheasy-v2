@@ -6,6 +6,7 @@
  * user-friendly progress and error messages without obscure technical jargon.
  */
 
+import i18n from "../i18n";
 import { dockObsClient } from "../dock/dockObsClient";
 import { ADMIN_FEATURE_OFF_MESSAGES, isAdminFeatureEnabled } from "./desktopConfig";
 import {
@@ -93,7 +94,7 @@ export async function syncChannelToObs(
     return {
       success: false,
       connectedFirst: false,
-      message: `Stream key for "${channel.name}" is empty. Please enter your stream key first.`,
+      message: i18n.t("ui.streamKeyForIsEmptyPleaseEnter", { name: channel.name }),
     };
   }
 
@@ -103,7 +104,7 @@ export async function syncChannelToObs(
       success: false,
       connectedFirst: false,
       message:
-        "Could not connect to OBS Studio. Please make sure OBS Studio is open on this computer with WebSocket enabled (in OBS: Tools → WebSocket Server Settings), then try again.",
+        i18n.t("ui.couldNotConnectToObsStudioPlease"),
     };
   }
 
@@ -111,7 +112,7 @@ export async function syncChannelToObs(
     const current = getMultistreamTarget();
     const alreadyThere = current?.mode === "direct" && current.channelIds.length === 1 && current.channelIds[0] === channel.id;
     return alreadyThere
-      ? { success: true, connectedFirst: connResult.reconnected, mode: "direct", message: `Already live on ${channel.name}.` }
+      ? { success: true, connectedFirst: connResult.reconnected, mode: "direct", message: i18n.t("ui.alreadyLiveOn", { name: channel.name }) }
       : { success: false, connectedFirst: connResult.reconnected, errorCode: "LIVE", message: LIVE_SWITCH_BLOCKED };
   }
 
@@ -148,8 +149,8 @@ export async function syncChannelToObs(
       connectedFirst: connResult.reconnected,
       mode: "direct",
       message: connResult.reconnected
-        ? `Connected to OBS! Stream settings updated for ${targetLabel}.`
-        : `Synced stream settings to OBS for ${targetLabel}!`,
+        ? i18n.t("ui.connectedToObsStreamSettingsUpdatedFor", { targetLabel })
+        : i18n.t("ui.syncedStreamSettingsToObsFor", { targetLabel }),
     };
   } catch (err: unknown) {
     console.error("[BroadcastObsSync] Failed to set stream service in OBS:", err);
@@ -157,7 +158,7 @@ export async function syncChannelToObs(
       success: false,
       connectedFirst: connResult.reconnected,
       message:
-        "Connected to OBS, but could not update stream settings. Please check OBS settings and try again.",
+        i18n.t("ui.connectedToObsButCouldNotUpdate"),
     };
   }
 }
@@ -238,16 +239,16 @@ async function requestCloudSync(profile: BroadcastPersonProfile, channels: Broad
 function fallbackReason(code: string | undefined, serverMessage?: string): string {
   switch (code) {
     case "PLAN_REQUIRED":
-      return "Multi-streaming is included in Basic, Growth and Pro plans.";
+      return i18n.t("ui.multiStreamingIsIncludedInBasicGrowth");
     case "QUOTA_EXHAUSTED":
-      return serverMessage || "This month's multi-stream hours are used up.";
+      return serverMessage || i18n.t("ui.thisMonthSMultiStreamHoursAre2");
     case "NOT_SIGNED_IN":
-      return "Sign in to Make Church Eazy to multi-stream.";
+      return i18n.t("ui.signInToMakechurcheazyToMultiStream");
     case "STREAM_NOT_ENABLED":
     case "MISSING_TOKEN":
-      return "Multi-streaming is not available right now.";
+      return i18n.t("ui.multiStreamingIsNotAvailableRightNow");
     default:
-      return "The cloud broadcasting engine could not be reached.";
+      return i18n.t("ui.theCloudBroadcastingEngineCouldNotBe");
   }
 }
 
@@ -273,13 +274,13 @@ export async function syncProfileToObs(
   if (deliveryChannels.length === 0) {
     const withKeys = profile.channels.filter((ch) => ch.streamKey.trim());
     if (withKeys.length > 0) {
-      return { success: false, connectedFirst: false, errorCode: "NO_ACTIVE_CHANNELS", message: `All destinations for ${label} are switched off. Turn on at least one destination.` };
+      return { success: false, connectedFirst: false, errorCode: "NO_ACTIVE_CHANNELS", message: i18n.t("ui.allDestinationsForAreSwitchedOffTurn", { label }) };
     }
     const firstChannel = profile.channels[0];
     if (firstChannel) {
-      return { success: false, connectedFirst: false, errorCode: "NO_STREAM_KEY", message: `Stream key for "${firstChannel.name}" is empty. Please enter your stream key first.` };
+      return { success: false, connectedFirst: false, errorCode: "NO_STREAM_KEY", message: i18n.t("ui.streamKeyForIsEmptyPleaseEnter", { name: firstChannel.name }) };
     }
-    return { success: false, connectedFirst: false, errorCode: "NO_CHANNELS", message: `No broadcast channels saved for ${label}. Please add a channel first.` };
+    return { success: false, connectedFirst: false, errorCode: "NO_CHANNELS", message: i18n.t("ui.noBroadcastChannelsSavedForPleaseAdd", { label }) };
   }
 
   const fingerprint = destinationsFingerprint(deliveryChannels);
@@ -289,8 +290,8 @@ export async function syncProfileToObs(
     const primary = pickPrimaryChannel(profile, deliveryChannels);
     const res = await syncChannelToObs(primary, label, client, profile.id);
     const destinations: DestinationStatus[] = deliveryChannels.map((ch) => ch.id === primary.id
-      ? { id: ch.id, name: ch.name, platform: ch.platform, ok: res.success, ...(res.success ? {} : { reason: "OBS could not be updated." }) }
-      : { id: ch.id, name: ch.name, platform: ch.platform, ok: false, reason: note || "Not included in this broadcast." });
+      ? { id: ch.id, name: ch.name, platform: ch.platform, ok: res.success, ...(res.success ? {} : { reason: i18n.t("ui.obsCouldNotBeUpdated") }) }
+      : { id: ch.id, name: ch.name, platform: ch.platform, ok: false, reason: note || i18n.t("ui.notIncludedInThisBroadcast") });
     if (res.success) {
       setMultistreamTarget({
         mode: "direct",
@@ -311,7 +312,7 @@ export async function syncProfileToObs(
       errorCode: res.success ? errorCode : res.errorCode,
       quota,
       destinations,
-      message: res.success ? `${note} OBS will stream to ${primary.name} only.` : res.message,
+      message: res.success ? i18n.t("ui.obsWillStreamToOnly", { note, name: primary.name }) : res.message,
     };
   };
 
@@ -356,7 +357,7 @@ export async function syncProfileToObs(
         await client.setStreamServiceSettings("rtmp_custom", { server: ingestUrl, key: streamKey, use_auth: false });
       } catch (err) {
         console.error("[BroadcastObsSync] Failed to set cloud stream service in OBS:", err);
-        return { success: false, connectedFirst: connResult.reconnected, errorCode: "OBS_UPDATE_FAILED", destinations, message: "Connected to OBS, but could not update stream settings. Please check OBS settings and try again." };
+        return { success: false, connectedFirst: connResult.reconnected, errorCode: "OBS_UPDATE_FAILED", destinations, message: i18n.t("ui.connectedToObsButCouldNotUpdate") };
       }
     }
     setMultistreamTarget({
@@ -386,10 +387,10 @@ export async function syncProfileToObs(
     if (failed.length > 0) {
       void reportMultistreamError({ stage: "cloud_outputs", code: "SOME_DESTINATIONS_FAILED", message: `${failed.length} destination(s) could not be added.`, profileName: label, channels: failed.map((f) => ({ name: f.name, platform: f.platform })) });
     }
-    const prefix = liveCloudSameProfile ? "Destinations updated while live" : `Multi-streaming ready for ${label}`;
+    const prefix = liveCloudSameProfile ? i18n.t("ui.destinationsUpdatedWhileLive") : i18n.t("ui.multiStreamingReadyFor", { label });
     const message = failed.length === 0
-      ? `${prefix}: ${ok.length} destinations (${ok.map((r) => r.name).join(", ")}).`
-      : `${prefix}: ${ok.length} of ${results.length} destinations. Not included: ${failed.map((f) => f.name).join(", ")}.`;
+      ? i18n.t("ui.destinations", { prefix, number: ok.length, value: ok.map((r) => r.name).join(", ") })
+      : i18n.t("ui.ofDestinationsNotIncluded", { prefix, number: ok.length, number2: results.length, value: failed.map((f) => f.name).join(", ") });
     return applyCloud(ingestUrl, data.streamKey, results, message, failed.length > 0, data.quota);
   }
 
@@ -398,16 +399,16 @@ export async function syncProfileToObs(
 
   // Live and the engine said no: leave OBS alone, the current broadcast keeps going.
   if (liveCloudSameProfile) {
-    return { success: false, connectedFirst: connResult.reconnected, errorCode: code, quota: data?.quota, message: `${data?.message || fallbackReason(code)} Your live stream is unchanged.` };
+    return { success: false, connectedFirst: connResult.reconnected, errorCode: code, quota: data?.quota, message: i18n.t("ui.yourLiveStreamIsUnchanged", { value: data?.message || fallbackReason(code) }) };
   }
 
   // 2b. Problems with the destinations themselves: tell the user, leave OBS alone.
   if (code === "NO_OUTPUTS" || code === "NO_ACTIVE_CHANNELS" || code === "TOO_MANY_PROFILES" || code === "INVALID_PAYLOAD") {
     const results: DestinationStatus[] = deliveryChannels.map((ch) => {
       const r = data?.results?.find((x) => x.id === ch.id);
-      return { id: ch.id, name: ch.name, platform: ch.platform, ok: false, reason: r?.reason || "Could not be added." };
+      return { id: ch.id, name: ch.name, platform: ch.platform, ok: false, reason: r?.reason || i18n.t("ui.couldNotBeAdded") };
     });
-    return { success: false, connectedFirst: connResult.reconnected, errorCode: code, destinations: results, message: data?.message || "None of the destinations could be added. Check the stream keys and server addresses." };
+    return { success: false, connectedFirst: connResult.reconnected, errorCode: code, destinations: results, message: data?.message || i18n.t("ui.noneOfTheDestinationsCouldBeAdded") };
   }
 
   // 2c. Account decisions (plan / hours / sign-in / not available): main destination only.
@@ -423,7 +424,7 @@ export async function syncProfileToObs(
       cached.ingestUrl,
       cached.streamKey,
       results,
-      `Could not reach the cloud broadcasting engine, so the last working multi-stream setup for ${label} was used (${results.length} destinations).`,
+      i18n.t("ui.couldNotReachTheCloudBroadcastingEngine", { label, number: results.length }),
       true,
     );
   }

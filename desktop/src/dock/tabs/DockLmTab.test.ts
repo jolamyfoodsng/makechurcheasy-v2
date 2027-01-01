@@ -255,7 +255,7 @@ describe("DockLmTab settings helpers", () => {
   it("keeps speech startup cancellable while slow native mic startup is pending", () => {
     expect(lmDockServiceSource).toContain("void this.scriptureEngine.preload()");
     expect(lmDockServiceSource).toContain("MIC_START_TIMEOUT_MS");
-    expect(lmDockServiceSource).toContain("Microphone start timed out.");
+    expect(lmDockServiceSource).toContain('"ui.microphoneStartTimedOutCheckMicrophonePermission"');
 
     expect(dockLmTabSource).toContain('"Cancel start"');
     expect(dockLmTabSource).not.toContain('disabled={lmStatus === "connecting" || lmStatus === "requesting-mic"}');

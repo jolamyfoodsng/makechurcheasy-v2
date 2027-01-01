@@ -19,6 +19,7 @@
  * so dialogs follow dark / light mode and the accent chosen in Settings → Appearance.
  * Buttons: ghost, primary, danger, dangerGhost. Put the safe / cancel button first.
  */
+import { useTranslation } from "react-i18next";
 import { useId } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -214,6 +215,7 @@ export function ModalCodeRow({
   copied?: boolean;
   onCopy?: () => void;
 }) {
+  const { t: tr } = useTranslation();
   return (
     <div className="mce-modal__code">
       <div className="mce-modal__code-copy">
@@ -223,7 +225,7 @@ export function ModalCodeRow({
       </div>
       {onCopy ? (
         <button type="button" className="mce-modal__code-btn" onClick={onCopy}>
-          {copied ? "Copied" : "Copy"}
+          {copied ? tr("ui.copied") : tr("ui.copy2")}
         </button>
       ) : null}
     </div>

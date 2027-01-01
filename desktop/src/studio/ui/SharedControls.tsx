@@ -6,6 +6,7 @@
  *   Words   (the card above) on / off.
  * Nothing goes on the screen until Send to Screen (or Straight to screen is on).
  */
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { CameraOff, RefreshCw, Video } from "../../components/icons/NativeIcons";
 import type { StudioCameraApi } from "../useStudioCamera";
@@ -37,6 +38,7 @@ async function openCameraSettings(): Promise<void> {
 
 /** A small live picture of the chosen camera; when it is off, a tile that turns it on. */
 function Preview({ stream, on, onTurnOn }: { stream: MediaStream | null; on: boolean; onTurnOn: () => void }) {
+  const { t: tr } = useTranslation();
   const ref = useRef<HTMLVideoElement>(null);
   useEffect(() => {
     const el = ref.current;
@@ -46,19 +48,20 @@ function Preview({ stream, on, onTurnOn }: { stream: MediaStream | null; on: boo
   }, [stream]);
   if (stream && on) {
     return (
-      <div className="st-cm__stage is-on" role="img" aria-label="Camera picture">
+      <div className="st-cm__stage is-on" role="img" aria-label={tr("ui.cameraPicture")}>
         <video ref={ref} muted playsInline />
       </div>
     );
   }
   return (
-    <button type="button" className="st-cm__stage st-cm__stage--off" onClick={onTurnOn} title="Camera is off. Click to turn it on." aria-label="Camera is off. Turn on camera">
+    <button type="button" className="st-cm__stage st-cm__stage--off" onClick={onTurnOn} title={tr("ui.cameraIsOffClickToTurnIt")} aria-label={tr("ui.cameraIsOffTurnOnCamera")}>
       <CameraOff size={18} aria-hidden="true" />
     </button>
   );
 }
 
 export default function SharedControls(props: CameraCardProps) {
+  const { t: tr } = useTranslation();
   const { camera } = props;
   const [refreshing, setRefreshing] = useState(false);
   const cameraOn = camera.enabled && camera.layout !== "hidden";
@@ -76,9 +79,9 @@ export default function SharedControls(props: CameraCardProps) {
   };
 
   return (
-    <section className="st-lo__mini st-camcard" aria-label="Camera">
+    <section className="st-lo__mini st-camcard" aria-label={tr("ui.camera3")}>
       <div className="st-lo__minihead">
-        <strong><Video size={15} /> Camera</strong>
+        <strong><Video size={15} /> {tr("ui.camera3")}</strong>
         <Preview stream={camera.stream} on={cameraOn} onTurnOn={() => props.onCamera(true)} />
       </div>
       <div className="st-cm__row">
@@ -87,13 +90,13 @@ export default function SharedControls(props: CameraCardProps) {
           value={camera.deviceId}
           onChange={(e) => camera.setDeviceId(e.target.value)}
           disabled={camera.devices.length === 0}
-          aria-label="Which camera"
-          title={camera.ndiNote ? `Which camera. ${camera.ndiNote}` : "Which camera (cameras on this computer and NDI sources on the network)"}
+          aria-label={tr("ui.whichCamera")}
+          title={camera.ndiNote ? tr("ui.whichCamera2", { ndiNote: camera.ndiNote }) : tr("ui.whichCameraCamerasOnThisComputerAnd")}
         >
-          {camera.devices.length === 0 && <option value="">No camera found</option>}
+          {camera.devices.length === 0 && <option value="">{tr("ui.noCameraFound")}</option>}
           {camera.devices.filter((d) => !isNdiId(d.id)).map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
           {camera.devices.some((d) => isNdiId(d.id)) && (
-            <optgroup label="NDI sources on the network">
+            <optgroup label={tr("ui.ndiSourcesOnTheNetwork")}>
               {camera.devices.filter((d) => isNdiId(d.id)).map((d) => <option key={d.id} value={d.id}>{d.label}</option>)}
             </optgroup>
           )}
@@ -103,8 +106,8 @@ export default function SharedControls(props: CameraCardProps) {
           className="st-iconbtn st-iconbtn--sm st-cm__refresh"
           onClick={() => void refreshCameras()}
           disabled={refreshing}
-          aria-label="Refresh camera list"
-          title={refreshing ? "Refreshing camera list…" : "Refresh camera list"}
+          aria-label={tr("ui.refreshCameraList")}
+          title={refreshing ? tr("ui.refreshingCameraList") : tr("ui.refreshCameraList")}
           aria-busy={refreshing}
         >
           <RefreshCw size={14} className={refreshing ? "st-spin" : undefined} />
@@ -114,17 +117,17 @@ export default function SharedControls(props: CameraCardProps) {
           className={`st-cm__btn st-cm__toggle${cameraOn ? " is-on" : " is-off"}`}
           onClick={() => props.onCamera(!cameraOn)}
           aria-pressed={cameraOn}
-          title={cameraOn ? "Hide Camera: take the camera off the screen. The words stay as they are." : "Show Camera: put the camera on the screen. The words stay as they are."}
+          title={cameraOn ? tr("ui.hideCameraTakeTheCameraOffThe") : tr("ui.showCameraPutTheCameraOnThe")}
         >
-          {cameraOn ? <CameraOff size={16} /> : <Video size={16} />} <span>{cameraOn ? "Hide" : "Show"}</span>
+          {cameraOn ? <CameraOff size={16} /> : <Video size={16} />} <span>{cameraOn ? tr("ui.hide") : tr("ui.show")}</span>
         </button>}
       </div>
       {camera.error && (
         <div className="st-lay__err" role="status">
           <span>{camera.error}</span>
           <span className="st-lay__errbtns">
-            <button type="button" className="st-lay__btn st-lay__btn--main" onClick={() => void camera.requestAccess()}>Allow camera</button>
-            {camera.denied && <button type="button" className="st-lay__btn" onClick={() => void openCameraSettings()}>Open camera settings</button>}
+            <button type="button" className="st-lay__btn st-lay__btn--main" onClick={() => void camera.requestAccess()}>{tr("ui.allowCamera")}</button>
+            {camera.denied && <button type="button" className="st-lay__btn" onClick={() => void openCameraSettings()}>{tr("ui.openCameraSettings")}</button>}
           </span>
         </div>
       )}

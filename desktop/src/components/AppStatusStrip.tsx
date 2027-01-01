@@ -47,6 +47,7 @@ function readIsFreePlan(): boolean {
 }
 
 export default function AppStatusStrip() {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const { pathname } = useLocation();
   const onDashboard = pathname === "/" || pathname === "";
@@ -83,7 +84,7 @@ export default function AppStatusStrip() {
     } catch (err) {
       console.error("[AppStatusStrip] In-app update failed:", err);
       setPhase("idle");
-      setUpdateError(err instanceof Error ? err.message : "The update could not be installed.");
+      setUpdateError(err instanceof Error ? err.message : tr("ui.theUpdateCouldNotBeInstalled"));
     }
   }, []);
 
@@ -171,7 +172,7 @@ export default function AppStatusStrip() {
                 title={whatsapp.label}
               >
                 <MessageCircle size={13} aria-hidden="true" />
-                WhatsApp
+                {tr("ui.whatsapp")}
               </a>
             )}
           </div>
@@ -195,17 +196,17 @@ export default function AppStatusStrip() {
               type="button"
               className="app-status-strip__label app-status-strip__label--button"
               onClick={() => updateDownloadManager.openModal()}
-              title="Show update details"
+              title={tr("ui.showUpdateDetails")}
             >
-              {optionalStatus === "available" && `Update available${optionalVersion ? ` · ${optionalVersion}` : ""}`}
+              {optionalStatus === "available" && `${tr("ui.updateAvailableShort")}${optionalVersion ? ` · ${optionalVersion}` : ""}`}
               {optionalStatus === "downloading" &&
                 (optional.progress.percent > 0
-                  ? `Downloading update ${optional.progress.percent}%`
-                  : "Downloading update…")}
-              {optionalStatus === "ready" && `${optionalVersion || "Update"} ready`}
-              {optionalStatus === "installing" && "Installing update…"}
-              {optionalStatus === "relaunching" && "Restarting…"}
-              {optionalStatus === "error" && "Update failed"}
+                  ? tr("ui.downloadingUpdate", { percent: optional.progress.percent })
+                  : tr("ui.downloadingUpdate2"))}
+              {optionalStatus === "ready" && tr("ui.ready", { value: optionalVersion || tr("ui.update") })}
+              {optionalStatus === "installing" && tr("ui.installingUpdate")}
+              {optionalStatus === "relaunching" && tr("ui.restarting")}
+              {optionalStatus === "error" && tr("ui.updateFailed")}
             </button>
             {(optionalStatus === "available" || optionalStatus === "ready" || optionalStatus === "error") && (
               <button
@@ -218,11 +219,11 @@ export default function AppStatusStrip() {
                 }}
                 title={
                   optionalStatus === "ready"
-                    ? "Restart MakeChurchEazy to finish updating"
-                    : `Update to ${optionalVersion || "the latest version"}`
+                    ? tr("ui.restartMakechurcheazyToFinishUpdating")
+                    : tr("ui.updateTo", { value: optionalVersion || tr("ui.theLatestVersion") })
                 }
               >
-                {optionalStatus === "ready" ? "Restart" : optionalStatus === "error" ? "Try again" : "Update"}
+                {optionalStatus === "ready" ? tr("ui.restart") : optionalStatus === "error" ? tr("ui.tryAgain") : tr("ui.update")}
               </button>
             )}
           </div>
@@ -238,12 +239,12 @@ export default function AppStatusStrip() {
               type="button"
               className="app-status-strip__label app-status-strip__label--button"
               onClick={() => requestForcedUpdateModal()}
-              title={updateError ?? "Show update details"}
+              title={updateError ?? tr("ui.showUpdateDetails")}
             >
               {updateError
-                ? "Update failed"
+                ? tr("ui.updateFailed")
                 : isEmergency
-                  ? `Maintenance in ${formatTimeLeft(live.hoursRemaining).replace(" left", "")}`
+                  ? tr("ui.maintenanceIn", { value: formatTimeLeft(live.hoursRemaining).replace(" left", "") })
                   : formatTimeLeft(live.hoursRemaining)}
             </button>
             {!isEmergency && forced && (
@@ -252,12 +253,12 @@ export default function AppStatusStrip() {
                 className="app-status-strip__action app-status-strip__action--update"
                 disabled={phase !== "idle"}
                 onClick={() => void startUpdate(forced.downloadUrl)}
-                title={`Update to v${forced.requiredVersion || "the latest version"}`}
+                title={tr("ui.updateToV", { value: forced.requiredVersion || tr("ui.theLatestVersion") })}
               >
-                {phase === "idle" && (updateError ? "Try again" : "Update now")}
-                {phase === "downloading" && (percent > 0 ? `Downloading ${percent}%` : "Downloading…")}
-                {phase === "installing" && "Installing…"}
-                {phase === "relaunching" && "Restarting…"}
+                {phase === "idle" && (updateError ? tr("ui.tryAgain") : tr("ui.updateNow"))}
+                {phase === "downloading" && (percent > 0 ? tr("ui.downloading", { percent }) : tr("ui.downloading2"))}
+                {phase === "installing" && tr("ui.installing")}
+                {phase === "relaunching" && tr("ui.restarting")}
               </button>
             )}
           </div>

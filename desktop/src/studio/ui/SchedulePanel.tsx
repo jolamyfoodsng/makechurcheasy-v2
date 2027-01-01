@@ -2,6 +2,7 @@
  * SchedulePanel.tsx — today's service order on the right. Click an item to open it.
  * It reads the same schedule the Dock and the planner use.
  */
+import { uiLocale } from "../../i18n/uiLocale";
 import { useCallback, useEffect, useState } from "react";
 import { Check } from "../../components/icons/NativeIcons";
 import { DOCK_SCHEDULE_CHANGED_EVENT, getOrCreateActiveSchedule } from "../../dock/dockScheduleService";
@@ -24,7 +25,7 @@ function readPlan(): ServicePlan | null {
 function formatDate(value: string): string {
   const date = new Date(`${value}T12:00:00`);
   if (Number.isNaN(date.getTime())) return value;
-  return date.toLocaleDateString(undefined, { weekday: "short", day: "numeric", month: "short", year: "numeric" });
+  return date.toLocaleDateString(uiLocale(), { weekday: "short", day: "numeric", month: "short", year: "numeric" });
 }
 
 const TYPE_LABEL: Record<ServicePlanItem["type"], string> = {

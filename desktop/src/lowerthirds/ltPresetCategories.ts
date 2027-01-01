@@ -8,6 +8,7 @@
  *   - Social-media platform definitions (for the Connect category)
  */
 
+import i18n from "../i18n";
 import type { LowerThirdTheme } from "./types";
 import { LT_THEMES } from "./themes";
 
@@ -69,8 +70,8 @@ export const LT_SOCIAL_PLATFORMS: LTSocialPlatform[] = [
   { id: "youtube", label: "YouTube", iconClass: "fab fa-youtube", color: "#FF0000", placeholder: "@yourchurch" },
   { id: "x", label: "X (Twitter)", iconClass: "fab fa-x-twitter", color: "#000000", placeholder: "@yourchurch" },
   { id: "tiktok", label: "TikTok", iconClass: "fab fa-tiktok", color: "#00F2EA", placeholder: "@yourchurch" },
-  { id: "threads", label: "Threads", iconClass: "fab fa-threads", color: "#000000", placeholder: "@yourchurch" },
-  { id: "website", label: "Website", iconClass: "fas fa-globe", color: "#6366F1", placeholder: "www.yourchurch.com" },
+  { id: "threads", get label() { return i18n.t("ui.threads"); }, iconClass: "fab fa-threads", color: "#000000", placeholder: "@yourchurch" },
+  { id: "website", get label() { return i18n.t("ui.website"); }, iconClass: "fas fa-globe", color: "#6366F1", placeholder: "www.yourchurch.com" },
 ];
 
 // ---------------------------------------------------------------------------
@@ -100,8 +101,8 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
   // ── SERMON ──
   {
     id: "sermon",
-    label: "Sermon Title",
-    description: "Sermon points, series titles & scripture",
+    get label() { return i18n.t("ui.sermonTitle"); },
+    get description() { return i18n.t("ui.sermonPointsSeriesTitlesScripture"); },
     icon: "menu_book",
     color: "#C8102E",
     themeTags: ["sermon", "point", "scripture", "verse", "bible", "quote", "keyword"],
@@ -123,10 +124,10 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
       "lt-405-core-sermon-title-crimson-edge",
     ],
     fields: [
-      { key: "title", label: "Sermon Title", type: "text", placeholder: "e.g. The Cost of Discipleship", required: true },
-      { key: "series", label: "Series Name", type: "text", placeholder: "e.g. Faith Forward" },
-      { key: "scripture", label: "Scripture Reference", type: "text", placeholder: "e.g. Luke 14:27" },
-      { key: "pointLabel", label: "Point Label", type: "text", placeholder: "e.g. Point 01" },
+      { key: "title", get label() { return i18n.t("ui.sermonTitle"); }, type: "text", placeholder: "e.g. The Cost of Discipleship", required: true },
+      { key: "series", get label() { return i18n.t("ui.seriesName"); }, type: "text", placeholder: "e.g. Faith Forward" },
+      { key: "scripture", get label() { return i18n.t("ui.scriptureReference"); }, type: "text", placeholder: "e.g. Luke 14:27" },
+      { key: "pointLabel", get label() { return i18n.t("ui.pointLabel"); }, type: "text", placeholder: "e.g. Point 01" },
     ],
     defaultThemeId: "lt-128-modern-sermon-point",
   },
@@ -134,8 +135,8 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
   // ── EVENT ──
   {
     id: "event",
-    label: "Event",
-    description: "Event announcements with date & location",
+    get label() { return i18n.t("ui.event"); },
+    get description() { return i18n.t("ui.eventAnnouncementsWithDateLocation"); },
     icon: "event",
     color: "#6366F1",
     themeTags: ["event", "card", "banner", "announcement", "date", "celebration"],
@@ -153,16 +154,16 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
       "lt-415-core-event-crimson-edge",
     ],
     fields: [
-      { key: "title", label: "Event Title", type: "text", placeholder: "e.g. Youth Conference 2026", required: true },
+      { key: "title", get label() { return i18n.t("ui.eventTitle"); }, type: "text", placeholder: "e.g. Youth Conference 2026", required: true },
       { key: "date", label: "Date / Time", type: "text", placeholder: "e.g. March 15, 2026 • 6:00 PM" },
-      { key: "location", label: "Location", type: "text", placeholder: "e.g. Main Auditorium or Online" },
-      { key: "cta", label: "Call to Action", type: "select", options: [
-        { label: "None", value: "" },
-        { label: "Register Now", value: "Register Now" },
-        { label: "Join Us", value: "Join Us" },
-        { label: "Don't Miss It", value: "Don't Miss It" },
-        { label: "Sign Up Today", value: "Sign Up Today" },
-        { label: "Learn More", value: "Learn More" },
+      { key: "location", get label() { return i18n.t("ui.location"); }, type: "text", placeholder: "e.g. Main Auditorium or Online" },
+      { key: "cta", get label() { return i18n.t("ui.callToAction"); }, type: "select", options: [
+        { get label() { return i18n.t("ui.none"); }, value: "" },
+        { get label() { return i18n.t("ui.registerNow"); }, get value() { return i18n.t("ui.registerNow"); } },
+        { get label() { return i18n.t("ui.joinUs"); }, get value() { return i18n.t("ui.joinUs"); } },
+        { get label() { return i18n.t("ui.donTMissIt"); }, get value() { return i18n.t("ui.donTMissIt"); } },
+        { get label() { return i18n.t("ui.signUpToday"); }, get value() { return i18n.t("ui.signUpToday"); } },
+        { get label() { return i18n.t("ui.learnMore"); }, get value() { return i18n.t("ui.learnMore"); } },
       ], defaultValue: "" },
     ],
     defaultThemeId: "lt-130-modern-event-date-block",
@@ -171,8 +172,8 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
   // ── EVENT HIGHLIGHT ──
   {
     id: "event-highlight",
-    label: "Event Highlight",
-    description: "Featured moments & special highlights",
+    get label() { return i18n.t("ui.eventHighlight"); },
+    get description() { return i18n.t("ui.featuredMomentsSpecialHighlights"); },
     icon: "auto_awesome",
     color: "#F59E0B",
     themeTags: ["event", "banner", "celebration", "special", "notification", "popup", "alert", "highlight"],
@@ -187,9 +188,9 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
       "lt-125-modern-quote-highlight",
     ],
     fields: [
-      { key: "title", label: "Highlight Title", type: "text", placeholder: "e.g. Special Moment", required: true },
+      { key: "title", get label() { return i18n.t("ui.highlightTitle"); }, type: "text", placeholder: "e.g. Special Moment", required: true },
       { key: "subtitle", label: "Subtitle / Description", type: "text", placeholder: "e.g. A night to remember" },
-      { key: "tag", label: "Tag", type: "text", placeholder: "e.g. HIGHLIGHT" },
+      { key: "tag", get label() { return i18n.t("ui.tag"); }, type: "text", placeholder: "e.g. HIGHLIGHT" },
     ],
     defaultThemeId: "lt-421-core-event-highlight-electric-blue",
   },
@@ -197,8 +198,8 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
   // ── PRAYER REQUEST ──
   {
     id: "prayer-request",
-    label: "Prayer Request",
-    description: "Prayer prompts & contact info",
+    get label() { return i18n.t("ui.prayerRequest"); },
+    get description() { return i18n.t("ui.prayerPromptsContactInfo"); },
     icon: "volunteer_activism",
     color: "#8B5CF6",
     themeTags: ["prayer", "declaration", "notification", "popup", "information"],
@@ -213,9 +214,9 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
       "lt-148-style-community-care",
     ],
     fields: [
-      { key: "prompt", label: "Prompt Text", type: "text", placeholder: "e.g. Send us your prayer request", required: true },
-      { key: "contact", label: "Contact (WhatsApp / Phone / Link)", type: "text", placeholder: "e.g. +1 234 567 8900 or prayer.yourchurch.com" },
-      { key: "serviceTag", label: "Service Tag", type: "text", placeholder: "e.g. We're ready to pray with you" },
+      { key: "prompt", get label() { return i18n.t("ui.promptText"); }, type: "text", placeholder: "e.g. Send us your prayer request", required: true },
+      { key: "contact", get label() { return i18n.t("ui.contactWhatsappPhoneLink"); }, type: "text", placeholder: "e.g. +1 234 567 8900 or prayer.yourchurch.com" },
+      { key: "serviceTag", get label() { return i18n.t("ui.serviceTag"); }, type: "text", placeholder: "e.g. We're ready to pray with you" },
     ],
     defaultThemeId: "lt-431-core-prayer-request-electric-blue",
   },
@@ -223,8 +224,8 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
   // ── GIVING MOMENT ──
   {
     id: "giving",
-    label: "Giving Moment",
-    description: "Bank details, QR code & donation links",
+    get label() { return i18n.t("ui.givingMoment"); },
+    get description() { return i18n.t("ui.bankDetailsQrCodeDonationLinks"); },
     icon: "volunteer_activism",
     color: "#10B981",
     themeTags: ["donation", "give", "giving", "qr", "prompt", "offering"],
@@ -244,17 +245,17 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
       "lt-137-modern-text-to-give",
     ],
     fields: [
-      { key: "givingMode", label: "Display Mode", type: "giving-mode", defaultValue: "bank" },
+      { key: "givingMode", get label() { return i18n.t("ui.displayMode"); }, type: "giving-mode", defaultValue: "bank" },
       // Bank fields
-      { key: "bankName", label: "Bank Name", type: "text", placeholder: "e.g. First National Bank", showWhen: { key: "givingMode", value: "bank" } },
-      { key: "accountNumber", label: "Account Number", type: "text", placeholder: "e.g. 12-3456-78", showWhen: { key: "givingMode", value: "bank" } },
-      { key: "accountName", label: "Account Name", type: "text", placeholder: "e.g. Your Church Name", showWhen: { key: "givingMode", value: "bank" } },
+      { key: "bankName", get label() { return i18n.t("ui.bankName"); }, type: "text", placeholder: "e.g. First National Bank", showWhen: { key: "givingMode", value: "bank" } },
+      { key: "accountNumber", get label() { return i18n.t("ui.accountNumber"); }, type: "text", placeholder: "e.g. 12-3456-78", showWhen: { key: "givingMode", value: "bank" } },
+      { key: "accountName", get label() { return i18n.t("ui.accountName"); }, type: "text", placeholder: "e.g. Your Church Name", showWhen: { key: "givingMode", value: "bank" } },
       // QR code
-      { key: "qrCodeUrl", label: "QR Code Image URL", type: "text", placeholder: "Paste QR code image URL", showWhen: { key: "givingMode", value: "qr" } },
+      { key: "qrCodeUrl", get label() { return i18n.t("ui.qrCodeImageUrl"); }, type: "text", get placeholder() { return i18n.t("ui.pasteQrCodeImageUrl"); }, showWhen: { key: "givingMode", value: "qr" } },
       // Website / link
-      { key: "donationLink", label: "Donation Link / Website", type: "text", placeholder: "e.g. give.yourchurch.com", showWhen: { key: "givingMode", value: "link" } },
+      { key: "donationLink", get label() { return i18n.t("ui.donationLinkWebsite"); }, type: "text", placeholder: "e.g. give.yourchurch.com", showWhen: { key: "givingMode", value: "link" } },
       // Title (always shown)
-      { key: "title", label: "Title", type: "text", placeholder: "e.g. Ways to Give", defaultValue: "Ways to Give" },
+      { key: "title", get label() { return i18n.t("ui.title"); }, type: "text", placeholder: "e.g. Ways to Give", defaultValue: "Ways to Give" },
     ],
     defaultThemeId: "lt-301-giving-classic-white-qr",
   },
@@ -262,8 +263,8 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
   // ── FOLLOW US / CONNECT ──
   {
     id: "follow-us",
-    label: "Follow Us",
-    description: "Social media handles & connect info",
+    get label() { return i18n.t("ui.followUs"); },
+    get description() { return i18n.t("ui.socialMediaHandlesConnectInfo"); },
     icon: "share",
     color: "#6A34DE",
     themeTags: ["social", "follow", "handle", "handles", "instagram", "facebook", "loop", "connect"],
@@ -283,7 +284,7 @@ export const LT_PRESET_CATEGORIES: LTPresetCategory[] = [
       "lt-150-style-closing-social",
     ],
     fields: [
-      { key: "platforms", label: "Platforms", type: "platform-picker" },
+      { key: "platforms", get label() { return i18n.t("ui.platforms"); }, type: "platform-picker" },
     ],
     defaultThemeId: "lt-55-social-triple-icons",
   },

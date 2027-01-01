@@ -1,113 +1,143 @@
 /**
  * ScreenStage.tsx — draws a Multi-View screen at 1920×1080 and scales it to the space it is given.
- * Used for the builder's preview and the starting-layout pictures.
+ * Used for the editor, its live preview and every small picture of a screen.
  */
 
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
-import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
-import { FIELDS, SCREEN_H, SCREEN_W, itemLabel, type FieldItem, type MediaBoxItem, type ScreenItem } from "./screenModel";
+import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { useTranslation } from "react-i18next";
+import { Camera } from "../../components/icons/NativeIcons";
+import { withoutFooter, type LiveWords } from "./livePacket";
+import { mediaBoxUrl } from "./mediaUrl";
+import { fieldInfo, itemLabel, SCREEN_H, SCREEN_W, type CameraItem, type FieldItem, type ScreenGroup, type ScreenItem, type TextItem } from "./screenModel";
+import { borderImage, isHidden, isShaped, maskPath, maskPicture, panelStyle, pictureStyle, rulesPass, showRules } from "./screenShapes";
+import { fitWords, lyricParts, splitsLyrics, wordFont, wordParts, wordsClass, wordsStyle } from "./screenWords";
 import "./ScreenStage.css";
 
-/** The app's local address can change between starts, so the file name is what counts. */
-export function mediaBoxUrl(item: Pick<MediaBoxItem, "url" | "diskFileName">): string {
-  return item.diskFileName ? `${getOverlayBaseUrlSync()}/uploads/${encodeURIComponent(item.diskFileName)}` : item.url;
-}
+export { mediaBoxUrl };
 
 /** Words no bigger than asked for, made smaller only when they do not fit their box. */
-function FieldWords({ item, words }: { item: FieldItem; words: string }) {
+function FittedWords({ item, words, weight }: { item: FieldItem | TextItem; words: string; weight: number }) {
   const boxRef = useRef<HTMLDivElement>(null);
-  const { size, width, height } = item;
+  const { size, width, height, font, stretch, lineHeight, upper, italic, spacing, autoFit, minSize } = item;
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!box) return;
-    let next = size;
-    box.style.fontSize = `${next}px`;
-    while (next > 14 && (box.scrollHeight > box.clientHeight + 1 || box.scrollWidth > box.clientWidth + 1)) {
-      next = Math.max(14, next * 0.94);
-      box.style.fontSize = `${next}px`;
-    }
-  }, [words, size, width, height]);
+    let gone = false;
+    const fit = () => { if (!gone) fitWords(box, { size, autoFit, minSize }); };
+    fit();
+    // The words are measured again once their own font has arrived.
+    if (font && font !== "app") void document.fonts?.load(`${italic ? "italic " : ""}${weight} 40px ${wordFont({ font, size, align: "left", color: "" })}`).then(fit, () => undefined);
+    return () => { gone = true; };
+  }, [words, size, width, height, weight, font, stretch, lineHeight, upper, italic, spacing, autoFit, minSize]);
   return (
-    <div
-      ref={boxRef}
-      className={`mvs-words mvs-words--${item.align}`}
-      style={{ color: item.color, fontWeight: FIELDS[item.field].weight }}
-    >
-      <span>{words}</span>
+    <div ref={boxRef} className={wordsClass(item)} style={wordsStyle(item, weight)}>
+      <div>
+        {words.split("\n").map((line, index) => (
+          <p key={index}>{wordParts(line, item.highlight).map((part, at) => (
+            part.strong ? <em key={at} style={{ color: part.color }}>{part.text}</em> : part.text
+          ))}</p>
+        ))}
+      </div>
     </div>
   );
 }
 
 /** Stands in for the live camera, which only OBS can show. */
-function CameraPicture() {
+function CameraPicture({ item, shot }: { item: CameraItem; shot?: CameraShot }) {
+  const { t } = useTranslation();
+  const mask = maskPicture(item);
+  const maskUrl = mask && `url("${mediaBoxUrl(mask)}")`;
+  const cut: CSSProperties | undefined = maskUrl
+    ? { WebkitMaskImage: maskUrl, WebkitMaskSize: "100% 100%", maskImage: maskUrl, maskSize: "100% 100%" }
+    : isShaped(item) ? { clipPath: `path("${maskPath(item, { x: 0, y: 0, width: item.width, height: item.height })}")` } : undefined;
   return (
-    <svg className="mvs-camera" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <rect width="320" height="180" fill="#2D4560" />
-      <rect y="138" width="320" height="42" fill="#22364B" />
-      <rect x="34" width="30" height="138" fill="#365270" />
-      <rect x="256" width="30" height="138" fill="#365270" />
-      <path d="M152 76h16v24h-16z" fill="#7A4E33" />
-      <ellipse cx="160" cy="64" rx="16" ry="20" fill="#8A5A3C" />
-      <path d="M116 180c0-58 16-86 44-86s44 28 44 86z" fill="#16212E" />
-      <path d="M152 94l8 24 8-24z" fill="#F2F4F7" />
-    </svg>
+    <>
+      <div className="mvs-camera" style={cut}>
+        <img src={shot?.url ?? "/multiview-templates/camera.webp"} alt="" draggable={false} style={shot?.style ?? pictureStyle(item)} />
+        {!shot && <span><Camera size={44} />{t("multiviewBuilder.yourCamera", "Your camera")}</span>}
+      </div>
+      {Boolean(item.border?.width) && !mask && <div className="mvs-panel mvs-camera__border" style={{ backgroundImage: borderImage(item, item, item.border!) }} />}
+    </>
   );
 }
 
-function ItemPicture({ item, names, still }: { item: ScreenItem; names: boolean; still: boolean }) {
-  if (item.kind === "field") {
-    const info = FIELDS[item.field];
-    return <FieldWords item={item} words={names ? `{${info.label}}` : info.sample} />;
-  }
-  if (item.kind === "camera") return <CameraPicture />;
-  if (item.kind === "panel") {
-    const side = item.lineSide.charAt(0).toUpperCase() + item.lineSide.slice(1);
-    const line = item.lineSide === "none" ? {} : { [`border${side}`]: `10px solid ${item.line}` };
-    return <div className="mvs-panel" style={{ background: item.fill, ...line }} />;
-  }
-  const style: CSSProperties = { objectFit: item.fit };
-  // A video shows its first picture only: playing it here would cost a weak laptop for nothing.
-  return item.kind === "video"
-    ? <video className="mvs-media" src={mediaBoxUrl(item)} preload={still ? "none" : "metadata"} muted playsInline style={style} />
-    : <img className="mvs-media" src={mediaBoxUrl(item)} alt="" draggable={false} style={style} />;
+function ItemPicture({ item, words, still, shot }: { item: ScreenItem; words: string; still: boolean; shot?: CameraShot }) {
+  if (item.kind === "field") return <FittedWords item={item} words={words} weight={item.weight ?? fieldInfo(item).weight} />;
+  if (item.kind === "text") return <FittedWords item={item} words={item.text} weight={item.weight ?? 800} />;
+  if (item.kind === "camera") return <CameraPicture item={item} shot={shot} />;
+  if (item.kind === "panel") return <div className="mvs-panel" style={panelStyle(item, item)} />;
+  const style = pictureStyle(item);
+  // A video shows its first picture until Play is pressed: playing it here would cost a weak laptop for nothing.
+  return (
+    <div className="mvs-picture">
+      {item.kind === "video"
+        ? <video className="mvs-media" src={mediaBoxUrl(item)} preload={still ? "none" : "metadata"} muted={item.muted !== false} loop={item.loop !== false} playsInline style={style} />
+        : <img className="mvs-media" src={mediaBoxUrl(item)} alt="" draggable={false} style={style} />}
+    </div>
+  );
 }
 
-const StageItem = memo(function StageItem({ item, names, still, onGrab, onSelect }: {
+const StageItem = memo(function StageItem({ item, words, still, shot, locked, onGrab, onOpen, onMenu, onSelect }: {
   item: ScreenItem;
-  names: boolean;
+  words: string;
   still: boolean;
-  onGrab?: (event: React.PointerEvent, id: string) => void;
+  shot?: CameraShot;
+  locked: boolean;
+  onGrab?: (event: PointerEvent, id: string) => void;
+  onOpen?: (id: string) => void;
+  onMenu?: (event: MouseEvent, id: string) => void;
   onSelect?: (id: string) => void;
 }) {
   const style: CSSProperties = { left: item.x, top: item.y, width: item.width, height: item.height };
-  const picture = <ItemPicture item={item} names={names} still={still} />;
-  if (!onGrab) return <div className="mvs-item" style={style}>{picture}</div>;
+  const picture = (
+    <div className="mvs-item__inner" style={item.opacity === undefined ? undefined : { opacity: item.opacity / 100 }}>
+      <ItemPicture item={item} words={words} still={still} shot={shot} />
+    </div>
+  );
+  if (!onGrab) return <div className="mvs-item" data-item={item.id} style={style}>{picture}</div>;
   return (
     <button
       type="button"
-      className="mvs-item mvs-item--live"
+      className={`mvs-item mvs-item--live${locked ? " mvs-item--locked" : ""}`}
+      data-item={item.id}
       style={style}
       aria-label={itemLabel(item)}
       onPointerDown={(event) => onGrab(event, item.id)}
-      onFocus={() => onSelect?.(item.id)}
+      onDoubleClick={() => onOpen?.(item.id)}
+      onContextMenu={(event) => onMenu?.(event, item.id)}
+      onFocus={(event) => { if (event.currentTarget.matches(":focus-visible")) onSelect?.(item.id); }}
     >
       {picture}
     </button>
   );
 });
 
+/** A picture of what a camera shows now. */
+export interface CameraShot { url: string; style?: CSSProperties }
+
 interface ScreenStageProps {
   items: ScreenItem[];
+  groups?: ScreenGroup[];
+  /** By camera item id. Without one, a stand-in picture is shown. */
+  shots?: Record<string, CameraShot>;
   /** Show each field's name instead of sample words. */
   names?: boolean;
-  onGrab?: (event: React.PointerEvent, id: string) => void;
+  /** Show exactly these words, following every rule as OBS would. Without it all is shown with sample words. */
+  words?: LiveWords;
+  /** Which part of long lyrics to show. */
+  lyricPart?: number;
+  onGrab?: (event: PointerEvent, id: string) => void;
+  onOpen?: (id: string) => void;
+  onMenu?: (event: MouseEvent, id: string) => void;
   onSelect?: (id: string) => void;
   onScale?: (scale: number) => void;
+  /** The size it is drawn at, when the caller already knows it. */
+  scale?: number;
   /** Drawn over the screen, in the page's own pixels. */
   children?: ReactNode;
 }
 
-export default function ScreenStage({ items, names = false, onGrab, onSelect, onScale, children }: ScreenStageProps) {
+export default function ScreenStage({ items, groups, shots, names = false, words, lyricPart = 0, onGrab, onOpen, onMenu, onSelect, onScale, scale: known, children }: ScreenStageProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
 
@@ -123,11 +153,28 @@ export default function ScreenStage({ items, names = false, onGrab, onSelect, on
 
   useEffect(() => { if (scale) onScale?.(scale); }, [scale, onScale]);
 
+  const visible = items.filter((item) => !isHidden(item, groups));
+  const hasFooter = visible.some((item) => item.kind === "field" && item.field === "notes-footer");
+  const wordsFor = (item: ScreenItem): string => {
+    if (item.kind !== "field") return "";
+    if (names) return `{${fieldInfo(item).label}}`;
+    const text = words ? words[item.field] ?? "" : item.sample ?? fieldInfo(item).sample;
+    if (item.field === "notes-text" && hasFooter) return withoutFooter(text);
+    if (!splitsLyrics(item)) return text;
+    const parts = lyricParts(text, item.maxLines);
+    return parts[Math.min(lyricPart, parts.length - 1)];
+  };
+  const shown = words ? visible.filter((item) => rulesPass(showRules(item, visible, groups), (field) => Boolean(words[field]))) : visible;
+
   return (
     <div className="mvs-frame" ref={frameRef}>
-      <div className="mvs-stage" style={{ width: SCREEN_W, height: SCREEN_H, transform: `scale(${scale})` }}>
-        {items.map((item) => (
-          <StageItem key={item.id} item={item} names={names} still={!onGrab} onGrab={onGrab} onSelect={onSelect} />
+      <div className="mvs-stage" style={{ width: SCREEN_W, height: SCREEN_H, transform: `scale(${known ?? scale})` }}>
+        {shown.map((item) => (
+          <StageItem
+            key={item.id} item={item} words={wordsFor(item)} still={!onGrab} shot={shots?.[item.id]}
+            locked={Boolean(item.locked || groups?.find((group) => group.id === item.groupId)?.locked)}
+            onGrab={onGrab} onOpen={onOpen} onMenu={onMenu} onSelect={onSelect}
+          />
         ))}
       </div>
       {children}

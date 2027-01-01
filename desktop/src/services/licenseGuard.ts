@@ -31,6 +31,7 @@
  *   for premium feature checks.
  */
 
+import i18n from "../i18n";
 import { getUserScopedKey } from "./userScopedStorage";
 import {
   getDeviceApiBaseCandidates,
@@ -928,7 +929,7 @@ export async function disconnectOtherDevicesAndUnlock(
   const deviceId = getDeviceId();
   const deviceSecret = getDeviceSecret();
   if (!deviceId) {
-    return { success: false, error: "No device ID found" };
+    return { success: false, error: i18n.t("ui.noDeviceIdFound") };
   }
 
   const candidates = getDeviceApiBaseCandidates();
@@ -960,7 +961,7 @@ export async function disconnectOtherDevicesAndUnlock(
   if (!succeeded) {
     return {
       success: false,
-      error: "Failed to disconnect other device. Please check your internet connection.",
+      error: i18n.t("ui.failedToDisconnectOtherDevicePleaseCheck"),
     };
   }
 
@@ -1120,40 +1121,40 @@ export function getLockScreenConfig(reason: LockReason, _payload: LicensePayload
     case "internet_required":
       return {
         icon: "wifi_off",
-        title: "Internet Connection Required",
+        title: i18n.t("ui.internetConnectionRequired"),
         description:
-          "You have not connected to the internet for 3 weeks. Please connect to the internet for a few minutes so MakeChurchEazy can verify your license and synchronize.",
+          i18n.t("ui.youHaveNotConnectedToTheInternet"),
         primaryAction: "retry",
-        primaryLabel: "Check Connection",
+        primaryLabel: i18n.t("ui.checkConnection"),
       };
 
     case "account_suspended":
       return {
         icon: "block",
-        title: "Account Restricted",
+        title: i18n.t("ui.accountRestricted"),
         description:
-          "Your account has been temporarily restricted. Please contact support for assistance.",
+          i18n.t("ui.yourAccountHasBeenTemporarilyRestrictedPlease"),
         primaryAction: "contact_support",
-        primaryLabel: "Contact Support",
+        primaryLabel: i18n.t("ui.contactSupport"),
       };
 
     case "license_revoked":
       return {
         icon: "gpp_bad",
-        title: "License Revoked",
+        title: i18n.t("ui.licenseRevoked"),
         description:
-          "Your license has been revoked. Please contact support for assistance.",
+          i18n.t("ui.yourLicenseHasBeenRevokedPleaseContact"),
         primaryAction: "contact_support",
-        primaryLabel: "Contact Support",
+        primaryLabel: i18n.t("ui.contactSupport"),
       };
 
     case "maintenance":
       return {
         icon: "schedule",
-        title: "Temporarily Unavailable",
+        title: i18n.t("ui.temporarilyUnavailable"),
         description:
           getLicensePayload()?.maintenanceMessage?.trim() ||
-          "MakeChurchEazy is down for maintenance. It will reopen automatically as soon as it is back.",
+          i18n.t("ui.makechurcheazyIsDownForMaintenanceItWill"),
         primaryAction: "retry",
         primaryLabel: "Retry",
       };
@@ -1161,51 +1162,51 @@ export function getLockScreenConfig(reason: LockReason, _payload: LicensePayload
     case "forced_upgrade":
       return {
         icon: "system_update",
-        title: "Update Required",
+        title: i18n.t("ui.updateRequired"),
         description:
-          "A mandatory update is required to continue using MakeChurchEazy. Please update to the latest version.",
+          i18n.t("ui.aMandatoryUpdateIsRequiredToContinue"),
         primaryAction: "retry",
-        primaryLabel: "Check for Updates",
+        primaryLabel: i18n.t("ui.checkForUpdates"),
       };
 
     case "organization_disabled":
       return {
         icon: "business",
-        title: "Organization Disabled",
+        title: i18n.t("ui.organizationDisabled"),
         description:
-          "Your organization's account has been disabled. Please contact your administrator.",
+          i18n.t("ui.yourOrganizationSAccountHasBeenDisabled"),
         primaryAction: "contact_support",
-        primaryLabel: "Contact Support",
+        primaryLabel: i18n.t("ui.contactSupport"),
       };
 
     case "device_removed":
       return {
         icon: "devices_other",
-        title: "Device Verification Needed",
+        title: i18n.t("ui.deviceVerificationNeeded"),
         description:
           "We could not verify this device registration. Retry verification first; reconnect the device only if it was intentionally removed from your account.",
         primaryAction: "retry",
-        primaryLabel: "Retry Verification",
+        primaryLabel: i18n.t("ui.retryVerification"),
       };
 
     case "device_disconnected_by_other":
       return {
         icon: "devices_other",
-        title: "Logged Out on Another Computer",
+        title: i18n.t("ui.loggedOutOnAnotherComputer"),
         description:
-          "This computer was disconnected because your MakeChurchEazy account was opened on another computer. The Free plan allows 1 computer at a time. Sign in again to use MakeChurchEazy here, or upgrade your plan to use multiple computers together.",
+          i18n.t("ui.thisComputerWasDisconnectedBecauseYourMakechurcheazy"),
         primaryAction: "reconnect",
-        primaryLabel: "Sign In & Use Here",
+        primaryLabel: i18n.t("ui.signInUseHere"),
       };
 
     case "chargeback":
       return {
         icon: "report",
-        title: "Payment Dispute",
+        title: i18n.t("ui.paymentDispute"),
         description:
-          "A payment dispute has been filed for your account. Please resolve the dispute to continue using MakeChurchEazy.",
+          i18n.t("ui.aPaymentDisputeHasBeenFiledFor"),
         primaryAction: "contact_support",
-        primaryLabel: "Contact Support",
+        primaryLabel: i18n.t("ui.contactSupport"),
       };
 
     case "too_many_devices": {
@@ -1218,12 +1219,12 @@ export function getLockScreenConfig(reason: LockReason, _payload: LicensePayload
       if (isFree) {
         return {
           icon: "devices",
-          title: otherDeviceName ? `Active on ${otherDeviceName}` : "Active on Another Computer",
+          title: otherDeviceName ? i18n.t("ui.activeOn", { otherDeviceName }) : i18n.t("ui.activeOnAnotherComputer"),
           description: otherDeviceName
-            ? `Your Free plan allows 1 computer at a time, and your account is currently active on "${otherDeviceName}". Log out the other computer to use MakeChurchEazy here, or upgrade your plan to use multiple computers together.`
-            : "Your Free plan allows 1 computer at a time. Another computer is currently active on your account. Log out the other computer to use MakeChurchEazy here, or upgrade your plan to use multiple computers together.",
+            ? i18n.t("ui.yourFreePlanAllows1ComputerAt", { otherDeviceName })
+            : i18n.t("ui.yourFreePlanAllows1ComputerAt2"),
           primaryAction: "disconnect_others",
-          primaryLabel: "Log Out & Continue",
+          primaryLabel: i18n.t("ui.logOutContinue"),
           otherDeviceName,
           isDeviceLimit: true,
         };
@@ -1231,11 +1232,11 @@ export function getLockScreenConfig(reason: LockReason, _payload: LicensePayload
 
       return {
         icon: "devices",
-        title: "Device Limit Reached",
+        title: i18n.t("ui.deviceLimitReached"),
         description:
-          `Your ${_payload?.plan || "current"} plan allows ${_payload?.maxDevices || 1} active computer(s), and all slots are currently in use. Log out other devices to use MakeChurchEazy here, or upgrade your plan for more device slots.`,
+          i18n.t("ui.yourPlanAllowsActiveComputerSAnd", { value: _payload?.plan || "current", value2: _payload?.maxDevices || 1 }),
         primaryAction: "disconnect_others",
-        primaryLabel: "Log Out & Continue",
+        primaryLabel: i18n.t("ui.logOutContinue"),
         otherDeviceName,
         isDeviceLimit: true,
       };
@@ -1244,11 +1245,11 @@ export function getLockScreenConfig(reason: LockReason, _payload: LicensePayload
     default:
       return {
         icon: "lock",
-        title: "Access Restricted",
+        title: i18n.t("ui.accessRestricted"),
         description:
-          "Your account requires attention. Please contact support for assistance.",
+          i18n.t("ui.yourAccountRequiresAttentionPleaseContactSupport"),
         primaryAction: "contact_support",
-        primaryLabel: "Contact Support",
+        primaryLabel: i18n.t("ui.contactSupport"),
       };
   }
 }

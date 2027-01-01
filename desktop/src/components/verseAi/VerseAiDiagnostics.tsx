@@ -1,9 +1,12 @@
 /** VerseAiDiagnostics.tsx — hidden support panel (Ctrl+Alt+Shift+D) and the memory sample in the log. */
+import i18n from "../../i18n";
+import { useTranslation } from "react-i18next";
 import { useEffect, useRef, useState } from "react";
 import { usePerformanceMonitor } from "../../dock/usePerformanceMonitor";
 import { lmDockService } from "../../services/lmDockService";
 
 export default function VerseAiDiagnostics({ obsConnected }: { obsConnected: boolean }) {
+  const { t: tr } = useTranslation();
   const [open, setOpen] = useState(false);
   const { current: perf, memorySupported } = usePerformanceMonitor(open);
   const perfRef = useRef(perf);
@@ -36,17 +39,17 @@ export default function VerseAiDiagnostics({ obsConnected }: { obsConnected: boo
   if (!open) return null;
   const service = lmDockService.getDiagnostics();
   const rows: Array<[string, string]> = [
-    ["RAM", memorySupported ? `${perf.heapUsedMB} of ${perf.heapLimitMB} MB` : "Not available here"],
-    ["Render", `${perf.fps} FPS, ${perf.avgFrameMs} ms a frame`],
-    ["OBS", obsConnected ? "Connected" : "Not connected"],
-    ["Speech", `${service.status}, session ${service.sessionToken}`],
-    ["Timers", String(service.activeTimers)],
-    ["Lines", `${service.entryCount} (${service.finalizedChunkCount} finished)`],
-    ["Verses", `${service.queueCount} queued, ${service.suggestionCount} suggested`],
+    ["RAM", memorySupported ? i18n.t("ui.ofMb", { heapUsedMB: perf.heapUsedMB, heapLimitMB: perf.heapLimitMB }) : i18n.t("ui.notAvailableHere")],
+    [i18n.t("ui.render"), i18n.t("ui.fpsMsAFrame", { fps: perf.fps, avgFrameMs: perf.avgFrameMs })],
+    ["OBS", obsConnected ? i18n.t("ui.connected") : i18n.t("ui.notConnected")],
+    [i18n.t("ui.speech"), i18n.t("ui.session", { status: service.status, sessionToken: service.sessionToken })],
+    [i18n.t("ui.timers"), String(service.activeTimers)],
+    [i18n.t("ui.lines2"), i18n.t("ui.finished2", { entryCount: service.entryCount, finalizedChunkCount: service.finalizedChunkCount })],
+    [i18n.t("ui.verses2"), i18n.t("ui.queuedSuggested", { queueCount: service.queueCount, suggestionCount: service.suggestionCount })],
   ];
   return (
-    <section className="vai-diagnostics" aria-label="Verse AI diagnostics">
-      <header><h2>Verse AI diagnostics</h2><button type="button" className="app-btn" onClick={() => setOpen(false)}>Close</button></header>
+    <section className="vai-diagnostics" aria-label={tr("ui.verseAiDiagnostics")}>
+      <header><h2>{tr("ui.verseAiDiagnostics")}</h2><button type="button" className="app-btn" onClick={() => setOpen(false)}>{tr("ui.close")}</button></header>
       <dl>{rows.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
     </section>
   );

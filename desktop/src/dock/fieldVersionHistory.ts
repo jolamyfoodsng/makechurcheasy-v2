@@ -3,6 +3,8 @@
  * typing saves one version; the dropdown next to the box puts an older one back.
  * Versions live on this computer, per graphic and box, newest first.
  */
+import { uiLocale } from "../i18n/uiLocale";
+
 export interface FieldVersion {
   text: string;
   at: number;
@@ -52,7 +54,7 @@ export function describeFieldVersion(version: FieldVersion, now: number): string
   const age = seconds < 60 ? "just now"
     : seconds < 3600 ? `${Math.floor(seconds / 60)} min ago`
     : seconds < 86400 ? `${Math.floor(seconds / 3600)} h ago`
-    : new Date(version.at).toLocaleDateString();
+    : new Date(version.at).toLocaleDateString(uiLocale());
   const oneLine = version.text.replace(/\s+/g, " ").trim();
   const preview = oneLine.length > 36 ? `${oneLine.slice(0, 36)}…` : oneLine;
   return `${age} · ${preview}`;

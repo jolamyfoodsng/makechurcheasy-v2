@@ -6,6 +6,7 @@
  * raw React Router developer error pages.
  */
 
+import i18n from "../i18n";
 import React, { Component, type ReactNode } from "react";
 import Icon from "./Icon";
 import { trackAppError } from "../services/activityTracking";
@@ -101,7 +102,7 @@ export class AppErrorBoundary extends Component<Props, State> {
       `URL: ${window.location.href}`,
       `Error: ${error?.name ?? "Error"}: ${error?.message ?? "Unknown error"}`,
       `Stack:\n${error?.stack ?? "No stack trace available"}`,
-      `Component Stack:\n${errorInfo?.componentStack ?? "No component stack"}`,
+      `Component Stack:\n${errorInfo?.componentStack ?? i18n.t("ui.noComponentStack")}`,
     ].join("\n\n");
 
     navigator.clipboard.writeText(text).then(() => {
@@ -116,10 +117,10 @@ export class AppErrorBoundary extends Component<Props, State> {
     }
 
     const { error, errorInfo, showDetails, copied, isChunkError } = this.state;
-    const title = this.props.fallbackTitle ?? (isChunkError ? "App Update Available" : "Something Went Wrong");
+    const title = this.props.fallbackTitle ?? (isChunkError ? i18n.t("ui.appUpdateAvailable") : i18n.t("ui.somethingWentWrong"));
     const description = isChunkError
-      ? "A new version of MakeChurchEazy or a module chunk was updated. Reloading will fetch the latest version."
-      : "An unexpected error occurred in this view. Your saved songs, themes, and service plans remain safe.";
+      ? i18n.t("ui.aNewVersionOfMakechurcheazyOrA")
+      : i18n.t("ui.anUnexpectedErrorOccurredInThisView");
 
     return (
       <div className="mce-error-boundary-page" role="alert">
@@ -130,7 +131,7 @@ export class AppErrorBoundary extends Component<Props, State> {
             </div>
             <div className="mce-error-boundary-brand">
               <span className="mce-error-boundary-app-name">MakeChurchEazy</span>
-              <span className="mce-error-boundary-tag">Application Recovery</span>
+              <span className="mce-error-boundary-tag">{i18n.t("ui.applicationRecovery")}</span>
             </div>
           </div>
 
@@ -145,7 +146,7 @@ export class AppErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReload}
               >
                 <Icon name="refresh" size={16} />
-                {isChunkError ? "Update & Reload" : "Reload App"}
+                {isChunkError ? i18n.t("ui.updateReload") : i18n.t("ui.reloadApp")}
               </button>
 
               <button
@@ -154,7 +155,7 @@ export class AppErrorBoundary extends Component<Props, State> {
                 onClick={this.handleReset}
               >
                 <Icon name="replay" size={16} />
-                Try Again
+                {i18n.t("ui.tryAgain2")}
               </button>
 
               <button
@@ -163,7 +164,7 @@ export class AppErrorBoundary extends Component<Props, State> {
                 onClick={this.handleGoHome}
               >
                 <Icon name="home" size={16} />
-                Go to Home
+                {i18n.t("ui.goToHome")}
               </button>
             </div>
 
@@ -175,20 +176,20 @@ export class AppErrorBoundary extends Component<Props, State> {
                 aria-expanded={showDetails}
               >
                 <Icon name={showDetails ? "expand_less" : "expand_more"} size={16} />
-                <span>{showDetails ? "Hide Error Details" : "View Technical Details"}</span>
+                <span>{showDetails ? i18n.t("ui.hideErrorDetails") : i18n.t("ui.viewTechnicalDetails")}</span>
               </button>
 
               {showDetails && (
                 <div className="mce-error-details-box">
                   <div className="mce-error-details-toolbar">
-                    <span className="mce-error-details-label">Error Summary</span>
+                    <span className="mce-error-details-label">{i18n.t("ui.errorSummary")}</span>
                     <button
                       type="button"
                       className="mce-error-copy-btn"
                       onClick={this.handleCopyError}
                     >
                       <Icon name={copied ? "check" : "content_copy"} size={13} />
-                      {copied ? "Copied!" : "Copy Report"}
+                      {copied ? i18n.t("ui.copied2") : i18n.t("ui.copyReport")}
                     </button>
                   </div>
                   <pre className="mce-error-code">

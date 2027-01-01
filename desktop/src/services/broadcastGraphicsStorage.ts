@@ -8,6 +8,7 @@
  * their availability in the OBS Dock.
  */
 
+import i18n from "../i18n";
 import { getUserScopedKey } from "./userScopedStorage";
 import { getCurrentUserId } from "./db";
 import { isTextStyleKey } from "../lowerthirds/textStyle";
@@ -191,7 +192,7 @@ function writeLocalStorageList(items: SavedBroadcastGraphic[]): boolean {
     localStorage.setItem(key, JSON.stringify(items));
     const back = localStorage.getItem(key);
     if (!back || (JSON.parse(back) as unknown[]).length !== items.length) {
-      lastSaveError = "The browser storage did not keep the change.";
+      lastSaveError = i18n.t("ui.theBrowserStorageDidNotKeepThe");
       return false;
     }
     return true;
@@ -199,8 +200,8 @@ function writeLocalStorageList(items: SavedBroadcastGraphic[]): boolean {
     console.error("[broadcastGraphicsStorage] Failed to save graphics:", err);
     const msg = `${(err as { name?: string })?.name || ""} ${(err as Error)?.message || ""}`;
     lastSaveError = /quota/i.test(msg)
-      ? "Storage is full. Remove a graphic or use smaller pictures, then try again."
-      : "Could not write to storage.";
+      ? i18n.t("ui.storageIsFullRemoveAGraphicOr")
+      : i18n.t("ui.couldNotWriteToStorage");
     return false;
   }
 }
@@ -213,7 +214,7 @@ function persistAll(items: SavedBroadcastGraphic[]): boolean {
   if (isTauri() && !areSavedBroadcastGraphicsLoaded()) {
     // The list was never read from the app folder: this array only has what this call knows about.
     // Writing it would replace every saved graphic with it.
-    lastSaveError = "Your saved graphics are still loading. Try again in a moment.";
+    lastSaveError = i18n.t("ui.yourSavedGraphicsAreStillLoadingTry");
     void ensureSavedBroadcastGraphicsLoaded();
     return false;
   }
@@ -235,8 +236,8 @@ function persistAll(items: SavedBroadcastGraphic[]): boolean {
         let kept = false;
         try { localStorage.setItem(pendingKey, data); kept = true; } catch { /* storage full too */ }
         lastSaveError = kept
-          ? "Couldn't write to this computer's disk. A backup copy was kept. Free some space, then save again."
-          : "Couldn't write to this computer's disk. Free some space, then save again before closing the app.";
+          ? i18n.t("ui.couldnTWriteToThisComputerS")
+          : i18n.t("ui.couldnTWriteToThisComputerS2");
         throw new Error(lastSaveError);
       }
     });
@@ -277,7 +278,7 @@ export function saveBroadcastGraphic(
   };
 
   const next = [newGraphic, ...all.filter((g) => g.id !== id)];
-  if (!persistAll(next)) throw new Error(lastSaveError || "Could not save the graphic.");
+  if (!persistAll(next)) throw new Error(lastSaveError || i18n.t("ui.couldNotSaveTheGraphic"));
 
   // If added to OBS, sync favorite state and dock memory slot
   if (newGraphic.isAddedToObs) {
@@ -307,7 +308,7 @@ export function updateBroadcastGraphic(
   };
 
   all[index] = updated;
-  if (!persistAll(all)) throw new Error(lastSaveError || "Could not save the graphic.");
+  if (!persistAll(all)) throw new Error(lastSaveError || i18n.t("ui.couldNotSaveTheGraphic"));
 
   if (updated.isAddedToObs) {
     syncGraphicToObs(updated);
@@ -339,7 +340,7 @@ export function deleteBroadcastGraphic(id: string): boolean {
   const all = loadSavedBroadcastGraphics();
   const filtered = all.filter((g) => g.id !== id);
   if (filtered.length === all.length) return false;
-  if (!persistAll(filtered)) throw new Error(lastSaveError || "Could not delete the graphic.");
+  if (!persistAll(filtered)) throw new Error(lastSaveError || i18n.t("ui.couldNotDeleteTheGraphic"));
   return true;
 }
 

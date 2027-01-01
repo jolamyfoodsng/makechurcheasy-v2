@@ -1,7 +1,6 @@
 "use client";
 
 import { isTrafficSourceWord } from "@/lib/trafficSource";
-import { TRIAL_LENGTH } from "@/lib/trialOffer";
 import { Suspense, useState, useEffect, useRef } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import Link from "next/link";
@@ -49,6 +48,7 @@ export default function SignupPage() {
 }
 
 function SignupInner() {
+  const say = useTranslations();
   const {
     mongoUser,
     loading: authLoading,
@@ -114,17 +114,17 @@ function SignupInner() {
     const errorParam = searchParams.get("error");
     if (errorParam) {
       const errorMessages: Record<string, string> = {
-        google_cancelled: "Google sign-up was cancelled",
-        no_code: "Google sign-up failed — no authorization code received",
-        google_not_configured: "Google sign-up is not configured",
-        token_exchange_failed: "Google sign-up failed — could not complete authentication",
-        no_email: "Google account has no email address",
-        google_auth_failed: "Google sign-up failed. Please try again.",
-        registrations_disabled: "New account registration is currently disabled.",
-        disposable_email: "Please sign up with a permanent email address (temporary email providers aren't allowed).",
-        too_many_signups_ip: "Too many accounts have been created from this network today. Please try again tomorrow or contact support.",
+        google_cancelled: say("ui.googleSignUpWasCancelled"),
+        no_code: say("ui.googleSignUpFailedNoAuthorizationCode"),
+        google_not_configured: say("ui.googleSignUpIsNotConfigured"),
+        token_exchange_failed: say("ui.googleSignUpFailedCouldNotComplete"),
+        no_email: say("ui.googleAccountHasNoEmailAddress"),
+        google_auth_failed: say("ui.googleSignUpFailedPleaseTryAgain"),
+        registrations_disabled: say("ui.newAccountRegistrationIsCurrentlyDisabled"),
+        disposable_email: say("ui.pleaseSignUpWithAPermanentEmail"),
+        too_many_signups_ip: say("ui.tooManyAccountsHaveBeenCreatedFrom"),
       };
-      setError(errorMessages[errorParam] || `Sign-up error: ${errorParam}`);
+      setError(errorMessages[errorParam] || say("ui.signUpError", { errorParam }));
     }
   }, [searchParams]);
 
@@ -199,7 +199,7 @@ function SignupInner() {
         setVerifyEmailError("");
         setVerifyEmailNotice(
           result.existingAccount
-            ? "This email already has an account. A fresh verification code was sent, but your original password is still the one on the account."
+            ? say("ui.thisEmailAlreadyHasAnAccountA")
             : ""
         );
         setVerifyEmailResendTimer(60);
@@ -218,11 +218,11 @@ function SignupInner() {
         setReferralServerError(err.message);
         setReferralOpen(true);
       } else if (err.message?.includes("already") || err.message?.includes("exists")) {
-        setError("This email is already registered. Please log in instead.");
+        setError(say("ui.thisEmailIsAlreadyRegisteredPleaseLog"));
       } else if (err.message?.includes("Password")) {
-        setError(t("auth.signup.passwordMinLength") || "Password must be at least 8 characters");
+        setError(t("auth.signup.passwordMinLength") || say("ui.passwordMustBeAtLeast8Characters"));
       } else {
-        setError(err.message || t("common.somethingWentWrong") || "Something went wrong. Please try again.");
+        setError(err.message || t("common.somethingWentWrong") || say("ui.somethingWentWrongPleaseTryAgain"));
       }
     }
   }
@@ -238,7 +238,7 @@ function SignupInner() {
     } catch (err: any) {
       setLoading(false);
       console.error("[auth] Google sign-up error:", err);
-      setError(t("auth.google.failed") || "Google authentication failed. Please try again.");
+      setError(t("auth.google.failed") || say("ui.googleAuthenticationFailedPleaseTryAgain"));
     }
   }
 
@@ -246,7 +246,7 @@ function SignupInner() {
     e.preventDefault();
     const code = verifyEmailCode.trim();
     if (!code || code.length !== 6) {
-      setVerifyEmailError("Please enter the 6-digit code sent to your email.");
+      setVerifyEmailError(say("ui.pleaseEnterThe6DigitCodeSent"));
       return;
     }
 
@@ -261,7 +261,7 @@ function SignupInner() {
       }, 1200);
     } catch (err: any) {
       setVerifyEmailLoading(false);
-      setVerifyEmailError(err.message || "Invalid or expired verification code.");
+      setVerifyEmailError(err.message || say("ui.invalidOrExpiredVerificationCode"));
       setVerifyEmailCode("");
     }
   }
@@ -274,7 +274,7 @@ function SignupInner() {
       setVerifyEmailResendTimer(60);
       startResendTimer();
     } catch (err: any) {
-      setVerifyEmailError(err.message || "Failed to resend verification email.");
+      setVerifyEmailError(err.message || say("ui.failedToResendVerificationEmail"));
     }
   }
 
@@ -288,8 +288,8 @@ function SignupInner() {
               <ShieldCheck className="w-5 h-5 text-blue-600" />
             </div>
             <div>
-              <h2 className="text-base font-bold text-slate-900 tracking-tight">Verify your email</h2>
-              <p className="text-xs text-slate-500 mt-0.5">We sent a 6-digit code to {email}</p>
+              <h2 className="text-base font-bold text-slate-900 tracking-tight">{say("ui.verifyYourEmail")}</h2>
+              <p className="text-xs text-slate-500 mt-0.5">{say("ui.weSentA6DigitCodeTo", { email })}</p>
             </div>
           </div>
 
@@ -323,19 +323,19 @@ function SignupInner() {
               className="h-11 rounded-xl bg-blue-600 text-sm font-semibold text-white transition-all hover:bg-blue-700 active:bg-blue-800 disabled:opacity-50 flex items-center justify-center gap-2 cursor-pointer shadow-xs"
             >
               {verifyEmailLoading && <Loader2 className="w-4 h-4 animate-spin" />}
-              {verifyEmailLoading ? "Verifying…" : "Verify and Continue"}
+              {verifyEmailLoading ? say("ui.verifying") : say("ui.verifyAndContinue")}
             </button>
           </form>
 
           <div className="mt-5 flex items-center justify-between text-xs text-slate-500">
-            <span>Didn&apos;t receive a code?</span>
+            <span>{say("ui.didnTReceiveACode")}</span>
             <button
               type="button"
               onClick={handleResendVerificationEmail}
               disabled={verifyEmailResendTimer > 0}
               className="font-semibold text-blue-600 hover:underline disabled:opacity-50 disabled:no-underline cursor-pointer"
             >
-              {verifyEmailResendTimer > 0 ? `Resend in ${verifyEmailResendTimer}s` : "Resend code"}
+              {verifyEmailResendTimer > 0 ? say("ui.resendInS", { verifyEmailResendTimer }) : say("ui.resendCode")}
             </button>
           </div>
 
@@ -348,7 +348,7 @@ function SignupInner() {
             className="mt-6 text-xs text-slate-500 hover:text-slate-900 transition-colors font-semibold flex items-center gap-1.5 justify-center w-full cursor-pointer"
           >
             <ArrowLeft className="w-3.5 h-3.5" />
-            Back to sign up
+            {say("ui.backToSignUp")}
           </button>
         </div>
       </AuthCentered>
@@ -363,9 +363,9 @@ function SignupInner() {
           <div className="w-14 h-14 bg-green-50 border border-green-200 rounded-2xl flex items-center justify-center mx-auto mb-5">
             <CheckCircle2 className="w-7 h-7 text-green-600" />
           </div>
-          <h2 className="text-xl font-bold text-slate-900 mb-2">Account Created!</h2>
+          <h2 className="text-xl font-bold text-slate-900 mb-2">{say("ui.accountCreated2")}</h2>
           <p className="text-sm text-slate-500 mb-6 leading-relaxed">
-            Your {TRIAL_LENGTH} free trial has been activated. Redirecting you to your dashboard…
+            {say("ui.yourFreeTrialHasBeenActivatedRedirecting", { TRIALLENGTH: say("ui.trialLengthText") })}
           </p>
           <Loader2 className="w-6 h-6 animate-spin text-blue-600 mx-auto" />
         </div>
@@ -378,10 +378,10 @@ function SignupInner() {
     <AuthCentered>
       <div className="mb-8 text-center">
         <h1 className="text-balance text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">
-          Start your <span className="whitespace-nowrap">{TRIAL_LENGTH}</span> free trial
+          {say.rich("ui.startYourFreeTrial", { TRIALLENGTH: say("ui.trialLengthText"), c1: (chunks) => <span className="whitespace-nowrap">{chunks}</span> })}
         </h1>
         <p className="mt-3 text-base text-slate-600">
-          Full access to offline Bibles, Studio, and AI speech-to-scripture. No credit card required.
+          {say("ui.fullAccessToOfflineBiblesStudioAnd")}
         </p>
       </div>
 
@@ -393,7 +393,7 @@ function SignupInner() {
           </div>
           {error.includes("already registered") && (
             <Link href="/login" className="shrink-0 font-bold text-red-800 underline hover:text-red-900">
-              Log in
+              {say("ui.logIn")}
             </Link>
           )}
         </div>
@@ -402,7 +402,7 @@ function SignupInner() {
       <form onSubmit={handleSignup} className="flex flex-col gap-5">
         <div>
           <label htmlFor="signup-name" className="mb-2 block text-base font-semibold text-slate-950">
-            {t("common.fullName") || "Full name"}
+            {t("common.fullName") || say("ui.fullName2")}
           </label>
           <input
             id="signup-name"
@@ -412,12 +412,12 @@ function SignupInner() {
             required
             autoComplete="name"
             className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none transition-colors placeholder:text-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20"
-            placeholder={t("auth.signup.namePlaceholder") || "Your full name"}
+            placeholder={t("auth.signup.namePlaceholder") || say("ui.yourFullName")}
           />
         </div>
         <div>
           <label htmlFor="signup-email" className="mb-2 block text-base font-semibold text-slate-950">
-            Email address
+            {say("ui.emailAddress")}
           </label>
           <input
             id="signup-email"
@@ -432,7 +432,7 @@ function SignupInner() {
         </div>
         <div>
           <label htmlFor="signup-password" className="mb-2 block text-base font-semibold text-slate-950">
-            {t("common.password") || "Password"}
+            {t("common.password") || say("ui.password")}
           </label>
           <div className="relative">
             <input
@@ -444,15 +444,15 @@ function SignupInner() {
               minLength={8}
               autoComplete="new-password"
               className="h-12 w-full rounded-lg border border-slate-300 bg-white px-4 text-base text-slate-950 outline-none transition-colors placeholder:text-slate-500 focus:border-blue-600 focus:ring-2 focus:ring-blue-600/20 pr-18"
-              placeholder={t("auth.signup.passwordPlaceholder") || "At least 8 characters"}
+              placeholder={t("auth.signup.passwordPlaceholder") || say("ui.atLeast8Characters")}
             />
             <button
               type="button"
               onClick={() => setShowPassword((visible) => !visible)}
-              aria-label={showPassword ? "Hide password" : "Show password"}
+              aria-label={showPassword ? say("ui.hidePassword") : say("ui.showPassword")}
               className="absolute inset-y-0 right-0 cursor-pointer rounded-r-lg px-4 text-sm font-medium text-blue-600 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-blue-600"
             >
-              {showPassword ? "Hide" : "Show"}
+              {showPassword ? say("ui.hide") : say("ui.show")}
             </button>
           </div>
         </div>
@@ -467,13 +467,13 @@ function SignupInner() {
               aria-controls="signup-referral-panel"
               className="flex cursor-pointer items-center gap-1.5 rounded py-1 text-base font-semibold text-blue-600 hover:underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600"
             >
-              Have a referral code?
+              {say("ui.haveAReferralCode")}
               {referralOpen ? <ChevronUp className="h-4 w-4" aria-hidden="true" /> : <ChevronDown className="h-4 w-4" aria-hidden="true" />}
             </button>
             {referralCode && referralCheck.status === "valid" && (
               <span className="inline-flex items-center gap-1 text-xs font-semibold text-emerald-700 bg-emerald-50 px-2.5 py-0.5 rounded-full border border-emerald-200/60">
                 <CheckCircle2 className="w-3 h-3 text-emerald-600" />
-                Code applied
+                {say("ui.codeApplied")}
               </span>
             )}
           </div>
@@ -499,7 +499,7 @@ function SignupInner() {
                     }
                   }}
                   id="signup-referral-code"
-                  aria-label="Referral code"
+                  aria-label={say("ui.referralCode")}
                   autoComplete="off"
                   autoFocus={!referralCode || Boolean(referralServerError)}
                   aria-invalid={referralError ? true : undefined}
@@ -516,12 +516,12 @@ function SignupInner() {
               {referralError ? (
                 <p id="signup-referral-code-error" role="alert" className="mt-1.5 flex items-center gap-1.5 text-sm font-medium text-red-600">
                   <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
-                  This referral code isn&apos;t valid. You can still sign up without it.
+                  {say("ui.thisReferralCodeIsnTValidYou")}
                 </p>
               ) : referralCode && referralCheck.status === "checking" ? (
                 <p className="mt-1.5 flex items-center gap-1.5 text-sm text-slate-600">
                   <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                  Checking code…
+                  {say("ui.checkingCode")}
                 </p>
               ) : null}
             </div>
@@ -530,26 +530,26 @@ function SignupInner() {
 
         <button type="submit" disabled={loading} className="mt-1 flex h-12 cursor-pointer items-center justify-center gap-2 rounded-lg bg-blue-600 text-base font-semibold text-white transition-colors hover:bg-blue-700 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">
           {loading && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {loading ? "Creating account…" : `Start ${TRIAL_LENGTH} free trial`}
+          {loading ? say("ui.creatingAccount") : say("ui.startFreeTrial", { TRIALLENGTH: say("ui.trialLengthText") })}
         </button>
       </form>
 
       <div className="my-6 flex items-center gap-4">
         <div className="h-px flex-1 bg-slate-300" />
-        <span className="text-sm text-slate-600">or</span>
+        <span className="text-sm text-slate-600">{say("ui.or")}</span>
         <div className="h-px flex-1 bg-slate-300" />
       </div>
 
       <button type="button" onClick={handleGoogleSignUp} disabled={loading} className="flex h-12 w-full cursor-pointer items-center justify-center gap-3 rounded-lg border border-slate-300 bg-white text-base font-semibold text-slate-950 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-blue-600 disabled:opacity-50">
         <GoogleLogo />
-        Sign up with Google
+        {say("ui.signUpWithGoogle")}
       </button>
 
       <ul className="mt-6 flex flex-col gap-2 text-sm text-slate-600">
         {[
-          `${TRIAL_LENGTH} free trial with full Growth plan features`,
-          "No credit card required to start",
-          "Unlimited offline Bible access (KJV, NIV, ESV...)",
+          say("ui.freeTrialWithFullGrowthPlanFeatures", { TRIALLENGTH: say("ui.trialLengthText") }),
+          say("ui.noCreditCardRequiredToStart"),
+          say("ui.unlimitedOfflineBibleAccessKjvNivEsv"),
         ].map((perk) => (
           <li key={perk} className="flex items-center gap-2">
             <Check className="h-4 w-4 shrink-0 text-green-600" aria-hidden="true" />
@@ -559,10 +559,7 @@ function SignupInner() {
       </ul>
 
       <p className="mt-8 text-center text-base text-slate-600">
-        Already have an account?{" "}
-        <Link href="/login" className="font-semibold text-blue-600 hover:underline">
-          Sign in
-        </Link>
+        {say.rich("ui.alreadyHaveAnAccountSignIn", { c1: (chunks) => <Link href="/login" className="font-semibold text-blue-600 hover:underline">{chunks}</Link> })}
       </p>
     </AuthCentered>
   );

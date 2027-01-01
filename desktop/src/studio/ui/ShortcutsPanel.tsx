@@ -3,6 +3,8 @@
  * Every action with its key(s). Add a key, remove a key, put one back, or put them all back.
  * While a key is being recorded, the next key press is taken as the new shortcut (Esc cancels).
  */
+import { knownText } from "../../i18n/knownText";
+import { useTranslation } from "react-i18next";
 import { fuzzyMatch } from "../../services/fuzzySearch";
 import { useEffect, useMemo, useState } from "react";
 import { Plus, RotateCcw, Search, X } from "../../components/icons/NativeIcons";
@@ -45,6 +47,7 @@ function Keys({ combo, mac }: { combo: string; mac: boolean }) {
 }
 
 export default function ShortcutsPanel() {
+  const { t: tr } = useTranslation();
   const bindings = useShortcutBindings();
   const mac = useMemo(() => isMacPlatform(), []);
   const [filter, setFilter] = useState("");
@@ -128,25 +131,25 @@ export default function ShortcutsPanel() {
           <input
             type="search"
             value={filter}
-            placeholder="Find an action or a key"
+            placeholder={tr("ui.findAnActionOrAKey")}
             onChange={(e) => setFilter(e.target.value)}
-            aria-label="Find a shortcut"
+            aria-label={tr("ui.findAShortcut")}
           />
         </label>
         <button type="button" className="studio-btn" onClick={() => { setPending(null); setRecording(null); resetAllShortcuts(); }} disabled={!anyCustomised()}>
-          <RotateCcw size={13} /> Put all back
+          <RotateCcw size={13} /> {tr("ui.putAllBack")}
         </button>
       </div>
 
       <p className="st-set__hint">
-        {mac ? "⌘ is the Command key." : "Ctrl is the Control key."} Plain letters are not shortcuts: typing anywhere starts a search. Your own keys are kept on this computer.
+        {mac ? tr("ui.isTheCommandKey") : tr("ui.ctrlIsTheControlKey")} {tr("ui.plainLettersAreNotShortcutsTypingAnywhere")}
       </p>
 
-      {groups.length === 0 && <p className="st-set__hint">Nothing matches “{filter}”.</p>}
+      {groups.length === 0 && <p className="st-set__hint">{tr("ui.nothingMatches2")}{filter}”.</p>}
 
       {groups.map(({ group, defs }) => (
         <section className="st-sc__group" key={group}>
-          <h3>{group}</h3>
+          <h3>{knownText(group)}</h3>
           {defs.map((def) => {
             const combos = bindings[def.id];
             const isRec = recording === def.id;
@@ -158,15 +161,15 @@ export default function ShortcutsPanel() {
                   {def.hint && <small>{def.hint}</small>}
                 </div>
                 <div className="st-sc__keys">
-                  {combos.length === 0 && !isRec && <em className="st-sc__none">No key</em>}
+                  {combos.length === 0 && !isRec && <em className="st-sc__none">{tr("ui.noKey")}</em>}
                   {combos.map((combo) => (
                     <span className="st-sc__chip" key={combo}>
                       <Keys combo={combo} mac={mac} />
                       <button
                         type="button"
                         className="st-sc__x"
-                        aria-label={`Remove ${comboLabel(combo, mac)} from ${def.label}`}
-                        title="Remove this key"
+                        aria-label={tr("ui.removeFrom", { value: comboLabel(combo, mac), label: def.label })}
+                        title={tr("ui.removeThisKey")}
                         onClick={() => setShortcut(def.id, combos.filter((c) => c !== combo))}
                       >
                         <X size={11} />
@@ -175,15 +178,15 @@ export default function ShortcutsPanel() {
                   ))}
                   {isRec ? (
                     <span className="st-sc__listen" role="status">
-                      {message || "Press the keys… (Esc to cancel)"}
+                      {message || tr("ui.pressTheKeysEscToCancel")}
                     </span>
                   ) : (
-                    <button type="button" className="st-sc__add" onClick={() => startRecording(def.id)} title="Add a key">
-                      <Plus size={12} /> {combos.length === 0 ? "Set a key" : "Add key"}
+                    <button type="button" className="st-sc__add" onClick={() => startRecording(def.id)} title={tr("ui.addAKey")}>
+                      <Plus size={12} /> {combos.length === 0 ? tr("ui.setAKey") : tr("ui.addKey")}
                     </button>
                   )}
                   {isCustomised(def.id) && !isRec && (
-                    <button type="button" className="st-iconbtn st-sc__reset" onClick={() => resetShortcut(def.id)} aria-label={`Put back the usual key for ${def.label}`} title="Put back the usual key">
+                    <button type="button" className="st-iconbtn st-sc__reset" onClick={() => resetShortcut(def.id)} aria-label={tr("ui.putBackTheUsualKeyFor", { label: def.label })} title={tr("ui.putBackTheUsualKey")}>
                       <RotateCcw size={13} />
                     </button>
                   )}
@@ -192,11 +195,11 @@ export default function ShortcutsPanel() {
               {pending && otherDef && pending.id === def.id && (
                 <div className="st-sc__notice" role="alert">
                   <span>
-                    <Keys combo={pending.combo} mac={mac} /> is already used for “{otherDef.label}”. Use it here instead?
+                    <Keys combo={pending.combo} mac={mac} /> {tr("ui.isAlreadyUsedFor")}{otherDef.label}{tr("ui.useItHereInstead")}
                   </span>
                   <span className="st-sc__notice-buttons">
-                    <button type="button" className="studio-btn studio-btn--primary" onClick={replaceOther}>Use it here</button>
-                    <button type="button" className="studio-btn" onClick={() => setPending(null)}>Cancel</button>
+                    <button type="button" className="studio-btn studio-btn--primary" onClick={replaceOther}>{tr("ui.useItHere")}</button>
+                    <button type="button" className="studio-btn" onClick={() => setPending(null)}>{tr("ui.cancel")}</button>
                   </span>
                 </div>
               )}

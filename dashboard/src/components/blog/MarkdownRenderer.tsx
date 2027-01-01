@@ -1,5 +1,6 @@
 "use client";
 
+import { useTranslations } from "next-intl";
 import React, { useMemo } from "react";
 import Link from "next/link";
 import { Copy, Check } from "lucide-react";
@@ -85,6 +86,7 @@ function parseInline(text: string): React.ReactNode[] {
 }
 
 function CodeBlock({ code, language }: { code: string; language: string }) {
+  const say = useTranslations();
   const [copied, setCopied] = React.useState(false);
 
   const handleCopy = () => {
@@ -101,10 +103,10 @@ function CodeBlock({ code, language }: { code: string; language: string }) {
           onClick={handleCopy}
           type="button"
           className="flex items-center gap-1.5 rounded px-2 py-1 text-slate-400 hover:text-slate-100 hover:bg-slate-800 transition"
-          aria-label="Copy code snippet"
+          aria-label={say("ui.copyCodeSnippet")}
         >
           {copied ? <Check size={13} className="text-emerald-400" /> : <Copy size={13} />}
-          <span>{copied ? "Copied" : "Copy"}</span>
+          <span>{copied ? say("ui.copied") : say("ui.copy")}</span>
         </button>
       </div>
       <pre className="p-4 overflow-x-auto text-slate-200 leading-relaxed font-mono">

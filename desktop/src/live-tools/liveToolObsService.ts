@@ -1,3 +1,4 @@
+import i18n from "../i18n";
 import { obsService } from "../services/obsService";
 import { obsSyncService } from "../services/obsSyncService";
 import { getOverlayBaseUrl } from "../services/overlayUrl";
@@ -60,7 +61,7 @@ async function getTargetScene(live: boolean): Promise<string> {
     }
     return await obsService.getCurrentPreviewScene();
   } catch (err) {
-    throw new Error(err instanceof Error ? err.message : "Could not prepare OBS Preview.");
+    throw new Error(err instanceof Error ? err.message : i18n.t("ui.couldNotPrepareObsPreview"));
   }
 }
 
@@ -173,7 +174,7 @@ async function hideManagedSources(sceneName: string): Promise<void> {
 async function pushTemplate(tool: LiveToolTemplate, live: boolean): Promise<void> {
   const resources = getResources(live);
   const sceneName = await getTargetScene(live);
-  if (!sceneName) throw new Error("Could not determine OBS target scene.");
+  if (!sceneName) throw new Error(i18n.t("ui.couldNotDetermineObsTargetScene"));
 
   await hideSource(sceneName, resources.videoSource);
   await hideSource(sceneName, resources.imageSource);
@@ -195,8 +196,8 @@ async function pushMediaLoop(tool: LiveToolTemplate, live: boolean): Promise<voi
   if (!tool.backgroundMediaPath) {
     await pushTemplate({
       ...tool,
-      title: tool.title || "Select media in Edit",
-      subtitle: tool.subtitle || "No media is attached to this Live Tool yet.",
+      title: tool.title || i18n.t("ui.selectMediaInEdit"),
+      subtitle: tool.subtitle || i18n.t("ui.noMediaIsAttachedToThisLive"),
       kind: "fullscreen",
     }, live);
     return;
@@ -204,7 +205,7 @@ async function pushMediaLoop(tool: LiveToolTemplate, live: boolean): Promise<voi
 
   const resources = getResources(live);
   const sceneName = await getTargetScene(live);
-  if (!sceneName) throw new Error("Could not determine OBS target scene.");
+  if (!sceneName) throw new Error(i18n.t("ui.couldNotDetermineObsTargetScene"));
   await hideSource(sceneName, resources.overlaySource);
 
   const fileName = tool.backgroundMediaName || tool.backgroundMediaPath;
@@ -238,7 +239,7 @@ async function pushMediaLoop(tool: LiveToolTemplate, live: boolean): Promise<voi
 
 async function runSafetyAction(tool: LiveToolTemplate, live: boolean): Promise<void> {
   const sceneName = await getTargetScene(live);
-  if (!sceneName) throw new Error("Could not determine OBS target scene.");
+  if (!sceneName) throw new Error(i18n.t("ui.couldNotDetermineObsTargetScene"));
 
   if (tool.action === "hide-overlays") {
     await hideManagedSources(sceneName);
@@ -254,7 +255,7 @@ async function runSafetyAction(tool: LiveToolTemplate, live: boolean): Promise<v
   }
 
   if (tool.action === "mute-mic") {
-    throw new Error("Choose a mic source in Edit before using Mute Mic.");
+    throw new Error(i18n.t("ui.chooseAMicSourceInEditBefore"));
   }
 
   if (tool.action === "safe-scene" && tool.sceneName) {
@@ -263,7 +264,7 @@ async function runSafetyAction(tool: LiveToolTemplate, live: boolean): Promise<v
   }
 
   if (tool.action === "safe-scene") {
-    throw new Error("Choose a safe OBS scene in Edit before using Safe Scene.");
+    throw new Error(i18n.t("ui.chooseASafeObsSceneInEdit"));
   }
 
   await pushTemplate(tool, live);
@@ -271,7 +272,7 @@ async function runSafetyAction(tool: LiveToolTemplate, live: boolean): Promise<v
 
 export async function sendLiveToolToObs(tool: LiveToolTemplate, live: boolean): Promise<void> {
   if (!obsService.isConnected) {
-    throw new Error("OBS is not connected.");
+    throw new Error(i18n.t("ui.obsIsNotConnected"));
   }
 
   if (tool.kind === "scene" && tool.sceneName) {
@@ -280,7 +281,7 @@ export async function sendLiveToolToObs(tool: LiveToolTemplate, live: boolean): 
   }
 
   if (tool.kind === "scene") {
-    throw new Error("Choose an OBS scene in Edit before using this tool.");
+    throw new Error(i18n.t("ui.chooseAnObsSceneInEditBefore"));
   }
 
   if (tool.kind === "media-loop") {

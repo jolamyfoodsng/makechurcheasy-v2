@@ -1,3 +1,5 @@
+import { uiLocale } from "../../i18n/uiLocale";
+import i18n from "../../i18n";
 import { uiText } from "../../i18n/uiText";
 import { useReportedProblem } from "../../services/activityTracking";
 import { loadLmSettings as loadSettings, saveLmSettings as saveSettings, type LmDockSettings, type LmOverlayMode } from "../../services/lmSettings";
@@ -410,6 +412,7 @@ export default function DockLmTab({
   onActivity,
   controlRef,
 }: DockLmTabProps = {}) {
+  const { t: tr } = useTranslation();
   const { t } = useTranslation();
   const installedTranslations = useInstalledTranslations();
   useAppTheme();
@@ -695,7 +698,7 @@ export default function DockLmTab({
     return unsub;
   }, []);
 
-  const creditLabel = proUnlocked ? "Full" : creditBalance > 0 ? `${creditBalance} cr` : null;
+  const creditLabel = proUnlocked ? "Full" : creditBalance > 0 ? i18n.t("ui.cr", { creditBalance }) : null;
 
   const [pushing, setPushing] = useState(false);
   /** The verse push in flight, if any. Ignores a repeat click on the same verse, never blocks for long. */
@@ -1811,7 +1814,7 @@ export default function DockLmTab({
       ? `lm-session-${lmSessionStartedAt}`
       : undefined;
     const sessionTitle = sessionId
-      ? `Speech Notes · ${new Date(lmSessionStartedAt!).toLocaleString()}`
+      ? i18n.t("ui.speechNotes", { value: new Date(lmSessionStartedAt!).toLocaleString(uiLocale()) })
       : undefined;
     const command = createDockNotesAppendCommand(cleanText, sessionTitle, "lm", sessionId);
     const result = appendTextToDockNotes(cleanText, sessionTitle, {
@@ -2069,8 +2072,7 @@ export default function DockLmTab({
       ref={rootRef}
       className={isBibleVariant ? `verse-ai-root verse-ai-root--${expanded ? "expanded" : collapsed ? "collapsed" : "compact"}${editingVerseKey ? " verse-ai-root--editing" : ""}` : undefined}
     >
-      <style>{`
-        @keyframes lm-pulse{0%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.6)}100%{opacity:1;transform:scale(1)}}
+      <style>{`\n        @keyframes lm-pulse{0%{opacity:1;transform:scale(1)}50%{opacity:.5;transform:scale(1.6)}100%{opacity:1;transform:scale(1)}}
         .lm-candidate-card {
           border: 1px solid var(--dock-border, var(--border));
           background: var(--dock-surface, var(--surface));
@@ -2164,8 +2166,7 @@ export default function DockLmTab({
         .lm-suggestions-resizer--active .lm-suggestions-resizer__grip {
           width: 48px;
           background: #60A5FA;
-        }
-      `}</style>
+        }\n      `}</style>
       {isTestEnv && (
         <div
           style={{
@@ -2194,7 +2195,7 @@ export default function DockLmTab({
               color: "#7f1d1d",
             }}
           >
-            Test
+            {tr("ui.test")}
           </span>
           <span>{t("dock.ui.testingEnvironmentOnlyStartVerseAiFrom", "Testing environment only. Start Verse AI from the test desktop app on this machine.")}</span>
         </div>
@@ -2257,7 +2258,7 @@ export default function DockLmTab({
         </button>
         )}
         {isBibleVariant && !expanded && heardVerseCount > 0 && (
-          <span className="verse-ai-header__count" data-testid="verse-ai-heard-count">{heardVerseCount} heard</span>
+          <span className="verse-ai-header__count" data-testid="verse-ai-heard-count">{heardVerseCount} {tr("ui.heard2")}</span>
         )}
         {isBibleVariant && !expanded && (
           <>
@@ -2452,7 +2453,7 @@ export default function DockLmTab({
                 aria-valuemin={MIN_SUGGESTIONS_HEIGHT_PERCENT}
                 aria-valuemax={MAX_SUGGESTIONS_HEIGHT_PERCENT}
                 aria-valuenow={Math.round(suggestionsHeightPercent)}
-                aria-valuetext={`${Math.round(suggestionsHeightPercent)}% suggestions panel height`}
+                aria-valuetext={i18n.t("ui.suggestionsPanelHeight", { value: Math.round(suggestionsHeightPercent) })}
                 title={t("lm.resizeSuggestionsHint", "Drag to resize Queue and Suggestions")}
                 onPointerDown={startSuggestionsResize}
                 onKeyDown={handleSuggestionsResizeKeyDown}
@@ -2544,7 +2545,7 @@ export default function DockLmTab({
                     {showActionBar && (
                       <div data-action-bar style={S.actionBar}>
                         <div style={S.actionBarLeft}>
-                          <span style={S.selectionCount}>{selectedEntries.length} selected</span>
+                          <span style={S.selectionCount}>{selectedEntries.length} {tr("ui.selected2")}</span>
                         </div>
                         <div style={S.actionBarRight} ref={selectionActionsRef}>
                           <button
@@ -3031,7 +3032,7 @@ export default function DockLmTab({
                         onChange={(e) => updateSetting("autoPushDedupWindow", Math.max(0, Number(e.target.value) || 0))}
                         style={S.settingNumber}
                       />
-                      <span style={S.settingUnit}>sec</span>
+                      <span style={S.settingUnit}>{tr("ui.sec")}</span>
                     </div>
                     <span style={S.settingHint}>{t("lm.dedupHint")}</span>
                   </>
@@ -3081,7 +3082,7 @@ export default function DockLmTab({
                     onChange={(e) => updateSetting("suggestionLifetime", Math.max(5, Number(e.target.value) || 20))}
                     style={S.settingNumber}
                   />
-                  <span style={S.settingUnit}>sec</span>
+                  <span style={S.settingUnit}>{tr("ui.sec")}</span>
                 </div>
                 <span style={S.settingHint}>{t("lm.expireAfterHint")}</span>
               </div>

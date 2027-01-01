@@ -1,3 +1,4 @@
+import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
 import { MarketingFooter, MarketingHeader } from "../marketing-shell";
 import shared from "../homepage.module.css";
@@ -26,9 +27,10 @@ export const metadata: Metadata = {
 };
 
 export default function PricingPage() {
+  const say = useTranslations();
   return (
     <div className={shared.home}>
-      <a className={shared.skipLink} href="#main">Skip to content</a>
+      <a className={shared.skipLink} href="#main">{say("ui.skipToContent")}</a>
       <MarketingHeader />
       <PricingContent />
       <MarketingFooter />

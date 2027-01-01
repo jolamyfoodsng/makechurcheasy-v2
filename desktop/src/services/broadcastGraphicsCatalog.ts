@@ -13,6 +13,7 @@
  * no connection the last copy is used, so graphics keep working offline. Before the first
  * download every bundled graphic is available, exactly as before.
  */
+import i18n from "../i18n";
 import { getEnvConfig } from "./envConfig";
 import { getUserScopedKey } from "./userScopedStorage";
 import { packageThemeId, packageToTheme, type GraphicPackage } from "../lowerthirds/graphicPackages";
@@ -192,6 +193,21 @@ function entryForTheme(catalog: BroadcastGraphicsCatalog | null, themeId: string
 const RETIRED_GRAPHIC_THEME_IDS: ReadonlySet<string> = new Set(["lt-stream-ticker"]);
 
 /**
+ * Bundled graphics no longer offered in the library. They stay in the app and keep working for
+ * churches that already added or saved one, so never hide them from the admin catalog: that
+ * would take those copies out of their Docks.
+ */
+const UNLISTED_GRAPHIC_THEME_IDS: ReadonlySet<string> = new Set([
+  "lt-pkg-numbered-point-bar",
+  "lt-pkg-sermon-scripture-highlight",
+]);
+
+/** Whether the library offers this graphic. One a church already has in its Dock stays listed, so it can be removed. */
+export function isGraphicInLibrary(themeId: string, dockFavorites: Iterable<string> = []): boolean {
+  return !UNLISTED_GRAPHIC_THEME_IDS.has(themeId) || [...dockFavorites].includes(themeId);
+}
+
+/**
  * Uploaded tickers that are copies of a bundled one (the admin page's example file is the
  * Sunrise ticker). They are not listed twice; a saved pick of the copy uses the bundled ticker.
  */
@@ -221,11 +237,11 @@ export function getGraphicAvailability(themeId: string, catalog = getBroadcastGr
 
 /** Short text for a locked graphic, e.g. "Paid plans" or "Ambassadors". */
 export function describeGraphicTiers(tiers: GraphicTiers): string {
-  if (tiers.free) return "Everyone";
-  const parts = [tiers.paid ? "paid plans" : "", tiers.ambassador ? "ambassadors" : ""].filter(Boolean);
-  if (!parts.length) return "No one yet";
-  const text = parts.join(" and ");
-  return text.charAt(0).toUpperCase() + text.slice(1);
+  if (tiers.free) return i18n.t("ui.everyone");
+  if (tiers.paid && tiers.ambassador) return i18n.t("ui.paidPlansAndAmbassadors");
+  if (tiers.paid) return i18n.t("ui.paidPlans");
+  if (tiers.ambassador) return i18n.t("ui.ambassadors");
+  return i18n.t("ui.noOneYet");
 }
 
 /**

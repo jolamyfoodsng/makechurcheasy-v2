@@ -26,8 +26,8 @@ export const DEFAULT_PROFIT_NGN_PER_HOUR = 40;            // Configurable profit
 
 /**
  * What each speech model really costs us per hour of open connection (AssemblyAI bills the time
- * the stream is open, not the audio sent). The price never drops below the cost of the model the
- * admin has switched on, even if the saved cost setting is older and lower.
+ * the stream is open, not the audio sent). With "Top-up price follows the model" on (Admin → Settings →
+ * Controls), the price never drops below the cost of the model the admin has switched on.
  */
 export const SPEECH_MODEL_COST_USD_PER_HOUR: Record<string, number> = {
   "universal-streaming-english": 0.15,
@@ -52,7 +52,10 @@ export async function getProviderCostUsdPerHour(): Promise<number> {
     ) {
       configured = settings.transcriptionPricing.providerCostPerHourUSD;
     }
-    modelCost = getSpeechModelCostUsdPerHour(settings?.controls?.speech?.model);
+    // Unless the admin lets the price follow the model, a dearer model does not raise what churches pay.
+    if (settings?.controls?.speech?.priceFollowsModel) {
+      modelCost = getSpeechModelCostUsdPerHour(settings.controls.speech.model);
+    }
   } catch {
     // fallback
   }

@@ -44,7 +44,7 @@ fn ts() -> String {
 static USER_GAIN: AtomicU32 = AtomicU32::new(f32_to_bits(1.0));
 
 const REALTIME_WS_URL: &str = "wss://streaming.assemblyai.com/v3/ws";
-const REALTIME_MODEL: &str = "universal-streaming-english";
+const REALTIME_MODEL: &str = "assemblyai-stt-3-7-realtime";
 /// Admin-selected model (Admin → Settings → Controls). Empty = REALTIME_MODEL.
 static SPEECH_MODEL_OVERRIDE: std::sync::Mutex<String> = std::sync::Mutex::new(String::new());
 
@@ -66,6 +66,9 @@ fn realtime_model() -> String {
         REALTIME_MODEL.to_string()
     }
 }
+
+/// Languages to listen for, e.g. ["en", "fr"]. Empty = the service decides. Only sent to the newer models.
+static SPEECH_LANGUAGES: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::new());
 
 /// The newer speech models take a free-text `prompt` (context about the audio) and do not take
 /// `format_turns`. The older universal-streaming models take neither the prompt nor that change.
@@ -349,9 +352,13 @@ pub async fn start_assemblyai_stream(
     device_id: Option<String>,
     detection_speed: Option<String>,
     speech_model: Option<String>,
+    language_codes: Option<Vec<String>>,
 ) -> Result<(), String> {
     if let Ok(mut model) = SPEECH_MODEL_OVERRIDE.lock() {
         *model = speech_model.unwrap_or_default();
+    }
+    if let Ok(mut languages) = SPEECH_LANGUAGES.lock() {
+        *languages = language_codes.unwrap_or_default();
     }
     // A new session starts with no song context; Follow singing sends it again once listening.
     if let Ok(mut context) = SPEECH_CONTEXT.lock() {
@@ -976,6 +983,16 @@ fn build_realtime_endpoint(profile: &RealtimeProfile) -> String {
         ("session_heartbeat", "true".to_string()),
     ];
     if takes_context {
+        let languages = SPEECH_LANGUAGES
+            .lock()
+            .map(|l| l.clone())
+            .unwrap_or_default();
+        if !languages.is_empty() {
+            params.push((
+                "language_codes",
+                serde_json::json!(languages).to_string(),
+            ));
+        }
         let context = current_context();
         if !context.is_empty() {
             params.push(("prompt", context));
@@ -1553,8 +1570,9 @@ mod tests {
             let url = reqwest::Url::parse(&endpoint).unwrap();
             let params: std::collections::HashMap<_, _> = url.query_pairs().into_owned().collect();
             let terms: Vec<String> = serde_json::from_str(&params["keyterms_prompt"]).unwrap();
-            assert_eq!(params["speech_model"], "universal-streaming-english");
-            assert_eq!(params["format_turns"], "true");
+            assert_eq!(params["speech_model"], "assemblyai-stt-3-7-realtime");
+            assert!(!params.contains_key("format_turns"));
+            assert!(!params.contains_key("language_codes"));
             assert!(!params.contains_key("mode"));
             assert!(!params.contains_key("prompt"));
             assert!(!params.contains_key("interruption_delay"));

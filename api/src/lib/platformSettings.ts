@@ -44,6 +44,10 @@ export interface AdminControls {
   speech: {
     /** AssemblyAI realtime model used for Speech-to-Scripture. */
     model: "universal-streaming-english" | "universal-streaming-multilingual" | "assemblyai-stt-3-7-realtime" | "universal-3-6-pro";
+    /** "church": each church picks on the Verse AI page. "en" / "auto" (English and French) set it for everyone. */
+    language: "church" | "en" | "auto";
+    /** true = the top-up price per hour rises with a dearer model. false = we absorb the difference. */
+    priceFollowsModel: boolean;
     /**
      * Fair-use cap: max Speech-to-Scripture minutes per day for trial and paid users.
      * 0 = no cap. Free users use transcriptionPricing.freeDailyMinutes (Admin → Credits).
@@ -73,7 +77,7 @@ export const DEFAULT_ADMIN_CONTROLS: AdminControls = {
     multistream: true,
     presentationLink: true,
   },
-  speech: { model: "universal-streaming-english", dailyMinutesCap: 0 },
+  speech: { model: "assemblyai-stt-3-7-realtime", language: "church", priceFollowsModel: false, dailyMinutesCap: 0 },
   signup: { maxSignupsPerIpPerDay: 50, maxSignupsPerDevicePerDay: 2, blockDisposableEmails: true, blockedDomains: [] },
   support: DEFAULT_SUPPORT_CONTENT,
 };

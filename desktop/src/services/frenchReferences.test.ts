@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { BOOK_CHAPTERS } from "../dock/dockTypes";
-import { frenchReferenceToEnglish, looksFrench } from "./frenchReferences";
+import { frenchBookIsUnclear, frenchReferenceToEnglish, looksFrench } from "./frenchReferences";
 import { parseScriptureIntent, parseScriptureReference } from "./scriptureParser";
 
 const read = (text: string) => {
@@ -116,6 +116,25 @@ describe("French Bible references", () => {
     "For God so loved the world that He gave His only begotten Son", "go to verse 5", "Job 3 verse 5", "16", "Lamentations 3:22",
   ])("leaves English alone: %s", (spoken) => {
     expect(frenchReferenceToEnglish(spoken)).toBeNull();
+  });
+
+  it.each([
+    "Song 91, verset 1.", "Somme 91, verset 1.", "Ezechaltris40, verset 31.", "Eye Chalpris 40, verset 31.", "Brush alpite rose, verset 1.",
+    "Il brushalprite rose, verset 1.", "Deuxième Timothée, Chapris Crain, verset 7.", "Deuxième aimanté, chapitre, verset 7.",
+    "Ouvrons nos bibles d'anges chapitre 3, verset 16.", "Premier puisque Corinthiens chapitre 13, verset 4.",
+    "le verset 16 du chapitre 3 de Jambe",
+  ])("knows the book is unclear: %s", (spoken) => {
+    expect(frenchBookIsUnclear(spoken)).toBe(true);
+  });
+
+  it.each([
+    "Verset 1.", "Lisons le verset vingt.", "Chapitre 4, verset 2", "allons au verset 5", "Continuons au verset 5", "le verset suivant",
+    "Regardez ce que Paul dit au verset 5", "Maintenant, au chapitre 4, verset 2", "Car Dieu a tant aimé le monde, verset 16",
+    "le verset 5 de ce chapitre", "Jean dit au verset 5", "Amen, verset 6", "pardon, verset 17", "Mes frères, lisons ensemble le verset 8",
+    "Jean chapitre 3 verset 16", "le verset 16 du chapitre 3 de Jean", "le chapitre 3 de Jean, verset 16", "John chapter 3 verse 16", "next verse",
+    "Le 3 janvier nous avons prié avec vous.",
+  ])("does not call the book unclear: %s", (spoken) => {
+    expect(frenchBookIsUnclear(spoken)).toBe(false);
   });
 
   it("tells French from English", () => {

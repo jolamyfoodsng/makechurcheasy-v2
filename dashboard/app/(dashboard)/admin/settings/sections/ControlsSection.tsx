@@ -228,7 +228,7 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
         <div className="px-6 py-4 border-b border-slate-100">
           <CardHeader
             title="Speech to Scripture"
-            description="Speech model and a fair-use cap. Free-plan minutes are set in Admin → Credits."
+            description="Speech model, language and a fair-use cap. Free-plan minutes are set in Admin → Credits."
             icon={<Mic className="w-4 h-4" />}
             action={<SaveButton saving={saving} onClick={onSave} />}
           />
@@ -239,10 +239,20 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
             value={data.speech.model}
             onChange={(e) => set("speech", { ...data.speech, model: e.target.value as AdminControls["speech"]["model"] })}
             options={[
-              { value: "universal-streaming-english", label: "Universal Streaming — English (most accurate)" },
-              { value: "universal-streaming-multilingual", label: "Universal Streaming — Multilingual" },
-              { value: "assemblyai-stt-3-7-realtime", label: "Newer model — ambient & worship (takes song lyrics as context)" },
-              { value: "universal-3-6-pro", label: "Newer model — Universal 3.6 Pro (takes song lyrics as context)" },
+              { value: "assemblyai-stt-3-7-realtime", label: "STT 3.7 Realtime: newest, recommended ($0.30/hour)" },
+              { value: "universal-3-6-pro", label: "Universal 3.6 Pro: previous best ($0.45/hour)" },
+              { value: "universal-streaming-english", label: "Old, English only: retires around 1 Feb 2027 ($0.15/hour)" },
+              { value: "universal-streaming-multilingual", label: "Old, multilingual: retires around 1 Feb 2027 ($0.15/hour)" },
+            ]}
+          />
+          <Select
+            label="Language Verse AI listens for"
+            value={data.speech.language ?? "church"}
+            onChange={(e) => set("speech", { ...data.speech, language: e.target.value as AdminControls["speech"]["language"] })}
+            options={[
+              { value: "church", label: "Each church chooses (starts on English)" },
+              { value: "en", label: "English only, for everyone" },
+              { value: "auto", label: "English and French, for everyone" },
             ]}
           />
           <Input
@@ -252,6 +262,14 @@ export function ControlsSection({ data, onChange, onSave, saving }: Props) {
             max={1440}
             value={data.speech.dailyMinutesCap}
             onChange={(e) => set("speech", { ...data.speech, dailyMinutesCap: Math.max(0, Math.round(Number(e.target.value) || 0)) })}
+          />
+        </div>
+        <div className="px-6 py-4 border-t border-slate-100">
+          <Toggle
+            label="Top-up price follows the model"
+            description="On: churches pay more per hour when the model costs more. Off: the price stays the same and you cover the difference."
+            checked={data.speech.priceFollowsModel === true}
+            onChange={(v) => set("speech", { ...data.speech, priceFollowsModel: v })}
           />
         </div>
       </Card>

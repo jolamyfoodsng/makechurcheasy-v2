@@ -15,6 +15,7 @@ import {
   type AdminControls,
   type PlatformSettings,
 } from "./platformSettings";
+import { speechModelsForApps } from "./adminControls";
 import { getPlanConfig } from "./db";
 import { getEnforcementWindow } from "./versionGate";
 
@@ -102,7 +103,12 @@ export interface DesktopConfig {
   /** Admin → Settings → Controls: off switches, speech model, support links. */
   controls: {
     features: AdminControls["features"];
-    speech: { model: AdminControls["speech"]["model"] };
+    /** `model` is for apps before 3.7 support; `realtimeModel` is the admin's choice (see speechModelsForApps). */
+    speech: {
+      model: AdminControls["speech"]["model"];
+      realtimeModel: AdminControls["speech"]["model"];
+      language: AdminControls["speech"]["language"];
+    };
     support: AdminControls["support"];
   };
   themes: {
@@ -234,7 +240,10 @@ export async function getDesktopConfig(): Promise<DesktopConfig> {
     },
     controls: {
       features: { ...(settings.controls ?? DEFAULT_ADMIN_CONTROLS).features },
-      speech: { model: (settings.controls ?? DEFAULT_ADMIN_CONTROLS).speech.model },
+      speech: {
+        ...speechModelsForApps((settings.controls ?? DEFAULT_ADMIN_CONTROLS).speech.model),
+        language: (settings.controls ?? DEFAULT_ADMIN_CONTROLS).speech.language ?? "church",
+      },
       support: { ...(settings.controls ?? DEFAULT_ADMIN_CONTROLS).support },
     },
     themes: {

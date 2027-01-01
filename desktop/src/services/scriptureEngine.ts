@@ -26,7 +26,7 @@ import {
   type ScriptureSpeechState,
   isLikelyScriptureReferenceAttempt,
 } from "./scriptureParser";
-import { frenchReferenceToEnglish, looksFrench } from "./frenchReferences";
+import { frenchBookIsUnclear, frenchReferenceToEnglish, looksFrench } from "./frenchReferences";
 import { getVerse, getVerseCount, getChapterCount } from "../bible/bibleData";
 import { resolveScriptureProjection } from "./scriptureProjection";
 import { getReadyQuoteIndex, warmQuoteIndex } from "../bible/quoteIndexStore";
@@ -617,6 +617,7 @@ export class ScriptureDetectionEngine {
   }
 
   isReferenceSpeech(text: string): boolean {
+    if (this.options.french && frenchBookIsUnclear(text)) return true;
     const spoken = this.referenceText(text);
     if (!spoken) return false;
     return parseScriptureIntent(spoken) !== null ||
@@ -629,6 +630,12 @@ export class ScriptureDetectionEngine {
     if (!trimmed) return { matches: [], context: this.context };
     const now = Date.now();
     if (!isFinal) return { matches: [], context: this.context };
+    if (this.options.french && frenchBookIsUnclear(trimmed)) {
+      // Forget the last book too, or the next "verset 2" would still open it.
+      this.context = createScriptureContext();
+      this.speechState = createScriptureSpeechState();
+      return { matches: [], context: this.context };
+    }
     const previousSpeechState = { ...this.speechState };
     const spoken = this.referenceText(trimmed);
     const speechResolution = resolveScriptureSpeech(spoken, this.speechState, now);

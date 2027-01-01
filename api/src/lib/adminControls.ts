@@ -86,6 +86,16 @@ export function clientIpFromRequest(req: Request): string {
   return first || req.headers.get("x-real-ip") || req.headers.get("cf-connecting-ip") || "";
 }
 
+type SpeechModel = AdminControls["speech"]["model"];
+
+/**
+ * Apps that read only `model` treat every unfinished line from the newer models as finished, and open wrong
+ * verses. They stay on the old model; apps that read `realtimeModel` get the admin's choice.
+ */
+export function speechModelsForApps(chosen: SpeechModel): { model: SpeechModel; realtimeModel: SpeechModel } {
+  return { model: chosen.startsWith("universal-streaming-") ? chosen : "universal-streaming-english", realtimeModel: chosen };
+}
+
 // ── Sanitizer for the admin PUT ──────────────────────────────────────────────
 
 function bool(value: unknown, fallback: boolean): boolean {
@@ -105,7 +115,8 @@ export function sanitizeAdminControls(raw: Record<string, unknown>): AdminContro
   const su = r.signup ?? {};
   const st = r.support ?? {};
   const SPEECH_MODELS = ["universal-streaming-english", "universal-streaming-multilingual", "assemblyai-stt-3-7-realtime", "universal-3-6-pro"] as const;
-  const model = SPEECH_MODELS.find((m) => m === sp.model) ?? "universal-streaming-english";
+  const model = SPEECH_MODELS.find((m) => m === sp.model) ?? d.speech.model;
+  const language = (["church", "en", "auto"] as const).find((l) => l === sp.language) ?? d.speech.language;
   const domains = Array.isArray(su.blockedDomains)
     ? su.blockedDomains
     : String(su.blockedDomains ?? "").split(/[\s,]+/);
@@ -127,6 +138,8 @@ export function sanitizeAdminControls(raw: Record<string, unknown>): AdminContro
     },
     speech: {
       model,
+      language,
+      priceFollowsModel: bool(sp.priceFollowsModel, false),
       dailyMinutesCap: int(sp.dailyMinutesCap, 0, 0, 1440),
     },
     signup: {

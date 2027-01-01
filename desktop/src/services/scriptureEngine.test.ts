@@ -232,6 +232,18 @@ describe("English and French listening", () => {
     expect(await engine.searchQuotesWithText("Car Dieu a tant aimé le monde qu'il a donné son Fils unique")).toEqual([]);
   });
 
+  it("shows nothing when the French book is unclear, and does not go back to the last book", async () => {
+    const engine = new ScriptureDetectionEngine({ french: true });
+    const heard = async (text: string) => (await engine.processChunk(text, true)).matches.map((m) => m.candidate.label);
+    expect(await heard("Romains chapitre 8, verset 28.")).toEqual(["Romans 8:28"]);
+    expect(engine.isReferenceSpeech("Song 91, verset 1.")).toBe(true);
+    expect(await heard("Song 91, verset 1.")).toEqual([]);
+    expect(await heard("Verset 2.")).toEqual([]);
+    expect(await heard("Le verset suivant.")).toEqual([]);
+    expect(await heard("Psaume 91, verset 1.")).toEqual(["Psalms 91:1"]);
+    expect(await heard("Verset 2.")).toEqual(["Psalms 91:2"]);
+  });
+
   it("does not read French unless it was chosen", () => {
     expect(new ScriptureDetectionEngine().isReferenceSpeech("Jean chapitre 3 verset 16")).toBe(false);
   });

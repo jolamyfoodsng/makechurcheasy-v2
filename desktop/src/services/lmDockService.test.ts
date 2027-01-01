@@ -269,6 +269,28 @@ describe("line-per-line transcript streaming", () => {
     expect(match?.label).toBe("2 Timothy 1:7");
   });
 
+  it("waits for the end of the phrase when the model still changes unfinished lines", async () => {
+    Object.assign(service, { unfinishedLinesChange: true });
+    harness.scriptureEngine = new ScriptureDetectionEngine({ french: true });
+    const heard = vi.spyOn(harness.scriptureEngine, "processChunk");
+    const say = (text: string, end_of_turn = false) =>
+      service.handleTranscriptStream({ text, end_of_turn, audio_start: 1000, audio_end: 5000 });
+    // As the service really sent it: every unfinished line ends with a full stop.
+    say("Lisons dans l'épître de Paul aux Romains.");
+    say("Lisons dans l'épître de Paul aux Romains, chapitre 8.");
+    say("Lisons dans l'épître de Paul aux Romains, chapitre 8, verset 28.");
+    expect(service.getSnapshot().entries.filter((e) => e.finalized)).toHaveLength(0);
+    say("Lisons dans l'épître de Paul aux Romains, chapitre 8, verset 28.", true);
+    say("Le verset suivant.");
+    say("Le verset suivant.");
+    say("Le verset suivant.", true);
+    await settled();
+    expect(heard.mock.calls.filter(([, final]) => final).map(([text]) => text)).toEqual([
+      "Lisons dans l'épître de Paul aux Romains, chapitre 8, verset 28.", "Le verset suivant.",
+    ]);
+    expect(service.getSnapshot().latestMatch?.label).toBe("Romans 8:29");
+  });
+
   it("bounds memory to MAX_IN_MEMORY_ENTRIES (200) to protect 4GB/6GB RAM devices", () => {
     for (let i = 1; i <= 250; i++) {
       service.handleTranscriptStream({

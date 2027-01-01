@@ -97,7 +97,7 @@ export async function POST(req: NextRequest) {
     }
 
     // 5. Check platform settings for emergency lock / maintenance / admin off switch
-    let speechModel = "universal-streaming-english";
+    let speechModel = "assemblyai-stt-3-7-realtime";
     let paidDailyCapMinutes = 0;
     try {
       const ps = await getPlatformSettings();

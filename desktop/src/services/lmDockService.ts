@@ -13,7 +13,7 @@
 
 import { dockBridge } from "./dockBridge";
 import { getAdminControls } from "./desktopConfig";
-import { getSpeechLanguage, speechModelFor } from "./speechLanguage";
+import { getSpeechLanguage, rewritesUnfinishedLines, speechLanguageCodes, speechModelFor } from "./speechLanguage";
 import { ScriptureDetectionEngine } from "./scriptureEngine";
 import { getOverlayBaseUrl } from "./overlayUrl";
 import { getSettings as getMvSettings } from "../multiview/mvStore";
@@ -347,6 +347,8 @@ export class LmDockService {
   private focusHandler: (() => void) | null = null;
   private blurHandler: (() => void) | null = null;
   private scriptureEngine = new ScriptureDetectionEngine();
+  /** Set per session from the speech model. */
+  private unfinishedLinesChange = false;
   /** Speech buffer for phrase-based matching */
   private speechBuffer = "";
   private lastSpeechTime = 0;
@@ -1526,7 +1528,10 @@ export class LmDockService {
     } else {
       // Interim stream within turn:
       // Check if any sentences reached completion via sentence-ending punctuation (. ? !)
-      const { completed, remaining } = splitSentenceBoundaries(uncommitted, false);
+      // The newer models punctuate words they may still change, so their lines wait for the end of the turn.
+      const { completed, remaining } = this.unfinishedLinesChange
+        ? { completed: [], remaining: uncommitted }
+        : splitSentenceBoundaries(uncommitted, false);
 
       if (completed.length > 0) {
         for (const lineText of completed) {
@@ -1712,6 +1717,8 @@ export class LmDockService {
     };
     this.scriptureEngine.cancelQuoteSearchPublic();
     const speechLanguage = getSpeechLanguage();
+    const speechModel = speechModelFor(speechLanguage, getAdminControls().speech.model);
+    this.unfinishedLinesChange = rewritesUnfinishedLines(speechModel);
     this.scriptureEngine = new ScriptureDetectionEngine({ french: speechLanguage === "auto" });
     this.latestSearchId++;
     this.sentenceBuffer = "";
@@ -1920,7 +1927,8 @@ export class LmDockService {
         apiKey,
         deviceId: micId || null,
         detectionSpeed: this.detectionSpeed,
-        speechModel: speechModelFor(speechLanguage, getAdminControls().speech.model),
+        speechModel,
+        languageCodes: speechLanguageCodes(speechLanguage),
       });
       void nativeStartPromise
         .then(() => {

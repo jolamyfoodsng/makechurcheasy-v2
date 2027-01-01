@@ -140,7 +140,13 @@ export type DesktopFeatureSwitch =
 
 export interface DesktopAdminControls {
   features: Record<DesktopFeatureSwitch, boolean>;
-  speech: { model: "universal-streaming-english" | "universal-streaming-multilingual" | "assemblyai-stt-3-7-realtime" | "universal-3-6-pro" };
+  speech: {
+    model: "universal-streaming-english" | "universal-streaming-multilingual" | "assemblyai-stt-3-7-realtime" | "universal-3-6-pro";
+    /** "church": picked on the Verse AI page. "en" / "auto" (English and French): set by the admin for everyone. */
+    language: "church" | "en" | "auto";
+    /** The admin's choice, sent next to `model` (which older apps read). Already applied by getAdminControls(). */
+    realtimeModel?: DesktopAdminControls["speech"]["model"];
+  };
   /** The Support window (see supportContent.ts). */
   support: SupportContent;
 }
@@ -153,7 +159,7 @@ export const DEFAULT_DESKTOP_ADMIN_CONTROLS: DesktopAdminControls = {
     multistream: true,
     presentationLink: true,
   },
-  speech: { model: "universal-streaming-english" },
+  speech: { model: "assemblyai-stt-3-7-realtime", language: "church" },
   support: DEFAULT_SUPPORT_CONTENT,
 };
 

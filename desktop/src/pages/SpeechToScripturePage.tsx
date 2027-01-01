@@ -25,7 +25,7 @@ import VersePreview from "../components/verseAi/VersePreview";
 import { useVerseAiOutput } from "../components/verseAi/useVerseAiOutput";
 import { canSendAutomatically, useVerseSelection, verseKey } from "../components/verseAi/verseSelection";
 import { useAuth } from "../contexts/AuthContext";
-import { getSpeechLanguage, setSpeechLanguage, type SpeechLanguage } from "../services/speechLanguage";
+import { getAdminSpeechLanguage, getSpeechLanguage, setSpeechLanguage, type SpeechLanguage } from "../services/speechLanguage";
 import { getSettings as getMvSettings, updateSettings as updateMvSettings } from "../multiview/mvStore";
 import { track } from "../services/analytics";
 import { isConfirmedAppClose } from "../services/appCloseGuard";
@@ -327,7 +327,10 @@ export default function SpeechToScripturePage() {
     void lmDockService.setInputGain(clamped);
   }, []);
 
-  const [speechLanguage, setSpeechLanguageState] = useState<SpeechLanguage>(getSpeechLanguage);
+  const [chosenLanguage, setSpeechLanguageState] = useState<SpeechLanguage>(getSpeechLanguage);
+  /** Set for every church by the admin: nothing to choose here. */
+  const adminLanguage = getAdminSpeechLanguage();
+  const speechLanguage = adminLanguage ?? chosenLanguage;
   const handleLanguageChange = useCallback((language: SpeechLanguage) => {
     setSpeechLanguageState(language);
     setSpeechLanguage(language);
@@ -709,7 +712,7 @@ export default function SpeechToScripturePage() {
                     />
                     <output>{inputGain}%</output>
                   </label>
-                  <label className="vai-language">
+                  {!adminLanguage && <label className="vai-language">
                     <span>{t("verseAi.spokenLanguage", "Spoken language")}</span>
                     <select
                       value={speechLanguage}
@@ -720,7 +723,7 @@ export default function SpeechToScripturePage() {
                       <option value="en">{t("verseAi.languageEnglish", "English")}</option>
                       <option value="auto">{t("verseAi.languageEnglishFrench", "English and French")}</option>
                     </select>
-                  </label>
+                  </label>}
                   {speechLanguage === "auto" && (
                     <p className="vai-language__hint" id="vai-language-hint">
                       {t("verseAi.languageHint", "Say “Jean 3:16” or “John 3:16”. In French, say the reference: verses quoted in French are not found yet.")}

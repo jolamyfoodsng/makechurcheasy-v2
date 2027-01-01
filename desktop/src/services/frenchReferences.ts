@@ -68,6 +68,16 @@ const BOOK_LEAD_IN = new Set([
   "nos", "vos", "bible", "bibles", "maintenant", "ensemble", "nous", "avec", "moi", "alors", "s", "il", "vous", "plait",
 ]);
 
+/** Words heard before "verset 5" when the preacher stays in the same book: "regardez ce que Paul dit au verset 5". */
+const STAYING_WORDS = new Set([
+  "continuons", "continuez", "continue", "regardons", "regardez", "regarde", "voyons", "voyez", "passons", "passez", "reprenons",
+  "revenons", "retournons", "retournez", "descendons", "montons", "ecoutez", "ecoutons", "suivez", "notez", "voici", "voila",
+  "passage", "texte", "suite", "meme", "parole", "ecriture", "ecritures", "ici", "puis", "ensuite", "apres", "avant", "encore",
+  "aussi", "oui", "amen", "alleluia", "ok", "jusqu", "jusque", "on", "y", "va", "vais", "peut", "pouvez", "lit",
+  "ecrit", "parle", "declare", "jesus", "christ", "paul", "pierre", "moise", "david", "chapitre", "chapitres", "verset", "versets",
+  "premier", "premiere", "dernier", "debut", "fin", "eglise", "freres", "soeurs", "mes", "c", "n", "qu", "si", "quand",
+]);
+
 const CORRECTION = /\b(?:pardon|excusez moi|desolee?|je veux dire|je voulais dire|ou plutot|plutot)\b/;
 
 /** Everyday French words that are not also everyday English words. */
@@ -256,6 +266,32 @@ function bestReference(tokens: string[]): Reference | null {
   if (named) return named;
   // "Corinthiens chapitre 13" with its number lost must not open chapter 13 of the last book.
   return tokens.some((t) => NEEDS_NUMBER.test(t)) ? null : all[0] ?? null;
+}
+
+/**
+ * A chapter or verse was heard next to words that look like a badly heard book name: "Song 91, verset 1" for
+ * "Psaume 91, verset 1". Opening it would show that verse in the last book, so the caller shows nothing and
+ * forgets the last book. "Verset 5" alone, or after everyday words, still means the last book.
+ */
+export function frenchBookIsUnclear(text: string): boolean {
+  const plain = simplify(text);
+  if (!/\b(?:chapitres?|versets?)\b/.test(plain) || CORRECTION.test(plain)) return false;
+  const tokens = tokenize(text);
+  const ref = bestReference(tokens);
+  if (!ref) return tokens.some((t) => NEEDS_NUMBER.test(t));
+  if (ref.book) return false;
+
+  const known = (t: string) => GLUE.has(t) || BOOK_LEAD_IN.has(t) || STAYING_WORDS.has(t) || FRENCH_WORDS.has(t);
+  const before = tokens.slice(0, ref.start).filter((t) => !/^[.,:~]$/.test(t));
+  // A chapter number left over from the lost name: "Song 91, verset 1".
+  if (/\d/.test(before[before.length - 1] ?? "")) return true;
+  const sentence = ref.chapter === undefined && looksFrench(before.join(" "));
+  if (!sentence && before.slice(-4).some((t) => !known(t))) return true;
+
+  // "le verset 16 du chapitre 3 de …"
+  if (!/^(?:de|du)$/.test(tokens[ref.next] ?? "")) return false;
+  const name = tokens.slice(ref.next).find((t) => !GLUE.has(t) && t !== ".");
+  return name !== undefined && !known(name);
 }
 
 /** "verset suivant", "les deux versets suivants", "chapitre précédent". */

@@ -404,9 +404,11 @@ export function getDefaultLowerThirdTheme() {
 export function getAdminControls(): DesktopAdminControls {
   const controls = readCache()?.controls;
   const d = DEFAULT_DESKTOP_ADMIN_CONTROLS;
+  const speech = { ...d.speech, ...(controls?.speech ?? {}) };
   return {
     features: { ...d.features, ...(controls?.features ?? {}) },
-    speech: { ...d.speech, ...(controls?.speech ?? {}) },
+    // `model` is what apps before 3.7 support can use; `realtimeModel` is the admin's real choice.
+    speech: { ...speech, model: speech.realtimeModel ?? speech.model },
     support: normalizeSupportContent(controls?.support),
   };
 }

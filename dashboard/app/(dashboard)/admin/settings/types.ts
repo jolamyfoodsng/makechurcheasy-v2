@@ -14,6 +14,8 @@ export interface AdminControls {
   features: Record<FeatureSwitchKey, boolean>;
   speech: {
     model: "universal-streaming-english" | "universal-streaming-multilingual" | "assemblyai-stt-3-7-realtime" | "universal-3-6-pro";
+    language: "church" | "en" | "auto";
+    priceFollowsModel: boolean;
     dailyMinutesCap: number;
   };
   signup: {
@@ -289,7 +291,7 @@ export const DEFAULT_SETTINGS: PlatformSettings = {
       multistream: true,
       presentationLink: true,
     },
-    speech: { model: "universal-streaming-english", dailyMinutesCap: 0 },
+    speech: { model: "assemblyai-stt-3-7-realtime", language: "church", priceFollowsModel: false, dailyMinutesCap: 0 },
     signup: { maxSignupsPerIpPerDay: 50, maxSignupsPerDevicePerDay: 2, blockDisposableEmails: true, blockedDomains: [] },
     support: DEFAULT_SUPPORT_CONTENT,
   },

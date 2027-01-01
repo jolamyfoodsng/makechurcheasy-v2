@@ -278,7 +278,7 @@ export default function Overview() {
           ) : ambassadorInfo.isAdmin ? (
             <Badge variant="default" size="md">System Admin</Badge>
           ) : isOnTrial ? (
-            <Badge variant="warning" size="md">14-Day Trial</Badge>
+            <Badge variant="warning" size="md">Free Trial</Badge>
           ) : null}
         </div>
         <p className="mt-1 text-base text-text-muted">

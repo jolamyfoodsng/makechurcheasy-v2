@@ -1,6 +1,6 @@
 /**
- * The free trial length as the website words it. Keep it the same as DEFAULT_TRIAL_DAYS in
- * api/src/lib/trialDuration.ts and the length in Admin > Settings > Trial.
+ * The free trial length as the website words it. Keep it the same as the length in
+ * Admin > Settings > Trial, which decides what new sign-ups get.
  */
-export const TRIAL_LENGTH = "2-week";
-export const TRIAL_OFFER = "Get your first 2 weeks free!";
+export const TRIAL_LENGTH = "1-week";
+export const TRIAL_OFFER = "Get your first week free!";

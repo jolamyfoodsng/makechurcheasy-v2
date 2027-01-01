@@ -4,7 +4,7 @@
  * activity_events is the biggest collection. Reading it once for "last seen", once for all-time use and
  * once for the first and last real use made the user list take over a minute, so this groups it a single time.
  */
-import type { Db } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
 import { USE_EVENT_NAMES } from "./userEngagement";
 import { summarizeUse, type OverallActivity, type StreamRow } from "./weeklyActivity";
 
@@ -61,11 +61,16 @@ export function summarizeHistory(rows: HistoryRow[], streams: StreamRow[], userI
   };
 }
 
-/** For the whole user base: no per-user filter, because the list covers everyone anyway. */
+/** A page of people reads only their events. A long list covers everyone anyway, so it reads the lot without a filter. */
 export async function loadActivityHistory(db: Db, userIds: string[]): Promise<ActivityHistory> {
   if (!userIds.length) return summarizeHistory([], [], []);
+  // Older events may store the user id as an ObjectId; match both.
+  const match = userIds.length <= 100
+    ? { userId: { $in: [...userIds, ...userIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id))] } }
+    : {};
   const [rows, streams] = await Promise.all([
     db.collection("activity_events").aggregate<HistoryRow>([
+      { $match: match },
       { $project: { userId: 1, timestamp: 1, createdAt: 1, use: { $in: ["$event", USE_EVENT_NAMES] } } },
       {
         $group: {
@@ -83,7 +88,7 @@ export async function loadActivityHistory(db: Db, userIds: string[]): Promise<Ac
       { $project: { _id: 0, userId: "$_id.userId", use: "$_id.use", day: "$_id.day", count: 1, first: 1, last: 1, seen: 1 } },
     ], { allowDiskUse: true }).toArray(),
     db.collection("multistream_sessions").find(
-      {},
+      match,
       { projection: { userId: 1, startedAt: 1, usedSeconds: 1 } },
     ).toArray() as unknown as Promise<StreamRow[]>,
   ]);

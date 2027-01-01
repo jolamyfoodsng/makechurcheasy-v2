@@ -6,6 +6,7 @@ import {
   PAYWALL_EVENTS,
   RETURN_EVENTS,
 } from "@/lib/activation";
+import { loadFunnelEvents } from "@/lib/activationFunnelEvents";
 import { getTrialExperimentSettings } from "@/lib/trialExperiment";
 import { ensureIndexes } from "@/lib/db";
 import type { ActivationSurveyReason } from "@/types/schemas";
@@ -115,17 +116,7 @@ export async function GET(req: NextRequest) {
     ]).toArray();
 
     const userIds = users.map((user) => user._id.toString());
-    const events = userIds.length
-      ? await db.collection("activity_events").find({ userId: { $in: userIds } }).toArray()
-      : [];
-    const eventsByUser = new Map<string, any[]>();
-    for (const event of events) {
-      const id = event.userId?.toString();
-      if (!id) continue;
-      const list = eventsByUser.get(id) || [];
-      list.push(event);
-      eventsByUser.set(id, list);
-    }
+    const eventsByUser = await loadFunnelEvents(db, userIds);
 
     const userStages = new Map<string, Set<StageKey>>();
     const cohorts = new Map<string, { users: any[]; stageUsers: Map<StageKey, Set<string>> }>();

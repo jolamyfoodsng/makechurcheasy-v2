@@ -5546,8 +5546,6 @@
   "bgPicker.layoutRefSizeHint": "100% is the size set in the theme editor ({{size}} px).",
   "bgPicker.layoutPosition": "Move up / down",
   "bgPicker.layoutPositionDefault": "As designed",
-  "bgPicker.layoutReset": "Back to the theme's sizes",
-  "bgPicker.layoutThemeNote": "This theme sets its own fonts, colours and effects. To change those, open Themes in the app and click Customize.",
   "common.clearAll": "Clear all",
   "common.selectAll": "Select all",
   "common.resetToDefault": "Reset to Default",

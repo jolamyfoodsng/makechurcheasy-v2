@@ -5467,8 +5467,6 @@
   "bgPicker.layoutRefSizeHint": "100% yɛ kɛse a wɔde ahyɛ theme editor no mu ({{size}} px).",
   "bgPicker.layoutPosition": "Tu kɔ soro / fam",
   "bgPicker.layoutPositionDefault": "Sɛnea wɔyɛe",
-  "bgPicker.layoutReset": "San kɔ theme no akɛse so",
-  "bgPicker.layoutThemeNote": "Theme yi wɔ n'ankasa fonts, kɔla ne nsunsuanso. Sɛ wopɛ sɛ wosesa a, bue Themes wɔ app no mu na klik Customize.",
   "common.clearAll": "Pepa nyinaa",
   "common.selectAll": "Paw nyinaa",
   "common.resetToDefault": "San kɔ Default",

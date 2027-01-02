@@ -5467,8 +5467,6 @@
   "bgPicker.layoutRefSizeHint": "100% ni ìwọ̀n tí a ṣètò nínú olóòtú akori ({{size}} px).",
   "bgPicker.layoutPosition": "Gbé sókè / sísàlẹ̀",
   "bgPicker.layoutPositionDefault": "Bí a ṣe ṣe é",
-  "bgPicker.layoutReset": "Padà sí àwọn ìwọ̀n akori náà",
-  "bgPicker.layoutThemeNote": "Akori yìí ṣètò àwọn fọ́ǹtì, àwọ̀ àti ipa tirẹ̀. Láti yí wọn padà, ṣí Themes nínú app kí o tẹ Customize.",
   "common.clearAll": "Nu gbogbo rẹ̀",
   "common.selectAll": "Yan gbogbo rẹ̀",
   "common.resetToDefault": "Dá Padà sí Àìyípadà",

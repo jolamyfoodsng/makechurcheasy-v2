@@ -44340,10 +44340,7 @@ textarea.dock-lt-field-input {
 }
 
 .dtb-layout-adjust__preview {
-  /* Stays in view while the sizes below it are changed. */
-  position: sticky;
-  top: 0;
-  z-index: 2;
+  position: relative;
   flex: none;
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -44353,10 +44350,14 @@ textarea.dock-lt-field-input {
   border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-/* Short windows: a pinned preview would hide the sliders. */
-@media (max-height: 560px) {
+/* Only tall windows pin the preview while the sizes below it are changed. On a laptop, or
+   with a large Dock font size, a pinned preview fills the scroll area and hides the controls,
+   so the panel looks like it cannot scroll. */
+@media (min-height: 900px) {
   .dtb-layout-adjust__preview {
-    position: relative;
+    position: sticky;
+    top: 0;
+    z-index: 2;
   }
 }
 
@@ -44382,40 +44383,6 @@ textarea.dock-lt-field-input {
   min-width: 0;
 }
 
-.dtb-layout-adjust__reset {
-  align-self: flex-start;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 12px;
-  border-radius: var(--radius, 4px);
-  border: 1px solid var(--border);
-  background: transparent;
-  color: inherit;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.dtb-layout-adjust__reset:disabled {
-  opacity: 0.45;
-  cursor: default;
-}
-
-.dtb-layout-adjust__note {
-  display: flex;
-  gap: 6px;
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.4;
-  color: var(--dock-text-secondary, var(--text-secondary));
-}
-
-.dtb-layout-adjust__note > :first-child {
-  flex: none;
-  margin-top: 2px;
-}
-
 /* ===================================================================
    Quick Settings: compact sizing (Windows / small OBS windows)
    The modal was built on a large Mac display. On a Windows laptop (125-150% scaling, a
@@ -44430,8 +44397,14 @@ textarea.dock-lt-field-input {
   max-height: min(92dvh, calc((100dvh - 16px) / var(--dock-font-scale, 1))) !important;
 }
 
+/* One scroll area only: the settings list. */
 .dtb-studio__modal--picker .dtb-studio__settings-view--picker {
-  max-height: calc(92dvh - 150px) !important;
+  max-height: none !important;
+  overflow: hidden !important;
+}
+
+.dtb-studio__modal--picker .dtb-bg-picker__scroll {
+  scrollbar-color: var(--dock-text-muted, var(--text-secondary)) transparent;
 }
 
 .dtb-studio__modal--picker .dtb-studio__header {

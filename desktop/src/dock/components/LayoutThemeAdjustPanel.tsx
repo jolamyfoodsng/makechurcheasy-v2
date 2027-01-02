@@ -14,7 +14,6 @@ import Icon from "../DockIcon";
 import ThemeLayoutPreview, { SAMPLE_THEME_CONTENT } from "../../themes/layout/ThemeLayoutPreview";
 import {
   applyLayoutAdjust,
-  isLayoutAdjustDefault,
   layoutDesignFontSizes,
   LAYOUT_HEADING_ALIGNS,
   layoutHeadingAlignOf,
@@ -371,26 +370,6 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
           onChange={(v) => set({ layoutOffsetY: v })}
         />
       )}
-
-      <button
-        type="button"
-        className="dtb-layout-adjust__reset"
-        disabled={isLayoutAdjustDefault({ ...adjust, layoutShowTitle: titleOverride, layoutHeadingAlign: headingAlignOverride, layoutTextAlign: textAlignOverride })}
-        onClick={() => set({ layoutTextScale: 100, layoutRefScale: 100, layoutLineHeight: 100, layoutOffsetY: 0, layoutShowTitle: undefined, layoutHeadingAlign: undefined, layoutTextAlign: undefined })}
-      >
-        <Icon name="restart_alt" size={14} />
-        <span>{t("bgPicker.layoutReset", "Back to the theme's sizes")}</span>
-      </button>
-
-      <p className="dtb-layout-adjust__note">
-        <Icon name="info" size={13} />
-        <span>
-          {t(
-            "bgPicker.layoutThemeNote",
-            "This theme sets its own fonts, colours and effects. To change those, open Themes in the app and click Customize.",
-          )}
-        </span>
-      </p>
     </div>
   );
 }

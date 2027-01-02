@@ -292,6 +292,12 @@ describe("Background picker layout", () => {
     expect(dockCssSource).toContain('overflow-y: auto;');
   });
 
+  it("only pins the Size preview on tall windows, so it cannot cover the controls on a laptop", () => {
+    expect(dockCssSource).toContain('.dtb-layout-adjust__preview {\n  position: relative;');
+    expect(dockCssSource).toContain('@media (min-height: 900px) {\n  .dtb-layout-adjust__preview {\n    position: sticky;');
+    expect(dockCssSource.match(/\.dtb-layout-adjust__preview \{[^}]*position: sticky/g)).toHaveLength(1);
+  });
+
   it("keeps Bible and Reference subtabs horizontal on short cards", () => {
     expect(BACKGROUND_PICKER_COMPACT_HEIGHT).toBe(520);
     expect(backgroundPickerSource).toContain('data-compact-height={isCompactHeight || undefined}');

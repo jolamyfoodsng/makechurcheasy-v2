@@ -5467,8 +5467,6 @@
   "bgPicker.layoutRefSizeHint": "100% é o tamanho definido no editor de temas ({{size}} px).",
   "bgPicker.layoutPosition": "Mover para cima / baixo",
   "bgPicker.layoutPositionDefault": "Como projetado",
-  "bgPicker.layoutReset": "Voltar aos tamanhos do tema",
-  "bgPicker.layoutThemeNote": "Este tema define as próprias fontes, cores e efeitos. Para mudá-los, abra Temas no aplicativo e clique em Personalizar.",
   "common.clearAll": "Limpar tudo",
   "common.selectAll": "Selecionar tudo",
   "common.resetToDefault": "Restaurar padrão",

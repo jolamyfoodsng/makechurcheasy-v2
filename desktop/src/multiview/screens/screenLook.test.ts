@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { QUICK_LAYOUTS } from "../superSource";
 import { packetWords } from "./livePacket";
 import {
-  applyScreen, coverTransform, isScreenPage, liveItems, moveFromScreen, moveToScreen, SCREEN_FRAMING, screenLayout, screenLayoutId, screenPageName, screenPageShows,
+  applyScreen, coverTransform, followScreenCameras, isScreenPage, liveItems, moveFromScreen, moveToScreen, readPageWords, SCREEN_FRAMING, screenLayout, screenLayoutId, screenPageName, screenPageShows, screenPageUrl,
 } from "./screenLook";
 import { planHasScreen, type MultiviewScreen, type ScreenItem } from "./screenModel";
 
@@ -106,6 +106,35 @@ describe("moving a card to a screen and back", () => {
   it("uses the scene chosen in the app first", () => {
     expect(moveToScreen(card, halves, screen([camera("a", "Wide"), camera("b")])).assignments).toEqual({ a: "Wide", b: "Cam 1" });
   });
+});
+
+describe("a camera chosen again in the app", () => {
+  const card = { assignments: { cam: "Cam 1" }, slotModes: {}, slotThumbnails: { cam: "old" } };
+
+  it("reaches the card, once", () => {
+    const first = followScreenCameras(card, screen([camera("cam", "Cam 1")]))!;
+    expect(first.changed).toBe(false);
+    const second = followScreenCameras(first.values, screen([camera("cam", "Cam 2")]))!;
+    expect(second).toMatchObject({ changed: true, values: { assignments: { cam: "Cam 2" }, slotModes: { cam: "scene" }, slotThumbnails: {} } });
+    expect(followScreenCameras(second.values, screen([camera("cam", "Cam 2")]))).toBeNull();
+  });
+
+  it("leaves a camera chosen on the card alone until the app's changes", () => {
+    const first = followScreenCameras({ ...card, assignments: { cam: "Wide" } }, screen([camera("cam", "Cam 1")]))!;
+    expect(first).toMatchObject({ changed: false, values: { assignments: { cam: "Wide" } } });
+    expect(followScreenCameras(first.values, screen([camera("cam", "Cam 1")]))).toBeNull();
+  });
+
+  it("fills a box that has no camera, and ignores one the app has not chosen", () => {
+    expect(followScreenCameras({ ...card, assignments: {} }, screen([camera("cam", "Cam 1")]))?.values.assignments).toEqual({ cam: "Cam 1" });
+    expect(followScreenCameras(card, screen([camera("cam")]))).toBeNull();
+  });
+});
+
+it("reads back the words a page in OBS starts with", () => {
+  const more = { words: { "bible-text": "Jesus wept. 100%" }, at: 5, scope: "me" };
+  expect(readPageWords(screenPageUrl([verse()], [], more))).toEqual(more);
+  expect(readPageWords(undefined)).toEqual({});
 });
 
 it("lets Free use one camera only, since the page is a source Free cannot add", () => {

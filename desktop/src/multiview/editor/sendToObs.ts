@@ -3,7 +3,7 @@
 import { getNativeDockSettingsScope } from "../../services/localDockSettings";
 import { obsService } from "../../services/obsService";
 import type { LiveWords } from "../screens/livePacket";
-import { applyScreen, coverTransform, shownCameras } from "../screens/screenLook";
+import { applyScreen, coverTransform, readPageWords, screenPageName, shownCameras } from "../screens/screenLook";
 import { saveCameraMask } from "../screens/screenMask";
 import type { MultiviewScreen } from "../screens/screenModel";
 
@@ -19,17 +19,23 @@ export async function sceneFor(screen: Pick<MultiviewScreen, "name" | "obsScene"
 
 export const isLive = async (sceneName: string) => (await obsService.getCurrentProgramScene()) === sceneName;
 
-/** Gives back whether OBS now has it in its own Preview. */
-export async function sendToObs(screen: MultiviewScreen, sceneName: string, words: LiveWords): Promise<{ inPreview: boolean }> {
+/**
+ * Gives back whether OBS now has it in its own Preview. Without `words` the page keeps those it has.
+ * `stay` leaves OBS Preview on the scene it shows.
+ */
+export async function sendToObs(screen: MultiviewScreen, sceneName: string, { words, stay }: { words?: LiveWords; stay?: boolean } = {}): Promise<{ inPreview: boolean }> {
   const video = await obsService.getVideoSettings();
+  const cardId = `MCE Screen ${screen.id}`;
+  const kept = words ? { words, at: Date.now() } : await obsService.call("GetInputSettings", { inputName: screenPageName(cardId, screen.items) })
+    .then((answer) => readPageWords(answer?.inputSettings?.url), () => ({}));
   await applyScreen(obsService, {
-    sceneName, cardId: `MCE Screen ${screen.id}`, items: screen.items, groups: screen.groups,
+    sceneName, cardId, items: screen.items, groups: screen.groups,
     cameraScenes: Object.fromEntries(shownCameras(screen).map((camera) => [camera.id, camera.scene])),
     canvas: { width: video.baseWidth, height: video.baseHeight },
     transform: coverTransform, saveMask: saveCameraMask,
-    page: { words, at: Date.now(), scope: getNativeDockSettingsScope() },
+    page: { ...kept, scope: getNativeDockSettingsScope() },
   });
-  if (!(await obsService.getStudioModeEnabled())) return { inPreview: false };
+  if (stay || !(await obsService.getStudioModeEnabled())) return { inPreview: false };
   await obsService.setCurrentPreviewScene(sceneName);
   return { inPreview: true };
 }

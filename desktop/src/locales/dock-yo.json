@@ -3442,6 +3442,7 @@
   "countdowns.textSizes.normal": "Déédéé",
   "countdowns.textSizes.large": "Ńlá",
   "countdowns.textSizes.xlarge": "Ńlá gan-an",
+  "multiview.cameraWaiting": "Kámẹ́rà \"{{name}}\" ti yí padà nínú app. Ó wà lórí afẹ́fẹ́, nítorí náà tẹ Preview láti ṣe àtúnṣe rẹ̀.",
   "multiview.fieldRequired": "Kọ́kọ́ kún {{name}}.",
   "multiview.fieldsFailed": "A kò ṣe àtúnṣe ọ̀rọ̀ náà. Jọ̀wọ́ gbìyànjú lẹ́ẹ̀kansí.",
   "multiview.lyricPart": "Ọ̀rọ̀ orin: apá {{part}} nínú {{parts}}",

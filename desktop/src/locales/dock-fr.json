@@ -3442,6 +3442,7 @@
   "worship.formattingTipHeader": "Ajoutez [Verse 1], <Chorus>, [Bridge], Verse 1: ou Chorus: pour donner un titre à la diapositive.",
   "notes.formattingTipEnter": "Appuyez sur Entrée (ou laissez une ligne vide) pour répartir le texte en diapositives.",
   "notes.formattingTipHeader": "Ajoutez [Section 1], <Chorus>, [Verse 1] ou Header: pour afficher un titre sur la diapositive.",
+  "multiview.cameraWaiting": "La caméra de « {{name}} » a changé dans l'application. Elle est en direct : appuyez sur Aperçu pour la mettre à jour.",
   "multiview.fieldRequired": "Remplissez d'abord {{name}}.",
   "multiview.fieldsFailed": "Les mots n'ont pas été mis à jour. Veuillez réessayer.",
   "multiview.lyricPart": "Paroles : partie {{part}} sur {{parts}}",

@@ -205,10 +205,9 @@ export function textItem(text: string, box: Box, more?: Partial<Pick<TextItem, "
 
 // ── Starting layouts ───────────────────────────────────────────────────────
 
-export type StartingLayoutId = "confession" | "speaker-scripture" | "testimony" | "bible-worship" | "side" | "prayer" | "empty";
+export type StartingLayoutId = "confession" | "speaker-scripture" | "testimony" | "empty";
 
 const camera = (box: Box): NewItem => ({ kind: "camera", scene: "", ...box });
-const panel = (label: string, lineSide: LineSide, box: Box): NewItem => ({ kind: "panel", label, fill: "#0E2238", line: "#E8B657", lineSide, ...box });
 const art = (label: string, file: string, box: Box, ratio = 16 / 9): NewItem => ({ kind: "image", label, mediaId: "", url: `/multiview-templates/${file}.webp`, ratio, fit: "contain", ...box });
 const logo = (box: Box, size: number): NewItem => textItem("YOUR LOGO", box, { size, weight: 900, font: "montserrat", logo: true });
 export const FULL_BOX: Box = { x: 0, y: 0, width: SCREEN_W, height: SCREEN_H };
@@ -253,32 +252,6 @@ const LAYOUT_ITEMS: Record<StartingLayoutId, () => NewItem[]> = {
     textItem("PLEASE, USE THE LINK\nTO SHARE YOURS!", { x: 1250, y: 830, width: 520, height: 230 }, { size: 86, align: "left", font: "anton", weight: 400, stretch: 72, lineHeight: 1.03 }),
     logo({ x: 1690, y: 22, width: 210, height: 110 }, 34),
   ],
-  "bible-worship": () => [
-    camera(FULL_BOX),
-    panel("Top graphic", "left", { x: 0, y: 0, width: 960, height: 250 }),
-    panel("Bottom graphic", "top", { x: 0, y: 830, width: 1920, height: 250 }),
-    fieldItem("bible-reference", { x: 60, y: 20, width: 600, height: 60 }),
-    fieldItem("bible-version", { x: 720, y: 20, width: 200, height: 60 }, { align: "right" }),
-    fieldItem("bible-text", { x: 60, y: 85, width: 860, height: 145 }),
-    fieldItem("worship-title", { x: 100, y: 845, width: 900, height: 50 }),
-    fieldItem("worship-section", { x: 1520, y: 845, width: 300, height: 50 }, { align: "right" }),
-    fieldItem("worship-lyrics", { x: 100, y: 900, width: 1720, height: 150 }, { align: "center" }),
-  ],
-  side: () => [
-    camera({ x: 720, y: 0, width: 1200, height: 1080 }),
-    panel("Left graphic", "right", { x: 0, y: 0, width: 720, height: 1080 }),
-    fieldItem("bible-reference", { x: 60, y: 70, width: 440, height: 60 }),
-    fieldItem("bible-version", { x: 510, y: 70, width: 150, height: 60 }, { align: "right" }),
-    fieldItem("bible-text", { x: 60, y: 140, width: 600, height: 400 }, { size: 46 }),
-    fieldItem("worship-title", { x: 60, y: 620, width: 600, height: 60 }),
-    fieldItem("worship-lyrics", { x: 60, y: 690, width: 600, height: 320 }, { size: 46 }),
-  ],
-  prayer: () => [
-    camera(FULL_BOX),
-    panel("Bottom graphic", "top", { x: 0, y: 820, width: 1920, height: 260 }),
-    fieldItem("notes-heading", { x: 100, y: 840, width: 1720, height: 60 }),
-    fieldItem("notes-text", { x: 100, y: 905, width: 1720, height: 145 }),
-  ],
   empty: () => [],
 };
 
@@ -286,9 +259,6 @@ export const STARTING_LAYOUTS: Array<{ id: StartingLayoutId; label: string }> = 
   { id: "confession", label: "Confession + scripture" },
   { id: "speaker-scripture", label: "Speaker + scripture" },
   { id: "testimony", label: "Share your testimony" },
-  { id: "bible-worship", label: "Bible + worship" },
-  { id: "side", label: "Side by side" },
-  { id: "prayer", label: "Prayer" },
   { id: "empty", label: "Empty" },
 ];
 

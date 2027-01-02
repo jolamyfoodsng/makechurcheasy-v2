@@ -3442,6 +3442,7 @@
   "worship.formattingTipHeader": "Adicione [Verse 1], <Chorus>, [Bridge], Verse 1: ou Chorus: para dar um título ao slide.",
   "notes.formattingTipEnter": "Pressione Enter (ou deixe uma linha vazia) para dividir o texto em slides.",
   "notes.formattingTipHeader": "Adicione [Section 1], <Chorus>, [Verse 1] ou Header: para mostrar um título no slide.",
+  "multiview.cameraWaiting": "A câmera de “{{name}}” mudou no aplicativo. Está ao vivo, então pressione Prévia para atualizar.",
   "multiview.fieldRequired": "Preencha primeiro {{name}}.",
   "multiview.fieldsFailed": "As palavras não foram atualizadas. Tente novamente.",
   "multiview.lyricPart": "Letra: parte {{part}} de {{parts}}",

@@ -134,6 +134,16 @@ export function screenPageUrl(items: ScreenItem[], groups?: ScreenGroup[], more:
   return `${page}#screen=${encodeURIComponent(JSON.stringify(screen))}`;
 }
 
+/** The words a page already in OBS starts with, so building its screen again does not change what it shows. */
+export function readPageWords(url: unknown): Omit<LiveScreen, "items"> {
+  try {
+    const { words, at, scope } = JSON.parse(decodeURIComponent(String(url).split("#screen=")[1])) as LiveScreen;
+    return { ...(words ? { words } : {}), ...(at ? { at } : {}), ...(scope ? { scope } : {}) };
+  } catch {
+    return {};
+  }
+}
+
 // ── The Dock's side ────────────────────────────────────────────────────────
 
 /** The screen as a Dock layout: each camera is a box to choose an OBS scene for. */
@@ -193,6 +203,31 @@ export function moveToScreen(content: LayoutContent, from: GalleryLayout | undef
   // Always set, so an older list on the card is replaced.
   next.waitingScenes = waiting.length ? waiting : undefined;
   return next;
+}
+
+/**
+ * A camera chosen again in the app, brought to a Dock card that already shows the screen.
+ * `screenCameras` is what the app had last time, so a camera chosen on the card stays until the app's changes.
+ * Gives back null when the card is up to date.
+ */
+export function followScreenCameras(
+  card: Pick<LayoutContent, "assignments" | "slotModes" | "slotThumbnails"> & { screenCameras?: Record<string, string> },
+  screen: MultiviewScreen,
+): { changed: boolean; values: Pick<LayoutContent, "assignments" | "slotModes" | "slotThumbnails"> & { screenCameras: Record<string, string> } } | null {
+  const seen = card.screenCameras ?? {};
+  const fresh = shownCameras(screen).filter((camera) => camera.scene && seen[camera.id] !== camera.scene);
+  if (!fresh.length) return null;
+  const moved = fresh.filter(({ id, scene }) => card.assignments[id] !== scene && (id in seen || !card.assignments[id]));
+  const scenes = Object.fromEntries(moved.map(({ id, scene }) => [id, scene]));
+  return {
+    changed: moved.length > 0,
+    values: {
+      assignments: { ...card.assignments, ...scenes },
+      slotModes: { ...card.slotModes, ...Object.fromEntries(moved.map(({ id }) => [id, "scene" as const])) },
+      slotThumbnails: Object.fromEntries(Object.entries(card.slotThumbnails ?? {}).filter(([id]) => !(id in scenes))),
+      screenCameras: { ...seen, ...Object.fromEntries(fresh.map(({ id, scene }) => [id, scene])) },
+    },
+  };
 }
 
 /** From a screen to another layout: the screen's own cropping does not go along. */

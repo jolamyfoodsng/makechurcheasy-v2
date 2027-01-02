@@ -4,7 +4,7 @@ import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import {
   AlignCenter, AlignLeft, AlignRight, ArrowLeftRight, ArrowUpDown, BookOpen, Camera, CheckCircle, Circle, FileText, Image as ImageIcon, Info, Layers,
-  Link, Move, Music, Pencil, Plus, RefreshCw, RotateCcw, Scan, Square, Type, Upload, Video, VolumeX, Wand2, Zap,
+  Link, Move, Music, Pencil, Play, Plus, RefreshCw, RotateCcw, Scan, Square, Type, Upload, Video, VolumeX, Wand2, Zap,
 } from "./icons";
 import { LoopIcon, maxPoints, TriangleIcon, AngledIcon, CustomShapeIcon, LineIcon } from "./shapeIcons";
 import ScreenStage from "../screens/ScreenStage";
@@ -247,7 +247,7 @@ function Border({ tools, item }: { tools: EditorTools; item: CameraItem | PanelI
 
 function CameraSettings({ tools, item }: { tools: EditorTools; item: CameraItem }) {
   const { t } = useTranslation();
-  const { patch, scenes, inputs, connected } = tools;
+  const { patch, scenes, inputs, connected, obs } = tools;
   const found = scenes.includes(item.scene) || inputs.includes(item.scene);
   const mask = item.mask ?? "rect";
   const masks: Array<{ id: CameraMask; label: string; icon: ReactNode }> = [
@@ -261,8 +261,8 @@ function CameraSettings({ tools, item }: { tools: EditorTools; item: CameraItem 
       <label className="mve-choice">
         <span>{t("multiviewBuilder.source", "Source")}</span>
         <span className="mve-choice__box">
-          <select value={item.scene} onChange={(event) => patch({ scene: event.target.value })}>
-            <option value="">{t("multiviewBuilder.chooseInDock", "Choose in the Dock")}</option>
+          <select value={item.scene} onChange={(event) => tools.pickCamera(item.id, event.target.value)}>
+            <option value="">{t("multiviewBuilder.chooseScene", "Choose an OBS scene or camera")}</option>
             {item.scene && !found && <option value={item.scene}>{item.scene}</option>}
             {scenes.length > 0 && <optgroup label={t("multiviewBuilder.scenes", "Scenes")}>{scenes.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>}
             {inputs.length > 0 && <optgroup label={t("multiviewBuilder.sources", "Sources")}>{inputs.map((name) => <option key={name} value={name}>{name}</option>)}</optgroup>}
@@ -272,6 +272,13 @@ function CameraSettings({ tools, item }: { tools: EditorTools; item: CameraItem 
       <p className={`mve-status${connected && found ? " mve-status--on" : ""}`}>
         {!connected ? t("multiviewBuilder.obsOff", "OBS is not connected") : found ? t("multiviewBuilder.connected", "Connected") : item.scene ? t("multiviewBuilder.sourceGone", "Not found in OBS") : t("multiviewBuilder.noSource", "No camera chosen yet")}
       </p>
+      <button type="button" className="mve-wide" disabled={obs.loading} onClick={obs.load}><RefreshCw size={16} />{obs.loading ? t("multiviewBuilder.loadingScenes", "Loading…") : t("multiviewBuilder.loadScenes", "Load scenes from OBS")}</button>
+      {connected && item.scene && (
+        <button type="button" className="mve-wide mve-wide--accent" disabled={obs.sending} onClick={obs.send}>
+          <Play size={16} />{obs.sending ? t("multiviewBuilder.sending", "Sending…") : obs.inObs ? t("multiviewBuilder.updateObs", "Update in OBS") : t("multiviewBuilder.sendToObs", "Send to OBS")}
+        </button>
+      )}
+      <p className="mve-note" role="status">{obs.sent}</p>
       <Section title={t("multiviewBuilder.display", "Display")}><Framing tools={tools} item={item} /></Section>
       <Section title={t("multiviewBuilder.cameraShape", "Camera shape")}>
         <div className="mve-tiles mve-tiles--two">

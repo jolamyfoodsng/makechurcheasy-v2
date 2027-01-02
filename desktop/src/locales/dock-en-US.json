@@ -3441,6 +3441,7 @@
   "dock.ui.theme": "Theme",
   "dock.ui.gradient": "Gradient",
   "dock.ui.themeArt": "Theme Art",
+  "multiview.cameraWaiting": "The camera for \"{{name}}\" changed in the app. It is live, so press Preview to update it.",
   "multiview.fieldRequired": "Fill in {{name}} first.",
   "multiview.fieldsFailed": "The words were not updated. Please try again.",
   "multiview.lyricPart": "Lyrics: part {{part}} of {{parts}}",

@@ -3442,6 +3442,7 @@
   "worship.formattingTipHeader": "Añade [Verse 1], <Chorus>, [Bridge], Verse 1: o Chorus: para poner un encabezado a la diapositiva.",
   "notes.formattingTipEnter": "Pulsa Intro (o deja una línea vacía) para dividir el texto en diapositivas.",
   "notes.formattingTipHeader": "Añade [Section 1], <Chorus>, [Verse 1] o Header: para mostrar un encabezado en la diapositiva.",
+  "multiview.cameraWaiting": "La cámara de «{{name}}» cambió en la aplicación. Está en vivo, así que pulsa Vista previa para actualizarla.",
   "multiview.fieldRequired": "Completa primero {{name}}.",
   "multiview.fieldsFailed": "El texto no se actualizó. Inténtalo de nuevo.",
   "multiview.lyricPart": "Letra: parte {{part}} de {{parts}}",

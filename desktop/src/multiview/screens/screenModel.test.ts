@@ -82,17 +82,17 @@ describe("plans", () => {
   });
 
   it("asks for Basic with two live parts and Growth with three", () => {
-    expect(screenPlan(startingItems("prayer"))).toBe("basic");
-    expect(screenPlan(startingItems("bible-worship"))).toBe("growth");
-    expect(planHasScreen("basic", startingItems("bible-worship"))).toBe(false);
-    expect(planHasScreen("growth", startingItems("bible-worship"))).toBe(true);
+    expect(screenPlan(startingItems("testimony").concat(addItem([], fieldItem("notes-text")).items))).toBe("basic");
+    expect(screenPlan(startingItems("confession"))).toBe("growth");
+    expect(planHasScreen("basic", startingItems("confession"))).toBe(false);
+    expect(planHasScreen("growth", startingItems("confession"))).toBe(true);
     expect(planHasScreen("unknown", [])).toBe(false);
   });
 });
 
 describe("saved screens", () => {
   it("reads back what was saved", () => {
-    const screens = [{ id: "s", name: "Sunday worship", items: startingItems("side"), updatedAt: "2026-12-28" }];
+    const screens = [{ id: "s", name: "Sunday worship", items: startingItems("speaker-scripture"), updatedAt: "2026-12-28" }];
     expect(readScreens(JSON.parse(JSON.stringify(screens)))).toEqual(screens);
   });
 

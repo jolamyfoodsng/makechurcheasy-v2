@@ -10,14 +10,14 @@ import { mediaBoxUrl } from "../screens/mediaUrl";
 export type Dialog =
   | { kind: "unsaved"; go: () => void }
   | { kind: "plan" }
-  | { kind: "live" }
+  | { kind: "live"; go: () => void }
   | { kind: "deleteField"; name: string; go: () => void }
   | { kind: "pick"; only?: "image"; pick: (media: MediaItem) => void }
   | { kind: "limit"; what: "images" | "videos" }
   | { kind: "error"; text: string };
 
-export default function Dialogs({ dialog, name, plan, library, importing, onClose, onSave, onSend, onImport }: {
-  dialog: Dialog; name: string; plan: string; library: MediaItem[]; importing: boolean; onClose: () => void; onSave: (go: () => void) => void; onSend: () => void; onImport: () => void;
+export default function Dialogs({ dialog, name, plan, library, importing, onClose, onSave, onImport }: {
+  dialog: Dialog; name: string; plan: string; library: MediaItem[]; importing: boolean; onClose: () => void; onSave: (go: () => void) => void; onImport: () => void;
 }) {
   const { t } = useTranslation();
   const cancel: ModalAction = { label: t("common.cancel", "Cancel"), onClick: onClose };
@@ -40,7 +40,7 @@ export default function Dialogs({ dialog, name, plan, library, importing, onClos
     case "live":
       return (
         <ModalDialog tone="warning" icon={<Radio size={26} />} onClose={onClose} title={t("multiviewBuilder.liveTitle", "This screen is live now")} actions={[
-          cancel, { label: t("multiviewBuilder.liveUpdate", "Update it live"), variant: "primary", onClick: () => { onClose(); onSend(); } },
+          cancel, { label: t("multiviewBuilder.liveUpdate", "Update it live"), variant: "primary", onClick: () => { onClose(); dialog.go(); } },
         ]}>{t("multiviewBuilder.liveText", "Sending it will change what people see straight away.")}</ModalDialog>
       );
     case "deleteField":

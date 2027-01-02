@@ -40,6 +40,9 @@ export interface EditorTools {
   scenes: string[];
   inputs: string[];
   connected: boolean;
+  /** Shows a scene or source in a camera box, here and in OBS when the screen is already there. */
+  pickCamera: (id: string, scene: string) => void;
+  obs: { loading: boolean; load: () => void; inObs: boolean; sending: boolean; sent: string; send: () => void };
   snap: SnapSettings;
   setSnap: (snap: SnapSettings) => void;
   longVerse: boolean;

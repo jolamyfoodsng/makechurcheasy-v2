@@ -3442,6 +3442,7 @@
   "countdowns.textSizes.normal": "Deɛ ɛda hɔ daa",
   "countdowns.textSizes.large": "Kɛseɛ",
   "countdowns.textSizes.xlarge": "Kɛseɛ paa",
+  "multiview.cameraWaiting": "\"{{name}}\" camera no asesa wɔ app no mu. Ɛwɔ live, enti mia Preview na sesa no.",
   "multiview.fieldRequired": "Hyehyɛ {{name}} ansa.",
   "multiview.fieldsFailed": "Nsɛm no ansesa. Yɛsrɛ wo, sɔ hwɛ bio.",
   "multiview.lyricPart": "Dwom nsɛm: ɔfa {{part}} wɔ {{parts}} mu",

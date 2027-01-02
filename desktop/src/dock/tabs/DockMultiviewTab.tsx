@@ -147,7 +147,7 @@ import {
   type WaitingScene,
 } from "../../multiview/superSource";
 import ScreenStage, { type CameraShot } from "../../multiview/screens/ScreenStage";
-import { applyScreen, cameraFraming, isScreenLayoutId, isScreenPage, moveFromScreen, moveToScreen, SCREEN_FRAMING, screenLayout, screenLayoutId, shownCameras } from "../../multiview/screens/screenLook";
+import { applyScreen, cameraFraming, followScreenCameras, isScreenLayoutId, isScreenPage, moveFromScreen, moveToScreen, SCREEN_FRAMING, screenLayout, screenLayoutId, shownCameras } from "../../multiview/screens/screenLook";
 import { pictureStyle } from "../../multiview/screens/screenShapes";
 import { saveCameraMask } from "../../multiview/screens/screenMask";
 import { loadCustomFields, loadFieldWords, missingFields, publishFieldWords } from "../../multiview/screens/screenFields";
@@ -268,6 +268,8 @@ interface SavedMultiView {
   waitingScenes?: WaitingScene[];
   /** Scenes the card last put in its OBS scene, so ones no longer used can be taken out */
   placedScenes?: string[];
+  /** The cameras the app last gave this card's screen, by box. */
+  screenCameras?: Record<string, string>;
   /** How long the boxes take to glide to a new layout (0 = no animation, default 700) */
   glideMs?: number;
   glideStyle?: GlideStyle;
@@ -5231,7 +5233,8 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       : t("multiview.needsBasic", "Free includes the Full layout. Upgrade to Basic to put two scenes together."), true);
   }, [t]);
 
-  const handlePush = useCallback(async (mv: SavedMultiView) => {
+  /** `quiet` updates the scene without bringing it to Preview or saying so. */
+  const handlePush = useCallback(async (mv: SavedMultiView, quiet = false) => {
     if (!layoutAllowed(mv.layoutId)) { showLocked(layoutNeeds(mv.layoutId), isScreenLayoutId(mv.layoutId)); return; }
     mv = plainOnFree(mv);
     await ensureObsConnected();
@@ -5274,6 +5277,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
         }
         builtStyleRef.current.set(mv.id, "screen");
         commitSavedList(savedListRef.current.map(m => m.id === mv.id ? { ...m, placedScenes: helpers } : m));
+        if (quiet) return;
         // Without Studio Mode OBS has no Preview and refuses this.
         await dockObsClient.call("SetCurrentPreviewScene", { sceneName }).catch(() => { });
         showFeedback("success", t("dock.ui.previewedInObs", "\"{{sceneName}}\" previewed in OBS", { sceneName }));
@@ -5754,6 +5758,42 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     moveCard(card);
   }, [addedLayouts, commitSavedList, layoutAllowed, layoutNeeds, moveCard, showFeedback, showLocked, t]);
 
+  /** A scene chosen on a card whose scene is already in OBS shows there straight away. */
+  const showPicked = useCallback((id: string) => {
+    const mv = savedListRef.current.find(m => m.id === id);
+    if (!mv || !dockObsClient.isConnected) return;
+    const look = resolveLookCamera(mv);
+    if (look) {
+      if (look.cameraSceneName && obsScenes.includes(look.sceneName)) void handlePush(mv);
+      return;
+    }
+    const layout = resolveLayout(mv.layoutId, addedLayouts);
+    if (!layout || !obsScenes.includes(mv.obsSceneName) || layout.slots.some(slot => !mv.assignments[slot.id])) return;
+    moveByHand(mv);
+  }, [addedLayouts, handlePush, moveByHand, obsScenes, resolveLookCamera]);
+
+  // A camera chosen again in the app reaches the cards that show its screen. A live scene waits for the operator.
+  useEffect(() => {
+    for (const mv of savedListRef.current) {
+      const screen = screens.find(entry => screenLayoutId(entry.id) === mv.layoutId);
+      const next = screen && followScreenCameras(mv, screen);
+      if (!next) continue;
+      const card: SavedMultiView = { ...mv, ...next.values };
+      commitSavedList(savedListRef.current.map(m => m.id === mv.id ? card : m));
+      if (!next.changed || !dockObsClient.isConnected || !layoutAllowed(card.layoutId)) continue;
+      void (async () => {
+        const { sceneItems = [] } = await dockObsClient.call("GetSceneItemList", { sceneName: card.obsSceneName }) as { sceneItems?: Array<{ sourceName: string }> };
+        if (builtStyleRef.current.get(card.id) !== "screen" && !sceneItems.some(item => isScreenPage(item.sourceName))) return;
+        const live = await dockObsClient.call("GetCurrentProgramScene") as { currentProgramSceneName?: string; sceneName?: string };
+        if ((live.currentProgramSceneName ?? live.sceneName) === card.obsSceneName) {
+          showFeedback("error", t("multiview.cameraWaiting", "The camera for \"{{name}}\" changed in the app. It is live, so press Preview to update it.", { name: card.name }));
+          return;
+        }
+        await handlePush(card, true);
+      })().catch(() => { });
+    }
+  }, [commitSavedList, handlePush, layoutAllowed, savedList, screens, showFeedback, t]);
+
   const ownLayoutList = useMemo(() => ownLayoutItems.map(buildOwnLayout), [ownLayoutItems]);
 
   const handleQuickLayout = useCallback((id: string, layoutId: string) => {
@@ -5968,17 +6008,17 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
             screens={screens}
             pushingId={pushingId}
             clearingId={clearingId}
-            onPush={handlePush}
+            onPush={(card) => void handlePush(card)}
             onClear={handleClear}
             onUpdateName={handleUpdateName}
             onUpdateBackground={handleUpdateBackground}
-            onAssign={handleAssign}
+            onAssign={(id, slotId, val, mode) => { handleAssign(id, slotId, val, mode); showPicked(id); }}
             onAssignSlotFraming={handleAssignSlotFraming}
-            onAssignScriptureCircleCamera={handleAssignScriptureCircleCamera}
-            onAssignScriptureArchCamera={handleAssignScriptureArchCamera}
-            onAssignScriptureGoldCircleCamera={handleAssignScriptureGoldCircleCamera}
-            onAssignScriptureGoldFrameCamera={handleAssignScriptureGoldFrameCamera}
-            onAssignCustomLookCamera={handleAssignCustomLookCamera}
+            onAssignScriptureCircleCamera={(id, scene) => { handleAssignScriptureCircleCamera(id, scene); showPicked(id); }}
+            onAssignScriptureArchCamera={(id, scene) => { handleAssignScriptureArchCamera(id, scene); showPicked(id); }}
+            onAssignScriptureGoldCircleCamera={(id, scene) => { handleAssignScriptureGoldCircleCamera(id, scene); showPicked(id); }}
+            onAssignScriptureGoldFrameCamera={(id, scene) => { handleAssignScriptureGoldFrameCamera(id, scene); showPicked(id); }}
+            onAssignCustomLookCamera={(id, scene) => { handleAssignCustomLookCamera(id, scene); showPicked(id); }}
             resolveLookCamera={resolveLookCamera}
             onUpdateLookCameraFraming={handleUpdateLookCameraFraming}
             onClearSlot={handleRemoveSlot}

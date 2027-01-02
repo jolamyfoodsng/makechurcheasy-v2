@@ -9,6 +9,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
+import { obsService } from "../services/obsService";
 import { uploadFileToDock } from "../dock/dockUploadService";
 import { useAuth } from "../contexts/AuthContext";
 import type { MediaItem } from "../library/libraryTypes";
@@ -305,6 +306,12 @@ export default function MultiviewBuilderPage() {
   const video = useVideo(rootRef, isVideo?.id, isVideo?.volume ?? 100, isVideo?.url ?? "");
   const timeline = useTimeline(rootRef, design);
 
+  const pickCamera = (id: string, scene: string) => {
+    patchItems([id], { scene } as Partial<ScreenItem>);
+    setSent("");
+    void send({ only: true });
+  };
+
   const tools: EditorTools = {
     editor, ids, selected, item, group, locked, hidden, select,
     patch: (values) => patchItems(ids, values),
@@ -340,6 +347,11 @@ export default function MultiviewBuilderPage() {
     uploadMask: () => { if (item) void uploadMask(item.id); },
     media: item && (item.kind === "image" || item.kind === "video") ? library.find((media) => media.id === item.mediaId) : undefined,
     custom, scenes: sources.scenes, inputs: sources.inputs, connected: sources.connected,
+    pickCamera,
+    obs: {
+      loading: sources.loading, load: () => void sources.load().then((ok) => { if (!ok) fail(t("multiviewBuilder.obsNoAnswer", "OBS did not answer. Open OBS, then try again.")); }),
+      inObs: Boolean(screen?.obsScene && sources.all.includes(screen.obsScene)), sending, sent, send: () => void send(),
+    },
     snap,
     setSnap: (next) => { setSnapState(next); try { localStorage.setItem(SNAP_KEY, JSON.stringify(next)); } catch { /* Only for next time. */ } },
     longVerse, setLongVerse,
@@ -422,21 +434,25 @@ export default function MultiviewBuilderPage() {
 
   // ── Live preview ──
 
-  const send = async (sure = false) => {
+  /** `only` updates the scene this screen already has in OBS, and leaves OBS Preview where it is. */
+  const put = async ({ sure = false, only = false }: { sure?: boolean; only?: boolean }) => {
     const now = latest.current.screen;
-    if (!now || !words) return;
+    if (!now || (only && (!now.obsScene || !obsService.isConnected || !planOk))) return;
     if (!planOk) { setDialog({ kind: "plan" }); return; }
     setSending(true);
     setSent("");
     try {
       const sceneName = await sceneFor(now);
-      if (!sure && await isLive(sceneName)) { setDialog({ kind: "live" }); return; }
-      const next: MultiviewScreen = { ...now, items, groups: design.groups, obsScene: sceneName, updatedAt: "" };
-      const { inPreview } = await sendToObs(next, sceneName, words);
+      if (only && sceneName !== now.obsScene) return;
+      if (!sure && await isLive(sceneName)) { setDialog({ kind: "live", go: () => void send({ sure: true, only }) }); return; }
+      const { items: layers, groups } = editor.ref.current;
+      const next: MultiviewScreen = { ...now, items: layers, groups, obsScene: sceneName, updatedAt: "" };
+      const { inPreview } = await sendToObs(next, sceneName, { words: words ?? undefined, stay: only });
       latest.current.screen = { ...now, obsScene: sceneName };
       setScreen(latest.current.screen);
       await save("auto");
       setSent(sure ? t("multiviewBuilder.sentLive", "Your live screen is updated.")
+        : only ? t("multiviewBuilder.obsUpdated", { defaultValue: "“{{scene}}” is updated in OBS.", scene: sceneName, interpolation: { escapeValue: false } })
         : inPreview ? t("multiviewBuilder.sentPreview", { defaultValue: "“{{scene}}” is in OBS Preview. Your live output has not changed.", scene: sceneName, interpolation: { escapeValue: false } })
           : t("multiviewBuilder.sentScene", { defaultValue: "“{{scene}}” is ready in OBS. Choose it there when you want it live.", scene: sceneName, interpolation: { escapeValue: false } }));
     } catch (error) {
@@ -446,6 +462,11 @@ export default function MultiviewBuilderPage() {
       setSending(false);
     }
   };
+  // One after another, so the last camera chosen is the one OBS ends with.
+  const putRef = useRef(put);
+  putRef.current = put;
+  const puts = useRef<Promise<void>>(Promise.resolve());
+  const send = (how: { sure?: boolean; only?: boolean } = {}) => (puts.current = puts.current.then(() => putRef.current(how)));
 
   // ── Drawing ──
 
@@ -545,7 +566,7 @@ export default function MultiviewBuilderPage() {
         {words ? (
           <>
             <PreviewStage design={design} words={words} shots={sources.shots} connected={sources.connected} sending={sending} sent={sent} onBack={() => setWords(null)} onSend={() => void send()} />
-            <TestContent design={design} words={words} setWords={(next) => setWords((current) => (current ? next(current) : current))} scenes={sources.scenes} inputs={sources.inputs} onCamera={(id, scene) => patchItems([id], { scene } as Partial<ScreenItem>)} />
+            <TestContent design={design} words={words} setWords={(next) => setWords((current) => (current ? next(current) : current))} scenes={sources.scenes} inputs={sources.inputs} onCamera={pickCamera} />
           </>
         ) : (
           <>
@@ -587,7 +608,6 @@ export default function MultiviewBuilderPage() {
         dialog={dialog} name={screen?.name ?? ""} plan={PLAN_LABEL[neededPlan]} library={library} importing={importing}
         onClose={() => setDialog(null)}
         onSave={(go) => void saveNow().then((ok) => { if (ok) go(); })}
-        onSend={() => void send(true)}
         onImport={() => { if (dialog.kind === "pick") void bring(dialog.only).then((media) => { if (media) { setDialog(null); dialog.pick(media); } }); }}
       />}
     </div>

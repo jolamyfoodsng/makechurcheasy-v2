@@ -3442,6 +3442,7 @@
   "countdowns.textSizes.normal": "Nkịtị",
   "countdowns.textSizes.large": "Nnukwu",
   "countdowns.textSizes.xlarge": "Nnukwu nke ukwuu",
+  "multiview.cameraWaiting": "Igwefoto nke \"{{name}}\" agbanweela na app. Ọ na-aga ndụ, ya mere pịa Preview iji melite ya.",
   "multiview.fieldRequired": "Buru ụzọ mejupụta {{name}}.",
   "multiview.fieldsFailed": "Emeliteghị okwu ndị ahụ. Biko nwaa ọzọ.",
   "multiview.lyricPart": "Okwu abụ: akụkụ {{part}} n'ime {{parts}}",

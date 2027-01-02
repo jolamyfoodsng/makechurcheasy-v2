@@ -3442,6 +3442,7 @@
   "countdowns.textSizes.normal": "Na al'ada",
   "countdowns.textSizes.large": "Babba",
   "countdowns.textSizes.xlarge": "Babba sosai",
+  "multiview.cameraWaiting": "Kyamarar \"{{name}}\" ta canza a app. Yana kai tsaye, don haka danna Preview don sabunta shi.",
   "multiview.fieldRequired": "Cika {{name}} tukuna.",
   "multiview.fieldsFailed": "Ba a sabunta kalmomin ba. Sake gwadawa.",
   "multiview.lyricPart": "Waƙa: kashi {{part}} cikin {{parts}}",

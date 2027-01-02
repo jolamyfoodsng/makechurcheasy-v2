@@ -24,7 +24,7 @@ vi.mock("./mongodb", () => {
 
 import { getPlanConfig, invalidatePlanConfigCache } from "./db";
 
-describe("plan config v14", () => {
+describe("plan config migrations", () => {
   beforeEach(() => {
     store.doc = null;
     invalidatePlanConfigCache();
@@ -45,7 +45,7 @@ describe("plan config v14", () => {
     invalidatePlanConfigCache();
 
     const config: any = await getPlanConfig();
-    expect(config.version).toBe(14);
+    expect(config.version).toBe(15);
     expect(config.plans.basic.entitlements).toMatchObject({ countdowns: true, countdownTemplates: 8 });
     expect(config.plans.free.entitlements).toMatchObject({ countdowns: false, countdownTemplates: 0 });
     expect(config.plans.growth.entitlements.countdownTemplates).toBe(-1);
@@ -54,6 +54,29 @@ describe("plan config v14", () => {
       "A line an admin wrote",
       "Countdowns, timers and clocks, with the first 8 designs of each",
       "Transcript translation requires Growth",
+    ]);
+  });
+
+  it("closes broadcast graphics on Free and opens them fully on Basic, leaving the rest alone", async () => {
+    await getPlanConfig();
+    const doc = store.doc;
+    doc.version = 14;
+    doc.plans.free.entitlements.lowerThirds = 3;
+    doc.plans.basic.entitlements.lowerThirds = 15;
+    doc.plans.basic.entitlements.themes = 12;
+    doc.pricingPlans.find((p: any) => p.id === "basic").features = [
+      { text: "A line an admin wrote" },
+      { text: "Up to 15 broadcast graphics and 10 themes, unlimited tickers" },
+    ];
+    invalidatePlanConfigCache();
+
+    const config: any = await getPlanConfig();
+    expect(config.version).toBe(15);
+    expect(config.plans.free.entitlements.lowerThirds).toBe(0);
+    expect(config.plans.basic.entitlements).toMatchObject({ lowerThirds: -1, themes: 12 });
+    expect(config.pricingPlans.find((p: any) => p.id === "basic").features.map((f: any) => f.text)).toEqual([
+      "A line an admin wrote",
+      "Unlimited broadcast graphics and tickers, and 10 themes",
     ]);
   });
 });

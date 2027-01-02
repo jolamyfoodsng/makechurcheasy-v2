@@ -4135,7 +4135,7 @@
     "exploreTheEssentialsForYourNextService": "Explora lo esencial para tu próximo servicio.",
     "upTo10SongsLyricsMedia": "Hasta 10 canciones, letras y multimedia",
     "freeEwPropresenterImport": "Importación gratuita de EW / ProPresenter",
-    "multiViewFullLayout": "Multivista: diseño completo",
+    "multiView5LayoutsReadyMade": "Multi-View: 5 diseños y pantallas listas",
     "aSimplerSetupForYourWeeklyServices": "Una configuración más sencilla para tus servicios semanales.",
     "unlimitedLocalSongsLyricsMedia": "Canciones, letras y multimedia locales ilimitadas",
     "unlimitedLowerThirds": "Tercios inferiores ilimitados",
@@ -4149,7 +4149,7 @@
     "cloudSyncAcrossOperators": "Sincronización en la nube entre operadores",
     "mobileControlApp": "Aplicación de control móvil",
     "sermonNotesExport": "Exportación de notas del sermón",
-    "multiViewAllLayoutsDrawYourOwn": "Multivista: todos los diseños, dibuja el tuyo y momentos guardados",
+    "multiViewAllLayoutsDrawYourOwn": "Multi-View: todos los diseños, crea tus pantallas y momentos guardados",
     "oneConnectedWorkflowAcrossYourCampuses": "Un flujo de trabajo conectado entre tus sedes.",
     "everythingInGrowthPlus": "Todo lo de Growth, más:",
     "obsMultistream40HrsMoMultiPlatform": "Multistream en OBS (40 h/mes, transmisión multiplataforma)",
@@ -4245,6 +4245,9 @@
     "lowerThirds2": "Tercios inferiores",
     "cloudStorage2": "Almacenamiento en la nube",
     "multiViewLayouts": "Diseños de vistas múltiples",
+    "multiViewScreens": "Pantallas de Multi-View",
+    "readyMade": "Listas para usar",
+    "readyMadeBuildYourOwn": "Listas + crea las tuyas",
     "all19YourOwn": "Los 19 + los tuyos",
     "multiViewSavedMomentsAutomaticVerseLayout": "Momentos guardados en multivista y diseño automático de versículos",
     "obsMultistream": "Multistream en OBS",
@@ -5378,8 +5381,7 @@
             "0": "Hasta 10 canciones, letras y archivos multimedia",
             "1": "5 versiones de la Biblia",
             "2": "Prueba de 30 minutos de detección de versículos por voz",
-            "3": "Importación gratis de EasyWorship / ProPresenter",
-            "4": "Multi-View: diseño Full"
+            "3": "Importación gratis de EasyWorship / ProPresenter"
           }
         },
         "1": {
@@ -5394,7 +5396,7 @@
             "5": "Escenas y fuentes de OBS automáticas",
             "6": "Multistream en OBS (10 h/mes, sin plugin adicional)",
             "7": "4 horas de detección de versículos por voz al mes",
-            "8": "Multi-View: 5 diseños"
+            "8": "Multi-View: 5 diseños y pantallas listas"
           }
         },
         "2": {
@@ -5410,7 +5412,7 @@
             "4": "App de control móvil",
             "5": "Exportación de notas del sermón",
             "6": "10 horas de detección de versículos por voz al mes",
-            "7": "Multi-View: todos los diseños, dibuja el tuyo y momentos guardados",
+            "7": "Multi-View: todos los diseños, crea tus pantallas y momentos guardados",
             "8": "Soporte prioritario"
           }
         }
@@ -5435,7 +5437,6 @@
         "2": {
           "label": "Tercios inferiores",
           "values": {
-            "0": "Limitado",
             "1": "Ilimitado",
             "2": "Ilimitado"
           }
@@ -5458,16 +5459,22 @@
         "5": {
           "label": "Diseños de Multi-View",
           "values": {
-            "0": "Solo Full",
             "1": "5 diseños",
             "2": "Los 19 + los tuyos"
           }
         },
         "6": {
+          "label": "Pantallas de Multi-View",
+          "values": {
+            "1": "Listas para usar",
+            "2": "Listas + crea las tuyas"
+          }
+        },
+        "7": {
           "label": "Momentos guardados de Multi-View y diseño automático de versículos",
           "values": {}
         },
-        "7": {
+        "8": {
           "label": "Multistream en OBS (sin plugins adicionales)",
           "values": {
             "0": "1 destino",
@@ -5475,7 +5482,7 @@
             "2": "20 h/mes"
           }
         },
-        "8": {
+        "9": {
           "label": "Horas de detección de versículos por voz",
           "values": {
             "0": "Prueba de 30 min",
@@ -5483,23 +5490,23 @@
             "2": "10 h/mes"
           }
         },
-        "9": {
+        "10": {
           "label": "Recargas de horas",
           "values": {}
         },
-        "10": {
+        "11": {
           "label": "Sincronización en la nube entre operadores",
           "values": {}
         },
-        "11": {
+        "12": {
           "label": "App de control móvil",
           "values": {}
         },
-        "12": {
+        "13": {
           "label": "Exportación de notas del sermón",
           "values": {}
         },
-        "13": {
+        "14": {
           "label": "Canal de soporte",
           "values": {
             "0": "Comunidad",

@@ -1,0 +1,16 @@
+/* The screen is always 1920 by 1080 pixels. */
+body { display: flex; flex-direction: column; align-items: center; justify-content: center; width: 1920px; height: 1080px; background: #10243e; color: #fff; font-family: "Helvetica Neue", Arial, sans-serif; transition: background 0.6s; }
+p { width: 1600px; margin: 0; text-align: center; }
+.top { font-size: 64px; font-weight: 600; color: #ffc857; }
+.time { font-size: 400px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.status { height: 70px; font-size: 56px; font-weight: 700; }
+.bottom { font-size: 52px; color: #c3d3e8; }
+
+/* The app moves --progress from 0 to 1. */
+.bar { width: 1200px; height: 14px; margin-top: 60px; border-radius: 7px; background: #1d3a60; overflow: hidden; }
+.bar span { display: block; height: 100%; background: #ffc857; transform-origin: left; transform: scaleX(var(--progress, 0)); }
+
+/* The app sets data-state: running, warning, danger, over or paused. */
+html[data-state="warning"] .time { color: #ffc857; }
+html[data-state="danger"] .time { color: #ff8a80; }
+html[data-state="over"] body { background: #8f1d1d; }

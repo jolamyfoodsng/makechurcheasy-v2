@@ -4,6 +4,7 @@ import { themeCardLooks } from "./themeCardLooks";
 import { useTranslation } from "react-i18next";
 import Icon from "../components/Icon";
 import LoadingScreen from "../components/LoadingScreen";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import type { BibleTheme } from "../bible/types";
 import { deleteCustomTheme, saveCustomTheme } from "../bible/bibleDb";
 import ModalDialog from "../components/ModalDialog";
@@ -810,6 +811,7 @@ export default function ProductionThemeSettingsPage() {
           </div>
 
           <div className="app-page__actions production-theme-actions">
+            <WatchTutorialButton page="themes" size="tight" />
             <label className="production-theme-search">
               <Icon name="search" size={16} />
               <input

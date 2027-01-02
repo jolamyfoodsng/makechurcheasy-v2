@@ -25,6 +25,7 @@ import {
   type TutorialVideo,
 } from "../services/tutorialCatalog";
 import "./TutorialsPage.css";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import { fuzzyFilter } from "../services/fuzzySearch";
 
 function videoThumbnail(video: TutorialVideo): string | undefined {
@@ -315,10 +316,13 @@ export default function TutorialsPage() {
                 <h1 className="app-page__title">{tr("ui.tutorials")}</h1>
                 <p className="app-page__subtitle">{tr("ui.stepByStepTrainingForYourService")}</p>
               </div>
-              <button className="tutorials-refresh" type="button" onClick={() => void loadCatalogue(true)} disabled={refreshing}>
-                <RefreshCw size={16} className={refreshing ? "tutorials-refresh__icon--spinning" : undefined} />
-                {refreshing ? tr("ui.checking") : tr("ui.refresh")}
-              </button>
+              <div className="app-page__actions">
+                <WatchTutorialButton page="tutorials" size="compact" />
+                <button className="tutorials-refresh" type="button" onClick={() => void loadCatalogue(true)} disabled={refreshing}>
+                  <RefreshCw size={16} className={refreshing ? "tutorials-refresh__icon--spinning" : undefined} />
+                  {refreshing ? tr("ui.checking") : tr("ui.refresh")}
+                </button>
+              </div>
             </header>
 
             <section className="tutorials-toolbar" aria-label={tr("ui.findTutorials")}>

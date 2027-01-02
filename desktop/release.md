@@ -1,28 +1,29 @@
-# MakeChurchEazy Release Highlights (v4.3.28)
+# MakeChurchEazy Release Highlights (v4.3.29)
 
-## Simpler OBS setup
-- Connect OBS with clear steps and a video guide on one screen. You can skip it and come back later.
-- MakeChurchEazy checks that the Dock is really open in OBS before it says you are ready.
-- Setting up vMix on the Free plan now shows vMix steps from the start.
+## Watch a tutorial from any page
+- A new "Watch tutorial" button at the top of every page opens a video for that page.
 
-## OBS Studio Mode
-- When Studio Mode is on, what you click in the Dock goes to Preview first, so you can check it before it goes live. This covers Bible, worship, lower thirds, countdowns and tickers.
-- Multi-View updates bring up your Multi-View scene in Preview.
+## Multi-View
+- New moving templates with a countdown, your own text fields and worship lyrics, and two for Tithes & Offering.
+- Cameras update in OBS as soon as you choose them, and you can pick from your OBS scenes.
 
-## Timers and Multi-View
-- A new stage timer in the Dock.
-- Countdowns carry on after a restart and can count overtime.
-- A new Multi-View builder page, and a quick Multi-View panel in the Dock.
+## Broadcast Graphics
+- New ministry and giving designs.
+- Broadcast Graphics are now unlimited on Basic, and no longer part of the Free plan.
 
-## Clearer Dock
-- Quick Edits in Bible and Worship are easier to follow, with a better preview and simpler size and background controls.
-- The "This verse isn't on screen" notice is gone.
-- The output button only shows when you use another scene or display.
+## Your language
+- The app and the Dock are now translated throughout.
 
-## Multi-Stream
-- See your hours used and your past streams.
-- The page fits in the window without scrolling.
+## Verse AI and Studio
+- Verse AI uses a newer live speech model.
+- Studio follows the colour you choose in Settings.
+- French Bible references are understood.
+
+## Bible and Worship
+- Smoother switch between full screen and lower third.
+- Quick Edits sections can be folded away.
 
 ## Fixes
-- You stay signed in when a sign-in check fails.
-- Studio previews are lighter on your computer.
+- Quick Edits and every Dock dialog fit small windows and older OBS versions.
+- Long media and theme lists scroll instead of squashing.
+- The vMix Dock sign-in works again.

@@ -156,9 +156,9 @@ const WORD_KEYS = ["size", "align", "color", "font", "weight", "upper", "italic"
 const PICTURE_KEYS = ["fit", "flipX", "flipY", "zoom", "focalX", "focalY"];
 const STYLE_KEYS: Record<ScreenItem["kind"], string[]> = {
   field: WORD_KEYS, text: WORD_KEYS, panel: ["fill", "line", "lineSide", "radius", "border", "shadow", "thick", "paper"],
-  image: PICTURE_KEYS, video: PICTURE_KEYS, camera: [...PICTURE_KEYS, "mask", "radius", "slant", "points", "maskImage", "border"],
+  image: PICTURE_KEYS, video: PICTURE_KEYS, camera: [...PICTURE_KEYS, "mask", "radius", "slant", "points", "maskImage", "border"], page: [],
 };
-const FAMILY: Record<ScreenItem["kind"], string> = { field: "words", text: "words", panel: "panel", image: "picture", video: "picture", camera: "camera" };
+const FAMILY: Record<ScreenItem["kind"], string> = { field: "words", text: "words", panel: "panel", image: "picture", video: "picture", camera: "camera", page: "page" };
 
 export interface CopiedStyle { family: string; values: Record<string, unknown> }
 

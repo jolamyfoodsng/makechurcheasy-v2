@@ -241,7 +241,7 @@ export const PLAN_ENTITLEMENTS: Record<CanonicalPlanId, CanonicalPlanEntitlement
     maxDevices: 1,
     maxMultiviewTemplates: 0,
     tickers: false,
-    maxLowerThirds: 3,
+    maxLowerThirds: 0,
     maxTickerThemes: 3,
     multiview: false,
     remoteControl: false,

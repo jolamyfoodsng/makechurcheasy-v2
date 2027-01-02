@@ -50,6 +50,7 @@ import { getStoredUser } from "../services/authService";
 import { getEffectivePlan } from "../services/licenseService";
 import { useAuth } from "../contexts/AuthContext";
 import UpgradeModal from "../components/UpgradeModal";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import PlanLimitModal from "../components/PlanLimitModal";
 import { BroadcastHowItWorksModal } from "../components/BroadcastHowItWorksModal";
 import ModalDialog, { ModalNotice } from "../components/ModalDialog";
@@ -1056,15 +1057,18 @@ export default function BroadcastPage() {
 
       <div className="broadcast-hero-banner">
         <h1 className="app-page__title">{tr("ui.multiStream")}</h1>
-        <button
-          type="button"
-          onClick={() => setShowHowItWorksModal(true)}
-          className="broadcast-hero-how-it-works-btn"
-          title={tr("ui.learnHowMultiPlatformStreamingWorks")}
-        >
-          <HelpCircle size={13} />
-          <span>{tr("ui.howItWorks")}</span>
-        </button>
+        <div className="app-page__actions">
+          <WatchTutorialButton page="multistream" size="compact" />
+          <button
+            type="button"
+            onClick={() => setShowHowItWorksModal(true)}
+            className="broadcast-hero-how-it-works-btn"
+            title={tr("ui.learnHowMultiPlatformStreamingWorks")}
+          >
+            <HelpCircle size={13} />
+            <span>{tr("ui.howItWorks")}</span>
+          </button>
+        </div>
       </div>
 
       {multistreamLocked && (

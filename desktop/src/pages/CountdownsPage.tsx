@@ -23,6 +23,7 @@ import {
 } from "../components/icons/NativeIcons";
 import ModalDialog from "../components/ModalDialog";
 import PlanLimitModal from "../components/PlanLimitModal";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import {
   getCountdowns,
   saveCountdown,
@@ -1119,6 +1120,8 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
             <Timer size={18} style={{ color: "var(--accent-blue)" }} />
             <span style={{ fontSize: 16, fontWeight: 700, color: "var(--text-primary)" }}>{tr("ui.countdowns")}</span>
           </div>
+          <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <WatchTutorialButton page="countdowns" size="tight" />
           {active && (
             <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
               <button onClick={timer.isRunning ? timer.pause : timer.start}
@@ -1142,6 +1145,7 @@ function CountdownDesignsView({ showPicker, setShowPicker, importInputRef, impor
               </button>
             </div>
           )}
+          </div>
         </div>
 
         {/* Preview area */}

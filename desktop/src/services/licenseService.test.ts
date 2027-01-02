@@ -396,7 +396,7 @@ describe("getPlanLimits", () => {
       expect(l.videos).toBe(5);
       expect(l.bibleVersions).toBe(5);
       expect(l.themes).toBe(2);
-      expect(l.lowerThirdThemes).toBe(3);
+      expect(l.lowerThirdThemes).toBe(0);
       expect(l.devices).toBe(1);
       expect(l.credits).toBe(50);
     });

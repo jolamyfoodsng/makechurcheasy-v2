@@ -24,6 +24,8 @@ export interface GraphicPackageField {
   shades?: boolean;
   /** Text field: show a multi-line text area in the editors. */
   multiline?: boolean;
+  /** Text field: the most characters the editors accept. */
+  maxLength?: number;
 }
 
 export interface GraphicPackage {
@@ -120,6 +122,7 @@ export function packageToTheme(
     };
     if (type === "text") {
       v.placeholder = defaultValue;
+      if (Number(f.maxLength) > 0) v.maxLength = Math.floor(Number(f.maxLength));
       // Long text (prayers, answers, notes) gets a text area. Don't rely on the
       // default's length alone: short placeholder defaults ("Your prayer point
       // goes here") would otherwise drop long-text fields to a one-line input.

@@ -165,7 +165,7 @@ describe("Dock Free Plan Cleanup & Source Filtering", () => {
       expect(call).not.toHaveBeenCalled();
     });
 
-    it("leaves the scene placed in a Multi-View, which Free includes", async () => {
+    it("leaves what is in a Multi-View scene after a move to Free", async () => {
       answer(signedIn({ plan: "free" }));
       memoryStorage.setItem("ocs-dock-plan", "free");
       const client = new DockObsClient();

@@ -1354,6 +1354,16 @@ function App() {
       .then(({ startMultiviewLookCatalog }) => startMultiviewLookCatalog())
       .catch(() => { });
 
+    // Multi-View screens and countdowns uploaded in the admin dashboard.
+    import("./designs/uploadedDesigns")
+      .then(({ startUploadedDesigns }) => startUploadedDesigns())
+      .catch(() => { });
+
+    // The link behind each page's "Watch tutorial" button, set in the admin dashboard.
+    import("./services/tutorialButtons")
+      .then(({ startTutorialButtons }) => startTutorialButtons())
+      .catch(() => { });
+
     // Preload the splash image itself + any critical resources
     const preload = new Promise<void>((resolve) => {
       const img = new Image();

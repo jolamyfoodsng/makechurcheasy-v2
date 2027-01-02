@@ -1,0 +1,5 @@
+[
+  { "key": "speaker-name", "label": "Speaker", "required": true },
+  { "key": "sermon-title", "label": "Sermon title", "long": true },
+  { "key": "series", "label": "Top line" }
+]

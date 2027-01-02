@@ -132,6 +132,10 @@ export interface FieldItem extends ItemBase, WordLook {
   sample?: string;
   /** Custom fields: the preview words also show in OBS until others are typed in the Dock. */
   starts?: boolean;
+  /** Typed in a box with several lines. */
+  long?: boolean;
+  /** The screen cannot be shown before this has words. */
+  required?: boolean;
   /** Lyrics: lines shown at once. 0 or nothing shows them all. */
   maxLines?: number;
   /** Lyrics with more lines than that: shown in parts, or all of them, smaller. */
@@ -186,12 +190,14 @@ export interface CameraItem extends ItemBase, PictureFraming {
   /** Shown while the camera gives no picture. */
   fallback?: StoredPicture;
 }
-export type ScreenItem = FieldItem | TextItem | PanelItem | MediaBoxItem | CameraItem;
+/** A page uploaded in the admin dashboard, which draws its own words (see designs/uploadedDesigns.ts). */
+export interface PageItem extends ItemBase { kind: "page"; page: string; /** The plan the admin chose for it. */ plan: ScreenPlan; words: Array<{ key: string; field: FieldId; sample?: string }> }
+export type ScreenItem = PageItem | FieldItem | TextItem | PanelItem | MediaBoxItem | CameraItem;
 export type NewItem = ScreenItem extends infer T ? (T extends ScreenItem ? Omit<T, "id"> : never) : never;
 
 /** What is drawn: everything undo, history and templates work on. */
 export interface ScreenDesign { items: ScreenItem[]; groups?: ScreenGroup[] }
-export interface MultiviewScreen extends ScreenDesign { id: string; name: string; updatedAt: string; /** The OBS scene it was sent to from the app. */ obsScene?: string }
+export interface MultiviewScreen extends ScreenDesign { id: string; name: string; updatedAt: string; /** The OBS scene it was sent to from the app. */ obsScene?: string; /** An uploaded design that is no longer offered. */ retired?: boolean }
 
 export function newId(): string {
   return globalThis.crypto?.randomUUID?.() ?? `s-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -381,6 +387,7 @@ export function itemLabel(item: ScreenItem): string {
   if (item.name) return item.name;
   if (item.kind === "field") return fieldInfo(item).label;
   if (item.kind === "text") return item.countdown ? "Countdown" : item.logo ? "Your logo" : item.text.replace(/[*\n]+/g, " ").trim() || "Text";
+  if (item.kind === "page") return "Uploaded design";
   return item.kind === "camera" ? "Camera" : item.label;
 }
 
@@ -460,8 +467,8 @@ export { graphicBehind } from "./screenShapes";
 
 // ── Plans ──────────────────────────────────────────────────────────────────
 
-export type ScreenPlan = "free" | "basic" | "growth";
-const PLAN_ORDER: ScreenPlan[] = ["free", "basic", "growth"];
+export type ScreenPlan = "basic" | "growth";
+const PLAN_ORDER: string[] = ["free", "basic", "growth"];
 
 /** Everything on the screen that is live: each camera, and Bible, worship and notes once each. */
 export function livePartCount(items: ScreenItem[]): number {
@@ -470,17 +477,20 @@ export function livePartCount(items: ScreenItem[]): number {
   return sources.size + items.filter((item) => item.kind === "camera").length;
 }
 
-/** The same rule as the other layouts: one camera on Free, graphics or two parts on Basic, three or more on Growth. */
+/** Multi-View starts on Basic, with up to two live parts. Three or more need Growth. An uploaded design has its own plan. */
 export function screenPlan(items: ScreenItem[]): ScreenPlan {
-  const parts = livePartCount(items);
-  if (parts > 2) return "growth";
-  // A shaped or framed camera needs more than the one plain scene Free may add.
-  const plain = items.every((item) => item.kind === "camera" && !item.mask && !item.radius && !item.border && !item.fallback);
-  return parts === 2 || !plain ? "basic" : "free";
+  const page = items.find((item) => item.kind === "page");
+  if (page) return page.plan;
+  return livePartCount(items) > 2 ? "growth" : "basic";
 }
 
 export function planHasScreen(plan: string, items: ScreenItem[]): boolean {
-  return PLAN_ORDER.indexOf(plan as ScreenPlan) >= PLAN_ORDER.indexOf(screenPlan(items));
+  return PLAN_ORDER.indexOf(plan) >= PLAN_ORDER.indexOf(screenPlan(items));
+}
+
+/** Starting from a blank screen is on Growth. Screens a church already made stay open on Basic. */
+export function planCanBuild(plan: string): boolean {
+  return plan === "growth";
 }
 
 // ── Saving ─────────────────────────────────────────────────────────────────

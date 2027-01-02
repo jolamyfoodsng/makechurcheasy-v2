@@ -180,6 +180,14 @@ export interface CountdownConfig {
    * When present the overlay draws it instead of the classic timer text/background.
    */
   layout?: import("../themes/layout/types").ThemeLayout;
+  /** A page uploaded in the admin dashboard, drawn instead of the timer text and background. */
+  design?: {
+    page: string;
+    fields: Array<{ key: string; label: string; sample: string; long?: boolean }>;
+    words: Record<string, string>;
+    /** No longer offered. */
+    retired?: boolean;
+  };
   /** Built-in style this design started from (countdowns/layouts/presets.ts). */
   presetId?: string;
   /** Layer designs: turn yellow / red at this many seconds left (0 = off). */

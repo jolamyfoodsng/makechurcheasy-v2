@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  addItem, fieldItem, graphicBehind, keepOnScreen, livePartCount, moveBox, placeBox, planHasScreen, readScreens,
+  addItem, fieldItem, graphicBehind, keepOnScreen, livePartCount, moveBox, placeBox, planCanBuild, planHasScreen, readScreens,
   resizeBox, screenPlan, shiftLayer, startingItems, STARTING_LAYOUTS, upsertScreen, SCREEN_H, SCREEN_W,
   type ScreenItem,
 } from "./screenModel";
@@ -87,6 +87,15 @@ describe("plans", () => {
     expect(planHasScreen("basic", startingItems("confession"))).toBe(false);
     expect(planHasScreen("growth", startingItems("confession"))).toBe(true);
     expect(planHasScreen("unknown", [])).toBe(false);
+  });
+
+  it("locks every screen on Free, and gives Basic all the ready-made ones but the three-part one", () => {
+    const included = (plan: string) => STARTING_LAYOUTS.filter(({ id }) => id !== "empty" && planHasScreen(plan, startingItems(id))).map(({ id }) => id);
+    expect(planHasScreen("free", [])).toBe(false);
+    expect(included("free")).toEqual([]);
+    expect(included("basic")).toEqual(["service-countdown", "this-week", "live-questions", "sermon-point", "hymn", "giving", "giving-card"]);
+    expect(included("growth")).toHaveLength(8);
+    expect(["", "free", "basic", "growth"].filter(planCanBuild)).toEqual(["growth"]);
   });
 });
 

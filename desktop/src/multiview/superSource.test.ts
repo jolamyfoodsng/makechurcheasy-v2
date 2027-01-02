@@ -274,8 +274,8 @@ describe("ideas built on the glide", () => {
 describe("layouts on each plan", () => {
   const included = (plan: string) => QUICK_LAYOUTS.filter((layout) => planHasLayout(plan, layout.id)).map((layout) => layout.name);
 
-  it("gives Free one scene, Basic the pairs, and Growth everything", () => {
-    expect(included("free")).toEqual(["Full"]);
+  it("gives Free nothing, Basic one scene and the pairs, and Growth everything", () => {
+    expect(included("free")).toEqual([]);
     expect(included("basic")).toEqual(["Full", "Halves", "Large + side", "Inset", "Top and bottom"]);
     expect(included("growth")).toHaveLength(QUICK_LAYOUTS.length);
     expect(["free", "basic", "growth"].filter((plan) => planHasLayout(plan, "own:abc"))).toEqual(["growth"]);

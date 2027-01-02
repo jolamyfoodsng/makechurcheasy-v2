@@ -1,0 +1,70 @@
+/* "Watch tutorial" (WatchTutorialButton.tsx): the YouTube mark on a soft red tint with a red outline. */
+.watch-tutorial {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  height: 40px;
+  border-radius: var(--radius);
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 14px;
+  font-weight: 700;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background var(--transition);
+}
+
+/* Repeated class: pages that reset every button (Transcript Library, Settings) must not strip the look or padding. */
+.watch-tutorial.watch-tutorial.watch-tutorial { padding: 0 16px; border: 1px solid var(--error); background: var(--error-bg); }
+.watch-tutorial.watch-tutorial.watch-tutorial:hover { background: color-mix(in srgb, var(--error) 24%, transparent); }
+.watch-tutorial.watch-tutorial.watch-tutorial:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+.watch-tutorial__mark { flex: none; width: 28px; height: 20px; }
+.watch-tutorial__arrow { flex: none; color: var(--text-secondary); }
+
+.watch-tutorial--compact { gap: 8px; height: var(--control-height); font-size: 13px; }
+.watch-tutorial.watch-tutorial.watch-tutorial--compact { padding: 0 12px; }
+.watch-tutorial--compact .watch-tutorial__mark { width: 22px; height: 16px; }
+
+@media (max-width: 1280px) {
+  .watch-tutorial.watch-tutorial.watch-tutorial--tight { padding: 0 8px; }
+  .watch-tutorial--tight .watch-tutorial__label,
+  .watch-tutorial--tight .watch-tutorial__arrow { display: none; }
+}
+
+/* Crowded headers: with the button there, the toolbar keeps its width and the text beside it gives way. */
+.production-theme-header:has(.watch-tutorial) { flex-wrap: nowrap; }
+.production-theme-actions:has(> .watch-tutorial) { flex: none; }
+.production-theme-actions:has(> .watch-tutorial) .production-theme-search { flex: 0 1 200px; }
+.settings-viewport-actions:has(> .watch-tutorial) { flex-shrink: 1; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+.design-studio-header__actions:has(> .watch-tutorial) { flex: none; }
+
+/* Resources: the button stays beside the title; the tabs move to their own row when there is no room for both. */
+@media (max-width: 1280px) {
+  .production-theme-header:has(.watch-tutorial) { flex-wrap: wrap; }
+  .production-theme-actions:has(> .watch-tutorial) { flex: 1 1 100%; flex-wrap: wrap; }
+  .design-studio-header:has(.watch-tutorial) { flex-wrap: wrap; }
+  .design-studio-header:has(.watch-tutorial) .design-studio-title-input { flex: 1 1 120px; max-width: 320px; }
+  .resources-page__header:has(> .watch-tutorial) { flex-wrap: wrap; }
+  .resources-page__header:has(> .watch-tutorial) .resources-page__header-copy { flex: 1 1 0; }
+  .resources-page__header:has(> .watch-tutorial) .lib-tab-switcher { order: 1; width: 100%; }
+}
+
+/* Smallest window: two rows of Settings actions stay clear of the dialog's close button. */
+@media (max-width: 900px) {
+  .settings-viewport-actions:has(> .watch-tutorial) { padding-top: 16px; }
+}
+
+/* Design Studio's header is dark in both modes, so the label keeps light text there. */
+.design-studio-header .watch-tutorial,
+.design-studio-header .watch-tutorial__arrow { color: #ffffff; }
+
+/* Transcript page, narrow window: the buttons sit beside "Back to Transcripts" so the title and details get the full width. */
+@media (max-width: 1100px) {
+  .detail-header-section:has(.title-actions > .watch-tutorial) { position: relative; }
+  .detail-header-section:has(.title-actions > .watch-tutorial) .title-actions { position: absolute; top: 16px; right: 24px; }
+  .detail-header-section:has(.title-actions > .watch-tutorial) .detail-title-row { margin-top: 12px; }
+  .detail-header-section:has(.title-actions > .watch-tutorial) .meta-row { gap: 8px 16px; }
+}

@@ -2,6 +2,7 @@
 
 import {
   LayoutDashboard,
+  LayoutTemplate,
   Users,
   Landmark,
   CreditCard,
@@ -20,6 +21,7 @@ import {
   Gift,
   FlaskConical,
   GraduationCap,
+  PlayCircle,
   ArrowLeft,
   Percent,
   Repeat2,
@@ -90,7 +92,9 @@ const NAV_GROUPS: NavGroup[] = [
     items: [
       { path: "/admin/blog", label: "Blog and stories", icon: Newspaper },
       { path: "/admin/tutorials", label: "Tutorials", icon: GraduationCap },
+      { path: "/admin/tutorial-buttons", label: "Tutorial buttons", icon: PlayCircle },
       { path: "/admin/broadcast-graphics", label: "Broadcast graphics", icon: MonitorPlay },
+      { path: "/admin/designs", label: "Multi-View and countdowns", icon: LayoutTemplate },
       { path: "/admin/release-mirror", label: "Release mirror", icon: UploadCloud },
     ],
   },

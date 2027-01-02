@@ -48,6 +48,7 @@ import { checkEntitlementSync, getEffectivePlan } from "../services/entitlementC
 import { openDashboardSubscriptionPlans } from "../services/subscriptionNavigation";
 import { onCreditChange, syncCreditsWithBackend } from "../services/credits";
 import CreditsDisplay from "../components/CreditsDisplay";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import { fuzzyFilter } from "../services/fuzzySearch";
 
 // ── Source type labels ───────────────────────────────────────────────────────
@@ -251,6 +252,7 @@ export default function TranscriptLibraryPage({
             <p className="tl-subtitle">{t("transcript.subtitle")}</p>
           </div>
           <div className="tl-header-actions">
+            <WatchTutorialButton page="transcripts" size="compact" />
             {!hasUnlimitedPlan && <CreditsDisplay userId={user?.id} refreshKey={creditRefreshKey} />}
             <div className="tl-search-wrapper" data-transcript-tutorial="search">
               <input

@@ -15,6 +15,7 @@ import {
 import CreditsDisplay from "../components/CreditsDisplay";
 import MacSelect from "../components/MacSelect";
 import VerseAiOutputCard from "../components/VerseAiOutputCard";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import DetectedVerses from "../components/verseAi/DetectedVerses";
 import LiveTranscript from "../components/verseAi/LiveTranscript";
 import VerseActions from "../components/verseAi/VerseActions";
@@ -627,6 +628,7 @@ export default function SpeechToScripturePage() {
           <p>{t("verseAi.headerDesc", "Finds the verse as it is spoken, for OBS and vMix")}</p>
         </div>
         <div className="vai-header__actions">
+          <WatchTutorialButton page="verse-ai" size="compact" />
           <button type="button" className="app-btn" onClick={() => setShowGuide(true)}><HelpCircle size={14} /> <span>{tr("ui.showOnScreen")}</span></button>
           <button type="button" className="app-btn" onClick={() => navigate("/transcripts")}><FileText size={14} /> <span>{tr("ui.transcripts")}</span></button>
           <CreditsDisplay userId={user?.id} />

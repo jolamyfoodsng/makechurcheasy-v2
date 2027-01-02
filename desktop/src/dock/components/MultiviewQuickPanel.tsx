@@ -94,15 +94,27 @@ function LayoutPicture({ boxes }: { boxes: Array<Rect & { id: string; shape?: Sl
 
 const planLabel = (layoutId: string) => (layoutPlan(layoutId) === "growth" ? "Growth" : "Basic");
 
+export const layoutTitle = (layout: GalleryLayout, t: TFunction): string => (
+  layout.id.startsWith("quick:") ? t(`multiview.quick.${layout.id.slice(6)}`, layout.name) : layout.name
+);
+
 function useLayoutName() {
   const { t } = useTranslation();
-  return (layout: GalleryLayout) => (
-    layout.id.startsWith("quick:") ? t(`multiview.quick.${layout.id.slice(6)}`, layout.name) : layout.name
+  return (layout: GalleryLayout) => layoutTitle(layout, t);
+}
+
+function ViewAllButton({ open, onToggle }: { open: boolean; onToggle: () => void }) {
+  const { t } = useTranslation();
+  return (
+    <button type="button" className="dock-mv-section-head__action" aria-expanded={open} onClick={onToggle}>
+      <span>{open ? t("multiview.showLess", "Show less") : t("multiview.viewAll", "View all")}</span>
+      <DockIcon name={open ? "expand_less" : "chevron_right"} size={14} />
+    </button>
   );
 }
 
 /** The screens the church built on the app's Multi-View page. */
-function ScreensPanel({ card, screens, plan, busy, actions }: {
+export function ScreensPanel({ card, screens: all, plan, busy, actions }: {
   card: QuickPanelCard;
   screens: MultiviewScreen[];
   plan: string;
@@ -111,24 +123,20 @@ function ScreensPanel({ card, screens, plan, busy, actions }: {
 }) {
   const { t } = useTranslation();
   const [showAll, setShowAll] = useState(false);
+  const screens = all.filter((screen) => !screen.retired || screenLayoutId(screen.id) === card.layoutId);
   // The screen in use is always one of those shown.
   const inUse = screens.findIndex((screen) => screenLayoutId(screen.id) === card.layoutId);
   const shown = showAll ? screens : inUse < SHOWN_SCREENS ? screens.slice(0, SHOWN_SCREENS) : [...screens.slice(0, SHOWN_SCREENS - 1), screens[inUse]];
   return (
-    <>
+    <div className="dock-mv-quick dock-mv-screens">
       <div className="dock-mv-section-head">
         <span>{t("multiview.myScreens", "My screens")}</span>
-        {screens.length > SHOWN_SCREENS && (
-          <button type="button" className="dock-mv-section-head__action" aria-expanded={showAll} onClick={() => setShowAll(!showAll)}>
-            <span>{showAll ? t("multiview.showLess", "Show less") : t("multiview.viewAll", "View all")}</span>
-            <DockIcon name={showAll ? "expand_less" : "chevron_right"} size={14} />
-          </button>
-        )}
+        {screens.length > SHOWN_SCREENS && <ViewAllButton open={showAll} onToggle={() => setShowAll(!showAll)} />}
       </div>
       {screens.length === 0 ? (
         <span className="dock-mv-quick__hint">{t("multiview.noScreens", "Screens you build on the app's Multi-View page show here.")}</span>
       ) : (
-        <div className="dock-mv-quick__grid dock-mv-quick__grid--screens" aria-busy={busy}>
+        <div className="dock-mv-screens__grid" aria-busy={busy}>
           {shown.map((screen) => {
             const active = screenLayoutId(screen.id) === card.layoutId;
             const locked = !planHasScreen(plan, screen.items);
@@ -137,12 +145,15 @@ function ScreensPanel({ card, screens, plan, busy, actions }: {
               <div key={screen.id} className="dock-mv-quick__cell">
                 <button
                   type="button"
-                  className={`dock-mv-quick__item dock-mv-quick__item--screen${active ? " dock-mv-quick__item--active" : ""}`}
+                  className={`dock-mv-screens__item${active ? " dock-mv-screens__item--active" : ""}`}
                   aria-pressed={active}
                   title={locked ? `${screen.name} (${needs === "growth" ? "Growth" : "Basic"})` : screen.name}
                   onClick={() => (locked ? actions.onLocked(needs) : actions.onLayout(screenLayoutId(screen.id)))}
                 >
-                  <div className="dock-mv-quick__picture" aria-hidden="true"><ScreenStage items={screen.items} groups={screen.groups} /></div>
+                  <div className="dock-mv-screens__picture" aria-hidden="true">
+                    <ScreenStage items={screen.items} groups={screen.groups} />
+                    {active && <span className="dock-mv-screens__check"><DockIcon name="check" size={12} /></span>}
+                  </div>
                   <span>{screen.name}</span>
                 </button>
                 {locked && <DockIcon name="lock" size={12} className="dock-mv-quick__lock" />}
@@ -151,33 +162,24 @@ function ScreensPanel({ card, screens, plan, busy, actions }: {
           })}
         </div>
       )}
-    </>
+    </div>
   );
 }
 
-export function LayoutPanel({
-  card, sceneCount, screens, ownLayouts, plan, currentName, busy, canSaveMoment, savingMoment, onSavingMoment, actions,
-}: {
+/** The layouts, inside the card's Layout row. */
+export function LayoutPanel({ card, sceneCount, ownLayouts, plan, busy, actions }: {
   card: QuickPanelCard;
   sceneCount: number;
-  screens: MultiviewScreen[];
   ownLayouts: GalleryLayout[];
   plan: string;
-  currentName?: string;
   busy: boolean;
-  canSaveMoment: boolean;
-  savingMoment: boolean;
-  onSavingMoment: (saving: boolean) => void;
   actions: QuickPanelActions;
 }) {
   const { t } = useTranslation();
   const layoutName = useLayoutName();
   const [showAll, setShowAll] = useState(false);
-  const [momentName, setMomentName] = useState("");
   const [draft, setDraft] = useState<OwnLayout | null>(null);
   const layouts = [...QUICK_LAYOUTS, ...ownLayouts];
-  const moments = card.moments ?? [];
-  const hasMoments = planHasMoments(plan);
   const waiting = card.waitingScenes?.length ?? 0;
 
   // The layout in use is always one of the four.
@@ -194,30 +196,8 @@ export function LayoutPanel({
     };
   };
 
-  const closeMoment = () => { onSavingMoment(false); setMomentName(""); };
-  const saveMoment = () => {
-    const name = momentName.trim();
-    if (!name) return;
-    actions.onSaveMoment(name);
-    closeMoment();
-  };
-
   return (
     <div className="dock-mv-quick">
-      <div className="dock-mv-section-head">
-        <span>{t("multiview.layout", "Layout")}</span>
-        {!inUse && currentName && <span className="dock-mv-section-head__value">{currentName}</span>}
-        <button
-          type="button"
-          className="dock-mv-section-head__action"
-          aria-expanded={showAll}
-          onClick={() => setShowAll(!showAll)}
-        >
-          <span>{showAll ? t("multiview.showLess", "Show less") : t("multiview.viewAll", "View all")}</span>
-          <DockIcon name={showAll ? "expand_less" : "chevron_right"} size={14} />
-        </button>
-      </div>
-
       <div className="dock-mv-quick__grid" aria-busy={busy}>
         {shown.map((layout) => {
           const active = card.layoutId === layout.id;
@@ -275,8 +255,7 @@ export function LayoutPanel({
           </button>
         )}
       </div>
-
-      <ScreensPanel card={card} screens={screens} plan={plan} busy={busy} actions={actions} />
+      <ViewAllButton open={showAll} onToggle={() => setShowAll(!showAll)} />
 
       {waiting > 0 && !card.layoutId.startsWith("screen:") && (
         <span className="dock-mv-quick__hint">
@@ -284,6 +263,37 @@ export function LayoutPanel({
         </span>
       )}
 
+      {draft && (
+        <OwnLayoutEditor
+          initial={draft}
+          onClose={() => setDraft(null)}
+          onSave={async (layout) => { if (await actions.onSaveOwn(layout)) setDraft(null); }}
+        />
+      )}
+    </div>
+  );
+}
+
+/** One-tap moments saved on this card, and the name of a new one. */
+export function MomentsPanel({ moments, saving, onSaving, actions }: {
+  moments: ServiceMoment[];
+  saving: boolean;
+  onSaving: (saving: boolean) => void;
+  actions: QuickPanelActions;
+}) {
+  const { t } = useTranslation();
+  const [momentName, setMomentName] = useState("");
+  const [editing, setEditing] = useState(false);
+  const closeMoment = () => { onSaving(false); setMomentName(""); };
+  const saveMoment = () => {
+    const name = momentName.trim();
+    if (!name) return;
+    actions.onSaveMoment(name);
+    closeMoment();
+  };
+  if (!saving && moments.length === 0) return null;
+  return (
+    <div className="dock-mv-quick">
       {moments.length > 0 && (
         <div className="dock-mv-quick__moments">
           {moments.map((moment) => (
@@ -291,7 +301,7 @@ export function LayoutPanel({
               <button type="button" onClick={() => actions.onMoment(moment.id)}>
                 {moment.name}
               </button>
-              {showAll && (
+              {editing && (
                 <button
                   type="button"
                   className="dock-mv-quick__small"
@@ -304,10 +314,13 @@ export function LayoutPanel({
               )}
             </span>
           ))}
+          <button type="button" className="dock-mv-quick__small" aria-pressed={editing} aria-label={t("common.edit", "Edit")} title={t("common.edit", "Edit")} onClick={() => setEditing(!editing)}>
+            <DockIcon name={editing ? "check" : "edit"} size={12} />
+          </button>
         </div>
       )}
 
-      {savingMoment ? (
+      {saving && (
         <form className="dock-mv-quick__moment-form" onSubmit={(event) => { event.preventDefault(); saveMoment(); }}>
           <input
             autoFocus
@@ -329,40 +342,48 @@ export function LayoutPanel({
             <DockIcon name="close" size={14} />
           </button>
         </form>
-      ) : (
-        <button
-          type="button"
-          className="dock-mv-quick__save"
-          disabled={hasMoments && !canSaveMoment}
-          onClick={() => (hasMoments ? onSavingMoment(true) : actions.onLocked("growth"))}
-        >
-          <DockIcon name="bookmark_add" size={16} />
-          <span>{t("multiview.saveMoment", "Save as moment")}</span>
-          {!hasMoments && <DockIcon name="lock" size={14} />}
-        </button>
-      )}
-
-      {draft && (
-        <OwnLayoutEditor
-          initial={draft}
-          onClose={() => setDraft(null)}
-          onSave={async (layout) => { if (await actions.onSaveOwn(layout)) setDraft(null); }}
-        />
       )}
     </div>
   );
 }
 
+/** The picture of what is on screen: small, and as wide as the card after a click. */
+export function PreviewStage({ hasTaps, children }: {
+  /** Its boxes do something when tapped, so only the icon beside the picture enlarges it. */
+  hasTaps: boolean;
+  children: ReactNode;
+}) {
+  const { t } = useTranslation();
+  const [large, setLarge] = useState(false);
+  const label = large ? t("sermon.collapsePreview", "Collapse preview") : t("sermon.expandPreview", "Expand preview");
+  return (
+    <div className={`dock-mv-card__stage${large ? " dock-mv-card__stage--large" : ""}`}>
+      {children}
+      <button
+        type="button"
+        className={`dock-mv-card__zoom${hasTaps ? " dock-mv-card__zoom--icon-only" : ""}`}
+        aria-expanded={large}
+        aria-label={label}
+        title={label}
+        onClick={() => setLarge(!large)}
+      >
+        <span><DockIcon name={large ? "close_fullscreen" : "open_in_full"} size={12} /></span>
+      </button>
+    </div>
+  );
+}
+
 /** A line on the card that shows its current value and opens for the settings behind it. */
-export function CardRow({ icon, label, value, onLocked, children }: {
+export function CardRow({ icon, label, value, onLocked, startsOpen = false, children }: {
   icon: string;
   label: string;
   value: string;
   /** Set when the plan does not include these settings: the row then asks to upgrade. */
   onLocked?: () => void;
+  startsOpen?: boolean;
   children: ReactNode;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startsOpen);
   return (
     <div className="dock-mv-row">
       <button type="button" className="dock-mv-row__head" aria-expanded={open} onClick={onLocked ?? (() => setOpen((current) => !current))}>

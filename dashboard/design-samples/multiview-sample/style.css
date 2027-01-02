@@ -1,0 +1,15 @@
+/* The screen is always 1920 by 1080 pixels. */
+body { position: relative; width: 1920px; height: 1080px; background: #10243e url("images/lines.svg") right bottom no-repeat; color: #fff; font-family: "Helvetica Neue", Arial, sans-serif; }
+
+/* The app puts a camera in each of these boxes, and keeps the round corners. */
+.camera { position: absolute; left: 70px; top: 70px; width: 1080px; height: 940px; border-radius: 36px; }
+.guest { position: absolute; left: 1500px; top: 690px; width: 320px; height: 320px; border-radius: 50%; }
+
+.words { position: absolute; left: 1220px; top: 120px; width: 620px; animation: arrive 0.7s ease-out both; }
+.words p, .words h1 { margin: 0; }
+.series { font-size: 34px; font-weight: 600; color: #ffc857; }
+.title { height: 300px; margin-top: 22px !important; font-size: 92px; line-height: 1.05; }
+.name { margin-top: 26px !important; font-size: 44px; font-weight: 600; white-space: nowrap; }
+.verse { margin-top: 10px !important; font-size: 34px; color: #c3d3e8; }
+
+@keyframes arrive { from { opacity: 0; transform: translateX(60px); } }

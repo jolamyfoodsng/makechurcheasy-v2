@@ -1278,6 +1278,7 @@ export default function DockLowerThirdEditor({
                             className="dock-lt-field-input"
                             rows={textBoxRows(variableValues[v.key] ?? "")}
                             style={{ width: "100%", boxSizing: "border-box", resize: "vertical", fontFamily: "inherit", lineHeight: 1.45, minHeight: 0 }}
+                            maxLength={v.maxLength}
                             value={variableValues[v.key] ?? ""}
                             onChange={(e) => setVariableValues((prev) => ({ ...prev, [v.key]: e.target.value }))}
                             placeholder={guide.heading}
@@ -1288,6 +1289,7 @@ export default function DockLowerThirdEditor({
                             className="dock-lt-field-input"
                             type="text"
                             style={{ width: "100%", boxSizing: "border-box" }}
+                            maxLength={v.maxLength}
                             value={variableValues[v.key] ?? ""}
                             onChange={(e) => setVariableValues((prev) => ({ ...prev, [v.key]: e.target.value }))}
                             placeholder={guide.heading}

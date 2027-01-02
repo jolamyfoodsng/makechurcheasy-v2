@@ -172,6 +172,7 @@ export function validateGraphicPackage(raw: unknown): GraphicPackage {
     };
     if (f.shades === true) out.shades = true;
     if (f.multiline === true) out.multiline = true;
+    if (type === "text" && Number(f.maxLength) > 0) out.maxLength = Math.min(5000, Math.floor(Number(f.maxLength)));
     if (f.options === "icons" || f.options === "brands") out.options = f.options;
     else if (Array.isArray(f.options)) {
       out.options = f.options.slice(0, 100).map((o) => (isRecord(o)

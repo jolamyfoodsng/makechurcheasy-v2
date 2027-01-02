@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { packetWords, type LiveWords } from "../../multiview/screens/livePacket";
 import {
-  CUSTOM_FIELDS_KEY, customFieldId, FIELD_VALUES_KEY, fieldsOnScreen, loadCustomFields, loadFieldWords, missingFields, publishCountdown, publishLyricPart, saveFieldWords, startingWords,
+  CUSTOM_FIELDS_KEY, customFieldId, FIELD_VALUES_KEY, fieldBlocks, fieldsOnScreen, loadCustomFields, loadFieldWords, missingFields, publishCountdown, publishLyricPart, saveFieldWords, startingWords,
   type CustomField,
 } from "../../multiview/screens/screenFields";
 import { countdownText } from "../../multiview/screens/screenMotion";
@@ -55,6 +55,7 @@ export default function ScreenFieldsPanel({ screen }: { screen: MultiviewScreen 
   const [saved, setSaved] = useState<LiveWords>({});
   const [draft, setDraft] = useState<LiveWords>({});
   const [failed, setFailed] = useState("");
+  const [sent, setSent] = useState(false);
   const [lyrics, setLyrics] = useState("");
   const [part, setPart] = useState(0);
   const shown = useMemo(() => fieldsOnScreen(screen.items, fields), [screen.items, fields]);
@@ -73,6 +74,13 @@ export default function ScreenFieldsPanel({ screen }: { screen: MultiviewScreen 
     return () => { gone = true; };
   }, [screen]);
 
+  // A short tick says the words were sent.
+  useEffect(() => {
+    if (!sent) return;
+    const timer = setTimeout(() => setSent(false), 1500);
+    return () => clearTimeout(timer);
+  }, [sent]);
+
   const splits = Boolean(longest);
   useEffect(() => {
     if (!splits) return;
@@ -85,7 +93,22 @@ export default function ScreenFieldsPanel({ screen }: { screen: MultiviewScreen 
   const starting = useMemo(() => startingWords(screen.items), [screen.items]);
   const words: LiveWords = { ...starting, ...saved, ...draft };
   const countdowns = screen.items.filter((item): item is TextItem => item.kind === "text" && item.countdown?.mode === "length");
-  const changed = Object.entries(draft).some(([id, value]) => value !== (saved[id as keyof LiveWords] ?? starting[id as keyof LiveWords] ?? ""));
+
+  const inputProps = (field: CustomField) => {
+    const id = customFieldId(field);
+    return {
+      value: words[id] ?? "", placeholder: field.sample, maxLength: 400,
+      onChange: (event: { target: { value: string } }) => setDraft({ ...draft, [id]: event.target.value }),
+    };
+  };
+  /** Wider columns for longer words. What is being typed does not count, so the columns stay still. */
+  const columnWidths = (rows: CustomField[][]) => rows[0].map((_, index) => {
+    const longest = Math.max(...rows.map((row) => {
+      const id = customFieldId(row[index]);
+      return (saved[id] ?? starting[id] ?? row[index].sample).length;
+    }));
+    return `minmax(0, ${Math.min(18, Math.max(5, longest + 2))}fr)`;
+  }).join(" ");
 
   const update = async () => {
     const missing = missingFields(screen.items, fields, words);
@@ -97,6 +120,7 @@ export default function ScreenFieldsPanel({ screen }: { screen: MultiviewScreen 
       setSaved(next);
       setDraft({});
       setFailed("");
+      setSent(true);
     } catch {
       setFailed(t("multiview.fieldsFailed", "The words were not updated. Please try again."));
     }
@@ -120,23 +144,28 @@ export default function ScreenFieldsPanel({ screen }: { screen: MultiviewScreen 
       )}
       {shown.length > 0 && (
         <form className="dock-mv-fields" onSubmit={(event) => { event.preventDefault(); void update(); }}>
-          <div className="dock-mv-section-head"><span>{t("multiview.fields", "Words on this screen")}</span></div>
-          {shown.map((field) => {
-            const id = customFieldId(field);
-            const common = {
-              value: words[id] ?? "", placeholder: field.sample, maxLength: 400, required: false,
-              onChange: (event: { target: { value: string } }) => setDraft({ ...draft, [id]: event.target.value }),
-            };
-            return (
-              <label key={field.id} className="dock-mv-fields__field">
-                <span>{field.name}{field.required && " *"}</span>
-                {field.type === "long" ? <textarea rows={2} {...common} /> : <input type="text" inputMode={field.type === "number" ? "numeric" : undefined} {...common} />}
-                {field.helper && <small>{field.helper}</small>}
-              </label>
-            );
-          })}
+          <div className="dock-mv-section-head">
+            <span>{t("multiview.fields", "Words on this screen")}</span>
+          </div>
+          {fieldBlocks(shown).map((block) => (block.kind === "table" ? (
+            <div key={`table-${block.rows[0][0].id}`} className="dock-mv-fields__table" style={{ gridTemplateColumns: columnWidths(block.rows) }}>
+              {block.columns.map((column, index) => <span key={column} aria-hidden="true">{column}{block.rows.some((row) => row[index].required) && " *"}</span>)}
+              {block.rows.flat().map((field) => (
+                <input key={field.id} type="text" aria-label={field.name} title={words[customFieldId(field)]} inputMode={field.type === "number" ? "numeric" : undefined} {...inputProps(field)} />
+              ))}
+            </div>
+          ) : (
+            <label key={block.field.id} className={`dock-mv-fields__field${block.field.type === "long" ? " dock-mv-fields__field--long" : ""}`}>
+              <span>{block.field.name}{block.field.required && " *"}</span>
+              {block.field.type === "long" ? <textarea rows={2} {...inputProps(block.field)} /> : <input type="text" inputMode={block.field.type === "number" ? "numeric" : undefined} {...inputProps(block.field)} />}
+              {block.field.helper && <small>{block.field.helper}</small>}
+            </label>
+          )))}
           {failed && <span className="dock-mv-fields__error" role="alert">{failed}</span>}
-          <button type="submit" className="dock-mv-fields__update" disabled={!changed}>{t("multiview.updateFields", "Update on screen")}</button>
+          <button type="submit" className="dock-mv-fields__send">
+            {sent && <DockIcon name="check" size={16} />}
+            <span>{t("multiview.updateFields", "Update on screen")}</span>
+          </button>
         </form>
       )}
     </>

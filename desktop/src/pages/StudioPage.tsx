@@ -187,6 +187,7 @@ import { trackProblem, trackStudioOpened, trackStudioOutputOpened, trackStudioSh
 import "./StudioPage.css";
 import "./StudioShell.css";
 import "./StudioRedesign.css";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 
 /** The Studio has the whole window: the app sidebar and status strips are hidden while it is open. */
 const PAGE_CLASS = "studio-page";
@@ -2850,6 +2851,7 @@ export default function StudioPage() {
         </nav>
 
         <div className="st-head__right">
+          <WatchTutorialButton page="studio" size="tight" />
           <div className="st-outsplit">
             <button
               type="button"

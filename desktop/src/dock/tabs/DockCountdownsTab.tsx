@@ -28,6 +28,7 @@ import { useApplySavedRoute } from "../useApplySavedRoute";
 import type { CountdownConfig, BackgroundSettings, BackgroundType, CountdownTextSize, ImageFit, MessageSettings, OBSSettings, OverlaySyncState, CountdownOverlayPayload } from "../../countdowns/types";
 // countdownDefaults removed — editBg initialized inline
 import { getOverlayBaseUrlSync } from "../../services/overlayUrl";
+import { designCountdown, loadDesigns } from "../../designs/uploadedDesigns";
 import { createLayoutCountdown } from "../../countdowns/countdownDefaults";
 import { RETIRED_PRESET_IDS, COUNTDOWN_PRESETS, countdownDesignName } from "../../countdowns/layouts/presets";
 import { isCountdownLocked, lockedTimeDesignMessage, openFirst } from "../../countdowns/timeLocks";
@@ -209,16 +210,17 @@ export default function DockCountdownsTab({
   const presentationLinkMode = isPresentationLinkTarget(presentationOutputTarget);
   const [sceneRoute, updateSceneRoute] = useDockSceneRoute("countdown");
   const [storedCountdowns, setCountdowns] = useState<CountdownConfig[]>(ALL_DESIGN_COUNTDOWNS);
+  const [uploaded, setUploaded] = useState<CountdownConfig[]>([]);
   const [textSizes, setTextSizes] = useState<TextSizes>(readTextSizes);
   const [choices, setChoices] = useState(readTimerChoices);
   const overtimeLabel = t("countdowns.overtimeLabel", "OVERTIME");
   const timeUpLabel = t("countdowns.timeUpLabel", "TIME'S UP");
   const countdowns = useMemo(
-    () => storedCountdowns.map((stored) => {
+    () => [...uploaded, ...storedCountdowns].map((stored) => {
       const cd = applyTimerChoices(stored, choices[stored.id]);
       return { ...cd, overtimeLabel, timeUpLabel: cd.timeUpLabel || timeUpLabel, textSize: textSizes[cd.id] };
     }),
-    [storedCountdowns, textSizes, choices, overtimeLabel, timeUpLabel],
+    [uploaded, storedCountdowns, textSizes, choices, overtimeLabel, timeUpLabel],
   );
   /** Which output could not be updated, and why. */
   const [outputError, setOutputError] = useState("");
@@ -299,9 +301,17 @@ export default function DockCountdownsTab({
   protectedIdsRef.current = [liveId, editingCd?.id ?? null];
   useEffect(() => {
     let cancelled = false;
+    let round = 0;
     const refresh = async () => {
-      const fromFile = await loadSavedDesigns();
-      if (cancelled || !fromFile) return;
+      // Uploaded designs seldom change, so they are looked at once a minute.
+      const [fromFile, designs] = await Promise.all([loadSavedDesigns(), round++ % 10 === 0 ? loadDesigns() : null]);
+      if (cancelled) return;
+      if (designs) {
+        const keep = designs.filter((design) => design.kind === "countdown").map(designCountdown).filter((cd) => !cd.design?.retired || cd.id === protectedIdsRef.current[0]);
+        const same = (list: CountdownConfig[]) => JSON.stringify(list.map(({ id, title, design }) => [id, title, design]));
+        setUploaded((prev) => (same(prev) === same(keep) ? prev : keep));
+      }
+      if (!fromFile) return;
       const loaded = fromFile.filter((cd) => !deletedHere.has(cd.id));
       // A design taken out of the app should take its saved countdowns with
       // it, or they sit in the list for good with no way back to the design.
@@ -523,7 +533,7 @@ export default function DockCountdownsTab({
     // A design with its own scene (routing off) may still create it, as before.
     if (target.contentSourceName !== COUNTDOWN_SOURCE) await dockObsClient.requireRouteScene(target.sceneName);
     await hideObsSource(target.contentSourceName, target.sceneName).catch(() => { });
-    if (isLayoutDesign(cd)) {
+    if (isLayoutDesign(cd) || cd.design) {
       // Layer designs draw their own background: make sure no old picture/video source shows behind them.
       await hideObsSource(target.backgroundSourceName, target.sceneName).catch(() => { });
     } else {
@@ -784,7 +794,7 @@ export default function DockCountdownsTab({
   }, [changeChoices, clock, pushToObs, syncNow]);
 
   /** The title, the bottom text or the "time up" words. On screen, the open page takes the change without starting over. */
-  const handleWords = useCallback(async (cd: CountdownConfig, patch: Pick<TimerChoices, "title" | "bottomText" | "timeUpLabel">) => {
+  const handleWords = useCallback(async (cd: CountdownConfig, patch: Pick<TimerChoices, "title" | "bottomText" | "timeUpLabel" | "words">) => {
     const next = changeChoices(cd, patch);
     if (cd.id === liveIdRef.current) await pushToObs(next, syncNow());
   }, [changeChoices, pushToObs, syncNow]);
@@ -848,6 +858,7 @@ export default function DockCountdownsTab({
     onTime: withCd((cd, seconds: number) => handleDuration(cd, cd.id === liveIdRef.current ? cd.timer.durationSeconds + seconds - clock.remaining : seconds)),
     onTitle: withCd((cd, title: string) => handleWords(cd, { title })),
     onBottomText: withCd((cd, bottomText: string) => handleWords(cd, { bottomText })),
+    onDesignWord: withCd((cd, key: string, text: string) => handleWords(cd, { words: { ...readTimerChoices()[cd.id]?.words, [key]: text } })),
     onRunOut: withCd(handleOvertime),
     onTimeUpLabel: withCd((cd, timeUpLabel: string) => handleWords(cd, { timeUpLabel })),
     onTextSize: withCd(handleTextSize),

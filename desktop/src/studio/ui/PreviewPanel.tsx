@@ -242,7 +242,8 @@ export default function PreviewPanel(props: PreviewPanelProps) {
             </div>
             <span className="st2-screen__name">{isAlternate ? liveText : slideName(previewSlide) || tr("ui.onlyYou")}</span>
             <button type="button" className="st-iconbtn st-iconbtn--sm" disabled={!props.canSchedule} onClick={props.onSchedule} title={tr("ui.addToServiceQueue")} aria-label={tr("ui.addToServiceQueue")}><CalendarPlus size={14} /></button>
-            <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => setMax(true)} title={tr("ui.biggerView")} aria-label={tr("ui.biggerView")}><Expand size={14} /></button>
+            {/* The bottom row has this button; the Graphics tab has no bottom row, so it stays here. */}
+            {overlay && <button type="button" className="st-iconbtn st-iconbtn--sm" onClick={() => setMax(true)} title={tr("ui.biggerView")} aria-label={tr("ui.biggerView")}><Expand size={14} /></button>}
           </div>
           <div className={`st-monitor${isLiveFeed ? " is-output" : ""}`} onWheel={props.onWheelScroll ? (e) => props.onWheelScroll?.(e.deltaY) : undefined} onContextMenu={(e) => props.onMonitorMenu(contextFeed, e)}>
             <ScaledFrame title={frameTitle} src={frameUrl} cam={isLiveFeed ? props.liveCam : props.previewCam} />
@@ -308,6 +309,9 @@ export default function PreviewPanel(props: PreviewPanelProps) {
           </button>
           <button type="button" className={`st2-toggle${props.logoOn ? " is-on" : ""}`} onClick={props.onLogo} aria-pressed={props.logoOn} title={props.logoOn ? tr("ui.hideTheChurchLogo") : tr("ui.showTheChurchLogoOnTheScreen")}>
             <ImageIcon size={14} /> <span>{tr("ui.logo")}</span>
+          </button>
+          <button type="button" className="st2-toggle" onClick={() => setMax(true)} title={tr("ui.biggerView")} aria-label={tr("ui.biggerView")}>
+            <Expand size={14} /> <span>{tr("ui.biggerView")}</span>
           </button>
           <button type="button" className={`st2-toggle${props.quickOpen ? " is-on" : ""}`} onClick={props.onQuickEdits} aria-pressed={props.quickOpen}>
             <Pencil size={14} /> <span>{tr("ui.quickEdits")}</span>

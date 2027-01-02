@@ -4135,7 +4135,7 @@
     "exploreTheEssentialsForYourNextService": "Gbìyànjú àwọn ohun pàtàkì fún ìsìn rẹ tó kàn.",
     "upTo10SongsLyricsMedia": "Títí dé orin, ọ̀rọ̀ orin àti mídíà 10",
     "freeEwPropresenterImport": "Ìkówọlé EW / ProPresenter lọ́fẹ̀ẹ́",
-    "multiViewFullLayout": "Multi-View: layout kíkún",
+    "multiView5LayoutsReadyMade": "Multi-View: layout 5 àti àwọn ìbòjú tó ti ṣetán",
     "aSimplerSetupForYourWeeklyServices": "Ètò tó rọrùn fún ìsìn rẹ ọ̀sọ̀ọ̀sẹ̀.",
     "unlimitedLocalSongsLyricsMedia": "Orin, ọ̀rọ̀ orin àti mídíà orí kọ̀ǹpútà láìní òpin",
     "unlimitedLowerThirds": "Lower third láìní òpin",
@@ -4149,7 +4149,7 @@
     "cloudSyncAcrossOperators": "Ìmúbáramu cloud láàárín àwọn tó ń ṣiṣẹ́ rẹ̀",
     "mobileControlApp": "Áàpù ìṣàkóso lórí fóònù",
     "sermonNotesExport": "Kíkó àkọsílẹ̀ ìwàásù jáde",
-    "multiViewAllLayoutsDrawYourOwn": "Multi-View: gbogbo layout, ya tìrẹ àti moment tí o fi pamọ́",
+    "multiViewAllLayoutsDrawYourOwn": "Multi-View: gbogbo layout, kọ́ ìbòjú tìrẹ àti àwọn àkókò tí a fi pamọ́",
     "oneConnectedWorkflowAcrossYourCampuses": "Ìṣètò iṣẹ́ kan fún gbogbo ẹ̀ka ìjọ rẹ.",
     "everythingInGrowthPlus": "Gbogbo ohun tó wà nínú Growth, pẹ̀lú:",
     "obsMultistream40HrsMoMultiPlatform": "OBS Multistream (wákàtí 40/oṣù — ìgbéjáde sí ìkànnì púpọ̀)",
@@ -4245,6 +4245,9 @@
     "lowerThirds2": "Isalẹ Kẹta",
     "cloudStorage2": "Ààyè orí cloud",
     "multiViewLayouts": "Olona-Wo Layouts",
+    "multiViewScreens": "Àwọn ìbòjú Multi-View",
+    "readyMade": "Tó ti ṣetán",
+    "readyMadeBuildYourOwn": "Tó ti ṣetán + kọ́ tìrẹ",
     "all19YourOwn": "Gbogbo 19 + tìrẹ",
     "multiViewSavedMomentsAutomaticVerseLayout": "Moment tí a fi pamọ́ àti layout ẹsẹ aládàáṣe nínú Multi-View",
     "obsMultistream": "OBS Multistream",
@@ -5378,8 +5381,7 @@
             "0": "Títí dé orin, ọ̀rọ̀ orin àti mídíà 10",
             "1": "Ìtumọ̀ Bíbélì 5",
             "2": "Ìdánwò ìṣẹ́jú 30 ti Speech-to-Scripture",
-            "3": "Kíkó wọlé láti EasyWorship / ProPresenter lọ́fẹ̀ẹ́",
-            "4": "Multi-View: layout Full"
+            "3": "Kíkó wọlé láti EasyWorship / ProPresenter lọ́fẹ̀ẹ́"
           }
         },
         "1": {
@@ -5394,7 +5396,7 @@
             "5": "Scene àti source OBS aládàáṣe",
             "6": "OBS Multistream (wákàtí 10/oṣù, kò nílò plugin àfikún)",
             "7": "Wákàtí 4 ti Speech-to-Scripture lóṣù",
-            "8": "Multi-View: layout 5"
+            "8": "Multi-View: layout 5 àti àwọn ìbòjú tó ti ṣetán"
           }
         },
         "2": {
@@ -5410,7 +5412,7 @@
             "4": "Áàpù ìṣàkóso lórí fóònù",
             "5": "Gbígbé àkọsílẹ̀ ìwàásù jáde",
             "6": "Wákàtí 10 ti Speech-to-Scripture lóṣù",
-            "7": "Multi-View: gbogbo layout, ya tìrẹ àti àwọn àkókò tí a fi pamọ́",
+            "7": "Multi-View: gbogbo layout, kọ́ ìbòjú tìrẹ àti àwọn àkókò tí a fi pamọ́",
             "8": "Ìrànlọ́wọ́ àkọ́kọ́"
           }
         }
@@ -5435,7 +5437,6 @@
         "2": {
           "label": "Lower third",
           "values": {
-            "0": "Ó ní ààlà",
             "1": "Láìlópin",
             "2": "Láìlópin"
           }
@@ -5458,16 +5459,22 @@
         "5": {
           "label": "Layout Multi-View",
           "values": {
-            "0": "Full nìkan",
             "1": "Layout 5",
             "2": "Gbogbo 19 + tìrẹ"
           }
         },
         "6": {
+          "label": "Àwọn ìbòjú Multi-View",
+          "values": {
+            "1": "Tó ti ṣetán",
+            "2": "Tó ti ṣetán + kọ́ tìrẹ"
+          }
+        },
+        "7": {
           "label": "Àwọn àkókò Multi-View tí a fi pamọ́ àti layout ẹsẹ aládàáṣe",
           "values": {}
         },
-        "7": {
+        "8": {
           "label": "OBS Multistream (láìsí plugin àfikún)",
           "values": {
             "0": "Ibi 1",
@@ -5475,7 +5482,7 @@
             "2": "Wákàtí 20/oṣù"
           }
         },
-        "8": {
+        "9": {
           "label": "Wákàtí Speech-to-Scripture",
           "values": {
             "0": "Ìdánwò ìṣẹ́jú 30",
@@ -5483,23 +5490,23 @@
             "2": "Wákàtí 10/oṣù"
           }
         },
-        "9": {
+        "10": {
           "label": "Àfikún wákàtí",
           "values": {}
         },
-        "10": {
+        "11": {
           "label": "Ìmúṣọ̀kan cloud láàárín àwọn olùṣiṣẹ́",
           "values": {}
         },
-        "11": {
+        "12": {
           "label": "Áàpù ìṣàkóso lórí fóònù",
           "values": {}
         },
-        "12": {
+        "13": {
           "label": "Gbígbé àkọsílẹ̀ ìwàásù jáde",
           "values": {}
         },
-        "13": {
+        "14": {
           "label": "Ọ̀nà ìrànlọ́wọ́",
           "values": {
             "0": "Àwùjọ",

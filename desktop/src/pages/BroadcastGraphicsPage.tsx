@@ -13,6 +13,7 @@ import ActionMenu, { type ActionMenuItem } from "../components/ActionMenu";
 import LazyPreviewFrame from "../components/LazyPreviewFrame";
 import ModalDialog from "../components/ModalDialog";
 import PlanLimitModal from "../components/PlanLimitModal";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import {
   AlertTriangle, Check, Copy, Edit2, Eye, HelpCircle, MoreVertical, Plus, RefreshCw, Sliders, Trash2, X,
 } from "../components/icons/NativeIcons";
@@ -351,8 +352,9 @@ export default function BroadcastGraphicsPage() {
     const availability = catalogAvailabilityOf(templateId);
     if (availability.reason === "paused") return { text: i18n.t("ui.paused"), title: tr("ui.pausedByMakechurcheazyForNow") };
     if (!availability.usable) return { text: i18n.t("ui.locked"), title: tr("ui.for", { value: describeGraphicTiers(availability.tiers).toLowerCase() }) };
-    return isClosed(templateId) ? { text: i18n.t("ui.locked"), title: tr("ui.yourPlanIsFullRemoveAGraphic") } : null;
-  }, [catalogAvailabilityOf, isClosed]);
+    if (!isClosed(templateId)) return null;
+    return { text: i18n.t("ui.locked"), title: graphicsLimit.limit === 0 ? tr("ui.upgradeToUse", { noun: tr("ui.nounGraphics") }) : tr("ui.yourPlanIsFullRemoveAGraphic") };
+  }, [catalogAvailabilityOf, graphicsLimit.limit, isClosed]);
 
   // ── Lists ──
   const filteredTemplates = useMemo(
@@ -762,13 +764,14 @@ export default function BroadcastGraphicsPage() {
     if (limit < 0 || limit === Infinity) return null;
     const used = onTickers ? countedTickers.length : graphicsUsed;
     const noun = onTickers ? tr("ui.nounTickers") : tr("ui.nounGraphics");
+    if (limit === 0) return { full: true, text: tr("ui.yourPlanDoesnTIncludeUpgradeTo", { noun }) };
     if (used > limit) return { full: true, text: tr("ui.yourPlanIncludesAndYouHaveThe", { limit, noun, used, limit2: limit }) };
     if (used === limit) return { full: true, text: tr("ui.youVeUsedAllOnYourPlan", { limit, noun }) };
     return { full: false, text: tr("ui.ofUsedAnyFromTheLibraryOr", { used, limit, noun, limit2: limit }) };
   })();
   const dockEmpty = activeTab === "tickers"
     ? tickersFeature.allowed && countedTickers.length === 0
-    : savedInDock.length + countedFavorites.length === 0;
+    : graphicsLimit.limit !== 0 && savedInDock.length + countedFavorites.length === 0;
 
   return (
     <div className="broadcast-graphics-page">
@@ -779,6 +782,7 @@ export default function BroadcastGraphicsPage() {
             <p className="app-page__subtitle">{tr("ui.speakerNamesGivingDetailsWelcomeMessagesAnd")}</p>
           </div>
           <div className="app-page__actions">
+            <WatchTutorialButton page="broadcast-graphics" size="compact" />
             <button type="button" className="app-btn" onClick={() => setShowHow(true)}><HelpCircle size={16} />{tr("ui.howItWorks")}</button>
             <button type="button" className="app-btn app-btn--primary" onClick={() => setShowCreate(true)}><Plus size={16} />{tr("ui.createGraphic")}</button>
           </div>

@@ -12,6 +12,7 @@ import { ThemeRenderer } from "./renderer";
 import { isThemeLayout, type ThemeLayout } from "./types";
 import { applyLayoutAdjust } from "./adjust";
 import { buildCountdownContent } from "../../countdowns/countdownTime";
+import { designMessage } from "../../designs/designTime";
 import { overtimeLayout, timeUpLayout } from "../../countdowns/overtime";
 import { isSvgClockTheme, renderClockScene } from "../../dock/clockFaces";
 import { applyCompareToLayout, bilingualText, compareColumnsOf, compareContent, compareLayoutOf, translationOf, type CompareSlide, type TranslatedSlide } from "./compare";
@@ -244,6 +245,8 @@ declare global {
     MCEThemeRenderer?: typeof ThemeRenderer;
     /** Timer reading -> layer-design content (tokens + warning level); see countdowns/countdownTime.ts. */
     MCECountdownContent?: typeof buildCountdownContent;
+    /** What an uploaded countdown page is told about the time; see designs/designTime.ts. */
+    MCEDesignMessage?: typeof designMessage;
     /** The red, labelled look of a design below zero; see countdowns/overtime.ts. */
     MCEOvertimeLayout?: typeof overtimeLayout;
     /** The "Time up" look of a design from 00:00 on; see countdowns/overtime.ts. */
@@ -256,6 +259,7 @@ declare global {
 window.MCEThemeOverlay = api;
 window.MCEThemeRenderer = ThemeRenderer;
 window.MCECountdownContent = buildCountdownContent;
+window.MCEDesignMessage = designMessage;
 window.MCEOvertimeLayout = overtimeLayout;
 window.MCETimeUpLayout = timeUpLayout;
 window.MCEClockFaces = { isSvgClockTheme, renderClockScene };

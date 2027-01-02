@@ -45,6 +45,7 @@ interface FieldDef {
   defaultValue: string;
   placeholder: string;
   multiline: boolean;
+  maxLength?: number;
   options: { label: string; value: string }[];
 }
 
@@ -56,6 +57,7 @@ function fieldsOf(template: BroadcastTheme): FieldDef[] {
     defaultValue: String(v.defaultValue ?? ""),
     placeholder: String(v.placeholder || ""),
     multiline: v.multiline === true,
+    maxLength: typeof v.maxLength === "number" ? v.maxLength : undefined,
     options: Array.isArray(v.options) ? (v.options as FieldDef["options"]) : [],
   }));
 }
@@ -247,6 +249,7 @@ export default function GraphicEditorDialog({ initial, inDock, saving, onSave, o
       className: "bg-form-group__input",
       value,
       placeholder: field.placeholder,
+      maxLength: field.maxLength,
       "aria-describedby": guide.hint ? `${id}-hint` : undefined,
     };
     return (

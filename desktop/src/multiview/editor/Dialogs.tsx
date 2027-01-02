@@ -34,7 +34,7 @@ export default function Dialogs({ dialog, name, plan, library, importing, onClos
     case "plan":
       return (
         <ModalDialog icon={<Lock size={26} />} onClose={onClose} title={t("multiviewBuilder.planTitle", { defaultValue: "This screen needs the {{plan}} plan", plan })} actions={[cancel, upgrade]}>
-          {t("multiviewBuilder.planText", "Free shows one live part, Basic shows two, and Growth shows three or more. Bible, worship, notes and each camera count as one part each.")}
+          {t("multiviewBuilder.planText", "Multi-View starts on the Basic plan, with up to two live parts on a screen. Growth has three or more, and screens you build from scratch. Bible, worship, notes and each camera count as one part each.")}
         </ModalDialog>
       );
     case "live":

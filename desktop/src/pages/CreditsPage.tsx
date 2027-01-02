@@ -74,6 +74,7 @@ import {
   openExternalUrl,
 } from "../services/subscriptionNavigation";
 import "./CreditsPage.css";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 
 // ── Feature icon & label mapping ──────────────────────────────────────────
 
@@ -440,6 +441,7 @@ export default function CreditsPage() {
             <h1 className="credits-title">{tr("ui.aiCreditsUsage")}</h1>
             <p className="credits-subtitle">{tr("ui.realTimeBalanceConsumptionTelemetryAndPlan")}</p>
           </div>
+          <WatchTutorialButton page="credits" size="compact" />
         </header>
         <div className="credits-error-card">
           <AlertTriangle size={24} className="credits-error-icon" />
@@ -478,6 +480,7 @@ export default function CreditsPage() {
         </div>
 
         <div className="credits-header-actions">
+          <WatchTutorialButton page="credits" size="compact" />
           <button
             className="credits-btn credits-btn--ghost"
             onClick={loadData}

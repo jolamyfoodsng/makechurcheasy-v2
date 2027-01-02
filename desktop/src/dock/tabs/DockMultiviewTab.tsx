@@ -22,7 +22,7 @@ import { ensureObsConnected } from "../obsConnectionGuard";
 import { useDockObsReady } from "../useDockObsReady";
 import Icon from "../DockIcon";
 import { getDockPlan, isDockTrialActive, showUpgradeModal } from "../dockEntitlement";
-import { CardRow, LayoutPanel, StyleSettings, TransitionSettings, transitionSummary, type QuickPanelActions } from "../components/MultiviewQuickPanel";
+import { CardRow, LayoutPanel, layoutTitle, MomentsPanel, PreviewStage, ScreensPanel, StyleSettings, TransitionSettings, transitionSummary, type QuickPanelActions } from "../components/MultiviewQuickPanel";
 import { loadDockPreferenceList, readDockPreferenceList, saveDockPreferenceList } from "../../services/dockPreferenceStorage";
 import { GALLERY_LAYOUTS, type GalleryLayout, type GallerySlot, type SlotShape } from "../../multiview/galleryLayouts";
 import { BACKGROUND_PATTERNS } from "../../library/backgroundAssets";
@@ -148,11 +148,14 @@ import {
 } from "../../multiview/superSource";
 import ScreenStage, { type CameraShot } from "../../multiview/screens/ScreenStage";
 import { applyScreen, cameraFraming, followScreenCameras, isScreenLayoutId, isScreenPage, moveFromScreen, moveToScreen, SCREEN_FRAMING, screenLayout, screenLayoutId, shownCameras } from "../../multiview/screens/screenLook";
+import { designScreen, loadDesigns } from "../../designs/uploadedDesigns";
 import { pictureStyle } from "../../multiview/screens/screenShapes";
 import { saveCameraMask } from "../../multiview/screens/screenMask";
-import { loadCustomFields, loadFieldWords, missingFields, publishFieldWords } from "../../multiview/screens/screenFields";
+import { liveSources, loadCustomFields, loadFieldWords, missingFields, publishFieldWords } from "../../multiview/screens/screenFields";
+import LiveWordsNote from "../components/LiveWordsNote";
+import MultiviewLocked from "../components/MultiviewLocked";
 import ScreenFieldsPanel from "../components/ScreenFieldsPanel";
-import { loadScreens, MULTIVIEW_SCREENS_KEY, planHasScreen, screenPlan, type MultiviewScreen } from "../../multiview/screens/screenModel";
+import { isCustomField, loadScreens, MULTIVIEW_SCREENS_KEY, planHasScreen, screenPlan, type MultiviewScreen } from "../../multiview/screens/screenModel";
 import { getNativeDockSettingsScope, reloadNativeDockSettings } from "../../services/localDockSettings";
 
 // ---------------------------------------------------------------------------
@@ -1029,12 +1032,6 @@ function currentPlan(): string {
   return isDockTrialActive() ? "growth" : getDockPlan();
 }
 
-/** Free places one plain scene: frames, backgrounds, corners and shadows need sources Free cannot add. */
-function plainOnFree(mv: SavedMultiView): SavedMultiView {
-  if (currentPlan() !== "free") return mv;
-  return { ...mv, background: DEFAULT_MV_BG, layoutFrameId: null, slotFrames: {}, cornerRadius: 0, boxShadow: false, margin: 0 };
-}
-
 function getMvBg(mv: SavedMultiView): MVBackground {
   return mv.background ?? DEFAULT_MV_BG;
 }
@@ -1418,7 +1415,7 @@ const LayoutMiniPreview = memo(function LayoutMiniPreview({
         return (
           <div
             key={`empty-${slot.id}`}
-            className="dock-mv-layout-preview__empty"
+            className={`dock-mv-layout-preview__empty${box.width < CANVAS_W * 0.4 ? " dock-mv-layout-preview__empty--narrow" : ""}`}
             style={{
               left: `${(box.x / CANVAS_W) * 100}%`, top: `${(box.y / CANVAS_H) * 100}%`,
               width: `${(box.width / CANVAS_W) * 100}%`, height: `${(box.height / CANVAS_H) * 100}%`,
@@ -3748,17 +3745,25 @@ const MVCard = memo(function MVCard({
     return others.length === 1 ? t("multiview.sideBox", "Side") : t("multiview.sideBoxNumber", "Side {{number}}", { number: others.indexOf(slot) + 1 });
   };
 
+  const shownName = screen?.name ?? (layout ? layoutTitle(layout, t) : "");
+  const sourceNames = lookCamera
+    ? lookCamera.value || (isCustomLook ? t("multiview.chooseCamera", "Choose a camera scene") : t("multiview.themeCamera", "The theme's camera scene"))
+    : (assignedCount === 0 ? [] : layout?.slots ?? []).map((slot, index) => {
+      const scene = mv.assignments[slot.id];
+      const name = scene ? formatMvContentLabel(scene) : t("multiview.chooseScene", "Choose a scene");
+      return layout?.slots.length === 1 ? `${boxLabel(slot, index)} • ${name}` : name;
+    }).join(" • ") || t("multiview.chooseScene", "Choose a scene");
+  // One main button: the words' own, or Preview when the screen has none to type.
+  const hasWords = Boolean(screen?.items.some((item) => item.kind === "field" && isCustomField(item.field)));
+
   const sources = layout && !(screen && layout.slots.length === 0) && (
     <div className="dock-mv-sources">
-      <div className="dock-mv-section-head">
-        <span>{t("multiview.sources", "Sources")}</span>
-        {!lookCamera && layout.slots.length > 1 && (
-          <button type="button" className="dock-mv-section-head__action" disabled={assignedCount < 2} onClick={() => onSwap(mv.id)}>
-            <Icon name="swap_horiz" size={15} />
-            <span>{t("multiview.swap", "Swap")}</span>
-          </button>
-        )}
-      </div>
+      {!lookCamera && layout.slots.length > 1 && assignedCount > 1 && (
+        <button type="button" className="dock-mv-section-head__action" onClick={() => onSwap(mv.id)}>
+          <Icon name="swap_horiz" size={15} />
+          <span>{t("multiview.swap", "Swap")}</span>
+        </button>
+      )}
       {lookCamera && (
         <>
           <label className="dock-mv-source">
@@ -3882,17 +3887,6 @@ const MVCard = memo(function MVCard({
           )}
         </div>
         <div className="dock-mv-card__menu-wrap" ref={cardMenuRef}>
-          {!isSingleCameraLook && (
-            <button
-              type="button"
-              className="dock-mv-card__menu-btn"
-              onClick={() => (planHasMoments(plan) ? setSavingMoment(true) : quickActions(mv.id).onLocked("growth"))}
-              title={t("multiview.saveMoment", "Save as moment")}
-              aria-label={`${t("multiview.saveMoment", "Save as moment")}: ${mv.name}`}
-            >
-              <Icon name="bookmark_add" size={16} />
-            </button>
-          )}
           <button
             type="button"
             className="dock-mv-card__menu-btn"
@@ -3925,181 +3919,209 @@ const MVCard = memo(function MVCard({
       </div>
 
       {/* Layout Preview — shown below template */}
-      {layout && isSingleCameraLook && (() => {
-        const target = resolveLookCamera(mv);
-        return (
-          <LookMiniPreview
-            target={target}
-            inObs={!!target && obsScenes.includes(target.sceneName)}
-            framing={mv.lookCameraFraming ?? target?.baseFraming ?? DEFAULT_LOOK_CAMERA_FRAMING}
-          />
-        );
-      })()}
-      {screen && <ScreenPreview screen={screen} card={mv} />}
-      {screen && <ScreenFieldsPanel screen={screen} />}
-      {layout && !isSingleCameraLook && !screen && (
-        <LayoutMiniPreview
-          layout={layout}
-          thumbnails={mv.slotThumbnails}
-          slotFraming={mv.slotFraming}
-          frameId={mv.layoutFrameId}
-          slotFrames={mv.slotFrames}
-          frameThickness={mv.frameThickness}
-          frameCornerRadius={mv.frameCornerRadius}
-          frameOpacity={mv.frameOpacity}
-          frameColor={mv.frameColor}
-          margin={mv.margin ?? DEFAULT_MULTIVIEW_MARGIN}
-          affectBackground={Boolean(mv.affectBackground)}
-          slotGap={mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP}
-          background={getMvBg(mv)}
-          look={(slotId) => slotLook(mv, slotId)}
-          sceneNames={mv.assignments}
-          onTapBox={(slotId) => onTapBox(mv.id, slotId)}
-        />
-      )}
-
-      <LayoutPanel
-        card={mv}
-        sceneCount={assignedCount + (mv.waitingScenes?.length ?? 0)}
-        screens={screens}
-        ownLayouts={ownLayoutList}
-        plan={plan}
-        currentName={layout?.name}
-        busy={isGliding || isPushing}
-        canSaveMoment={!isSingleCameraLook && (!!screen || assignedCount > 0)}
-        savingMoment={savingMoment}
-        onSavingMoment={setSavingMoment}
-        actions={quickActions(mv.id)}
-      />
-
-      {sources}
-
-      {/* A complete-look template is one fixed OBS scene, so movement and styling do not apply to it. A screen is styled on the app's Multi-View page. */}
-      {!isSingleCameraLook && !isScreenLayoutId(mv.layoutId) && (
-        <div className="dock-mv-rows">
-          <CardRow icon="fast_forward" label={t("multiview.transition", "Transition")} value={transitionSummary(mv, t)}>
-            <TransitionSettings
-              card={mv}
-              plan={plan}
-              ownLayouts={ownLayoutList}
-              bibleScenes={[...new Set([...(mv.autoVerse?.sceneName ? [mv.autoVerse.sceneName] : []), ...obsScenes.filter((name) => !/^MV:/i.test(name))])]}
-              actions={quickActions(mv.id)}
-            />
-          </CardRow>
-          <CardRow
-            icon="tune"
-            label={t("multiview.styleSpacing", "Style & spacing")}
-            onLocked={plan === "free" ? () => showUpgradeModal(t("multiview.styleNeedsBasic", "Frames, backgrounds and corners are on the Basic plan. Upgrade to use them."), true) : undefined}
-            value={mv.layoutFrameId ? (resolveFrame(mv.layoutFrameId)?.name ?? t('multiview.frame', 'Frame')) : t('multiview.noFrame', 'No frame')}
-          >
-            {/* Frames */}
-            <div className="dock-mv-property">
-              <span className="dock-mv-property__label">{t('multiview.frame', 'Frame')}</span>
-              <div className="dock-mv-property__row">
-                {mv.layoutFrameId ? (
-                  <span className="dock-mv-property__value">{resolveFrame(mv.layoutFrameId)?.name ?? t("dock.ui.unknown", "Unknown")}</span>
-                ) : (
-                  <span className="dock-mv-property__value dock-mv-property__value--empty">{t("dock.ui.noFrameSelected", "No frame selected")}</span>
-                )}
-                <div style={{ display: "flex", gap: 4 }}>
-                  <button type="button" className="dock-mv-property__action" onClick={() => setShowFramePicker(true)}>
-                    {mv.layoutFrameId ? t("dock.ui.change", "Change") : t("dock.ui.addFrame", "+ Add Frame")}
-                  </button>
-                  <div ref={frameSettingsRef} style={{ position: "relative" }}>
-                    <button
-                      type="button"
-                      className="dock-mv-property__action"
-                      disabled={!mv.layoutFrameId}
-                      onClick={() => setShowFrameSettings(s => !s)}
-                      title={t("dock.ui.frameSettings", "Frame settings")}
-                      style={{ opacity: mv.layoutFrameId ? 1 : 0.4 }}
-                    >
-                      <Icon name="tune" size={12} />
-                    </button>
-                    {showFrameSettings && mv.layoutFrameId && (
-                      <div style={{
-                        position: "absolute", right: 0, top: "100%", marginTop: 4,
-                        background: "var(--dock-surface, var(--surface))", border: "1px solid var(--dock-border, var(--border))",
-                        borderRadius: 4, padding: 10, zIndex: 50, minWidth: 180,
-                        display: "flex", flexDirection: "column", gap: 8,
-                      }}>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.thickness", "Thickness")}</span>
-                          <input type="range" min={1} max={16} step={1} value={mv.frameThickness ?? 2}
-                            onChange={(e) => onUpdateFrameThickness(mv.id, parseInt(e.target.value))}
-                            style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameThickness ?? 2}{tr("ui.px")}</span>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.radius", "Radius")}</span>
-                          <input type="range" min={0} max={40} step={2} value={mv.frameCornerRadius ?? 0}
-                            onChange={(e) => onUpdateFrameCornerRadius(mv.id, parseInt(e.target.value))}
-                            style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameCornerRadius ?? 0}{tr("ui.px")}</span>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.opacity", "Opacity")}</span>
-                          <input type="range" min={10} max={100} step={5} value={mv.frameOpacity ?? 100}
-                            onChange={(e) => onUpdateFrameOpacity(mv.id, parseInt(e.target.value))}
-                            style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameOpacity ?? 100}%</span>
-                        </div>
-                        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                          <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.color", "Color")}</span>
-                          <input type="color" value={mv.frameColor || "#D4A853"}
-                            onChange={(e) => onUpdateFrameColor(mv.id, e.target.value)}
-                            style={{ width: 28, height: 20, border: "none", borderRadius: 3, cursor: "pointer", padding: 0, background: "transparent" }} />
-                          <button type="button" style={{ fontSize: 9, color: "var(--dock-text-dim)", border: "none", background: "transparent", cursor: "pointer" }}
-                            onClick={() => onUpdateFrameColor(mv.id, "")}>{t("dock.ui.reset", "Reset")}</button>
-                        </div>
-                        <div style={{ borderTop: "1px solid var(--dock-border)", paddingTop: 6 }}>
-                          <button type="button" className="dock-btn dock-btn--sm dock-btn--danger" style={{ width: "100%", fontSize: 10 }}
-                            onClick={() => { onUpdateFrame(mv.id, null); setShowFrameSettings(false); }}>
-                            {t("dock.ui.removeFrame", "Remove Frame")}
-                          </button>
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              </div>
-              <FramePicker
-                open={showFramePicker}
-                selectedId={mv.layoutFrameId}
-                onSelect={(frameId) => { onUpdateFrame(mv.id, frameId); setShowFramePicker(false); }}
-                onClose={() => setShowFramePicker(false)}
+      {(layout || screen) && (
+        <div className="dock-mv-hero">
+          <PreviewStage key={mv.layoutId} hasTaps={!screen && !isSingleCameraLook && (layout?.slots.length ?? 0) > 1}>
+            {layout && isSingleCameraLook && (() => {
+              const target = resolveLookCamera(mv);
+              return (
+                <LookMiniPreview
+                  target={target}
+                  inObs={!!target && obsScenes.includes(target.sceneName)}
+                  framing={mv.lookCameraFraming ?? target?.baseFraming ?? DEFAULT_LOOK_CAMERA_FRAMING}
+                />
+              );
+            })()}
+            {screen && <ScreenPreview screen={screen} card={mv} />}
+            {layout && !isSingleCameraLook && !screen && (
+              <LayoutMiniPreview
+                layout={layout}
+                thumbnails={mv.slotThumbnails}
+                slotFraming={mv.slotFraming}
+                frameId={mv.layoutFrameId}
+                slotFrames={mv.slotFrames}
+                frameThickness={mv.frameThickness}
+                frameCornerRadius={mv.frameCornerRadius}
+                frameOpacity={mv.frameOpacity}
+                frameColor={mv.frameColor}
+                margin={mv.margin ?? DEFAULT_MULTIVIEW_MARGIN}
+                affectBackground={Boolean(mv.affectBackground)}
+                slotGap={mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP}
+                background={getMvBg(mv)}
+                look={(slotId) => slotLook(mv, slotId)}
+                sceneNames={mv.assignments}
+                onTapBox={(slotId) => onTapBox(mv.id, slotId)}
               />
-            </div>
-
-            {/* Background */}
-            <BackgroundSection
-              background={getMvBg(mv)}
-              onChange={(bg) => onUpdateBackground(mv.id, bg)}
-              obsScenes={obsScenes}
-            />
-
-            {/* Spacing & Margins */}
-            <div className="dock-mv-property">
-              <span className="dock-mv-property__label">{t('multiview.spacing', 'Spacing')}</span>
-              <div className="dock-mv-property__row">
-                <span className="dock-mv-property__value">
-                  {t("dock.ui.pxMarginPxGap", "{{DEFAULT_MULTIVIEW_MARGIN}}px margin · {{DEFAULT_MULTIVIEW_SLOT_GAP}}px gap", { DEFAULT_MULTIVIEW_MARGIN: mv.margin ?? DEFAULT_MULTIVIEW_MARGIN, DEFAULT_MULTIVIEW_SLOT_GAP: mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP })}
-                </span>
-                <button
-                  type="button"
-                  className="dock-mv-property__action"
-                  onClick={() => setShowSpacingModal(true)}
-                  title={t("dock.ui.adjustLayoutMarginAndGap", "Adjust layout margin and gap")}
-                >
-                  <Icon name="tune" size={12} />
-                  <span>{t('common.adjust', 'Adjust')}</span>
-                </button>
-              </div>
-            </div>
-            <StyleSettings card={mv} keepShape={keepsShape(mv)} actions={quickActions(mv.id)} />
-          </CardRow>
+            )}
+          </PreviewStage>
+          <div className="dock-mv-hero__info">
+            <strong className="dock-mv-hero__name">{shownName}</strong>
+            {isActive && <span className="dock-mv-card__badge">{t("dock.ui.onScreen", "On screen")}</span>}
+            {!isSingleCameraLook && (
+              <button
+                type="button"
+                className="dock-mv-hero__save"
+                disabled={planHasMoments(plan) && !screen && assignedCount === 0}
+                onClick={() => (planHasMoments(plan) ? setSavingMoment(true) : quickActions(mv.id).onLocked("growth"))}
+              >
+                <Icon name="bookmark_add" size={16} />
+                <span>{t("multiview.saveMoment", "Save as moment")}</span>
+                {!planHasMoments(plan) && <Icon name="lock" size={12} />}
+              </button>
+            )}
+          </div>
         </div>
       )}
+      <MomentsPanel moments={mv.moments ?? []} saving={savingMoment} onSaving={setSavingMoment} actions={quickActions(mv.id)} />
+      <LiveWordsNote sources={screen ? liveSources(screen.items) : isSingleCameraLook && !isCustomLook ? ["bible"] : []} />
+      {screen && <ScreenFieldsPanel screen={screen} />}
+
+      <div className="dock-mv-rows">
+        {/* Plain layouts are changed during a service, so they stay one tap away. */}
+        <CardRow icon="splitscreen" label={t("multiview.layout", "Layout")} value={shownName} startsOpen={!screen}>
+          <LayoutPanel
+            card={mv}
+            sceneCount={assignedCount + (mv.waitingScenes?.length ?? 0)}
+            ownLayouts={ownLayoutList}
+            plan={plan}
+            busy={isGliding || isPushing}
+            actions={quickActions(mv.id)}
+          />
+        </CardRow>
+        {sources && (
+          <CardRow key={mv.layoutId} icon="videocam" label={t("multiview.scenes", "Scenes")} value={sourceNames} startsOpen={!allSlotsFilled}>
+            {sources}
+          </CardRow>
+        )}
+
+        {/* A complete-look template is one fixed OBS scene, so movement and styling do not apply to it. A screen is styled on the app's Multi-View page. */}
+        {!isSingleCameraLook && !isScreenLayoutId(mv.layoutId) && (
+          <>
+            <CardRow icon="fast_forward" label={t("multiview.transition", "Transition")} value={transitionSummary(mv, t)}>
+              <TransitionSettings
+                card={mv}
+                plan={plan}
+                ownLayouts={ownLayoutList}
+                bibleScenes={[...new Set([...(mv.autoVerse?.sceneName ? [mv.autoVerse.sceneName] : []), ...obsScenes.filter((name) => !/^MV:/i.test(name))])]}
+                actions={quickActions(mv.id)}
+              />
+            </CardRow>
+            <CardRow
+              icon="tune"
+              label={t("multiview.styleSpacing", "Style & spacing")}
+              value={mv.layoutFrameId ? (resolveFrame(mv.layoutFrameId)?.name ?? t('multiview.frame', 'Frame')) : t('multiview.noFrame', 'No frame')}
+            >
+              {/* Frames */}
+              <div className="dock-mv-property">
+                <span className="dock-mv-property__label">{t('multiview.frame', 'Frame')}</span>
+                <div className="dock-mv-property__row">
+                  {mv.layoutFrameId ? (
+                    <span className="dock-mv-property__value">{resolveFrame(mv.layoutFrameId)?.name ?? t("dock.ui.unknown", "Unknown")}</span>
+                  ) : (
+                    <span className="dock-mv-property__value dock-mv-property__value--empty">{t("dock.ui.noFrameSelected", "No frame selected")}</span>
+                  )}
+                  <div style={{ display: "flex", gap: 4 }}>
+                    <button type="button" className="dock-mv-property__action" onClick={() => setShowFramePicker(true)}>
+                      {mv.layoutFrameId ? t("dock.ui.change", "Change") : t("dock.ui.addFrame", "+ Add Frame")}
+                    </button>
+                    <div ref={frameSettingsRef} style={{ position: "relative" }}>
+                      <button
+                        type="button"
+                        className="dock-mv-property__action"
+                        disabled={!mv.layoutFrameId}
+                        onClick={() => setShowFrameSettings(s => !s)}
+                        title={t("dock.ui.frameSettings", "Frame settings")}
+                        style={{ opacity: mv.layoutFrameId ? 1 : 0.4 }}
+                      >
+                        <Icon name="tune" size={12} />
+                      </button>
+                      {showFrameSettings && mv.layoutFrameId && (
+                        <div style={{
+                          position: "absolute", right: 0, top: "100%", marginTop: 4,
+                          background: "var(--dock-surface, var(--surface))", border: "1px solid var(--dock-border, var(--border))",
+                          borderRadius: 4, padding: 10, zIndex: 50, minWidth: 180,
+                          display: "flex", flexDirection: "column", gap: 8,
+                        }}>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.thickness", "Thickness")}</span>
+                            <input type="range" min={1} max={16} step={1} value={mv.frameThickness ?? 2}
+                              onChange={(e) => onUpdateFrameThickness(mv.id, parseInt(e.target.value))}
+                              style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
+                            <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameThickness ?? 2}{tr("ui.px")}</span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.radius", "Radius")}</span>
+                            <input type="range" min={0} max={40} step={2} value={mv.frameCornerRadius ?? 0}
+                              onChange={(e) => onUpdateFrameCornerRadius(mv.id, parseInt(e.target.value))}
+                              style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
+                            <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameCornerRadius ?? 0}{tr("ui.px")}</span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.opacity", "Opacity")}</span>
+                            <input type="range" min={10} max={100} step={5} value={mv.frameOpacity ?? 100}
+                              onChange={(e) => onUpdateFrameOpacity(mv.id, parseInt(e.target.value))}
+                              style={{ flex: 1, height: 3, accentColor: "var(--dock-accent)" }} />
+                            <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 22 }}>{mv.frameOpacity ?? 100}%</span>
+                          </div>
+                          <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                            <span style={{ fontSize: 10, color: "var(--dock-text-dim)", minWidth: 52 }}>{t("dock.ui.color", "Color")}</span>
+                            <input type="color" value={mv.frameColor || "#D4A853"}
+                              onChange={(e) => onUpdateFrameColor(mv.id, e.target.value)}
+                              style={{ width: 28, height: 20, border: "none", borderRadius: 3, cursor: "pointer", padding: 0, background: "transparent" }} />
+                            <button type="button" style={{ fontSize: 9, color: "var(--dock-text-dim)", border: "none", background: "transparent", cursor: "pointer" }}
+                              onClick={() => onUpdateFrameColor(mv.id, "")}>{t("dock.ui.reset", "Reset")}</button>
+                          </div>
+                          <div style={{ borderTop: "1px solid var(--dock-border)", paddingTop: 6 }}>
+                            <button type="button" className="dock-btn dock-btn--sm dock-btn--danger" style={{ width: "100%", fontSize: 10 }}
+                              onClick={() => { onUpdateFrame(mv.id, null); setShowFrameSettings(false); }}>
+                              {t("dock.ui.removeFrame", "Remove Frame")}
+                            </button>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+                <FramePicker
+                  open={showFramePicker}
+                  selectedId={mv.layoutFrameId}
+                  onSelect={(frameId) => { onUpdateFrame(mv.id, frameId); setShowFramePicker(false); }}
+                  onClose={() => setShowFramePicker(false)}
+                />
+              </div>
+
+              {/* Background */}
+              <BackgroundSection
+                background={getMvBg(mv)}
+                onChange={(bg) => onUpdateBackground(mv.id, bg)}
+                obsScenes={obsScenes}
+              />
+
+              {/* Spacing & Margins */}
+              <div className="dock-mv-property">
+                <span className="dock-mv-property__label">{t('multiview.spacing', 'Spacing')}</span>
+                <div className="dock-mv-property__row">
+                  <span className="dock-mv-property__value">
+                    {t("dock.ui.pxMarginPxGap", "{{DEFAULT_MULTIVIEW_MARGIN}}px margin · {{DEFAULT_MULTIVIEW_SLOT_GAP}}px gap", { DEFAULT_MULTIVIEW_MARGIN: mv.margin ?? DEFAULT_MULTIVIEW_MARGIN, DEFAULT_MULTIVIEW_SLOT_GAP: mv.slotGap ?? DEFAULT_MULTIVIEW_SLOT_GAP })}
+                  </span>
+                  <button
+                    type="button"
+                    className="dock-mv-property__action"
+                    onClick={() => setShowSpacingModal(true)}
+                    title={t("dock.ui.adjustLayoutMarginAndGap", "Adjust layout margin and gap")}
+                  >
+                    <Icon name="tune" size={12} />
+                    <span>{t('common.adjust', 'Adjust')}</span>
+                  </button>
+                </div>
+              </div>
+              <StyleSettings card={mv} keepShape={keepsShape(mv)} actions={quickActions(mv.id)} />
+            </CardRow>
+          </>
+        )}
+      </div>
+
+      <ScreensPanel card={mv} screens={screens} plan={plan} busy={isGliding || isPushing} actions={quickActions(mv.id)} />
 
       <SpacingModal
         open={showSpacingModal}
@@ -4116,7 +4138,7 @@ const MVCard = memo(function MVCard({
       <div className="dock-mv-card__actions">
         <button
           type="button"
-          className={`dock-btn dock-btn--sm ${isPushing ? "dock-btn--loading" : "dock-btn--primary"}`}
+          className={`dock-btn dock-btn--sm ${isPushing ? "dock-btn--loading" : hasWords ? "dock-mv-card__clear" : "dock-btn--primary"}`}
           onClick={() => onPush(mv)}
           disabled={isPushing || isClearing || !allSlotsFilled}
           title={isPushing ? t('multiview.previewing', 'Previewing…') : t('common.preview', 'Preview')}>
@@ -4173,9 +4195,10 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   useEffect(() => {
     if (!isActive) return;
     setDockPlan(currentPlan());
-    const interval = window.setInterval(() => setDockPlan(currentPlan()), 30_000);
+    // While locked, look often: the plan may still be loading, or have just been upgraded.
+    const interval = window.setInterval(() => setDockPlan(currentPlan()), dockPlan === "free" ? 2_000 : 30_000);
     return () => window.clearInterval(interval);
-  }, [isActive]);
+  }, [dockPlan, isActive]);
 
   // Show layouts that are added via gallery OR in use by saved cards
   const [addedLayoutIds, setAddedLayoutIds] = useState<Set<string>>(() => loadLocalAddedLayoutIds());
@@ -4466,7 +4489,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     scenePrefix: customLookSceneName(look.lookId),
   })), [customLooks, t]);
 
-  // Screens built on the app's Multi-View page. The app may save one while this Dock is open.
+  // Screens built on the app's Multi-View page, then those uploaded in the admin dashboard. The app may save one while this Dock is open.
   const [screens, setScreens] = useState<MultiviewScreen[]>([]);
   useEffect(() => {
     if (!isActive) return;
@@ -4474,8 +4497,12 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
     const refresh = async () => {
       if (document.visibilityState === "hidden") return;
       await reloadNativeDockSettings([MULTIVIEW_SCREENS_KEY]).catch(() => undefined);
-      const next = await loadScreens();
-      if (!gone) setScreens((current) => (JSON.stringify(current) === JSON.stringify(next) ? current : next));
+      const [own, uploaded] = await Promise.all([loadScreens(), loadDesigns()]);
+      if (!gone) setScreens((current) => {
+        const designs = uploaded ? uploaded.filter((design) => design.kind === "multiview").map(designScreen) : current.filter((screen) => screen.items.some((item) => item.kind === "page"));
+        const next = [...own, ...designs];
+        return JSON.stringify(current) === JSON.stringify(next) ? current : next;
+      });
     };
     void refresh();
     const interval = setInterval(() => void refresh(), 30_000);
@@ -5122,7 +5149,6 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
 
   /** Moves the boxes in OBS to match the card. False when the scene has to be built first. */
   const arrangeCard = useCallback(async (mv: SavedMultiView, layout: GalleryLayout, durationMs: number): Promise<boolean> => {
-    mv = plainOnFree(mv);
     const sceneName = mv.obsSceneName;
     const bg = getMvBg(mv);
     const size = await dockObsClient.getCanvasSize();
@@ -5230,13 +5256,12 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
       ? t("multiview.screenNeedsPlan", "This screen needs the {{plan}} plan. Upgrade to use it.", { plan: needs === "growth" ? "Growth" : "Basic" })
       : needs === "growth"
       ? t("multiview.needsGrowth", "This part of Multi-View is on the Growth plan. Upgrade to use it.")
-      : t("multiview.needsBasic", "Free includes the Full layout. Upgrade to Basic to put two scenes together."), true);
+      : t("multiview.needsBasic", "Multi-View starts on the Basic plan. Upgrade to use it."), true);
   }, [t]);
 
   /** `quiet` updates the scene without bringing it to Preview or saying so. */
   const handlePush = useCallback(async (mv: SavedMultiView, quiet = false) => {
     if (!layoutAllowed(mv.layoutId)) { showLocked(layoutNeeds(mv.layoutId), isScreenLayoutId(mv.layoutId)); return; }
-    mv = plainOnFree(mv);
     await ensureObsConnected();
     if (!dockObsClient.isConnected) return;
 
@@ -5977,9 +6002,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
   // Render
   // ════════════════════════════════════════════════════════════════════════
 
-  // dockPlan: the cards are drawn again when the plan changes.
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  const shownCards = useMemo(() => savedList.map(plainOnFree), [savedList, dockPlan]);
+  if (dockPlan === "free") return <MultiviewLocked />;
 
   return (
     <div className="dock-mv-tab">
@@ -5996,7 +6019,7 @@ function DockMultiviewTab({ isActive = true }: { isActive?: boolean }) {
 
       {/* ── Cards ── */}
       <div className="dock-mv-tab__list">
-        {shownCards.map((mv) => (
+        {savedList.map((mv) => (
           <MVCard
             key={mv.id}
             mv={mv}

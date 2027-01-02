@@ -3,12 +3,13 @@
  * Used for the editor, its live preview and every small picture of a screen.
  */
 
-import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
+import { memo, useEffect, useMemo, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
+import DesignFrame from "../../designs/DesignFrame";
 import { Camera } from "../../components/icons/NativeIcons";
 import { withoutFooter, type LiveWords } from "./livePacket";
 import { mediaBoxUrl } from "./mediaUrl";
-import { fieldInfo, itemLabel, SCREEN_H, SCREEN_W, type CameraItem, type FieldItem, type ScreenGroup, type ScreenItem, type TextItem } from "./screenModel";
+import { FIELDS, fieldInfo, itemLabel, SCREEN_H, SCREEN_W, type BuiltInField, type CameraItem, type FieldItem, type PageItem, type ScreenGroup, type ScreenItem, type TextItem } from "./screenModel";
 import { borderImage, isHidden, isShaped, maskPath, maskPicture, panelStyle, pictureStyle, rulesPass, showRules } from "./screenShapes";
 import { countdownWords, idleFrames } from "./screenMotion";
 import { digitWidth, fitWords, lyricParts, splitsLyrics, wordFont, wordParts, wordsClass, wordsStyle } from "./screenWords";
@@ -85,11 +86,21 @@ function Countdown({ item, moving }: { item: TextItem; moving: boolean }) {
   return <FittedWords item={item} words={words} weight={item.weight ?? 800} steady={/^[\d:]+$/.test(words)} />;
 }
 
+/** An uploaded design. In small pictures its movement is already over. */
+function PagePicture({ item, still }: { item: PageItem; still: boolean }) {
+  const message = useMemo(() => ({
+    type: "mce-design", still,
+    values: Object.fromEntries(item.words.map(({ key, field, sample }) => [key, sample ?? (field.startsWith("custom:") ? "" : FIELDS[field as BuiltInField].sample)])),
+  }), [item.words, still]);
+  return <DesignFrame page={item.page} message={message} />;
+}
+
 function ItemPicture({ item, words, still, shot, moving }: { item: ScreenItem; words: string; still: boolean; shot?: CameraShot; moving: boolean }) {
   if (item.kind === "field") return <FittedWords item={item} words={words} weight={item.weight ?? fieldInfo(item).weight} />;
   if (item.kind === "text" && item.countdown) return <Countdown key={`${item.countdown.minutes}-${moving}`} item={item} moving={moving} />;
   if (item.kind === "text") return <FittedWords item={item} words={item.text} weight={item.weight ?? 800} />;
   if (item.kind === "camera") return <CameraPicture item={item} shot={shot} />;
+  if (item.kind === "page") return <PagePicture item={item} still={still} />;
   if (item.kind === "panel") return <div className="mvs-panel" style={panelStyle(item, item)} />;
   const style = pictureStyle(item);
   // A video shows its first picture until Play is pressed: playing it here would cost a weak laptop for nothing.

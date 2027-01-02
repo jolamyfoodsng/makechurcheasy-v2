@@ -4,6 +4,7 @@ import i18n from "../i18n";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import Icon from "../components/Icon";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import { getAllMedia } from "../library/libraryDb";
 import type { MediaItem } from "../library/libraryTypes";
 import {
@@ -351,6 +352,7 @@ export default function ServicePlannerPage() {
             </p>
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+            <WatchTutorialButton page="service-planner" size="compact" />
             <button type="button" className="app-button app-button--primary" onClick={handleCreatePlan} title={tr("ui.newPlan")}>
               <Icon name="add" size={18} />
               {tr("ui.newPlan")}

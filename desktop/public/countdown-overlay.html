@@ -573,6 +573,72 @@ video { outline: none; }
       if (!lmPaused || lm.kind === "timeofday") lmTimer = setInterval(lmTick, 250);
     }
 
+    // ── Uploaded designs (config.design) ──
+    // The design is a page of its own, closed off in a frame. This page keeps the time and sends it the words.
+    let dz = null;
+
+    function stopDesign() {
+      if (!dz) return;
+      clearInterval(dz.timer);
+      dz.frame.remove();
+      dz = null;
+      document.documentElement.classList.remove("lm-on");
+    }
+
+    function designLeft() {
+      const left = Math.ceil(dz.base - (dz.paused ? 0 : (Date.now() - dz.startedAt) / 1000));
+      return currentCfg.overtime ? left : Math.max(0, left);
+    }
+
+    function designTick(again) {
+      const left = designLeft();
+      const timeUp = !!(currentCfg.overtime && currentCfg.timeUp);
+      const message = JSON.stringify(window.MCEDesignMessage(currentCfg.design.words || {}, {
+        seconds: left, duration: (currentCfg.timer || {}).durationSeconds || 0, warning: currentCfg.warnYellowSeconds || 0, danger: currentCfg.warnRedSeconds || 0,
+        paused: dz.paused, timeUp: timeUp, overLabel: (timeUp ? currentCfg.timeUpLabel : currentCfg.overtimeLabel) || "",
+      }));
+      if (again === true || message !== dz.sent) {
+        dz.sent = message;
+        if (dz.frame.contentWindow) dz.frame.contentWindow.postMessage(JSON.parse(message), "*");
+      }
+      if (left <= 0 && !currentCfg.overtime && dz.timer) { clearInterval(dz.timer); dz.timer = null; handleAutoAction(); }
+    }
+
+    function startDesign(payload) {
+      const sync = payload.sync;
+      if (countdownTimer) { clearInterval(countdownTimer); countdownTimer = null; }
+      if (lmRenderer || lm) stopLayoutMode();
+      // Keep the beat of the running second when a word or the time changes.
+      let beat = 0;
+      if (dz && payload.inPlace && !dz.paused && sync && !sync.paused) {
+        const now = dz.base - (Date.now() - dz.startedAt) / 1000;
+        if (now > 0 || payload.config.overtime) beat = Math.ceil(now) - now;
+      }
+      if (dz && dz.page !== payload.config.design.page) stopDesign();
+      if (!dz) {
+        const frame = document.createElement("iframe");
+        frame.setAttribute("sandbox", "allow-scripts");
+        frame.style.cssText = "position:fixed;inset:0;width:100%;height:100%;border:0";
+        frame.src = payload.config.design.page;
+        document.body.appendChild(frame);
+        dz = { frame: frame, page: payload.config.design.page, timer: null, sent: "" };
+      }
+      document.documentElement.classList.add("lm-on");
+      rd = null;
+      currentCfg = payload.config;
+      clearInterval(dz.timer);
+      dz.timer = null;
+      dz.paused = !!(sync && sync.paused);
+      dz.base = (sync && typeof sync.remaining === "number" ? sync.remaining : (currentCfg.timer || {}).durationSeconds || 0) - beat;
+      dz.startedAt = Date.now();
+      if (!dz.paused) dz.timer = setInterval(designTick, 250);
+      designTick();
+    }
+
+    window.addEventListener("message", function (event) {
+      if (dz && event.source === dz.frame.contentWindow && event.data && event.data.type === "mce-design-ready") designTick(true);
+    });
+
     // ── Changes sent to this open page (time, pause, text size) ──
     // They arrive as an event instead of a new address, because OBS reloads a page whose address changes.
     const LAST_UPDATE_KEY = "mce-countdown-last-update";
@@ -613,6 +679,9 @@ video { outline: none; }
     function render(given) {
       const payload = given || parsePayload();
       if (!payload || !payload.config) return;
+
+      if (payload.config.design && window.MCEDesignMessage) { startDesign(payload); return; }
+      stopDesign();
 
       if (payload.layoutMode && payload.layoutMode.layout && window.MCEThemeRenderer && window.MCECountdownContent) {
         startLayoutMode(payload);

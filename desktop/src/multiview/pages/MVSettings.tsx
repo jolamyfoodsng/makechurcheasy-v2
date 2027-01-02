@@ -6,6 +6,7 @@
  */
 
 import { LanguageDialog, languageOwnName } from "../../components/LanguageDialog";
+import WatchTutorialButton from "../../components/WatchTutorialButton";
 import i18n from "../../i18n";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -1466,6 +1467,7 @@ export function MVSettings() {
               <p className="main-description">{tabDescription}</p>
             </div>
             <div className="settings-viewport-actions">
+              <WatchTutorialButton page="settings" size="tight" />
               {activeTab === "bible" && (
                 <button className="action-btn btn-primary" onClick={handleSaveBible} title={t("mvSettings.page.saveBible")}>
                   <Save size={14} /> <span>{t("mvSettings.page.saveBible")}</span>

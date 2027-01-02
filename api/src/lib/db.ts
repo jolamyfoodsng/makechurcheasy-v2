@@ -95,6 +95,8 @@ export const COLLECTIONS = {
   BLOG_POSTS: "blog_posts",
   /** Admin-uploaded Multi-View "complete look" packages (see lib/multiviewLooks.ts). */
   MULTIVIEW_LOOK_PACKAGES: "multiview_look_packages",
+  /** Multi-View screens and countdowns the admin uploads as a zip (see lib/uploadedDesigns.ts). */
+  UPLOADED_DESIGNS: "uploaded_designs",
 } as const;
 
 // ─── Index Initialization ────────────────────────────────────────────────────
@@ -203,6 +205,8 @@ export async function ensureIndexes() {
     // broadcast_graphics — admin settings for bundled graphics + uploaded graphic packages
     db.collection(COLLECTIONS.BROADCAST_GRAPHICS).createIndex({ graphicId: 1 }, { unique: true }),
     db.collection(COLLECTIONS.BROADCAST_GRAPHICS).createIndex({ source: 1, status: 1, sortOrder: 1 }),
+
+    db.collection(COLLECTIONS.UPLOADED_DESIGNS).createIndex({ designId: 1 }, { unique: true }),
 
     // tutorial_playlists — admin-managed detailed training catalogue for the desktop app
     db.collection(COLLECTIONS.TUTORIAL_PLAYLISTS).createIndex({ playlistId: 1 }, { unique: true }),
@@ -752,7 +756,7 @@ export function getPlanMonthlyPrice(planCfg: { price?: number; pricing?: { NGN?:
 
 /** Hardcoded defaults — used to seed or migrate the DB-backed plan config. */
 const DEFAULT_PLAN_CONFIG: PlanConfig = {
-  version: 14,
+  version: 15,
   plans: {
     trial: {
       label: "Trial",
@@ -776,7 +780,7 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
       paystack: { monthlyPlanCode: "", yearlyPlanCode: "" },
       credits: 50,
       entitlements: {
-        songs: 5, images: 2, videos: 1, themes: 2, lowerThirds: 3, devices: 1,
+        songs: 5, images: 2, videos: 1, themes: 2, lowerThirds: 0, devices: 1,
         bibleVersions: 4, multiviewTemplates: 0, tickerThemes: 3, themePresets: 0,
         cloudStorageGB: 0.5,
         multiview: false, tickers: false, massImport: false, easyWorshipImport: false,
@@ -792,7 +796,7 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
       paystack: { monthlyPlanCode: "mce_basic_monthly", yearlyPlanCode: "mce_basic_yearly" },
       credits: 720,
       entitlements: {
-        songs: -1, images: -1, videos: -1, themes: 10, lowerThirds: 15, devices: 3,
+        songs: -1, images: -1, videos: -1, themes: 10, lowerThirds: -1, devices: 3,
         bibleVersions: -1, multiviewTemplates: 5, tickerThemes: -1, themePresets: 3,
         cloudStorageGB: 5,
         multiview: true, tickers: true, massImport: true, easyWorshipImport: true,
@@ -842,7 +846,7 @@ const DEFAULT_PLAN_CONFIG: PlanConfig = {
         { text: "Unlimited Bible versions and 3 devices" },
         { text: "Bible, Worship, Media, and up to 5 multiview templates" },
         { text: "Verse AI with 100 monthly credits" },
-        { text: "Up to 15 broadcast graphics and 10 themes, unlimited tickers" },
+        { text: "Unlimited broadcast graphics and tickers, and 10 themes" },
         { text: "Countdowns, timers and clocks, with the first 8 designs of each" },
         { text: "Transcript translation requires Growth" },
       ],
@@ -1126,6 +1130,36 @@ export async function getPlanConfig(): Promise<PlanConfig> {
               ...limits,
               pricingPlans,
               version: 14,
+              updatedAt: new Date().toISOString(),
+            },
+          },
+        );
+      doc = await db
+        .collection<PlanConfig>(COLLECTIONS.PLAN_CONFIG)
+        .findOne({ _id: "default" as any }) as PlanConfig | null;
+    }
+
+    // v15: broadcast graphics start on Basic, with no limit there. Only these two limits and the
+    // Basic line that gave the old number change, so what an admin set is left alone.
+    if (doc && (doc.version ?? 0) < 15) {
+      const pricingPlans = (doc.pricingPlans || DEFAULT_PLAN_CONFIG.pricingPlans || []).map((p: any) => ({
+        ...p,
+        features: (p.features || []).map((f: any) =>
+          p.id === "basic" && f?.text === "Up to 15 broadcast graphics and 10 themes, unlimited tickers"
+            ? { ...f, text: "Unlimited broadcast graphics and tickers, and 10 themes" }
+            : f,
+        ),
+      }));
+      await db
+        .collection<PlanConfig>(COLLECTIONS.PLAN_CONFIG)
+        .updateOne(
+          { _id: "default" as any },
+          {
+            $set: {
+              "plans.free.entitlements.lowerThirds": DEFAULT_PLAN_CONFIG.plans.free.entitlements.lowerThirds,
+              "plans.basic.entitlements.lowerThirds": DEFAULT_PLAN_CONFIG.plans.basic.entitlements.lowerThirds,
+              pricingPlans,
+              version: 15,
               updatedAt: new Date().toISOString(),
             },
           },

@@ -14,7 +14,7 @@ This matrix maps plan-controlled features to the entitlement checks that must be
 | Verse AI / Speech to Scripture | Free with 15 minutes/day (20 on Sunday); Basic+ with credits | `PLAN_ENTITLEMENTS[plan].speechToScripture` | `checkEntitlementSync("speechToScripture", effectivePlan)` | `api/src/app/api/device/speech-to-scripture/check-access/route.ts` plus daily usage cap |
 | Transcript Translation | Growth+ with credits | `PLAN_ENTITLEMENTS[plan].translation` | `checkPremiumAccess("translation")` | `api/src/app/api/device/check-access/route.ts` |
 | Tickers | Growth+ | `PLAN_ENTITLEMENTS[plan].tickers` | `checkEntitlementSync("tickers", effectivePlan)` | OBS/dock action enforcement |
-| Lower Thirds | Growth+ | `PLAN_ENTITLEMENTS[plan].lowerThirds` | `checkEntitlementSync("lowerThirds", effectivePlan)` | `api/src/app/api/themes/route.ts` for lower-third theme creation |
+| Lower Thirds (broadcast graphics) | Free 0, Basic and Growth unlimited | `PLAN_ENTITLEMENTS[plan].maxLowerThirds` | `checkEntitlementSync("lowerThirds", effectivePlan)` | `api/src/app/api/themes/route.ts` for lower-third theme creation |
 | Countdowns | Growth+ | `PLAN_ENTITLEMENTS[plan].countdowns` | `checkEntitlementSync("countdowns", effectivePlan)` | Dock/action enforcement |
 | Multiview access | Basic+ | `PLAN_ENTITLEMENTS[plan].multiview` | `FeatureGuard feature="multiview"`, `checkEntitlementSync("multiview", effectivePlan)` | Premium action / route gate |
 | Multiview templates | Free 0, Basic 5, Growth unlimited | `PLAN_ENTITLEMENTS[plan].maxMultiviewTemplates` → legacy `multiviewTemplates` | `checkEntitlementSync("multiviewTemplates", effectivePlan, currentCount)` | `/api/entitlement/check` numeric limit |

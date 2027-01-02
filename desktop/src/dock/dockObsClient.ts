@@ -1913,7 +1913,7 @@ export class DockObsClient {
     // Check before auto-reconnecting. A Free-plan Dock must not even open an
     // OBS mutation path that could later create or update a scene/source.
     if (!options.bypassFreeMutationGate) {
-      assertDockObsMutationAllowed(requestType, requestData);
+      assertDockObsMutationAllowed(requestType);
     }
 
     // Auto-reconnect if not connected
@@ -1973,7 +1973,7 @@ export class DockObsClient {
           // account was downgraded while this request was reconnecting or
           // waiting in the OBS queue.
           if (!options.bypassFreeMutationGate) {
-            assertDockObsMutationAllowed(requestType, requestData);
+            assertDockObsMutationAllowed(requestType);
           }
           return this.obs.call(requestType as never, requestData as never);
         },
@@ -2014,7 +2014,7 @@ export class DockObsClient {
     executionType: 0 | 1 | 2 = 2, // default: Parallel
   ): Promise<Array<{ requestData?: unknown; requestStatus?: { code: number; comment?: string } }>> {
     for (const request of requests) {
-      assertDockObsMutationAllowed(request.requestType, request.requestData);
+      assertDockObsMutationAllowed(request.requestType);
     }
 
     if (!this.isConnected) {
@@ -2033,7 +2033,7 @@ export class DockObsClient {
         requestData: r.requestData as never,
       }));
       for (const request of requests) {
-        assertDockObsMutationAllowed(request.requestType, request.requestData);
+        assertDockObsMutationAllowed(request.requestType);
       }
       const results = await this.obs.callBatch(batch, { executionType });
       for (const request of requests) {
@@ -5624,7 +5624,7 @@ export class DockObsClient {
       // NOTE: Scenes themselves are kept intact, only MCE sources within them are removed.
       const sceneNames = await this.getObsSceneNames().catch(() => []);
       for (const scene of sceneNames) {
-        // Free includes Multi-View's Full layout, so the scene placed in it stays.
+        // A church that moved to Free cannot change its Multi-View scenes, but keeps them as they are.
         if (isMultiviewSceneName(scene)) continue;
         try {
           const resp = await this.call("GetSceneItemList", { sceneName: scene }, { bypassFreeMutationGate: true }).catch(() => null) as {

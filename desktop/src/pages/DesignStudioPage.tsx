@@ -41,6 +41,7 @@ import {
   loadTemplateIntoFabricCanvas,
 } from "../design-studio/fabricTemplateBridge";
 import "./DesignStudioPage.css";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 
 const STUDIO_WIDTH = 1600;
 const STUDIO_HEIGHT = 900;
@@ -579,6 +580,7 @@ function DesignStudioEditor({ templateId }: { templateId: string | null }) {
           />
           <div className="design-studio-header__actions">
             {notice && <span className="design-studio-save-notice" role="status">{notice}</span>}
+            <WatchTutorialButton page="design-studio" size="tight" />
             <button type="button" className="design-studio-icon-button" onClick={undo} disabled={!canUndo} aria-label={tr("ui.undo")} title={tr("ui.undoCtrlOrCommandZ")}><Undo2 size={17} /></button>
             <button type="button" className="design-studio-icon-button" onClick={redo} disabled={!canRedo} aria-label={tr("ui.redo")} title={tr("ui.redoCtrlOrCommandShiftZ")}><Redo2 size={17} /></button>
             <button type="button" className="design-studio-button design-studio-button--secondary" onClick={downloadPng} disabled={!isReady}><Download size={16} />{tr("ui.downloadPng")}</button>

@@ -18,7 +18,7 @@ describe("Basic plan entitlements", () => {
       bulkImport: true,
       easyWorshipImport: true,
       propresenterImport: true,
-      maxLowerThirds: 15,
+      maxLowerThirds: -1,
       maxThemes: 10,
       maxTickerThemes: -1,
       speechToScripture: true,
@@ -37,7 +37,7 @@ describe("Basic plan entitlements", () => {
       multiviewTemplates: 5,
       multiview: true,
       tickers: true,
-      lowerThirds: 15,
+      lowerThirds: -1,
       themes: 10,
       tickerThemes: -1,
       speechToScripture: true,
@@ -49,12 +49,12 @@ describe("Basic plan entitlements", () => {
     });
   });
 
-  it("keeps Growth unlimited and gives Free 3 broadcast graphics, 3 ticker themes and no tickers", () => {
+  it("keeps Growth unlimited and gives Free no broadcast graphics, 3 ticker themes and no tickers", () => {
     expect(getLegacyCompatibleEntitlementsForPlan("free")).toMatchObject({
       multiviewTemplates: 0,
       multiview: false,
       tickers: false,
-      lowerThirds: 3,
+      lowerThirds: 0,
       themes: 2,
       tickerThemes: 3,
       countdowns: false,

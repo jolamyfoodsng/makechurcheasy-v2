@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import Icon from "../components/Icon";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import {
   type EditableTemplate,
   type TemplateCategory,
@@ -225,9 +226,12 @@ export default function TemplatesPage() {
               {tr("ui.chooseAStructuredGraphicPreviewItAnd")}
             </p>
           </div>
-          <div className="templates-page__header-mark" aria-hidden="true">
-            <Icon name="layers" size={18} />
-            <span>{templates.length} {tr("ui.editableTemplates")}</span>
+          <div className="app-page__actions">
+            <WatchTutorialButton page="templates" />
+            <div className="templates-page__header-mark" aria-hidden="true">
+              <Icon name="layers" size={18} />
+              <span>{templates.length} {tr("ui.editableTemplates")}</span>
+            </div>
           </div>
         </header>
 

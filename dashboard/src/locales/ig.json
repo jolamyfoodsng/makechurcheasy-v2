@@ -4135,7 +4135,7 @@
     "exploreTheEssentialsForYourNextService": "Nwalee ihe ndị bụ isi maka ofufe gị na-esote.",
     "upTo10SongsLyricsMedia": "Ruo abụ, okwu abụ na midia 10",
     "freeEwPropresenterImport": "Mbubata EW / ProPresenter n’efu",
-    "multiViewFullLayout": "Multi-View: layout zuru ezu",
+    "multiView5LayoutsReadyMade": "Multi-View: layout 5 na ihuenyo a kwadebere",
     "aSimplerSetupForYourWeeklyServices": "Nhazi dị mfe maka ofufe gị kwa izu.",
     "unlimitedLocalSongsLyricsMedia": "Abụ, okwu abụ na midia dị na kọmputa na-akparaghị ókè",
     "unlimitedLowerThirds": "Lower third na-akparaghị ókè",
@@ -4149,7 +4149,7 @@
     "cloudSyncAcrossOperators": "Mmekọrịta cloud n'etiti ndị ọrụ",
     "mobileControlApp": "App njikwa ekwentị",
     "sermonNotesExport": "Mbupụ ndetu okwuchukwu",
-    "multiViewAllLayoutsDrawYourOwn": "Multi-View: layout niile, see nke gị na moment echekwara",
+    "multiViewAllLayoutsDrawYourOwn": "Multi-View: layout niile, rụọ ihuenyo nke gị na oge echekwara",
     "oneConnectedWorkflowAcrossYourCampuses": "Otu usoro ọrụ jikọrọ alaka ụka gị niile.",
     "everythingInGrowthPlus": "Ihe niile dị na Growth, gbakwunyere:",
     "obsMultistream40HrsMoMultiPlatform": "OBS Multistream (awa 40/ọnwa — mgbasa n’ọtụtụ ebe)",
@@ -4245,6 +4245,9 @@
     "lowerThirds2": "Nke atọ nke ala",
     "cloudStorage2": "Ebe nchekwa cloud",
     "multiViewLayouts": "Nhazi ọtụtụ nlele",
+    "multiViewScreens": "Ihuenyo Multi-View",
+    "readyMade": "A kwadebere",
+    "readyMadeBuildYourOwn": "A kwadebere + rụọ nke gị",
     "all19YourOwn": "19 niile + nke gị",
     "multiViewSavedMomentsAutomaticVerseLayout": "Moment echekwara na layout amaokwu na-akpaghị aka na Multi-View",
     "obsMultistream": "OBS Multistream",
@@ -5378,8 +5381,7 @@
             "0": "Ruo abụ, okwu abụ na mgbasa ozi 10",
             "1": "Nsụgharị Baịbụl 5",
             "2": "Nnwale nkeji 30 nke Speech-to-Scripture",
-            "3": "Mbubata EasyWorship / ProPresenter n’efu",
-            "4": "Multi-View: layout Full"
+            "3": "Mbubata EasyWorship / ProPresenter n’efu"
           }
         },
         "1": {
@@ -5394,7 +5396,7 @@
             "5": "Scene na source OBS na-akpaghị aka",
             "6": "OBS Multistream (awa 10/ọnwa, plugin ọzọ adịghị mkpa)",
             "7": "Awa 4 nke Speech-to-Scripture kwa ọnwa",
-            "8": "Multi-View: layout 5"
+            "8": "Multi-View: layout 5 na ihuenyo a kwadebere"
           }
         },
         "2": {
@@ -5410,7 +5412,7 @@
             "4": "App njikwa na ekwentị",
             "5": "Mbupụ ndetu ozizi",
             "6": "Awa 10 nke Speech-to-Scripture kwa ọnwa",
-            "7": "Multi-View: layout niile, see nke gị na oge echekwara",
+            "7": "Multi-View: layout niile, rụọ ihuenyo nke gị na oge echekwara",
             "8": "Nkwado mbụ"
           }
         }
@@ -5435,7 +5437,6 @@
         "2": {
           "label": "Lower third",
           "values": {
-            "0": "Nwere oke",
             "1": "Enweghị oke",
             "2": "Enweghị oke"
           }
@@ -5458,16 +5459,22 @@
         "5": {
           "label": "Layout Multi-View",
           "values": {
-            "0": "Naanị Full",
             "1": "Layout 5",
             "2": "19 niile + nke gị"
           }
         },
         "6": {
+          "label": "Ihuenyo Multi-View",
+          "values": {
+            "1": "A kwadebere",
+            "2": "A kwadebere + rụọ nke gị"
+          }
+        },
+        "7": {
           "label": "Oge Multi-View echekwara na layout amaokwu na-akpaghị aka",
           "values": {}
         },
-        "7": {
+        "8": {
           "label": "OBS Multistream (enweghị plugin ọzọ)",
           "values": {
             "0": "Ebe 1",
@@ -5475,7 +5482,7 @@
             "2": "Awa 20/ọnwa"
           }
         },
-        "8": {
+        "9": {
           "label": "Awa Speech-to-Scripture",
           "values": {
             "0": "Nnwale nkeji 30",
@@ -5483,23 +5490,23 @@
             "2": "Awa 10/ọnwa"
           }
         },
-        "9": {
+        "10": {
           "label": "Mgbakwunye awa",
           "values": {}
         },
-        "10": {
+        "11": {
           "label": "Mmekọrịta cloud n’etiti ndị ọrụ",
           "values": {}
         },
-        "11": {
+        "12": {
           "label": "App njikwa na ekwentị",
           "values": {}
         },
-        "12": {
+        "13": {
           "label": "Mbupụ ndetu ozizi",
           "values": {}
         },
-        "13": {
+        "14": {
           "label": "Ụzọ nkwado",
           "values": {
             "0": "Obodo",

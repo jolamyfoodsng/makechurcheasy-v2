@@ -117,7 +117,6 @@ const PLAN_COPY = (say: Translate): Record<PublicPlan, { subtitle: string; badge
       "5 Bible versions",
       "30-minute speech-to-scripture trial",
       say("ui.freeEwPropresenterImport"),
-      say("ui.multiViewFullLayout"),
     ],
   },
   basic: {
@@ -130,7 +129,7 @@ const PLAN_COPY = (say: Translate): Record<PublicPlan, { subtitle: string; badge
       say("ui.automaticObsScenesSources"),
       say("ui.obsMultistream10HrsMoNoExtra"),
       "4 speech-to-scripture hours / month",
-      "Multi-View: 5 layouts",
+      say("ui.multiView5LayoutsReadyMade"),
       say("ui.freeEwPropresenterImport"),
     ],
   },
@@ -1215,6 +1214,11 @@ export default function ComparePlansPage() {
                   label={say("ui.multiViewLayouts")}
                   basic="5 layouts"
                   growth={say("ui.all19YourOwn")}
+                />
+                <CompareRow
+                  label={say("ui.multiViewScreens")}
+                  basic={say("ui.readyMade")}
+                  growth={say("ui.readyMadeBuildYourOwn")}
                 />
                 <CompareRow
                   label={say("ui.multiViewSavedMomentsAutomaticVerseLayout")}

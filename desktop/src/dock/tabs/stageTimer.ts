@@ -36,6 +36,7 @@ const draws = (layout: ThemeLayout, token: string) => layout.layers.some((l) => 
 
 /** The line this timer draws under the time ("" when it is empty), or null when its design has none. */
 export function bottomTextOf(cd: CountdownConfig): string | null {
+  if (cd.design) return null;
   if (!isLayoutDesign(cd)) return cd.message?.position === "above" ? null : cd.message?.text ?? "";
   if (draws(cd.layout, "{subtitle}")) return cd.text.subtitle ?? "";
   // Made for a rundown's speaker name: outside a rundown it is empty until someone types here.
@@ -43,7 +44,7 @@ export function bottomTextOf(cd: CountdownConfig): string | null {
 }
 
 /** Classic countdowns always show the message line; a layer design only when it has a place for it (the ready-made ones do not). */
-export const showsMessage = (cd: CountdownConfig): boolean => !isLayoutDesign(cd) || draws(cd.layout, "{message}");
+export const showsMessage = (cd: CountdownConfig): boolean => !cd.design && (!isLayoutDesign(cd) || draws(cd.layout, "{message}"));
 
 const typedSpeaker = new WeakMap<ThemeLayout, ThemeLayout>();
 /** The same design with the typed text in its speaker line. Cached: the preview redraws when the design object changes. */
@@ -85,6 +86,8 @@ export interface TimerChoices {
   durationSeconds?: number;
   title?: string;
   bottomText?: string;
+  /** Words typed for an uploaded design, by field. */
+  words?: Record<string, string>;
   autoSwitch?: Pick<OBSSettings, "autoSwitchEnabled" | "autoSwitchScene" | "autoSwitchAtSeconds">;
   /** The app's version of the timer these were made on: when it is saved again there, its time, texts and scene win. */
   basis?: string;
@@ -124,12 +127,13 @@ export function applyTimerChoices(cd: CountdownConfig, choices: TimerChoices | u
   const overtime = choices?.overtime ?? cd.overtime ?? cd.id === STAGE_TIMER_ID;
   const next = { ...cd, overtime, timeUp: overtime && !!(choices?.timeUp ?? cd.timeUp), timeUpLabel: choices?.timeUpLabel || cd.timeUpLabel };
   if (!choices || (choices.basis ?? "") !== basisOf(cd)) return next;
-  const { durationSeconds, title, bottomText, autoSwitch } = choices;
+  const { durationSeconds, title, bottomText, autoSwitch, words } = choices;
   const worded = bottomText === undefined ? next : withBottomText(next, bottomText);
   return {
     ...worded,
     ...(title ? { title, text: { ...worded.text, title } } : {}),
     ...(durationSeconds ? { timer: { ...cd.timer, durationSeconds, showHours: durationSeconds >= 3600 } } : {}),
+    ...(cd.design && words ? { design: { ...cd.design, words: { ...cd.design.words, ...words } } } : {}),
     ...(autoSwitch ? { obs: { ...cd.obs, ...autoSwitch } } : {}),
   };
 }

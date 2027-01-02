@@ -261,6 +261,12 @@
   font-size: 12px;
 }
 
+.stage-timer .stage-timer__input--long {
+  height: auto;
+  padding: 6px 8px;
+  resize: vertical;
+}
+
 .stage-timer .stage-timer__input--time {
   flex: 0 1 128px;
   width: 128px;

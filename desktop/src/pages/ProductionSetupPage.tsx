@@ -10,6 +10,7 @@ import { useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, Check, Copy, Loader2, Tv } from "../components/icons/NativeIcons";
 import ObsManualSetup from "../components/ObsManualSetup";
 import ObsSuccessScreen from "../components/ObsSuccessScreen";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import { OBS_LOGO_BASE64 } from "../assets/obsLogoBase64";
 import { useAuth } from "../contexts/AuthContext";
 import { getEffectivePlan } from "../services/licenseService";
@@ -309,6 +310,7 @@ export default function ProductionSetupPage() {
               {t("setup.chooseTheSoftwareYouUseToStream", "Choose the software you use to stream.")}
             </p>
           </div>
+          <WatchTutorialButton page="setup" />
         </header>
 
         <div className="setup-choice" role="radiogroup" aria-label={t("setup.streamingSoftware", "Streaming software")}>

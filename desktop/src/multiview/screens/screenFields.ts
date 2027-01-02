@@ -6,7 +6,7 @@
 import { loadDockPreference, loadDockPreferenceList, saveDockPreference, saveDockPreferenceList } from "../../services/dockPreferenceStorage";
 import { overlayBridge } from "../../dock/dockOverlayBridge";
 import type { LiveWords } from "./livePacket";
-import { isCustomField, itemLabel, type CustomFieldId, type FieldItem, type ScreenItem } from "./screenModel";
+import { FIELDS, isCustomField, itemLabel, type CustomFieldId, type FieldItem, type FieldSource, type ScreenItem } from "./screenModel";
 
 export const CUSTOM_FIELDS_KEY = "mce-multiview-fields-v1";
 /** Also read by liveEntry.ts. */
@@ -66,9 +66,39 @@ export function fieldsOnScreen(items: ScreenItem[], fields: CustomField[]): Cust
   const used = new Map<string, FieldItem>();
   for (const item of items) if (item.kind === "field" && isCustomField(item.field) && !used.has(item.field)) used.set(item.field, item);
   return [...used].map(([id, item]) => fields.find((field) => customFieldId(field) === id)
-    ?? { id: id.slice("custom:".length), name: itemLabel(item), type: "short", sample: item.sample ?? "", helper: "", required: false });
+    ?? { id: id.slice("custom:".length), name: itemLabel(item), type: item.long ? "long" : "short", sample: item.sample ?? "", helper: "", required: Boolean(item.required) });
+}
+
+/** Where a screen's live words come from, once each, in the order they are on the screen. */
+export function liveSources(items: ScreenItem[]): FieldSource[] {
+  return [...new Set(items.flatMap((item) => (item.kind === "field" && !isCustomField(item.field) ? [FIELDS[item.field].source as FieldSource] : [])))];
+}
+
+export type FieldBlock =
+  | { kind: "field"; field: CustomField }
+  | { kind: "table"; columns: string[]; rows: CustomField[][] };
+
+/** Numbered fields that repeat, such as Day 1, Time 1, Day 2, Time 2, become one table. The others stay on their own. */
+export function fieldBlocks(fields: CustomField[]): FieldBlock[] {
+  const rows = new Map<string, { column: string; field: CustomField }[]>();
+  for (const field of fields) {
+    const [, column, number] = /^(.*\S)\s+(\d+)$/.exec(field.name.trim()) ?? [];
+    if (column && field.type !== "long" && !field.helper) rows.set(number, [...(rows.get(number) ?? []), { column, field }]);
+  }
+  const all = [...rows.values()];
+  const columns = all[0]?.map((cell) => cell.column) ?? [];
+  const same = all.every((row) => row.length === columns.length && row.every((cell, index) => cell.column === columns[index]));
+  const isTable = same && all.length > 1 && columns.length > 1 && columns.length < 4 && new Set(columns).size === columns.length;
+  if (!isTable) return fields.map((field) => ({ kind: "field", field }));
+  const cells = all.map((row) => row.map((cell) => cell.field));
+  const inTable = new Set(cells.flat());
+  return fields.flatMap((field): FieldBlock[] => {
+    if (!inTable.has(field)) return [{ kind: "field", field }];
+    return field === cells[0][0] ? [{ kind: "table", columns, rows: cells }] : [];
+  });
 }
 
 export function missingFields(items: ScreenItem[], fields: CustomField[], words: LiveWords): string[] {
-  return fieldsOnScreen(items, fields).filter((field) => field.required && !words[customFieldId(field)]?.trim()).map((field) => field.name);
+  const shown = { ...startingWords(items), ...words };
+  return fieldsOnScreen(items, fields).filter((field) => field.required && !shown[customFieldId(field)]?.trim()).map((field) => field.name);
 }

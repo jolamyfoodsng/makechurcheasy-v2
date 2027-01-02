@@ -24,6 +24,7 @@ import { buildCountdownContent } from "./countdownTime";
 import { formatDuration, parseDuration } from "./rundownEngine";
 import type { RundownTimerKind } from "./rundownTypes";
 import type { CountdownConfig } from "./types";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 
 interface Props {
   design: CountdownConfig & { layout: ThemeLayout };
@@ -279,6 +280,7 @@ export default function CountdownLayerEditor({ design, onChange, onExport }: Pro
             style={{ background: "transparent", border: "none", fontSize: 15, fontWeight: 700, color: "var(--text-primary)", outline: "none", minWidth: 160, flex: "1 1 160px" }}
           />
           <div style={{ display: "flex", alignItems: "center", gap: 8, flexWrap: "wrap" }}>
+            <WatchTutorialButton page="countdowns" size="tight" />
             <button type="button" style={{ ...btn, opacity: undoStack.length ? 1 : 0.4 }} disabled={!undoStack.length} onClick={undo} title={tr("ui.undo")}><Undo2 size={14} /></button>
             <button type="button" style={{ ...btn, opacity: redoStack.length ? 1 : 0.4 }} disabled={!redoStack.length} onClick={redo} title={tr("ui.redo")}><Redo2 size={14} /></button>
             <button type="button" style={btn} onClick={handleSave}><Save size={14} /> {saved ? tr("ui.saved") : tr("ui.save")}</button>

@@ -9,6 +9,7 @@ import { useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
 import { useTranslation } from "react-i18next";
 import BibleLibrary from "../bible/components/BibleLibrary";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 import { MediaTab } from "../library/MediaTab";
 import { SongsTab } from "../library/SongsTab";
 import "../library/library.css";
@@ -76,6 +77,8 @@ export default function ResourcesPage() {
               {tr("ui.mediaLibrary2")}
             </button>
           </div>
+
+          <WatchTutorialButton page={tab === "worship" ? "songs" : tab} />
         </header>
 
         <div className="resources-content">

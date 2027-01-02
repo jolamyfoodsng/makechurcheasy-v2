@@ -926,5 +926,53 @@ export const BUILTIN_BROADCAST_GRAPHICS: BuiltinBroadcastGraphic[] = [
     "accentColor": "#ff0a50",
     "description": "Speaker lower third in the crossover flyer style: event title block with a year dial, a cream label, and a bright bar with a handwritten title, a large name and the church logo. All text, colours and pictures can be changed.",
     "sortOrder": 113
+  },
+  {
+    "graphicId": "lt-pkg-paper-cut-giving",
+    "name": "Paper Cut Giving",
+    "category": "giving",
+    "accentColor": "#56007f",
+    "description": "Fullscreen giving slide with one giant account number on a tilted paper-cut panel, a title strip above, the account name below and a scripture line. Every colour can be changed. The panel rises, the strips stretch open and the digits land one by one",
+    "sortOrder": 114
+  },
+  {
+    "graphicId": "lt-pkg-paper-cut-declaration",
+    "name": "Paper Cut Declaration",
+    "category": "announcements",
+    "accentColor": "#56007f",
+    "description": "Fullscreen slide for a declaration, theme or big statement in giant capitals on a tilted paper-cut panel. Put *asterisks* around words in the text to show them in the highlight colour. Every colour can be changed. The panel rises and the words follow",
+    "sortOrder": 115
+  },
+  {
+    "graphicId": "lt-pkg-paper-cut-giving-bar",
+    "name": "Paper Cut Giving Bar",
+    "category": "giving",
+    "accentColor": "#2d004e",
+    "description": "Full-width bar along the bottom of the screen with a slanted title tag and bank name, a big account number in the middle and the account name on the right. Made to sit over live video. Every colour can be changed. The bar rises, the tag slides open and the digits land one by one",
+    "sortOrder": 116
+  },
+  {
+    "graphicId": "lt-pkg-clean-giving-bar",
+    "name": "Clean Giving Bar",
+    "category": "giving",
+    "accentColor": "#3f0071",
+    "description": "Slim white giving bar for the bottom of the screen: a solid block with the title and bank name, the account number in heavy figures, a thin divider and the account name. Long numbers get smaller by themselves so they always fit. Every colour can be changed. The block slides open, the bar follows and the number rises in",
+    "sortOrder": 117
+  },
+  {
+    "graphicId": "lt-pkg-first-time-here",
+    "name": "First Time Here",
+    "category": "welcome",
+    "accentColor": "#c8000a",
+    "description": "Fullscreen welcome for visitors: huge chunky letters on the left, a hand-drawn arrow to a torn paper note, and a line telling them where to go. Words get smaller by themselves so they always fit, and every colour can be changed. The letters bounce up one by one, the arrow draws itself and the note slaps down; the outro clears it all away",
+    "sortOrder": 118
+  },
+  {
+    "graphicId": "lt-pkg-welcome-to-church",
+    "name": "Welcome To Church",
+    "category": "welcome",
+    "accentColor": "#c8000a",
+    "description": "Fullscreen opening title in huge chunky letters with a small tag between the words and hand-drawn rays at the sides. Words get smaller by themselves so they always fit, and every colour can be changed. The letters bounce up one by one, the tag stamps in and the rays burst out; the outro drops it all away",
+    "sortOrder": 119
   }
 ];

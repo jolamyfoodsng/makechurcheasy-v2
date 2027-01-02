@@ -34,6 +34,7 @@ import { trackTranscriptExported } from '../services/tracking';
 import { loadTranscripts } from '../transcripts/transcriptService';
 import type { Transcript, TranscriptScripture } from '../transcripts/transcriptTypes';
 import './TranscriptDetailPage.css';
+import WatchTutorialButton from "../components/WatchTutorialButton";
 
 /* ── Helpers ── */
 
@@ -667,6 +668,7 @@ export default function TranscriptDetailPage({ transcriptId, onBack }: Transcrip
           </div>
 
           <div className="title-actions">
+            <WatchTutorialButton page="transcript-detail" size="compact" />
             <div className="btn-export" style={{ position: 'relative' }}>
               <button
                 className="btn-export-main"

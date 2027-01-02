@@ -28,7 +28,7 @@ let typedAt = 0;
 let part: { text: string; index: number } | null = null;
 const revisions: Record<string, number> = {};
 
-interface Drawn { item: LiveItem; el: HTMLElement; box?: HTMLElement; video?: HTMLVideoElement; text?: string; shown?: boolean; moving?: Animation; idle?: Animation }
+interface Drawn { item: LiveItem; el: HTMLElement; box?: HTMLElement; video?: HTMLVideoElement; frame?: HTMLIFrameElement; text?: string; shown?: boolean; moving?: Animation; idle?: Animation }
 let drawn: Drawn[] = [];
 /** The words custom fields show until the Dock sends some. */
 let starts: LiveWords = {};
@@ -120,10 +120,25 @@ function play(entry: Drawn, animation: PlayAnimation, leaving: boolean): Animati
   return moving;
 }
 
+/** Gives an uploaded design its words. It asks for them when it opens, and again after a reload. */
+function sendWords(entry: Drawn, again = false): void {
+  if (entry.item.kind !== "page" || !entry.frame) return;
+  const text = JSON.stringify(Object.fromEntries(entry.item.words.map(({ key, field }) => [key, wordsOf(field)])));
+  if (text === entry.text && !again) return;
+  entry.text = text;
+  entry.frame.contentWindow?.postMessage({ type: "mce-design", values: JSON.parse(text) }, "*");
+}
+window.addEventListener("message", (event) => {
+  if ((event.data as { type?: unknown } | null)?.type !== "mce-design-ready") return;
+  const entry = drawn.find(({ frame }) => frame && frame.contentWindow === event.source);
+  if (entry) sendWords(entry, true);
+});
+
 /** Shows, changes or hides everything that the words decide. */
 function update(): void {
   for (const entry of drawn) {
     const { item, el, box } = entry;
+    sendWords(entry);
     const text = textFor(item);
     const shown = (!item.rules || rulesPass(item.rules, (field) => Boolean(wordsOf(field)))) && (item.kind !== "field" || Boolean(text));
     const first = entry.shown === undefined;
@@ -187,7 +202,7 @@ function startCountdowns(): void {
   tick();
 }
 
-function makeContent(item: LiveItem): Pick<Drawn, "box" | "video"> & { content: HTMLElement } {
+function makeContent(item: LiveItem): Pick<Drawn, "box" | "video" | "frame"> & { content: HTMLElement } {
   const content = document.createElement("div");
   if (item.kind === "panel") {
     content.className = "mvs-panel";
@@ -195,6 +210,15 @@ function makeContent(item: LiveItem): Pick<Drawn, "box" | "video"> & { content: 
   } else if (item.kind === "frame") {
     content.className = "mvs-panel";
     content.style.backgroundImage = item.image;
+  } else if (item.kind === "page") {
+    const frame = document.createElement("iframe");
+    // Closed off: an uploaded page cannot reach the app's own data.
+    frame.setAttribute("sandbox", "allow-scripts");
+    frame.style.cssText = "width:100%;height:100%;border:0;display:block";
+    frame.src = item.page;
+    content.style.cssText = "width:100%;height:100%";
+    content.append(frame);
+    return { content, frame };
   } else if (item.kind === "image" || item.kind === "video") {
     content.className = "mvs-picture";
     const media = document.createElement(item.kind === "video" ? "video" : "img");
@@ -244,7 +268,7 @@ function draw(items: LiveItem[]): void {
     const el = document.createElement("div");
     el.className = "mvs-item";
     Object.assign(el.style, { left: `${item.x}px`, top: `${item.y}px`, width: `${item.width}px`, height: `${item.height}px` });
-    const { content, box, video } = makeContent(item);
+    const { content, box, video, frame } = makeContent(item);
     if (item.opacity !== undefined) content.style.opacity = String(item.opacity);
     let idle: Animation | undefined;
     if (item.idle) {
@@ -257,10 +281,10 @@ function draw(items: LiveItem[]): void {
       idle = mover.animate(frames, options);
     } else el.append(content);
     layers.push(cutOut(el, item));
-    return { item, el, box, video, idle };
+    return { item, el, box, video, frame, idle };
   });
   stage.replaceChildren(...layers);
-  starts = Object.fromEntries(items.flatMap((item) => (item.kind === "field" && item.start ? [[item.field, item.start]] : [])));
+  starts = Object.fromEntries(items.flatMap((item): Array<[string, string]> => (item.kind === "page" ? item.words.flatMap(({ field, sample }): Array<[string, string]> => (sample ? [[field, sample]] : [])) : item.kind === "field" && item.start ? [[item.field, item.start]] : [])));
   update();
   // Outside OBS nothing says when the page goes live.
   if (onAir || !("obsstudio" in window)) startCountdowns(); else tick();
@@ -296,7 +320,7 @@ function readScreen(): void {
     const screen = raw ? JSON.parse(decodeURIComponent(raw)) as LiveScreen : { items: [] };
     seeds = screen.words && Date.now() - (screen.at ?? 0) < SEED_MS ? screen.words : {};
     draw(screen.items);
-    if (screen.items.some((item) => (item.kind === "field" && item.field.startsWith("custom:")) || item.rules)) void readTyped(screen.scope ?? "device");
+    if (screen.items.some((item) => item.kind === "page" || (item.kind === "field" && item.field.startsWith("custom:")) || item.rules)) void readTyped(screen.scope ?? "device");
   } catch (error) {
     console.warn("[MultiviewScreen] The screen could not be read:", error);
   }

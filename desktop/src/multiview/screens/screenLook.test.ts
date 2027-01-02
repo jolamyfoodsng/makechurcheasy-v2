@@ -137,9 +137,8 @@ it("reads back the words a page in OBS starts with", () => {
   expect(readPageWords(undefined)).toEqual({});
 });
 
-it("lets Free use one camera only, since the page is a source Free cannot add", () => {
-  expect(planHasScreen("free", [camera("cam")])).toBe(true);
-  expect(planHasScreen("free", [picture, camera("cam")])).toBe(false);
+it("keeps screens off Free, even with one camera", () => {
+  expect(planHasScreen("free", [camera("cam")])).toBe(false);
   expect(planHasScreen("basic", [picture, camera("cam"), verse()])).toBe(true);
 });
 

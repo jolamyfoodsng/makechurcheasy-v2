@@ -504,7 +504,10 @@ No restrictions.
 
 ## Multiview
 
-> Multiview is locked on Free, available with up to five templates on Basic, and unlimited on Growth.
+> Multiview and broadcast graphics are locked on Free. People can look at the designs, with a button to upgrade.
+
+- Basic: 5 layouts (Full, Halves, Large + side, Inset, Top and bottom), every ready-made screen with up to two live parts, and unlimited broadcast graphics. Screens a church already made stay usable if they have up to two live parts.
+- Growth: all 19 layouts, drawing layouts, building screens from scratch, screens with three or more live parts, saved moments and the automatic verse layout.
 
 ---
 

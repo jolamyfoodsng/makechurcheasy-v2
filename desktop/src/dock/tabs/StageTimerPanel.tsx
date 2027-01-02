@@ -4,10 +4,12 @@
  * DockCountdownsTab owns the clock and the output.
  */
 import { uiText } from "../../i18n/uiText";
-import { memo, useEffect, useMemo, useRef, useState, type ReactNode, type SelectHTMLAttributes } from "react";
+import { memo, useEffect, useMemo, useRef, useState, type FocusEvent, type KeyboardEvent, type ReactNode, type SelectHTMLAttributes } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
 import type { CountdownConfig, CountdownTextSize, OBSSettings } from "../../countdowns/types";
+import { DesignPicture } from "../../designs/DesignFrame";
+import { designMessage } from "../../designs/designTime";
 import { buildCountdownContent } from "../../countdowns/countdownTime";
 import { isLayoutDesign } from "../../countdowns/layoutMode";
 import { overtimeLayout, timeUpLayout } from "../../countdowns/overtime";
@@ -92,6 +94,19 @@ function ClassicPreview({ cd, seconds }: { cd: CountdownConfig; seconds: number 
   );
 }
 
+/** An uploaded design. Its movement is already over here, which costs a weak laptop nothing. */
+function UploadedPreview({ cd, design, seconds, paused }: { cd: CountdownConfig; design: NonNullable<CountdownConfig["design"]>; seconds: number; paused: boolean }) {
+  const { overtime, timeUp, timeUpLabel, overtimeLabel, warnYellowSeconds = 0, warnRedSeconds = 0, timer: { durationSeconds } } = cd;
+  const message = useMemo(() => ({
+    ...designMessage(design.words, {
+      seconds, duration: durationSeconds, warning: warnYellowSeconds, danger: warnRedSeconds, paused,
+      timeUp: Boolean(overtime && timeUp), overLabel: (timeUp ? timeUpLabel : overtimeLabel) ?? "",
+    }),
+    still: true,
+  }), [design, seconds, paused, durationSeconds, warnYellowSeconds, warnRedSeconds, overtime, timeUp, timeUpLabel, overtimeLabel]);
+  return <DesignPicture page={design.page} message={message} />;
+}
+
 function TimerPreview({ cd, seconds, paused }: { cd: CountdownConfig; seconds: number; paused: boolean }) {
   const content = useMemo(() => buildCountdownContent({
     kind: "countdown",
@@ -104,6 +119,7 @@ function TimerPreview({ cd, seconds, paused }: { cd: CountdownConfig; seconds: n
     name: cd.text.title,
     paused,
   }), [seconds, paused, cd.timer.durationSeconds, cd.warnYellowSeconds, cd.warnRedSeconds, cd.text.title, cd.text.subtitle]);
+  if (cd.design) return <UploadedPreview cd={cd} design={cd.design} seconds={seconds} paused={paused} />;
   if (!isLayoutDesign(cd)) return <ClassicPreview cd={cd} seconds={seconds} />;
   const sized = layoutAtTextSize(cd.layout, cd.textSize);
   return <DesignPreview layout={cd.overtime && cd.timeUp && seconds <= 0 ? timeUpLayout(sized, cd.timeUpLabel) : seconds < 0 ? overtimeLayout(sized, cd.overtimeLabel) : sized} content={content} />;
@@ -132,7 +148,7 @@ function TimerMenu({ items }: { items: MenuItem[] }) {
   useEffect(() => {
     if (!open) { setAsking(null); return; }
     const onDown = (e: MouseEvent) => { if (!ref.current?.contains(e.target as Node)) setOpen(false); };
-    const onKey = (e: KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
+    const onKey = (e: globalThis.KeyboardEvent) => { if (e.key === "Escape") setOpen(false); };
     document.addEventListener("mousedown", onDown);
     document.addEventListener("keydown", onKey);
     return () => { document.removeEventListener("mousedown", onDown); document.removeEventListener("keydown", onKey); };
@@ -246,35 +262,38 @@ function Fold({ label, summary, onOpen, children }: { label: string; summary: st
 // ── Title and bottom text ──────────────────────────────────────────────────
 
 /** Saved on Enter or when the field is left, so half-typed words never reach the screen. */
-function WordField({ label, value, placeholder, required, onSave }: {
+function WordField({ label, value, placeholder, required, long, onSave }: {
   label: string;
   value: string;
   placeholder: string;
   /** Emptying it puts the old text back. */
   required?: boolean;
+  /** Several lines: Enter starts a new one. */
+  long?: boolean;
   onSave: (text: string) => void;
 }) {
+  const Input = long ? "textarea" : "input";
   const [draft, setDraft] = useState(value);
   const cancelled = useRef(false);
   useEffect(() => { setDraft(value); }, [value]);
   return (
     <label className="stage-timer__line">
       <span className="stage-timer__label">{label}</span>
-      <input
-        type="text"
+      <Input
+        {...(long ? { rows: 2 } : { type: "text" })}
         aria-label={label}
-        className="stage-timer__input"
+        className={`stage-timer__input${long ? " stage-timer__input--long" : ""}`}
         value={draft}
         placeholder={placeholder}
-        onChange={(e) => setDraft(e.target.value)}
-        onBlur={(e) => {
+        onChange={(e: { target: { value: string } }) => setDraft(e.target.value)}
+        onBlur={(e: FocusEvent<HTMLInputElement | HTMLTextAreaElement>) => {
           const next = e.currentTarget.value.trim();
           if (cancelled.current || (required && !next)) { cancelled.current = false; setDraft(value); return; }
           if (next !== value) onSave(next);
         }}
-        onKeyDown={(e) => {
+        onKeyDown={(e: KeyboardEvent<HTMLInputElement | HTMLTextAreaElement>) => {
           if (e.key === "Escape") { e.stopPropagation(); cancelled.current = true; }
-          if (e.key === "Escape" || e.key === "Enter") e.currentTarget.blur();
+          if (e.key === "Escape" || (e.key === "Enter" && !long)) e.currentTarget.blur();
         }}
       />
     </label>
@@ -357,6 +376,7 @@ export interface StageTimerActions {
   onTime: (id: string, seconds: number) => void;
   onTitle: (id: string, title: string) => void;
   onBottomText: (id: string, text: string) => void;
+  onDesignWord: (id: string, key: string, text: string) => void;
   onRunOut: (id: string, runOut: RunOut) => void;
   /** The words shown with "Time up". */
   onTimeUpLabel: (id: string, text: string) => void;
@@ -401,7 +421,7 @@ const TimerCard = memo(function TimerCard({ cd, phase, remaining, busy, scenes, 
   const switches = !autoSwitchUnavailable && cd.obs.autoSwitchEnabled && cd.obs.autoSwitchScene;
   const takeOffFirst = t("countdowns.takeOffFirst", "Take the timer off screen first");
   const menu: MenuItem[] = [
-    { id: "edit", icon: "tune", label: t("countdowns.editCountdownSettings", "Edit countdown settings"), disabled: live, hint: takeOffFirst, onClick: () => actions.onEdit(id) },
+    ...(cd.design ? [] : [{ id: "edit", icon: "tune", label: t("countdowns.editCountdownSettings", "Edit countdown settings"), disabled: live, hint: takeOffFirst, onClick: () => actions.onEdit(id) }]),
     // The built-ins are rebuilt on every open, so deleting one would only make it come back.
     ...(id.startsWith("hardcoded-") ? [] : [{
       id: "delete", icon: "delete", danger: true, disabled: live, hint: takeOffFirst,
@@ -414,7 +434,13 @@ const TimerCard = memo(function TimerCard({ cd, phase, remaining, busy, scenes, 
     <article className={`stage-timer__card${live ? " stage-timer__card--live" : ""}`} data-timer-id={id}>
       <div className="stage-timer__preview"><TimerPreview cd={cd} seconds={remaining} paused={!running} /></div>
 
-      <WordsFold title={cd.title} bottomText={bottomTextOf(cd)} onTitle={(text) => actions.onTitle(id, text)} onBottomText={(text) => actions.onBottomText(id, text)} />
+      {cd.design ? (
+        <Fold label={cd.title} summary={cd.design.fields.map((field) => cd.design!.words[field.key]).filter(Boolean).join(" · ")}>
+          {cd.design.fields.map((field) => (
+            <WordField key={field.key} label={field.label} value={cd.design!.words[field.key] ?? ""} placeholder={field.sample} long={field.long} onSave={(text) => actions.onDesignWord(id, field.key, text)} />
+          ))}
+        </Fold>
+      ) : <WordsFold title={cd.title} bottomText={bottomTextOf(cd)} onTitle={(text) => actions.onTitle(id, text)} onBottomText={(text) => actions.onBottomText(id, text)} />}
 
       <label className="stage-timer__line">
         <span className="stage-timer__label">{t("countdowns.whenDone", "When time runs out")}</span>
@@ -445,7 +471,7 @@ const TimerCard = memo(function TimerCard({ cd, phase, remaining, busy, scenes, 
           {live
             ? <span className="stage-timer__badge stage-timer__badge--live">{t("common.live", "Live")}</span>
             : <span className="stage-timer__length">{Math.round((duration / 60) * 10) / 10}min</span>}
-          <TimerMenu items={menu} />
+          {menu.length > 0 && <TimerMenu items={menu} />}
         </span>
       </div>
 
@@ -488,10 +514,10 @@ const TimerCard = memo(function TimerCard({ cd, phase, remaining, busy, scenes, 
 
       <Fold
         label={t("countdowns.advanced", "Advanced")}
-        summary={t("countdowns.advancedSummary", "Text size, Auto Scene Switch")}
+        summary={cd.design ? t("countdowns.autoSceneSwitch", "Auto Scene Switch") : t("countdowns.advancedSummary", "Text size, Auto Scene Switch")}
         onOpen={actions.onOpenAutoSwitch}
       >
-        <div className="stage-timer__line">
+        {!cd.design && <div className="stage-timer__line">
           <span className="stage-timer__label">{t("countdowns.textSize", "Text size")}</span>
           <div className="stage-timer__sizes" role="group" aria-label={t("countdowns.textSize", "Text size")}>
             {COUNTDOWN_TEXT_SIZES.map((size) => {
@@ -503,7 +529,7 @@ const TimerCard = memo(function TimerCard({ cd, phase, remaining, busy, scenes, 
               );
             })}
           </div>
-        </div>
+        </div>}
         <AutoSceneSwitch obs={cd.obs} scenes={scenes} unavailable={autoSwitchUnavailable} onChange={(patch) => actions.onAutoSwitch(id, patch)} />
       </Fold>
     </article>

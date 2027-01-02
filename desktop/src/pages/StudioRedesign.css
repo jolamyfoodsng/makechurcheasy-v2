@@ -13,20 +13,16 @@
   --st-text: #ffffff;
   --st-text-2: #d5d9e3;
   --st-text-3: #a6aec1;
-  --st-blue: #0055ff;
-  --st-blue-2: #2b73ff;
-  --st-blue-soft: #102a50;
-  --st-send: #0055ff;
-  --st-send-2: #2b73ff;
-  --st-orange: #2b73ff;
-  --st-orange-2: #0055ff;
-  --st-orange-soft: #102a50;
+  /* Buttons and selection use the app's general colour (--primary), which StudioShell.css maps to --st-blue.
+     The soft fill is mixed with the panel because Studio stays dark when the app is in light mode. */
+  --st-blue-soft: color-mix(in srgb, var(--primary) 30%, var(--st-panel));
+  --st-orange: var(--st-blue-2);
+  --st-orange-2: var(--st-blue);
+  --st-orange-soft: var(--st-blue-soft);
   --st-green: #22c55e;
   --st-radius: 6px;
   --input-bg: #14171d;
-  --primary: #0055ff;
-  --primary-hover: #2b73ff;
-  --primary-soft: #102a50;
+  --primary-soft: var(--st-blue-soft);
 }
 
 /* ── Top bar ── */
@@ -170,6 +166,8 @@
 .st2-lib .st-verse__parts button { min-width: 24px; height: 22px; border: 1px solid var(--st-line); border-radius: var(--radius); background: transparent; color: inherit; font: inherit; font-size: 11px; cursor: pointer; }
 .st2-lib .st-verse__parts button:hover, .st2-lib .st-verse__parts button:focus-visible { border-color: var(--st-blue); }
 .st-swatch { display: inline-block; width: 12px; height: 12px; border-radius: 50%; }
+/* Menu labels stretch to fill the row; the colour dot must not. */
+.studio-menu button .st-swatch { flex: none; }
 
 /* Follow singing and dragging slides */
 .st2-lib .st2-follow.is-on { border-color: var(--st-blue); background: var(--st-blue); color: #ffffff; }

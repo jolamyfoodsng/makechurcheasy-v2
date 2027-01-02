@@ -46,3 +46,6 @@
   color: var(--text-secondary);
   font-size: 12px;
 }
+
+.mvh-locked { justify-content: space-between; }
+.mvh-locked .app-btn { flex: none; }

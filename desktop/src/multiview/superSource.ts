@@ -125,11 +125,11 @@ export function snapBox(rect: Rect, grid = 20): Rect {
 
 // ── Plans ──────────────────────────────────────────────────────────────────
 
-export type LayoutPlan = "free" | "basic" | "growth";
-const PLAN_ORDER: LayoutPlan[] = ["free", "basic", "growth"];
-/** Free shows one scene, Basic any two together, and Growth three or more and the designed looks. */
+export type LayoutPlan = "basic" | "growth";
+const PLAN_ORDER: string[] = ["free", "basic", "growth"];
+/** Multi-View starts on Basic, with up to two scenes together. Growth has three or more and the designed looks. */
 const LAYOUT_PLANS: Record<string, LayoutPlan> = {
-  "quick:full": "free",
+  "quick:full": "basic",
   "quick:halves": "basic",
   "quick:lead-side": "basic",
   "quick:corner": "basic",
@@ -147,7 +147,7 @@ export function planHasMoments(plan: string): boolean {
 }
 
 export function planHasLayout(plan: string, layoutId: string): boolean {
-  return PLAN_ORDER.indexOf(plan as LayoutPlan) >= PLAN_ORDER.indexOf(layoutPlan(layoutId));
+  return PLAN_ORDER.indexOf(plan) >= PLAN_ORDER.indexOf(layoutPlan(layoutId));
 }
 
 // ── Speed ──────────────────────────────────────────────────────────────────

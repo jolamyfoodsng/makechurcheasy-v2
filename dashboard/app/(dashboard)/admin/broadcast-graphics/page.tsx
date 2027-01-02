@@ -222,6 +222,17 @@ function checkPackage(pkg: GraphicPackage | TickerPackage): string | null {
   return null;
 }
 
+/**
+ * Named effects ("fade", "wipeL" …) used in the "out" list. Older desktop apps play them as an
+ * entrance, which hides the graphic from the start, so the admin is warned before publishing.
+ */
+function namedExitEffects(pkg: GraphicPackage | TickerPackage): string[] {
+  const out = isTickerPackage(pkg) ? undefined : pkg.animation?.out;
+  if (!Array.isArray(out)) return [];
+  const names = out.map((step) => (Array.isArray(step) ? step[1] : step && typeof step === "object" ? (step as { fx?: unknown }).fx : undefined));
+  return Array.from(new Set(names.filter((name): name is string => typeof name === "string" && name !== "")));
+}
+
 function toBase64Utf8(text: string): string {
   const bytes = new TextEncoder().encode(text);
   let bin = "";
@@ -858,6 +869,15 @@ export default function AdminBroadcastGraphicsPage() {
                 </div>
                 <p className="mt-1 text-xs leading-4 text-[var(--mce-admin-text-muted)]">Free means everyone. Turn Free off to keep it for paid plans and/or ambassadors.</p>
               </div>
+              {namedExitEffects(draft.pkg).length > 0 && (
+                <div role="alert" className="rounded border border-[var(--mce-admin-warning)] bg-[color-mix(in_srgb,var(--mce-admin-warning)_12%,transparent)] p-3 text-xs leading-5 text-[var(--mce-admin-text)]">
+                  <div className="font-semibold">Won&apos;t show in older apps</div>
+                  <p className="mt-1">
+                    The exit animation uses {namedExitEffects(draft.pkg).map((name) => `"${name}"`).join(", ")}. Churches that haven&apos;t updated the app will see nothing on screen.
+                    To make it work for everyone, remove <code>&quot;out&quot;</code> from the file (the intro then plays in reverse) and upload it again.
+                  </p>
+                </div>
+              )}
               <button type="button" disabled={busyId === "__publish"} onClick={() => void publish()} className="inline-flex h-11 w-full items-center justify-center gap-2 rounded-lg bg-[var(--mce-admin-accent)] text-sm font-semibold text-white hover:bg-[var(--mce-admin-accent-hover)] disabled:opacity-60">
                 {busyId === "__publish" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Upload className="h-4 w-4" />}
                 Publish to desktop apps
@@ -1104,7 +1124,7 @@ function FormatGuide() {
         <li><b>Markup</b> in <code>&lt;template id=&quot;mce-graphic-html&quot;&gt;</code>: <code>{"{{key}}"}</code> text, <code>{"{{key|br}}"}</code> text with | as a line break, <code>{"{{key|words}}"}</code> / <code>{"{{key|chars}}"}</code> text split into <code>.w</code> words / <code>.ch</code> letters for per-letter animation, <code>{"{{icon:key}}"}</code> / <code>{"{{icon=mail}}"}</code>, <code>{"{{brands:key}}"}</code> / <code>{"{{brand=youtube}}"}</code>, <code>{"{{image:key|fallbackKey}}"}</code>, and <code>{"{{#key}}…{{/key}}"}</code> to show a part only when a field has a value. Colours are CSS variables: <code>var(--key)</code>. A shown element with class <code>pkg-fullscreen</code> makes the graphic fill the whole screen.</li>
         <li><b>Styles</b> in <code>&lt;style id=&quot;mce-graphic-css&quot;&gt;</code> are scoped to the graphic automatically. Size things in 1920×1080 pixels. Avoid class names containing <code>-name</code>, <code>-panel</code>, <code>-card</code>, <code>-bg</code> or <code>-tag</code> (OBS colour overrides target them).</li>
         <li><b>Fonts &amp; pictures must work offline:</b> use the bundled fonts (Montserrat, Oswald, Roboto, Roboto Condensed, Open Sans, Archivo Black, Arimo, Tinos, Anton, Great Vibes, Bebas Neue, Saira…) or embed a font / picture as a <code>data:</code> URL. Files can be up to 1.5 MB.</li>
-        <li><b>Animation</b>: <code>&quot;in&quot;</code> is a list of steps <code>[&quot;.selector&quot;, &quot;effect&quot;, startSeconds, {`{"d": duration, "s": stagger}`}]</code>. Effects: wipeL, wipeR, wipeU, wipeD, wipeC, wipeV, growX, growY, pop, spin, slam, up, down, left, right, fade, slideUp, maskUp, maskDown, maskL, blurL, stretch, skew, draw (SVG strokes). For anything else use <code>{`{"sel": ".x", "from": {...}, "to": {...}, "at": 1, "d": 0.5}`}</code> with GSAP properties, or <code>&quot;set&quot;</code>. <code>&quot;out&quot;</code> is optional (default: the in steps reversed). <code>&quot;ambient&quot;</code> loops while on screen.</li>
+        <li><b>Animation</b>: <code>&quot;in&quot;</code> is a list of steps <code>[&quot;.selector&quot;, &quot;effect&quot;, startSeconds, {`{"d": duration, "s": stagger}`}]</code>. Effects: wipeL, wipeR, wipeU, wipeD, wipeC, wipeV, growX, growY, pop, spin, slam, up, down, left, right, fade, slideUp, maskUp, maskDown, maskL, blurL, stretch, skew, draw (SVG strokes). For anything else use <code>{`{"sel": ".x", "from": {...}, "to": {...}, "at": 1, "d": 0.5}`}</code> with GSAP properties, or <code>&quot;set&quot;</code>. <code>&quot;out&quot;</code> is optional (default: the in steps reversed). Leave it out, or use <code>&quot;to&quot;</code> steps, so the graphic also shows in older apps: they show nothing when <code>&quot;out&quot;</code> uses a named effect. <code>&quot;ambient&quot;</code> loops while on screen.</li>
         <li>Uploading a file with the same <code>id</code> publishes a new version. Desktop apps download changes when they are online and keep the last copy for offline use.</li>
       </ul>
     </div>

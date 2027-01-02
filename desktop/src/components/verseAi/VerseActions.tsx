@@ -50,7 +50,7 @@ export default function VerseActions({ verse, output, locked, copied, onProject,
           <div className="vai-actions__row">
             <button
               type="button"
-              className="app-btn app-btn--primary vai-project"
+              className="app-btn vai-project"
               disabled={!verse || !status.running || locked}
               title={tr("ui.sendThisVerseToTheOutput", { shortcut })}
               aria-keyshortcuts="Meta+Enter Control+Enter"

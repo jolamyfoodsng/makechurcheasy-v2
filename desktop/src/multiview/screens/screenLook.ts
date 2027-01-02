@@ -11,7 +11,7 @@ import type { GalleryLayout } from "../galleryLayouts";
 import { containRect, isTextScene, moveScenesToLayout, scenesOnCard, type LayoutContent, type SlotFraming, type WaitingScene } from "../superSource";
 import {
   FIELDS, fieldInfo, isCustomField, SCREEN_H, SCREEN_W,
-  type Box, type CameraItem, type CountdownLook, type FieldId, type IdleMotion, type LineSide, type MultiviewScreen, type PanelItem, type PictureFraming, type ScreenGroup, type ScreenItem,
+  type Box, type CameraItem, type CountdownLook, type FieldId, type IdleMotion, type LineSide, type MultiviewScreen, type PageItem, type PanelItem, type PictureFraming, type ScreenGroup, type ScreenItem,
 } from "./screenModel";
 import { borderImage, isHidden, isShaped, itemAnimation, maskPath, maskPicture, showRules, type PlayAnimation, type ShowRules } from "./screenShapes";
 import type { LiveWords } from "./livePacket";
@@ -39,6 +39,7 @@ export type LiveItem =
   | (LiveBase & WordsItem & { kind: "text"; text: string; weight: number; countdown?: CountdownLook & { id: string } })
   | (LiveBase & { kind: "panel"; fill: string; line: string; lineSide: LineSide } & Pick<PanelItem, "shape" | "radius" | "border" | "shadow" | "rotate" | "thick" | "paper">)
   | (LiveBase & { kind: "frame"; image: string })
+  | (LiveBase & Pick<PageItem, "page" | "words"> & { kind: "page" })
   | (LiveBase & PictureFraming & { kind: "image" | "video"; url: string; fit: "cover" | "contain"; loop?: boolean; muted?: boolean; volume?: number; restart?: boolean });
 
 /** Everything the page needs, kept in its address. */
@@ -126,6 +127,7 @@ export function liveItems(all: ScreenItem[], groups: ScreenGroup[] = []): LiveIt
       const { fill, line, lineSide, shape, radius, border, shadow, rotate, thick, paper } = item;
       return [{ ...base, kind: "panel", fill, line, lineSide, shape, radius, border, shadow, rotate, thick, paper }];
     }
+    if (item.kind === "page") return [{ ...base, kind: "page", page: item.page, words: item.words }];
     const { fit, zoom, focalX, focalY, flipX, flipY, loop, muted, volume, restart } = item;
     return [{ ...base, kind: item.kind, url: pageMediaUrl(item), fit, zoom, focalX, focalY, flipX, flipY, ...(item.kind === "video" ? { loop, muted, volume, restart } : {}) }];
   });

@@ -252,6 +252,22 @@ function standaloneHtmlGuardPlugin(): Plugin {
           return;
         }
 
+        // A display page that is missing must not fall back to the app itself:
+        // OBS would then show the setup screen to the congregation.
+        const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+        if (
+          pathname.endsWith(".html") &&
+          pathname !== "/index.html" &&
+          resolveStandaloneHtmlCandidate(pathname) === null
+        ) {
+          server.config.logger.error(`[display page missing] ${pathname} is not in public/`);
+          res.statusCode = 404;
+          res.setHeader("Content-Type", "text/html; charset=utf-8");
+          res.setHeader("Cache-Control", "no-store");
+          res.end("<!doctype html><title>Page not found</title>");
+          return;
+        }
+
         if (!shouldBlockStandaloneHtmlRequest(req.url, req.headers.accept)) {
           next();
           return;

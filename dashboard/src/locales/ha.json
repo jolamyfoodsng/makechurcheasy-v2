@@ -4135,7 +4135,7 @@
     "exploreTheEssentialsForYourNextService": "Gwada muhimman kayan aiki don ibadarku ta gaba.",
     "upTo10SongsLyricsMedia": "Har zuwa waƙoƙi, kalmomin waƙa da media 10",
     "freeEwPropresenterImport": "Shigo da EW / ProPresenter kyauta",
-    "multiViewFullLayout": "Multi-View: cikakken tsari",
+    "multiView5LayoutsReadyMade": "Multi-View: tsare-tsare 5 da allunan da aka shirya",
     "aSimplerSetupForYourWeeklyServices": "Tsari mafi sauƙi don ibadunku na mako-mako.",
     "unlimitedLocalSongsLyricsMedia": "Waƙoƙi, kalmomin waƙa da media marasa iyaka a kwamfuta",
     "unlimitedLowerThirds": "Lower thirds marasa iyaka",
@@ -4149,7 +4149,7 @@
     "cloudSyncAcrossOperators": "Daidaitawa ta cloud tsakanin masu sarrafawa",
     "mobileControlApp": "App na sarrafawa ta waya",
     "sermonNotesExport": "Fitar da bayanan kula na wa'azi",
-    "multiViewAllLayoutsDrawYourOwn": "Multi-View: duk tsare-tsare, zana naku da moments da aka adana",
+    "multiViewAllLayoutsDrawYourOwn": "Multi-View: duk tsare-tsare, gina allunanka da lokutan da aka ajiye",
     "oneConnectedWorkflowAcrossYourCampuses": "Tsarin aiki ɗaya da ya haɗa dukkan rassanku.",
     "everythingInGrowthPlus": "Duk abin da ke cikin Growth, da kuma:",
     "obsMultistream40HrsMoMultiPlatform": "Multistream na OBS (awa 40 a wata, watsawa zuwa dandamali da yawa)",
@@ -4245,6 +4245,9 @@
     "lowerThirds2": "Ƙananan Uku",
     "cloudStorage2": "Ma'ajiyar cloud",
     "multiViewLayouts": "Tsare-tsaren Kayayyakin Kallo da yawa",
+    "multiViewScreens": "Allunan Multi-View",
+    "readyMade": "Da aka shirya",
+    "readyMadeBuildYourOwn": "Da aka shirya + gina naka",
     "all19YourOwn": "Duka 19 + naku",
     "multiViewSavedMomentsAutomaticVerseLayout": "Moments da aka adana na Multi-View da tsarin aya ta atomatik",
     "obsMultistream": "Multistream na OBS",
@@ -5378,8 +5381,7 @@
             "0": "Har waƙoƙi, kalmomin waƙa da media 10",
             "1": "Fassarorin Littafi Mai Tsarki 5",
             "2": "Gwajin minti 30 na magana zuwa aya",
-            "3": "Shigo da EasyWorship / ProPresenter kyauta",
-            "4": "Multi-View: tsarin Full"
+            "3": "Shigo da EasyWorship / ProPresenter kyauta"
           }
         },
         "1": {
@@ -5394,7 +5396,7 @@
             "5": "Scene da source na OBS ta atomatik",
             "6": "OBS Multistream (awa 10/wata, ba a buƙatar ƙarin plugin)",
             "7": "Awa 4 na magana zuwa aya a wata",
-            "8": "Multi-View: tsare-tsare 5"
+            "8": "Multi-View: tsare-tsare 5 da allunan da aka shirya"
           }
         },
         "2": {
@@ -5410,7 +5412,7 @@
             "4": "Manhajar sarrafawa ta waya",
             "5": "Fitar da bayanan wa’azi",
             "6": "Awa 10 na magana zuwa aya a wata",
-            "7": "Multi-View: duk tsare-tsare, zana naka da lokutan da aka ajiye",
+            "7": "Multi-View: duk tsare-tsare, gina allunanka da lokutan da aka ajiye",
             "8": "Tallafi na fifiko"
           }
         }
@@ -5435,7 +5437,6 @@
         "2": {
           "label": "Lower third",
           "values": {
-            "0": "Mai iyaka",
             "1": "Marar iyaka",
             "2": "Marar iyaka"
           }
@@ -5458,16 +5459,22 @@
         "5": {
           "label": "Tsare-tsaren Multi-View",
           "values": {
-            "0": "Full kawai",
             "1": "Tsare-tsare 5",
             "2": "Duk 19 + naka"
           }
         },
         "6": {
+          "label": "Allunan Multi-View",
+          "values": {
+            "1": "Da aka shirya",
+            "2": "Da aka shirya + gina naka"
+          }
+        },
+        "7": {
           "label": "Lokutan Multi-View da aka ajiye da tsarin aya ta atomatik",
           "values": {}
         },
-        "7": {
+        "8": {
           "label": "OBS Multistream (babu ƙarin plugin)",
           "values": {
             "0": "Wuri 1",
@@ -5475,7 +5482,7 @@
             "2": "Awa 20/wata"
           }
         },
-        "8": {
+        "9": {
           "label": "Awoyin magana zuwa aya",
           "values": {
             "0": "Gwajin minti 30",
@@ -5483,23 +5490,23 @@
             "2": "Awa 10/wata"
           }
         },
-        "9": {
+        "10": {
           "label": "Ƙarin awoyi",
           "values": {}
         },
-        "10": {
+        "11": {
           "label": "Daidaitawar cloud tsakanin masu aiki",
           "values": {}
         },
-        "11": {
+        "12": {
           "label": "Manhajar sarrafawa ta waya",
           "values": {}
         },
-        "12": {
+        "13": {
           "label": "Fitar da bayanan wa’azi",
           "values": {}
         },
-        "13": {
+        "14": {
           "label": "Hanyar tallafi",
           "values": {
             "0": "Al’umma",

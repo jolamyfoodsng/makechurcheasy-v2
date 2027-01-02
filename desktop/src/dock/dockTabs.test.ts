@@ -87,7 +87,7 @@ describe("combined Worship and Notes Dock tab", () => {
 });
 
 describe("Free-plan Dock tabs", () => {
-  it("hides Ministry on Free; Multi-View stays, with its layouts limited by plan", () => {
+  it("hides Ministry on Free; Multi-View stays, locked, so its screens can be seen", () => {
     expect(FREE_PLAN_HIDDEN_DOCK_TABS).toEqual(["ministry"]);
     expect(isDockTabAvailableForPlan("ministry", true)).toBe(false);
     expect(isDockTabAvailableForPlan("multiview", true)).toBe(true);

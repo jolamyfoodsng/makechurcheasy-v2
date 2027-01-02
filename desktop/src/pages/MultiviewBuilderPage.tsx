@@ -43,7 +43,7 @@ import {
 } from "../multiview/screens/screenLayers";
 import { readMaskPicture } from "../multiview/screens/screenMask";
 import {
-  addItem, fieldInfo, fieldItem, keepOnScreen, loadScreens, moveBox, newId, planHasScreen, saveScreens, screenPlan, startingItems, STARTING_LAYOUTS, textItem, upsertScreen,
+  addItem, fieldInfo, fieldItem, keepOnScreen, loadScreens, moveBox, newId, planCanBuild, planHasScreen, saveScreens, screenPlan, startingItems, STARTING_LAYOUTS, textItem, upsertScreen,
   type Box, type FieldId, type MultiviewScreen, type NewItem, type PanelShape, type ScreenDesign, type ScreenGroup, type ScreenItem,
 } from "../multiview/screens/screenModel";
 import { boundsOf } from "../multiview/screens/screenShapes";
@@ -51,8 +51,9 @@ import { DEFAULT_SNAP, type SnapSettings } from "../multiview/screens/screenSnap
 import { lyricParts, splitsLyrics } from "../multiview/screens/screenWords";
 import { getEffectivePlan } from "../services/licenseService";
 import "./MultiviewBuilderPage.css";
+import WatchTutorialButton from "../components/WatchTutorialButton";
 
-const PLAN_LABEL = { free: "Free", basic: "Basic", growth: "Growth" };
+const PLAN_LABEL = { basic: "Basic", growth: "Growth" };
 const HOME = "/multiview";
 const AUTOSAVE_MS = 2000;
 const SNAP_KEY = "mce-multiview-snap-v1";
@@ -139,8 +140,9 @@ export default function MultiviewBuilderPage() {
   const { design, change, patch: patchItems } = editor;
   const { items } = design;
   const dirty = edits !== savedEdits;
-  const planOk = planHasScreen(plan, items);
-  const neededPlan = screenPlan(items);
+  const fromBlank = !opened.screen && opened.template === "empty";
+  const planOk = planHasScreen(plan, items) && (!fromBlank || planCanBuild(plan));
+  const neededPlan = fromBlank ? "growth" : screenPlan(items);
   const sources = useObsSources(items);
 
   const fail = useCallback((text: string) => setDialog({ kind: "error", text }), []);
@@ -545,6 +547,7 @@ export default function MultiviewBuilderPage() {
         </span>
         {!words && (
           <span className="mve-top__end">
+            <WatchTutorialButton page="multiview-editor" size="tight" />
             {!planOk && <button type="button" className="mve-plan" onClick={() => setDialog({ kind: "plan" })}><Lock size={14} />{t("multiviewBuilder.needsPlan", { defaultValue: "Needs {{plan}}", plan: PLAN_LABEL[neededPlan] })}</button>}
             {saveFailed && dirty && <span className="mve-error" role="alert">{t("multiviewBuilder.notSaved", "Not saved")}</span>}
             <button type="button" className="mve-icon" disabled={!editor.canUndo || Boolean(viewing)} onClick={editor.undo} aria-label={t("multiviewBuilder.undo", "Undo")} title={t("multiviewBuilder.undo", "Undo")}><Undo2 size={20} /></button>

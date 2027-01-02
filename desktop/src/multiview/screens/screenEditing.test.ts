@@ -3,7 +3,7 @@ import { noteFooter, packetWords, withoutFooter } from "./livePacket";
 import { fieldsOnScreen, missingFields, type CustomField } from "./screenFields";
 import { addVersion, type ScreenVersion } from "./screenHistory";
 import { arrangeLayers, clickTargets, copyStyle, dropLayers, duplicateLayers, groupLayers, groupOf, layerRows, pasteStyle, removeLayers, reshape, ungroup } from "./screenLayers";
-import { fieldItem, livePartCount, pullBox, readScreens, screenPlan, type ScreenDesign, type ScreenItem } from "./screenModel";
+import { fieldItem, livePartCount, pullBox, readScreens, type ScreenDesign, type ScreenItem } from "./screenModel";
 import { itemAnimation, maskPath, rulesPass, showRules } from "./screenShapes";
 import { DEFAULT_SNAP, snapMove, snapResize } from "./screenSnap";
 import { lyricParts } from "./screenWords";
@@ -154,10 +154,8 @@ describe("version history", () => {
   });
 });
 
-it("keeps groups when a screen is read back, and asks more than Free for a shaped camera", () => {
+it("keeps groups when a screen is read back", () => {
   const camera = { id: "c", kind: "camera", scene: "", x: 0, y: 0, width: 400, height: 400, groupId: "g" };
   const [screen] = readScreens([{ id: "1", name: "S", items: [camera], groups: [{ id: "g", name: "G" }, { id: "gone", name: "X" }], updatedAt: "" }]);
   expect(screen.groups).toEqual([{ id: "g", name: "G" }]);
-  expect(screenPlan(screen.items)).toBe("free");
-  expect(screenPlan([{ ...screen.items[0], mask: "circle" } as ScreenItem])).toBe("basic");
 });

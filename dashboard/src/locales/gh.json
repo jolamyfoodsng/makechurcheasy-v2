@@ -4135,7 +4135,7 @@
     "exploreTheEssentialsForYourNextService": "Explore the essentials for your next service.",
     "upTo10SongsLyricsMedia": "Up to 10 songs, lyrics & media",
     "freeEwPropresenterImport": "Free EW / ProPresenter import",
-    "multiViewFullLayout": "Multi-View: Full layout",
+    "multiView5LayoutsReadyMade": "Multi-View: 5 layouts & ready-made screens",
     "aSimplerSetupForYourWeeklyServices": "A simpler setup for your weekly services.",
     "unlimitedLocalSongsLyricsMedia": "Unlimited local songs, lyrics & media",
     "unlimitedLowerThirds": "Unlimited lower thirds",
@@ -4149,7 +4149,7 @@
     "cloudSyncAcrossOperators": "Cloud sync ma wɔn a wɔhwɛ so nyinaa",
     "mobileControlApp": "Mobile control app",
     "sermonNotesExport": "Sermon notes export",
-    "multiViewAllLayoutsDrawYourOwn": "Multi-View: all layouts, draw your own & saved moments",
+    "multiViewAllLayoutsDrawYourOwn": "Multi-View: all layouts, build your own screens & saved moments",
     "oneConnectedWorkflowAcrossYourCampuses": "One connected workflow across your campuses.",
     "everythingInGrowthPlus": "Everything in Growth, plus:",
     "obsMultistream40HrsMoMultiPlatform": "OBS Multistream (40 hrs/mo — multi-platform broadcasting)",
@@ -4245,6 +4245,9 @@
     "lowerThirds2": "Nnipa a Wɔte Ase",
     "cloudStorage2": "Cloud storage",
     "multiViewLayouts": "Nneɛma a Wɔde Hwɛ Nneɛma pii",
+    "multiViewScreens": "Multi-View Screens",
+    "readyMade": "Ready-made",
+    "readyMadeBuildYourOwn": "Ready-made + build your own",
     "all19YourOwn": "All 19 + your own",
     "multiViewSavedMomentsAutomaticVerseLayout": "Multi-View Saved Moments & Automatic Verse Layout",
     "obsMultistream": "OBS Multistream",
@@ -5378,8 +5381,7 @@
             "0": "Up to 10 songs, lyrics & media",
             "1": "5 Bible versions",
             "2": "30-minute speech-to-scripture trial",
-            "3": "Free EW / ProPresenter import",
-            "4": "Multi-View: Full layout"
+            "3": "Free EW / ProPresenter import"
           }
         },
         "1": {
@@ -5394,7 +5396,7 @@
             "5": "Automatic OBS scenes & sources",
             "6": "OBS Multistream (10 hrs/mo — no extra plugin needed)",
             "7": "4 speech-to-scripture hours / month",
-            "8": "Multi-View: 5 layouts"
+            "8": "Multi-View: 5 layouts & ready-made screens"
           }
         },
         "2": {
@@ -5410,7 +5412,7 @@
             "4": "Mobile control app",
             "5": "Sermon notes export",
             "6": "10 speech-to-scripture hours / month",
-            "7": "Multi-View: all layouts, draw your own & saved moments",
+            "7": "Multi-View: all layouts, build your own screens & saved moments",
             "8": "Priority support"
           }
         }
@@ -5435,7 +5437,6 @@
         "2": {
           "label": "Lower Thirds",
           "values": {
-            "0": "Limited",
             "1": "Unlimited",
             "2": "Unlimited"
           }
@@ -5458,16 +5459,22 @@
         "5": {
           "label": "Multi-View Layouts",
           "values": {
-            "0": "Full only",
             "1": "5 layouts",
             "2": "All 19 + your own"
           }
         },
         "6": {
+          "label": "Multi-View Screens",
+          "values": {
+            "1": "Ready-made",
+            "2": "Ready-made + build your own"
+          }
+        },
+        "7": {
           "label": "Multi-View Saved Moments & Automatic Verse Layout",
           "values": {}
         },
-        "7": {
+        "8": {
           "label": "OBS Multistreaming (No Extra Plugins)",
           "values": {
             "0": "1 destination",
@@ -5475,7 +5482,7 @@
             "2": "20 Hours/mo"
           }
         },
-        "8": {
+        "9": {
           "label": "Speech-to-Scripture Hours",
           "values": {
             "0": "30 min trial",
@@ -5483,23 +5490,23 @@
             "2": "10 Hours/mo"
           }
         },
-        "9": {
+        "10": {
           "label": "Hour Top-Ups",
           "values": {}
         },
-        "10": {
+        "11": {
           "label": "Cloud Sync Across Operators",
           "values": {}
         },
-        "11": {
+        "12": {
           "label": "Mobile Control App",
           "values": {}
         },
-        "12": {
+        "13": {
           "label": "Sermon Notes Export",
           "values": {}
         },
-        "13": {
+        "14": {
           "label": "Support Channel",
           "values": {
             "0": "Community",

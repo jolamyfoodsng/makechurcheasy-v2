@@ -35,7 +35,9 @@ export function isCountdownPresetLocked(presetId: string | null | undefined, lim
   return !!presetId && isLocked(COUNTDOWN_PRESET_ORDER, presetId, limit);
 }
 
-export function isCountdownLocked(cd: Pick<CountdownConfig, "presetId">, limit: number): boolean {
+export function isCountdownLocked(cd: Pick<CountdownConfig, "presetId" | "design">, limit: number): boolean {
+  // Uploaded designs come after all the ready-made ones.
+  if (cd.design) return limit >= 0;
   return isCountdownPresetLocked(cd.presetId, limit);
 }
 

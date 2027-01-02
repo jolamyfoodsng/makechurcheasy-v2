@@ -12,9 +12,11 @@ import type { KeyboardEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, ArrowUpRight, Check, ChevronDown, Globe, Monitor, MonitorPlay, Play, Presentation, Radio } from "./icons/NativeIcons";
 import { LanguageDialog } from "./LanguageDialog";
+import WatchTutorialButton from "./WatchTutorialButton";
 import { applyInterfaceLanguagePreference, getResolvedInterfaceLanguage } from "../services/interfaceLanguage";
 import { openVmixDockWindow } from "../services/vmixDockWindow";
 import type { PreferredWorkspace } from "../services/workspacePreference";
+import { useTutorialLink } from "../services/tutorialButtons";
 import "./dashboardHeader.css";
 
 /**
@@ -125,6 +127,7 @@ export default function DashboardHeader({
   );
 
   const openTutorials = () => onOpenTutorials();
+  const hasTutorialLink = Boolean(useTutorialLink("dashboard"));
 
   // One action for the workspace they use.
   const action = (() => {
@@ -190,16 +193,21 @@ export default function DashboardHeader({
           {langOpen && <LanguageDialog value={language} onSave={chooseLanguage} onClose={() => setLangOpen(false)} />}
         </div>
 
-        <button
-          type="button"
-          className="dash-head__tutorials dash-head__tutorials--pulse"
-          onClick={openTutorials}
-        >
-          <span className="dash-head__play" aria-hidden="true">
-            <Play size={12} />
-          </span>
-          <span>{t("dashboard.header.tutorials", "Watch tutorials")}</span>
-        </button>
+        {/* The page's own video when the admin set one; otherwise the way to the Tutorials page. */}
+        {hasTutorialLink ? (
+          <WatchTutorialButton page="dashboard" size="compact" />
+        ) : (
+          <button
+            type="button"
+            className="dash-head__tutorials dash-head__tutorials--pulse"
+            onClick={openTutorials}
+          >
+            <span className="dash-head__play" aria-hidden="true">
+              <Play size={12} />
+            </span>
+            <span>{t("dashboard.header.tutorials", "Watch tutorials")}</span>
+          </button>
+        )}
 
         <span className="dash-head__divider" aria-hidden="true" />
 

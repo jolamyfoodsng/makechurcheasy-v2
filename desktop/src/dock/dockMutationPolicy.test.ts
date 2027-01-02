@@ -1,10 +1,13 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import {
+  assertDockObsMutationAllowed,
   FREE_DOCK_OBS_MUTATION_MESSAGE,
   isDockObsCommand,
   isDockObsMutationRequest,
-  isFreeMultiviewRequest,
 } from "./dockMutationPolicy";
+import { isDockFreePlan } from "./dockEntitlement";
+
+vi.mock("./dockEntitlement", () => ({ isDockFreePlan: vi.fn(() => false) }));
 
 describe("dock mutation policy", () => {
   it("treats OBS reads as safe and all Dock writes as mutations", () => {
@@ -27,16 +30,13 @@ describe("dock mutation policy", () => {
     expect(FREE_DOCK_OBS_MUTATION_MESSAGE).toContain("Free plan");
   });
 
-  it("lets Free place scenes in the Dock's own Multi-View scenes and nothing else", () => {
-    const own = { sceneName: "MV: Multiview 1" };
-    expect(isFreeMultiviewRequest("CreateScene", own)).toBe(true);
-    expect(isFreeMultiviewRequest("CreateSceneItem", own)).toBe(true);
-    expect(isFreeMultiviewRequest("CreateSceneItem", { sceneName: "Camera 1" })).toBe(false);
-    expect(isFreeMultiviewRequest("CreateSceneItem", { sceneName: "MCE Presentation" })).toBe(false);
-    expect(isFreeMultiviewRequest("CreateSceneItem", { sceneName: "MV: Multiview 1 box - Camera" })).toBe(false);
-    expect(isFreeMultiviewRequest("CreateSceneItem")).toBe(false);
-    for (const type of ["CreateInput", "RemoveInput", "SetInputSettings", "CreateSourceFilter", "RemoveScene", "SetCurrentProgramScene"]) {
-      expect(isFreeMultiviewRequest(type, own)).toBe(false);
+  it("lets Free change nothing in OBS, Multi-View scenes included", () => {
+    vi.mocked(isDockFreePlan).mockReturnValue(true);
+    for (const type of ["CreateScene", "CreateSceneItem", "SetCurrentPreviewScene", "CreateInput"]) {
+      expect(() => assertDockObsMutationAllowed(type)).toThrow(FREE_DOCK_OBS_MUTATION_MESSAGE);
     }
+    expect(() => assertDockObsMutationAllowed("GetSceneList")).not.toThrow();
+    vi.mocked(isDockFreePlan).mockReturnValue(false);
+    expect(() => assertDockObsMutationAllowed("CreateScene")).not.toThrow();
   });
 });

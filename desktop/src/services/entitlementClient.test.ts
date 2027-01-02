@@ -134,23 +134,22 @@ describe("checkEntitlementSync (local fallback)", () => {
     expect(result.requiredPlan).toBe("basic");
   });
 
-  it("allows Basic multiview, 15 graphics and unlimited tickers, and countdowns with 8 designs", () => {
+  it("allows Basic multiview, unlimited graphics and tickers, and countdowns with 8 designs", () => {
     expect(checkEntitlementSync("multiview", "basic").allowed).toBe(true);
     expect(checkEntitlementSync("tickers", "basic").allowed).toBe(true);
     expect(checkEntitlementSync("lowerThirds", "basic", 5).allowed).toBe(true);
-    expect(checkEntitlementSync("lowerThirds", "basic", 500).allowed).toBe(false);
+    expect(checkEntitlementSync("lowerThirds", "basic", 500).allowed).toBe(true);
     expect(checkEntitlementSync("tickerThemes", "basic", 500).allowed).toBe(true);
     expect(checkEntitlementSync("countdowns", "basic").allowed).toBe(true);
     expect(checkEntitlementSync("countdownTemplates", "basic", 8)).toMatchObject({ allowed: false, limit: 8, requiredPlan: "growth" });
     expect(checkEntitlementSync("countdowns", "free").requiredPlan).toBe("basic");
   });
 
-  it("gives Free 3 broadcast graphics and 3 tickers", () => {
-    expect(checkEntitlementSync("lowerThirds", "free", 2).allowed).toBe(true);
-    expect(checkEntitlementSync("lowerThirds", "free", 3).allowed).toBe(false);
+  it("gives Free no broadcast graphics and 3 tickers", () => {
+    expect(checkEntitlementSync("lowerThirds", "free", 0)).toMatchObject({ allowed: false, limit: 0 });
     expect(checkEntitlementSync("tickerThemes", "free", 2).allowed).toBe(true);
     expect(checkEntitlementSync("tickerThemes", "free", 3).allowed).toBe(false);
-    expect(checkEntitlementSync("lowerThirds", "free", 3).requiredPlan).toBe("basic");
+    expect(checkEntitlementSync("lowerThirds", "free", 0).requiredPlan).toBe("basic");
   });
 
   it("enforces the five-template Basic limit and Growth unlimited access", () => {

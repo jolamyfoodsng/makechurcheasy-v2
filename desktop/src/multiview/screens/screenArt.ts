@@ -72,3 +72,15 @@ export function dotsPath(width: number, height: number): string {
   }
   return path;
 }
+
+/** A box that leans to the right, the same way at any length. */
+export function slantPath(width: number, height: number): string {
+  const lean = Math.min(width * 0.96, height * 0.17);
+  return join([[lean, 0], [width, 0], [width - lean, height], [0, height]]);
+}
+
+/** A band that starts as a point at the bottom left and sweeps out to the top right. */
+export function ribbonPath(width: number, height: number): string {
+  const p = (x: number, y: number) => `${n(x * width)} ${n(y * height)}`;
+  return `M${p(0, 1)}C${p(0.2, 0.62)} ${p(0.4, 0.2)} ${p(0.64, 0)}L${p(1, 0)}L${p(1, 0.42)}C${p(0.72, 0.2)} ${p(0.34, 0.46)} ${p(0, 1)}Z`;
+}

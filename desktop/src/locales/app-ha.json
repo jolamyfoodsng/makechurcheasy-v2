@@ -6210,8 +6210,6 @@
   "multiviewBuilder.zoomIn": "Zuƙo ciki",
   "multiviewBuilder.zoomOut": "Zuƙo waje",
   "multiviewBuilder.layout.confession": "Furci + Nassi",
-  "multiviewBuilder.layout.speaker-scripture": "Mai wa'azi + Nassi",
-  "multiviewBuilder.layout.testimony": "Ba da shaidarka",
   "multiviewBuilder.layout.empty": "Babu komai",
   "ui.verse": "aya",
   "ui.song": "Waka",
@@ -10323,5 +10321,9 @@
   "multiviewBuilder.idle.spin": "Juyawa",
   "multiviewBuilder.idle.seconds": "Lokacin zagaye ɗaya",
   "multiviewBuilder.idle.amount": "Yawan motsi",
-  "multiviewBuilder.idle.help": "Yana ci gaba yayin da wannan layer yake bayyana. Kaɗan masu sanyi sun fi kyau kuma ba sa nauyaya kwamfuta."
+  "multiviewBuilder.idle.help": "Yana ci gaba yayin da wannan layer yake bayyana. Kaɗan masu sanyi sun fi kyau kuma ba sa nauyaya kwamfuta.",
+  "multiviewBuilder.layout.giving": "Zakka da bayarwa",
+  "multiviewBuilder.layout.giving-card": "Katin zakka da bayarwa",
+  "multiviewBuilder.shape.slant": "Akwati mai karkata",
+  "multiviewBuilder.shape.ribbon": "Kintinkiri"
 }

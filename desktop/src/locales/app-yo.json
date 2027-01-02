@@ -6210,8 +6210,6 @@
   "multiviewBuilder.zoomIn": "Sún mọ́ ọn",
   "multiviewBuilder.zoomOut": "Sún sẹ́yìn",
   "multiviewBuilder.layout.confession": "Ìjẹ́wọ́ + Ìwé Mímọ́",
-  "multiviewBuilder.layout.speaker-scripture": "Olùsọ̀rọ̀ + Ìwé Mímọ́",
-  "multiviewBuilder.layout.testimony": "Ṣàjọpín ẹ̀rí rẹ",
   "multiviewBuilder.layout.empty": "Òfo",
   "ui.verse": "Ẹsẹ",
   "ui.song": "Orin",
@@ -10323,5 +10321,9 @@
   "multiviewBuilder.idle.spin": "Yípo",
   "multiviewBuilder.idle.seconds": "Àkókò fún ìyípo kan",
   "multiviewBuilder.idle.amount": "Báwo ló ṣe pọ̀ tó",
-  "multiviewBuilder.idle.help": "Ó ń lọ bẹ́ẹ̀ níwọ̀n ìgbà tí ìpele yìí bá hàn. Díẹ̀ tó ń lọ jẹ́jẹ́ ló dára jù, kò sì ní wúwo fún kọ̀ǹpútà yìí."
+  "multiviewBuilder.idle.help": "Ó ń lọ bẹ́ẹ̀ níwọ̀n ìgbà tí ìpele yìí bá hàn. Díẹ̀ tó ń lọ jẹ́jẹ́ ló dára jù, kò sì ní wúwo fún kọ̀ǹpútà yìí.",
+  "multiviewBuilder.layout.giving": "Ìdámẹ́wàá àti ọrẹ",
+  "multiviewBuilder.layout.giving-card": "Káàdì ìdámẹ́wàá àti ọrẹ",
+  "multiviewBuilder.shape.slant": "Àpótí tó tẹ̀",
+  "multiviewBuilder.shape.ribbon": "Rìbọ́ọ̀nù"
 }

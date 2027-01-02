@@ -34,7 +34,9 @@ function FittedWords({ item, words, weight, steady }: { item: FieldItem | TextIt
     fit();
     // The words are measured again once their own font has arrived.
     if (font && font !== "app") void document.fonts?.load(`${italic ? "italic " : ""}${weight} 40px ${wordFont({ font, size, align: "left", color: "" })}`).then(fit, () => undefined);
-    return () => { gone = true; };
+    // The list of fonts can itself arrive late, and then the line above has nothing to wait for.
+    document.fonts?.addEventListener?.("loadingdone", fit);
+    return () => { gone = true; document.fonts?.removeEventListener?.("loadingdone", fit); };
   }, [measured, steady, size, width, height, weight, font, stretch, lineHeight, upper, italic, spacing, autoFit, minSize]);
   return (
     <div ref={boxRef} className={wordsClass(item)} style={wordsStyle(item, weight)}>

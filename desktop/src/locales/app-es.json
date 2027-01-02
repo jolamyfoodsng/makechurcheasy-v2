@@ -6210,8 +6210,6 @@
   "multiviewBuilder.zoomIn": "Acercar",
   "multiviewBuilder.zoomOut": "Alejar",
   "multiviewBuilder.layout.confession": "Confesión + Escritura",
-  "multiviewBuilder.layout.speaker-scripture": "Orador + Escritura",
-  "multiviewBuilder.layout.testimony": "Comparte tu testimonio",
   "multiviewBuilder.layout.empty": "Vacía",
   "ui.verse": "Verso",
   "ui.song": "Canción",
@@ -10323,5 +10321,9 @@
   "multiviewBuilder.idle.spin": "Girar",
   "multiviewBuilder.idle.seconds": "Tiempo de una vuelta",
   "multiviewBuilder.idle.amount": "Cantidad",
-  "multiviewBuilder.idle.help": "Sigue mientras se muestra esta capa. Unas pocas capas lentas se ven mejor y no cargan la computadora."
+  "multiviewBuilder.idle.help": "Sigue mientras se muestra esta capa. Unas pocas capas lentas se ven mejor y no cargan la computadora.",
+  "multiviewBuilder.layout.giving": "Diezmos y ofrendas",
+  "multiviewBuilder.layout.giving-card": "Tarjeta de diezmos y ofrendas",
+  "multiviewBuilder.shape.slant": "Caja inclinada",
+  "multiviewBuilder.shape.ribbon": "Cinta"
 }

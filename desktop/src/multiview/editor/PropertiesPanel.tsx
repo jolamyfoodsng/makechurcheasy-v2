@@ -6,7 +6,7 @@ import {
   AlignCenter, AlignLeft, AlignRight, ArrowLeftRight, ArrowUpDown, BookOpen, Camera, CheckCircle, Circle, FileText, Image as ImageIcon, Info, Layers,
   Link, Move, Music, Pencil, Play, Plus, RefreshCw, RotateCcw, Scan, Square, Type, Upload, Video, VolumeX, Wand2, Zap,
 } from "./icons";
-import { AngledIcon, BurstIcon, CustomShapeIcon, DotsIcon, LineIcon, LoopIcon, maxPoints, RingIcon, StarIcon, SwooshIcon, TornIcon, TriangleIcon } from "./shapeIcons";
+import { AngledIcon, BurstIcon, CustomShapeIcon, DotsIcon, LineIcon, LoopIcon, maxPoints, RibbonIcon, RingIcon, SlantIcon, StarIcon, SwooshIcon, TornIcon, TriangleIcon } from "./shapeIcons";
 import ScreenStage from "../screens/ScreenStage";
 import { mediaBoxUrl } from "../screens/mediaUrl";
 import {
@@ -223,6 +223,7 @@ function Words({ tools, item }: { tools: EditorTools; item: FieldItem | TextItem
           <NumberBox label={t("multiviewBuilder.lines", "Lines")} value={item.lineHeight ?? 1.25} min={0.7} max={3} step={0.1} onChange={(lineHeight) => patch({ lineHeight })} />
         </div>
         <Slider label={t("multiviewBuilder.stretch", "Letter width")} value={item.stretch ?? 100} min={50} max={120} step={2} suffix="%" onChange={(stretch) => patch({ stretch })} />
+        <NumberBox label={t("multiviewBuilder.turn", "Turn")} suffix="°" value={item.rotate ?? 0} min={-180} max={180} step={0.1} onChange={(rotate) => patch({ rotate: rotate || undefined })} />
         <Toggle label={t("multiviewBuilder.capitals", "All capitals")} checked={Boolean(item.upper)} onChange={(upper) => patch({ upper })} />
       </Section>
     </>
@@ -388,6 +389,7 @@ export const shapeOptions = (t: (key: string, text: string) => string): Array<{ 
   { id: "ring", label: t("multiviewBuilder.shape.ring", "Ring"), icon: <RingIcon /> }, { id: "star", label: t("multiviewBuilder.shape.star", "Star"), icon: <StarIcon /> },
   { id: "burst", label: t("multiviewBuilder.shape.burst", "Asterisk"), icon: <BurstIcon /> }, { id: "swoosh", label: t("multiviewBuilder.shape.swoosh", "Brush strokes"), icon: <SwooshIcon /> },
   { id: "torn", label: t("multiviewBuilder.shape.torn", "Torn paper"), icon: <TornIcon /> }, { id: "dots", label: t("multiviewBuilder.shape.dots", "Dots"), icon: <DotsIcon /> },
+  { id: "slant", label: t("multiviewBuilder.shape.slant", "Slanted box"), icon: <SlantIcon /> }, { id: "ribbon", label: t("multiviewBuilder.shape.ribbon", "Ribbon"), icon: <RibbonIcon /> },
 ];
 const PLAIN_SHAPES: PanelShape[] = ["rect", "circle", "triangle"];
 
@@ -403,7 +405,7 @@ function ShapeSettings({ tools, item }: { tools: EditorTools; item: PanelItem })
         <ColourBox showLabel label={t("multiviewBuilder.fill", "Fill")} value={item.fill} onChange={(fill) => patch({ fill })} />
         {shape === "rect" && <NumberBox label={t("multiviewBuilder.radius", "Corner radius")} value={item.radius ?? 0} min={0} max={540} onChange={(radius) => patch({ radius })} />}
         {shape === "ring" && <NumberBox label={t("multiviewBuilder.thickness", "Thickness")} suffix=" px" value={item.thick ?? 6} min={1} max={200} onChange={(thick) => patch({ thick })} />}
-        {shape !== "circle" && <NumberBox label={t("multiviewBuilder.turn", "Turn")} suffix="°" value={item.rotate ?? 0} min={-180} max={180} onChange={(rotate) => patch({ rotate: rotate || undefined })} />}
+        {shape !== "circle" && <NumberBox label={t("multiviewBuilder.turn", "Turn")} suffix="°" value={item.rotate ?? 0} min={-180} max={180} step={0.1} onChange={(rotate) => patch({ rotate: rotate || undefined })} />}
         {(shape === "rect" || shape === "circle" || shape === "torn") && <Toggle label={t("multiviewBuilder.paper", "Paper texture")} checked={Boolean(item.paper)} onChange={(paper) => patch({ paper })} />}
         {PLAIN_SHAPES.includes(shape) && <Border tools={tools} item={item} />}
         {shape !== "torn" && <Toggle label={t("multiviewBuilder.shadow", "Shadow")} checked={Boolean(item.shadow)} onChange={(shadow) => patch({ shadow })} />}

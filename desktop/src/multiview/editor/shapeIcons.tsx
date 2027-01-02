@@ -18,3 +18,5 @@ export const DriftIcon = () => <svg {...svg} width={22} height={22}><path d="M3 
 export const PulseIcon = () => <svg {...svg} width={22} height={22}><circle cx="9" cy="9" r="3" /><circle cx="9" cy="9" r="6.5" opacity="0.5" /></svg>;
 export const SwayIcon = () => <svg {...svg} width={22} height={22}><path d="M4 4.5a8 8 0 0 1 10 0M9 15V7" /><path d="M4 8V4.5h3.5M14 8V4.5h-3.5" /></svg>;
 export const SpinIcon = () => <svg {...svg} width={22} height={22}><path d="M15 9a6 6 0 1 1-2-4.5M13.5 1.5v3.2h-3.2" /></svg>;
+export const SlantIcon = () => <svg {...svg}><path d="M5 5H16L13 13H2Z" /></svg>;
+export const RibbonIcon = () => <svg {...svg}><path d="M2 15C5 9 8 5 11 3h5v3.5C11 6 6 9 2 15Z" /></svg>;

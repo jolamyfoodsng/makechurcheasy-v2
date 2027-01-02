@@ -6210,8 +6210,6 @@
   "multiviewBuilder.zoomIn": "Bubata",
   "multiviewBuilder.zoomOut": "Bupụ",
   "multiviewBuilder.layout.confession": "Nkwupụta + Akwụkwọ Nsọ",
-  "multiviewBuilder.layout.speaker-scripture": "Onye na-ekwu okwu + Akwụkwọ Nsọ",
-  "multiviewBuilder.layout.testimony": "Kesaa ịgba akaebe gị",
   "multiviewBuilder.layout.empty": "Tọgbọrọ",
   "ui.verse": "Amaokwu",
   "ui.song": "Abụ",
@@ -10323,5 +10321,9 @@
   "multiviewBuilder.idle.spin": "Na-atụgharị",
   "multiviewBuilder.idle.seconds": "Oge otu okirikiri",
   "multiviewBuilder.idle.amount": "Ókè ole",
-  "multiviewBuilder.idle.help": "Ọ na-aga n'ihu mgbe layer a na-egosi. Ole na ole na-eji nwayọ kacha mma, ọ naghịkwa anyịgbu kọmputa a."
+  "multiviewBuilder.idle.help": "Ọ na-aga n'ihu mgbe layer a na-egosi. Ole na ole na-eji nwayọ kacha mma, ọ naghịkwa anyịgbu kọmputa a.",
+  "multiviewBuilder.layout.giving": "Otu ụzọ n'ụzọ iri na onyinye",
+  "multiviewBuilder.layout.giving-card": "Kaadị otu ụzọ n'ụzọ iri na onyinye",
+  "multiviewBuilder.shape.slant": "Igbe dara adara",
+  "multiviewBuilder.shape.ribbon": "Rịbọn"
 }

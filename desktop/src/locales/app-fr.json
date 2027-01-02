@@ -6210,8 +6210,6 @@
   "multiviewBuilder.zoomIn": "Zoom avant",
   "multiviewBuilder.zoomOut": "Zoom arrière",
   "multiviewBuilder.layout.confession": "Confession + Écriture",
-  "multiviewBuilder.layout.speaker-scripture": "Orateur + Écriture",
-  "multiviewBuilder.layout.testimony": "Partagez votre témoignage",
   "multiviewBuilder.layout.empty": "Vide",
   "ui.verse": "Verset",
   "ui.song": "Chanson",
@@ -10323,5 +10321,9 @@
   "multiviewBuilder.idle.spin": "Tourner",
   "multiviewBuilder.idle.seconds": "Durée d'un tour",
   "multiviewBuilder.idle.amount": "Intensité",
-  "multiviewBuilder.idle.help": "Continue tant que ce calque est affiché. Quelques calques lents suffisent et ménagent cet ordinateur."
+  "multiviewBuilder.idle.help": "Continue tant que ce calque est affiché. Quelques calques lents suffisent et ménagent cet ordinateur.",
+  "multiviewBuilder.layout.giving": "Dîmes et offrandes",
+  "multiviewBuilder.layout.giving-card": "Carte dîmes et offrandes",
+  "multiviewBuilder.shape.slant": "Boîte inclinée",
+  "multiviewBuilder.shape.ribbon": "Ruban"
 }

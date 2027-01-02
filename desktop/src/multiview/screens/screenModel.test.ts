@@ -25,7 +25,7 @@ describe("starting layouts", () => {
 
 describe("templates", () => {
   it("puts the church's own logo in the logo spot, or words to replace", () => {
-    for (const id of ["confession", "speaker-scripture", "testimony"] as const) {
+    for (const id of ["confession", "giving", "giving-card"] as const) {
       expect(startingItems(id).filter((item) => item.kind === "text" && item.logo)).toHaveLength(1);
       const own = startingItems(id, "/uploads/logo.png");
       expect(own.some((item) => item.kind === "text" && item.logo)).toBe(false);
@@ -34,7 +34,7 @@ describe("templates", () => {
   });
 
   it("keeps fixed words and their look when saved", () => {
-    const items = startingItems("testimony");
+    const items = startingItems("giving");
     expect(readScreens(JSON.parse(JSON.stringify([{ id: "s", name: "T", items, updatedAt: "" }])))[0].items).toEqual(items);
     expect(screenPlan(items)).toBe("basic");
   });
@@ -82,7 +82,7 @@ describe("plans", () => {
   });
 
   it("asks for Basic with two live parts and Growth with three", () => {
-    expect(screenPlan(startingItems("testimony").concat(addItem([], fieldItem("notes-text")).items))).toBe("basic");
+    expect(screenPlan(startingItems("this-week").concat(addItem([], fieldItem("notes-text")).items))).toBe("basic");
     expect(screenPlan(startingItems("confession"))).toBe("growth");
     expect(planHasScreen("basic", startingItems("confession"))).toBe(false);
     expect(planHasScreen("growth", startingItems("confession"))).toBe(true);
@@ -92,7 +92,7 @@ describe("plans", () => {
 
 describe("saved screens", () => {
   it("reads back what was saved", () => {
-    const screens = [{ id: "s", name: "Sunday worship", items: startingItems("speaker-scripture"), updatedAt: "2026-12-28" }];
+    const screens = [{ id: "s", name: "Sunday worship", items: startingItems("giving-card"), updatedAt: "2026-12-28" }];
     expect(readScreens(JSON.parse(JSON.stringify(screens)))).toEqual(screens);
   });
 

@@ -6210,8 +6210,6 @@
   "multiviewBuilder.zoomIn": "Twe bɛn",
   "multiviewBuilder.zoomOut": "Twe kɔ akyiri",
   "multiviewBuilder.layout.confession": "Nkaeɛ + Kyerɛwsɛm",
-  "multiviewBuilder.layout.speaker-scripture": "Ɔkasafoɔ + Kyerɛwsɛm",
-  "multiviewBuilder.layout.testimony": "Ka w'adanseɛ",
   "multiviewBuilder.layout.empty": "Hwee nni mu",
   "ui.verse": "Nkyekyem",
   "ui.song": "Dwom",
@@ -10323,5 +10321,9 @@
   "multiviewBuilder.idle.spin": "Kyini",
   "multiviewBuilder.idle.seconds": "Berɛ a ɔkwan baako gye",
   "multiviewBuilder.idle.amount": "Dodoɔ",
-  "multiviewBuilder.idle.help": "Ɛkɔ so berɛ a layer yi da adi. Kakraa a ɛkɔ brɛoo na ɛyɛ fɛ, na ɛmmrɛ kɔmputa yi."
+  "multiviewBuilder.idle.help": "Ɛkɔ so berɛ a layer yi da adi. Kakraa a ɛkɔ brɛoo na ɛyɛ fɛ, na ɛmmrɛ kɔmputa yi.",
+  "multiviewBuilder.layout.giving": "Ntotosoɔ du du ne afɔrebɔ",
+  "multiviewBuilder.layout.giving-card": "Ntotosoɔ du du ne afɔrebɔ kaad",
+  "multiviewBuilder.shape.slant": "Adaka a akyea",
+  "multiviewBuilder.shape.ribbon": "Ribɔn"
 }

@@ -108,6 +108,8 @@ export interface WordLook {
   /** Space between letters, in pixels. */
   spacing?: number;
   italic?: boolean;
+  /** Degrees. */
+  rotate?: number;
   /** Off: the words keep their size even when they do not fit. */
   autoFit?: boolean;
   /** Long words never become smaller than this. */
@@ -139,7 +141,7 @@ export interface FieldItem extends ItemBase, WordLook {
 export interface CountdownLook { mode: "length" | "clock"; minutes: number; at: string; /** Words shown at zero, instead of 00:00. */ done?: string }
 /** Words that stay the same, such as a heading or a web address. Long words shrink to fit the box. */
 export interface TextItem extends ItemBase, WordLook { kind: "text"; text: string; size: number; align: TextAlign; color: string; /** A place for the church's own logo, used when it has one. */ logo?: boolean; /** Shows time left instead of `text`. */ countdown?: CountdownLook }
-export type PanelShape = "rect" | "circle" | "line" | "triangle" | "ring" | "star" | "burst" | "swoosh" | "torn" | "dots";
+export type PanelShape = "rect" | "circle" | "line" | "triangle" | "ring" | "star" | "burst" | "swoosh" | "torn" | "dots" | "slant" | "ribbon";
 export interface PanelItem extends ItemBase {
   kind: "panel"; label: string; fill: string; line: string; lineSide: LineSide;
   shape?: PanelShape; radius?: number; border?: BorderLook; shadow?: boolean;
@@ -219,7 +221,7 @@ export function textItem(text: string, box: Box, more?: Partial<Pick<TextItem, "
 
 // ── Starting layouts ───────────────────────────────────────────────────────
 
-export type StartingLayoutId = "confession" | "speaker-scripture" | "testimony" | "service-countdown" | "this-week" | "live-questions" | "sermon-point" | "hymn" | "empty";
+export type StartingLayoutId = "confession" | "service-countdown" | "this-week" | "live-questions" | "sermon-point" | "hymn" | "giving" | "giving-card" | "empty";
 
 const camera = (box: Box): NewItem => ({ kind: "camera", scene: "", ...box });
 const art = (label: string, file: string, box: Box, ratio = 16 / 9): NewItem => ({ kind: "image", label, mediaId: "", url: `/multiview-templates/${file}.webp`, ratio, fit: "contain", ...box });
@@ -228,11 +230,15 @@ const shape = (label: string, kind: PanelShape, fill: string, box: Box, more: Pa
 const ownField = (id: string, name: string, sample: string, box: Box, more: Parameters<typeof fieldItem>[2]): NewItem => ({ ...fieldItem(`custom:mce-${id}`, box, { name, sample, ...more }), starts: true } as NewItem);
 const arrive = (kind: AnimationKind, delay = 0, side: AnimationSide = "left"): ItemAnimation => ({ kind, side, delay, duration: 0.9, ease: "ease-out" });
 const gently = (kind: IdleKind, seconds: number, amount = 20): IdleMotion => ({ kind, seconds, amount });
+/** The church's account, the same on every giving screen: typed once, right everywhere. */
+const account = (part: "bank" | "number" | "name" | "verse", box: Box, more: Parameters<typeof fieldItem>[2]): NewItem => ownField(`giving-${part}`, {
+  bank: "Bank name", number: "Account number", name: "Account name", verse: "Giving verse",
+}[part], { bank: "YOUR BANK", number: "0123456789", name: "YOUR CHURCH NAME", verse: "“Honor the Lord with your wealth.” – Proverbs 3:9" }[part], box, { align: "center", ...more });
 const logo = (box: Box, size: number): NewItem => textItem("YOUR LOGO", box, { size, weight: 900, font: "montserrat", logo: true });
 export const FULL_BOX: Box = { x: 0, y: 0, width: SCREEN_W, height: SCREEN_H };
 
 const PURPLE = "#5C0986", YELLOW = "#FFD84D";
-const WINE = "#4A0018", PEACH = "#FBC9A2", RED = "#CF0A16", BLUE = "#0726C9", CREAM = "#FBF1E4", ORANGE = "#FF6A00", NAVY = "#08154A";
+const WINE = "#4A0018", PEACH = "#FBC9A2", RED = "#CF0A16", BLUE = "#0726C9", CREAM = "#FBF1E4", ORANGE = "#FF6A00", NAVY = "#08154A", PINK = "#FF0A6C", SAND = "#FFE9BD";
 
 const LAYOUT_ITEMS: Record<StartingLayoutId, () => NewItem[]> = {
   // The design is one picture with a see-through window, so the camera shows behind it.
@@ -250,27 +256,6 @@ const LAYOUT_ITEMS: Record<StartingLayoutId, () => NewItem[]> = {
       sample: "“And saviours shall come up on mount Zion to judge the mount of Esau; and the kingdom shall be the LORD’S.”",
     }),
     fieldItem("bible-reference", { x: 1435, y: 890, width: 420, height: 138 }, { size: 80, align: "center", color: PURPLE, font: "anton", weight: 400, upper: true, sample: "Obadiah 1:21" }),
-  ],
-  "speaker-scripture": () => [
-    camera({ x: 21, y: 165, width: 567, height: 743 }),
-    art("Design", "speaker-scripture", FULL_BOX),
-    fieldItem("bible-reference-version", { x: 646, y: 222, width: 1200, height: 54 }, { size: 36, color: "#F8F51C", font: "montserrat", weight: 800, sample: "Hebrews 11:3 (NKJV)" }),
-    fieldItem("bible-text", { x: 646, y: 274, width: 1210, height: 400 }, {
-      size: 45, font: "montserrat", weight: 700, lineHeight: 1.37, top: true,
-      sample: "By faith we understand that the worlds were framed by the word of God, so that the things which are seen were not made of things which are visible.",
-    }),
-    logo({ x: 660, y: 770, width: 200, height: 90 }, 30),
-    textItem("YOUR*EVENT.*", { x: 1540, y: 745, width: 322, height: 150 }, { size: 92, align: "right", font: "anton", weight: 400, stretch: 78, highlight: "#12D5F2" }),
-  ],
-  testimony: () => [
-    camera({ x: 480, y: 0, width: 1440, height: 797 }),
-    art("Design", "testimony", FULL_BOX),
-    textItem("YOUR NAME\nAND WHAT\nTHE LORD\nHAS DONE…", { x: 20, y: 40, width: 440, height: 650 }, { size: 153, color: "#0A0705", font: "anton", weight: 400, stretch: 60, lineHeight: 0.9 }),
-    textItem("yourchurch.org/\ntestimony/", { x: 62, y: 690, width: 368, height: 347 }, { size: 52, font: "anton", weight: 400, lineHeight: 1.08 }),
-    art("Megaphone", "megaphone", { x: 430, y: 806, width: 240, height: 229 }, 1.05),
-    textItem("TESTIMONIES INSPIRE\nFAITH IN OTHERS.", { x: 680, y: 830, width: 520, height: 230 }, { size: 86, align: "left", color: "#FFE838", font: "anton", weight: 400, stretch: 72, lineHeight: 1.03 }),
-    textItem("PLEASE, USE THE LINK\nTO SHARE YOURS!", { x: 1250, y: 830, width: 520, height: 230 }, { size: 86, align: "left", font: "anton", weight: 400, stretch: 72, lineHeight: 1.03 }),
-    logo({ x: 1690, y: 22, width: 210, height: 110 }, 34),
   ],
   "service-countdown": () => [
     camera(FULL_BOX),
@@ -329,18 +314,52 @@ const LAYOUT_ITEMS: Record<StartingLayoutId, () => NewItem[]> = {
     shape("Line", "line", NAVY, { x: 78, y: 838, width: 112, height: 5 }, { enter: arrive("fade", 0.6), idle: gently("drift", 9, 12) }),
     fieldItem("worship-lyrics", { x: 300, y: 742, width: 1400, height: 318 }, { size: 126, align: "center", color: NAVY, font: "playfair", weight: 900, lineHeight: 1.16, sample: "Holy, holy, holy!\nLord God Almighty!", enter: arrive("fade", 0.5) }),
   ],
+  giving: () => [
+    shape("Background", "rect", "#5A0A96", FULL_BOX, { paper: true }),
+    shape("Dots above", "dots", "#C424D6", { x: 0, y: 0, width: 400, height: 340 }, { rotate: 180, enter: arrive("fade") }),
+    shape("Dots below", "dots", "#C424D6", { x: 1400, y: 740, width: 520, height: 340 }, { enter: arrive("fade") }),
+    shape("Cream ribbon above", "ribbon", SAND, { x: 900, y: 0, width: 940, height: 215 }, { enter: arrive("slide", 0.2, "right") }),
+    shape("Pink ribbon above", "ribbon", PINK, { x: 1064, y: 0, width: 856, height: 246 }, { enter: arrive("slide", 0, "right") }),
+    shape("Cream ribbon below", "ribbon", SAND, { x: 0, y: 972, width: 900, height: 108 }, { rotate: 180, enter: arrive("slide", 0.2, "left") }),
+    shape("Pink ribbon below", "ribbon", PINK, { x: 0, y: 925, width: 560, height: 128 }, { rotate: 180, enter: arrive("slide", 0, "left") }),
+    shape("Account box", "rect", "#25053F", { x: 40, y: 318, width: 1160, height: 490 }, { rotate: -1, enter: arrive("fade", 0.2) }),
+    shape("Pink circle", "circle", PINK, { x: 1076, y: 132, width: 834, height: 834 }, { enter: arrive("zoom", 0.2) }),
+    { ...camera({ x: 1058, y: 108, width: 826, height: 840 }), mask: "circle", border: { color: SAND, width: 9 } } as NewItem,
+    logo({ x: 360, y: 50, width: 440, height: 150 }, 56),
+    shape("Heading box", "slant", PINK, { x: 116, y: 222, width: 956, height: 134 }, { rotate: -2.3, shadow: true, enter: arrive("slide", 0.3, "left") }),
+    textItem("TITHES & OFFERING", { x: 150, y: 222, width: 888, height: 134 }, { size: 88, font: "montserrat", weight: 900, italic: true, rotate: -2.3, enter: arrive("slide", 0.3, "left") }),
+    account("number", { x: 70, y: 364, width: 984, height: 480 }, { size: 300, color: SAND, font: "anton", weight: 400, stretch: 72, lineHeight: 1.05, enter: arrive("zoom", 0.6), idle: gently("pulse", 6, 8) }),
+    account("bank", { x: 100, y: 364, width: 980, height: 96 }, { size: 68, font: "montserrat", weight: 900, upper: true, rotate: -1.4, enter: arrive("fade", 0.5) }),
+    shape("Name box", "slant", SAND, { x: 94, y: 764, width: 1008, height: 94 }, { rotate: -0.6, shadow: true, enter: arrive("slide", 0.5, "left") }),
+    account("name", { x: 126, y: 764, width: 944, height: 94 }, { size: 52, color: "#4B0A6E", font: "worksans", weight: 700, italic: true, upper: true, rotate: -0.6, enter: arrive("slide", 0.5, "left") }),
+    account("verse", { x: 94, y: 872, width: 1010, height: 64 }, { size: 38, font: "worksans", weight: 700, italic: true, rotate: -0.4, enter: arrive("fade", 0.8), idle: gently("float", 8, 8) }),
+  ],
+  "giving-card": () => [
+    shape("Background", "rect", "#33003F", FULL_BOX),
+    shape("Ribbon", "ribbon", "#6A0C86", { x: 1180, y: 0, width: 740, height: 190 }, { opacity: 30, enter: arrive("fade") }),
+    { ...camera({ x: 0, y: 0, width: 1008, height: 1080 }), mask: "custom", points: [[0, 0], [1, 0], [0.818, 1], [0, 1]] } as NewItem,
+    shape("Edge", "slant", "#C7169B", { x: 820, y: 0, width: 192, height: 1080 }, { enter: arrive("fade", 0.2) }),
+    logo({ x: 1230, y: 90, width: 410, height: 140 }, 52),
+    textItem("TITHES & OFFERING", { x: 980, y: 242, width: 910, height: 116 }, { size: 102, font: "worksans", weight: 700, spacing: -3, enter: arrive("fade", 0.2), idle: gently("float", 8, 8) }),
+    shape("Card outline", "rect", "#33003F", { x: 962, y: 374, width: 924, height: 510 }, { radius: 72, border: { color: WHITE, width: 7 }, enter: arrive("zoom", 0.3) }),
+    shape("Card", "rect", WHITE, { x: 985, y: 397, width: 878, height: 464 }, { radius: 52, enter: arrive("zoom", 0.3) }),
+    account("number", { x: 1000, y: 448, width: 848, height: 320 }, { size: 206, color: "#9B0042", font: "anton", weight: 400, stretch: 86, lineHeight: 1.05, enter: arrive("zoom", 0.7), idle: gently("pulse", 6, 8) }),
+    account("bank", { x: 1010, y: 412, width: 828, height: 92 }, { size: 68, color: "#0D0A12", font: "worksans", weight: 700, upper: true, enter: arrive("fade", 0.6) }),
+    account("name", { x: 1040, y: 714, width: 768, height: 128 }, { size: 56, color: "#17131C", font: "worksans", weight: 700, upper: true, lineHeight: 1, enter: arrive("fade", 0.8) }),
+    account("verse", { x: 930, y: 906, width: 960, height: 66 }, { size: 40, font: "worksans", weight: 600, enter: arrive("fade", 1) }),
+  ],
   empty: () => [],
 };
 
 export const STARTING_LAYOUTS: Array<{ id: StartingLayoutId; label: string }> = [
   { id: "confession", label: "Confession + scripture" },
-  { id: "speaker-scripture", label: "Speaker + scripture" },
-  { id: "testimony", label: "Share your testimony" },
   { id: "service-countdown", label: "Service countdown" },
   { id: "this-week", label: "This week" },
   { id: "live-questions", label: "Live questions" },
   { id: "sermon-point", label: "Sermon point" },
   { id: "hymn", label: "Hymn lyrics" },
+  { id: "giving", label: "Tithes & offering" },
+  { id: "giving-card", label: "Tithes & offering card" },
   { id: "empty", label: "Empty" },
 ];
 

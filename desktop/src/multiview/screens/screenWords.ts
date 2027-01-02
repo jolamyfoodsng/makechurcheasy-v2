@@ -32,12 +32,14 @@ export function wordsClass(item: WordsItem): string {
 
 /** CSS property names are camelCase, which both React and `element.style` take. */
 export function wordsStyle(item: WordsItem, weight: number) {
-  const { stretch = 100, lineHeight = 1.25, upper, italic, spacing } = item;
+  const { stretch = 100, lineHeight = 1.25, upper, italic, spacing, rotate } = item;
+  // Narrow words are drawn from the left edge, but always turn around the middle of their box.
+  const turn = rotate ? `translate(${stretch / 2}%, 50%) rotate(${rotate}deg) translate(${-stretch / 2}%, -50%) ` : "";
   return {
     color: item.color, fontFamily: wordFont(item), fontWeight: String(weight), lineHeight: String(lineHeight),
     textTransform: upper ? "uppercase" as const : "none" as const,
     fontStyle: italic ? "italic" : "normal", letterSpacing: spacing ? `${spacing}px` : "normal",
-    ...(stretch === 100 ? {} : { width: `${10000 / stretch}%`, transform: `scaleX(${stretch / 100})`, transformOrigin: "0 0" }),
+    ...(stretch === 100 && !turn ? {} : { width: `${10000 / stretch}%`, transform: `${turn}scaleX(${stretch / 100})`, transformOrigin: "0 0" }),
   };
 }
 

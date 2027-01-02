@@ -9439,8 +9439,6 @@
   "multiviewBuilder.zoomIn": "Zoom in",
   "multiviewBuilder.zoomOut": "Zoom out",
   "multiviewBuilder.layout.confession": "Confession + scripture",
-  "multiviewBuilder.layout.speaker-scripture": "Speaker + scripture",
-  "multiviewBuilder.layout.testimony": "Share your testimony",
   "multiviewBuilder.layout.empty": "Empty",
   "ui.removalChannelsAndKeys_one": "{{count}} channel and its saved stream key",
   "ui.removalChannelsAndKeys_other": "{{count}} channels and their saved stream keys",
@@ -10323,5 +10321,9 @@
   "multiviewBuilder.idle.spin": "Spin",
   "multiviewBuilder.idle.seconds": "Time for one round",
   "multiviewBuilder.idle.amount": "How much",
-  "multiviewBuilder.idle.help": "Keeps going while this layer shows. A few slow layers look best and keep this computer light."
+  "multiviewBuilder.idle.help": "Keeps going while this layer shows. A few slow layers look best and keep this computer light.",
+  "multiviewBuilder.layout.giving": "Tithes & offering",
+  "multiviewBuilder.layout.giving-card": "Tithes & offering card",
+  "multiviewBuilder.shape.slant": "Slanted box",
+  "multiviewBuilder.shape.ribbon": "Ribbon"
 }

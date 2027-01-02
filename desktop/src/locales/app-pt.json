@@ -6210,8 +6210,6 @@
   "multiviewBuilder.zoomIn": "Aumentar zoom",
   "multiviewBuilder.zoomOut": "Diminuir zoom",
   "multiviewBuilder.layout.confession": "Confissão + Escritura",
-  "multiviewBuilder.layout.speaker-scripture": "Pregador + Escritura",
-  "multiviewBuilder.layout.testimony": "Compartilhe seu testemunho",
   "multiviewBuilder.layout.empty": "Vazia",
   "ui.verse": "Versículo",
   "ui.song": "Canção",
@@ -10323,5 +10321,9 @@
   "multiviewBuilder.idle.spin": "Girar",
   "multiviewBuilder.idle.seconds": "Tempo de uma volta",
   "multiviewBuilder.idle.amount": "Intensidade",
-  "multiviewBuilder.idle.help": "Continua enquanto esta camada aparece. Poucas camadas lentas ficam melhores e não pesam no computador."
+  "multiviewBuilder.idle.help": "Continua enquanto esta camada aparece. Poucas camadas lentas ficam melhores e não pesam no computador.",
+  "multiviewBuilder.layout.giving": "Dízimos e ofertas",
+  "multiviewBuilder.layout.giving-card": "Cartão de dízimos e ofertas",
+  "multiviewBuilder.shape.slant": "Caixa inclinada",
+  "multiviewBuilder.shape.ribbon": "Fita"
 }

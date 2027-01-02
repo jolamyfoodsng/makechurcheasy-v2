@@ -86,6 +86,7 @@ function readRatio(url: string, kind: "image" | "video"): Promise<number | undef
 
 const SHAPE_BOXES: Partial<Record<PanelShape, Box>> = {
   line: { x: 560, y: 536, width: 800, height: 8 }, rect: { x: 560, y: 415, width: 800, height: 250 }, swoosh: { x: 0, y: 0, width: 640, height: 340 }, torn: { x: 0, y: 680, width: 1920, height: 400 },
+  slant: { x: 560, y: 470, width: 800, height: 140 }, ribbon: { x: 1060, y: 0, width: 860, height: 250 },
 };
 
 const stored = (media: MediaItem) => ({ mediaId: media.id, url: media.url, diskFileName: media.diskFileName, filePath: media.filePath });

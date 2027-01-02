@@ -102,7 +102,7 @@ export function liveItems(all: ScreenItem[], groups: ScreenGroup[] = []): LiveIt
     const enter = itemAnimation(item, items, groups, "enter"), exit = itemAnimation(item, items, groups, "exit");
     const rules = showRules(item, items, groups);
     const idle = item.kind === "camera" ? undefined : item.idle;
-    const moves = Boolean(enter || exit || idle || (item.kind === "panel" && (item.shadow || item.rotate)));
+    const moves = Boolean(enter || exit || idle || (item.kind === "panel" && item.shadow) || ("rotate" in item && item.rotate));
     const base: LiveBase = {
       x, y, width, height, ...cutOut(item, moves, items.slice(index + 1).filter(isCamera)),
       ...(item.opacity !== undefined && item.opacity < 100 ? { opacity: item.opacity / 100 } : {}),
@@ -112,8 +112,8 @@ export function liveItems(all: ScreenItem[], groups: ScreenGroup[] = []): LiveIt
       return item.border?.width && !maskPicture(item) ? [{ ...base, kind: "frame", image: borderImage(item, item, item.border) }] : [];
     }
     if (item.kind === "field" || item.kind === "text") {
-      const { size, align, color, font, upper, stretch, lineHeight, top, highlight, italic, spacing, autoFit, minSize } = item;
-      const look = { size, align, color, font, upper, stretch, lineHeight, top, highlight, italic, spacing, autoFit, minSize };
+      const { size, align, color, font, upper, stretch, lineHeight, top, highlight, italic, rotate, spacing, autoFit, minSize } = item;
+      const look = { size, align, color, font, upper, stretch, lineHeight, top, highlight, italic, rotate, spacing, autoFit, minSize };
       return item.kind === "text"
         ? [{ ...base, ...look, kind: "text", text: item.text, weight: item.weight ?? 800, ...(item.countdown ? { countdown: { ...item.countdown, id: item.id } } : {}) }]
         : [{

@@ -7,7 +7,7 @@
 import type {
   AnimationEase, Box, CameraItem, ItemAnimation, PanelItem, PanelShape, PictureFraming, ScreenGroup, ScreenItem, ShowWhen, FieldId, FieldItem,
 } from "./screenModel";
-import { burstPath, dotsPath, starPath, swooshPath, tornPaths } from "./screenArt";
+import { burstPath, dotsPath, ribbonPath, slantPath, starPath, swooshPath, tornPaths } from "./screenArt";
 
 const W = 1920;
 const H = 1080;
@@ -67,7 +67,7 @@ export const borderImage = (camera: MaskLook, { width, height }: Box, border: { 
 
 type PanelLook = Pick<PanelItem, "fill" | "line" | "lineSide" | "shape" | "radius" | "border" | "shadow" | "rotate" | "thick" | "paper">;
 const PAPER = 'url("/multiview-templates/paper.webp") center / cover no-repeat';
-const ART: Partial<Record<PanelShape, (width: number, height: number) => string>> = { star: starPath, burst: burstPath, swoosh: swooshPath, dots: dotsPath };
+const ART: Partial<Record<PanelShape, (width: number, height: number) => string>> = { star: starPath, burst: burstPath, swoosh: swooshPath, dots: dotsPath, slant: slantPath, ribbon: ribbonPath };
 /** Pictures of decorative shapes already made: dots are a lot of small circles. */
 const artMade = new Map<string, string>();
 function artImage(shape: PanelShape, width: number, height: number, fill: string): string {

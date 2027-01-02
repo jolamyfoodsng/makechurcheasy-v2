@@ -34,7 +34,7 @@ describe("gentle movement", () => {
 });
 
 describe("templates that move", () => {
-  const ids = ["service-countdown", "this-week", "live-questions", "sermon-point", "hymn"] as const;
+  const ids = ["service-countdown", "this-week", "live-questions", "sermon-point", "hymn", "giving", "giving-card"] as const;
 
   it.each(ids)("%s is not still", (id) => {
     const live = liveItems(startingItems(id));
@@ -55,6 +55,12 @@ describe("templates that move", () => {
     expect(templateFields(startingItems("this-week"), fields)).toEqual([]);
     expect(startingWords(items)["custom:mce-event-1"]).toBe("Bible Study");
     expect(liveItems(items).filter((item) => item.kind === "field" && item.start)).toHaveLength(9);
+  });
+
+  it("asks for the giving account once for both giving screens", () => {
+    const fields = templateFields(startingItems("giving"), []);
+    expect(fields.map((field) => field.name)).toEqual(["Account number", "Bank name", "Account name", "Giving verse"]);
+    expect(templateFields(startingItems("giving-card"), fields)).toEqual([]);
   });
 });
 

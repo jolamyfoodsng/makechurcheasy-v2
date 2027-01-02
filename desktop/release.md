@@ -1,4 +1,4 @@
-# MakeChurchEazy Release Highlights (v4.3.29)
+# MakeChurchEazy Release Highlights (v5.0.0)
 
 ## Watch a tutorial from any page
 - A new "Watch tutorial" button at the top of every page opens a video for that page.

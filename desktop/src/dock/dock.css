@@ -96,6 +96,8 @@
   font-family: var(--dock-font-body);
   font-size: 13px;
   zoom: var(--dock-font-scale, 1);
+  /* The zoom that applies here. Layers mounted on <body> are not zoomed, so there it stays 1. */
+  --dock-layer-zoom: var(--dock-font-scale, 1);
   font-weight: 400;
   line-height: 1.4;
   overflow: hidden;
@@ -14206,6 +14208,19 @@ body.dock-modal-open {
 .dock-planner-edit-form {
   display: grid;
   gap: 8px;
+}
+
+/* The fields scroll; the title and the Cancel / Save row stay in view. */
+.dock-planner-edit-modal .dock-planner-edit-form {
+  flex: 0 1 auto;
+  min-height: 0;
+  padding: 0 24px;
+  overflow-y: auto;
+}
+
+.dock-planner-edit-modal .dock-modal__actions {
+  flex: none;
+  padding: 16px 24px 20px;
 }
 
 .dock-planner-edit-form label {
@@ -39768,6 +39783,8 @@ textarea.dock-lt-field-input {
 .dock-modal-overlay {
   position: fixed;
   inset: 0;
+  box-sizing: border-box;
+  padding: 12px;
   z-index: 1000;
   display: flex;
   align-items: center;
@@ -41284,6 +41301,8 @@ textarea.dock-lt-field-input {
 .dock-modal-backdrop {
   position: fixed;
   inset: 0;
+  box-sizing: border-box;
+  padding: 12px;
   z-index: 300;
   display: flex;
   align-items: center;
@@ -42334,7 +42353,9 @@ textarea.dock-lt-field-input {
 
 [data-dock-scroll-surface="true"][data-dock-layer-kind="surface"] {
   box-sizing: border-box;
-  max-height: min(100vh, 760px);
+  /* Never taller than the window less its margins, whatever the Dock font size: a taller dialog is
+     centred, so its top (and its close button) would be off screen with no way to scroll there. */
+  max-height: min(calc((100vh - 24px) / var(--dock-layer-zoom, 1)), 760px);
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-gutter: stable;
@@ -42381,6 +42402,15 @@ textarea.dock-lt-field-input {
 .dock-dialog--song-editor[data-dock-scroll-surface="true"] {
   overflow: hidden;
   overscroll-behavior: none;
+}
+
+/* These cover the whole window, so the dialog height limit is not for them. The shared dialog's
+   backdrop carries role="dialog"; limited to 760px it centred its card too high on tall windows. */
+.mce-modal-backdrop[data-dock-scroll-surface="true"][data-dock-layer-kind="surface"],
+.bible-history-screen[data-dock-scroll-surface="true"][data-dock-layer-kind="surface"],
+.dock-dialog--song-editor[data-dock-scroll-surface="true"][data-dock-layer-kind="surface"] {
+  max-height: none;
+  scrollbar-gutter: auto;
 }
 
 /* ── Saved MCE template cards ── */

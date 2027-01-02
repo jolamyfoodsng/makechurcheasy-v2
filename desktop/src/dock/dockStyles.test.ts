@@ -113,4 +113,15 @@ describe("dock shared styles", () => {
     expect(notesEditor).toContain("width: 100%;");
     expect(notesEditorBtn).toContain("flex: 1 1 0;");
   });
+
+  it("keeps every dialog inside the window at any Dock font size", () => {
+    const rule = dockCss.match(/\[data-dock-scroll-surface="true"\]\[data-dock-layer-kind="surface"\] \{[^}]*box-sizing[^}]*\}/)?.[0] ?? "";
+    // The window height is divided by the zoom; plain 100vh pushed the close button off screen at 125%.
+    expect(rule).toContain("max-height: min(calc((100vh - 24px) / var(--dock-layer-zoom, 1)), 760px)");
+    expect(dockCss).toContain("--dock-layer-zoom: var(--dock-font-scale, 1)");
+  });
+
+  it("does not cap the shared dialog's backdrop, which must cover the whole window", () => {
+    expect(dockCss).toMatch(/\.mce-modal-backdrop\[data-dock-scroll-surface="true"\][^}]*max-height: none/);
+  });
 });

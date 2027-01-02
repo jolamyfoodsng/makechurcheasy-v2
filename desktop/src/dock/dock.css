@@ -44357,6 +44357,51 @@ textarea.dock-lt-field-input {
   letter-spacing: 0.04em;
 }
 
+/* Verse / Reference / Position: each opens and closes; a closed one shows its values. */
+.dtb-layout-adjust__section {
+  flex: none;
+  border: 1px solid var(--dock-border, var(--border));
+  border-radius: var(--radius, 4px);
+}
+
+.dtb-layout-adjust__section + .dtb-layout-adjust__section {
+  margin-top: -6px;
+}
+
+.dtb-layout-adjust__section-head {
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  min-height: 36px;
+  padding: 0 10px;
+  border-radius: var(--radius, 4px);
+}
+
+.dtb-layout-adjust__section-head:hover {
+  background: var(--dock-surface-hover, var(--surface-hover));
+}
+
+.dtb-layout-adjust__section-title {
+  flex: none;
+  margin-right: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--dock-text, var(--text-primary));
+}
+
+.dtb-layout-adjust__section-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 6px 10px 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dtb-layout-adjust__section .dtb-collapsible__chevron {
+    transition: none;
+  }
+}
+
 .dtb-layout-adjust__row {
   display: flex;
   align-items: center;

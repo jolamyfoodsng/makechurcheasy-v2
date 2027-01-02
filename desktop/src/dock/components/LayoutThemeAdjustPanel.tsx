@@ -8,7 +8,7 @@
  * theme on the app's Themes page.
  */
 import { uiText } from "../../i18n/uiText";
-import { useMemo, type CSSProperties } from "react";
+import { useId, useMemo, useState, type CSSProperties, type ReactNode } from "react";
 import { useTranslation } from "react-i18next";
 import Icon from "../DockIcon";
 import ThemeLayoutPreview, { SAMPLE_THEME_CONTENT } from "../../themes/layout/ThemeLayoutPreview";
@@ -33,6 +33,7 @@ import {
 import { hasHeading, isHeadingShown } from "../../themes/layout/heading";
 import type { ThemeContent, ThemeLayout } from "../../themes/layout/types";
 import type { DockFullscreenQuickThemeSettings } from "./DockFullscreenThemeQuickSettings";
+import { readNativeDockSetting, writeNativeDockSetting } from "../../services/localDockSettings";
 import { useDockTabLabelMode } from "../useDockTabLabelMode";
 import type { DockTabLabelMode } from "../dockObsClient";
 
@@ -133,6 +134,57 @@ function AdjustSlider({
   );
 }
 
+type AdjustSectionId = "text" | "reference" | "position";
+
+/** Which sections are open; remembered so the panel opens the way the operator left it. */
+const OPEN_SECTIONS_KEY = "dtb-layout-adjust-open-sections";
+const DEFAULT_OPEN_SECTIONS: Record<AdjustSectionId, boolean> = { text: true, reference: false, position: false };
+
+export function readOpenAdjustSections(): Record<AdjustSectionId, boolean> {
+  const saved = readNativeDockSetting<Partial<Record<AdjustSectionId, unknown>>>(OPEN_SECTIONS_KEY);
+  const open = { ...DEFAULT_OPEN_SECTIONS };
+  if (saved && typeof saved === "object") {
+    for (const id of Object.keys(open) as AdjustSectionId[]) {
+      const value = saved[id];
+      if (typeof value === "boolean") open[id] = value;
+    }
+  }
+  return open;
+}
+
+function AdjustSection({
+  title,
+  summary,
+  open,
+  onToggle,
+  children,
+}: {
+  title: string;
+  /** The current values, shown while the section is closed. */
+  summary: string;
+  open: boolean;
+  onToggle: () => void;
+  children: ReactNode;
+}) {
+  const bodyId = useId();
+  return (
+    <div className={`dtb-layout-adjust__section dtb-collapsible${open ? " dtb-collapsible--open" : ""}`}>
+      <button
+        type="button"
+        className="dtb-layout-adjust__section-head dtb-collapsible__head"
+        aria-expanded={open}
+        aria-controls={open ? bodyId : undefined}
+        onClick={onToggle}
+      >
+        <span className="dtb-layout-adjust__section-title">{title}</span>
+        {!open && <span className="dtb-collapsible__summary">{summary}</span>}
+        <Icon name="expand_more" size={16} className="dtb-collapsible__chevron" />
+      </button>
+      {open && <div id={bodyId} className="dtb-layout-adjust__section-body">{children}</div>}
+    </div>
+  );
+}
+
 interface Props {
   themeName: string;
   layout: ThemeLayout;
@@ -200,6 +252,19 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
     right: { label: t("bgPicker.alignRight", "Right"), icon: "format_align_right" },
   };
 
+  const [openSections, setOpenSections] = useState(readOpenAdjustSections);
+  const toggleSection = (id: AdjustSectionId) => {
+    const next = { ...openSections, [id]: !openSections[id] };
+    setOpenSections(next);
+    void writeNativeDockSetting(OPEN_SECTIONS_KEY, next);
+  };
+  const formatPosition = (v: number) =>
+    v === 0 ? t("bgPicker.layoutPositionDefault", "As designed") : `${v < 0 ? "↑" : "↓"} ${Math.abs(v)}px`;
+  const referenceVisible = titleShown || !canToggleTitle;
+  const referenceSummary = referenceVisible
+    ? [formatSize(designSizes.reference)(adjust.layoutRefScale), hasThemeHeading ? alignOptions[headingAlign].label : ""].filter(Boolean).join(" · ")
+    : t("common.off", "Off");
+
   return (
     <div className="dtb-layout-adjust">
       <div className="dtb-layout-adjust__preview" aria-hidden="true">
@@ -211,164 +276,185 @@ export default function LayoutThemeAdjustPanel({ themeName, layout, quickSetting
         <span>{themeName}</span>
       </div>
 
-      <AdjustSlider
-        label={t("bgPicker.layoutTextSize", "Text size")}
-        value={adjust.layoutTextScale}
-        min={LAYOUT_SCALE_MIN}
-        max={LAYOUT_SCALE_MAX}
-        step={5}
-        format={formatSize(designSizes.text)}
-        hint={designSizes.text
-          ? t("bgPicker.layoutTextSizeHint", {
-            size: designSizes.text,
-            defaultValue: "100% is the size set in the theme editor ({{size}} px). Long verses still shrink to fit.",
-          })
-          : undefined}
-        onChange={(v) => set({ layoutTextScale: v })}
-      />
-
-      <AdjustSlider
-        label={t("bgPicker.layoutLineHeight", "Line height")}
-        value={adjust.layoutLineHeight}
-        min={LAYOUT_LINE_MIN}
-        max={LAYOUT_LINE_MAX}
-        step={5}
-        format={(v) => `${v}%`}
-        onChange={(v) => set({ layoutLineHeight: v })}
-      />
-
-      <div className="dtb-icon-segmented dtb-layout-adjust__field dtb-layout-adjust__choice">
-        <div className="dtb-setting-info">
-          <span className="dtb-position-label">{textAlignLabel}</span>
-        </div>
-        <div
-          className="dtb-icon-segmented__options"
-          role="group"
-          aria-label={textAlignLabel}
-          style={{ "--dtb-icon-segment-count": LAYOUT_HEADING_ALIGNS.length } as CSSProperties}
-        >
-          {LAYOUT_HEADING_ALIGNS.map((value) => (
-            <button
-              key={value}
-              type="button"
-              className={`dtb-icon-segmented__button${textAlign === value ? " dtb-icon-segmented__button--active" : ""}`}
-              onClick={() => set({ layoutTextAlign: value })}
-              title={alignOptions[value].label}
-              aria-label={alignOptions[value].label}
-              aria-pressed={textAlign === value}
-            >
-              <Icon name={alignOptions[value].icon} size={15} />
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {canToggleTitle && (
-        <div className="dtb-toggle-field dtb-toggle-field--inline dtb-layout-adjust__toggle">
-          <div className="dtb-toggle-field__copy">
-            <span className="dtb-toggle-field__label">{titleLabel}</span>
-          </div>
-          <button
-            type="button"
-            className={`dtb-toggle${titleShown ? " dtb-toggle--on" : ""}`}
-            onClick={() => set({ layoutShowTitle: !titleShown })}
-            role="switch"
-            aria-checked={titleShown}
-            aria-label={titleLabel}
-          >
-            <span className="dtb-toggle__knob" />
-          </button>
-        </div>
-      )}
-
-      {/* The heading's size and alignment sit with its on / off switch. */}
-      {canToggleTitle && titleShown && canChooseTitleContent && (
-        <div className="dtb-icon-segmented dtb-layout-adjust__field dtb-layout-adjust__choice">
-          <div className="dtb-setting-info">
-            <span className="dtb-position-label">{titleContentLabel}</span>
-          </div>
-          <div
-            className="dtb-icon-segmented__options"
-            role="group"
-            aria-label={titleContentLabel}
-            style={{ "--dtb-icon-segment-count": TITLE_CONTENT_MODES.length } as CSSProperties}
-          >
-            {TITLE_CONTENT_MODES.map((mode) => {
-              const option = labelOptions.find((o) => o.id === mode);
-              const active = titleContentMode === mode;
-              return (
-                <button
-                  key={mode}
-                  type="button"
-                  className={`dtb-icon-segmented__button dtb-layout-adjust__choice-btn${active ? " dtb-icon-segmented__button--active" : ""}`}
-                  onClick={() => setLabelMode(mode)}
-                  title={option?.hint}
-                  aria-pressed={active}
-                >
-                  {option?.label ?? mode}
-                </button>
-              );
-            })}
-          </div>
-        </div>
-      )}
-
-      {(titleShown || !canToggleTitle) && (
+      <AdjustSection
+        title={isBible ? t("bgPicker.verse", "Verse") : t("bgPicker.text", "Text")}
+        summary={`${formatSize(designSizes.text)(adjust.layoutTextScale)} · ${alignOptions[textAlign].label}`}
+        open={openSections.text}
+        onToggle={() => toggleSection("text")}
+      >
         <AdjustSlider
-          label={referenceLabel}
-          value={adjust.layoutRefScale}
+          label={t("bgPicker.layoutTextSize", "Text size")}
+          value={adjust.layoutTextScale}
           min={LAYOUT_SCALE_MIN}
           max={LAYOUT_SCALE_MAX}
           step={5}
-          format={formatSize(designSizes.reference)}
-          hint={designSizes.reference
-            ? t("bgPicker.layoutRefSizeHint", {
-              size: designSizes.reference,
-              defaultValue: "100% is the size set in the theme editor ({{size}} px).",
+          format={formatSize(designSizes.text)}
+          hint={designSizes.text
+            ? t("bgPicker.layoutTextSizeHint", {
+              size: designSizes.text,
+              defaultValue: "100% is the size set in the theme editor ({{size}} px). Long verses still shrink to fit.",
             })
             : undefined}
-          onChange={(v) => set({ layoutRefScale: v })}
+          onChange={(v) => set({ layoutTextScale: v })}
         />
-      )}
 
-      {hasThemeHeading && (titleShown || !canToggleTitle) && (
+        <AdjustSlider
+          label={t("bgPicker.layoutLineHeight", "Line height")}
+          value={adjust.layoutLineHeight}
+          min={LAYOUT_LINE_MIN}
+          max={LAYOUT_LINE_MAX}
+          step={5}
+          format={(v) => `${v}%`}
+          onChange={(v) => set({ layoutLineHeight: v })}
+        />
+
         <div className="dtb-icon-segmented dtb-layout-adjust__field dtb-layout-adjust__choice">
           <div className="dtb-setting-info">
-            <span className="dtb-position-label">{alignLabel}</span>
+            <span className="dtb-position-label">{textAlignLabel}</span>
           </div>
           <div
             className="dtb-icon-segmented__options"
             role="group"
-            aria-label={alignLabel}
+            aria-label={textAlignLabel}
             style={{ "--dtb-icon-segment-count": LAYOUT_HEADING_ALIGNS.length } as CSSProperties}
           >
             {LAYOUT_HEADING_ALIGNS.map((value) => (
               <button
                 key={value}
                 type="button"
-                className={`dtb-icon-segmented__button${headingAlign === value ? " dtb-icon-segmented__button--active" : ""}`}
-                onClick={() => set({ layoutHeadingAlign: value })}
+                className={`dtb-icon-segmented__button${textAlign === value ? " dtb-icon-segmented__button--active" : ""}`}
+                onClick={() => set({ layoutTextAlign: value })}
                 title={alignOptions[value].label}
                 aria-label={alignOptions[value].label}
-                aria-pressed={headingAlign === value}
+                aria-pressed={textAlign === value}
               >
                 <Icon name={alignOptions[value].icon} size={15} />
               </button>
             ))}
           </div>
         </div>
-      )}
+      </AdjustSection>
+
+      <AdjustSection
+        title={isBible ? t("bgPicker.reference", "Reference") : t("bgPicker.title", "Title")}
+        summary={referenceSummary}
+        open={openSections.reference}
+        onToggle={() => toggleSection("reference")}
+      >
+        {canToggleTitle && (
+          <div className="dtb-toggle-field dtb-toggle-field--inline dtb-layout-adjust__toggle">
+            <div className="dtb-toggle-field__copy">
+              <span className="dtb-toggle-field__label">{titleLabel}</span>
+            </div>
+            <button
+              type="button"
+              className={`dtb-toggle${titleShown ? " dtb-toggle--on" : ""}`}
+              onClick={() => set({ layoutShowTitle: !titleShown })}
+              role="switch"
+              aria-checked={titleShown}
+              aria-label={titleLabel}
+            >
+              <span className="dtb-toggle__knob" />
+            </button>
+          </div>
+        )}
+
+        {/* The heading's size and alignment sit with its on / off switch. */}
+        {canToggleTitle && titleShown && canChooseTitleContent && (
+          <div className="dtb-icon-segmented dtb-layout-adjust__field dtb-layout-adjust__choice">
+            <div className="dtb-setting-info">
+              <span className="dtb-position-label">{titleContentLabel}</span>
+            </div>
+            <div
+              className="dtb-icon-segmented__options"
+              role="group"
+              aria-label={titleContentLabel}
+              style={{ "--dtb-icon-segment-count": TITLE_CONTENT_MODES.length } as CSSProperties}
+            >
+              {TITLE_CONTENT_MODES.map((mode) => {
+                const option = labelOptions.find((o) => o.id === mode);
+                const active = titleContentMode === mode;
+                return (
+                  <button
+                    key={mode}
+                    type="button"
+                    className={`dtb-icon-segmented__button dtb-layout-adjust__choice-btn${active ? " dtb-icon-segmented__button--active" : ""}`}
+                    onClick={() => setLabelMode(mode)}
+                    title={option?.hint}
+                    aria-pressed={active}
+                  >
+                    {option?.label ?? mode}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
+        {referenceVisible && (
+          <AdjustSlider
+            label={referenceLabel}
+            value={adjust.layoutRefScale}
+            min={LAYOUT_SCALE_MIN}
+            max={LAYOUT_SCALE_MAX}
+            step={5}
+            format={formatSize(designSizes.reference)}
+            hint={designSizes.reference
+              ? t("bgPicker.layoutRefSizeHint", {
+                size: designSizes.reference,
+                defaultValue: "100% is the size set in the theme editor ({{size}} px).",
+              })
+              : undefined}
+            onChange={(v) => set({ layoutRefScale: v })}
+          />
+        )}
+
+        {hasThemeHeading && referenceVisible && (
+          <div className="dtb-icon-segmented dtb-layout-adjust__field dtb-layout-adjust__choice">
+            <div className="dtb-setting-info">
+              <span className="dtb-position-label">{alignLabel}</span>
+            </div>
+            <div
+              className="dtb-icon-segmented__options"
+              role="group"
+              aria-label={alignLabel}
+              style={{ "--dtb-icon-segment-count": LAYOUT_HEADING_ALIGNS.length } as CSSProperties}
+            >
+              {LAYOUT_HEADING_ALIGNS.map((value) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={`dtb-icon-segmented__button${headingAlign === value ? " dtb-icon-segmented__button--active" : ""}`}
+                  onClick={() => set({ layoutHeadingAlign: value })}
+                  title={alignOptions[value].label}
+                  aria-label={alignOptions[value].label}
+                  aria-pressed={headingAlign === value}
+                >
+                  <Icon name={alignOptions[value].icon} size={15} />
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </AdjustSection>
 
       {isLowerThird && (
-        <AdjustSlider
-          label={t("bgPicker.layoutPosition", "Move up / down")}
-          value={adjust.layoutOffsetY}
-          min={LAYOUT_OFFSET_MIN}
-          max={LAYOUT_OFFSET_MAX}
-          step={4}
-          format={(v) => (v === 0 ? t("bgPicker.layoutPositionDefault", "As designed") : `${v < 0 ? "↑" : "↓"} ${Math.abs(v)}px`)}
-          onChange={(v) => set({ layoutOffsetY: v })}
-        />
+        <AdjustSection
+          title={t("bgPicker.position", "Position")}
+          summary={formatPosition(adjust.layoutOffsetY)}
+          open={openSections.position}
+          onToggle={() => toggleSection("position")}
+        >
+          <AdjustSlider
+            label={t("bgPicker.layoutPosition", "Move up / down")}
+            value={adjust.layoutOffsetY}
+            min={LAYOUT_OFFSET_MIN}
+            max={LAYOUT_OFFSET_MAX}
+            step={4}
+            format={formatPosition}
+            onChange={(v) => set({ layoutOffsetY: v })}
+          />
+        </AdjustSection>
       )}
     </div>
   );

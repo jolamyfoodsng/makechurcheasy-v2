@@ -31025,13 +31025,37 @@ body.dock-modal-open {
 
 .dtb-theme-section__grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  /* Full-height tiles: a long list used to squash every row and cut the names off. */
+  grid-auto-rows: max-content;
   gap: 4px;
-  /* About two and a half rows, then scroll — the full list (30+ themes) was very long. */
-  max-height: 210px;
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  padding-right: 2px;
+  /* Two rows at a time; the rest is a scroll away. */
+  max-height: 158px;
+  overflow-y: scroll;
+  padding-right: 6px;
+  /* "auto" lets the bar below be drawn; the panel's thin, self-hiding one is inherited otherwise. */
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}
+
+/* Always visible, and wide enough to grab. */
+.dtb-theme-section__grid::-webkit-scrollbar {
+  width: 10px;
+}
+
+.dtb-theme-section__grid::-webkit-scrollbar-track {
+  background: var(--dock-input-bg);
+  border-radius: 5px;
+}
+
+.dtb-theme-section__grid::-webkit-scrollbar-thumb {
+  min-height: 32px;
+  background: var(--dock-text-dim);
+  border-radius: 5px;
+}
+
+.dtb-theme-section__grid::-webkit-scrollbar-thumb:hover {
+  background: var(--dock-text);
 }
 
 .dtb-theme-section__search {
@@ -44527,11 +44551,6 @@ textarea.dock-lt-field-input {
   width: 30px;
   height: 30px;
   min-height: 30px;
-}
-
-/* The theme list gets the room the chrome gave back. */
-.dtb-studio__modal--picker .dtb-theme-section__grid {
-  max-height: clamp(150px, 36vh, 300px);
 }
 
 .dtb-studio__modal--picker .dtb-theme-section__item {

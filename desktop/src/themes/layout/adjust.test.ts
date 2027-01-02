@@ -158,6 +158,24 @@ describe("layout backdrop (Dock background for full-screen layer themes)", () =>
     expect(out.layers[0].style.fill).toBe("#123456");
   });
 
+  it("Colour drops the pill behind the reference, so white words never sit on a white pill", () => {
+    const PILL: ThemeLayout = {
+      version: 1,
+      format: "fullscreen",
+      swap: "content",
+      layers: [
+        { id: "reference", name: "Reference", type: "text", content: "{reference}", anchor: "top-center", x: 960, y: 112, w: 1200, h: "auto", style: { hug: true, fill: "#ffffff", radius: 999, padding: [12, 34, 12, 34], fontSize: 38, color: "#2b0f5c", maxLines: 1 }, ...anim },
+        { id: "verse", name: "Verse", type: "text", content: "{text}", anchor: "top-center", x: 960, y: 220, w: 1800, h: 688, style: { fontSize: 93 }, ...anim },
+      ],
+    };
+    const out = applyLayoutAdjust(PILL, { backgroundType: "color", backgroundColor: "#000000", backgroundColorEnd: "#141d40" });
+    const reference = out.layers.find((l) => l.id === "reference")!;
+    expect(reference.hidden).toBeUndefined();
+    expect(reference.style.color).toBe("#ffffff");
+    expect(reference.style.fill).toBeUndefined();
+    expect(reference.style.padding).toBeUndefined();
+  });
+
   it("darkness sits right above the theme's own background, below the rest", () => {
     const out = applyLayoutAdjust(FS, { layoutBackdropDarkness: 40 });
     expect(out.layers.map((l) => l.id)).toEqual(["bg", "mce-backdrop-dim", "glow", "verse"]);

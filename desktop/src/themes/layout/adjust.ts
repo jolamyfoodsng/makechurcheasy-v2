@@ -370,7 +370,23 @@ function plainColourLayers(layers: ThemeLayer[], format: ThemeLayout["format"], 
     }
     if (!hasTokens(l.content)) return { ...l, hidden: true }; // fixed text such as a logo name
     if (mergedAway.has(l.id)) return { ...l, hidden: true }; // folded into the single reference line
-    const base: ThemeLayer["style"] = { ...l.style, align: "center", color: ink, verseNumberColor: ink };
+    // The words' own pill / box goes too: it was coloured for the theme's ink, so the new ink could
+    // vanish on it (white on a white pill), and it is taller than the row kept for a heading.
+    const base: ThemeLayer["style"] = {
+      ...l.style,
+      align: "center",
+      color: ink,
+      verseNumberColor: ink,
+      fill: undefined,
+      gradient: undefined,
+      backdropBlur: undefined,
+      borderWidth: undefined,
+      shadow: undefined,
+      clipPath: undefined,
+      padding: undefined,
+      lineFill: undefined,
+      lineFillPadding: undefined,
+    };
     // Follow the text: no strip or screen colour, each line carries its own colour capped to the words.
     if (b.fitText) {
       base.lineFill = b.color;

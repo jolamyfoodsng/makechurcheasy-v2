@@ -1,5 +1,6 @@
 import { useTranslations } from "next-intl";
 import type { Metadata } from "next";
+import { socialPreview } from "@/lib/social-preview";
 import { MarketingFooter, MarketingHeader } from "../marketing-shell";
 import shared from "../homepage.module.css";
 import PricingContent from "./PricingContent";
@@ -16,13 +17,13 @@ export const metadata: Metadata = {
     description,
     type: "website",
     url: "/pricing",
-    images: [{ url: "/og-image.jpg?v=3", width: 1376, height: 768, alt: "MakeChurchEazy Pricing Plans" }],
+    images: [socialPreview],
   },
   twitter: {
     card: "summary_large_image",
     title,
     description,
-    images: ["/og-image.jpg?v=3"],
+    images: [socialPreview],
   },
 };
 

@@ -1,6 +1,6 @@
 /** Shared promotional artwork for public link previews. */
 export const socialPreview = {
-  url: "/social/mce-service-inside-obs-v3.png?v=5",
+  url: "/social/mce-service-inside-obs-v3.png?v=6",
   width: 1731,
   height: 909,
   alt: "MakeChurchEazy — Your entire service. Inside OBS. Bible verses, worship lyrics and media. One workspace. Less setup.",

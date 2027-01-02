@@ -6324,7 +6324,7 @@ body.dock-modal-open {
   inset: 0;
   /* The Dock is zoomed by --dock-font-scale, so viewport units have to be divided
      by it or the menu renders taller than the window and its last row is cut off. */
-  height: calc(100dvh / var(--dock-font-scale, 1));
+  height: calc(100vh / var(--dock-font-scale, 1));
   min-height: calc(100vh / var(--dock-font-scale, 1));
   z-index: 500;
   background: color-mix(in srgb, #000 40%, transparent);
@@ -6356,9 +6356,9 @@ body.dock-modal-open {
 .dock-sidebar {
   width: 240px;
   max-width: calc(80vw / var(--dock-font-scale, 1));
-  height: calc(100dvh / var(--dock-font-scale, 1));
+  height: calc(100vh / var(--dock-font-scale, 1));
   min-height: 100%;
-  max-height: calc(100dvh / var(--dock-font-scale, 1));
+  max-height: calc(100vh / var(--dock-font-scale, 1));
   box-sizing: border-box;
   /* Solid even when Glass is on: a menu you can read the page through is not a menu. */
   background: var(--dock-surface-solid, var(--dock-surface, var(--surface)));
@@ -19042,12 +19042,8 @@ body.dock-modal-open {
      card horizontally without shrinking its viewport-driven height. */
   --dtb-studio-height: min(calc(80vh / var(--dock-font-scale, 1)),
       calc((100vh - 32px) / var(--dock-font-scale, 1)));
-  --dtb-studio-height: min(calc(80dvh / var(--dock-font-scale, 1)),
-      calc((100dvh - 32px) / var(--dock-font-scale, 1)));
   --dtb-studio-width: min(var(--dtb-studio-height),
       calc((100vw - 32px) / var(--dock-font-scale, 1)));
-  --dtb-studio-width: min(var(--dtb-studio-height),
-      calc((100dvw - 32px) / var(--dock-font-scale, 1)));
   width: var(--dtb-studio-width);
   max-width: none;
   height: var(--dtb-studio-height);
@@ -19066,7 +19062,6 @@ body.dock-modal-open {
    small-screen guard so the modal still fits beside the backdrop padding. */
 .dtb-studio__modal--picker {
   --dtb-studio-width: min(460px, calc((100vw - 20px) / var(--dock-font-scale, 1)));
-  --dtb-studio-width: min(460px, calc((100dvw - 20px) / var(--dock-font-scale, 1)));
   width: var(--dtb-studio-width);
   max-width: 460px;
 }
@@ -42623,8 +42618,8 @@ textarea.dock-lt-field-input {
   border-radius: var(--radius-lg);
   box-shadow: 0 20px 50px rgba(0, 0, 0, 0.6);
   height: auto !important;
-  max-height: min(88dvh, calc((100dvh - 24px) / var(--dock-font-scale, 1))) !important;
-  width: min(390px, calc((100dvw - 20px) / var(--dock-font-scale, 1))) !important;
+  max-height: min(88vh, calc((100vh - 24px) / var(--dock-font-scale, 1))) !important;
+  width: min(390px, calc((100vw - 20px) / var(--dock-font-scale, 1))) !important;
   max-width: 390px !important;
   display: flex !important;
   flex-direction: column !important;
@@ -42632,7 +42627,7 @@ textarea.dock-lt-field-input {
 
 .dtb-studio__modal--picker .dtb-studio__settings-view--picker {
   flex: 0 1 auto !important;
-  max-height: calc(88dvh - 200px) !important;
+  max-height: calc(88vh - 200px) !important;
   overflow-y: auto !important;
   overflow-x: hidden !important;
 }
@@ -44339,6 +44334,7 @@ textarea.dock-lt-field-input {
   padding: 4px 2px 12px;
 }
 
+/* Scrolls with the controls: pinned, it covered them on laptops and with a large Dock font. */
 .dtb-layout-adjust__preview {
   position: relative;
   flex: none;
@@ -44348,17 +44344,6 @@ textarea.dock-lt-field-input {
   overflow: hidden;
   background: linear-gradient(135deg, #273246 0%, #10151f 100%);
   border: 1px solid rgba(255, 255, 255, 0.08);
-}
-
-/* Only tall windows pin the preview while the sizes below it are changed. On a laptop, or
-   with a large Dock font size, a pinned preview fills the scroll area and hides the controls,
-   so the panel looks like it cannot scroll. */
-@media (min-height: 900px) {
-  .dtb-layout-adjust__preview {
-    position: sticky;
-    top: 0;
-    z-index: 2;
-  }
 }
 
 .dtb-layout-adjust__theme {
@@ -44392,12 +44377,14 @@ textarea.dock-lt-field-input {
    Vite-bundled dock.css, so it ships in the installed build with nothing extra to copy.
    =================================================================== */
 .dtb-studio__modal--picker {
-  width: min(360px, calc((100dvw - 16px) / var(--dock-font-scale, 1))) !important;
+  width: min(360px, calc((100vw - 16px) / var(--dock-font-scale, 1))) !important;
   max-width: 360px !important;
-  max-height: min(92dvh, calc((100dvh - 16px) / var(--dock-font-scale, 1))) !important;
+  max-height: min(92vh, calc((100vh - 16px) / var(--dock-font-scale, 1))) !important;
 }
 
-/* One scroll area only: the settings list. */
+/* One scroll area only: the settings list. Sizes here use vh / vw, never dvh / dvw: older OBS
+   versions ship a browser without those units, drop the whole limit, and the window runs off
+   the screen with nothing to scroll. */
 .dtb-studio__modal--picker .dtb-studio__settings-view--picker {
   max-height: none !important;
   overflow: hidden !important;
@@ -44499,7 +44486,7 @@ textarea.dock-lt-field-input {
 
 /* The theme list gets the room the chrome gave back. */
 .dtb-studio__modal--picker .dtb-theme-section__grid {
-  max-height: clamp(150px, 36dvh, 300px);
+  max-height: clamp(150px, 36vh, 300px);
 }
 
 .dtb-studio__modal--picker .dtb-theme-section__item {

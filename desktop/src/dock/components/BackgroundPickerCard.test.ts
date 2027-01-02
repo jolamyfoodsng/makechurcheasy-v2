@@ -273,8 +273,8 @@ describe("Background picker layout", () => {
     expect(dockCssSource).toContain('.dtb-studio__settings-view--picker {\n  overflow: hidden;\n}');
     expect(dockCssSource).toContain('align-items: center;\n  justify-content: center;');
     expect(dockCssSource).toContain('padding: 16px;\n  animation: dtb-studio-fadeIn');
-    expect(dockCssSource).toContain('calc(80dvh / var(--dock-font-scale, 1))');
-    expect(dockCssSource).toContain('calc((100dvh - 32px) / var(--dock-font-scale, 1))');
+    expect(dockCssSource).toContain('calc(80vh / var(--dock-font-scale, 1))');
+    expect(dockCssSource).toContain('calc((100vh - 32px) / var(--dock-font-scale, 1))');
     expect(dockCssSource).toContain('--dtb-studio-height: min(');
     expect(dockCssSource).toContain('--dtb-studio-width: min(');
     expect(dockCssSource).toContain('width: var(--dtb-studio-width);\n  max-width: none;\n  height: var(--dtb-studio-height);');
@@ -292,10 +292,13 @@ describe("Background picker layout", () => {
     expect(dockCssSource).toContain('overflow-y: auto;');
   });
 
-  it("only pins the Size preview on tall windows, so it cannot cover the controls on a laptop", () => {
+  it("scrolls the Size preview with the controls, so it cannot cover them", () => {
     expect(dockCssSource).toContain('.dtb-layout-adjust__preview {\n  position: relative;');
-    expect(dockCssSource).toContain('@media (min-height: 900px) {\n  .dtb-layout-adjust__preview {\n    position: sticky;');
-    expect(dockCssSource.match(/\.dtb-layout-adjust__preview \{[^}]*position: sticky/g)).toHaveLength(1);
+    expect(dockCssSource).not.toMatch(/\.dtb-layout-adjust__preview \{[^}]*position: sticky/);
+  });
+
+  it("never sizes the Dock with dvh / dvw, which older OBS browsers ignore", () => {
+    expect(dockCssSource).not.toMatch(/\d(?:dvh|dvw)\b/);
   });
 
   it("keeps Bible and Reference subtabs horizontal on short cards", () => {

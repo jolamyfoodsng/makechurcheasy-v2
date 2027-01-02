@@ -56,7 +56,7 @@ export default function CountdownStylePicker({ onPick, onClose, designLimit }: P
             <X size={18} />
           </button>
         </div>
-        <div style={{ overflowY: "auto", padding: 20, display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
+        <div style={{ overflowY: "auto", padding: 20, display: "grid", gridAutoRows: "max-content", gridTemplateColumns: "repeat(auto-fill, minmax(260px, 1fr))", gap: 16 }}>
           {openFirst(COUNTDOWN_PRESETS, isLocked).map((preset) => (
             <button
               key={preset.id}

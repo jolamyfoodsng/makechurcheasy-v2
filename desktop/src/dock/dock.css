@@ -5098,6 +5098,7 @@ body.dock-modal-open {
 
 .dock-theme-grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   max-height: 180px;
@@ -8467,6 +8468,7 @@ body.dock-modal-open {
   max-height: 230px;
   overflow: auto;
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   padding: 8px;
@@ -10523,6 +10525,7 @@ body.dock-modal-open {
 
 .dock-worship-browser__grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(3, 1fr);
   gap: 8px;
   padding: 0 16px 16px;
@@ -12988,6 +12991,7 @@ body.dock-modal-open {
   overflow-y: auto;
   margin-bottom: 4px;
   padding-right: 2px;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
 }
 
 @media (max-width: 280px) {
@@ -13034,6 +13038,7 @@ body.dock-modal-open {
   max-height: 190px;
   overflow-y: auto;
   padding-right: 2px;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
 }
 
 @media (max-width: 280px) {
@@ -14393,6 +14398,7 @@ body.dock-modal-open {
 
 .dock-media-list {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
   gap: 12px;
   animation: dock-media-list-enter 0.18s ease-out both;
@@ -17689,6 +17695,7 @@ body.dock-modal-open {
   max-height: 200px;
   overflow: auto;
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   padding: 8px;
@@ -18682,6 +18689,7 @@ body.dock-modal-open {
   max-height: 200px;
   overflow: auto;
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 4px;
   padding: 8px;
@@ -26830,6 +26838,7 @@ body.dock-modal-open {
 /* Image Grid */
 .dock-overlay-bg-image-grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(3, 1fr);
   gap: 4px;
   max-height: 160px;
@@ -26865,6 +26874,7 @@ body.dock-modal-open {
 /* Pattern Grid */
 .dock-overlay-bg-pattern-grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   max-height: 200px;
@@ -35019,6 +35029,7 @@ body.dock-modal-open {
 
 .dock-mv-bg-editor__library-grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
   max-height: min(34vh, 300px);
@@ -35151,6 +35162,7 @@ body.dock-modal-open {
 
 .dock-mv-bg-editor__visual-grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   gap: 7px;
   max-height: min(43vh, 360px);
   overflow-y: auto;
@@ -39541,6 +39553,7 @@ textarea.dock-lt-field-input {
 /* ── Library grid ── */
 .dtb-image-picker__library-grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(4, 1fr);
   gap: 4px;
   overflow-y: auto;
@@ -40282,6 +40295,7 @@ textarea.dock-lt-field-input {
 
 .dock-animation-grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(auto-fill, minmax(min(130px, 100%), 1fr));
   gap: 8px;
   min-width: 0;

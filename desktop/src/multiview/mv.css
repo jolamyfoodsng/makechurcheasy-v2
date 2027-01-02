@@ -7463,6 +7463,7 @@ html.mv-high-contrast :focus-visible {
 /* Template grid */
 .mv-golive-grid {
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
   gap: 10px;
   padding: 12px 20px;

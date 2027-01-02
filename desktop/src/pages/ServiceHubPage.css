@@ -348,6 +348,7 @@
   min-height: 0;
   overflow: auto;
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   gap: 14px;
   align-content: start;
 }

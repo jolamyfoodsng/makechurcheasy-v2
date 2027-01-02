@@ -1363,6 +1363,7 @@
   overflow-y: auto;
   margin-top: 16px;
   display: grid;
+  grid-auto-rows: max-content; /* long lists scroll instead of squashing the tiles */
   grid-template-columns: 1fr 1fr;
   gap: 10px;
   align-content: start;

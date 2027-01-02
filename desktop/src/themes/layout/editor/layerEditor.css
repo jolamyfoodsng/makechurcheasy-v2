@@ -139,7 +139,7 @@
   background: color-mix(in srgb, var(--tc-primary, #6366f1) 28%, transparent); color: var(--tc-on-surface, #e6e9f0);
 }
 .le-check { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--tc-on-surface, #e6e9f0); cursor: pointer; }
-.le-media-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; }
+.le-media-grid { display: grid; grid-auto-rows: max-content; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 220px; overflow-y: auto; }
 .le-media {
   display: flex; flex-direction: column; gap: 3px; padding: 3px; border-radius: var(--radius, 4px); cursor: pointer; text-align: left;
   border: 1px solid var(--tc-outline-variant, #2a3242); background: transparent; color: var(--tc-on-surface-dim, #9aa3b5); font-size: 10px;

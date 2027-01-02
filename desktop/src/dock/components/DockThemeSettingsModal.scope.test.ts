@@ -6,7 +6,7 @@ vi.mock("../../services/localDockSettings", () => ({
   writeNativeDockSetting: async (key: string, value: unknown) => { store.set(key, value); },
 }));
 
-import { readSavedSyncScope } from "./DockThemeSettingsModal";
+import { readSavedSyncScope, readSyncPanelOpen } from "./DockThemeSettingsModal";
 
 describe("Apply changes to: reopens on the last saved choice", () => {
   beforeEach(() => store.clear());
@@ -35,5 +35,15 @@ describe("Apply changes to: reopens on the last saved choice", () => {
   it("does not carry over the All that older versions saved by default", () => {
     store.set("dtb-theme-sync-scope", { mode: "all" });
     expect(readSavedSyncScope().mode).toBe("current");
+  });
+});
+
+describe("Apply changes to: the box opens and closes", () => {
+  beforeEach(() => store.clear());
+
+  it("starts closed and remembers being opened", () => {
+    expect(readSyncPanelOpen()).toBe(false);
+    store.set("dtb-theme-sync-panel-open", true);
+    expect(readSyncPanelOpen()).toBe(true);
   });
 });

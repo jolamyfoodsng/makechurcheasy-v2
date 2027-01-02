@@ -21,6 +21,13 @@ const SYNC_SCOPE_SETTING_KEY = "dtb-theme-sync-scope-v2";
  */
 const LEGACY_SYNC_SCOPE_SETTING_KEY = "dtb-theme-sync-scope";
 
+/** Whether the "Apply changes to" box is open. Closed until the operator opens it; it shows the choice either way. */
+const SYNC_PANEL_OPEN_KEY = "dtb-theme-sync-panel-open";
+
+export function readSyncPanelOpen(): boolean {
+  return readNativeDockSetting<unknown>(SYNC_PANEL_OPEN_KEY) === true;
+}
+
 type SyncScopeMode = "current" | "all" | "custom";
 interface SavedSyncScope {
   mode: SyncScopeMode;
@@ -233,6 +240,13 @@ export default function DockThemeSettingsModal({
 
   const [syncScopeMode, setSyncScopeMode] = useState<"current" | "all" | "custom">("current");
   const [isSyncDropdownOpen, setIsSyncDropdownOpen] = useState(false);
+  const [syncPanelOpen, setSyncPanelOpen] = useState(readSyncPanelOpen);
+  const toggleSyncPanel = () => {
+    const next = !syncPanelOpen;
+    setSyncPanelOpen(next);
+    setIsSyncDropdownOpen(false);
+    void writeNativeDockSetting(SYNC_PANEL_OPEN_KEY, next);
+  };
   const syncDropdownRef = useRef<HTMLDivElement | null>(null);
 
   const [syncTabs, setSyncTabs] = useState<Record<DockThemeScope, boolean>>({
@@ -286,6 +300,7 @@ export default function DockThemeSettingsModal({
       setSyncScopeMode(saved.mode);
       setSyncTabs(saved.tabs);
       setSyncModes(saved.modes);
+      setSyncPanelOpen(readSyncPanelOpen());
     }
   }, [currentMode, currentTab, referenceFormat, referenceVersionVisible, view, quickSettings, selectedThemeId]);
 
@@ -498,6 +513,19 @@ export default function DockThemeSettingsModal({
   });
 
   /* ── Render ── */
+  /** What the closed "Apply changes to" box says; Custom lists its tabs and scenes. */
+  const syncScopeSummary = syncScopeMode === "all"
+    ? t("dock.allTabsScenes", "All Tabs & Scenes")
+    : syncScopeMode === "current"
+      ? t("dock.currentOnly", "Current Only")
+      : [
+        syncTabs.bible && t("dock.bible", "Bible"),
+        syncTabs.worship && t("dock.worship", "Worship"),
+        syncTabs.notes && t("dock.notes", "Notes"),
+        syncModes.fullscreen && t("dock.fullScreen", "Full Screen"),
+        syncModes["lower-third"] && t("dock.lowerThird", "Lower-Third"),
+      ].filter(Boolean).join(", ") || t("dock.customScope", "Custom…");
+
   return (
     <div className="dtb-studio">
       {externalIsOpen === undefined && (
@@ -604,19 +632,23 @@ export default function DockThemeSettingsModal({
               <div className="dtb-studio__footer">
                 {/* ── Cross-Tab & Cross-Scene Theme Sync Panel ── */}
                 <div className="dtb-studio__sync-panel" ref={syncDropdownRef}>
-                  <div className="dtb-studio__sync-header">
-                    <div className="dtb-studio__sync-title-group">
-                      <div className="dtb-studio__sync-title">
-                        <Icon name="sync" size={15} />
-                        <span>{t("dock.applyThemeTo", "Apply changes to:")}</span>
-                      </div>
-                      <div className="dtb-studio__sync-subtitle">
-                        {t("dock.applyThemeSubtitle", "Choose where these theme settings should apply.")}
-                      </div>
-                    </div>
+                  <button
+                    type="button"
+                    className={`dtb-studio__sync-header dtb-collapsible__head dtb-collapsible${syncPanelOpen ? " dtb-collapsible--open" : ""}`}
+                    aria-expanded={syncPanelOpen}
+                    aria-controls={syncPanelOpen ? "dtb-sync-panel-body" : undefined}
+                    onClick={toggleSyncPanel}
+                  >
+                    <span className="dtb-studio__sync-title">
+                      <Icon name="sync" size={15} />
+                      <span>{t("dock.applyThemeTo", "Apply changes to:")}</span>
+                    </span>
+                    {!syncPanelOpen && <span className="dtb-collapsible__summary" title={syncScopeSummary}>{syncScopeSummary}</span>}
+                    <Icon name="expand_more" size={16} className="dtb-collapsible__chevron" />
+                  </button>
 
-                  </div>
-
+                  {syncPanelOpen && (
+                  <div id="dtb-sync-panel-body" className="dtb-studio__sync-body">
                   {/* Custom Designed Dropdown */}
                   <div className="dtb-studio__sync-dropdown-container">
                     <button
@@ -850,6 +882,8 @@ export default function DockThemeSettingsModal({
                         </div>
                       </div>
                     </div>
+                  )}
+                  </div>
                   )}
                 </div>
 

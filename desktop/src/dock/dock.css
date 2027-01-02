@@ -43488,12 +43488,6 @@ textarea.dock-lt-field-input {
   gap: 8px;
 }
 
-.dtb-studio__sync-title-group {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
 .dtb-studio__sync-title {
   display: flex;
   align-items: center;
@@ -43509,12 +43503,6 @@ textarea.dock-lt-field-input {
   color: var(--qs-accent);
   font-size: 16px;
   flex-shrink: 0;
-}
-
-.dtb-studio__sync-subtitle {
-  font-size: 11px;
-  color: var(--qs-text-muted, var(--dock-text-muted));
-  line-height: 1.25;
 }
 
 .dtb-studio__sync-info-icon {
@@ -44583,6 +44571,18 @@ textarea.dock-lt-field-input {
 
 .dtb-studio__modal--picker .dtb-studio__sync-header {
   align-items: center;
+  min-height: 20px;
+}
+
+.dtb-studio__sync-header .dtb-studio__sync-title {
+  flex: none;
+  margin-right: auto;
+}
+
+.dtb-studio__sync-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .dtb-studio__modal--picker .dtb-studio__sync-title {
@@ -44590,9 +44590,8 @@ textarea.dock-lt-field-input {
   gap: 6px;
 }
 
-/* The dropdown already says "All Tabs & Scenes" / "Current Tab & Scene", so the explaining lines
-   under the title and under the dropdown only repeat it. (The custom tab/scene chips stay.) */
-.dtb-studio__modal--picker .dtb-studio__sync-subtitle,
+/* The dropdown already says "All Tabs & Scenes" / "Current Tab & Scene", so the explaining
+   line under it only repeats it. (The custom tab/scene chips stay.) */
 .dtb-studio__modal--picker .dtb-studio__sync-hint {
   display: none;
 }
@@ -44649,12 +44648,6 @@ textarea.dock-lt-field-input {
   .dtb-studio__modal--picker .dtb-bg-picker__layout--compact .dtb-bg-picker__tab {
     min-height: 28px !important;
     height: 28px !important;
-  }
-}
-
-@media (max-height: 680px) {
-  .dtb-studio__modal--picker .dtb-studio__sync-header {
-    display: none;
   }
 }
 

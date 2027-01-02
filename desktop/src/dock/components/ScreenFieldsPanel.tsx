@@ -7,14 +7,47 @@ import { useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { packetWords, type LiveWords } from "../../multiview/screens/livePacket";
 import {
-  CUSTOM_FIELDS_KEY, customFieldId, FIELD_VALUES_KEY, fieldsOnScreen, loadCustomFields, loadFieldWords, missingFields, publishLyricPart, saveFieldWords,
+  CUSTOM_FIELDS_KEY, customFieldId, FIELD_VALUES_KEY, fieldsOnScreen, loadCustomFields, loadFieldWords, missingFields, publishCountdown, publishLyricPart, saveFieldWords, startingWords,
   type CustomField,
 } from "../../multiview/screens/screenFields";
-import type { MultiviewScreen } from "../../multiview/screens/screenModel";
+import { countdownText } from "../../multiview/screens/screenMotion";
+import type { MultiviewScreen, TextItem } from "../../multiview/screens/screenModel";
 import { lyricParts, splitsLyrics } from "../../multiview/screens/screenWords";
 import { reloadNativeDockSettings } from "../../services/localDockSettings";
 import DockIcon from "../DockIcon";
 import { overlayBridge } from "../dockOverlayBridge";
+
+/** Starts a countdown again, or puts it back to its full length. It also starts by itself when the screen goes live. */
+function CountdownControl({ item }: { item: TextItem }) {
+  const { t } = useTranslation();
+  const [minutes, setMinutes] = useState(String(item.countdown!.minutes));
+  const [end, setEnd] = useState<number | null>(null);
+  const [now, setNow] = useState(0);
+  const length = Math.min(180, Math.max(0, Number(minutes) || 0));
+
+  useEffect(() => {
+    if (!end) return;
+    setNow(Date.now());
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [end]);
+
+  const go = (next: number | null) => { setEnd(next); publishCountdown(item.id, length, next ?? undefined); };
+  return (
+    <form className="dock-mv-fields" onSubmit={(event) => { event.preventDefault(); go(Date.now() + length * 60_000); }}>
+      <div className="dock-mv-section-head"><span>{t("multiview.countdown", "Countdown")}</span>{end && <b className="dock-mv-fields__left">{countdownText(end - now)}</b>}</div>
+      <label className="dock-mv-fields__field">
+        <span>{t("multiview.minutes", "Minutes")}</span>
+        <input type="number" min={1} max={180} step="any" value={minutes} onChange={(event) => setMinutes(event.target.value)} />
+        <small>{t("multiview.countdownHelp", "Starts by itself when this screen goes live.")}</small>
+      </label>
+      <div className="dock-mv-fields__buttons">
+        <button type="submit" className="dock-mv-fields__update" disabled={!length}>{end ? t("multiview.countdownAgain", "Start again") : t("multiview.countdownStart", "Start now")}</button>
+        <button type="button" className="dock-mv-fields__update dock-mv-fields__update--plain" disabled={!length} onClick={() => go(null)}>{t("multiview.countdownReset", "Reset")}</button>
+      </div>
+    </form>
+  );
+}
 
 export default function ScreenFieldsPanel({ screen }: { screen: MultiviewScreen }) {
   const { t } = useTranslation();
@@ -49,8 +82,10 @@ export default function ScreenFieldsPanel({ screen }: { screen: MultiviewScreen 
     });
   }, [splits]);
 
-  const words = { ...saved, ...draft };
-  const changed = Object.entries(draft).some(([id, value]) => value !== (saved[id as keyof LiveWords] ?? ""));
+  const starting = useMemo(() => startingWords(screen.items), [screen.items]);
+  const words: LiveWords = { ...starting, ...saved, ...draft };
+  const countdowns = screen.items.filter((item): item is TextItem => item.kind === "text" && item.countdown?.mode === "length");
+  const changed = Object.entries(draft).some(([id, value]) => value !== (saved[id as keyof LiveWords] ?? starting[id as keyof LiveWords] ?? ""));
 
   const update = async () => {
     const missing = missingFields(screen.items, fields, words);
@@ -75,6 +110,7 @@ export default function ScreenFieldsPanel({ screen }: { screen: MultiviewScreen 
 
   return (
     <>
+      {countdowns.map((item) => <CountdownControl key={`${item.id}-${item.countdown!.minutes}`} item={item} />)}
       {parts > 1 && (
         <div className="dock-mv-fields__parts">
           <span>{t("multiview.lyricPart", "Lyrics: part {{part}} of {{parts}}", { part: part + 1, parts })}</span>

@@ -46055,6 +46055,10 @@ textarea.dock-lt-field-input {
 }
 .dock-mv-fields__update:disabled { border-color: var(--dock-border); background: none; color: var(--dock-text-dim); cursor: default; }
 .dock-mv-fields__update:focus-visible { outline: 2px solid var(--dock-accent); outline-offset: 1px; }
+.dock-mv-fields__left { margin-left: auto; color: var(--dock-text); font-variant-numeric: tabular-nums; }
+.dock-mv-fields__buttons { display: flex; gap: 8px; }
+.dock-mv-fields__buttons > button { flex: 1; }
+.dock-mv-fields__update--plain { border-color: var(--dock-border); background: none; }
 .dock-mv-fields__parts { display: flex; align-items: center; gap: 4px; color: var(--dock-text); font-size: 11px; }
 .dock-mv-fields__parts > span { flex: 1; }
 

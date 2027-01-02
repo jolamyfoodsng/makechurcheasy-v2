@@ -7,3 +7,14 @@ export const AngledIcon = () => <svg {...svg} width={26} height={26}><path d="M6
 export const CustomShapeIcon = () => <svg {...svg} width={26} height={26}><path d="M3 13C3 7 7 4 9 4s6 3 6 9" /><circle cx="3" cy="13" r="1.6" /><circle cx="9" cy="4" r="1.6" /><circle cx="15" cy="13" r="1.6" /></svg>;
 export const LoopIcon = () => <svg {...svg} width={16} height={16}><path d="M9 9C7 6 5.6 5.5 4.5 5.5a3.5 3.5 0 0 0 0 7C5.6 12.5 7 12 9 9s3.4-3.5 4.5-3.5a3.5 3.5 0 0 1 0 7C12.4 12.5 11 12 9 9Z" /></svg>;
 export const FadeIcon = () => <svg {...svg} width={24} height={24}><circle cx="6.5" cy="9" r="4.5" opacity="0.45" /><circle cx="11.5" cy="9" r="4.5" fill="currentColor" /></svg>;
+export const RingIcon = () => <svg {...svg}><ellipse cx="9" cy="9" rx="7" ry="5" /></svg>;
+export const StarIcon = () => <svg {...svg}><path d="M9 1.5 10.4 7.6 16.5 9 10.4 10.4 9 16.5 7.6 10.4 1.5 9 7.6 7.6Z" /></svg>;
+export const BurstIcon = () => <svg {...svg}><path d="M9 2V16M3 5.5 15 12.5M15 5.5 3 12.5" strokeWidth={2.4} /></svg>;
+export const SwooshIcon = () => <svg {...svg}><path d="M2 11C5 9 6 6 7 3h4C9 8 6 13 2 15Z" /><path d="M8 15c1-4 4-8 8-10" /></svg>;
+export const TornIcon = () => <svg {...svg}><path d="M2 15V8l2-1.5 2 1.5 2.5-2 2 2 2-1.5L16 8v7Z" /></svg>;
+export const DotsIcon = () => <svg {...svg}><circle cx="4" cy="14" r="0.8" /><circle cx="9" cy="14" r="1.4" /><circle cx="14" cy="14" r="2" /><circle cx="9" cy="9" r="0.8" /><circle cx="14" cy="9" r="1.4" /><circle cx="14" cy="4" r="0.8" /></svg>;
+export const FloatIcon = () => <svg {...svg} width={22} height={22}><path d="M9 3v12M5.5 6 9 2.5 12.5 6M5.5 12 9 15.5 12.5 12" /></svg>;
+export const DriftIcon = () => <svg {...svg} width={22} height={22}><path d="M3 9h12M6 5.5 2.5 9 6 12.5M12 5.5 15.5 9 12 12.5" /></svg>;
+export const PulseIcon = () => <svg {...svg} width={22} height={22}><circle cx="9" cy="9" r="3" /><circle cx="9" cy="9" r="6.5" opacity="0.5" /></svg>;
+export const SwayIcon = () => <svg {...svg} width={22} height={22}><path d="M4 4.5a8 8 0 0 1 10 0M9 15V7" /><path d="M4 8V4.5h3.5M14 8V4.5h-3.5" /></svg>;
+export const SpinIcon = () => <svg {...svg} width={22} height={22}><path d="M15 9a6 6 0 1 1-2-4.5M13.5 1.5v3.2h-3.2" /></svg>;

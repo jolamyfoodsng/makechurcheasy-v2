@@ -10,30 +10,37 @@ import { withoutFooter, type LiveWords } from "./livePacket";
 import { mediaBoxUrl } from "./mediaUrl";
 import { fieldInfo, itemLabel, SCREEN_H, SCREEN_W, type CameraItem, type FieldItem, type ScreenGroup, type ScreenItem, type TextItem } from "./screenModel";
 import { borderImage, isHidden, isShaped, maskPath, maskPicture, panelStyle, pictureStyle, rulesPass, showRules } from "./screenShapes";
-import { fitWords, lyricParts, splitsLyrics, wordFont, wordParts, wordsClass, wordsStyle } from "./screenWords";
+import { countdownWords, idleFrames } from "./screenMotion";
+import { digitWidth, fitWords, lyricParts, splitsLyrics, wordFont, wordParts, wordsClass, wordsStyle } from "./screenWords";
 import "./ScreenStage.css";
 
 export { mediaBoxUrl };
 
 /** Words no bigger than asked for, made smaller only when they do not fit their box. */
-function FittedWords({ item, words, weight }: { item: FieldItem | TextItem; words: string; weight: number }) {
+function FittedWords({ item, words, weight, steady }: { item: FieldItem | TextItem; words: string; weight: number; /** Numbers that all take the same room. */ steady?: boolean }) {
   const boxRef = useRef<HTMLDivElement>(null);
+  // For a countdown, only its length can change whether it fits.
+  const measured = steady ? words.length : words;
   const { size, width, height, font, stretch, lineHeight, upper, italic, spacing, autoFit, minSize } = item;
   useLayoutEffect(() => {
     const box = boxRef.current;
     if (!box) return;
     let gone = false;
-    const fit = () => { if (!gone) fitWords(box, { size, autoFit, minSize }); };
+    const fit = () => {
+      if (gone) return;
+      if (steady) box.style.setProperty("--digit", `${digitWidth({ font, size, italic, align: "left", color: "" }, weight)}em`);
+      fitWords(box, { size, autoFit, minSize });
+    };
     fit();
     // The words are measured again once their own font has arrived.
     if (font && font !== "app") void document.fonts?.load(`${italic ? "italic " : ""}${weight} 40px ${wordFont({ font, size, align: "left", color: "" })}`).then(fit, () => undefined);
     return () => { gone = true; };
-  }, [words, size, width, height, weight, font, stretch, lineHeight, upper, italic, spacing, autoFit, minSize]);
+  }, [measured, steady, size, width, height, weight, font, stretch, lineHeight, upper, italic, spacing, autoFit, minSize]);
   return (
     <div ref={boxRef} className={wordsClass(item)} style={wordsStyle(item, weight)}>
       <div>
         {words.split("\n").map((line, index) => (
-          <p key={index}>{wordParts(line, item.highlight).map((part, at) => (
+          <p key={index}>{steady ? Array.from(line, (digit, at) => <b key={at} style={digit === ":" ? undefined : { width: "var(--digit)" }}>{digit}</b>) : wordParts(line, item.highlight).map((part, at) => (
             part.strong ? <em key={at} style={{ color: part.color }}>{part.text}</em> : part.text
           ))}</p>
         ))}
@@ -61,8 +68,24 @@ function CameraPicture({ item, shot }: { item: CameraItem; shot?: CameraShot }) 
   );
 }
 
-function ItemPicture({ item, words, still, shot }: { item: ScreenItem; words: string; still: boolean; shot?: CameraShot }) {
+/** The time left. Without `moving` it stands still, as it is before the screen goes live. */
+function Countdown({ item, moving }: { item: TextItem; moving: boolean }) {
+  const look = item.countdown!;
+  const [end] = useState(() => Date.now() + look.minutes * 60_000);
+  const [now, setNow] = useState(() => Date.now());
+  const ticks = moving || look.mode === "clock";
+  useEffect(() => {
+    if (!ticks) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [ticks]);
+  const words = countdownWords(look, moving ? end : undefined, now);
+  return <FittedWords item={item} words={words} weight={item.weight ?? 800} steady={/^[\d:]+$/.test(words)} />;
+}
+
+function ItemPicture({ item, words, still, shot, moving }: { item: ScreenItem; words: string; still: boolean; shot?: CameraShot; moving: boolean }) {
   if (item.kind === "field") return <FittedWords item={item} words={words} weight={item.weight ?? fieldInfo(item).weight} />;
+  if (item.kind === "text" && item.countdown) return <Countdown key={`${item.countdown.minutes}-${moving}`} item={item} moving={moving} />;
   if (item.kind === "text") return <FittedWords item={item} words={item.text} weight={item.weight ?? 800} />;
   if (item.kind === "camera") return <CameraPicture item={item} shot={shot} />;
   if (item.kind === "panel") return <div className="mvs-panel" style={panelStyle(item, item)} />;
@@ -77,11 +100,12 @@ function ItemPicture({ item, words, still, shot }: { item: ScreenItem; words: st
   );
 }
 
-const StageItem = memo(function StageItem({ item, words, still, shot, locked, onGrab, onOpen, onMenu, onSelect }: {
+const StageItem = memo(function StageItem({ item, words, still, shot, moving, locked, onGrab, onOpen, onMenu, onSelect }: {
   item: ScreenItem;
   words: string;
   still: boolean;
   shot?: CameraShot;
+  moving: boolean;
   locked: boolean;
   onGrab?: (event: PointerEvent, id: string) => void;
   onOpen?: (id: string) => void;
@@ -89,9 +113,17 @@ const StageItem = memo(function StageItem({ item, words, still, shot, locked, on
   onSelect?: (id: string) => void;
 }) {
   const style: CSSProperties = { left: item.x, top: item.y, width: item.width, height: item.height };
+  const innerRef = useRef<HTMLDivElement>(null);
+  const idle = item.kind === "camera" ? undefined : item.idle;
+  useEffect(() => {
+    if (!moving || !idle || !innerRef.current?.animate || window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+    const { frames, options } = idleFrames(idle);
+    const animation = innerRef.current.animate(frames, options);
+    return () => animation.cancel();
+  }, [idle, moving]);
   const picture = (
-    <div className="mvs-item__inner" style={item.opacity === undefined ? undefined : { opacity: item.opacity / 100 }}>
-      <ItemPicture item={item} words={words} still={still} shot={shot} />
+    <div ref={innerRef} className="mvs-item__inner" style={item.opacity === undefined ? undefined : { opacity: item.opacity / 100 }}>
+      <ItemPicture item={item} words={words} still={still} shot={shot} moving={moving} />
     </div>
   );
   if (!onGrab) return <div className="mvs-item" data-item={item.id} style={style}>{picture}</div>;
@@ -126,6 +158,8 @@ interface ScreenStageProps {
   words?: LiveWords;
   /** Which part of long lyrics to show. */
   lyricPart?: number;
+  /** Play the gentle movement and countdowns. Small pictures stand still, which costs nothing. */
+  moving?: boolean;
   onGrab?: (event: PointerEvent, id: string) => void;
   onOpen?: (id: string) => void;
   onMenu?: (event: MouseEvent, id: string) => void;
@@ -137,7 +171,7 @@ interface ScreenStageProps {
   children?: ReactNode;
 }
 
-export default function ScreenStage({ items, groups, shots, names = false, words, lyricPart = 0, onGrab, onOpen, onMenu, onSelect, onScale, scale: known, children }: ScreenStageProps) {
+export default function ScreenStage({ items, groups, shots, names = false, words, lyricPart = 0, moving = false, onGrab, onOpen, onMenu, onSelect, onScale, scale: known, children }: ScreenStageProps) {
   const frameRef = useRef<HTMLDivElement>(null);
   const [scale, setScale] = useState(0);
 
@@ -171,7 +205,7 @@ export default function ScreenStage({ items, groups, shots, names = false, words
       <div className="mvs-stage" style={{ width: SCREEN_W, height: SCREEN_H, transform: `scale(${known ?? scale})` }}>
         {shown.map((item) => (
           <StageItem
-            key={item.id} item={item} words={wordsFor(item)} still={!onGrab} shot={shots?.[item.id]}
+            key={item.id} item={item} words={wordsFor(item)} still={!onGrab} shot={shots?.[item.id]} moving={moving}
             locked={Boolean(item.locked || groups?.find((group) => group.id === item.groupId)?.locked)}
             onGrab={onGrab} onOpen={onOpen} onMenu={onMenu} onSelect={onSelect}
           />

@@ -26,8 +26,10 @@ function panned(item: CameraItem | MediaBoxItem, dx: number, dy: number) {
   return { focalX: move(item.focalX ?? 0.5, dx, spareX, item.flipX), focalY: move(item.focalY ?? 0.5, dy, spareY, item.flipY) };
 }
 
-export default function Canvas({ tools, shown, shots, names, readOnly, lyricPart, rootRef, inGroup, setInGroup, onMenu, onOpen, above, below, wide, onWide }: {
+export default function Canvas({ tools, moving, shown, shots, names, readOnly, lyricPart, rootRef, inGroup, setInGroup, onMenu, onOpen, above, below, wide, onWide }: {
   tools: EditorTools;
+  /** Play the gentle movement. Otherwise everything stands still, so it can be placed. */
+  moving: boolean;
   /** What is drawn, when it is not the design being edited. */
   shown: ScreenDesign;
   shots: Record<string, CameraShot>;
@@ -194,6 +196,7 @@ export default function Canvas({ tools, shown, shots, names, readOnly, lyricPart
       <div className="mve-canvas__space" ref={rootRef} onPointerDown={(event) => { if (!(event.target as HTMLElement).closest("[data-item], .mve-frame__handle, .mve-frame__point")) { select([]); setInGroup(null); } }}>
         <div className="mve-canvas__screen" style={{ width: 1920 * scale, height: 1080 * scale }} data-cropping={cropping || undefined}>
           <ScreenStage
+            moving={moving}
             items={shown.items} groups={shown.groups} shots={shots} names={names} lyricPart={lyricPart}
             scale={scale} onGrab={grab} onOpen={open} onMenu={openMenu} onSelect={(id) => { if (!readOnly) select(clickTargets(editor.ref.current, id, inGroup)); }}
           >

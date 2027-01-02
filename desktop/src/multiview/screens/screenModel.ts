@@ -68,6 +68,9 @@ export type AnimationKind = "fade" | "slide" | "zoom";
 export type AnimationSide = "left" | "right" | "top" | "bottom";
 export type AnimationEase = "ease-out" | "ease-in" | "ease-in-out" | "linear" | "bounce";
 export interface ItemAnimation { kind: AnimationKind; side: AnimationSide; /** Seconds. */ duration: number; delay: number; ease: AnimationEase }
+/** Gentle movement that goes on for as long as the layer shows. */
+export type IdleKind = "float" | "drift" | "pulse" | "sway" | "spin";
+export interface IdleMotion { kind: IdleKind; /** Seconds for one round. */ seconds: number; /** How far it moves, 1 to 100. */ amount: number }
 export interface Animated { enter?: ItemAnimation; exit?: ItemAnimation }
 
 interface ItemBase extends Box, Animated {
@@ -79,6 +82,7 @@ interface ItemBase extends Box, Animated {
   locked?: boolean;
   /** In percent. */
   opacity?: number;
+  idle?: IdleMotion;
   showWhen?: ShowWhen;
 }
 /** Layers that move, hide and animate together. Its layers are always next to each other. */
@@ -124,17 +128,27 @@ export interface FieldItem extends ItemBase, WordLook {
   whenEmpty: "keep" | "hide";
   /** Words shown in the preview instead of the usual sample. */
   sample?: string;
+  /** Custom fields: the preview words also show in OBS until others are typed in the Dock. */
+  starts?: boolean;
   /** Lyrics: lines shown at once. 0 or nothing shows them all. */
   maxLines?: number;
   /** Lyrics with more lines than that: shown in parts, or all of them, smaller. */
   overflow?: "next" | "shrink";
 }
+/** "length" counts down from `minutes` once the screen is live; "clock" counts to a time of day, such as 09:00. */
+export interface CountdownLook { mode: "length" | "clock"; minutes: number; at: string; /** Words shown at zero, instead of 00:00. */ done?: string }
 /** Words that stay the same, such as a heading or a web address. Long words shrink to fit the box. */
-export interface TextItem extends ItemBase, WordLook { kind: "text"; text: string; size: number; align: TextAlign; color: string; /** A place for the church's own logo, used when it has one. */ logo?: boolean }
-export type PanelShape = "rect" | "circle" | "line" | "triangle";
+export interface TextItem extends ItemBase, WordLook { kind: "text"; text: string; size: number; align: TextAlign; color: string; /** A place for the church's own logo, used when it has one. */ logo?: boolean; /** Shows time left instead of `text`. */ countdown?: CountdownLook }
+export type PanelShape = "rect" | "circle" | "line" | "triangle" | "ring" | "star" | "burst" | "swoosh" | "torn" | "dots";
 export interface PanelItem extends ItemBase {
   kind: "panel"; label: string; fill: string; line: string; lineSide: LineSide;
   shape?: PanelShape; radius?: number; border?: BorderLook; shadow?: boolean;
+  /** Degrees. */
+  rotate?: number;
+  /** How thick a ring is, in pixels. */
+  thick?: number;
+  /** Looks like paper. */
+  paper?: boolean;
 }
 export interface StoredPicture { mediaId: string; url: string; diskFileName?: string; filePath?: string }
 export interface MediaBoxItem extends ItemBase, PictureFraming, StoredPicture {
@@ -183,7 +197,7 @@ export function newId(): string {
 
 const withId = (item: NewItem): ScreenItem => ({ ...item, id: newId() }) as ScreenItem;
 
-export function fieldItem(field: FieldId, box?: Partial<Box>, more?: Partial<Pick<FieldItem, "size" | "align" | "color" | "sample" | "name">> & WordLook): NewItem {
+export function fieldItem(field: FieldId, box?: Partial<Box>, more?: Partial<Pick<FieldItem, "size" | "align" | "color" | "sample" | "name" | "enter" | "idle">> & WordLook): NewItem {
   const info = fieldInfo({ field, ...more });
   const width = box?.width ?? info.width;
   const height = box?.height ?? info.height;
@@ -199,20 +213,26 @@ export function fieldItem(field: FieldId, box?: Partial<Box>, more?: Partial<Pic
   };
 }
 
-export function textItem(text: string, box: Box, more?: Partial<Pick<TextItem, "size" | "align" | "color" | "logo">> & WordLook): NewItem {
+export function textItem(text: string, box: Box, more?: Partial<Pick<TextItem, "size" | "align" | "color" | "logo" | "countdown" | "enter" | "idle">> & WordLook): NewItem {
   return { kind: "text", text, size: 60, align: "center", color: WHITE, weight: 800, ...more, ...box };
 }
 
 // ── Starting layouts ───────────────────────────────────────────────────────
 
-export type StartingLayoutId = "confession" | "speaker-scripture" | "testimony" | "empty";
+export type StartingLayoutId = "confession" | "speaker-scripture" | "testimony" | "service-countdown" | "this-week" | "live-questions" | "sermon-point" | "hymn" | "empty";
 
 const camera = (box: Box): NewItem => ({ kind: "camera", scene: "", ...box });
 const art = (label: string, file: string, box: Box, ratio = 16 / 9): NewItem => ({ kind: "image", label, mediaId: "", url: `/multiview-templates/${file}.webp`, ratio, fit: "contain", ...box });
+const shape = (label: string, kind: PanelShape, fill: string, box: Box, more: Partial<PanelItem> = {}): NewItem => ({ kind: "panel", shape: kind, label, fill, line: "#E8B657", lineSide: "none", ...more, ...box });
+/** A field of a template, which shows its own words until others are typed in the Dock. Its id stays the same, so a screen made later finds the same words. */
+const ownField = (id: string, name: string, sample: string, box: Box, more: Parameters<typeof fieldItem>[2]): NewItem => ({ ...fieldItem(`custom:mce-${id}`, box, { name, sample, ...more }), starts: true } as NewItem);
+const arrive = (kind: AnimationKind, delay = 0, side: AnimationSide = "left"): ItemAnimation => ({ kind, side, delay, duration: 0.9, ease: "ease-out" });
+const gently = (kind: IdleKind, seconds: number, amount = 20): IdleMotion => ({ kind, seconds, amount });
 const logo = (box: Box, size: number): NewItem => textItem("YOUR LOGO", box, { size, weight: 900, font: "montserrat", logo: true });
 export const FULL_BOX: Box = { x: 0, y: 0, width: SCREEN_W, height: SCREEN_H };
 
 const PURPLE = "#5C0986", YELLOW = "#FFD84D";
+const WINE = "#4A0018", PEACH = "#FBC9A2", RED = "#CF0A16", BLUE = "#0726C9", CREAM = "#FBF1E4", ORANGE = "#FF6A00", NAVY = "#08154A";
 
 const LAYOUT_ITEMS: Record<StartingLayoutId, () => NewItem[]> = {
   // The design is one picture with a see-through window, so the camera shows behind it.
@@ -252,6 +272,63 @@ const LAYOUT_ITEMS: Record<StartingLayoutId, () => NewItem[]> = {
     textItem("PLEASE, USE THE LINK\nTO SHARE YOURS!", { x: 1250, y: 830, width: 520, height: 230 }, { size: 86, align: "left", font: "anton", weight: 400, stretch: 72, lineHeight: 1.03 }),
     logo({ x: 1690, y: 22, width: 210, height: 110 }, 34),
   ],
+  "service-countdown": () => [
+    camera(FULL_BOX),
+    shape("Colour over camera", "rect", "#5A0A3C", FULL_BOX, { opacity: 46 }),
+    shape("Circle", "circle", PEACH, { x: 0, y: 70, width: 940, height: 940 }, { paper: true, enter: arrive("zoom") }),
+    shape("Ring", "ring", "#FFD9B0", { x: 70, y: 280, width: 1230, height: 520 }, { rotate: -32, thick: 3, enter: arrive("fade", 0.5) }),
+    shape("Star", "star", "#FFDDB3", { x: 950, y: 30, width: 210, height: 210 }, { enter: arrive("zoom", 0.7), idle: gently("pulse", 5, 70) }),
+    textItem("SERVICE STARTS IN", { x: 70, y: 290, width: 800, height: 90 }, { size: 62, color: WINE, font: "worksans", weight: 700, spacing: 8, enter: arrive("fade", 0.4), idle: gently("float", 8, 10) }),
+    textItem("", { x: 30, y: 330, width: 880, height: 520 }, { size: 372, color: WINE, font: "anton", weight: 400, lineHeight: 1.1, countdown: { mode: "length", minutes: 5, at: "09:00" }, enter: arrive("fade", 0.4) }),
+  ],
+  "this-week": () => [
+    shape("Paper", "rect", "#F8DD7E", FULL_BOX, { paper: true }),
+    shape("Red edge", "rect", RED, { x: 76, y: 196, width: 1014, height: 740 }, { enter: arrive("fade", 0.2) }),
+    camera({ x: 42, y: 162, width: 1014, height: 740 }),
+    textItem("This week", { x: 1148, y: 0, width: 760, height: 330 }, { size: 222, color: RED, font: "anton", weight: 400, lineHeight: 1.1, align: "left", enter: arrive("fade"), idle: gently("float", 8, 10) }),
+    ...[["TUE", "6 PM", "Bible Study"], ["FRI", "7 PM", "Prayer Night"], ["SUN", "9 AM", "Celebration Service"]].flatMap(([day, time, event], index): NewItem[] => {
+      const y = 336 + index * 209, enter = arrive("fade", 0.3 + index * 0.25), number = index + 1;
+      return [
+        shape(`Line ${number}`, "line", RED, { x: 1155, y, width: 715, height: 5 }, { enter }),
+        ownField(`day-${number}`, `Day ${number}`, day, { x: 1155, y: y + 20, width: 210, height: 66 }, { size: 54, color: RED, font: "worksans", weight: 700, upper: true, enter }),
+        ownField(`time-${number}`, `Time ${number}`, time, { x: 1380, y: y + 20, width: 300, height: 66 }, { size: 54, color: RED, font: "worksans", weight: 700, enter }),
+        ownField(`event-${number}`, `Event ${number}`, event, { x: 1155, y: y + 88, width: 725, height: 96 }, { size: 74, color: RED, font: "worksans", weight: 500, enter }),
+      ];
+    }),
+  ],
+  "live-questions": () => [
+    shape("Background", "rect", BLUE, FULL_BOX),
+    shape("Brush strokes", "swoosh", CREAM, { x: 0, y: 0, width: 420, height: 224 }, { enter: arrive("slide", 0, "left") }),
+    textItem("LIVE QUESTIONS", { x: 360, y: 40, width: 1230, height: 170 }, { size: 138, font: "playfair", weight: 900, lineHeight: 1.1, enter: arrive("fade", 0.2) }),
+    shape("Asterisk", "burst", "#FFE600", { x: 1630, y: 42, width: 160, height: 160 }, { enter: arrive("zoom", 0.4), idle: gently("spin", 40) }),
+    camera({ x: 22, y: 238, width: 928, height: 552 }),
+    camera({ x: 970, y: 238, width: 928, height: 552 }),
+    shape("Paper", "rect", CREAM, { x: 0, y: 810, width: 1920, height: 270 }),
+    ownField("host", "Host name", "Host", { x: 62, y: 690, width: 840, height: 84 }, { size: 56, font: "playfair", weight: 600, italic: true, enter: arrive("fade", 0.5) }),
+    ownField("guest", "Guest name", "Guest", { x: 1010, y: 690, width: 840, height: 84 }, { size: 56, font: "playfair", weight: 600, italic: true, enter: arrive("fade", 0.6) }),
+    ownField("question", "Question", "How do I hear God’s voice?", { x: 60, y: 825, width: 1545, height: 240 }, { size: 126, color: BLUE, font: "worksans", weight: 700, lineHeight: 1.05, spacing: -6, enter: arrive("fade", 0.3) }),
+    shape("Label box", "rect", CREAM, { x: 1625, y: 908, width: 236, height: 74 }, { border: { color: BLUE, width: 4 }, idle: gently("pulse", 5, 15) }),
+    textItem("LIVE Q&A", { x: 1637, y: 912, width: 212, height: 66 }, { size: 40, color: BLUE, font: "worksans", weight: 700, idle: gently("pulse", 5, 15) }),
+  ],
+  "sermon-point": () => [
+    shape("Background", "rect", "#0C0C0C", FULL_BOX, { paper: true }),
+    shape("Dots below", "dots", ORANGE, { x: 1160, y: 320, width: 760, height: 760 }, { enter: arrive("fade", 0.2) }),
+    shape("Dots above", "dots", ORANGE, { x: 1380, y: 0, width: 540, height: 540 }, { rotate: -90, enter: arrive("fade", 0.4) }),
+    { ...camera({ x: 970, y: 110, width: 850, height: 850 }), mask: "circle", border: { color: ORANGE, width: 14 } } as NewItem,
+    textItem("SERMON NOTES", { x: 98, y: 76, width: 520, height: 64 }, { size: 44, font: "worksans", weight: 600, spacing: 9, align: "left", enter: arrive("fade") }),
+    shape("Line above", "line", ORANGE, { x: 625, y: 105, width: 440, height: 7 }, { enter: arrive("slide", 0.2, "left") }),
+    ownField("point", "Point number", "01", { x: 78, y: 130, width: 860, height: 430 }, { size: 430, color: ORANGE, font: "montserrat", weight: 900, italic: true, lineHeight: 1, enter: arrive("slide", 0.2, "left"), idle: gently("float", 8, 12) }),
+    fieldItem("notes-text", { x: 95, y: 530, width: 850, height: 280 }, { size: 146, font: "worksans", weight: 700, lineHeight: 0.98, spacing: -6, sample: "Faith comes\nby hearing", enter: arrive("fade", 0.4) }),
+    fieldItem("notes-footer", { x: 98, y: 828, width: 850, height: 70 }, { size: 50, color: WHITE, font: "worksans", weight: 600, spacing: 8, upper: true, sample: "Romans 10:17", enter: arrive("fade", 0.6) }),
+    shape("Line below", "line", ORANGE, { x: 98, y: 918, width: 270, height: 8 }, { enter: arrive("slide", 0.5, "left"), idle: gently("drift", 9, 25) }),
+  ],
+  hymn: () => [
+    camera({ x: 0, y: 0, width: 1920, height: 790 }),
+    shape("Torn paper", "torn", "#F0E4D3", { x: 0, y: 668, width: 1920, height: 412 }, { paper: true, enter: arrive("slide", 0, "bottom") }),
+    fieldItem("worship-section", { x: 76, y: 772, width: 290, height: 60 }, { size: 50, color: NAVY, font: "garamond", weight: 800, upper: true, spacing: 1, sample: "Hymn 01", enter: arrive("fade", 0.5) }),
+    shape("Line", "line", NAVY, { x: 78, y: 838, width: 112, height: 5 }, { enter: arrive("fade", 0.6), idle: gently("drift", 9, 12) }),
+    fieldItem("worship-lyrics", { x: 300, y: 742, width: 1400, height: 318 }, { size: 126, align: "center", color: NAVY, font: "playfair", weight: 900, lineHeight: 1.16, sample: "Holy, holy, holy!\nLord God Almighty!", enter: arrive("fade", 0.5) }),
+  ],
   empty: () => [],
 };
 
@@ -259,6 +336,11 @@ export const STARTING_LAYOUTS: Array<{ id: StartingLayoutId; label: string }> = 
   { id: "confession", label: "Confession + scripture" },
   { id: "speaker-scripture", label: "Speaker + scripture" },
   { id: "testimony", label: "Share your testimony" },
+  { id: "service-countdown", label: "Service countdown" },
+  { id: "this-week", label: "This week" },
+  { id: "live-questions", label: "Live questions" },
+  { id: "sermon-point", label: "Sermon point" },
+  { id: "hymn", label: "Hymn lyrics" },
   { id: "empty", label: "Empty" },
 ];
 
@@ -279,7 +361,7 @@ export function addItem(items: ScreenItem[], item: NewItem): { items: ScreenItem
 export function itemLabel(item: ScreenItem): string {
   if (item.name) return item.name;
   if (item.kind === "field") return fieldInfo(item).label;
-  if (item.kind === "text") return item.logo ? "Your logo" : item.text.replace(/[*\n]+/g, " ").trim() || "Text";
+  if (item.kind === "text") return item.countdown ? "Countdown" : item.logo ? "Your logo" : item.text.replace(/[*\n]+/g, " ").trim() || "Text";
   return item.kind === "camera" ? "Camera" : item.label;
 }
 

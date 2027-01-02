@@ -155,7 +155,7 @@ export function reshape(item: ScreenItem, from: Box, to: Box): ScreenItem {
 const WORD_KEYS = ["size", "align", "color", "font", "weight", "upper", "italic", "spacing", "stretch", "lineHeight", "highlight", "autoFit", "minSize"];
 const PICTURE_KEYS = ["fit", "flipX", "flipY", "zoom", "focalX", "focalY"];
 const STYLE_KEYS: Record<ScreenItem["kind"], string[]> = {
-  field: WORD_KEYS, text: WORD_KEYS, panel: ["fill", "line", "lineSide", "radius", "border", "shadow"],
+  field: WORD_KEYS, text: WORD_KEYS, panel: ["fill", "line", "lineSide", "radius", "border", "shadow", "thick", "paper"],
   image: PICTURE_KEYS, video: PICTURE_KEYS, camera: [...PICTURE_KEYS, "mask", "radius", "slant", "points", "maskImage", "border"],
 };
 const FAMILY: Record<ScreenItem["kind"], string> = { field: "words", text: "words", panel: "panel", image: "picture", video: "picture", camera: "camera" };
@@ -164,7 +164,7 @@ export interface CopiedStyle { family: string; values: Record<string, unknown> }
 
 export function copyStyle(item: ScreenItem): CopiedStyle {
   const source = item as unknown as Record<string, unknown>;
-  return { family: FAMILY[item.kind], values: Object.fromEntries([...STYLE_KEYS[item.kind], "opacity", "enter", "exit"].map((key) => [key, source[key]])) };
+  return { family: FAMILY[item.kind], values: Object.fromEntries([...STYLE_KEYS[item.kind], "opacity", "enter", "exit", "idle"].map((key) => [key, source[key]])) };
 }
 
 /** Words take a word style and shapes take a shape style; anything else keeps its look. */

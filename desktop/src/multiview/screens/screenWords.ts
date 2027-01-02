@@ -68,6 +68,14 @@ export function fitWords(box: HTMLElement, { size, autoFit, minSize }: Pick<Word
   }
 }
 
+/** How wide the widest number is, in em. Every number of a countdown gets this much room, so it does not shake. */
+export function digitWidth(item: WordsItem, weight: number): number {
+  const brush = document.createElement("canvas").getContext?.("2d");
+  if (!brush) return 0;
+  brush.font = `${item.italic ? "italic " : ""}${weight} 100px ${wordFont(item)}`;
+  return Math.max(...Array.from("0123456789", (digit) => brush.measureText(digit).width)) / 100;
+}
+
 /** Lyrics cut into parts of at most `maxLines` lines, for a screen that shows only a few at a time. */
 export function lyricParts(text: string, maxLines = 0): string[] {
   const lines = text.split("\n").filter((line) => line.trim());

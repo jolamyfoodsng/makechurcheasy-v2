@@ -31,6 +31,8 @@ export default function MultiviewHomePage() {
   const [screens, setScreens] = useState<MultiviewScreen[] | null>(null);
   const [deleting, setDeleting] = useState<MultiviewScreen | null>(null);
   const [error, setError] = useState("");
+  /** The template the pointer is on moves as it would in OBS. */
+  const [playing, setPlaying] = useState("");
 
   useEffect(() => {
     let gone = false;
@@ -102,9 +104,9 @@ export default function MultiviewHomePage() {
           <h2 id="mvh-templates" className="mvh-heading">{t("multiviewHome.templates", "Templates")}</h2>
           <div className="mvh-grid">
             {templates.map((template) => (
-              <article key={template.id} className="mvh-card">
+              <article key={template.id} className="mvh-card" onPointerEnter={() => setPlaying(template.id)} onPointerLeave={() => setPlaying("")} onFocus={() => setPlaying(template.id)} onBlur={() => setPlaying("")}>
                 <button type="button" className="mvh-card__open" onClick={() => navigate(`/multiview/edit?template=${template.id}`)}>
-                  <span className="mvh-card__picture" aria-hidden="true"><ScreenStage items={template.items} /></span>
+                  <span className="mvh-card__picture" aria-hidden="true"><ScreenStage items={template.items} moving={playing === template.id} /></span>
                   <span className="mvh-card__name">{t(`multiviewBuilder.layout.${template.id}`, template.label)}</span>
                 </button>
                 <div className="mvh-card__foot">{planTag(template.items)}</div>

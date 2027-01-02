@@ -8,9 +8,10 @@
 
 import { packetWords, withoutFooter, type LiveWords } from "./livePacket";
 import type { LiveItem, LiveScreen } from "./screenLook";
-import type { FieldId, FieldSource } from "./screenModel";
+import type { CountdownLook, FieldId, FieldSource } from "./screenModel";
+import { countdownWords, idleFrames } from "./screenMotion";
 import { panelStyle, pictureStyle, rulesPass, type PlayAnimation } from "./screenShapes";
-import { fitWords, lyricParts, splitsLyrics, wordFont, wordParts, wordsClass, wordsStyle, type WordsItem } from "./screenWords";
+import { digitWidth, fitWords, lyricParts, splitsLyrics, wordFont, wordParts, wordsClass, wordsStyle, type WordsItem } from "./screenWords";
 
 declare const __SCREEN_CSS__: string;
 
@@ -27,8 +28,16 @@ let typedAt = 0;
 let part: { text: string; index: number } | null = null;
 const revisions: Record<string, number> = {};
 
-interface Drawn { item: LiveItem; el: HTMLElement; box?: HTMLElement; video?: HTMLVideoElement; text?: string; shown?: boolean; moving?: Animation }
+interface Drawn { item: LiveItem; el: HTMLElement; box?: HTMLElement; video?: HTMLVideoElement; text?: string; shown?: boolean; moving?: Animation; idle?: Animation }
 let drawn: Drawn[] = [];
+/** The words custom fields show until the Dock sends some. */
+let starts: LiveWords = {};
+
+const ENDS_KEY = "mce-multiview-countdowns-v1";
+/** When each running countdown reaches zero, and a length chosen in the Dock. Kept, so OBS can reload the page. */
+let counts: Record<string, { end?: number; minutes?: number }> = {};
+try { counts = JSON.parse(localStorage.getItem(ENDS_KEY) ?? "{}"); } catch { /* Only for a reload. */ }
+let onAir = false, hidden = false;
 
 const style = document.createElement("style");
 style.textContent = __SCREEN_CSS__;
@@ -37,12 +46,18 @@ document.head.append(style);
 const wordsOf = (field: FieldId): string => {
   const source = field.slice(0, field.indexOf("-")) as FieldSource;
   // Once the Dock has spoken, a field it left empty stays empty.
-  const words = field.startsWith("custom:") ? (typedAt ? typed : { ...seeds, ...typed }) : live[source] ?? seeds;
+  if (field.startsWith("custom:")) return typed[field] ?? (typedAt ? undefined : seeds[field]) ?? starts[field] ?? "";
+  const words = live[source] ?? seeds;
   return words[field] ?? "";
 };
 
+function timeLeft(countdown: CountdownLook & { id: string }): string {
+  const { end, minutes } = counts[countdown.id] ?? {};
+  return countdownWords({ ...countdown, minutes: minutes ?? countdown.minutes }, end, Date.now());
+}
+
 function textFor(item: LiveItem): string {
-  if (item.kind === "text") return item.text;
+  if (item.kind === "text") return item.countdown ? timeLeft(item.countdown) : item.text;
   if (item.kind !== "field") return "";
   const text = wordsOf(item.field);
   if (item.noFooter) return withoutFooter(text);
@@ -65,6 +80,34 @@ function fillWords(box: HTMLElement, item: WordsItem, text: string): void {
   }
   box.replaceChildren(block);
   fitWords(box, item);
+}
+
+/** A countdown: each number has the same room, and only the numbers that change are drawn again. */
+function fillCountdown(box: HTMLElement, item: WordsItem & { weight: number }, text: string, measure = false): void {
+  const old = [...box.querySelectorAll<HTMLElement>("[data-digit]")];
+  if (!measure && old.length === text.length) {
+    old.forEach((el, index) => { if (el.textContent !== text[index]) el.textContent = text[index]; });
+    return;
+  }
+  const row = document.createElement("p");
+  const width = /^[\d:]+$/.test(text) ? digitWidth(item, item.weight) : 0;
+  if (!width) { fillWords(box, item, text); return; }
+  for (const digit of text) {
+    const el = document.createElement("b");
+    el.textContent = digit;
+    el.dataset.digit = "";
+    if (digit !== ":") el.style.width = `${width}em`;
+    row.append(el);
+  }
+  const block = document.createElement("div");
+  block.append(row);
+  box.replaceChildren(block);
+  fitWords(box, item);
+}
+
+/** Gentle movement stops while nobody can see it. */
+function moveOrRest(entry: Drawn): void {
+  if (entry.shown && !hidden) entry.idle?.play(); else entry.idle?.pause();
 }
 
 function play(entry: Drawn, animation: PlayAnimation, leaving: boolean): Animation {
@@ -98,7 +141,8 @@ function update(): void {
     const changed = Boolean(box) && entry.text !== text;
     if (changed) {
       entry.text = text;
-      fillWords(box!, item as WordsItem, text);
+      if (item.kind === "text" && item.countdown) fillCountdown(box!, item, text);
+      else fillWords(box!, item as WordsItem, text);
     }
     if (!entry.shown) {
       entry.moving?.cancel();
@@ -107,9 +151,40 @@ function update(): void {
         if (item.enter) play(entry, item.enter, false);
         else if (item.kind === "field") box!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
       }
-    } else if (changed && !first) box!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+    } else if (changed && !first && item.kind === "field") box!.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
     entry.shown = true;
   }
+  drawn.forEach(moveOrRest);
+}
+
+const countdowns = () => drawn.flatMap(({ item }) => (item.kind === "text" && item.countdown ? [item.countdown] : []));
+let ticking = 0;
+/** Once a second, just after the second changes, and only with a countdown that is running and seen. */
+function tick(): void {
+  clearTimeout(ticking);
+  const now = Date.now();
+  const running = countdowns().filter(({ id, mode }) => mode === "clock" || counts[id]?.end);
+  if (!running.length || hidden) return;
+  update();
+  const late = running.map(({ id, mode }) => (mode === "clock" ? 1000 - (now % 1000) : ((counts[id].end! - now) % 1000 + 1000) % 1000));
+  ticking = window.setTimeout(tick, Math.min(...late) + 15);
+}
+
+function setCount(id: string, value: { end?: number; minutes?: number }): void {
+  counts = { ...counts, [id]: value };
+  // Screens that are gone are forgotten after a day.
+  counts = Object.fromEntries(Object.entries(counts).filter(([, { end }]) => !end || end > Date.now() - 86_400_000));
+  try { localStorage.setItem(ENDS_KEY, JSON.stringify(counts)); } catch { /* Only for a reload. */ }
+}
+
+/** Going live starts a countdown, unless it is still running from a moment ago. */
+function startCountdowns(): void {
+  for (const { id, mode, minutes } of countdowns()) {
+    const count = counts[id];
+    if (mode === "length" && !((count?.end ?? 0) > Date.now())) setCount(id, { ...count, end: Date.now() + (count?.minutes ?? minutes) * 60_000 });
+  }
+  update();
+  tick();
 }
 
 function makeContent(item: LiveItem): Pick<Drawn, "box" | "video"> & { content: HTMLElement } {
@@ -171,12 +246,24 @@ function draw(items: LiveItem[]): void {
     Object.assign(el.style, { left: `${item.x}px`, top: `${item.y}px`, width: `${item.width}px`, height: `${item.height}px` });
     const { content, box, video } = makeContent(item);
     if (item.opacity !== undefined) content.style.opacity = String(item.opacity);
-    el.append(content);
+    let idle: Animation | undefined;
+    if (item.idle) {
+      // On an element of its own, so it goes on through an entrance or exit.
+      const mover = document.createElement("div");
+      mover.className = "mvs-item__inner";
+      mover.append(content);
+      el.append(mover);
+      const { frames, options } = idleFrames(item.idle);
+      idle = mover.animate(frames, options);
+    } else el.append(content);
     layers.push(cutOut(el, item));
-    return { item, el, box, video };
+    return { item, el, box, video, idle };
   });
   stage.replaceChildren(...layers);
+  starts = Object.fromEntries(items.flatMap((item) => (item.kind === "field" && item.start ? [[item.field, item.start]] : [])));
   update();
+  // Outside OBS nothing says when the page goes live.
+  if (onAir || !("obsstudio" in window)) startCountdowns(); else tick();
 
   // The words are measured again once their own font has arrived.
   const current = drawn;
@@ -184,7 +271,9 @@ function draw(items: LiveItem[]): void {
     const { item, box } = entry;
     if (!box || (item.kind !== "field" && item.kind !== "text")) continue;
     document.fonts.load(`${item.italic ? "italic " : ""}${item.weight} 40px ${wordFont(item)}`).then(() => {
-      if (drawn === current) fitWords(box, item);
+      if (drawn !== current) return;
+      if (item.kind === "text" && item.countdown) fillCountdown(box, item, textFor(item), true);
+      else fitWords(box, item);
     }, () => undefined);
   }
 }
@@ -218,6 +307,13 @@ function receive(raw: string): void {
   try { packet = JSON.parse(raw); } catch { return; }
   if (packet?.type !== "overlay-update" || !packet.data) return;
   const channel = String(packet.channel);
+  if (channel === "multiview-countdown") {
+    const { id, end, minutes } = packet.data;
+    setCount(String(id), { ...(Number(minutes) > 0 ? { minutes: Number(minutes) } : {}), ...(Number(end) > 0 ? { end: Number(end) } : {}) });
+    update();
+    tick();
+    return;
+  }
   const source = CHANNELS.find((entry) => entry === channel);
   const next = source ? packetWords(source, packet.data) : null;
   if (!next && channel !== "multiview-fields" && channel !== "multiview-part") return;
@@ -245,7 +341,9 @@ function connect(attempt = 0): void {
 
 // Going live plays the entrances, and starts again the videos set to do so.
 addEventListener("obsSourceActiveChanged", (event) => {
-  if (!(event as CustomEvent<{ active?: boolean }>).detail?.active) return;
+  onAir = Boolean((event as CustomEvent<{ active?: boolean }>).detail?.active);
+  if (!onAir) return;
+  startCountdowns();
   for (const entry of drawn) {
     if (entry.video && "restart" in entry.item && entry.item.restart) { entry.video.currentTime = 0; void entry.video.play().catch(() => undefined); }
     if (entry.shown && entry.item.enter) play(entry, entry.item.enter, false);
@@ -254,6 +352,9 @@ addEventListener("obsSourceActiveChanged", (event) => {
 // A video nobody can see does not use the computer.
 addEventListener("obsSourceVisibleChanged", (event) => {
   const visible = (event as CustomEvent<{ visible?: boolean }>).detail?.visible;
+  hidden = visible === false;
+  drawn.forEach(moveOrRest);
+  if (!hidden) { update(); tick(); }
   for (const { video, item } of drawn) {
     if (!video) continue;
     if (visible === false) video.pause();

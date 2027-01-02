@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
-import { BookOpen, Camera, CheckCircle, ChevronDown, ChevronUp, FileText, Image as ImageIcon, LayoutGrid, Music, Pencil, Plus, Square, Type, Upload, Video, Zap } from "./icons";
+import { BookOpen, Camera, CheckCircle, Clock, ChevronDown, ChevronUp, FileText, Image as ImageIcon, LayoutGrid, Music, Pencil, Plus, Square, Type, Upload, Video, Zap } from "./icons";
 import type { MediaItem } from "../../library/libraryTypes";
 import { mediaBoxUrl } from "../screens/mediaUrl";
 import ScreenStage from "../screens/ScreenStage";
@@ -27,7 +27,7 @@ interface SidePanelProps {
   onImport: () => void;
   onMedia: (media: MediaItem) => void;
   onCamera: () => void;
-  onText: (kind: "heading" | "body") => void;
+  onText: (kind: "heading" | "body" | "countdown") => void;
   onShape: (shape: PanelShape) => void;
   onField: (field: FieldId) => void;
   onNewField: () => void;
@@ -85,6 +85,7 @@ export default function SidePanel(props: SidePanelProps) {
         <div className="mve-drawer">
           <button type="button" className="mve-wide mve-wide--heading" disabled={disabled} onClick={() => props.onText("heading")}><Type size={18} />{t("multiviewBuilder.addHeading", "Add heading")}</button>
           <button type="button" className="mve-wide" disabled={disabled} onClick={() => props.onText("body")}><Type size={14} />{t("multiviewBuilder.addBody", "Add body text")}</button>
+          <button type="button" className="mve-wide" disabled={disabled} onClick={() => props.onText("countdown")}><Clock size={16} />{t("multiviewBuilder.addCountdown", "Add countdown")}</button>
         </div>
       )}
       {open === "shape" && (

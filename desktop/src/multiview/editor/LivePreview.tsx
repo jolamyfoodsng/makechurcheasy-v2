@@ -48,7 +48,7 @@ export function PreviewStage({ design, words, shots, connected, sending, sent, o
       </header>
       <div className="mve-live-view__screen">
         <p className="mve-badge mve-badge--wait">{t("multiviewBuilder.previewOnly", "Preview only")}</p>
-        <ScreenStage items={design.items} groups={design.groups} words={words} shots={shots} />
+        <ScreenStage moving items={design.items} groups={design.groups} words={words} shots={shots} />
       </div>
       <p role="status">{sent || t("multiviewBuilder.liveSame", "Your live output has not changed.")}</p>
       <button type="button" className="app-btn app-btn--primary mve-big" disabled={!connected || sending || !design.items.length} onClick={onSend}><Play size={18} />{sending ? t("multiviewBuilder.sending", "Sending…") : t("multiviewBuilder.sendToObs", "Send to OBS")}</button>

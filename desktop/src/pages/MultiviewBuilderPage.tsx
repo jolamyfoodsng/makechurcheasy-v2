@@ -24,7 +24,7 @@ import HistoryPanel, { versionTime } from "../multiview/editor/HistoryPanel";
 import { ArrowLeft, CheckCircle, ChevronRight, History, Info, Layers, Lock, Pencil, Play, Redo2, Save, Undo2 } from "../multiview/editor/icons";
 import LayersPanel from "../multiview/editor/LayersPanel";
 import { PreviewStage, startWords, TestContent } from "../multiview/editor/LivePreview";
-import PropertiesPanel from "../multiview/editor/PropertiesPanel";
+import PropertiesPanel, { shapeOptions } from "../multiview/editor/PropertiesPanel";
 import { isLive, sceneFor, sendToObs } from "../multiview/editor/sendToObs";
 import SidePanel, { type AddPanel } from "../multiview/editor/SidePanel";
 import Toolbar from "../multiview/editor/Toolbar";
@@ -36,7 +36,7 @@ import { useTimeline, useVideo } from "../multiview/editor/usePlayback";
 import { churchLogoUrl } from "../multiview/screens/churchLogo";
 import type { LiveWords } from "../multiview/screens/livePacket";
 import { mediaBoxUrl } from "../multiview/screens/mediaUrl";
-import { customFieldId, loadCustomFields, saveCustomFields, type CustomField } from "../multiview/screens/screenFields";
+import { customFieldId, loadCustomFields, saveCustomFields, templateFields, type CustomField } from "../multiview/screens/screenFields";
 import { addVersion, loadHistory, saveHistory, type ScreenVersion, type VersionKind } from "../multiview/screens/screenHistory";
 import {
   arrangeLayers, canPasteStyle, copyStyle, duplicateLayers, groupLayers, groupOf, pasteStyle, removeLayers, ungroup, type CopiedStyle,
@@ -44,7 +44,7 @@ import {
 import { readMaskPicture } from "../multiview/screens/screenMask";
 import {
   addItem, fieldInfo, fieldItem, keepOnScreen, loadScreens, moveBox, newId, planHasScreen, saveScreens, screenPlan, startingItems, STARTING_LAYOUTS, textItem, upsertScreen,
-  type FieldId, type MultiviewScreen, type NewItem, type PanelShape, type ScreenDesign, type ScreenGroup, type ScreenItem,
+  type Box, type FieldId, type MultiviewScreen, type NewItem, type PanelShape, type ScreenDesign, type ScreenGroup, type ScreenItem,
 } from "../multiview/screens/screenModel";
 import { boundsOf } from "../multiview/screens/screenShapes";
 import { DEFAULT_SNAP, type SnapSettings } from "../multiview/screens/screenSnap";
@@ -83,6 +83,10 @@ function readRatio(url: string, kind: "image" | "video"): Promise<number | undef
     video.src = url;
   });
 }
+
+const SHAPE_BOXES: Partial<Record<PanelShape, Box>> = {
+  line: { x: 560, y: 536, width: 800, height: 8 }, rect: { x: 560, y: 415, width: 800, height: 250 }, swoosh: { x: 0, y: 0, width: 640, height: 340 }, torn: { x: 0, y: 680, width: 1920, height: 400 },
+};
 
 const stored = (media: MediaItem) => ({ mediaId: media.id, url: media.url, diskFileName: media.diskFileName, filePath: media.filePath });
 
@@ -126,6 +130,8 @@ export default function MultiviewBuilderPage() {
   const [sent, setSent] = useState("");
   const [templates] = useState(() => STARTING_LAYOUTS.filter((layout) => layout.id !== "empty").map((layout) => ({ ...layout, items: startingItems(layout.id, churchLogoUrl()) })));
   const rootRef = useRef<HTMLDivElement>(null);
+  /** Fields a template brought that are not in the saved list yet. */
+  const brought = useRef<CustomField[]>([]);
 
   const onEdit = useCallback(() => setEdits((count) => count + 1), []);
   const editor = useDesign(onEdit);
@@ -160,7 +166,10 @@ export default function MultiviewBuilderPage() {
         // A screen made before versions were kept starts its history as it is now.
         if (!gone) setVersions(history.length ? history : [{ at: found.updatedAt || new Date().toISOString(), kind: "saved", name: found.name, items: found.items, groups: found.groups }]);
       } else if (layout) {
-        editor.open({ items: startingItems(layout.id, churchLogoUrl()), groups: [] });
+        const starting = startingItems(layout.id, churchLogoUrl());
+        editor.open({ items: starting, groups: [] });
+        brought.current = templateFields(starting, fields);
+        setCustom([...fields, ...brought.current]);
         setScreen({ id: newId(), name: layout.id === "empty" ? t("multiviewBuilder.newName", "New screen") : t(`multiviewBuilder.layout.${layout.id}`, layout.label) });
       } else navigate(HOME, { replace: true });
     })();
@@ -196,6 +205,13 @@ export default function MultiviewBuilderPage() {
         // The list is read again each time: another window may have changed a different screen.
         const next: MultiviewScreen = { id: now.id, name, items: from.items, ...(from.groups?.length ? { groups: from.groups } : {}), ...(now.obsScene ? { obsScene: now.obsScene } : {}), updatedAt: new Date().toISOString() };
         await saveScreens(upsertScreen(await loadScreens(), next));
+        // A template's own fields join the church's list once the screen is kept.
+        if (brought.current.length) {
+          const fields = await loadCustomFields();
+          const added = templateFields(from.items, fields).filter((field) => brought.current.some((entry) => entry.id === field.id));
+          if (added.length) await saveCustomFields([...fields, ...added]);
+          brought.current = [];
+        }
         setSavedEdits(count);
         setIsSaved(true);
         setSaveFailed(false);
@@ -411,6 +427,7 @@ export default function MultiviewBuilderPage() {
   const storeFields = async (next: CustomField[]) => {
     try {
       await saveCustomFields(next);
+      brought.current = [];
       setCustom(next);
       return true;
     } catch {
@@ -544,12 +561,15 @@ export default function MultiviewBuilderPage() {
           onImport={() => void bring().then((media) => { if (media) void placeMedia(media); })}
           onMedia={(media) => void placeMedia(media)}
           onCamera={() => add({ kind: "camera", scene: "", x: 480, y: 270, width: 960, height: 540 })}
-          onText={(kind) => add(kind === "heading"
+          onText={(kind) => add(kind === "countdown"
+            ? textItem("", { x: 560, y: 410, width: 800, height: 260 }, { size: 200, font: "anton", weight: 400, lineHeight: 1.1, countdown: { mode: "length", minutes: 5, at: "09:00" } })
+            : kind === "heading"
             ? textItem(t("multiviewBuilder.newHeading", "Your heading"), { x: 460, y: 460, width: 1000, height: 160 }, { size: 96, font: "montserrat", weight: 800 })
             : textItem(t("multiviewBuilder.newText", "Your text"), { x: 560, y: 480, width: 800, height: 120 }, { size: 44, font: "montserrat", weight: 500 }))}
           onShape={(shape: PanelShape) => add({
-            kind: "panel", shape, label: t(`multiviewBuilder.shape.${shape}`, { rect: "Rectangle", circle: "Circle", line: "Line", triangle: "Triangle" }[shape]), fill: shape === "line" ? "#F3C969" : "#0E2238", line: "#E8B657", lineSide: "none",
-            ...(shape === "line" ? { x: 560, y: 536, width: 800, height: 8 } : shape === "rect" ? { x: 560, y: 415, width: 800, height: 250 } : { x: 760, y: 340, width: 400, height: 400 }),
+            kind: "panel", shape, label: shapeOptions(t).find((entry) => entry.id === shape)!.label, line: "#E8B657", lineSide: "none",
+            fill: shape === "rect" || shape === "circle" || shape === "triangle" ? "#0E2238" : shape === "torn" ? "#F0E4D3" : "#F3C969", ...(shape === "torn" ? { paper: true } : {}),
+            ...(SHAPE_BOXES[shape] ?? { x: 760, y: 340, width: 400, height: 400 }),
           })}
           onField={addField}
           onNewField={() => { setFieldForm({}); setTab("properties"); setViewing(null); }}
@@ -558,7 +578,11 @@ export default function MultiviewBuilderPage() {
             const layout = templates.find((template) => template.id === id);
             if (!layout || !screen) return;
             if (items.length) note(screen.id, screen.name, "before", design);
-            change({ items: startingItems(layout.id, churchLogoUrl()), groups: [] });
+            const starting = startingItems(layout.id, churchLogoUrl());
+            change({ items: starting, groups: [] });
+            const more = templateFields(starting, custom);
+            brought.current = [...brought.current, ...more];
+            setCustom([...custom, ...more]);
             select([]);
           }}
         />
@@ -573,7 +597,7 @@ export default function MultiviewBuilderPage() {
             <main className="mve-main">
               {viewing ? <div className="mve-tools" /> : <Toolbar tools={tools} video={video} onMore={setMenu} onAnimation={() => openTab("animation")} />}
               <Canvas
-                tools={tools} shown={shown} shots={sources.shots} names={names && !viewing} readOnly={Boolean(viewing)} lyricPart={lyricPart} rootRef={rootRef} inGroup={inGroup} setInGroup={setInGroup}
+                tools={tools} moving={tab === "animation" && !viewing} shown={shown} shots={sources.shots} names={names && !viewing} readOnly={Boolean(viewing)} lyricPart={lyricPart} rootRef={rootRef} inGroup={inGroup} setInGroup={setInGroup}
                 onMenu={setMenu} above={above} below={below} wide={wide} onWide={() => setWide(!wide)}
                 onOpen={(target) => {
                   openTab("properties");

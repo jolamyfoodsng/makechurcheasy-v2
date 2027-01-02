@@ -11,7 +11,7 @@ import type { GalleryLayout } from "../galleryLayouts";
 import { containRect, isTextScene, moveScenesToLayout, scenesOnCard, type LayoutContent, type SlotFraming, type WaitingScene } from "../superSource";
 import {
   FIELDS, fieldInfo, isCustomField, SCREEN_H, SCREEN_W,
-  type Box, type CameraItem, type FieldId, type LineSide, type MultiviewScreen, type PanelItem, type PictureFraming, type ScreenGroup, type ScreenItem,
+  type Box, type CameraItem, type CountdownLook, type FieldId, type IdleMotion, type LineSide, type MultiviewScreen, type PanelItem, type PictureFraming, type ScreenGroup, type ScreenItem,
 } from "./screenModel";
 import { borderImage, isHidden, isShaped, itemAnimation, maskPath, maskPicture, showRules, type PlayAnimation, type ShowRules } from "./screenShapes";
 import type { LiveWords } from "./livePacket";
@@ -32,11 +32,12 @@ interface LiveBase extends Box {
   rules?: ShowRules;
   enter?: PlayAnimation;
   exit?: PlayAnimation;
+  idle?: IdleMotion;
 }
 export type LiveItem =
-  | (LiveBase & WordsItem & { kind: "field"; field: FieldId; weight: number; maxLines?: number; overflow?: "next" | "shrink"; /** The footer has its own place on this screen. */ noFooter?: boolean })
-  | (LiveBase & WordsItem & { kind: "text"; text: string; weight: number })
-  | (LiveBase & { kind: "panel"; fill: string; line: string; lineSide: LineSide } & Pick<PanelItem, "shape" | "radius" | "border" | "shadow">)
+  | (LiveBase & WordsItem & { kind: "field"; field: FieldId; weight: number; maxLines?: number; overflow?: "next" | "shrink"; /** The footer has its own place on this screen. */ noFooter?: boolean; /** Words for a custom field nobody typed anything for yet. */ start?: string })
+  | (LiveBase & WordsItem & { kind: "text"; text: string; weight: number; countdown?: CountdownLook & { id: string } })
+  | (LiveBase & { kind: "panel"; fill: string; line: string; lineSide: LineSide } & Pick<PanelItem, "shape" | "radius" | "border" | "shadow" | "rotate" | "thick" | "paper">)
   | (LiveBase & { kind: "frame"; image: string })
   | (LiveBase & PictureFraming & { kind: "image" | "video"; url: string; fit: "cover" | "contain"; loop?: boolean; muted?: boolean; volume?: number; restart?: boolean });
 
@@ -100,11 +101,12 @@ export function liveItems(all: ScreenItem[], groups: ScreenGroup[] = []): LiveIt
     const { x, y, width, height } = item;
     const enter = itemAnimation(item, items, groups, "enter"), exit = itemAnimation(item, items, groups, "exit");
     const rules = showRules(item, items, groups);
-    const moves = Boolean(enter || exit || (item.kind === "panel" && item.shadow));
+    const idle = item.kind === "camera" ? undefined : item.idle;
+    const moves = Boolean(enter || exit || idle || (item.kind === "panel" && (item.shadow || item.rotate)));
     const base: LiveBase = {
       x, y, width, height, ...cutOut(item, moves, items.slice(index + 1).filter(isCamera)),
       ...(item.opacity !== undefined && item.opacity < 100 ? { opacity: item.opacity / 100 } : {}),
-      ...(rules.all.length || rules.any ? { rules } : {}), ...(enter ? { enter } : {}), ...(exit ? { exit } : {}),
+      ...(rules.all.length || rules.any ? { rules } : {}), ...(enter ? { enter } : {}), ...(exit ? { exit } : {}), ...(idle ? { idle } : {}),
     };
     if (item.kind === "camera") {
       return item.border?.width && !maskPicture(item) ? [{ ...base, kind: "frame", image: borderImage(item, item, item.border) }] : [];
@@ -113,15 +115,16 @@ export function liveItems(all: ScreenItem[], groups: ScreenGroup[] = []): LiveIt
       const { size, align, color, font, upper, stretch, lineHeight, top, highlight, italic, spacing, autoFit, minSize } = item;
       const look = { size, align, color, font, upper, stretch, lineHeight, top, highlight, italic, spacing, autoFit, minSize };
       return item.kind === "text"
-        ? [{ ...base, ...look, kind: "text", text: item.text, weight: item.weight ?? 800 }]
+        ? [{ ...base, ...look, kind: "text", text: item.text, weight: item.weight ?? 800, ...(item.countdown ? { countdown: { ...item.countdown, id: item.id } } : {}) }]
         : [{
             ...base, ...look, kind: "field", field: item.field, weight: item.weight ?? fieldInfo(item).weight, maxLines: item.maxLines, overflow: item.overflow,
             ...(item.field === "notes-text" && hasFooter ? { noFooter: true } : {}),
+            ...(item.starts && isCustomField(item.field) ? { start: item.sample } : {}),
           }];
     }
     if (item.kind === "panel") {
-      const { fill, line, lineSide, shape, radius, border, shadow } = item;
-      return [{ ...base, kind: "panel", fill, line, lineSide, shape, radius, border, shadow }];
+      const { fill, line, lineSide, shape, radius, border, shadow, rotate, thick, paper } = item;
+      return [{ ...base, kind: "panel", fill, line, lineSide, shape, radius, border, shadow, rotate, thick, paper }];
     }
     const { fit, zoom, focalX, focalY, flipX, flipY, loop, muted, volume, restart } = item;
     return [{ ...base, kind: item.kind, url: pageMediaUrl(item), fit, zoom, focalX, focalY, flipX, flipY, ...(item.kind === "video" ? { loop, muted, volume, restart } : {}) }];

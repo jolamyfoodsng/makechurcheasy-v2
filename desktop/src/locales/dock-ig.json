@@ -3449,5 +3449,11 @@
   "multiview.previousPart": "Akụkụ gara aga",
   "multiview.nextPart": "Akụkụ na-esote",
   "multiview.fields": "Okwu dị na ihuenyo a",
-  "multiview.updateFields": "Melite na ihuenyo"
+  "multiview.updateFields": "Melite na ihuenyo",
+  "multiview.countdown": "Countdown",
+  "multiview.minutes": "Nkeji",
+  "multiview.countdownHelp": "Ọ na-amalite n'onwe ya mgbe ihuenyo a pụtara.",
+  "multiview.countdownStart": "Malite ugbu a",
+  "multiview.countdownAgain": "Malite ọzọ",
+  "multiview.countdownReset": "Weghachi"
 }

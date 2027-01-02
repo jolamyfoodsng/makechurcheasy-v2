@@ -3,21 +3,55 @@
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ArrowRight, Ban, Maximize2, Play } from "./icons";
-import type { AnimationEase, AnimationKind, AnimationSide, ItemAnimation } from "../screens/screenModel";
+import type { AnimationEase, AnimationKind, AnimationSide, IdleKind, IdleMotion, ItemAnimation } from "../screens/screenModel";
+import { DEFAULT_IDLE } from "../screens/screenMotion";
 import { DEFAULT_ANIMATION } from "../screens/screenShapes";
-import { Choice, NumberBox, Segmented } from "./controls";
-import { FadeIcon } from "./shapeIcons";
+import { Choice, NumberBox, Segmented, Slider } from "./controls";
+import { DriftIcon, FadeIcon, FloatIcon, PulseIcon, SpinIcon, SwayIcon } from "./shapeIcons";
 import type { EditorTools } from "./tools";
+
+/** Gentle movement that goes on while the layer shows. It plays on the stage while this panel is open. */
+function Ongoing({ tools, current }: { tools: EditorTools; current?: IdleMotion }) {
+  const { t } = useTranslation();
+  const edit = (values: Partial<IdleMotion>) => tools.patch({ idle: { ...DEFAULT_IDLE, ...current, ...values } });
+  const kinds: Array<{ id: IdleKind | "none"; label: string; icon: React.ReactNode }> = [
+    { id: "none", label: t("multiviewBuilder.animate.none", "None"), icon: <Ban size={22} /> }, { id: "float", label: t("multiviewBuilder.idle.float", "Float"), icon: <FloatIcon /> },
+    { id: "drift", label: t("multiviewBuilder.idle.drift", "Drift"), icon: <DriftIcon /> }, { id: "pulse", label: t("multiviewBuilder.idle.pulse", "Breathe"), icon: <PulseIcon /> },
+    { id: "sway", label: t("multiviewBuilder.idle.sway", "Sway"), icon: <SwayIcon /> }, { id: "spin", label: t("multiviewBuilder.idle.spin", "Spin"), icon: <SpinIcon /> },
+  ];
+  return (
+    <>
+      <h3 className="mve-label">{t("multiviewBuilder.preset", "Preset")}</h3>
+      <div className="mve-tiles mve-tiles--three">
+        {kinds.map(({ id, label, icon }) => (
+          <button
+            key={id} type="button" aria-pressed={(current?.kind ?? "none") === id}
+            onClick={() => (id === "none" ? tools.patch({ idle: undefined }) : edit({ kind: id, ...(id === "spin" ? { seconds: 40 } : current?.kind === "spin" ? { seconds: DEFAULT_IDLE.seconds } : {}) }))}
+          >{icon}<span>{label}</span></button>
+        ))}
+      </div>
+      {current && <NumberBox label={t("multiviewBuilder.idle.seconds", "Time for one round")} suffix=" s" value={current.seconds} min={2} max={120} onChange={(seconds) => edit({ seconds })} />}
+      {current && current.kind !== "spin" && <Slider label={t("multiviewBuilder.idle.amount", "How much")} value={current.amount} min={2} max={100} suffix="%" onChange={(amount) => edit({ amount })} />}
+      <p className="mve-note">{t("multiviewBuilder.idle.help", "Keeps going while this layer shows. A few slow layers look best and keep this computer light.")}</p>
+    </>
+  );
+}
 
 export default function AnimationPanel({ tools }: { tools: EditorTools }) {
   const { t } = useTranslation();
-  const [which, setWhich] = useState<"enter" | "exit">("enter");
+  const [which, setWhich] = useState<"enter" | "exit" | "idle">("enter");
   const { item, group, selected } = tools;
   const title = <h2 className="mve-head"><Play size={22} /><span>{t("multiviewBuilder.animation", "Animation")}</span></h2>;
   const moving = selected.filter((entry) => entry.kind !== "camera");
   if (!moving.length) {
     return <>{title}<p className="mve-note">{selected.length ? t("multiviewBuilder.cameraStill", "OBS shows the camera itself, so it cannot be animated here. Animate the graphics around it instead.") : t("multiviewBuilder.chooseToAnimate", "Click something on the screen to animate it.")}</p></>;
   }
+  const tabs = (
+    <Segmented label={t("multiviewBuilder.animation", "Animation")} value={which} onChange={setWhich} options={[
+      { id: "enter", label: t("multiviewBuilder.entrance", "Entrance") }, { id: "idle", label: t("multiviewBuilder.idle.title", "Ongoing") }, { id: "exit", label: t("multiviewBuilder.exit", "Exit") },
+    ]} />
+  );
+  if (which === "idle") return <>{title}{tabs}<Ongoing tools={tools} current={(item ?? moving[0]).idle} /></>;
   const current = group ? group[which] : (item ?? moving[0])[which];
   const set = (animation: ItemAnimation | undefined) => (group ? tools.patchGroup({ [which]: animation }) : tools.patch({ [which]: animation }));
   const edit = (values: Partial<ItemAnimation>) => set({ ...DEFAULT_ANIMATION, ...current, ...values });
@@ -36,9 +70,7 @@ export default function AnimationPanel({ tools }: { tools: EditorTools }) {
   return (
     <>
       {title}
-      <Segmented label={t("multiviewBuilder.animation", "Animation")} value={which} onChange={setWhich} options={[
-        { id: "enter", label: t("multiviewBuilder.entrance", "Entrance") }, { id: "exit", label: t("multiviewBuilder.exit", "Exit") },
-      ]} />
+      {tabs}
       <h3 className="mve-label">{t("multiviewBuilder.preset", "Preset")}</h3>
       <div className="mve-tiles">
         {kinds.map(({ id, label, icon }) => (

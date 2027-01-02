@@ -3448,5 +3448,11 @@
   "multiview.previousPart": "Previous part",
   "multiview.nextPart": "Next part",
   "multiview.fields": "Words on this screen",
-  "multiview.updateFields": "Update on screen"
+  "multiview.updateFields": "Update on screen",
+  "multiview.countdown": "Countdown",
+  "multiview.minutes": "Minutes",
+  "multiview.countdownHelp": "Starts by itself when this screen goes live.",
+  "multiview.countdownStart": "Start now",
+  "multiview.countdownAgain": "Start again",
+  "multiview.countdownReset": "Reset"
 }

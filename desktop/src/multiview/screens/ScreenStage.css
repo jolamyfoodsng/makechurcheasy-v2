@@ -65,6 +65,8 @@
 
 .mvs-words p { min-height: 0.45em; margin: 0; }
 .mvs-words--center p { text-wrap: balance; }
+/* The numbers of a countdown. */
+.mvs-words b { display: inline-block; font-weight: inherit; text-align: center; }
 .mvs-words em { font-style: normal; }
 .mvs-words--top { align-items: flex-start; }
 .mvs-camera { position: relative; overflow: hidden; }

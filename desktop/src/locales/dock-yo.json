@@ -3449,5 +3449,11 @@
   "multiview.previousPart": "Apá ti tẹ́lẹ̀",
   "multiview.nextPart": "Apá tó kàn",
   "multiview.fields": "Ọ̀rọ̀ orí ìbòjú yìí",
-  "multiview.updateFields": "Ṣe àtúnṣe lórí ìbòjú"
+  "multiview.updateFields": "Ṣe àtúnṣe lórí ìbòjú",
+  "multiview.countdown": "Ìkàsẹ́yìn",
+  "multiview.minutes": "Ìṣẹ́jú",
+  "multiview.countdownHelp": "Ó ń bẹ̀rẹ̀ fúnra rẹ̀ nígbà tí ìbòjú yìí bá wà lórí afẹ́fẹ́.",
+  "multiview.countdownStart": "Bẹ̀rẹ̀ báyìí",
+  "multiview.countdownAgain": "Tún bẹ̀rẹ̀",
+  "multiview.countdownReset": "Dá padà"
 }

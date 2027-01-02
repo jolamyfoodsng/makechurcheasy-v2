@@ -40,6 +40,22 @@ export async function saveFieldWords(values: LiveWords): Promise<void> {
   publishFieldWords(values);
 }
 
+/** Starts a countdown on a live screen so it reaches zero at `end`, or puts it back with no `end`. */
+export function publishCountdown(id: string, minutes: number, end?: number): void {
+  overlayBridge.publish({ channel: "multiview-countdown", type: "overlay-update", data: { id, minutes, end, revision: Date.now() } });
+}
+
+/** The fields a template brings that the church does not have yet. They keep their ids, so the next screen finds the same words. */
+export function templateFields(items: ScreenItem[], fields: CustomField[]): CustomField[] {
+  return fieldsOnScreen(items, fields)
+    .filter((field) => field.id.startsWith("mce-") && !fields.some((entry) => entry.id === field.id))
+    .map((field) => ({ ...field, type: field.id === "mce-question" ? "long" : "short" }));
+}
+
+/** Words a screen shows for its own fields before any were typed. */
+export const startingWords = (items: ScreenItem[]): LiveWords =>
+  Object.fromEntries(items.flatMap((item) => (item.kind === "field" && item.starts && isCustomField(item.field) ? [[item.field, item.sample ?? ""]] : [])));
+
 /** Shows the next or previous part of lyrics that are longer than the screen's space for them. */
 export function publishLyricPart(text: string, index: number): void {
   overlayBridge.publish({ channel: "multiview-part", type: "overlay-update", data: { text, index, revision: Date.now() } });

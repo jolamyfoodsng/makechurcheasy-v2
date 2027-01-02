@@ -5,8 +5,9 @@
  */
 
 import type {
-  AnimationEase, Box, CameraItem, ItemAnimation, PanelItem, PictureFraming, ScreenGroup, ScreenItem, ShowWhen, FieldId, FieldItem,
+  AnimationEase, Box, CameraItem, ItemAnimation, PanelItem, PanelShape, PictureFraming, ScreenGroup, ScreenItem, ShowWhen, FieldId, FieldItem,
 } from "./screenModel";
+import { burstPath, dotsPath, starPath, swooshPath, tornPaths } from "./screenArt";
 
 const W = 1920;
 const H = 1080;
@@ -64,15 +65,38 @@ export const borderImage = (camera: MaskLook, { width, height }: Box, border: { 
 
 // ── Shapes ─────────────────────────────────────────────────────────────────
 
-type PanelLook = Pick<PanelItem, "fill" | "line" | "lineSide" | "shape" | "radius" | "border" | "shadow">;
+type PanelLook = Pick<PanelItem, "fill" | "line" | "lineSide" | "shape" | "radius" | "border" | "shadow" | "rotate" | "thick" | "paper">;
+const PAPER = 'url("/multiview-templates/paper.webp") center / cover no-repeat';
+const ART: Partial<Record<PanelShape, (width: number, height: number) => string>> = { star: starPath, burst: burstPath, swoosh: swooshPath, dots: dotsPath };
+/** Pictures of decorative shapes already made: dots are a lot of small circles. */
+const artMade = new Map<string, string>();
+function artImage(shape: PanelShape, width: number, height: number, fill: string): string {
+  const key = [shape, width, height, fill].join();
+  const made = artMade.get(key) ?? svgImage(outlineSvg(ART[shape]!(width, height), width, height, fill));
+  artMade.delete(key);
+  artMade.set(key, made);
+  if (artMade.size > 60) artMade.delete(artMade.keys().next().value!);
+  return made;
+}
 
 /** Styles for a colour box or shape, in the camelCase both React and `element.style` take. */
 export function panelStyle(item: PanelLook, { width, height }: Box): Record<string, string> {
   const shadow = item.shadow ? { filter: "drop-shadow(0 10px 18px rgba(0, 0, 0, 0.55))" } : undefined;
-  if (item.shape === "triangle") {
-    return { background: `${svgImage(outlineSvg(polygon([[width / 2, 0], [width, height], [0, height]]), width, height, item.fill, item.border))} 0 0 / 100% 100% no-repeat`, ...shadow };
+  const turn = item.rotate ? { transform: `rotate(${n(item.rotate)}deg)` } : undefined;
+  const whole = "0 0 / 100% 100% no-repeat";
+  if (item.shape && ART[item.shape]) return { background: `${artImage(item.shape, width, height, item.fill)} ${whole}`, ...shadow, ...turn };
+  if (item.shape === "ring") return { background: "transparent", borderRadius: "50%", border: `${item.thick ?? 6}px solid ${item.fill}`, ...shadow, ...turn };
+  if (item.shape === "torn") {
+    const { outline, fibres } = tornPaths(width, height);
+    return {
+      background: `${svgImage(outlineSvg(fibres, width, height, "#ffffff9e"))} ${whole}, ${item.paper ? `${PAPER}, ` : ""}${item.fill}`,
+      WebkitMaskImage: svgImage(outlineSvg(outline, width, height, "#000")), WebkitMaskSize: "100% 100%", ...turn,
+    };
   }
-  const style: Record<string, string> = { background: item.fill, ...shadow };
+  if (item.shape === "triangle") {
+    return { background: `${svgImage(outlineSvg(polygon([[width / 2, 0], [width, height], [0, height]]), width, height, item.fill, item.border))} 0 0 / 100% 100% no-repeat`, ...shadow, ...turn };
+  }
+  const style: Record<string, string> = { background: item.paper ? `${PAPER}, ${item.fill}` : item.fill, ...shadow, ...turn };
   if (item.shape === "circle") style.borderRadius = "50%";
   else if (item.radius) style.borderRadius = `${item.radius}px`;
   if (item.border?.width) style.border = `${item.border.width}px solid ${item.border.color}`;

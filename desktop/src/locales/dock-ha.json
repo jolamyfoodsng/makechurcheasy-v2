@@ -3449,5 +3449,11 @@
   "multiview.previousPart": "Kashi na baya",
   "multiview.nextPart": "Kashi na gaba",
   "multiview.fields": "Kalmomin wannan allon",
-  "multiview.updateFields": "Sabunta a allo"
+  "multiview.updateFields": "Sabunta a allo",
+  "multiview.countdown": "Countdown",
+  "multiview.minutes": "Mintuna",
+  "multiview.countdownHelp": "Yana farawa da kansa idan wannan allon ya fito kai tsaye.",
+  "multiview.countdownStart": "Fara yanzu",
+  "multiview.countdownAgain": "Sake farawa",
+  "multiview.countdownReset": "Mayar da farko"
 }

@@ -6,12 +6,12 @@ import {
   AlignCenter, AlignLeft, AlignRight, ArrowLeftRight, ArrowUpDown, BookOpen, Camera, CheckCircle, Circle, FileText, Image as ImageIcon, Info, Layers,
   Link, Move, Music, Pencil, Play, Plus, RefreshCw, RotateCcw, Scan, Square, Type, Upload, Video, VolumeX, Wand2, Zap,
 } from "./icons";
-import { LoopIcon, maxPoints, TriangleIcon, AngledIcon, CustomShapeIcon, LineIcon } from "./shapeIcons";
+import { AngledIcon, BurstIcon, CustomShapeIcon, DotsIcon, LineIcon, LoopIcon, maxPoints, RingIcon, StarIcon, SwooshIcon, TornIcon, TriangleIcon } from "./shapeIcons";
 import ScreenStage from "../screens/ScreenStage";
 import { mediaBoxUrl } from "../screens/mediaUrl";
 import {
   fieldInfo, FULL_BOX, isCustomField, itemLabel, keepOnScreen, WORD_FONTS,
-  type Box, type CameraItem, type CameraMask, type FieldId, type FieldItem, type MediaBoxItem, type PanelItem, type PanelShape, type ScreenItem, type ShowWhen, type TextAlign, type TextItem, type WordFont,
+  type Box, type CameraItem, type CameraMask, type CountdownLook, type FieldId, type FieldItem, type MediaBoxItem, type PanelItem, type PanelShape, type ScreenItem, type ShowWhen, type TextAlign, type TextItem, type WordFont,
 } from "../screens/screenModel";
 import { boundsOf, DEFAULT_POINTS, DEFAULT_SLANT } from "../screens/screenShapes";
 import { reshape } from "../screens/screenLayers";
@@ -115,6 +115,26 @@ function Visibility({ tools }: { tools: EditorTools }) {
   );
 }
 
+function CountdownSettings({ tools, item }: { tools: EditorTools; item: TextItem }) {
+  const { t } = useTranslation();
+  const look = item.countdown!;
+  const set = (values: Partial<CountdownLook>) => tools.patch({ countdown: { ...look, ...values } } as Partial<ScreenItem>);
+  return (
+    <>
+      <Segmented label={t("multiviewBuilder.countdown", "Countdown")} value={look.mode} onChange={(mode) => set({ mode })} options={[
+        { id: "length", label: t("multiviewBuilder.countLength", "For a length") }, { id: "clock", label: t("multiviewBuilder.countClock", "To a time") },
+      ]} />
+      {look.mode === "length"
+        ? <NumberBox label={t("multiviewBuilder.minutes", "Minutes")} value={look.minutes} min={1} max={180} onChange={(minutes) => set({ minutes })} />
+        : <label className="mve-text"><span>{t("multiviewBuilder.startTime", "Time it reaches zero")}</span><input type="time" value={look.at} onChange={(event) => { if (event.target.value) set({ at: event.target.value }); }} /></label>}
+      <label className="mve-text"><span>{t("multiviewBuilder.atZero", "Words at zero")}</span><input type="text" maxLength={40} placeholder="00:00" value={look.done ?? ""} onChange={(event) => set({ done: event.target.value || undefined })} /></label>
+      <p className="mve-note">{look.mode === "length"
+        ? t("multiviewBuilder.countLengthHelp", "Starts when this screen goes live in OBS. You can start it again from the Dock.")
+        : t("multiviewBuilder.countClockHelp", "Counts to this time every day, using this computer's clock.")}</p>
+    </>
+  );
+}
+
 function Words({ tools, item }: { tools: EditorTools; item: FieldItem | TextItem }) {
   const { t } = useTranslation();
   const { patch, custom } = tools;
@@ -134,7 +154,7 @@ function Words({ tools, item }: { tools: EditorTools; item: FieldItem | TextItem
   };
   return (
     <>
-      <Head icon={item.kind === "field" ? <Zap size={22} /> : <Type size={22} />}>{item.kind === "field" ? fieldName(t, item.field, custom) : t("multiviewBuilder.fixedText", "Fixed text")}</Head>
+      <Head icon={item.kind === "field" ? <Zap size={22} /> : <Type size={22} />}>{item.kind === "field" ? fieldName(t, item.field, custom) : item.countdown ? t("multiviewBuilder.countdown", "Countdown") : t("multiviewBuilder.fixedText", "Fixed text")}</Head>
       {item.kind === "field" ? (
         <div className="mve-connected">
           <Choice label={t("multiviewBuilder.connectedTo", "Connected to")} icon={<Icon size={16} />} value={item.field as string} options={[
@@ -143,7 +163,7 @@ function Words({ tools, item }: { tools: EditorTools; item: FieldItem | TextItem
           ]} onChange={(field) => connect(field as FieldId | "")} />
           <p>{t("multiviewBuilder.changesFromDock", "Changes from the Dock.")}</p>
         </div>
-      ) : (
+      ) : item.countdown ? <CountdownSettings tools={tools} item={item} /> : (
         <>
           <label className="mve-text">
             <span>{t("multiviewBuilder.textLabel", "Text")}</span>
@@ -174,6 +194,7 @@ function Words({ tools, item }: { tools: EditorTools; item: FieldItem | TextItem
             <span><Pencil size={14} />{t("multiviewBuilder.previewWords", "Preview words")}</span>
             <textarea rows={2} maxLength={600} value={item.sample ?? info!.sample} onChange={(event) => patch({ sample: event.target.value })} />
           </label>
+          {isCustomField(item.field) && <Toggle label={t("multiviewBuilder.startsWith", "Show in OBS until changed in the Dock")} checked={Boolean(item.starts)} onChange={(starts) => patch({ starts })} />}
           <Toggle label={t("multiviewBuilder.autoFit", "Auto-fit text")} checked={item.autoFit !== false} onChange={(autoFit) => patch({ autoFit })} />
           {item.autoFit !== false && <NumberBox label={t("multiviewBuilder.minSize", "Minimum size")} value={item.minSize ?? 14} min={10} max={item.size} onChange={(minSize) => patch({ minSize })} />}
           {item.field === "bible-text" && (
@@ -364,7 +385,11 @@ function MediaSettings({ tools, item }: { tools: EditorTools; item: MediaBoxItem
 export const shapeOptions = (t: (key: string, text: string) => string): Array<{ id: PanelShape; label: string; icon: ReactNode }> => [
   { id: "rect", label: t("multiviewBuilder.shape.rect", "Rectangle"), icon: <Square size={18} /> }, { id: "circle", label: t("multiviewBuilder.shape.circle", "Circle"), icon: <Circle size={18} /> },
   { id: "line", label: t("multiviewBuilder.shape.line", "Line"), icon: <LineIcon /> }, { id: "triangle", label: t("multiviewBuilder.shape.triangle", "Triangle"), icon: <TriangleIcon /> },
+  { id: "ring", label: t("multiviewBuilder.shape.ring", "Ring"), icon: <RingIcon /> }, { id: "star", label: t("multiviewBuilder.shape.star", "Star"), icon: <StarIcon /> },
+  { id: "burst", label: t("multiviewBuilder.shape.burst", "Asterisk"), icon: <BurstIcon /> }, { id: "swoosh", label: t("multiviewBuilder.shape.swoosh", "Brush strokes"), icon: <SwooshIcon /> },
+  { id: "torn", label: t("multiviewBuilder.shape.torn", "Torn paper"), icon: <TornIcon /> }, { id: "dots", label: t("multiviewBuilder.shape.dots", "Dots"), icon: <DotsIcon /> },
 ];
+const PLAIN_SHAPES: PanelShape[] = ["rect", "circle", "triangle"];
 
 function ShapeSettings({ tools, item }: { tools: EditorTools; item: PanelItem }) {
   const { t } = useTranslation();
@@ -377,8 +402,11 @@ function ShapeSettings({ tools, item }: { tools: EditorTools; item: PanelItem })
       <Section title={t("multiviewBuilder.look", "Look")}>
         <ColourBox showLabel label={t("multiviewBuilder.fill", "Fill")} value={item.fill} onChange={(fill) => patch({ fill })} />
         {shape === "rect" && <NumberBox label={t("multiviewBuilder.radius", "Corner radius")} value={item.radius ?? 0} min={0} max={540} onChange={(radius) => patch({ radius })} />}
-        {shape !== "line" && <Border tools={tools} item={item} />}
-        <Toggle label={t("multiviewBuilder.shadow", "Shadow")} checked={Boolean(item.shadow)} onChange={(shadow) => patch({ shadow })} />
+        {shape === "ring" && <NumberBox label={t("multiviewBuilder.thickness", "Thickness")} suffix=" px" value={item.thick ?? 6} min={1} max={200} onChange={(thick) => patch({ thick })} />}
+        {shape !== "circle" && <NumberBox label={t("multiviewBuilder.turn", "Turn")} suffix="°" value={item.rotate ?? 0} min={-180} max={180} onChange={(rotate) => patch({ rotate: rotate || undefined })} />}
+        {(shape === "rect" || shape === "circle" || shape === "torn") && <Toggle label={t("multiviewBuilder.paper", "Paper texture")} checked={Boolean(item.paper)} onChange={(paper) => patch({ paper })} />}
+        {PLAIN_SHAPES.includes(shape) && <Border tools={tools} item={item} />}
+        {shape !== "torn" && <Toggle label={t("multiviewBuilder.shadow", "Shadow")} checked={Boolean(item.shadow)} onChange={(shadow) => patch({ shadow })} />}
         {shape === "rect" && !item.border && (
           <div className="mve-grid">
             <Choice label={t("multiviewBuilder.lineSide", "Edge line")} value={item.lineSide} onChange={(lineSide) => patch({ lineSide })} options={[
@@ -417,10 +445,17 @@ export function SnapSection({ tools }: { tools: Pick<EditorTools, "snap" | "setS
 export default function PropertiesPanel({ tools }: { tools: EditorTools }) {
   const { t } = useTranslation();
   const { item, group, selected } = tools;
+  const cameras = tools.editor.design.items.filter((entry) => entry.kind === "camera");
   if (!selected.length) {
     return (
       <>
         <p className="mve-note mve-note--top">{t("multiviewBuilder.nothing", "Click something on the screen to change it.")}</p>
+        {/* A camera behind a colour or graphic cannot be clicked on the screen. */}
+        {cameras.map((camera, index) => (
+          <button key={camera.id} type="button" className="mve-wide" onClick={() => tools.select([camera.id])}>
+            <Camera size={16} />{t("multiviewBuilder.chooseCamera", "Choose a camera")}{cameras.length > 1 ? ` ${index + 1}` : ""}
+          </button>
+        ))}
         <SnapSection tools={tools} />
       </>
     );

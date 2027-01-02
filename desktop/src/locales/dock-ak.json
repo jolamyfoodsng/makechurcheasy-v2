@@ -3449,5 +3449,11 @@
   "multiview.previousPart": "Ɔfa a atwam",
   "multiview.nextPart": "Ɔfa a ɛdi hɔ",
   "multiview.fields": "Nsɛm a ɛwɔ screen yi so",
-  "multiview.updateFields": "Sesa wɔ screen no so"
+  "multiview.updateFields": "Sesa wɔ screen no so",
+  "multiview.countdown": "Countdown",
+  "multiview.minutes": "Sima",
+  "multiview.countdownHelp": "Ɛno ara fi aseɛ berɛ a screen yi kɔ live.",
+  "multiview.countdownStart": "Fi aseɛ seesei",
+  "multiview.countdownAgain": "Fi aseɛ bio",
+  "multiview.countdownReset": "San kɔ ahyɛaseɛ"
 }
